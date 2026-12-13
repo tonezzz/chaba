@@ -8193,7 +8193,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     the review surface; raw mail becomes redundant. OFF SWITCH:
     `touch ~/.config/mail-finance-digest.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
 
-
 - id: lab-news-headlines-archive
   name: Monthly lab news_headlines JSONL gzip archive (>12mo old)
   host: tony_dell
@@ -8234,6 +8233,53 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     at --max-apply=500/run and posts a one-line summary to the card when
     it trashes >0. First eligible items ~mid-Jan 2027 (news CPT began
     2026-10-14). Added 2026-12-13.'
+- id: vi-paper-refresh
+  name: VI paper-trade quarterly refresh — TH score->select->rebalance->report+commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-02,05,08,11-15 05:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 45m
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper.py refresh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-paper-commit.sh
+  note: 'card vi-paper-quarterly-refresh-job-ssot-jobs-d71b35 (OPS-2286
+    phase-3 follow-up). Quarterly refresh of the TH-scoped paper tracker
+    (scripts/vi-paper.py): live vi-score.py scoring of the ~80-name SET
+    universe -> Phase-0 gate selection (score>=60 & price<=0.77*IV,
+    top-quintile fallback) -> equal-weight rebalance -> kill-criteria
+    eval -> docs/reports/vi-paper-<date>.{md,json} + ledger update, then
+    vi-paper-commit.sh pathspec-commits docs/reports/vi-paper-*
+    (CHABA_ROLE_COMMIT_OK exec-role escape, secrets-vault-sync.py
+    precedent) and pushes via git-safe-push.sh — kanban-commit does NOT
+    sweep docs/reports/vi-paper-* (its GENERATED_RE covers only
+    education-maintenance/ + lesson-audit/), and uncommitted ledger
+    updates would be dropped by the hourly git-safe-pull autostash on
+    any checkout. ExecStart[1] runs only when the refresh succeeds, so
+    a failed run never commits partial state; refresh failure = unit
+    failure = emit_run records rc!=0.
+    TIMING: quarter fundamentals publish ~45-60d post period-end, so the
+    refresh fires mid-Feb/mid-May/mid-Aug/mid-Nov (the 15th, 05:30
+    Asia/Bangkok) = ~6.5 weeks after each quarter close — early enough
+    that PIT data exists, late enough to avoid stale-quarter scores.
+    Persistent=true catches runs missed while the host was down.
+    HOST: tony_dell exec checkout — spec fallback confirmed correct
+    once persistence was traced: market-data jobs cluster here
+    (set-factsheet-harvest, kasset-nav-harvest, portfolio-*), residential
+    IP is the cheapest Yahoo/siamchart path, and the exec checkout is
+    the only place a job-side commit+push is precedented
+    (secrets-vault-sync). Caches (data/vi-score fundamentals,
+    data/vi-backtest bars — gitignored) live per-checkout; first run is
+    cold (~80 names serial fundamentals + parallel bars) which is why
+    timeout is 45m vs the ~30m steady-state estimate (measured full
+    refresh ~2.5min on idc03). Kill criteria are evaluated inside
+    vi-paper.py and carried in the ledger + report — the job needs no
+    extra wiring. No secrets required (public Yahoo/siamchart endpoints
+    only). Runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
+
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

@@ -1,0 +1,73 @@
+title: 'vi-paper-refresh — quarterly systemd timer for the TH paper tracker'
+subtitle: ssot.jobs.yml entry + install record for scripts/vi-paper.py scheduled refresh
+icon: clock
+
+decision:
+  summary: >
+    Card vi-paper-quarterly-refresh-job-ssot-jobs-d71b35 (OPS-2286
+    follow-up). Phase-3 shipped scripts/vi-paper.py + the baseline
+    ledger but no schedule. Added job `vi-paper-refresh` to
+    docs/ssot/infrastructure/ssot.jobs.yml plus a small commit helper
+    scripts/vi-paper-commit.sh, rendered units committed under
+    systemd/generated/tony_dell/, installed on tony_dell via
+    render-jobs --host tony_dell --ids vi-paper-refresh --install.
+  timing: >
+    OnCalendar `*-02,05,08,11-15 05:30:00 Asia/Bangkok` — the 15th of
+    Feb/May/Aug/Nov, ~6.5 weeks after each quarter close (Mar/Jun/Sep/
+    Dec 31). Fundamentals for a quarter publish ~45-60d post period-end,
+    so mid-month of the second month after quarter-end is the earliest
+    reliable PIT window; the 15th was picked as one consistent offset.
+    Persistent=true catches runs missed while the host was down.
+    RandomizedDelaySec=5min is added by the renderer.
+  host_choice: >
+    tony_dell exec checkout (%h/CascadeProjects/chaba) — the spec's
+    fallback, confirmed once persistence was traced end-to-end.
+    The ledger (docs/reports/vi-paper-ledger.json) and per-refresh
+    reports (docs/reports/vi-paper-<date>.{md,json}) are COMMITTED
+    files, and kanban-commit's GENERATED_RE sweeps only
+    education-maintenance/ + lesson-audit/ under docs/reports/ — NOT
+    vi-paper-*. An idc03-served-checkout job (first iteration of this
+    card) would have left every quarterly update dirty forever; on an
+    exec checkout the hourly git-safe-pull autostash/upstream-wins
+    would drop them. So the job commits+pushes itself:
+    vi-paper-commit.sh pathspec-scopes the commit to docs/reports/
+    vi-paper-* (CHABA_ROLE_COMMIT_OK=1 exec-role escape — the
+    secrets-vault-sync.py precedent) and pushes via git-safe-push.sh.
+    ExecStart[1] runs only when the refresh succeeds, so failed runs
+    never commit partial state. tony_dell also hosts the market-data
+    job cluster (set-factsheet-harvest, kasset-nav-harvest,
+    portfolio-*) and its residential IP is the cheapest Yahoo/siamchart
+    path. No vi-* jobs existed before this one.
+  timeout: >
+    45m (vs the ~30m spec estimate for ~80-name scoring). First run is
+    cold: data/vi-score fundamentals + data/vi-backtest bars caches are
+    gitignored and per-checkout. Measured full refresh on idc03: ~2.5min
+    — 45m is generous headroom for Yahoo throttling on a bad day.
+  verification: >
+    Full unit run on idc03 (first iteration) proved the script path:
+    `systemctl --user start vi-paper-refresh.service` rc=0 in ~2m21s,
+    emit_run wrote job-runs.jsonl + MDDB, produced
+    docs/reports/vi-paper-2026-12-13.{md,json} + ledger update (periods:2,
+    kill=alive, gate rule fired — same 6 TH names). That run's dirty
+    files were restored on idc03 afterwards (kanban-commit never sweeps
+    them; tony_dell run is authoritative). tony_dell verification: real
+    `systemctl --user start` of the installed unit — see card comms.
+  files:
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: vi-paper-refresh)
+    - scripts/vi-paper-commit.sh (new — pathspec commit + git-safe-push)
+    - systemd/generated/tony_dell/vi-paper-refresh.{service,timer}
+    - scripts/vi-paper.py (unchanged — no --job/--quiet flag needed;
+      progress lines are fine for journald)
+  caveats: >
+    Same-day re-runs append a same-date period to ledger.periods and
+    overwrite ledger.scores[date] — harmless but noisy; don't run the
+    refresh manually on a day the timer already ran. VI_PAPER_LEDGER /
+    VI_PAPER_REPORT_DIR env overrides exist for scratch verification.
+    Kill criteria live inside vi-paper.py (trail_streak / spearman_
+    streak -> kill-recommended); the job carries no extra logic.
+    vi-paper-commit.sh commits as vi-paper <vi-paper@chaba.local> —
+    deliberate, distinguishes machine refreshes from human/agent edits.
+  note: >
+    No secrets required — public Yahoo/siamchart endpoints only.
+    emit_run: true wires job-emit.py ExecStopPost (job-runs.jsonl +
+    MDDB job-runs collection), matching fleet convention.
