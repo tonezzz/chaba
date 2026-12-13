@@ -1,0 +1,33 @@
+id: ops2274-jobs-dedup-reapply
+title: Re-apply OPS-2274 ssot.jobs.yml dedup — lost in merge 28ca8a43
+column: backlog
+updated: 2026-12-13 12:58
+brief: 'OPS-2274''s manifest dedup was correct in commit 96ee4e6a3e5 but merge 28ca8a43 resurrected all 14 duplicate
+  host-entries (stale-branch merge, same failure mode the outcome doc documented). Live units are already correct
+  — this is repo-side only: origin/master ssot.jobs.yml currently declares tony_dell/tony_omen jobs that no longer
+  exist on those hosts.'
+priority: high
+tags:
+- ops
+- cleanup
+spec: 'Re-apply the ssot.jobs.yml portion of commit 96ee4e6a3e5 onto CURRENT master — do NOT cherry-pick blindly:
+  master gained new job entries since (market-news-refresh, portfolio-cash-harvest, kasset-nav-harvest, ansible-disk-remediate
+  + -dell, portfolio-morning-digest move). The dedup = remove these host entries: tony_dell {news-flood, wp-news-fetch,
+  wp-news-situation, wp-lane-timeline, line-chat-timeline, kraut-rain-watch, chaba-nag, chaba-report-watch, chaba-repeat-asks-sync,
+  gmail-mail-watch, hotmail-mail-watch, gmail-mail-archive, hotmail-mail-archive, mail-finance-digest} and tony_omen
+  {focus-dispatcher-overnight, ada-tg-webhook-watch, devin-dispatch-tg-watch}; surviving entries get the ''Canonical
+  idc03 (OPS-2274 dedup)'' note lines; wp-lane-timeline idc03 stays on_calendar */15 (already correct). Then re-render
+  systemd/generated + docs/ssot/generated/jobs.*.yml.
+
+
+  VERIFY after merge: git show origin/master:ssot.jobs.yml has zero OPS-2274-lost entries — grep each removed id
+  must appear exactly once with host idc03. Live units need NO changes (already converged — do not re-install anything
+  on tony_dell). jobs-render-drift should show no NEW fails vs pre-change baseline.
+
+
+  Done-when: manifest matches live state; render-drift clean for these jobs.'
+ref: OPS-2287
+comms:
+- at: 2026-12-13 12:58
+  from: tony
+  text: card captured via board-api
