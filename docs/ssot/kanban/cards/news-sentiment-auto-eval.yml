@@ -1,7 +1,7 @@
 id: news-sentiment-auto-eval
 title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
 column: doing
-updated: 2026-12-13 13:11
+updated: 2026-12-13 13:17
 brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
   job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
   continuous evidence.
@@ -68,6 +68,12 @@ comms:
     `<date>-promotion-review.json` — a second same-day rev; news_sentiment.csv coverage started 2026-12-05; only
     ~3 OOS prediction days exis; A same-day second `lane_gate.py review` overwrites `<date>-promotion-review.json;
     Declaring a job in ssot.jobs.yml without running render-jobs.'
+- at: 2026-12-13 13:17
+  from: devin
+  text: 'in progress on con01: score_window.py refactored (build_predictions() extracted, loaders parametrized —
+    daily chain unchanged), sentiment_eval.py written (xau via score_window machinery; thb/set via generic own-trend
+    threshold baseline, same sentgate/sentaug/sentsolo defs; AR(1) effective-n low-power guard <60). Next: verify
+    first eval on tony-dell, then ssot.jobs.yml + rendered units.'
 action:
   type: dispatch
   status: running
