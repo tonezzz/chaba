@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: backlog
-updated: 2026-12-13 18:02
+updated: 2026-12-13 18:04
 priority: high
 tags:
 - timer-alert
@@ -87,6 +87,12 @@ comms:
 - at: 2026-12-13 18:02
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:02'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: killed by timeout — 25min39s CPU on idc02. The audit content-diffs every remote branch
+    vs master; repo+branch growth outgrew TimeoutSec. Fix = raise the job timeout or limit scope (dispatch/* + stale
+    branches only, skip merged). Same failure on tony-omen (AUD-2245) — fix once in ssot.jobs.yml/script, applies
+    fleet-wide.'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
