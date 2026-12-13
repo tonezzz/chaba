@@ -1,7 +1,7 @@
 id: lab-usd-thb-stale-since-1206
 title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
 column: doing
-updated: 2026-12-13 16:57
+updated: 2026-12-13 16:58
 brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
   but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
   score ~1 week less than available.'
@@ -93,6 +93,13 @@ comms:
     checkout -> repo-sync-recover (wip-behind class) committed WIP to rescue/tony-dell-wip-1797120121 at 07:02 and
     reset master to last committed snapshot (ends 12-06). Fresh 12-07..12-11 rows are safe on the rescue branch.
     Refreshing live file + landing durable commit now.'
+- at: 2026-12-13 16:58
+  from: devin
+  text: 'ROOT CAUSE FOUND — not the THB source. usd_thb.csv is fed by Yahoo THB=X (collect.py); fetch is healthy
+    (journal: THB=X fetched=30 added=0 at 06:33 today). The CSVs are GIT-TRACKED job outputs: ansible repo-sync-recover
+    (Sun 07:00 full lane) classified tony-dell exec checkout wip-behind (lab collect dirties data/*.csv daily +
+    upstream commits -> behind>0), committed all tracked WIP to rescue/tony-dell-wip-1797120121 (07:02:01, pushed
+    to origin — fresh rows through 12-11 preserved there), then gi'
 action:
   type: dispatch
   status: running
