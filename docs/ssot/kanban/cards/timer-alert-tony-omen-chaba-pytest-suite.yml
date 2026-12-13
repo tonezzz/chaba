@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-pytest-suite
 title: Timer chaba-pytest-suite on tony-omen failing
-column: backlog
-updated: 2026-12-13 17:15
+column: doing
+updated: 2026-12-13 17:17
 priority: high
 tags:
 - timer-alert
@@ -581,15 +581,25 @@ comms:
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 17:17
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:17
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 spec: Investigate the failure of the chaba-pytest-suite.service systemd user timer on the tony-omen host, where
   the last run at 03:57 on 11-21 exited with an error code. Access the host systemd journal using `journalctl --user
   -u chaba-pytest-suite.service` and review the timer-timeline-tony-omen CMS entry to identify the root cause of
   the failure. The done-condition is met once the specific error causing the non-zero exit code is identified, documented
   in the card context, and resolved or reported without requiring further user clarification.
 action:
-  status: queued
+  status: running
   type: dispatch
   task_class: repo_fix
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:17

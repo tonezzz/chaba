@@ -1,7 +1,7 @@
 id: timer-alert-idc03-nlm-queue-watch
 title: Timer nlm-queue-watch on idc03 failing
 column: doing
-updated: 2026-12-13 17:15
+updated: 2026-12-13 17:17
 priority: high
 tags:
 - timer-alert
@@ -72,6 +72,13 @@ comms:
     [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure
     on idc02: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo;
     [job-auto-health-idc02] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-13 17:17
+  from: devin
+  text: 'ROOT CAUSE FOUND: not a watcher bug — true positive. 12-13 06:21 run exited 2/crit because notebooklm-rest
+    on idc02 was dead: SIGTERMed 12-12 12:09:17 during the known idc02 mass user-service stop churn (same incident
+    as mddb-ops/gev-cmd-relay, see docs/ssot/jobs/ops/2026-12-12-idc02-mddb-ops-down-eval-smoke-failures.yml) and
+    stayed down ~21.5h — Restart=on-failure does not fire on clean stop. Container restarted 12-13 09:42; /health
+    + /health/auth ok; manual watcher run now rc=0 (dead_queue 135'
 spec: 'Investigate the failure of the user systemd timer `nlm-queue-watch.service` on host idc03, which exited with
   a non-zero exit code at 06:22 on 12-10. Repo: chaba (fleet ops, systemd, host services, timer). Constraints: run
   diagnostics via SSH/journalctl on idc03 as specified in the card note and review CMS timer-timeline-idc03 without
