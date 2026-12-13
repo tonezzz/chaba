@@ -1,0 +1,65 @@
+title: 'VI-Quant Phase 3 — TH-scoped paper-trade tracker (vi-quant-phase-3-th-scoped-paper-trade-t-494959)'
+subtitle: scripts/vi-paper.py — live Phase-0 gate selection, equal-weight paper book vs equal-weight TH universe
+icon: chart-line
+
+decision:
+  summary: >
+    Built scripts/vi-paper.py (stdlib; imports vi-score.py for live
+    scoring and vi-backtest.py for bar fetches) implementing the
+    phase-2 GO verdict scoped to TH names only. Selection each refresh:
+    Phase-0 gate (score>=60 AND price <= 0.77*IV) ranked by score; if
+    fewer than 5 pass, widen to top quintile of the TH score
+    distribution — the fired rule is recorded per refresh. Portfolio is
+    equal-weight (chosen over score-weighting to keep the test clean),
+    paper lots only, quarterly cadence. Benchmark = equal-weight mean
+    of the TH scored universe (79 names), gross of costs. Costs = 0.15%
+    TH round-trip on one-side traded notional. First refresh
+    2026-12-13: gate rule fired with the same 6 names as Phase-0
+    (RCL TOP AEONTS SIRI BBL SPALI, ~166.7k THB each of 1M NAV); NAV
+    998,500 after 1,500 THB cost. Kill criteria armed in the ledger:
+    2 consecutive quarters trailing the EW universe, or live
+    score-vs-forward Spearman <=0 for 2+ refreshes.
+  data_findings: >
+    (1) Re-running vi-score.py live reproduces the Phase-0 gated set
+    exactly (6/6 names, scores within noise) — the absolute gate is
+    stable month-over-month on cached-vs-live fundamentals.
+    (2) THCOM.BK still returns no quoteSummary price — excluded from
+    scored universe as before (79/80 scored).
+    (3) Yahoo adjclose is retroactively re-based on new dividends —
+    mark-to-market MUST refetch full bar history each refresh and
+    re-look-up entry prices under the current basis; storing raw adj
+    values silently drops dividends. vi-paper.py does this via lots
+    {date, thb} valued as thb * adj_now/adj_at(lot_date).
+    (4) Cash accounting must include buys AND sells — first smoke run
+    double-counted NAV (positions without cash debits) before the fix.
+  alternatives_evaluated: >
+    Score-weighted portfolio rejected: equal-weight matches the
+    benchmark construction and isolates the ranking signal. Rank-based
+    (backtest-style) scoring for selection rejected for now: spec says
+    Phase-0 absolute gate for selection; the rank-vs-absolute semantic
+    gap is carried as a caveat in every report. US names and the
+    Layer-2 VI/SMA/ADX trigger explicitly excluded per verdict.
+  caveats: >
+    Carried in every vi-paper report: survivorship-biased universe,
+    overlapping backtest windows, ~5y fundamentals depth, rank-based
+    score semantics vs absolute gate, edge carried by
+    valuation/balance-sheet/dividends not quality pillars, 2025 decay.
+    Refreshes are manual/script-invoked — no timer wired yet (deploy
+    is out of dispatch scope); quarterly near quarter-ends is the
+    intended cadence. Benchmark is gross of costs.
+  files:
+    - scripts/vi-paper.py
+    - docs/reports/vi-paper-ledger.json
+    - docs/reports/vi-paper-2026-12-13.md
+    - docs/reports/vi-paper-2026-12-13.json
+    - docs/ssot/jobs/analysis/2026-12-13-vi-paper-phase3.yml
+  note: >
+    Ledger + refresh reports live in docs/reports/ (committed);
+    data/vi-score + data/vi-backtest caches are gitignored working
+    state. Env overrides for testing: VI_PAPER_LEDGER,
+    VI_PAPER_REPORT_DIR. Commands: refresh (default), status
+    (mark-to-market only).
+  verify: >
+    python3 scripts/vi-paper.py status   # marks ledger vs fresh bars,
+    # no trades/writes. Re-run refresh near a quarter-end; check
+    # docs/reports/vi-paper-<date>.md for rule fired + kill state.
