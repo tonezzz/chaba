@@ -1,7 +1,7 @@
 id: wp-lane-timeline-empty-items-session-ids-gone
 title: wp-lane-timeline writes items=0 — session= ids gone from ada-ai-kraut journal
 column: doing
-updated: 2026-12-13 13:15
+updated: 2026-12-13 13:21
 brief: 'Found during OPS-2274 dispatch 2026-12-13. After un-sticking wp-lane-timeline.timer (every:15m -> on_calendar
   *:0/15), the canonical idc03 job fires correctly but reports items=0 and overwrote WP timeline_block post 872
   empty. Root cause candidates: (a) ada-ai-kraut.service journal contains ZERO session=<hex> matches even over 30d
@@ -52,6 +52,13 @@ comms:
     or systemd-governance.yml. Preflight: ansible-run.sh <playbook> --check --diff --limit idc03 first; controller
     is tony-dell; follow docs/kb/ansible-fleet-change-procedure.md 9-step flow if the fix is non-trivial. If the
     root cause turns out to be in render-jobs.py ou'
+- at: 2026-12-13 13:21
+  from: devin
+  text: 'VERIFIED+FIXED. journal session==0 confirmed but journal retention only ~2d; real finding: mn-ha/michael
+    lane idle since 2026-10-17 (Dec-10 transcripts are tony-lane). Decided against filename fallback (shared pool,
+    no lane tag) and different unit (:8003 is the single funnel for voice+tg+webchat). Ported lane-retention MDDB
+    sid-map (ops plane :11025) into lane-transcript-timeline.py + empty-items write guard. Dry-run idc03: 72 sids->30
+    transcripts->200 items; post 872 rewritten with real Oct-17 '
 action:
   type: dispatch
   status: running
