@@ -7,6 +7,14 @@ ticker, so this panel spans roughly the same ~3yr window as the API JSONs
 — it is NOT a deep-history source. Multi-year history comes from the
 Wayback backfill lane (card set50-factsheet-wayback-history).
 
+PANEL AUTHORITY (declared 2026-12-13): for income-statement /
+balance-sheet / cash-flow fundamentals this panel is AUTHORITATIVE —
+values come from audited filing XLSX. fundamentals_panel.jsonl (SET API
+JSONs) owns ratios, valuation highlights, growth rates and dividend
+events; set50_factsheet_panel.jsonl (Wayback) owns point-in-time
+snapshots predating the API window. Consumers needing IS/BS/CF numbers
+prefer this file; ratios/valuation/dividends prefer fundamentals_panel.
+
 Input : data/set50_factsheets/filings/<T>/*.zip
         data/set50_factsheets/api/<T>/*.json   (for url->period map)
 Output: data/set50_factsheets/xlsx_panel.jsonl   (resumable per zip)
@@ -433,11 +441,45 @@ def find_all_metrics(rows, pred):
     return out
 
 
-def val_for_row(cells, col):
+def note_cols(rows, data_col):
+    """Detect note-reference columns: dense small integers in the label
+    zone (left of the data columns). Note refs (e.g. MTC's '7' beside
+    รวมรายได้) appear on a large fraction of labeled rows; genuine
+    values like EPS appear on 1-2 rows and never reach the threshold."""
+    limit = data_col if data_col is not None else 8
+    counts, labeled = {}, 0
+    for cells in rows:
+        if not label_of(cells):
+            continue
+        labeled += 1
+        for j in range(0, min(limit, len(cells))):
+            n = to_num(cells[j])
+            if n is not None and float(n).is_integer() and 0 < abs(n) < 1000:
+                counts[j] = counts.get(j, 0) + 1
+    if not labeled:
+        return frozenset()
+    return frozenset(j for j, c in counts.items()
+                     if c > max(5, labeled * 0.2))
+
+
+def val_for_row(cells, col, skip=frozenset(), is_eps=False):
     v = value_at(cells, col)
     if v is None:
-        ns = nums_after(cells, 2)  # skip col0/1: label + note-ref zone
-        v = ns[0][1] if ns else None
+        # fallback: scan the label..data zone, skipping detected
+        # note-reference columns. For money metrics also reject bare
+        # positive integers <1000 — the note-ref signature (a real
+        # SET50 line item is never that small after units_mult); EPS
+        # legitimately is small, so it keeps them.
+        end = min(len(cells), (col if col is not None else 8) + 6)
+        for j in range(2, end):
+            if j in skip:
+                continue
+            n = to_num(cells[j])
+            if n is None:
+                continue
+            if not is_eps and float(n).is_integer() and 0 < n < 1000:
+                continue
+            return n
     return v
 
 
@@ -448,6 +490,7 @@ def extract_statement(rows, stmt, mult):
     if col is None:
         return {}, None
     m = cmult if cmult is not None else mult
+    skip = note_cols(rows, col)
     out = {}
     for _stmt, field, pred in [m for m in METRICS if m[0] == stmt]:
         cands = find_all_metrics(rows, pred)
@@ -464,7 +507,7 @@ def extract_statement(rows, stmt, mult):
             # prefer basic EPS over diluted/section headers
             cands.sort(key=lambda c: 0 if "ขั้นพื้นฐาน" in c[1] else 1)
         for _, _lab, cells in cands:
-            v = val_for_row(cells, col)
+            v = val_for_row(cells, col, skip, is_eps=(field == "eps"))
             if v is not None:
                 out[field] = v * (1 if field == "eps" else m)
                 break

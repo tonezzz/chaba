@@ -29,6 +29,12 @@ Layout under data/set50_factsheets/ (gitignored):
   set50_factsheet_panel.jsonl           one flattened row per parsed snap
   harvest_summary.json                  counts/yield per ticker
 
+PANEL AUTHORITY: this panel owns point-in-time factsheet snapshots —
+especially valuation/price history predating the live-API window.
+Audited IS/BS/CF line items prefer xlsx_panel.jsonl; ratios,
+valuation highlights and dividend events prefer
+fundamentals_panel.jsonl.
+
 Usage (from experiments/gold-thb-usd-causality/):
   python3 live/fetch_set_factsheets_wayback.py [--tickers AOT,PTT]
       [--langs th,en] [--limit N] [--delay 0.2] [--workers 6]

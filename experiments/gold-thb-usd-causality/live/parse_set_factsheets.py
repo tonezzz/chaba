@@ -13,6 +13,11 @@ lost even where no canonical name exists yet.
 Units: financial-statement account amounts are as reported by the SET API —
 the normalized 6xx series is in thousand THB (e.g. BANPU 9M2026 revenue
 151,226,095 = ~151.2B THB); per-share fields like eps are in THB/share.
+
+PANEL AUTHORITY: this file owns ratios, valuation highlights, growth
+rates and dividend events. For audited IS/BS/CF line items prefer
+xlsx_panel.jsonl (parse_set_filings_xlsx.py); Wayback snapshots own
+pre-API-window history (set50_factsheet_panel.jsonl).
 """
 import json, os, csv, sys, glob
 
