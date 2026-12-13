@@ -1,7 +1,7 @@
 id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
 column: backlog
-updated: 2026-12-13 13:47
+updated: 2026-12-13 13:48
 brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
   /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
@@ -119,6 +119,13 @@ comms:
   text: 'chaba-side lane migration implemented: all devin-handoff job-ledger writers + lesson-bank/backfill writers
     now POST board-api /memory (confirmed+tool+from=chaba); new scripts/lib/memory_door.py; payload shapes verified
     against real do_memory policy — running tests, writing outcome'
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'DONE (chaba scope, commit e672b9cec16 on dispatch branch). All chaba-side writers of door-managed collections
+    now POST board-api /memory: devin-dispatch/devin-dispatch-watch/claude-dispatch/job-run mddb_job + runner-agent
+    job_ledger_write + ledger-repair (ada-ha-bank-devin-handoff, confirmed:true asserted), dispatch_repos.bank_outcome_lessons
+    (devin-lesson-bank), lesson-mddb-backfill (chaba-lessons). New scripts/lib/memory_door.py. Payload shapes verified
+    live against real do_memory+SSOT (leader'
 requests:
 - id: the-card-requests-migrating-ag-cb82cf
   ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
