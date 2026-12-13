@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: backlog
-updated: 2026-12-13 18:25
+updated: 2026-12-13 18:47
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -151,6 +151,9 @@ comms:
     doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md) but th — verified withheld — work present
     (outcome doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md) but the unit exit is unverifiable
     (no exit rec [evt-d25948d5cfb16d2a]'
+- at: 2026-12-13 18:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
 action:
   type: dispatch
   status: queued
