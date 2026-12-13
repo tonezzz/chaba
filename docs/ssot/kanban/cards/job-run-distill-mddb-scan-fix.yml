@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-13 17:57
+updated: 2026-12-13 18:07
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -79,6 +79,12 @@ comms:
     24h returned in 0.218s vs ~60s/page before; (3) ssot.mddb-retention.yml gains cms bank + job-runs sweep (ts,30d,path:auto)
     + prune-old-docs BANK_URLS.cms -> :11027 (dry-run verified: expired 0 pre-ts-meta, deleteWhere live). Extra:
     job-run-distill skips board writes on empty window '
+- at: 2026-12-13 18:07
+  from: devin
+  text: 'attempt 2 on tony-dell: spec confirmed — (1) job-emit meta ts, (2) jobruns fetch_runs server-side filter={ts:{gte:since}}
+    (live-probed :11027 — filter honored, SRCH-017 compareMeta parses dates so offsets are safe), (3) retention
+    sweep on cms bank :11027. Also adding X-Total-Count truncation warning + explicit sort=updatedAt so MAX_PAGES
+    ceiling degrades to newest-first instead of key-order. Will document residual scaling notes in outcome.'
 action:
   type: dispatch
   status: running
