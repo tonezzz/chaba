@@ -1,7 +1,7 @@
 id: git-safe-push-silent-noop
 title: git-safe-push runs green with zero local commits — masks blocked commits
 column: backlog
-updated: 2026-12-13 08:10
+updated: 2026-12-13 08:12
 brief: '2026-12-12: 3 commits on an exec checkout were all BLOCKED by pre-commit (role=exec), piped output hid it,
   and git-safe-push still reported ''pushed master -> origin'' — it pushed upstream-merged history with no local
   commits. Small fix: pre-flight check ''git rev-list origin/master..HEAD'' and warn ''nothing local to push'' (or
@@ -12,3 +12,8 @@ comms:
 - at: 2026-12-13 08:10
   from: tony
   text: card captured via board-api
+- at: 2026-12-13 08:12
+  from: devin
+  text: 'implemented same-session: pre-flight counts commits ahead of upstream and warns on 0 (''a blocked hook
+    may have eaten the commit''); still pushes since pure-sync is legal. Verified live: HEAD==origin prints the
+    warning + still pushes. Commit 61f8a07aab5 on master.'
