@@ -8294,6 +8294,45 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     only). Runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
 
 
+- id: vi-paper-monitor
+  name: VI paper-trade weekly monitor — mark-to-market anomaly alerts only
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/scripts/vi-paper-monitor.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper-monitor.py
+  note: 'card vi-paper-off-cycle-monitor-weekly-mark-a-da33ab. Weekly
+    mark-to-market watch BETWEEN quarterly refreshes: vi-paper-monitor.py
+    reuses vi-paper.py internals via importlib (same pattern as
+    vi-flags-backtest.py) to mark ledger positions + benchmark vs
+    docs/reports/vi-paper-ledger.json — NO scoring, NO trades, NO ledger
+    writes. Alert-only: posts ONE deduped board-api /inbox entry (state
+    ~/var/chaba/vi-paper-monitor-state.json, VI_PAPER_MONITOR_STATE
+    override; re-alerts only on signature change or >28d) when any
+    holding is <=-15% since entry or <=-10% on the week, any holding is
+    stale-flagged (delisted/halted/data gap), |excess vs bench| >10pp
+    since last refresh, or the ledger kill state changes. WHY: without
+    it, catastrophic events (fraud, delisting, blown earnings) wait up
+    to 3 months for the next refresh; this gives early WARNING — exits
+    remain a quarterly-refresh or manual Tony decision. Normal weeks are
+    silent — emit_run writes the job-runs envelope, script prints one
+    journald line. TIMING: Sun 06:00 Asia/Bangkok, after weekend bars
+    settle; ~2 months before the Feb-15 refresh so the first live
+    quarter is watched. Persistent=true catches missed runs.
+    RandomizedDelaySec=5min added by renderer. HOST: tony_dell exec
+    checkout, same as vi-paper-refresh (market-data cluster,
+    residential Yahoo path). condition_path guards the not-yet-merged
+    script — the unit skips cleanly until chaba-repo-sync lands it
+    post-merge (same pattern as jobs whose ExecStart arrives via a
+    pending branch). timeout 15m — bars-only refetch of ~85 names
+    measured <1min warm on idc02. No secrets — public Yahoo endpoints
+    only. Runbook: docs/ssot/jobs/trading/2026-12-13-vi-paper-monitor.yml'
+
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
