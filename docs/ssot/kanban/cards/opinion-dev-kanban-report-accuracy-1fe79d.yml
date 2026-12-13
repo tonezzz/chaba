@@ -1,7 +1,7 @@
 id: opinion-dev-kanban-report-accuracy-1fe79d
 title: 'Opinion: dev-kanban report accuracy'
 column: backlog
-updated: 2026-12-13 11:40
+updated: 2026-12-13 13:27
 priority: medium
 tags:
 - opinion
@@ -74,13 +74,16 @@ comms:
 - at: 2026-12-13 11:40
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:40'
+- at: 2026-12-13 13:27
+  from: tony
+  text: retry requested
 spec: 'Goal: Verify the dev-kanban report accuracy against live board state and ensure it is updated within the
   last hour. Host/Repo: host idc02, repo chaba. Constraints: Only use facts from the card context without inventing
   new paths or decisions. Done-condition: The runner verifies the dev-kanban report against live board state and
   confirms its accuracy and recent update within the last hour.'
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -121,13 +124,9 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797136771.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-opini'
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 | devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797136771.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMEN'
-  runner: idc02
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-opini'
 claim:
   since: 2026-12-13 11:39
