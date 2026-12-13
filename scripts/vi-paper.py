@@ -695,9 +695,18 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
         "| Sym | Cost | Value | Ret |",
         "|---|---|---|---|",
     ]
+    stale_syms = []
     for sym, m in sorted((p.get("positions") or {}).items()):
-        lines.append(f"| {sym} | {_f(m['cost'])} | {_f(m['value'])} | "
+        if m.get("stale"):
+            stale_syms.append(sym)
+        tag = " (stale)" if m.get("stale") else ""
+        lines.append(f"| {sym}{tag} | {_f(m['cost'])} | {_f(m['value'])} | "
                      f"{_pct(m['ret'])} |")
+    if stale_syms:
+        lines += ["",
+                  "stale = no recent price bars (delisted/halted/data "
+                  "gap) - marked at cost, return overstated: "
+                  + ", ".join(stale_syms)]
     lines += [
         "",
         "## Kill criteria",
