@@ -8260,6 +8260,19 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (10:45); first manual run executed 2026-12-12 from this script.
     Install after merge + repo-sync: render-jobs.py --host tony_dell
     --ids dell-restic-offsite-prune --install.'
+- id: portfolio-my-page
+  name: My-Portfolio wiki page — cross-asset snapshot upsert
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/portfolio-snapshot && python3 live/my_portfolio.py >> %h/bank-harvest/my_portfolio.log 2>&1'
+  note: 'Composes kasset_summary.json (funds) + gold-eval state
+    (position/watch/costbasis) into Education:My-Portfolio via
+    board-api /lesson, posting only on content change (sha1 state in
+    ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
+    x spot FX -> THB approx; cash/untracked assets excluded.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
