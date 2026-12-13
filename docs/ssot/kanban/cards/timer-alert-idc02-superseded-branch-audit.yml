@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
-column: backlog
-updated: 2026-12-13 17:44
+column: doing
+updated: 2026-12-13 18:01
 priority: high
 tags:
 - timer-alert
@@ -68,6 +68,9 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:01
+  from: idc02
+  text: claimed
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -75,7 +78,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -116,12 +119,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-13 17:22
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: idc02
 claim:
-  since: 2026-12-13 17:20
+  since: 2026-12-13 18:01
