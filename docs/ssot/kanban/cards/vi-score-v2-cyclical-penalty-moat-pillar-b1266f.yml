@@ -1,7 +1,7 @@
 id: vi-score-v2-cyclical-penalty-moat-pillar-b1266f
 title: 'vi-score v2: cyclical penalty + moat pillar fix (gated on paper-track maturity)'
 column: doing
-updated: 2026-12-13 14:12
+updated: 2026-12-13 14:20
 spec: 'DEFERRED improvement — do NOT dispatch until the OPS-2286 paper track has >=2 quarterly refreshes of live
   data (changing the scorer mid-experiment contaminates the track record).
 
@@ -147,6 +147,13 @@ comms:
     Dispatch closeout:; LiteLLM does NOT fail over between same-`model_name` deployments for `/v1/embedd; The card
     lives in the chaba kanban but the fix target was the ada-voice repo — c; `git check-ignore` before choosing
     a state path: `data/` and '
+- at: 2026-12-13 14:20
+  from: devin
+  text: 'DONE (parallel track, commit 257b0980): scorer v2 implemented behind opt-in --scorer flag on vi-score.py
+    + vi-backtest.py — v1 default byte-identical, OPS-2286 track uncontaminated. Root cause of flat moat found:
+    revenue was never fetched (no revenue type in TS_TYPES) + gutted incomeStatementHistory -> all moat inputs at
+    defaults (16/16 names moat=0.33 confirmed). v2 adds ni_swing cyclical penalty (>3x capped), real moat proxies
+    (2x margin CV + rd_rev + capex_rev), mid-cycle NI normalization for'
 action:
   type: dispatch
   status: running
