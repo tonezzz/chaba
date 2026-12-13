@@ -1,7 +1,7 @@
 id: idc02-unit-drift-converge-4-emit-jobs-un
 title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
 column: doing
-updated: 2026-12-13 12:06
+updated: 2026-12-13 12:33
 brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
   and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
   on idc02 — full converge would ACTIVATE them (new hourly telemetry emit timers); (2) ~60 unit files mode-drift
@@ -91,6 +91,13 @@ comms:
     (idc03-only by prior decision; stale merges keep resurrecting them — OPS-2283 resolved-by-branch). (2) Live
     --check verification of the playbook fix running against idc03 (has pending emit units, 316-file manifest) —
     will post rc when done. Trail '
+- at: 2026-12-13 12:33
+  from: devin
+  text: 'DONE. Emit jobs legit (ssot.jobs.yml declares all 3 on idc02; condition_paths+scripts verified) -> converged
+    via ansible-run.sh jobs-units-converge --limit idc02 -e jobs_units_apply=true -e card_id=...: 3 emit timers
+    enabled+started, ExecMainStatus=0, tool-calls.jsonl receiving idc02 events; ~60 mode bits + fleet-restic-backup
+    content drift also converged; verify 50 timers 0 problems. ROOT CAUSE of why this needed manual dispatch: --check
+    exits rc=2 on not-yet-installed units -> converge-check s'
 action:
   type: dispatch
   status: running
