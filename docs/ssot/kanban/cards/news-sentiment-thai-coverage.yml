@@ -1,7 +1,7 @@
 id: news-sentiment-thai-coverage
 title: 'News sentiment: Thai-language coverage for thb/set assets'
 column: doing
-updated: 2026-12-13 13:15
+updated: 2026-12-13 13:23
 brief: thb/set sentiment assets query Google News ceid=TH:en (English-only) and the lexicon strips non-[a-z- ] chars
   so Thai titles score 0 — the actual SET/BOT discourse (kaohoon, Thansettakij) never enters the series. Add TH:th
   queries + Thai-capable scoring.
@@ -73,6 +73,13 @@ comms:
   text: 'picked design (a): TH:th feeds merged into same thb/set headline pool + compact Thai finance lexicon in
     lexicon scorer (LLM path already multilingual). pub-ts card still doing on tony-dell — leaving pub field to
     it, will note seam. implementing now.'
+- at: 2026-12-13 13:23
+  from: devin
+  text: 'DONE (commit 2a73e4f116b, rebased onto master incl pub-ts 970234c0a43). Design (a): thb/set each merge
+    en+th Google News feeds (hl=th&gl=TH&ceid=TH:th) into one pool; Thai finance lexicons in lexicon scorer (no
+    LLM required — never stalls); thb BOT rate phrases context-gated via th_rules so Fed/HK news cant score inverted;
+    set-th require_re demands Thailand anchor w/ foreign-region lookahead. JSONL now {date,asset,title,source,score,pub,lang}
+    — merged cleanly with pub-ts card. DRY-RUN EVIDENCE: '
 action:
   type: dispatch
   status: running
