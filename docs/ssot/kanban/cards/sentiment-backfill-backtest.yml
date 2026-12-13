@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
 column: doing
-updated: 2026-12-13 16:41
+updated: 2026-12-13 16:43
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -248,6 +248,17 @@ comms:
     all artifacts verified safe — code on origin branch dispatch/20261213-142526-goal-data-backed-answer-to-doe
     (commit 03f8ddd), and the expensive data is archived on tony-dell exec checkout at experiments/gold-thb-usd-causality/data/news_sentiment_{xau,thb,set}_hist.csv
     (2173d each) '
+- at: 2026-12-13 16:43
+  from: devin
+  text: 'attempt 3 (con01) recovery DONE: cherry-picked the 3 stranded lab commits from origin/dispatch/20261213-142526
+    (merge-sweep had only taken the card yml) — GDELT fetch/build scripts, score_window SENTIMENT_CSV envs, set_backtest
+    F/G/H variants, jobs doc + outcome doc all now on this branch.'
+- at: 2026-12-13 16:43
+  from: devin
+  text: 'VERIFIED end-to-end: news_sentiment_{xau,thb,set}_hist.csv (2173d each 2021-01-01->2026-12-13, source=gdelt_timeline)
+    + 6 raw JSONs live on tony-dell data/ + data/gdelt_raw/. Gold eval reproduces attempt-2 numbers EXACTLY on its
+    returns.csv (thr 57.98 / sentgate 56.48 / sentaug 52.27 / sentsolo 53.87). SET eval reproduces all 6 indices
+    at floor .10 and the .20 collapse.'
 action:
   type: dispatch
   status: running
