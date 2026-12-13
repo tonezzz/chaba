@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
-column: doing
-updated: 2026-12-13 18:50
+column: backlog
+updated: 2026-12-13 18:52
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -154,9 +154,18 @@ comms:
     is the right scope primitive: it commits only the nam; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked,
     verified live 2026-12-13 — ; [ops-kanban-commit-guard] [root cause + fix 17:28 +07] Not a lifecycle bounce.
     S; Dispatch worktree data/ snapshots CAN be stale copies of trac'
+- at: 2026-12-13 18:52
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261213-185005-root-cause-verified-2026-12-13.service: Failed with result
+    ''exit-code''. | devin-task-20261213- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 18:52
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185005-root-cause-verified-2026-12-13 (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -166,8 +175,12 @@ action:
     stale_running: 2026-12-13 18:15
     zero_commit: 2026-12-13 18:16
   verified: false
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'exit=1 sk-20261213-185005-root-cause-verified-2026-12-13.service: Failed with result ''exit-code''.
+    | devin-task-20261213-185005-root-cause-verified-2026-12-13.service: Consumed 15.201s CPU time over 1min 37.285s
+    wall clock time, 314.6M memory peak.'
   runner: tony-macbook
+  result: 'exit=1 sk-20261213-185005-root-cause-verified-2026-12-13.service: Failed with result ''exit-code''. |
+    devin-task-20261213-185005-root-cause-verified-2026-12-13.service: Consumed 15.201s CPU time over 1min 37.285s
+    wall clock time, 314.6M memory peak.'
 claim:
   since: 2026-12-13 18:49
