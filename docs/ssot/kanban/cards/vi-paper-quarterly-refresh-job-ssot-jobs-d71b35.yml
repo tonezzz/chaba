@@ -1,7 +1,7 @@
 id: vi-paper-quarterly-refresh-job-ssot-jobs-d71b35
 title: vi-paper quarterly refresh job (ssot.jobs.yml + render-jobs install)
-column: doing
-updated: 2026-12-13 13:40
+column: review
+updated: 2026-12-13 13:46
 spec: 'Phase-3 paper tracker (OPS-2286, scripts/vi-paper.py on master) shipped the script + baseline ledger but
   NO scheduled refresh — currently manual. Add a quarterly systemd job that runs the refresh near each quarter-end.
 
@@ -75,14 +75,44 @@ comms:
     after tracing persistence: kanban-commit GENERATED_RE does NOT sweep docs/reports/vi-paper-*, so the job self-commits
     via new scripts/vi-paper-commit.sh (pathspec-scoped, CHABA_ROLE_COMMIT_OK + git-safe-push.sh, secrets-vault-sync
     precedent); ExecStart[1] runs only on refresh su'
+- at: 2026-12-13 13:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 691213-131219-phase-3-paper-tracker-ops-2286/transcript.json | devin-task-25691213-131219-phase-3-paper-tracker-o'
+- at: 2026-12-13 13:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 13:46
+  from: chaba
+  text: pushed dispatch/25691213-131219-phase-3-paper-tracker-ops-2286 to origin
+- at: 2026-12-13 13:46
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 13:46
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 13:46
+  from: chaba
+  text: auto-merged 85d7d4e7 (dispatch/25691213-131219-phase-3-paper-tracker-ops-2286) → origin/master
+- at: 2026-12-13 13:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-131219-phase-3-paper-tracker-ops-2286,
+    branch dispatch/25691213-131219-phase-3-paper-tracker-ops-2286'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 691213-131219-phase-3-paper-tracker-ops-2286/transcript.json | devin-task-25691213-131219-phase-3-paper-tracker-ops-2286.service:
+    Consumed 6min 4.944s CPU time over 28min 43.128s wall clock time, 945.6M memory peak, 721.8M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-13 13:11
+review_kind: verify
