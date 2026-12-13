@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
 column: backlog
-updated: 2026-12-13 18:03
+updated: 2026-12-13 18:17
 priority: high
 tags:
 - timer-alert
@@ -334,13 +334,21 @@ comms:
     (curl 100.123.163.11:11434 refused; ollama.service inactive on idc02). Two truths possible: (a) ollama retired/moved
     -> probe target list is stale, fix the probe config; (b) ollama should run -> start it on idc02. Check ssot.services/ssot.jobs
     for ollama''s intended host BEFORE touching the probe — do not ''fix'' the probe to hide a real outage.'
+- at: 2026-12-13 18:17
+  from: tony
+  text: retry requested
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
   the CMS `timer-timeline-idc03` to identify the root cause of the failure. The done-condition is verified when
   the failure cause is identified and documented or resolved on idc03.
 action:
-  status: failed
+  status: queued
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -382,13 +390,9 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797159711.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-time'
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797159711.service:
-    Main process exited, code=exited, status=2/INVALIDARGUME'
-  runner: idc02
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-time'
 claim:
   since: 2026-12-13 18:01

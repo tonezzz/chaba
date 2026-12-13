@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
-column: doing
-updated: 2026-12-13 18:15
+column: backlog
+updated: 2026-12-13 18:17
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -221,9 +221,20 @@ comms:
     RETRY PASSES DONE — final state: 51/51 tickers; /home/tony/ansible on idc02 is a git repo with history but ALL
     working files unt; A same-day second `lane_gate.py review` overwrites `<date>-promotion-review.json; Disk-only
     collections skipped `restoreIndexes` entirely (guar'
+- at: 2026-12-13 18:17
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-181547-goal-fundamentals-valuation-co.service:
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-181547-goal-fundamentals-valuation-co (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:47'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -265,9 +276,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
-    S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
-    with a declared matching subject_host + mcp_debug allowlist'
-  runner: idc02
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-181547-goal-fundamentals-valuation-co.service:
+    Failed with result ''exit-code''. | devin-task-20261213-181547-goal-fundamentals-valuation-co.service: Consumed
+    8.997s CPU time.'
+  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-181547-goal-fundamentals-valuation-co.service:
+    Failed with result ''exit-code''. | devin-task-20261213-181547-goal-fundamentals-valuation-co.service: Consumed
+    8.997s CPU time.'
 claim:
   since: 2026-12-13 18:15
