@@ -1,7 +1,7 @@
 id: news-sentiment-auto-eval
 title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
-column: doing
-updated: 2026-12-13 18:51
+column: backlog
+updated: 2026-12-13 18:53
 brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
   job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
   continuous evidence.
@@ -174,21 +174,36 @@ comms:
     is safe to run every attempt: it writes the dated report p; lane_gate `review` writes `<date>-promotion-review.json`
     — a second same-day rev; news_sentiment.csv coverage started 2026-12-05; only ~3 OOS prediction days exis; [lab-usd-thb-stale-since-1206]
     primer injected 8 lesson(s): D'
+- at: 2026-12-13 18:53
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261213-185130-add-a-scheduled-eval-in-the-go.service: Failed with result
+    ''exit-code''. | devin-task-20261213- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 18:53
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185130-add-a-scheduled-eval-in-the-go (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:53
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 19:23'
 action:
   type: dispatch
-  status: running
+  status: failed
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261213-131123-add-a-scheduled-eval-in-the-go/transcript.json
-    | devin-task-20261213-131123-add-a-scheduled-eval-in-the-go.service: Consumed 1min 17.459s CPU time, 349.5M
-    memory peak, 0B memory swap peak.'
+  result: 'exit=1 sk-20261213-185130-add-a-scheduled-eval-in-the-go.service: Failed with result ''exit-code''. |
+    devin-task-20261213-185130-add-a-scheduled-eval-in-the-go.service: Consumed 15.982s CPU time over 1min 40.708s
+    wall clock time, 388.3M memory peak.'
   sweep:
     session_gone: 2026-12-13 13:32
     conflict_sig: 5078a5c7b9b3|experiments/gold-thb-usd-causality/score_window.py
   runner: tony-macbook
+  last_failure: 'exit=1 sk-20261213-185130-add-a-scheduled-eval-in-the-go.service: Failed with result ''exit-code''.
+    | devin-task-20261213-185130-add-a-scheduled-eval-in-the-go.service: Consumed 15.982s CPU time over 1min 40.708s
+    wall clock time, 388.3M memory peak.'
 claim:
   since: 2026-12-13 18:50
 review_kind: verify
