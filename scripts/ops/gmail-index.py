@@ -4,6 +4,8 @@
 Phases:
   estimate   — resultSizeEstimate for a query (no fetching)
   scan       — paginate messages.list + format=metadata -> JSONL rows
+  fetch      — format=full per input row -> body text + attachment
+               manifest; --attdir also downloads attachments
   attachment — fetch one attachment by message_id+attachment_id -> file
 
 Token: ~/.config/secrets/ada-gmail-token.json (refresh-token flow).
@@ -12,8 +14,11 @@ Usage:
   gmail-index.py estimate "from:kasikornbank"
   gmail-index.py scan "from:kasikornbank" --out /tmp/kbank.jsonl [--max 20000]
   gmail-index.py scan "..." --rcat gdrive:bank-statements/index/kbank.jsonl
+  gmail-index.py fetch --in idx.jsonl --out bodies.jsonl \
+      [--attdir DIR] [--limit N]
 """
-import argparse, base64, json, sys, time, urllib.parse, urllib.request
+import argparse, base64, html, json, re, sys, time
+import urllib.parse, urllib.request
 from pathlib import Path
 
 TOKEN_FILE = Path.home() / ".config/secrets/ada-gmail-token.json"
@@ -105,6 +110,99 @@ def attachment(msg_id, att_id, out):
     print(f"wrote {len(data)} bytes -> {out}", file=sys.stderr)
 
 
+def _b64url(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def _html_text(h):
+    h = re.sub(r"(?is)<(script|style|head)[^>]*>.*?</\1>", " ", h)
+    h = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h[1-6])>", "\n", h)
+    h = re.sub(r"<[^>]+>", " ", h)
+    h = html.unescape(h)
+    return re.sub(r"[ \t]+", " ", h)
+
+
+def _walk(payload, plain, htmls, atts):
+    mt = payload.get("mimeType", "")
+    body = payload.get("body", {})
+    fn = payload.get("filename") or ""
+    if fn and body.get("attachmentId"):
+        atts.append({"filename": fn, "mime": mt,
+                     "attachmentId": body["attachmentId"],
+                     "size": body.get("size", 0)})
+    elif body.get("data"):
+        if mt == "text/plain":
+            plain.append(_b64url(body["data"]))
+        elif mt == "text/html":
+            htmls.append(_b64url(body["data"]))
+    for part in payload.get("parts", []) or []:
+        _walk(part, plain, htmls, atts)
+
+
+def fetch_rows(inp, out, attdir=None, limit=0):
+    """For each metadata row in `inp` (needs .id), fetch format=full and
+    append body + attachment manifest to `out`. Resumable: rows already
+    present in `out` (by id) are skipped."""
+    done = set()
+    op = Path(out)
+    if op.exists():
+        with open(op, errors="replace") as f:
+            for line in f:
+                try:
+                    done.add(json.loads(line).get("id"))
+                except Exception:
+                    pass
+    n = 0
+    with open(inp, errors="replace") as fi, open(out, "a") as fo:
+        for line in fi:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            mid = row.get("id")
+            if not mid or mid in done:
+                continue
+            try:
+                m = api(f"messages/{mid}", {"format": "full"})
+            except Exception as e:
+                print(f"  ! {mid}: {e}", file=sys.stderr)
+                continue
+            pl = m.get("payload", {})
+            plain, htmls, atts = [], [], []
+            _walk(pl, plain, htmls, atts)
+            if plain:
+                body = b"".join(plain).decode("utf-8", "replace")
+            elif htmls:
+                body = _html_text(
+                    b"".join(htmls).decode("utf-8", "replace"))
+            else:
+                data = pl.get("body", {}).get("data")
+                body = (_b64url(data).decode("utf-8", "replace")
+                        if data else "")
+            row["body"] = body[:200_000]
+            row["attachments"] = atts
+            fo.write(json.dumps(row, ensure_ascii=False) + "\n")
+            fo.flush()
+            n += 1
+            if attdir and atts:
+                adir = Path(attdir)
+                adir.mkdir(parents=True, exist_ok=True)
+                for a in atts:
+                    try:
+                        ad = api(f"messages/{mid}/attachments/"
+                                 f"{a['attachmentId']}")
+                        data = base64.urlsafe_b64decode(ad["data"] + "==")
+                        safe = re.sub(r"[^\w.\-]+", "_",
+                                      a["filename"])[:80] or "att"
+                        (adir / f"{mid}-{safe}").write_bytes(data)
+                    except Exception as e:
+                        print(f"  ! att {mid}: {e}", file=sys.stderr)
+            if n % 50 == 0:
+                print(f"  {n} fetched...", file=sys.stderr)
+            if limit and n >= limit:
+                break
+    print(f"fetched {n} new rows -> {out}", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -114,11 +212,18 @@ def main():
     p.add_argument("--max", type=int, default=100000)
     a = sub.add_parser("attachment")
     a.add_argument("msg_id"); a.add_argument("att_id"); a.add_argument("out")
+    f = sub.add_parser("fetch")
+    f.add_argument("--in", dest="inp", required=True)
+    f.add_argument("--out", required=True)
+    f.add_argument("--attdir")
+    f.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
     if args.cmd == "estimate":
         estimate(args.q)
     elif args.cmd == "scan":
         scan(args.q, args.out, args.max)
+    elif args.cmd == "fetch":
+        fetch_rows(args.inp, args.out, args.attdir, args.limit)
     else:
         attachment(args.msg_id, args.att_id, args.out)
 
