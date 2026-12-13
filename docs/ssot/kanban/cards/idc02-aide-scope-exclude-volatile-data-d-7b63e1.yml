@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
 column: doing
-updated: 2026-12-13 16:10
+updated: 2026-12-13 16:14
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -244,6 +244,13 @@ comms:
   text: 'attempt 3 (tony-dell): prior branch dispatch/20261213-141912 has the full verified deliverable but was
     merge-held on a suite-timeout flake. Re-landing its exact tree on this branch; apply still gated on the two
     open requests.'
+- at: 2026-12-13 16:14
+  from: devin
+  text: 'dispatch 160858 done: re-landed the reviewed deliverable from held branch dispatch/20261213-141912 (byte-identical,
+    commit 86357ec4669) — prior hold was a 240s suite-timeout flake, not a code problem. Live re-check on idc02:
+    first real aide run FINISHED 15:00:32 after 12.5h wall / 13h41m CPU; service inactive so tomorrow 01:50 run
+    is unblocked; /etc still stock (COPYNEWDB=no, no drop-in). Decision unchanged: option (a) exclusions + COPYNEWDB=ifnochange,
+    idc02-only via aide_rescope_hosts. Apply s'
 action:
   type: dispatch
   status: running
