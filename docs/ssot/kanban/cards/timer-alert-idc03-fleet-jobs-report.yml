@@ -1,7 +1,7 @@
 id: timer-alert-idc03-fleet-jobs-report
 title: Timer fleet-jobs-report on idc03 failing
-column: doing
-updated: 2026-12-13 20:01
+column: backlog
+updated: 2026-12-13 20:02
 priority: high
 tags:
 - timer-alert
@@ -163,13 +163,25 @@ comms:
 - at: 2026-12-13 20:01
   from: chaba
   text: started devin-task-timer-alert-idc03-fleet-jobs-report-1797166891 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 20:02
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 20:02
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 20:02
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 21:02'
 spec: Investigate the timeout failure of `fleet-jobs-report.service` on host idc03, where the last run occurred
   on 12-11 at 07:56 with a result of timeout. Target host is idc03 and target repo is chaba. Constraints are to
   inspect the systemd journal using `journalctl --user -u fleet-jobs-report.service` on idc03 and reference CMS
   `timer-timeline-idc03` as noted in the card. The verifiable done-condition is a documented diagnosis of the root
   cause of the timeout in the journal logs and CMS timeline for `fleet-jobs-report.service` on idc03.
 action:
-  status: running
+  status: failed
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -215,14 +227,14 @@ action:
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-13 18:32
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5 | exit=2 ly profile. | devin-task-timer-alert-idc03-fleet-jobs-report-1797166891.service:
+    Main process exited, code=exited, status=2/INVALIDA'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 ly profile. | devin-task-timer-alert-idc03-fleet-jobs-report-1797161512.service:
+    quota_exceeded:S2 did 5/5 | exit=2 ly profile. | devin-task-timer-alert-idc03-fleet-jobs-report-1797166891.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task'
   verified: false
   runner: idc02
   task_id: timer-alert-idc03-fleet-jobs-report-1797166891
 claim:
   since: 2026-12-13 20:01
-  session: timer-alert-idc03-fleet-jobs-report-1797166891
