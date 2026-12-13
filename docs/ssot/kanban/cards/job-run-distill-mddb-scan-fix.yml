@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-13 17:50
+updated: 2026-12-13 17:51
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -31,6 +31,16 @@ comms:
 - at: 2026-12-13 17:50
   from: tony-macbook
   text: claimed
+- at: 2026-12-13 17:51
+  from: chaba
+  text: started devin-task-20261213-175105-job-run-distill-add-ts-meta-se on tony-macbook (dispatch)
+- at: 2026-12-13 17:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): job-run-distill''s MDDB scan is O(entire job-runs collection) via 40 sequential
+    o; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a; mddb deleteWhere re-evaluates
+    the meta filter over the WHOLE collection per call; [job-auto-health-idc03] [job-health-sweep] NEW failure on
+    idc03: prune-old-docs ; [job-auto-health-idc03] [job-health-sweep] still-failing summary on idc03 (16 jo; [job-auto-health-idc03]
+    [job-health-sweep] still-failing summ'
 action:
   type: dispatch
   status: running
