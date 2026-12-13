@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: backlog
-updated: 2026-12-12 08:26
+updated: 2026-12-13 17:15
 priority: high
 tags:
 - timer-alert
@@ -88,9 +88,66 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-12 08:03) of `chaba-bge-education-shadow.service` on `idc03` result=timeout
     — investigate journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:15
+  from: devin
+  text: 'diagnosis (2026-12-13 batch triage): NOT slow — the job hangs on IO. CPU-seconds consumed vs wall timeout
+    show near-zero CPU (e.g. prune-old-docs 9s CPU in 3h wall, fleet-jobs-report 11s in 5min). Pattern: a network/ssh/mddb
+    call without a timeout — likely ssh to an unreachable host (idc01 is offline) or a stalled HTTP endpoint. FIX
+    PATTERN: add timeouts to the network calls (ssh ConnectTimeout, urllib timeout) and/or drop dead hosts from
+    the fan-out.'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-13 17:15
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-13 17:15
+  from: tony
+  text: queued for processing
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: done
+  status: queued
+  type: dispatch
+  lane: free_lane
+  lane_source: timer-alert
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/timer-alert-idc03-chaba-bge-education-shadow.json
+  target_host: idc02
+  lane_envelope:
+    id: timer-alert-idc03-chaba-bge-education-shadow
+    card: timer-alert-idc03-chaba-bge-education-shadow
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/timer-alert-idc03-chaba-bge-education-shadow.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
