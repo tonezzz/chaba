@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: done
-updated: 2026-12-13 08:37
+updated: 2026-12-13 09:09
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -163,6 +163,9 @@ comms:
     wrong since codify (never actually uploaded — heartbeat caught it); DELETE_LOCAL case bug kept locals; timeout
     5m->4h. Design note: GDRIVE_BACKUP_KEEP=2 counts FILES not per-bank — mddb-embed can lose all local copies to
     gdrive-only while ops keeps 2. Acceptable under 3-2-1 but p'
+- at: 2026-12-13 09:09
+  from: chaba
+  text: 'restic-restore-drill 2026-12-13 FAIL @tony-dell: all candidate repos unreadable (auth or repo damage?)'
 action:
   type: dispatch
   repo: chaba
