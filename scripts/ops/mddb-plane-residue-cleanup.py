@@ -15,6 +15,8 @@ This script, per residue collection on :11023:
   4. (delete phase) POST /v1/delete-collection on :11023
 
 Phases: plan | migrate | verify | delete | all-but-delete
+Optional collection filter: any phase accepts collection names as extra
+args (e.g. `plan ada-cms-pages`) to scope the run to a subset of residue.
 Canonical routing mirrors backend/mddb_client.py OPS/CMS prefixes, with
 host-logs*/device-telemetry pinned to :11026 (the host-logs plane).
 """
@@ -113,19 +115,28 @@ def stats(base):
         return {"__error__": str(e)}
 
 
-def residue_collections():
+def residue_collections(only=None):
     st = stats(PLANES["primary"])
     out = {}
     for name in sorted(st):
+        if only and name not in only:
+            continue
         p = plane_for(name)
         if p:
             out[name] = (p, st[name])
     return out
 
 
+def _filter_plan(plan):
+    only = set(sys.argv[2:])
+    if not only:
+        return plan
+    return {k: v for k, v in plan.items() if k in only}
+
+
 def phase_plan():
     os.makedirs(BACKUP_DIR, exist_ok=True)
-    res = residue_collections()
+    res = residue_collections(set(sys.argv[2:]) or None)
     plan = {}
     for name, (plane, count) in res.items():
         port = PLANES[plane].split(":")[-1].split("/")[0]
@@ -171,7 +182,7 @@ def phase_plan():
 
 
 def phase_migrate():
-    plan = json.load(open(os.path.join(BACKUP_DIR, "plan.json")))
+    plan = _filter_plan(json.load(open(os.path.join(BACKUP_DIR, "plan.json"))))
     for name, info in plan.items():
         mig = os.path.join(BACKUP_DIR,
                            f"{info['plane']}__{name}__migrate.jsonl")
@@ -194,7 +205,7 @@ def phase_migrate():
 
 
 def phase_verify():
-    plan = json.load(open(os.path.join(BACKUP_DIR, "plan.json")))
+    plan = _filter_plan(json.load(open(os.path.join(BACKUP_DIR, "plan.json"))))
     for name, info in plan.items():
         base = PLANES[info["plane"]]
         canon = canon_index(base, name)
@@ -205,7 +216,7 @@ def phase_verify():
 
 
 def phase_delete():
-    plan = json.load(open(os.path.join(BACKUP_DIR, "plan.json")))
+    plan = _filter_plan(json.load(open(os.path.join(BACKUP_DIR, "plan.json"))))
     for name in plan:
         try:
             r = post(PLANES["primary"], "/delete-collection",

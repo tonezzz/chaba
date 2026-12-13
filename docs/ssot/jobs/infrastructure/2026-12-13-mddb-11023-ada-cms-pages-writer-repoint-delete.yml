@@ -1,0 +1,116 @@
+id: 2026-12-13-mddb-11023-ada-cms-pages-writer-repoint-delete
+title: ada-cms-pages :11023 writer repoint (Node-RED + cms-audit) then parked collection delete
+card: node-red-cms-live-report-11027-plane
+date: 2026-12-13
+runner: devin-dispatch worktree on tony-dell (attempt 2; live fixes on tony-omen + idc03)
+
+context: >-
+  Follow-up to 2026-12-13-mddb-11023-parked-residue-redelete.yml: the
+  :11023/ada-cms-pages collection (2 docs — nodred-live-demo,
+  cms-audit-report) was left in place because two live writers still
+  pinned the parked plane. This run repointed both writers, verified
+  :11027 receives the writes, and deleted the :11023 collection.
+
+writers_found_and_fixed:
+  node_red_tony_omen: >-
+    tony-omen runs node-red as a rootless quadlet
+    (~/.config/containers/systemd/node-red.container, data at
+    ~/.local/share/nodered -> /data). Its flows.json (single tab
+    "cms-live-report demo", an OLDER rev than the repo copy — compose
+    lacks the EXPECTED-set gating and says host=tony-omen) had the
+    "MDDB /v1/add" node POSTing
+    http://idc03.taila0626a.ts.net:11023/v1/add every 5 min. Patched the
+    single url 11023->11027 in place (backup flows.json.bak-20261213),
+    `systemctl --user restart node-red`. Verified: :11027
+    nodred-live-demo updatedAt advanced to 2026-12-13T07:01:49Z then
+    07:06:46Z on cadence with heartbeat host=tony-omen; :11023 copy
+    froze at 06:57:25Z. tony-dell also has a node-red flows.json but no
+    running container — its copy already targets :11027; not started
+    (out of scope).
+  cms_audit_smoke_execstoppost: >-
+    idc03 ada-scenario-smoke.container [Service] sets
+    MDDB_BASE_URL=http://100.102.134.91:11023/v1 and
+    MDDB_CMS_URL=http://100.102.134.91:11027/v1; its ExecStopPost ran
+    `python3 ~/CascadeProjects/chaba/scripts/ada/cms-audit.py --publish`
+    on the host, and cms-audit.py read ONLY MDDB_BASE_URL -> every
+    hourly fire (including exec-condition SKIPS — ExecStopPost still
+    runs) published a poisoned audit of the 2-doc parked collection to
+    :11023 (last bad write 2026-12-13T07:01:08Z, a run that started
+    07:00:04Z before the fix landed). Fixed two ways:
+    live: ExecStopPost wrapped as
+    `/usr/bin/env MDDB_BASE_URL=http://100.102.134.91:11027/v1 python3 ...`
+    (backup .container.bak-20261213, systemctl --user daemon-reload,
+    generated unit verified);
+    code: scripts/ada/cms-audit.py now resolves MDDB_CMS_URL first,
+    then MDDB_BASE_URL, then the :11027 default, normalizing a trailing
+    /v1 (units set MDDB_CMS_URL without /v1). Verified by running the
+    pinned command on idc03: published a real 433 pass/39 fail report
+    to :11027/cms-audit-report at 07:02:21Z.
+  other_publish_paths_checked: >-
+    chaba-audit suite (con01 weekly) sets MDDB_BASE + MDDB_CMS_URL, no
+    MDDB_BASE_URL -> already :11027, unchanged by the fix. spend-ledger.py
+    already routes CMS collections via MDDB_CMS_URL. No other host has
+    a cms-audit --publish hook (grepped systemd user/system +
+    containers dirs + crontab on idc02/idc03/tony-dell/tony-omen/con01/mn01).
+
+delete:
+  method: >-
+    scripts/ops/mddb-plane-residue-cleanup.py gained an optional
+    collection filter (`<phase> [names...]`); ran
+    `plan ada-cms-pages` (export backup ->
+    /home/tony/backups/mddb-11023-residue-20261213/content__ada-cms-pages.jsonl
+    on tony-dell, 2 docs), `migrate` (0/0 — both :11023 docs older than
+    their :11027 twins, canonical authoritative), `verify` (canon 1885,
+    0 missing), `delete` -> {"deletedCount":2,"status":"deleted"}.
+  result: >-
+    :11023/ada-cms-pages now documentCount=0 — search [] and get ->
+    "document not found". The collection ENTRY remains in /v1/stats as
+    a 0-doc husk (revisionCount 5) — same known mddb
+    delete-collection no-op-on-empty behavior documented in the
+    predecessor job; removing the husk needs the mddb fix or the
+    sentinel workaround, left as a finding. Remaining :11023 CMS husks:
+    ada-cms-pages-kk-dev, documents, infrastructure-ssot (all 0 docs).
+
+verification:
+  - :11027 ada-cms-pages/nodred-live-demo updatedAt advancing on the
+    5-min inject cadence (07:01:49Z, 07:06:46Z observed), heartbeat
+    host=tony-omen.
+  - :11023 nodred-live-demo frozen at 2026-12-13T06:57:25Z; collection
+    deleted afterwards.
+  - :11027 ada-cms-pages/cms-audit-report = real corpus audit
+    (433 pass/39 fail) at 07:02:21Z; :11023 last poisoned write
+    07:01:08Z predates the unit fix — next hourly fire (15:00+07)
+    uses the pinned ExecStopPost.
+
+followups:
+  - >-
+    ada-scenario-smoke.container is a live-only quadlet (no repo
+    canonical) — the ExecStopPost env pin exists only on idc03; if the
+    file is ever regenerated from scratch the pin is lost. The
+    cms-audit.py MDDB_CMS_URL preference is the durable fix and lands
+    via this dispatch merge + chaba-repo-sync.
+  - >-
+    tony-omen flows.json runs an older rev of the cms-live-report demo
+    than stacks/tony-dell/node-red/flows-cms-live-report.json (no
+    EXPECTED-set gating; heartbeat hardcodes host=tony-omen which is
+    correct for omen). Consider re-importing a host-parameterized repo
+    copy or adding a stacks/tony-omen flows canonical.
+  - >-
+    mddb /v1/delete-collection still leaves 0-doc husks in /v1/stats
+    (ada-cms-pages now joins documents/infrastructure-ssot/
+    ada-cms-pages-kk-dev) — needs the mddb-side fix tracked earlier.
+
+lessons:
+  - >-
+    systemd ExecStopPost runs even when ExecCondition skips the unit —
+    a gated-off hourly job still fired cms-audit --publish every hour.
+  - >-
+    A oneshot that STARTED before a daemon-reload keeps its old
+    Exec* list — the 07:00Z smoke fire beat the 07:01Z patch by ~1min
+    and wrote :11023 once more; verify the NEXT scheduled fire, not
+    just the unit file.
+  - >-
+    cms-audit.py only ever touches ada-cms-pages, which canonically
+    lives on :11027 — preferring MDDB_CMS_URL over MDDB_BASE_URL is
+    safe for every caller; units' MDDB_CMS_URL lacks the /v1 suffix so
+    the base must be normalized.
