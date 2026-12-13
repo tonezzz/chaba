@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-13 06:54
+updated: 2026-12-13 09:23
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -170,5 +170,11 @@ comms:
     && scripts/ansible-run.sh playbooks/fleet-health.yml --limit tony-macbook reproduces the check)\n- fleet-health.yml
     @ con01: drift — failed-units: systemd-networkd-wait-online.service\n  fix: no converge playbook — investigate
     con01 (cd ~/CascadeProjects/chaba && scripts/a"
+- at: 2026-12-13 09:23
+  from: devin
+  text: 'tony-macbook apport-autoreport.service: confirmed failing — whoopsie-upload-all exits rc=2 (Ubuntu crash-report
+    uploader, triggered by apport-autoreport.timer/path). No chaba playbook owns it. Fix needs sudo on macbook:
+    ''sudo systemctl reset-failed apport-autoreport.service'' (or mask it — it''s a desktop-support unit, not fleet).
+    Not retryable by an unprivileged sweep.'
 action:
   status: done
