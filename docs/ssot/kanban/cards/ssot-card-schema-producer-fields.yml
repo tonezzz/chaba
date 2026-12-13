@@ -1,7 +1,7 @@
 id: ssot-card-schema-producer-fields
 title: Card producers should emit review_kind/auto_done_when + request.suggested (SSOT optimize-gate noise)
-column: backlog
-updated: 2026-12-13 10:52
+column: doing
+updated: 2026-12-13 11:00
 brief: 'SSOT CI ''Fail on warnings absent from baseline'' went red 2026-12-12 because new card writes lacked schema
   fields the optimize gate now checks: (1) review-column cards without review_kind or auto_done_when, (2) open requests
   without suggested (the raiser''s recommendation). Baseline-accepted in 7cfdcc69aac, but every future card write
@@ -51,9 +51,16 @@ comms:
 - at: 2026-12-13 10:52
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 11:00
+  from: tony-macbook
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 11:00
