@@ -1,0 +1,115 @@
+title: lesson-polish pass 2026-12-13 — 26 overdue re-files + 4 R3 pointer fixes
+subtitle: standing lesson-polish-run dispatch; 12-12 staggered cohort coming
+  due plus a fresh trade-lessons R3 cluster filed 2026-12-12
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-13
+dispatch: 20261213-074618-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-13 07:40 run reported 30 R1/R3/R4 flags)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (297 lessons, wiki-primary
+  store — up from 288; 9 lessons filed since yesterday) and applied
+  scripts/lessons-audit.py audit_one — 30 polish-flagged rows: 26x
+  R1:overdue (all next_review=2026-12-12, the 12-05 staggered cohort),
+  4x R3:no-pointer (all filed 2026-12-12, next_review=2026-12-19),
+  0 R4:orphan, 0 level-invalid/no-next-review. R2 thin x5 and R5
+  consider-thai x87 left untouched per scope.
+
+  26x R1:overdue re-filed through POST /lesson with format=wikitext,
+  next_review STAGGERED 2026-12-20..2026-12-26 via
+  sha1(slug)%7 off today+7 — the anti-mass-alignment rule. All sources
+  valid (chat/link), levels valid, statuses preserved (incl. one
+  'published' and one 'active').
+
+  4x R3:no-pointer fixed with additive '''SSOT/KB pointer:''' lines
+  inserted at the end of the EN body BEFORE the ---- / === ไทย ===
+  tail (tail-appended pointers get dropped on re-file):
+  - lesson-2113593b0847 vi-quant-hybrid-framework -> Phase-0 scorecard
+    executed the recorded decision:
+    docs/ssot/jobs/analysis/2026-12-12-vi-score-phase0.yml + card
+    vi-quant-hybrid-stock-framework-phase-0-77135e.
+  - lesson-2b34e6957aa1 vortex-indicator-vi-trading-strategy ->
+    applied as Layer-2 entry trigger in the VI-Quant hybrid
+    (sibling lesson) + same vi-score-phase0 dossier.
+  - lesson-2b82e8a7776e ylg-gold-trade-reconciliation -> manual
+    reconciliation productized:
+    docs/ssot/jobs/experiments/2026-12-12-ylg-email-gold-position-sync.yml
+    + card ylg-email-gold-position-sync.
+  - lesson-804158548706 multi-timeframe trend analysis (MTFA) ->
+    canon feeds card mtf-trend-overlay-gold-strategy.
+  All 4 kept next_review=2026-12-19 (not overdue — preserve, no
+  override needed; passed explicitly anyway).
+
+  no_th handling: True on 21 Thai-bearing lessons (skip re-translate,
+  byte-identical bodies). OMITTED on the 9 Thai-free non-exempt lessons
+  so the door's free LiteLLM leg could run — 8 translated clean
+  (=== ไทย === appended, R5 cleared as bonus, count 87->79);
+  lesson-3374bd94986e degraded soft (th=false), stays Thai-free
+  non-exempt. lesson-33e213efcf13 is Thai-free + already exempt ->
+  no_th=True preserved.
+
+  Dup-hazard pre-scan: all 297 op:list rows' wiki_title compared against
+  pub.lesson_wiki_title(topic) — 0 mismatches, 0 dup topics/slugs.
+  Every write returned action='updated' — no 'created' alarms.
+
+per_lesson_actions:
+  - |
+    26x R1:overdue -> /lesson re-file {content verbatim wikitext,
+    level/source/status/learned_at preserved, format=wikitext,
+    staggered next_review=today+7+sha1(slug)%7, no_th per Thai/exempt
+    rule}: lesson-05458fe8e5d3 (12-20, TH leg ran -> === ไทย ===
+    appended), lesson-3374bd94986e (12-20, TH degraded),
+    lesson-33e213efcf13 (12-22, exempt), lesson-15b65c7e302b (12-22),
+    lesson-1c13e399462b (12-22), lesson-69a62694b6ea (12-22, TH leg
+    ran), lesson-72f75ef5c113 (12-22), lesson-6e946950d8a9 (12-20, TH
+    leg ran), lesson-a6431bf5ce42 (12-20, TH leg ran),
+    lesson-f718fee5f04a (12-20), lesson-37b6ef0a2561 (12-20),
+    lesson-7bc595208216 (12-21), lesson-fca335970c52 (12-21),
+    lesson-f68da2aab485 (12-21, TH leg ran — known junk lesson,
+    bumped like prior passes; R2 deletion stays human-gated),
+    lesson-401234d85872 (12-23), lesson-9a1db3e435c5 (12-23),
+    lesson-cd19a9bd0ebc (12-23, TH leg ran),
+    lesson-dd409f633687 (12-23), lesson-dfdb9fbd8d95 (12-24, TH leg
+    ran), lesson-75f15ceb5c18 (12-24), lesson-87d32a457e8b (12-25),
+    lesson-0bc71d5320bf (12-25), lesson-4f734b836f36 (12-25, TH leg
+    ran), lesson-e6dd80bb9a87 (12-25), lesson-b01102b71854 (12-26),
+    lesson-e5b8a63af847 (12-26).
+  - |
+    4x R3:no-pointer -> additive SSOT/KB pointer line before the Thai
+    tail, re-filed format=wikitext no_th=True (Thai-bearing, verbatim):
+    lesson-2113593b0847 (+234ch), lesson-2b34e6957aa1 (+213ch),
+    lesson-2b82e8a7776e (+263ch), lesson-804158548706 (+200ch).
+    next_review=2026-12-19 preserved on all 4.
+
+verification: |
+  Fresh op:list content=1 after all writes (297 lessons, 0 dup slugs):
+  0 R1/R3/R4 polish flags (signature ''); 83 flagged rows = R5 x79 +
+  R2 thin x5 (both out of scope; R5 87->79 because 8 Thai-free
+  non-exempt lessons gained === ไทย === sections). Per-slug checks:
+  26/26 next_review = staggered values; level/status/learned_at/
+  source unchanged on all 30; R3 pointer lines present exactly once,
+  positioned before === ไทย === on all 4; Thai-bearing lessons retain
+  exactly one === ไทย === section; all 30 writes action='updated' with
+  wiki+mddb delivered. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-13.json.
+  Runner: .dispatch-scratch/lesson-polish-20261213.py,
+  responses in .dispatch-scratch/run-results-20261213.json.
+
+notes: |
+  Audit-metric gotcha found this pass: audit_one's body_len strips
+  "<[^>]+>" as if HTML — comparison text like 'EBITDA<3' or
+  'close <200w SMA' opens false-positive "tag" matches that can span
+  ~2.5KB of real content (vi-quant-hybrid-framework: a <200w SMA...>
+  match ran from EN Layer-3 into the Thai section). body_chars is
+  therefore NOT a reliable byte-identity check on lessons containing
+  angle-bracket math; verify content integrity structurally (section
+  markers, pointer placement, Thai-section count) instead. The R2:thin
+  flag inherits the same noise (a genuinely long lesson can read
+  thin). Worth a follow-up card if Tony wants the regex tightened
+  (e.g. require tag-like names or exclude === ไทย === spans).
+  Also: 9 new lessons were filed 2026-12-12/13 (trade/vi-quant/gold
+  cluster) — the 4 R3s were all first-day filings; expect the pattern
+  to recur whenever verdict-shaped lessons land without pointers.
