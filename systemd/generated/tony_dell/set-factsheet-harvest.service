@@ -1,8 +1,0 @@
-[Unit]
-Description=SET50 factsheet harvest — weekly API + filing-zip refresh (job:set-factsheet-harvest, rendered from ssot.jobs.yml — do not edit)
-
-[Service]
-Type=oneshot
-TimeoutStartSec=3600
-ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh >> %h/set-eval/factsheet-harvest.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/factsheet-harvest.log 2>&1'
-ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-factsheet-harvest --host tony_dell --unit %n

@@ -8278,26 +8278,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
     x spot FX -> THB approx; cash/untracked assets excluded.'
-- id: set-factsheet-harvest
-  name: SET50 factsheet harvest — weekly API + filing-zip refresh
-  host: tony_dell
-  dispatch: systemd
-  emit_run: true
-  on_calendar: Sun *-*-* 09:00:00
-  persistent: true
-  timeout: 1h
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh >> %h/set-eval/factsheet-harvest.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/factsheet-harvest.log 2>&1'
-  note: 'card set50-factsheet-wayback-history / OPS-2222 — weekly refresh
-    of the SET factsheet harvest on tony-dell. fetch_set_bulk.py all
-    --refresh re-pulls the 17 /api/set/* endpoints for all 52 non-index
-    tickers (Incapsula: one warmed xvfb Chrome session; page-context
-    fetch for www.set.or.th, cookie-jar ctx.request for weblink zips),
-    appends new downloadUrls to filing_manifest.jsonl and downloads only
-    new zips to data/set50_factsheets/filings/<T>/. Then
-    parse_set_factsheets.py rebuilds fundamentals_panel.jsonl +
-    fundamentals_latest.csv. Scripts are untracked in the exec checkout
-    live/ dir (same pattern as the wayback harvester). First full run
-    2026-12-13: 861 API JSONs + 243/243 zips, 0 failures.'
 - id: backup-heartbeat-watchdog
   name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
   host: tony_dell
