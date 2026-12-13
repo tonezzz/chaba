@@ -1,7 +1,7 @@
 id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
-column: doing
-updated: 2026-12-13 14:13
+column: review
+updated: 2026-12-13 14:17
 brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
   /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
@@ -206,6 +206,12 @@ comms:
     tooling-contract pin test; bash -n/py_compile clean; no direct /v1/add remains for door-managed collections.
     Deliverables: dispatch-outcome-20261213-141130-goal-update-board-api-memory-d.md + docs/ssot/jobs/security/2026-12-13-migrate-agent-lane-mddb-writes.yml.
     Note: ada-voice lane ('
+- at: 2026-12-13 14:17
+  from: con01
+  text: 'finished (ok): exit=0  needs its own card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-141130-goal-update-boa'
+- at: 2026-12-13 14:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 requests:
 - id: the-card-requests-migrating-ag-cb82cf
   ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
@@ -226,7 +232,7 @@ spec: 'Goal: Update board-api memory door routes to migrate agent-lane mddb writ
   handle agent-lane mddb writes without error, verified by automated test suite or manual dispatch verification.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -238,5 +244,9 @@ action:
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
     hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: con01
+  result: 'exit=0  needs its own card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-141130-goal-update-board-api-memory-d/transcript.json
+    | devin-task-20261213-141130-goal-update-board-api-memory-d.service: Consumed 49.720s CPU time.'
+  verified: true
 claim:
   since: 2026-12-13 14:11
+review_kind: verify
