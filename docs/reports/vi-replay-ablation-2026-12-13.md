@@ -72,7 +72,32 @@ live as shadow variants:
 Multiple-comparison caution: 13 variants × 17 quarterly observations —
 treat rankings as directional. The robust signals are the *signs*
 (gate>quintile, MOS helps, consistency helps, owner/valuation hurt),
-not the exact pp.
+not the exact pp. See "Sub-period stability" — the headline gap is
+concentrated in 2022–2024; in 2024–2026 the ablated variants beat
+the benchmark.
+
+## Sub-period stability (added post-hoc)
+
+Splitting the 17 quarters at 2024-06-30 shows the gap is **era-
+concentrated**, not uniform:
+
+| variant | H1 2022-06→2024-06 vs bench | H2 2024-06→2026-09 vs bench |
+|---|---|---|
+| baseline | −26.4pp | −0.7pp |
+| cap6 | −20.5pp | **+6.5pp** |
+| neutral-owner | −28.5pp | **+15.2pp** |
+| nc-valuation | −26.8pp | **+9.6pp** |
+| nc-owner_alignment | −24.0pp | +5.4pp |
+| quintile | −24.0pp | −17.5pp |
+
+H1 (2022–2024): every variant lost ~20-28pp to the universe — the
+whole underperformance lives there. H2 (2024–2026): every ablated
+variant BEATS bench (+5 to +15pp); baseline roughly flat. Reading:
+the gate's cheapness tilt had a bad regime, not no edge — and the
+recent regime is where the variants earn. This makes the shadow
+books MORE valuable (live arbitration in the current regime) and
+weakens any "rule has no edge" conclusion; equally, H2 is only 9
+quarters — treat as hypothesis, not verdict.
 
 ## Caveats
 

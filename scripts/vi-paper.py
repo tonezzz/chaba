@@ -126,6 +126,9 @@ SHADOW_VARIANTS = [
     {"id": "v3-nocheap", "scorer": "v3", "sector_cap": None,
      "desc": "v3 scorer — owner+valuation held neutral 0.5 "
              "(OPS-2327 ablation hypothesis)"},
+    {"id": "v3-top6", "scorer": "v3", "sector_cap": None, "top_n": 6,
+     "desc": "v3 + top-6 gated — combined OPS-2327 levers "
+             "(interaction untested in replay)"},
 ]
 SECTOR_TTL_DAYS = 370
 
