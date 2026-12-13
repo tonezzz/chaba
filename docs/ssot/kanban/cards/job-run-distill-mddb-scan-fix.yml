@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: backlog
-updated: 2026-12-13 18:24
+updated: 2026-12-13 18:25
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -140,6 +140,11 @@ comms:
 - at: 2026-12-13 18:24
   from: tony
   text: retry requested
+- at: 2026-12-13 18:25
+  from: chaba
+  text: 'merge-sweep: merged 5100efb6 (dispatch/20261213-175105-job-run-distill-add-ts-meta-se from tony-dell) ->
+    origin/master but verified withheld — work present (outcome doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md)
+    but the unit exit is unverifiable (no exit record)'
 action:
   type: dispatch
   status: queued
@@ -150,6 +155,7 @@ action:
   sweep:
     stale_running: 2026-12-13 17:53
     zero_commit: 2026-12-13 17:53
+    verify_hold: 2026-12-13 18:25
   last_failure: 'exit=1 distill-add-ts-meta-se.service: Failed with result ''exit-code''. | devin-task-25691213-175617-job-run-distill-add-ts-meta-se.service:
     Consumed 2min 29.751s CPU time over 20min 11.996s wall clock time, 1.5G memory peak, 485M memory swap peak.'
 claim:
