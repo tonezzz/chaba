@@ -18,9 +18,14 @@ Delisting/suspension convention (v1, documented):
     bought and can't be momentum-scored meaningfully.
   - held names whose series ends freeze at last close via ffill
     (return 0/day) until the next rebalance drops them — i.e. exit
-    at last price, no terminal-loss haircut. Generous vs real SET
-    delist outcomes; bounded to actual delistings now, not the whole
-    universe. M&A successors (ATC/RRC->PTTAR era) predate the window.
+    at last price. --delist-haircut PCT instead applies a one-time
+    -PCT% return on the first day after the series ends (terminal
+    loss approximation); the position then stays frozen at the
+    haircut level until the next rebalance drops it.
+
+Factors (--score): mom6, mom12, mom12m1, momvol (mom12/vol60),
+lowvol (low-vol60 — score = -vol60 so nlargest picks the calmest).
+Same definitions as research/factor_test.py.
 
 Run (on tony-dell, after fetch_set_pit_stocks.py):
   .venv/bin/python live/set_pit_factor_paper.py --index SET50 \
@@ -57,10 +62,25 @@ def last_raw_dates(data_dir, stocks_sub):
     return out
 
 
+def scores_pit(P, kind):
+    """factor_test.py factor suite, all as 'higher = better' frames."""
+    if kind in ("mom6", "mom12", "mom12m1"):
+        return sf.scores(P, kind)
+    if kind == "momvol":
+        mom12 = P.pct_change(252)
+        vol60 = P.pct_change().rolling(60).std()
+        return mom12 / (vol60 + 1e-9)
+    if kind == "lowvol":
+        return -P.pct_change().rolling(60).std()
+    raise ValueError(kind)
+
+
 def run_pit(P, bench, last_date, index, score_kind, topn, start, end=None,
-            min_turnover=None, turnover=None, live_days=45):
+            min_turnover=None, turnover=None, live_days=45,
+            delist_haircut=None):
     """sf.run() + PIT membership/liveness gates at each rebalance."""
-    S = sf.scores(P, score_kind)
+    S = scores_pit(P, score_kind)
+    haircut_hit = set()   # names already charged a terminal haircut
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
     rebal = set(P.loc[P.index >= start_ts].resample("ME").last().index)
@@ -77,6 +97,14 @@ def run_pit(P, bench, last_date, index, score_kind, topn, start, end=None,
             break
         if prev_px is not None and d >= start_ts:
             r = (P.loc[d] / prev_px - 1).fillna(0.0)
+            if delist_haircut is not None:
+                # one-time terminal loss on the first day a held
+                # name's series is known dead (d > its last raw row)
+                for t in cur_w.index[cur_w > 0]:
+                    ld = last_date.get(t)
+                    if ld is not None and d > ld and t not in haircut_hit:
+                        r[t] = -delist_haircut / 100.0
+                        haircut_hit.add(t)
             eq *= 1 + float((cur_w * r).sum())
             rows.append(dict(
                 date=str(d.date()), eq=round(eq, 6),
@@ -116,7 +144,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--index", choices=["SET50", "SET100", "MAI"],
                     required=True)
-    ap.add_argument("--score", choices=["mom6", "mom12", "mom12m1"],
+    ap.add_argument("--score",
+                    choices=["mom6", "mom12", "mom12m1", "momvol",
+                             "lowvol"],
                     default="mom6")
     ap.add_argument("--topn", type=int, default=10)
     ap.add_argument("--from", dest="start", default="2016-01-01")
@@ -131,6 +161,10 @@ def main():
                     help="max calendar days since a stock's last raw "
                          "price row for it to be buyable (delist/"
                          "suspension liveness gate)")
+    ap.add_argument("--delist-haircut", type=float, default=None,
+                    help="one-time terminal loss %% applied to a held "
+                         "name on the first day after its price series "
+                         "ends (default: freeze at last close, 0%%)")
     a = ap.parse_args()
     OUT = Path(a.out)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -145,7 +179,8 @@ def main():
         L = L[L.index >= pd.Timestamp(a.start) - warm]
     led, eq = run_pit(P, bench, last_date, a.index, a.score, a.topn,
                       a.start, a.end, min_turnover=a.min_turnover,
-                      turnover=L, live_days=a.live_days)
+                      turnover=L, live_days=a.live_days,
+                      delist_haircut=a.delist_haircut)
     if led.empty:
         print(json.dumps({"tag": a.tag, "note": "no rows >= --from"},
                          indent=2))
@@ -172,8 +207,12 @@ def main():
         "tag": a.tag, "start": a.start,
         "end": a.end or str(P.index[-1].date()),
         "min_turnover_thb_day": a.min_turnover,
-        "delist_convention": "exit at last close via ffill freeze; "
-                             "no terminal-loss haircut",
+        "delist_convention": ("exit at last close via ffill freeze; "
+                              "no terminal-loss haircut"
+                              if a.delist_haircut is None else
+                              f"one-time -{a.delist_haircut}% terminal "
+                              "loss on series end, then freeze"),
+        "delist_haircut_pct": a.delist_haircut,
     }
     with open(OUT / f"summary_{a.tag}_{a.score}.json", "w") as f:
         json.dump(s, f, indent=2)
