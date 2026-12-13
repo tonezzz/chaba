@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: backlog
-updated: 2026-12-13 18:18
+updated: 2026-12-13 18:24
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -137,6 +137,9 @@ comms:
   from: chaba
   text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
     keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:24
+  from: tony
+  text: retry requested
 action:
   type: dispatch
   status: queued
