@@ -1,0 +1,36 @@
+id: news-feed-registry-single-source
+title: 'News feeds: single-source the feed registry (news-feeds.json vs market-news-feeds.json drift risk)'
+column: backlog
+updated: 2026-12-13 16:38
+brief: market-news-feeds.json duplicates the same 7 Google News feed URLs from news-feeds.json fin-* entries; its
+  own _comment says 'change both together' — a drift waiting to happen. Consolidate to one canonical feed registry.
+priority: low
+tags:
+- news
+- refactor
+spec: 'Today (verified 2026-12-13): scripts/ada/news-feeds.json fin-* entries and scripts/ada/market-news-feeds.json
+  ''feeds'' arrays carry the SAME 7 URLs (gn-fin-{gold,thb,set,dollar,oil}-en, gn-fin-th-th, kaohoon-finance) with
+  a comment ''change both together''. Two copies of truth = guaranteed drift (e.g. OPS-2323 Thai xau feed would
+  need editing both).
+
+
+  Refactor: one canonical feed registry — e.g. extend news-feeds.json (or a new scripts/ada/news-feeds.registry.json)
+  so each feed has {name, url, categories/tags, require, market: true|false}; market-news-feeds.json shrinks to
+  a page->feed-name map (market-report: [gn-fin-gold-en, ...]) OR market-news-update.py reads the registry directly
+  filtering market:true. Consumers: news-fetch.py (WP ingest), market-news-update.py (CMS block), and future sentiment/backfill
+  jobs should reference the same registry instead of re-declaring queries (news_sentiment.py ASSETS queries are
+  currently a THIRD copy of similar queries — note as optional further consolidation, but lab point-in-time autonomy
+  may justify keeping its own).
+
+
+  Keep backward compat: market-news-feeds.json MARKET_NEWS_FEEDS env override still honored during transition; news-fetch.py
+  feed schema unchanged for WP side.
+
+
+  Done-when: feed URLs live in exactly one file; both consumers verified (--dry-run each); outcome doc notes the
+  registry location.'
+ref: OPS-2324
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
