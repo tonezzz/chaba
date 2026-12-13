@@ -169,13 +169,18 @@
 
     # Report-only structural probes (2026-12-13): the two disk classes T1
     # cannot fix — deleted-but-open files held by stale processes (omen
-    # 14.4G) and root-owned /var dirs invisible to user-level du. Surfaced
-    # in every assessment so they show up as telemetry, not manual digs.
+    # 14.4G raw / 0.94G unique) and root-owned /var dirs invisible to
+    # user-level du. Surfaced in every assessment so they show up as
+    # telemetry, not manual digs.
     - name: Probe deleted-but-open file space (report-only)
       ansible.builtin.shell: |
         set -euo pipefail
         if command -v lsof >/dev/null 2>&1; then
-          lsof +L1 -nP 2>/dev/null | awk 'NR>1 {n++; s+=$7} END {printf "%d %d", n+0, s+0}'
+          # SIZE/OFF is per-fd; one deleted inode held by N fds counts N
+          # times (omen devin-desktop: 14.4GiB raw vs 0.94GiB unique,
+          # card omen-root-fs-28g-deleted-open-devin-files). Dedup on
+          # device:node ($6:$9) so the metric reports real pinned space.
+          lsof +L1 -nP 2>/dev/null | awk 'NR>1 {k=$6":"$9; if(!(k in s)){s[k]=1;n++;b+=$7}} END {printf "%d %d", n+0, b+0}'
         else
           echo "-1 0"
         fi
@@ -242,8 +247,8 @@
           - >-
             podman: {{ disk_podman_df.stdout_lines | default(['podman absent']) | join(' | ') }}
           - >-
-            deleted-open: {{ disk_delopen_count }} files ~{{ disk_delopen_mib }}MiB
-            (lsof +L1; -1 = lsof absent) | /var top: {{ disk_var_top | default('n/a') }}
+            deleted-open: {{ disk_delopen_count }} inodes ~{{ disk_delopen_mib }}MiB
+            (lsof +L1 dedup dev:inode; -1 = lsof absent) | /var top: {{ disk_var_top | default('n/a') }}
 
     - name: Write normalized disk status JSON (assessment)
       ansible.builtin.copy:
