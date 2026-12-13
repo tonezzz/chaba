@@ -1,6 +1,6 @@
 id: lab-usd-thb-stale-since-1206
 title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
-column: doing
+column: backlog
 updated: 2026-12-13 16:51
 brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
   but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
@@ -66,15 +66,23 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261213-164904-evidence-tony-dell-exec-checko no longer active on tony-macbook
     but card still says running — sweeping its branch'
+- at: 2026-12-13 16:51
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: devin
   lane_source: fallback
-  runner: tony-macbook
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 16:51
+    zero_commit: 2026-12-13 16:51
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
+    hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-13 16:48
