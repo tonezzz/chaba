@@ -1,7 +1,7 @@
 id: vi-paper-quarterly-refresh-job-ssot-jobs-d71b35
 title: vi-paper quarterly refresh job (ssot.jobs.yml + render-jobs install)
 column: doing
-updated: 2026-12-13 13:35
+updated: 2026-12-13 13:40
 spec: 'Phase-3 paper tracker (OPS-2286, scripts/vi-paper.py on master) shipped the script + baseline ledger but
   NO scheduled refresh — currently manual. Add a quarterly systemd job that runs the refresh near each quarter-end.
 
@@ -68,6 +68,13 @@ comms:
     narrative on top of the JSON — what moved, which thesis held/broke per holding, what forensic flags fired (once
     OPS-2299 lands), what to watch next quarter. This is the education layer (master index lesson-f3ddd6810afb).
     If the job skeleton is already built, a follow-up card is fine — flag which you chose in close-out comms.'
+- at: 2026-12-13 13:40
+  from: devin
+  text: 'DONE + verified end-to-end. Job vi-paper-refresh declared in ssot.jobs.yml (host tony_dell exec, OnCalendar
+    *-02,05,08,11-15 05:30 Asia/Bangkok = ~6.5wk post quarter-close, Persistent, 45m). Host pivoted idc03->tony_dell
+    after tracing persistence: kanban-commit GENERATED_RE does NOT sweep docs/reports/vi-paper-*, so the job self-commits
+    via new scripts/vi-paper-commit.sh (pathspec-scoped, CHABA_ROLE_COMMIT_OK + git-safe-push.sh, secrets-vault-sync
+    precedent); ExecStart[1] runs only on refresh su'
 action:
   type: dispatch
   status: running
