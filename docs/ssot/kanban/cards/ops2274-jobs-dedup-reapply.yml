@@ -1,7 +1,7 @@
 id: ops2274-jobs-dedup-reapply
 title: Re-apply OPS-2274 ssot.jobs.yml dedup — lost in merge 28ca8a43
 column: doing
-updated: 2026-12-13 12:58
+updated: 2026-12-13 13:02
 brief: 'OPS-2274''s manifest dedup was correct in commit 96ee4e6a3e5 but merge 28ca8a43 resurrected all 14 duplicate
   host-entries (stale-branch merge, same failure mode the outcome doc documented). Live units are already correct
   — this is repo-side only: origin/master ssot.jobs.yml currently declares tony_dell/tony_omen jobs that no longer
@@ -53,6 +53,13 @@ comms:
     drift on idc02/idc03/tony_omen (memory-reca; [news-jobs-duplicate-timers-cleanup] primer injected 8 lesson(s):
     Duplicate syst; ssot.jobs.yml job moves/retirements need BOTH the declaration edit AND generated; [job-auto-health-idc03]
     Failing-set triage complete (2026-12-'
+- at: 2026-12-13 13:02
+  from: devin
+  text: 're-applied OPS-2274 ssot.jobs.yml dedup onto current master via 3-way merge (base=96ee4e6^, theirs=96ee4e6,
+    ours=master): 17 dup host entries removed (14 tony_dell + 3 tony_omen), all 17 ids now idc03-only with canonical
+    notes, wp-lane-timeline idc03 on_calendar */15. Re-rendered systemd/generated + jobs.*.yml catalogs; deleted
+    4 stale tony_omen units. render-drift: 45 FAIL baseline -> 6 FAIL (all pre-existing dispatch-wt-clean host drift,
+    0 new).'
 action:
   type: dispatch
   status: running
