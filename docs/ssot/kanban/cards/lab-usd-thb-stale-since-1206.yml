@@ -1,7 +1,7 @@
 id: lab-usd-thb-stale-since-1206
 title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
 column: doing
-updated: 2026-12-13 17:00
+updated: 2026-12-13 17:02
 brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
   but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
   score ~1 week less than available.'
@@ -107,6 +107,13 @@ comms:
     tech_snapshot morning_brief dated 12-11. Root cause documented: NOT source lag/fetch bug/parsing — Yahoo THB=X
     fetch is healthy (journal proves added=0 at 06:33 with last=12-11). The Sunday 07:00 ansible-repo-sync-recover
     full lane saw the checkout wip-behind (daily collect dirtie'
+- at: 2026-12-13 17:02
+  from: devin
+  text: 'DONE. Root cause: NOT source lag — repo-sync-recover reset the exec checkout to the last committed snapshot
+    at 07:02 (rescue/tony-dell-wip-1797120121 preserved the fresh rows). Live usd_thb.csv + usd_eur.csv now end
+    2026-12-11; aligned/returns regenerated. Branch commits the refreshed tracked CSVs so origin carries a fresh
+    baseline + runbook docs/ssot/jobs/lab/2026-12-13-usd-thb-stale-repo-sync-recover.yml + README gotcha note. Recurrence
+    expected until durable fix — filed SYS-2330 (untrack vs r'
 action:
   type: dispatch
   status: running
