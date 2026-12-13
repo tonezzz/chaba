@@ -335,31 +335,34 @@ def ttb_wealth(tmp):
 
 # ------------------------------------------------------------ TTB bank flow
 def ttb_bank_flow(txns_path=TXNS_DB):
-    """TTB bank transfer flow from txns.db alert rows (bank='ttb').
-    Balances are unknown (no e-statements) but the flow shows account
-    activity: per-account debit/credit/net + date range."""
+    """TTB bank transfer flow from txns.db alert rows — bank='ttb'
+    (post-merger) plus bank='thanachart' (legacy Thanachart Bank,
+    merged into TTB 2021). Balances unknown (no e-statements) but the
+    flow shows account activity: per-account debit/credit/net + range."""
     out = {"accounts": [], "txns": 0}
     if not Path(txns_path).exists():
         return out
     con = sqlite3.connect(f"file:{txns_path}?mode=ro", uri=True)
     try:
         rows = con.execute(
-            "SELECT account, posted_date, debit, credit FROM txns "
-            "WHERE bank='ttb'").fetchall()
+            "SELECT bank, account, posted_date, debit, credit FROM txns "
+            "WHERE bank IN ('ttb','thanachart')").fetchall()
     finally:
         con.close()
     agg = {}
-    for acct, dt, dr, cr in rows:
-        a = agg.setdefault(acct or "?",
-                           {"debit": 0.0, "credit": 0.0,
+    for bank, acct, dt, dr, cr in rows:
+        key = f"{bank}:{acct or '?'}"
+        a = agg.setdefault(key,
+                           {"bank": bank, "acct": acct or "?",
+                            "debit": 0.0, "credit": 0.0,
                             "first": dt, "last": dt})
         a["debit"] += dr or 0.0
         a["credit"] += cr or 0.0
         a["first"] = min(a["first"], dt)
         a["last"] = max(a["last"], dt)
-    for acct, a in sorted(agg.items()):
+    for key, a in sorted(agg.items()):
         out["accounts"].append({
-            "acct": acct,
+            "bank": a["bank"], "acct": a["acct"],
             "debit_thb": round(a["debit"], 2),
             "credit_thb": round(a["credit"], 2),
             "net_thb": round(a["credit"] - a["debit"], 2),
@@ -475,12 +478,15 @@ def main():
             out["gaps"].append("TTB Wealth: latest M007 statement "
                                "missing/unparsed")
         # TTB bank: balances unknown (no e-statements) but transfer
-        # flow is tracked in txns.db from bank alert emails
+        # flow is tracked in txns.db from bank alert emails — ttb
+        # (post-merger) + thanachart (legacy, merged 2021)
         tflow = ttb_bank_flow()
         if tflow["txns"]:
             out["ttb_flow"] = tflow
             nets = ", ".join(
-                f"…{a['acct'][-4:]} net {a['net_thb']:+,.0f}"
+                f"{a['bank']}/…{re.sub(r'[0-9X]', '', '') or ''}"
+                f"{re.sub(r'\\D', '', a['acct'])[-4:]} "
+                f"net {a['net_thb']:+,.0f}"
                 for a in tflow["accounts"])
             out["gaps"].append(
                 f"TTB bank: no e-statements (balances unknown) — "

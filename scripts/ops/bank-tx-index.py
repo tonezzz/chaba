@@ -18,6 +18,7 @@ Idempotent: rebuilds the txns table each run (docs are few thousand rows).
 Usage: bank-tx-index.py [--alerts-only|--statements-only]
 """
 import json, re, sqlite3, sys
+from datetime import datetime
 from pathlib import Path
 
 HOME = Path.home()
@@ -192,6 +193,113 @@ def parse_ttb_alert(m):
     return rows
 
 
+# Legacy Thanachart Bank alerts (onlinebanking@thanachart.co.th,
+# pre-2021 merger into TMBThanachart -> ttb). Bilingual body; the
+# English section carries full account numbers + a unique reference:
+#   From account: 239-2-70438-8   (own — bank code 239 = Thanachart)
+#   To account: 3402766572  /  To Bank: Kasikorn Bank PCL.
+#   Amount: 5,000.00 THB  /  Fee/Commission: 0.00 THB
+#   Transaction Date: 23 Apr 2019 3:35:36 PM
+#   Reference no.: 1904230001961   <- unique per txn, use as doc
+TC_FROM = re.compile(r"From account:\s*(\S+)", re.I)
+TC_TO = re.compile(r"To account:\s*(\S+)", re.I)
+TC_TOBANK = re.compile(r"To Bank:\s*(.+)", re.I)
+TC_AMT = re.compile(r"Amount:\s*([\d,]+\.\d{2})", re.I)
+TC_FEE = re.compile(r"Fee/Commission:\s*([\d,]+\.\d{2})", re.I)
+TC_DATE = re.compile(
+    r"Transaction Date:\s*(\d{1,2}\s+\w{3}\s+\d{4}\s+"
+    r"\d{1,2}:\d{2}:\d{2}\s*[AP]M)", re.I)
+TC_REF = re.compile(r"Reference no\.?[:：]?\s*([0-9A-Za-z-]+)", re.I)
+# Thai fallbacks (same labels, Thai values)
+TC_FROM_TH = re.compile(r"โอนเงินจากบัญชีเลขที่[:：]?\s*(\S+)")
+TC_TO_TH = re.compile(r"เพื่อเข้าบัญชีเลขที่[:：]?\s*(\S+)")
+TC_TOBANK_TH = re.compile(r"ธนาคารผู้รับโอน[:：]?\s*(.+)")
+TC_AMT_TH = re.compile(r"จำนวนเงิน[:：]?\s*([\d,]+\.\d{2})")
+TC_DATE_TH = re.compile(
+    r"วันที่ทำรายการ[:：]?\s*(\d{1,2})\s+(\S+?)\s+(\d{4})\s+"
+    r"(\d{1,2}):(\d{2}):(\d{2})\s*([AP]M)")
+TC_BANK_NORM = {"kasikorn bank pcl.": "kasikorn", "kbank": "kasikorn",
+                "krungthai bank": "ktb", "ktb": "ktb",
+                "bangkok bank": "bangkokbank", "bbl": "bangkokbank",
+                "siam commercial bank": "scb", "scb": "scb"}
+
+
+def _tc_own(acct):
+    """Own Thanachart account = bank code 239 prefix."""
+    return bool(re.match(r"^239-", (acct or "").strip()))
+
+
+def _tc_date(text, fallback):
+    m = TC_DATE.search(text)
+    if m:
+        try:
+            return datetime.strptime(m.group(1), "%d %b %Y %I:%M:%S %p") \
+                .strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            pass
+    m = TC_DATE_TH.search(text)
+    if m:
+        d, mon, yy, hh, mi, ss, ap = m.groups()
+        mo = TTB_MONTH.get(mon.strip())
+        if mo:
+            be = int(yy)
+            ce = be - 543 if be >= 2400 else be
+            h = int(hh) % 12 + (12 if ap.upper() == "PM" else 0)
+            return f"{ce}-{mo:02d}-{int(d):02d} {h:02d}:{mi}:{ss}"
+    return fallback
+
+
+def parse_thanachart_alert(m):
+    """Legacy Thanachart Bank transfer result -> txn dict (0 or 1).
+
+    All observed emails are outgoing from own acct 239-2-70438-8, but
+    direction is resolved generically: a 239- account on the 'to' side
+    flips it to a credit."""
+    t = m.get("text") or ""
+    if "โอนเงิน" not in (m.get("subject") or "") and \
+            "Money Transfer" not in (m.get("subject") or ""):
+        return []
+    am = TC_AMT.search(t) or TC_AMT_TH.search(t)
+    if not am:
+        return []
+    amt = num(am.group(1))
+    fee_m = TC_FEE.search(t)
+    fee = num(fee_m.group(1)) if fee_m else 0.0
+    frm = ((TC_FROM.search(t) or TC_FROM_TH.search(t)) or
+           [None, ""])[1].strip()
+    to = ((TC_TO.search(t) or TC_TO_TH.search(t)) or
+          [None, ""])[1].strip()
+    tb_m = TC_TOBANK.search(t) or TC_TOBANK_TH.search(t)
+    tobank = (tb_m.group(1).strip() if tb_m else "")
+    bank_code = TC_BANK_NORM.get(tobank.lower(), tobank[:30])
+    ref_m = TC_REF.search(t)
+    ref = ref_m.group(1) if ref_m else ""
+    fb = (m.get("date") or "")[:10]
+    dts = _tc_date(t, fb)
+    posted = dts[:10]
+    subj = (m.get("subject") or "")[:200]
+
+    def _cp(bank_, acct_):
+        return (f"{bank_}:{acct_}" if bank_ else acct_ or "")[:200]
+
+    counter = _cp(bank_code, to)
+    doc = f"ref:{ref}" if ref else (m.get("msgid") or "")[:80]
+    # direction: own acct on the FROM side -> debit; on TO side -> credit
+    if _tc_own(to) and not _tc_own(frm):
+        return [{"bank": "thanachart", "account": to,
+                 "posted_date": posted, "value_date": posted,
+                 "description": subj, "channel": "alert",
+                 "counterparty": _cp(bank_code, frm),
+                 "debit": 0.0, "credit": amt, "balance": None,
+                 "source": "alert", "doc": doc, "period": ""}]
+    return [{"bank": "thanachart", "account": frm or to,
+             "posted_date": posted, "value_date": posted,
+             "description": subj, "channel": "alert",
+             "counterparty": counter[:200],
+             "debit": amt + fee, "credit": 0.0, "balance": None,
+             "source": "alert", "doc": doc, "period": ""}]
+
+
 def parse_alerts():
     """Yield txn dicts from ~/bank-alerts/*.jsonl bodies (outgoing txns)."""
     if not ALERT_DIR.exists():
@@ -205,6 +313,9 @@ def parse_alerts():
                 continue
             if bank == "ttb":
                 yield from parse_ttb_alert(m)
+                continue
+            if bank == "thanachart":
+                yield from parse_thanachart_alert(m)
                 continue
             t = m.get("text") or ""
             am = AMT_RE.search(t) or AMT_TH_RE.search(t)
