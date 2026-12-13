@@ -82,3 +82,37 @@ Summary JSONs: `docs/reports/set-momentum-pit-universe-2026-12-13/`
 - 33 pre-2016 delisted symbols have no price data at all — irrelevant
   to this window, matters for any pre-2016 extension.
 - `live_days=45` liveness gate is a convention, not a market rule.
+
+## Addendum — PIT factor bake-off + delist-haircut sensitivity
+
+Same day, same harness (`--score` extended with `momvol`=mom12/vol60
+and `lowvol`=−vol60, defs from `factor_test.py`; `--delist-haircut PCT`
+applies a one-time terminal loss on the first day after a held name's
+series ends). 14 runs, same window.
+
+| factor | SET50 PIT | SET100 PIT |
+|---|---|---|
+| mom6 | **+28.9% / 0.22** | **+38.2% / 0.25** |
+| mom12 | −28.5% / −0.06 | −11.5% / 0.07 |
+| mom12−1 | −16.4% / 0.01 | +28.2% / 0.22 |
+| mom12/vol60 | −16.2% / 0.01 | −20.3% / 0.01 |
+| low-vol60 | −19.1% / −0.07 | −31.3% / −0.20 |
+
+Delist haircut on mom6: h=30/50/100 → **identical +28.9%**. Verified
+cause, not a bug: across all 2,659 ledger days **zero** events of a
+held name trading past its series end — SET removes names from index
+membership at/before delisting, so the rebalance always exits them
+while prices are still live. The freeze convention was never even
+exercised; the haircut question is moot for this strategy shape.
+
+**Verdict: no stock-level factor survives PIT.** mom6/mom12−1 are the
+only non-negative factors and they're weak (sharpe ≤0.25, ~0.5%/yr
+excess vs bench) and unstable across universes (mom12−1 flips sign
+SET50→SET100). low-vol and risk-adjusted momentum are outright
+negative — the low-vol factor even loads on soon-to-delist names
+(frozen ffill → measured vol → 0), the exact trap PIT was built to
+expose. Stock-level selection on daily bars has no edge here;
+index-level trend strategies remain the only validated path.
+
+Summary JSONs: `summary_bake-*_*.json` in this directory; ledgers in
+`~/pit-run/` on tony-dell.
