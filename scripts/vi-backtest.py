@@ -997,20 +997,26 @@ def main() -> int:
             row[f"fwd_{mo}"] = fr.get(mo)
         obs.append(row)
 
-    # benchmark per (date, horizon): equal-weight over all universe syms
-    # with a valid entry+exit (not just scored names)
+    # benchmark per (date, region, horizon): equal-weight over all
+    # universe syms OF THAT REGION with a valid entry+exit (not just
+    # scored names). Region keying is required — pooling TH+US into
+    # one mean flatters comparisons against the weaker region
+    # (BEN-2342: US large caps boomed 2022-26, inflating the shared
+    # bench ~42pp vs the TH-only mean).
     for mo in HORIZONS_MONTHS:
-        by_date_vals: dict[str, list[float]] = {}
+        by_date_vals: dict[tuple[str, str], list[float]] = {}
         for sym, rec in per_sym.items():
             bars = rec["bars"]["bars"]
             times = [b[0] for b in bars]
             fr = bench_cache[sym]
+            region = rec.get("region")
             for sd in SCORE_DATES:
                 i = bisect.bisect_left(times, _ts(sd))
                 if i < len(bars) and mo in (fr.get(i) or {}):
-                    by_date_vals.setdefault(sd, []).append(fr[i][mo])
+                    by_date_vals.setdefault((sd, region),
+                                             []).append(fr[i][mo])
         for o in obs:
-            vals = by_date_vals.get(o["date"]) or []
+            vals = by_date_vals.get((o["date"], o.get("region"))) or []
             o[f"bench_{mo}"] = (sum(vals) / len(vals)) if vals else None
 
     stats = compute_stats(obs)
