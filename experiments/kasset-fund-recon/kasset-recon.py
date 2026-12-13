@@ -81,7 +81,8 @@ FUND_ORDER = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
 # redeems fund_out and the IN leg is struck at fund_in's offer price
 # T+n: units land n business days after the order and can straddle a
 # month-end, splitting one switch across two monthly statements.
-# (Thai holidays not modelled — weekend-only approximation.)
+# Settlement days skip weekends AND Thai public holidays (incl. the
+# Monday in-lieu substitutes) — see THAI_HOLIDAYS below.
 SETTLE_LAG = {  # business days
     "K-TREASURY": 0, "K-MONEY": 0, "K-CASH-A": 0, "K-SF-A": 1,
     "K-SFPLUS-A": 1, "K-CBOND-A": 1, "K-DFIXED": 1,
@@ -93,6 +94,48 @@ WP_FOF_LAG = 6          # Wealth PLUS FOF family (K-WPLIGHT/BALANCED/
 WP_FOF_LAG_NEW = 5      # ... from 2026-10-01 (announcement 25-Sep-2026)
 WP_FOF_CHANGE = "2026-10-01"
 
+# Thai public holidays 2023-2028 (incl. ชดเชย in-lieu Mondays and special
+# cabinet days; generated from python-holidays TH public calendar).
+# Islamic holidays are regional (4 southern provinces) only — not
+# Bangkok settlement days. Extend before running on dates past 2028.
+THAI_HOLIDAYS = {
+    # 2023:
+    "2023-01-01", "2023-01-02", "2023-01-03", "2023-01-14", "2023-03-06", "2023-04-06",
+    "2023-04-13", "2023-04-14", "2023-04-15", "2023-04-17", "2023-05-01", "2023-05-04",
+    "2023-05-05", "2023-06-03", "2023-06-05", "2023-07-28", "2023-07-31", "2023-08-01",
+    "2023-08-02", "2023-08-12", "2023-08-14", "2023-10-13", "2023-10-23", "2023-12-05",
+    "2023-12-10", "2023-12-11", "2023-12-29", "2023-12-31",
+    # 2024:
+    "2024-01-01", "2024-01-13", "2024-02-24", "2024-02-26", "2024-04-06", "2024-04-08",
+    "2024-04-12", "2024-04-13", "2024-04-14", "2024-04-15", "2024-04-16", "2024-05-01",
+    "2024-05-04", "2024-05-06", "2024-05-22", "2024-06-03", "2024-07-20", "2024-07-21",
+    "2024-07-22", "2024-07-28", "2024-07-29", "2024-08-12", "2024-10-13", "2024-10-14",
+    "2024-10-23", "2024-12-05", "2024-12-10", "2024-12-30", "2024-12-31",
+    # 2025:
+    "2025-01-01", "2025-01-11", "2025-02-12", "2025-04-06", "2025-04-07", "2025-04-13",
+    "2025-04-14", "2025-04-15", "2025-04-16", "2025-05-01", "2025-05-04", "2025-05-05",
+    "2025-05-11", "2025-05-12", "2025-06-02", "2025-06-03", "2025-07-10", "2025-07-11",
+    "2025-07-28", "2025-08-11", "2025-08-12", "2025-10-13", "2025-10-23", "2025-12-05",
+    "2025-12-10", "2025-12-31",
+    # 2026:
+    "2026-01-01", "2026-01-02", "2026-01-10", "2026-03-03", "2026-04-06", "2026-04-13",
+    "2026-04-14", "2026-04-15", "2026-05-01", "2026-05-04", "2026-05-31", "2026-06-01",
+    "2026-06-03", "2026-07-28", "2026-07-29", "2026-07-30", "2026-08-12", "2026-10-13",
+    "2026-10-23", "2026-12-05", "2026-12-07", "2026-12-10", "2026-12-31",
+    # 2027:
+    "2027-01-01", "2027-01-09", "2027-02-21", "2027-02-22", "2027-04-06", "2027-04-13",
+    "2027-04-14", "2027-04-15", "2027-05-01", "2027-05-03", "2027-05-04", "2027-05-20",
+    "2027-06-03", "2027-07-18", "2027-07-19", "2027-07-20", "2027-07-28", "2027-08-12",
+    "2027-10-13", "2027-10-23", "2027-10-25", "2027-12-05", "2027-12-06", "2027-12-10",
+    "2027-12-31",
+    # 2028:
+    "2028-01-01", "2028-01-03", "2028-01-08", "2028-02-10", "2028-04-06", "2028-04-13",
+    "2028-04-14", "2028-04-15", "2028-04-17", "2028-05-01", "2028-05-04", "2028-05-08",
+    "2028-06-03", "2028-06-05", "2028-07-06", "2028-07-07", "2028-07-28", "2028-08-12",
+    "2028-08-14", "2028-10-13", "2028-10-23", "2028-12-05", "2028-12-10", "2028-12-11",
+    "2028-12-31",
+}
+
 
 def settle_lag(f, dstr):
     """Business-day settlement lag for fund f on order date dstr."""
@@ -102,12 +145,12 @@ def settle_lag(f, dstr):
 
 
 def add_biz_days(dstr, n):
-    """dstr YYYY-MM-DD + n business days (Mon-Fri; holidays ignored)."""
+    """dstr YYYY-MM-DD + n Thai business days (Mon-Fri, no public holidays)."""
     d = date.fromisoformat(dstr)
     step = 1 if n >= 0 else -1
     for _ in range(abs(n)):
         d += timedelta(days=step)
-        while d.weekday() >= 5:
+        while d.weekday() >= 5 or d.isoformat() in THAI_HOLIDAYS:
             d += timedelta(days=step)
     return d.isoformat()
 
@@ -498,15 +541,20 @@ def era_b_recon(snaps, cashflows, confirms, switches):
     inflows = [c for c in cashflows if c["dir"] == "in"]
 
     # switch legs: THB leaves fund_out and enters fund_in — no bank trace.
-    # {fund: {yym: baht}} per direction.
+    # {fund: {yym: baht}} per direction. Bucketed by SETTLE month, not
+    # order month: a month-end order's legs land n business days later
+    # and can fall in the next statement month (see settle_out/settle_in).
     sw_out_legs = defaultdict(lambda: defaultdict(float))
     sw_in_legs = defaultdict(lambda: defaultdict(float))
-    for s in switches:
-        yym = yyyymm(s["date"])
-        amt = float(s["amount"])
+    settle_dates = {}   # switch index -> (settle_out, settle_in)
+    for i, s in enumerate(switches):
         fo, fi = norm_fund(s["fund_out"]), norm_fund(s["fund_in"])
-        sw_out_legs[fo][yym] += amt
-        sw_in_legs[fi][yym] += amt
+        amt = float(s["amount"])
+        so_d = add_biz_days(s["date"], settle_lag(fo, s["date"]))
+        si_d = add_biz_days(s["date"], settle_lag(fi, s["date"]))
+        settle_dates[i] = (so_d, si_d)
+        sw_out_legs[fo][yyyymm(so_d)] += amt
+        sw_in_legs[fi][yyyymm(si_d)] += amt
 
     # build per-fund per-month unit deltas
     delta = defaultdict(dict)   # fund -> {yyyymm: dUnits}
@@ -590,16 +638,15 @@ def era_b_recon(snaps, cashflows, confirms, switches):
     # statement avg cost), in-leg is a subscription of fund_in carrying the
     # same baht as new cost basis. Portfolio-neutral apart from fees.
     switch_events = []
-    for s in switches:
+    for i, s in enumerate(switches):
         yym = yyyymm(s["date"])
         amt = float(s["amount"])
         fo, fi = norm_fund(s["fund_out"]), norm_fund(s["fund_in"])
         # T+n settlement: out-leg lands at fund_out's lag, in-leg units
         # are struck at fund_in's offer price T+n — the in-leg can
         # settle in a later month than the order (month-end straddle).
+        settle_out, settle_in = settle_dates[i]
         so = snap_at(snaps, fo, yyyymm_prev(yym))
-        settle_out = add_biz_days(s["date"], settle_lag(fo, s["date"]))
-        settle_in = add_biz_days(s["date"], settle_lag(fi, s["date"]))
         si = snap_at(snaps, fi, yyyymm(settle_in))
         nav_o = so["nav"] if so else None
         units_o = amt / nav_o if nav_o else None
@@ -838,7 +885,9 @@ def main():
     p("  pair = 23-Dec redemption paid at T+5. Every K PLUS order")
     p("  sends an ack email — residuals are timing, not missing")
     p("  records. Switch in-leg units are struck at fund_in offer")
-    p("  price T+n (settle_in above); weekends only, no holidays.")
+    p("  price T+n (settle_in above); business days skip Thai public")
+    p("  holidays too (THAI_HOLIDAYS, 2023-2028), so Songkran/NY")
+    p("  windows shift settle dates a day or two vs weekends-only.")
     p("")
     p("-- subscription payments (bank-verified) --")
     tot_out = 0.0
