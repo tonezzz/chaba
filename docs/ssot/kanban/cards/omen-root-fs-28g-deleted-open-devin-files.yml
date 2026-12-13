@@ -1,7 +1,7 @@
 id: omen-root-fs-28g-deleted-open-devin-files
 title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
 column: review
-updated: 2026-12-13 10:50
+updated: 2026-12-13 12:57
 brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
   fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
   ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
@@ -109,6 +109,13 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-102930-evidence-ssh-tony-omen-lsof-l1,
     branch dispatch/20261213-102930-evidence-ssh-tony-omen-lsof-l1'
+- at: 2026-12-13 12:57
+  from: chaba
+  text: '2026-12-13 Devin: /var half RESOLVED — / went 72%/28G -> 44%/55G free (~27G reclaimed). /var/tmp was 28.9G:
+    13 leaked container_images_storage* build-temp dirs (~21G, all mtime 2026-12-07, zero open files) + pytest-of-tony
+    3.5G (28d stale). Deleted via ansible --become. Remaining on this card: devin-des reap — lsof +L1 now reports
+    271 deleted-open files ~14.7GiB in every disk-remediate assessment (standing telemetry); needs per-PID forensics
+    then TERM of stale holders. Note: sudo -n is NOT passw'
 action:
   type: dispatch
   status: done
