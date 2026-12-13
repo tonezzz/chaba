@@ -36,9 +36,13 @@ def baht(v):
 def build(snap, prev_values):
     g, funds, eb = snap["gold"], snap["funds"], snap["era_b"]
     pv = prev_values or {}
-    L = [f"Portfolio {datetime.now():%H:%M} ICT — "
-         f"{baht(snap['total_value_thb'])} total "
-         f"(cost {baht(snap['total_cost_thb'])})"]
+    nw = snap.get("net_worth_thb")
+    head = (f"Portfolio {datetime.now():%H:%M} ICT — "
+            f"{baht(nw)} net worth" if nw is not None else
+            f"Portfolio {datetime.now():%H:%M} ICT — "
+            f"{baht(snap['total_value_thb'])} investments")
+    L = [head + (f" (cost {baht(snap['total_cost_thb'])})"
+                 if nw is not None else "")]
     if g:
         L.append(f"Gold {g['bg']:,.2f} BG — "
                  f"{baht(g.get('value_thb'))}"
@@ -47,6 +51,14 @@ def build(snap, prev_values):
         d = funds[f]
         L.append(f"{f} — {baht(d.get('value'))}"
                  f"{delta(d.get('value') or 0, pv.get('fund:' + f))}")
+    for s in snap.get("securities") or []:
+        L.append(f"{s.get('broker', 'Broker')} SET — "
+                 f"{baht(s.get('value_thb'))}"
+                 f"{delta(s.get('value_thb') or 0, pv.get('sec:' + str(s.get('acct'))))}")
+    nc = snap.get("net_cash_thb")
+    if nc is not None:
+        L.append(f"Cash+wallets — {baht(nc)}"
+                 f"{delta(nc, pv.get('net_cash'))}")
     unr = []
     if g and g.get("unreal_thb") is not None:
         unr.append(f"gold {g['unreal_thb']:+,.0f}")
@@ -72,9 +84,13 @@ def main():
         prev_values = {}
     values = {"total": snap["total_value_thb"],
               "gold": snap["gold_value_thb"],
-              "funds": snap["fund_value_thb"]}
+              "funds": snap["fund_value_thb"],
+              "net_cash": snap.get("net_cash_thb"),
+              "net_worth": snap.get("net_worth_thb")}
     for f, d in snap["funds"].items():
         values["fund:" + f] = d.get("value") or 0
+    for s in snap.get("securities") or []:
+        values["sec:" + str(s.get("acct"))] = s.get("value_thb") or 0
     text = build(snap, prev_values)
     print(text)
 

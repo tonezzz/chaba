@@ -8359,6 +8359,31 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     portfolio-my-page to on_calendar 07:00 daily (morning-edition
     model — page as daily snapshot, My-Gold/My-Funds pages carry
     intraday) and disable this timer.'
+- id: portfolio-cash-harvest
+  name: Portfolio cash positions collector — bank-harvest/cash_summary.json
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 10m
+  exec: >-
+    /usr/bin/bash -c '%h/bank-harvest/venv/bin/python3
+    %h/CascadeProjects/chaba/experiments/portfolio-snapshot/live/cash_positions.py
+    >> %h/bank-harvest/cash_positions.log 2>&1'
+  note: 'Collects cash/wallet/securities-cash positions into
+    ~/bank-harvest/cash_summary.json for My-Portfolio + morning digest.
+    Sources: txns.db running balances (KBank savings, fresh to newest
+    STM), latest KBank Consolidated Statement via pdf-index.db FTS
+    (account list + credit-card debt), KTB savings e-statement +
+    WealthFolio aggregate (rclone gdrive -> pypdf decrypt ktb.txt/dob.txt
+    -> pdftotext), TTB Wealth latest TNS_M007 (plain pdftotext, both
+    sub-accounts). Runs under bank-harvest venv for pypdf; every source
+    failure degrades to a gaps[] note, never kills the run. 06:45 lands
+    before the 07:00 portfolio-morning-digest so the digest reads fresh
+    cash_summary.json. Data is statement-granularity (monthly/quarterly)
+    so daily cadence is ample; KTB sources are Apr-2026 vintage until
+    Tony requests newer statements in Krungthai NEXT.'
 - id: ansible-disk-remediate
   name: Daily ansible disk remediate T1 (pressure-gated apply, infra Linux)
   host: idc02

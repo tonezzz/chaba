@@ -28,6 +28,7 @@ BANK = Path(os.environ.get(
     "BANK_HARVEST_DIR", Path.home() / "bank-harvest"))
 GOLD = Path(os.environ.get("GOLD_EVAL_DIR", Path.home() / "gold-eval"))
 KASSET_SUMMARY = BANK / "kasset_summary.json"
+CASH_SUMMARY = BANK / "cash_summary.json"
 STATE = BANK / "my_portfolio_state.json"
 # repo layout: experiments/portfolio-snapshot/live/this file
 GOLD_DIR = Path(__file__).resolve().parents[2] / "gold-thb-usd-causality"
@@ -125,15 +126,37 @@ def snapshot():
     g = gold_section(snap_prices())
     gold_val = g.get("value_thb") or 0.0
     fund_val = sum(d.get("value") or 0.0 for d in latest.values())
+    cash = _j(CASH_SUMMARY)
+    ctot = cash.get("totals") or {}
+    securities = cash.get("securities") or []
+    sec_val = sum(s.get("value_thb") or 0.0 for s in securities)
+    sec_cost = sum(s.get("cost_thb") or 0.0 for s in securities)
+    sec_unr = sum(s.get("unrealized_thb") or 0.0 for s in securities)
+    holdings_val = gold_val + fund_val + sec_val
+    net_cash = ctot.get("net_cash_thb")
     return {
         "generated": datetime.now(),
         "gold": g, "funds": latest, "era_b": eb,
         "era_a_realized": ((ks.get("era_a") or {}).get("total_realized")),
         "gold_value_thb": gold_val, "fund_value_thb": fund_val,
         "total_value_thb": gold_val + fund_val,
+        "securities": securities,
+        "securities_value_thb": sec_val,
+        "securities_cost_thb": sec_cost,
+        "securities_unrealized_thb": sec_unr,
+        "holdings_value_thb": holdings_val,
+        "cash": cash,
+        "cash_accounts": cash.get("accounts") or [],
+        "cash_unitemized": cash.get("unitemized") or [],
+        "cash_debts": cash.get("debts") or [],
+        "cash_gaps": cash.get("gaps") or [],
+        "net_cash_thb": net_cash,
+        "net_worth_thb": (holdings_val + net_cash
+                          if net_cash is not None else None),
         "total_cost_thb": ((g.get("cost_thb") or 0.0)
                            + sum(d.get("cost") or 0.0
-                                 for d in latest.values())),
+                                 for d in latest.values())
+                           + sec_cost),
     }
 
 
@@ -173,8 +196,18 @@ def render():
         tot_cost += d["cost"]
         p(f"| {f} || {d['units']:,.0f}u || {baht(d['value'])} || "
           f"{baht(d['cost'])} || {d['unrealized']:+,.0f}")
+    for s in s.get("securities") or []:
+        have = True
+        tick = " · ".join(f"{x['ticker']} {x['qty']:,.0f}u"
+                          for x in s.get("positions") or [])
+        tot_val += s.get("value_thb") or 0.0
+        tot_cost += s.get("cost_thb") or 0.0
+        p(f"| {s.get('broker', 'Broker')} (SET){' ⚠' if s.get('as_of') and s['as_of'] < '2026-10-01' else ''} || "
+          f"{tick} || {baht(s.get('value_thb'))} || "
+          f"{baht(s.get('cost_thb'))} || "
+          f"{(s.get('unrealized_thb') or 0):+,.0f}")
     if have:
-        p(f"| '''TOTAL''' || || '''{baht(tot_val)}''' || "
+        p(f"| '''TOTAL investments''' || || '''{baht(tot_val)}''' || "
           f"'''{baht(tot_cost)}''' ||")
     p("|}")
     if not have:
@@ -184,6 +217,45 @@ def render():
     if mark_dates:
         p(f"_KAsset funds marked at daily NAV {mark_dates[-1]} "
           "(kasset-nav harvest); statement NAV is month-end._")
+    p("")
+    # ---- cash & wallets (cash_summary.json via cash_positions.py) ----
+    ctot = (s.get("cash") or {}).get("totals") or {}
+    accts = s.get("cash_accounts") or []
+    unitem = s.get("cash_unitemized") or []
+    debts = s.get("cash_debts") or []
+    if accts or unitem or debts:
+        p("== Cash & wallets ==")
+        p("{| class='wikitable'")
+        p("! account !! balance (฿) !! as of !!")
+        for a in sorted(accts, key=lambda x: -(x.get("balance_thb") or 0)):
+            flag = " ⚠" if a.get("note") else ""
+            p(f"| {a.get('bank')} {a.get('label')}{flag} || "
+              f"{baht(a.get('balance_thb'))} || {a.get('as_of') or '?'} |")
+        for u in unitem:
+            p(f"| {u.get('label')} (unitemized) || "
+              f"{baht(u.get('value_thb'))} || {u.get('as_of') or '?'} |")
+        if ctot.get("cash_thb") is not None:
+            p(f"| '''TOTAL cash''' || '''{baht(ctot['cash_thb'])}''' || |")
+        for d in debts:
+            p(f"| {d.get('bank')} {d.get('label')} || "
+              f"{baht(d.get('balance_thb'))} || {d.get('as_of') or '?'} |")
+        if ctot.get("net_cash_thb") is not None:
+            p(f"| '''NET CASH''' || '''{baht(ctot['net_cash_thb'])}''' || |")
+        p("|}")
+        stale = sorted({a.get("as_of") for a in accts + unitem
+                        if a.get("as_of") and a["as_of"] < "2026-11-01"})
+        if stale:
+            p(f"_per-source statement dates; oldest {stale[0]} — "
+              "KTB/Paotang figures are Apr-2026 vintage._")
+        gaps = [g for g in (s.get("cash_gaps") or [])
+                if not g.startswith("collector error")]
+        for g in gaps[:4]:
+            p(f"_⚠ {g}_")
+        if s.get("net_worth_thb") is not None:
+            p("")
+            p(f"'''NET WORTH''' = investments {baht(tot_val)} + "
+              f"net cash {baht(ctot.get('net_cash_thb'))} = "
+              f"'''{baht(s['net_worth_thb'])}'''")
     p("")
     p("== Realized P&L ==")
     if g and g.get("realized_thb"):
@@ -201,8 +273,8 @@ def render():
              else ""))
     p("")
     p("Detail: [[Education:My-Gold]] · [[Education:My-Funds-Portfolio]]")
-    p("_Gold unrealized/cost shown FIFO; cash & untracked assets "
-      "excluded._")
+    p("_Gold unrealized/cost shown FIFO; TTB Wealth marked at Aug-2026 "
+      "statement; KTB/Paotang cash is Apr-2026 vintage._")
     return "\n".join(L) + "\n"
 
 
