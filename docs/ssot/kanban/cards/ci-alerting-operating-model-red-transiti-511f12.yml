@@ -1,7 +1,7 @@
 id: ci-alerting-operating-model-red-transiti-511f12
 title: ci-alerting-operating-model-red-transition-notify
 column: review
-updated: 2026-12-13 11:00
+updated: 2026-12-13 11:02
 note: 'SSOT CI was red ~4 days (Dec-8→12) unnoticed until 161 GitHub failure-notification emails flooded the inbox
   — alert channel = per-push email, no consumer. Checks themselves are good (policy engine over ~10k machine-written
   YAML files); the operating model is broken. Three fixes from assessment (lesson-c9264eea67c2): (1) alert on master
@@ -94,6 +94,10 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-104942-goal-implement-master-red-gree,
     branch dispatch/20261213-104942-goal-implement-master-red-gree'
+- at: 2026-12-13 11:02
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-104942-goal-implement-master-red-gree on
+    tony-macbook — if the work was never pushed it may be gone'
 spec: 'Goal: implement master red/green transition alerting to stop per-push notification floods, comparing last-run
   conclusion via scheduled job. Host/repo: chaba (fleet ops, SSOT docs, ansible, dashboards, host services, scripts).
   Constraints: implement transition-only alerts (one notification each way, not per-push) based on the three fixes
@@ -111,6 +115,8 @@ action:
   attempts: 1
   result: 'exit=0 /share/devin-dispatch/tasks/20261213-104942-goal-implement-master-red-gree/transcript.json | devin-task-20261213-104942-goal-implement-master-red-gree.service:
     Consumed 41.487s CPU time over 3min 23.756s wall clock time, 443.2M memory peak.'
+  sweep:
+    session_gone: 2026-12-13 11:02
 claim:
   since: 2026-12-13 10:49
 review_kind: verify
