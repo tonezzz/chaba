@@ -1,0 +1,47 @@
+id: gold-lab-news-sentiment-v2
+title: Gold lab news sentiment v2 — per-asset queries, headline persistence, scorer unblock
+column: backlog
+updated: 2026-12-13 10:31
+brief: 'Tony 2026-12-13: extend news sentiment beyond gold now that SET trading is live (set-trading-strategy card).
+  news_sentiment.py is gold-only, lexicon-only (LLM scorer blocked — gemini proxy :4000 hangs on completions, verified
+  2026-12-10), and discards raw headlines after scoring (only date,score,n_headlines persist in data/news_sentiment.csv).'
+priority: medium
+tags:
+- gold
+- gold-lab
+- news
+- set
+spec: 'In experiments/gold-thb-usd-causality/ (runs inside gold-thb-usd-lab daily 06:30 chain on tony-dell):
+
+
+  1) PER-ASSET — generalize news_sentiment.py to per-asset feed queries: xau (gold price OR XAU OR bullion), thb
+  (USD/THB OR Thai baht OR BOT), set (SET index OR SET50 OR Thai stock market). Output data/news_sentiment_<asset>.csv
+  keeping the date,score,n_headlines schema score_window.py already consumes (load_sentiment reads data/news_sentiment.csv
+  — keep gold as news_sentiment.csv or update loader for the asset column; do not break sentgate/sentaug/sentsolo
+  variants).
+
+
+  2) PERSIST HEADLINES — write raw scored headlines to data/news_headlines_YYYY-MM.jsonl (date, asset, title, source,
+  score) before discarding. Enables LLM re-scoring, lexicon improvement, audit. Gitignored data dir is fine (regenerable)
+  but the JSONL is the experiment record — keep it.
+
+
+  3) SCORER UNBLOCK — NEWS_SENTIMENT_SCORER=llm is dead via gemini proxy :4000 (models endpoint 200s, completions
+  hang). Options in order: (a) point GEMINI_BASE_URL at the LiteLLM gateway chat-local lane and verify a REAL completion
+  first; (b) Alpha Vantage NEWS_SENTIMENT as a parallel scored source (FOREIGN:USD etc, ~25 calls/day free tier
+  — enough for daily); (c) keep lexicon. CAVEAT from lab-gold-thb-causality-v2-features: flipping scorer mid-window
+  creates a seam in news_sentiment.csv — prefer flipping near the ~30d eval (~2027-01-04) or record the seam date.
+  Do NOT flip without a verified completion.
+
+
+  4) OPEN QUESTION (do not build): whether sent_score becomes a feature for set_paper_trade/set_stock_screen — flag
+  on card for Tony, separate decision.
+
+
+  Done-when: multi-asset sentiment CSVs accumulating via the daily job; headlines JSONL persisting; scorer path
+  either verified-live or blocker documented on card.'
+ref: OPS-2273
+comms:
+- at: 2026-12-13 10:31
+  from: tony
+  text: card captured via board-api
