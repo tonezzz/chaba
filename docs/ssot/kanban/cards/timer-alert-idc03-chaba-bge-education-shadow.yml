@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: backlog
-updated: 2026-12-13 17:16
+column: doing
+updated: 2026-12-13 17:29
 priority: high
 tags:
 - timer-alert
@@ -107,12 +107,15 @@ comms:
 - at: 2026-12-13 17:16
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:29
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -153,4 +156,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:29

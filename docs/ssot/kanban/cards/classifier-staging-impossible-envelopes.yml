@@ -1,0 +1,30 @@
+id: classifier-staging-impossible-envelopes
+title: Queue-time classifier stages opencode envelopes for work the lane can never execute
+column: backlog
+updated: 2026-12-13 17:29
+priority: high
+tags:
+- process
+- dispatch
+- opencode-lane
+spec: 'Fix the staging logic in scripts/board/board_views.py build_staged_action (and/or the classifier that feeds
+  it) so impossible envelopes are never created: (1) classify the work type first — branch-code-class changes (anything
+  requiring writes outside evals/opencode-lane/out + reports/) must NOT get an opencode envelope at all, since the
+  lane caps at read_only/report below S5 and branch-code is status:disabled; route them executor=devin or leave
+  executor-unset with a visible note instead. (2) Optionally: while the lane is unpromoted below S3 (check is a
+  manual/operator input since lane state is per-host on idc02 — a static config flag is fine), suppress staging
+  for read_only/report too, or accept that those envelopes wait visibly without burning attempts (the no-burn defer
+  already handles this — verify). (3) Regression test: a code-change card queued end-to-end must NOT carry action.lane_envelope
+  afterward. Evidence bundle for the failure shape: card devin-lane-rate-limit-governance comms (KNB-2301 investigation).
+  DONE when: queuing a code-class card produces no opencode envelope, and queuing a genuine report-class card still
+  stages correctly.'
+note: 'Root cause of the 2026-12-12/13 admission-refusal plague. The queue-time classifier stamps executor=opencode
+  + stage:S3 lane_envelopes onto cards INCLUDING branch-code-class work, which the lane cannot execute at ANY stage
+  below S5 (and branch-code is deliberately disabled). An envelope pin overrides all other routing, so the card
+  becomes permanently unexecutable and burns retry backoffs at admission: wrong_stage:job=S3 lane=S2 + weak_verifier.
+  2026-12-13: 5 cards manually rescued (dev-kanban-re'
+ref: OPS-2338
+comms:
+- at: 2026-12-13 17:29
+  from: devin
+  text: card captured via board-api
