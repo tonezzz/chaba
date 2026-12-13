@@ -1,7 +1,7 @@
 id: vi-paper-rule-faithful-replay
 title: 'VI paper: rule-faithful historical replay of the absolute score+gate selection'
 column: done
-updated: 2026-12-13 16:06
+updated: 2026-12-13 17:44
 brief: 'Gap found 2026-12-13: vi-backtest.py validates the RANK-based composite score vs forward returns (Spearman
   ~0.08, top-quintile +1.2%/3m excess — weak), but vi-paper.py selects on vi-score.py ABSOLUTE Phase-0 score+gate
   — a different rule never replayed. Current-book check from vi-backtest-v2 obs is UNCOMFORTABLE: SPALI.BK avgScore
@@ -24,5 +24,12 @@ comms:
 - at: 2026-12-13 16:06
   from: devin
   text: closed by devin
+- at: 2026-12-13 17:44
+  from: devin
+  text: 'CORRECTION to my earlier DONE comment — verdict flipped. The replay''s benchmark used the backtest''s bench_*
+    fields which pool TH+US into ONE mixed-universe mean (vi-backtest.py by_date_vals ignores region). vs that inflated
+    benchmark the rule looked -22.6pp; vs the correct same-region obs-universe mean it BEATS it: TH +46.1% vs +26.4%
+    = +19.7pp excess (2022-06..2026-09). Script now has --region and computes its own region-correct bench. Reports
+    regenerated on master. The ''rule has no edge'' inter'
 action:
   status: done
