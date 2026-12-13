@@ -1,0 +1,35 @@
+id: news-retention-prune
+title: 'News retention: prune WP news CPT + archive lab sentiment JSONL'
+column: backlog
+updated: 2026-12-13 13:15
+brief: WP news CPT accumulates ~hourly items forever (no prune job); news_headlines_*.jsonl grows monthly forever
+  on tony_dell (gitignored, local disk — host has memory-pressure history). Add a scheduled prune/archive policy,
+  dry-run first.
+priority: medium
+tags:
+- news
+- ops
+- sentiment
+spec: "Two scopes, one policy card:\n\nA) WP news CPT (boards.surf-thailand.com) — items accumulate ~24-48/day across
+  flood/finance/AI feeds, forever. Access path VERIFIED: same WP REST + Basic auth as news-fetch.py (wp-boards.env
+  on idc03: WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD, index.php?rest_route=). WP REST supports status transitions
+  + before= date filters — NO WP-CLI, NO host access needed (WP is Plesk-hosted).\n   - Policy: items older than
+  RETENTION_DAYS (default 90, configurable) -> status=trash (reversible, NOT delete). EXEMPT: items flagged watching/pinned
+  by news-situation (check how flags are stored first — taxonomy/meta? — and skip those).\n   - dry-run default:
+  report counts per category x age-bucket; --apply to write. Never hard-delete.\n\nB) Lab JSONL — experiments/gold-thb-usd-causality/data/news_headlines_YYYY-MM.jsonl
+  on tony_dell grows forever (gitignored). Policy: months older than 12 -> gzip in place (keep dir listing clean)
+  — raw JSONL must survive the ~30d eval window and OPS-2290 alignment, so nothing younger than ~90d is touched.
+  Check disk headroom first (tony_dell memory/disk pressure history).\n\nImplementation shape (dispatch decides,
+  suggest): WP prune = weekly job on idc03 next to wp-news-fetch (scripts/ada/news-retention.py --scope wp); JSONL
+  archive = monthly job on tony_dell inside/alongside gold-thb-usd-lab (or a small standalone). Register both in
+  ssot.jobs.yml + render units — that IS the estate's jobs-as-code path.\n\nANSIBLE-NOTE (Tony directive 2026-12-13
+  'bring ansible in wherever possible'): this card needs NO ansible — WP side is REST-only, job delivery is ssot.jobs.yml/render-jobs.py.
+  Ansible-first applies only if a step turns out to need host mutation (then use ansible/playbooks/{unit-lifecycle,secrets-converge,...}.yml
+  with --check --diff --limit, never ad-hoc ssh sed).\n\nSafety: dry-run report on card before any --apply; consumer
+  proof after (news-digest/news-situation still work, WP admin counts); outcome doc with counts + rollback (trash
+  is restorable).\n\nDone-when: both policies live, first dry-run report + apply evidence on card, outcome doc filed."
+ref: OPS-2297
+comms:
+- at: 2026-12-13 13:15
+  from: tony
+  text: card captured via board-api
