@@ -28,6 +28,7 @@ Usage:
     python3 collect.py            # update all series
     python3 collect.py --dry-run  # print what would be appended
 """
+import bisect
 import csv
 import json
 import sys
@@ -262,6 +263,32 @@ def merge_series(fname, dry=False):
     status = "DRY " if dry else ""
     print(f"{status}{fname}: {symbol} last={last} fetched={len(bars)} "
           f"added={added} total={len(rows)}")
+
+    # Bad-print guard (OPS-2298): warn when an appended close jumps
+    # >15% vs the prior close — gold's worst real day was ~12%
+    # (2026-01-30), so this only fires on suspect ticks. Rows stay
+    # frozen either way; the warning is the reconciliation hook.
+    if added:
+        dates = sorted(rows)
+        closes = {}
+        for d in dates:
+            try:
+                closes[d] = float(rows[d][-1])
+            except (TypeError, ValueError):
+                pass
+        for d in sorted(x for x in bars if x not in existing):
+            i = bisect.bisect_left(dates, d) - 1
+            while i >= 0 and dates[i] not in closes:
+                i -= 1
+            if i < 0 or d not in closes:
+                continue
+            prev, cur = closes[dates[i]], closes[d]
+            if prev and abs(cur / prev - 1) > 0.15:
+                print(f"  WARN {fname}: {d} close {cur} is "
+                      f"{(cur / prev - 1) * 100:+.1f}% vs {dates[i]} "
+                      f"{prev} — suspect tick, verify source",
+                      file=sys.stderr)
+
     if not dry and added:
         write_csv(path, header, rows)
     return added
