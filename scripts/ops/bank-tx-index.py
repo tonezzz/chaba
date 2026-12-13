@@ -358,13 +358,16 @@ KTB_TH_IN = re.compile(r"เข้าบัญชี\s*:\s*(\S+)")
 
 
 def _dmy(s):
-    """'03/11/2026 14:41:10' or '8/8/2017' -> ISO 'YYYY-MM-DD[ HH:MM:SS]'."""
+    """'03/11/2026 14:41:10', '8/8/2017', '07-12-2016 15:50' or
+    '04/01/2564 21:02:38' (Buddhist yr) -> ISO string."""
     s = s.strip()
-    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y"):
+    s = re.sub(r"\b(2[4-9]\d{2})\b",
+               lambda m: str(int(m.group(1)) - 543), s)
+    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
+                "%d-%m-%Y %H:%M", "%d-%m-%Y"):
         try:
             return datetime.strptime(s, fmt).strftime(
-                "%Y-%m-%d %H:%M:%S" if fmt != "%d/%m/%Y"
-                else "%Y-%m-%d")
+                "%Y-%m-%d %H:%M:%S" if "%H" in fmt else "%Y-%m-%d")
         except ValueError:
             continue
     return s
@@ -399,6 +402,13 @@ def _ktb_own_accounts(path):
             om = KTB_TH_OWN.search(t)
             if om:
                 own.add(om.group(2).strip())
+            # legacy EN templates: 'From\n:\nname ,\nA/C No.\n:\n9844XXXXX2'
+            for lm in re.finditer(
+                    r"From\s*:\s*(.+?)\s*A/C\s*No\.?\s*:\s*(\S+)", t, re.S):
+                own.add(lm.group(2).strip())
+            for lm in re.finditer(
+                    r"From\s*:\s*-?\s*A/C\s*No\.?\s*:\s*(\d+)", t):
+                own.add(lm.group(1).strip())
     return own
 
 
@@ -486,6 +496,128 @@ def parse_ktb_alert(m, own_accts=None):
             rows.append(_emit("to", to_own[0][1], to_own[0][2],
                               counter))
         return rows
+    # ---- legacy EN bill-pay (~2013-2017): card payment via KTB netbank --
+    #   From : name , A/C No. : 9844XXXXX2
+    #   To : KTC Card / Credit Card No. 16 Digits : XXXX
+    #   Payment Date : D/M/YYYY / Payment Amount : THB N / Fee : THB N
+    bp_amt = re.search(r"Payment Amount\s*:\s*THB\s*([\d,]+\.\d{2})", t)
+    if bp_amt and re.search(r"Credit Card No\.?\s*16 Digits", t):
+        d_m = re.search(r"Payment Date\s*:\s*(\d{2}/\d{2}/\d{4})", t)
+        frm = re.search(r"From\s*:\s*(.+?)\s*A/C\s*No\.?\s*:\s*(\S+)",
+                        t, re.S)
+        to_m = re.search(r"To\s*:\s*(.+?)\s*Payment References", t, re.S)
+        card = re.search(
+            r"Credit Card No\.?\s*16 Digits\s*:\s*(\S+)", t)
+        if d_m and frm:
+            amt = num(bp_amt.group(1))
+            fee_m = re.search(r"Fee\s*:\s*THB\s*([\d,]+\.\d{2})", t)
+            fee = num(fee_m.group(1)) if fee_m else 0.0
+            acct = _ktb_acct_norm(frm.group(2).strip())[:60]
+            cp = ((to_m.group(1).strip() if to_m else "") +
+                  (" card " + card.group(1).strip() if card else ""))[:200]
+            rows.append({
+                "bank": "krungthai", "account": acct,
+                "posted_date": _dmy(d_m.group(1))[:10],
+                "value_date": _dmy(d_m.group(1))[:10],
+                "description": subj[:200], "channel": "alert",
+                "counterparty": cp.strip(), "debit": amt + fee,
+                "credit": 0.0, "balance": None, "source": "alert",
+                "doc": doc, "period": ""})
+            return rows
+    # ---- legacy EN interbank transfer (~2016): 'TO : name A/C No. : mask'
+    ib_amt = re.search(r"Transfer Amount\s*:\s*THB\s*([\d,]+\.\d{2})", t)
+    if ib_amt:
+        d_m = re.search(r"Transfer DATE\s*:\s*(\d{1,2}/\d{1,2}/\d{4})", t)
+        frm = re.search(r"From\s*:\s*(.+?)\s*A/C\s*No\.?\s*:\s*(\S+)",
+                        t, re.S)
+        to_m = re.search(
+            r"\bTO\s*:\s*(.+?)\s*A/C\s*No\.?\s*:\s*(\S+)", t, re.S)
+        if d_m and frm and to_m:
+            amt = num(ib_amt.group(1))
+            fee_m = re.search(r"Fee\s*:\s*THB\s*([\d,]+\.\d{2})", t)
+            fee = num(fee_m.group(1)) if fee_m else 0.0
+            from_acct = _ktb_acct_norm(frm.group(2).strip())[:60]
+            to_acct = _ktb_acct_norm(to_m.group(2).strip())[:60]
+            cp = f"{to_acct} {to_m.group(1).strip()}"[:200]
+            dts = _dmy(d_m.group(1))[:10]
+            rows.append({
+                "bank": "krungthai", "account": from_acct,
+                "posted_date": dts, "value_date": dts,
+                "description": subj[:200], "channel": "alert",
+                "counterparty": cp, "debit": amt + fee,
+                "credit": 0.0, "balance": None, "source": "alert",
+                "doc": doc, "period": ""})
+            if own_accts is not None and to_acct in own_accts:
+                rows.append({
+                    "bank": "krungthai", "account": to_acct,
+                    "posted_date": dts, "value_date": dts,
+                    "description": subj[:200], "channel": "alert",
+                    "counterparty": f"{from_acct} "
+                                    f"{frm.group(1).strip()}"[:200],
+                    "debit": 0.0, "credit": amt,
+                    "balance": None, "source": "alert",
+                    "doc": doc, "period": ""})
+            return rows
+    # ---- 'Other Bank Fund Transfer' (~2017): full acct numbers, 'Baht' --
+    ob_amt = re.search(r"Transfer Amount\s*:\s*([\d,]+\.\d{2})\s*Baht", t)
+    if ob_amt and re.search(r"To Bank\s*:", t):
+        d_m = re.search(r"Transfer Date\s*:\s*(\d{2}/\d{2}/\d{4})", t)
+        frm = re.search(r"From\s*:\s*-?\s*A/C\s*No\.?\s*:\s*(\d+)", t)
+        to_m = re.search(r"To\s*:\s*-?\s*A/C\s*No\.?\s*:\s*(\d+)", t)
+        bank = re.search(r"To Bank\s*:\s*(.+?)\s*,", t)
+        if d_m and frm and to_m:
+            amt = num(ob_amt.group(1))
+            fee_m = re.search(r"Fee\s*:\s*([\d,]+\.\d{2})\s*Baht", t)
+            fee = num(fee_m.group(1)) if fee_m else 0.0
+            from_acct = frm.group(1).strip()[:60]
+            to_acct = to_m.group(1).strip()[:60]
+            bname = bank.group(1).strip() if bank else ""
+            dts = _dmy(d_m.group(1))[:10]
+            rows.append({
+                "bank": "krungthai", "account": from_acct,
+                "posted_date": dts, "value_date": dts,
+                "description": subj[:200], "channel": "alert",
+                "counterparty": f"{bname} {to_acct}"[:200],
+                "debit": amt + fee, "credit": 0.0, "balance": None,
+                "source": "alert", "doc": doc, "period": ""})
+            if own_accts is not None and to_acct in own_accts:
+                rows.append({
+                    "bank": "krungthai", "account": to_acct,
+                    "posted_date": dts, "value_date": dts,
+                    "description": subj[:200], "channel": "alert",
+                    "counterparty": from_acct[:200],
+                    "debit": 0.0, "credit": amt,
+                    "balance": None, "source": "alert",
+                    "doc": doc, "period": ""})
+            return rows
+    # ---- Krungthai NEXT TH bill-pay variant (~2021): บาท + พ.ศ. date --
+    #   จากบัญชี : name / เลขที่บัญชี : กรุงไทย XXX-X-XX823-2
+    #   ไปยังผู้ให้บริการ : KTC / เลขที่บัตรเครดิต 16 หลัก : FULLCARD
+    #   จำนวนเงินที่ชำระ : N บาท / ค่าธรรมเนียม : N บาท
+    nx_amt = re.search(r"จำนวนเงินที่ชำระ\s*:\s*([\d,]+\.\d{2})\s*บาท", t)
+    if nx_amt and re.search(r"ไปยังผู้ให้บริการ\s*:", t):
+        d_m = re.search(
+            r"วันที่ทำรายการ\s*:\s*(\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2})",
+            t)
+        own_m = re.search(r"เลขที่บัญชี\s*:\s*(?:กรุงไทย\s+)?(\S+)", t)
+        pay_m = re.search(r"ไปยังผู้ให้บริการ\s*:\s*([^\n]+)", t)
+        card = re.search(r"เลขที่บัตรเครดิต\s*16\s*หลัก\s*:\s*(\S+)", t)
+        if d_m and own_m:
+            amt = num(nx_amt.group(1))
+            fee_m = re.search(r"ค่าธรรมเนียม\s*:\s*([\d,]+\.\d{2})\s*บาท",
+                              t)
+            fee = num(fee_m.group(1)) if fee_m else 0.0
+            cp = ((pay_m.group(1).strip() if pay_m else "") +
+                  (" card " + card.group(1).strip() if card else ""))[:200]
+            dts = _dmy(d_m.group(1))
+            rows.append({
+                "bank": "krungthai", "account": own_m.group(1).strip()[:60],
+                "posted_date": dts[:10], "value_date": dts[:10],
+                "description": subj[:200], "channel": "alert",
+                "counterparty": cp.strip(), "debit": amt + fee,
+                "credit": 0.0, "balance": None, "source": "alert",
+                "doc": doc, "period": ""})
+            return rows
     # ---- old Thai template ----
     am = KTB_TH_AMT.search(t) or KTB_TH_AMT2.search(t)
     if not am:
