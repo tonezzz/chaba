@@ -43,7 +43,9 @@ Lot value = thb * adj_now / adj_at(lot_date), both from the same fetch.
 State: docs/reports/vi-paper-ledger.json (committed — data/ is
 gitignored). Per-refresh report: docs/reports/vi-paper-<date>.{json,md}.
 Shadow books (OPS-2304): each refresh also runs SHADOW_VARIANTS —
-alternative scorers/selectors (scorer v2, sector caps) — and tracks a
+alternative scorers/selectors (scorer v2, sector caps, top-N caps —
+cap6 / cap6+sector added 2026-12-13 pre-Feb-15-refresh per replay
+ablation OPS-2327 + sector-decay evidence) — and tracks a
 mark-only hypothetical NAV per variant under ledger['shadow'][id].
 No cash, no costs: pure comparative evidence for rule-change
 decisions; the live track is never touched by variant logic.
@@ -106,9 +108,17 @@ WORKERS = 6
 # evidence every refresh; a variant beating live for 3-4 refreshes is
 # an evidence-based promotion, not a guess.
 #   scorer  : vi-score.py scorer version feeding score/gate/IV
-#   sector_cap : max names per sector (None = uncapped); sectors come
-#             from a cached Yahoo quoteType fetch (sector is static
-#             enough for a ~1y TTL)
+#   top_n   : after the gate/quintile rule fires, keep only the top-N
+#             by score (replay --cap-n semantics; ties -> sym order
+#             for determinism). EW weights unchanged.
+#   sector_cap : max names per sector bucket (None = uncapped); with
+#             top_n set, a shortfall is backfilled by score
+#             regardless of sector so the book never starves
+#   sector_src : sector map for sector_cap — "yahoo" (quoteType
+#             cache, ~1y TTL) or "decay" (vi-sector-decay.py's
+#             SECTOR_SUPPLEMENT + run-2 scorecard — the map behind
+#             the sector-decay evidence; yahoo fills names it
+#             doesn't cover). Unknown sector = per-symbol bucket.
 SHADOW_VARIANTS = [
     {"id": "scorer-v2", "scorer": "v2", "sector_cap": None,
      "desc": "scorer v2 — cyclical penalty + moat fix + mid-cycle "
@@ -117,6 +127,15 @@ SHADOW_VARIANTS = [
      "desc": "scorer v2 + max 2 names per sector"},
     {"id": "scorer-v1-cap2", "scorer": "v1", "sector_cap": 2,
      "desc": "live scorer v1 + max 2 names per sector"},
+    {"id": "cap6", "scorer": "v1", "top_n": 6,
+     "desc": "live gate + scorer v1, top-6 by score — replay ablation "
+             "OPS-2327 best variant (+62.3% vs +46.1% baseline, "
+             "-6.5pp vs -22.6pp vs EW bench)"},
+    {"id": "cap6+sector", "scorer": "v1", "top_n": 6, "sector_cap": 2,
+     "sector_src": "decay",
+     "desc": "cap6 + max 2 names per sector (vi-sector-decay map; "
+             "shortfall backfilled by score — never starves the "
+             "book)"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -389,6 +408,64 @@ def select_portfolio(rows: list[dict], bars_map: dict):
 
 # ------------------------------------------------------- shadow variants --
 
+def _score_order(sel: list[dict]) -> list[dict]:
+    """Deterministic score-desc order; ties -> sym (card spec:
+    'ties -> deterministic order')."""
+    return sorted(sel, key=lambda r: (-(r.get("score") or 0.0),
+                                      r.get("sym") or ""))
+
+
+def _sector_bucket(sym: str, sectors: dict) -> str:
+    """Sector label for cap accounting; unknown -> per-symbol bucket
+    so missing sector data never blocks a pick."""
+    return (sectors or {}).get(sym) or f"?{sym}"
+
+
+def _cap_top_n(sel: list[dict], n: int) -> list[dict]:
+    """Replay --cap-n semantics: top-N of the (already gate/quintile)
+    selection by score."""
+    return _score_order(sel)[:n]
+
+
+def _cap_top_n_sector(sel: list[dict], n: int, cap: int,
+                      sectors: dict) -> tuple[list[dict], list[str]]:
+    """Top-`n` by score with at most `cap` names per sector bucket.
+    Score-desc scan accepts while the bucket has room and the book
+    has <n names; sector-cap rejects go to a score-ordered backfill
+    pool so a shortfall is refilled regardless of sector — the book
+    never starves (card ...-1da1b5). Returns (picks, notes)."""
+    ordered = _score_order(sel)
+    counts: dict[str, int] = {}
+    kept, rest = [], []
+    for r in ordered:
+        if len(kept) < n:
+            b = _sector_bucket(r["sym"], sectors)
+            if counts.get(b, 0) < cap:
+                kept.append(r)
+                counts[b] = counts.get(b, 0) + 1
+                continue
+        rest.append(r)
+    backfilled = []
+    for r in rest:                        # already score-descending
+        if len(kept) >= n:
+            break
+        kept.append(r)
+        backfilled.append(r["sym"])
+    kept = _score_order(kept)
+    kept_syms = {r["sym"] for r in kept}
+    notes = []
+    if backfilled:
+        notes.append(
+            f"sector cap {cap} left slots short — backfilled by "
+            f"score regardless of sector: {', '.join(backfilled)}")
+    dropped = [r["sym"] for r in ordered if r["sym"] not in kept_syms]
+    if dropped:
+        notes.append(
+            f"top-{n}/sector-cap{cap}: not selected ({len(dropped)}): "
+            + ", ".join(dropped))
+    return kept, notes
+
+
 def variant_view(variant: dict, rows: list[dict]) -> list[dict]:
     """Project scored rows into the {sym,score,gate} view a variant's
     scorer would see. v1 reads the live fields; other scorers read the
@@ -412,16 +489,25 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
     (rule, selected_view, notes)."""
     rule, sel, notes = _select_from_view(variant_view(variant, rows),
                                          bars_map)
+    top_n = variant.get("top_n")
     cap = variant.get("sector_cap")
-    if cap:
+    if top_n and cap:
+        sel, xnotes = _cap_top_n_sector(sel, top_n, cap, sectors)
+        rule = f"{rule}+top{top_n}+sector-cap{cap}"
+        notes += xnotes
+    elif top_n:
+        before = len(sel)
+        sel = _cap_top_n(sel, top_n)
+        rule = f"{rule}+top{top_n}"
+        if before > top_n:
+            notes.append(
+                f"top-{top_n}: kept top {top_n} of {before} "
+                f"gate/quintile picks by score")
+    elif cap:
         counts: dict[str, int] = {}
         kept, dropped = [], []
         for r in sel:                      # already score-descending
-            sec = sectors.get(r["sym"])
-            if sec is None:
-                # unknown sector -> unique bucket so the cap never
-                # blocks on missing data
-                sec = f"?{r['sym']}"
+            sec = _sector_bucket(r["sym"], sectors)
             if counts.get(sec, 0) < cap:
                 kept.append(r)
                 counts[sec] = counts.get(sec, 0) + 1
@@ -510,6 +596,34 @@ def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
         cache.write_text(json.dumps(
             {"fetched_at": _now(), "map": fmap}, indent=1))
     return {s: fmap.get(s) for s in syms}
+
+
+def _load_decay_sectors() -> dict:
+    """sym -> sector from vi-sector-decay.py's map: run-2 scorecard
+    `sector` field + SECTOR_SUPPLEMENT — the same map behind the
+    sector-decay evidence (docs/reports/vi-sector-decay-2026-12-13).
+    {} on failure: unknown sectors degrade to per-symbol buckets."""
+    try:
+        mod = _load("vi_sector_decay",
+                    ROOT / "scripts" / "vi-sector-decay.py")
+        smap, _src = mod.load_sector_map()
+        return smap or {}
+    except Exception as e:  # noqa: BLE001
+        print(f"warn: decay sector map unavailable ({e}); "
+              "decay-sourced variants degrade to per-symbol buckets",
+              file=sys.stderr)
+        return {}
+
+
+def _sector_dist(names: list[str], sectors: dict) -> dict:
+    """picks -> {sector: count} for the report's sector-mix line;
+    unmapped names bucket as '?' (per-symbol upstream, collapsed
+    here for readability)."""
+    dist: dict[str, int] = {}
+    for s in names:
+        b = (sectors or {}).get(s) or "?"
+        dist[b] = dist.get(b, 0) + 1
+    return dict(sorted(dist.items(), key=lambda kv: -kv[1]))
 
 
 # ------------------------------------------------------------- rebalance --
@@ -915,6 +1029,9 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
             wtxt = ("—" if sv.get("weight") is None
                     else f"{sv['weight'] * 100:.1f}%")
             n_pick = sv.get("n", 0)
+            sec = sv.get("sector_dist") or {}
+            sec_txt = (", ".join(f"{k} ({v})" for k, v in sec.items())
+                       if sec else "—")
             lines += [
                 f"### {vid} — {sv.get('desc', '')}",
                 "",
@@ -923,6 +1040,7 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
                    if sv.get("notes") else ""),
                 f"- picks (n={n_pick}, equal weight {wtxt}): "
                 + (", ".join(sv.get("names") or ["—"])),
+                f"- sector mix: {sec_txt}",
                 f"- shadow NAV {_f(sv.get('nav'))} THB — period "
                 f"{_pct(sv.get('period_ret'))} vs live "
                 f"{_pct(p.get('port_ret'))}; cumulative "
@@ -1089,25 +1207,45 @@ def main() -> int:
     # ---- shadow books: what each rule variant WOULD have picked ----
     # Mark-only — updates ledger['shadow'][id] and period['shadow'];
     # never touches positions/cash/kill state.
-    sectors = None
-    if any(v.get("sector_cap") for v in SHADOW_VARIANTS):
-        sectors = fetch_sectors(
-            viscore, sorted(r["sym"] for r in rows), args.refresh)
+    row_syms = sorted(r["sym"] for r in rows)
+    sectors = decay_sectors = None
+    if any(v.get("sector_cap") or v.get("sector_src") == "decay"
+           for v in SHADOW_VARIANTS):
+        sectors = fetch_sectors(viscore, row_syms, args.refresh)
+    if any(v.get("sector_src") == "decay" for v in SHADOW_VARIANTS):
+        decay_sectors = _load_decay_sectors()
+    # merged labels for the report's sector-mix line: decay map
+    # primary (the evidence map), yahoo quoteType fills the gaps
+    merged_sectors = ({s: (decay_sectors or {}).get(s)
+                       or (sectors or {}).get(s) for s in row_syms}
+                      if (sectors is not None or decay_sectors is not None)
+                      else {})
     live_syms = {s["sym"] for s in selected}
     shadow_out = {}
     for v in SHADOW_VARIANTS:
+        if v.get("sector_src") == "decay":
+            vsectors = merged_sectors
+        elif v.get("sector_cap"):
+            vsectors = sectors or {}
+        else:
+            vsectors = {}
         s_rule, s_sel, s_notes = shadow_select(
-            v, rows, bars_map, sectors or {})
+            v, rows, bars_map, vsectors)
         s_syms = [r["sym"] for r in s_sel]
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         only_sh = sorted(set(s_syms) - live_syms)
         only_lv = sorted(live_syms - set(s_syms))
         shadow_out[v["id"]] = {
             "desc": v["desc"], "scorer": v["scorer"],
-            "sector_cap": v.get("sector_cap"), "rule": s_rule,
+            "top_n": v.get("top_n"),
+            "sector_cap": v.get("sector_cap"),
+            "sector_src": v.get("sector_src"),
+            "rule": s_rule,
             "notes": s_notes, "n": len(s_syms),
             "names": s_syms,
             "weight": (1.0 / len(s_syms)) if s_syms else None,
+            "sector_dist": _sector_dist(s_syms,
+                                        vsectors or merged_sectors),
             "nav": mk["nav"], "period_ret": mk["period_ret"],
             "cum_ret": mk["cum_ret"],
             "vs_live": {"same": not only_sh and not only_lv,
