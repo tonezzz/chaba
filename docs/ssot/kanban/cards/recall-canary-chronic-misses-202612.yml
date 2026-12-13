@@ -1,7 +1,7 @@
 id: recall-canary-chronic-misses-202612
 title: 'recall-canary: 4/12 chronic misses — tune cases or investigate bank drift'
-column: backlog
-updated: 2026-12-13 17:05
+column: review
+updated: 2026-12-13 17:23
 brief: 'Live run 2026-12-13 (idc03, d9540b1bb23): 8/12 pass. Misses: mouse-stuttering-fix (weak 0.45 hit), anker-737-power-bank
   (NO hits — purchase bank), restart-devin-desktop-after-crash (no hits), backup-operations-runbook (hits but expect
   unmatched). All query memory-plane banks on :11023 — routing verified correct post-split; misses are content/threshold
@@ -91,6 +91,16 @@ comms:
 - at: 2026-12-13 17:05
   from: chaba
   text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 17:35'
+- at: 2026-12-13 17:23
+  from: devin
+  text: 'triage 2026-12-13: the dispatch REPORTED DONE with specific evidence (12/12 canary, bank 49/49, reindexed
+    ada-ha-bank-projects-tony) but the unit exited 1 at close-out — work-vs-cleanup failure split. Spot-verify:
+    anker purchase docs DO return embedded hits on :11023 now (previously empty contentMd, unembeddable) — consistent
+    with the fix. Moving to review rather than re-burning a full devin session on already-done work; remaining question
+    is whether the close-out exit=1 hides an unfinished tail'
+- at: 2026-12-13 17:23
+  from: tony
+  text: moved backlog -> review
 action:
   type: dispatch
   status: failed
@@ -109,3 +119,4 @@ action:
     Consumed 3min 46.636s CPU time over 26min 37.046s wall clock time, 3.4G memory peak, 622.2M memory swap peak.'
 claim:
   since: 2026-12-13 16:37
+review_kind: verify
