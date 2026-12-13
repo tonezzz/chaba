@@ -597,10 +597,12 @@ class Case(unittest.TestCase):
             res = dr.close_out(self.card)
 
         self.assertTrue(res["merged"], res)
-        adds = [b for u, b in posts if u.endswith("/add")
+        adds = [b for u, b in posts if u.endswith("/memory")
                 and b.get("collection") == dr.LESSON_BANK]
         self.assertEqual([d["key"] for d in adds],
                          [f"lesson/{TID}/0", f"lesson/{TID}/1"])
+        self.assertEqual(adds[0]["op"], "put")
+        self.assertEqual(adds[0]["from"], "chaba")
         self.assertEqual(adds[0]["contentMd"],
                          "git gotcha one never do x")
         meta = adds[0]["meta"]
@@ -620,7 +622,7 @@ class Case(unittest.TestCase):
         with mock.patch.object(dr.urllib.request, "urlopen",
                                fake_urlopen):
             dr.close_out(self.card)
-        adds2 = [b for u, b in posts if u.endswith("/add")
+        adds2 = [b for u, b in posts if u.endswith("/memory")
                  and b.get("collection") == dr.LESSON_BANK]
         self.assertEqual([d["key"] for d in adds2],
                          [f"lesson/{TID}/0", f"lesson/{TID}/1"])

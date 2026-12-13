@@ -147,6 +147,10 @@ try:
     import goals as goallib  # scripts/lib/goals.py — expected_goals exec
 except Exception:  # executor optional — a declared goal set then blocks
     goallib = None
+try:
+    import memory_door  # scripts/lib/memory_door.py — /memory write door
+except Exception:  # lib copy missing on a stripped runner — bank warns
+    memory_door = None
 
 # name -> (path, default_branch). Fallback whitelist — canonical table is
 # $DISPATCH_DIR/repos.conf (repo copy: scripts/devin/dispatch-repos.conf).
@@ -2770,12 +2774,15 @@ def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
 # one place every dispatch passes with task_id + worktree both in scope
 # (runner-agent runs it on the runner before reporting finish;
 # kanban-dispatch runs it for local claims), so this is where the
-# `lessons:` list gets banked: each line POSTs to the mddb lesson
-# collection as lesson/<task_id>/<n> (kind=lesson) and the primer reads
-# the corpus back over /v1/search. Upsert-by-key dedupes re-runs.
-# Best-effort, same posture as devin-dispatch.sh's mddb_job: a bank
-# write must NEVER block or fail the merge — every error is a stderr
-# warn riding the result as lesson_bank.error. LESSON_BANK=0 disables.
+# `lessons:` list gets banked: each line goes through the board-api
+# /memory write door (card migrate-agent-lane-mddb-writes-to-board,
+# SEC-2236 — devin-lesson-bank is door:required in
+# ssot.mddb-write-door.yml) as lesson/<task_id>/<n> (kind=lesson) and
+# the primer reads the corpus back over /v1/search. Upsert-by-key
+# dedupes re-runs. Best-effort, same posture as the old direct mddb
+# write: a bank write must NEVER block or fail the merge — every error
+# is a stderr warn riding the result as lesson_bank.error.
+# LESSON_BANK=0 disables.
 #
 # The lesson corpus lives in its OWN collection (devin-lesson-bank),
 # NOT ada-ha-bank-devin-handoff: sharing it let the corpus flood the
@@ -2784,8 +2791,6 @@ def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
 # a multi-minute bolt scan that starved mddb search slots and timed out
 # ada_memory_search (card ada-memory-search-mddb-timeout, 2026-12-09).
 
-MDDB = os.environ.get(
-    "MDDB_BASE_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 LESSON_BANK = os.environ.get(
     "LESSON_BANK_COLLECTION", "devin-lesson-bank")
 
@@ -2910,8 +2915,9 @@ def _session_outcome_texts(s: dict) -> list:
 
 def bank_outcome_lessons(card: dict, s: dict) -> dict:
     """Bank the session outcome doc's `lessons:` lines into the
-    devin-handoff mddb collection — one doc per line keyed
-    lesson/<task_id>/<n>, so re-runs upsert instead of duplicating.
+    devin-lesson-bank collection via the board-api /memory write door —
+    one doc per line keyed lesson/<task_id>/<n>, so re-runs upsert
+    instead of duplicating.
 
     Result: {ran, docs, error?}. Never raises, never blocks: the bank
     write is advisory like mddb_job — close-out goes on without it."""
@@ -2935,6 +2941,9 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
         repo = str(s.get("repo_name") or
                    (_act(card)).get("repo") or "")
         cid = str(card.get("id") or "")
+        if memory_door is None:
+            return {"ran": True, "docs": 0,
+                    "error": "memory_door lib unavailable"}
         posted = 0
         for n, line in enumerate(lines):
             meta = {"kind": ["lesson"], "job_id": [tid], "ts": [now],
@@ -2944,14 +2953,11 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
                 meta["repo"] = [repo]
             if cid:
                 meta["card"] = [cid]
-            doc = {"collection": LESSON_BANK,
-                   "key": f"lesson/{tid}/{n}",
-                   "lang": "en", "contentMd": line[:500], "meta": meta}
             try:
-                req = urllib.request.Request(
-                    f"{MDDB}/add", data=json.dumps(doc).encode(),
-                    headers={"Content-Type": "application/json"})
-                urllib.request.urlopen(req, timeout=10).read()
+                memory_door.put(
+                    collection=LESSON_BANK, key=f"lesson/{tid}/{n}",
+                    content_md=line[:500], meta=meta,
+                    tool="dispatch-close-out", frm="chaba", timeout=10)
                 posted += 1
             except Exception as e:
                 print(f"warn: lesson bank write failed "
