@@ -1,0 +1,17 @@
+id: kasset-timer-watchdog
+title: 'kasset/portfolio timers: dead-man watchdog coverage'
+column: backlog
+updated: 2026-12-13 09:22
+priority: medium
+tags:
+- kasset,ops,watchdog
+spec: 'Gold pipeline has gold_ext_watchdog/gold_report_watchdog pattern (live/ scripts checking state freshness).
+  KAsset side has none: if tony-dell dies or timers stall, kasset_summary.json -> My-Funds-Portfolio and My-Portfolio
+  pages go silently stale. Extend the watchdog (or a sibling check on idc03) to alert when ~/bank-harvest/kasset_summary.json,
+  my_funds_state.json, my_portfolio_state.json, or gold-eval state files exceed their expected cadence (kasset-trade-harvest
+  weekly Sun 05:30, my-page jobs 30m). Done: stale-state produces a visible alert, not silence.'
+ref: OPS-2254
+comms:
+- at: 2026-12-13 09:22
+  from: tony
+  text: card captured via board-api
