@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-14 00:24
+updated: 2026-12-14 02:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -850,5 +850,12 @@ comms:
   text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
     timer-no-next-elapse — journal: 5770 attempt(s), 5770 success(es), consec-fail=0'
   req: jhs-con01-takeout-nest-pack-worker-new-e20
+- at: 2026-12-14 02:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: runner-tools-converge (Runner tools converge (pinned tools check/apply/audit))
+    — consecutive-failures:3 — journal: 52 attempt(s), 5 success(es), consec-fail=3 — last error: ''{"ok": true,
+    "job": "runner-tools-converge", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb'''
+  req: jhs-con01-runner-tools-converge-new-e4
 action:
   status: done
