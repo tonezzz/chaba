@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
-column: backlog
-updated: 2026-12-13 17:13
+column: doing
+updated: 2026-12-13 17:14
 priority: high
 tags:
 - timer-alert
@@ -283,13 +283,16 @@ comms:
 - at: 2026-12-13 17:13
   from: tony
   text: queued for processing
+- at: 2026-12-13 17:14
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
   the CMS `timer-timeline-idc03` to identify the root cause of the failure. The done-condition is verified when
   the failure cause is identified and documented or resolved on idc03.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -330,4 +333,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:14
