@@ -1,7 +1,7 @@
 id: lab-usd-thb-stale-since-1206
 title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
 column: doing
-updated: 2026-12-13 16:58
+updated: 2026-12-13 17:00
 brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
   but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
   score ~1 week less than available.'
@@ -100,6 +100,13 @@ comms:
     (Sun 07:00 full lane) classified tony-dell exec checkout wip-behind (lab collect dirties data/*.csv daily +
     upstream commits -> behind>0), committed all tracked WIP to rescue/tony-dell-wip-1797120121 (07:02:01, pushed
     to origin — fresh rows through 12-11 preserved there), then gi'
+- at: 2026-12-13 17:00
+  from: devin
+  text: 'DONE. usd_thb.csv refreshed through 2026-12-11 (latest FX trading day) on tony-dell exec checkout; usd_eur.csv
+    same; returns.csv+aligned.csv regenerated to 2026-12-11; score_window OOS window now covers the fresh week;
+    tech_snapshot morning_brief dated 12-11. Root cause documented: NOT source lag/fetch bug/parsing — Yahoo THB=X
+    fetch is healthy (journal proves added=0 at 06:33 with last=12-11). The Sunday 07:00 ansible-repo-sync-recover
+    full lane saw the checkout wip-behind (daily collect dirtie'
 action:
   type: dispatch
   status: running
