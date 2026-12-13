@@ -43,6 +43,10 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-idc03-quadlet-catalog-audit-1797157018 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-13 17:17
+  from: chaba
+  text: 'merge-sweep: devin-task-timer-alert-idc03-quadlet-catalog-audit-1797157018 no longer active on idc02 but
+    card still says running — sweeping its branch'
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
@@ -93,5 +97,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:17
 claim:
   since: 2026-12-13 17:16
