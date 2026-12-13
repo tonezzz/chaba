@@ -1,7 +1,7 @@
 id: news-sentiment-jsonl-pub-ts
 title: 'News sentiment: persist article pub timestamps in JSONL + fix sort granularity'
 column: doing
-updated: 2026-12-13 13:11
+updated: 2026-12-13 13:13
 brief: news_headlines_*.jsonl drops pubDate (keeps only scoring date) and fetch_headlines sorts by day-truncated
   string. Persist full pub ISO-8601 + sort by real datetime — needed for point-in-time backtest alignment and LLM
   re-scoring audits.
@@ -60,6 +60,13 @@ comms:
     can still be dispatched after merge-sweep already auto-close; [lesson-audit-bodylen-tagstrip-noise] merge-sweep:
     merged f9216a61 (dispatch/256; [lessons-mddb-mirror-thin] merge-sweep: dispatch/20261206-201545-chaba-lessons-m;
     [runner-tool-drift-fleet] auto-merge not done: push: Authoriz'
+- at: 2026-12-13 13:13
+  from: devin
+  text: 'done: news_sentiment.py now carries parsed pubDate through fetch_headlines (dedupe sorts on real datetime
+    desc, naive->UTC normalized) and append_jsonl writes pub=ISO-8601 UTC alongside {date,asset,title,source,score};
+    dedup key unchanged. Verified live on tony-dell: --dry-run ok, pub-sorted desc for xau/thb/set, live run produced
+    pub-carrying JSONL, re-run deduped 25->25. Commits 970234c + outcome doc f1e23af on dispatch/25691213-131138-in-experiments-gold-thb-usd-ca.
+    OPS-2291 not yet carded/br'
 action:
   type: dispatch
   status: running
