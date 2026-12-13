@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
 column: backlog
-updated: 2026-12-13 15:33
+updated: 2026-12-13 15:39
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -197,6 +197,13 @@ comms:
     mean +0.014, only 3.1% days |score|>=0.10 — much less skewed than gold). set.timelinevolraw landed (omen+con01);
     only set.timelinetone remains — 2 fetchers on it. Code committed on dispatch branch (03f8ddd). SET eval machinery
     verified end-to-end w/ real GDELT xau series as stand-in.'
+- at: 2026-12-13 15:39
+  from: devin
+  text: 'DONE — verdict: news sentiment does NOT improve gold or SET trading signals (GDELT construct). BACKFILL:
+    all 6 GDELT timeline chunks landed ~15:35 (con01 sequential fetcher finished first after ~35min of 429s); news_sentiment_{xau,thb,set}_hist.csv
+    built, 2173d each 2021-01-01->2026-12-13, live-lookback parity (2d/5d/7d windows), raws+CSVs archived on tony-dell
+    data/ + data/gdelt_raw/ (rebuild verified byte-identical). GOLD: thr 57.98% vs sentgate 56.48/sentaug 52.27/sentsolo
+    53.87 OOS — no vari'
 action:
   type: dispatch
   status: failed
