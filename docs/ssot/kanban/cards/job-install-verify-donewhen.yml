@@ -1,0 +1,38 @@
+id: job-install-verify-donewhen
+title: 'Job cards: done-when must verify timer active + consumer proof, not just merged'
+column: backlog
+updated: 2026-12-13 16:38
+brief: OPS-2272/OPS-2297 closed done while their units sat uninstalled ~5h — 'units rendered' passed review because
+  nothing checks 'timer active on host'. Add install-verification to job-card close-out + a fleet audit for declared-but-inactive
+  timers.
+priority: medium
+tags:
+- ops
+- jobs
+- process
+spec: 'Gap observed 2026-12-13: market-news-refresh + wp-news-retention units were committed to systemd/generated/idc03/
+  but never installed; both cards were done/merged. The CMS market:news block only existed via a manual run. AGENTS.md
+  sweep duty already says ''verify by surface, not by service'' — dispatch close-out doesn''t enforce it for job
+  installs.
+
+
+  Two-part fix:
+
+  1) PROCESS — wherever dispatch close-out / card done-when templates live (dispatch prompt specs, card-spec conventions
+  doc): for any card that adds/changes ssot.jobs.yml entries, done-when MUST include: unit file installed on target
+  host (~/.config/systemd/user/), timer enabled+active with a next elapse (systemctl --user list-timers), and first
+  service run rc=0 OR documented reason it hasn''t fired yet. ''Merged to master'' alone is not done for job cards.
+
+  2) AUDIT — extend the drift surface: jobs-render-drift.py or a sweep check derives expected (job,host) pairs from
+  ssot.jobs.yml and flags jobs whose rendered timer is absent/inactive on the target host (per-host manifest already
+  encodes this — systemd/generated/<host>/). Catch class: ''declared but never installed''. Runs wherever jobs-render-drift
+  already runs.
+
+
+  Done-when: audit flags a deliberately-removed unit in test; checklist/template updated; outcome doc notes where
+  the done-when text lives.'
+ref: OPS-2322
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
