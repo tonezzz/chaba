@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
 column: backlog
-updated: 2026-12-13 10:38
+updated: 2026-12-13 12:58
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -207,9 +207,12 @@ comms:
 - at: 2026-12-13 10:38
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 11:38'
+- at: 2026-12-13 12:58
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -250,16 +253,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-12 19:20
     zero_commit: 2026-12-12 19:20
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17971.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT'
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17971.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-settra'
-  runner: idc02
 claim:
   since: 2026-12-13 10:37
