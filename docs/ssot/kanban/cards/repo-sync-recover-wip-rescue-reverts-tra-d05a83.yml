@@ -1,0 +1,56 @@
+id: repo-sync-recover-wip-rescue-reverts-tra-d05a83
+title: repo-sync-recover WIP-rescue reverts tracked lab data CSVs — gold-thb-usd outputs wiped each full-recover
+  run
+column: backlog
+updated: 2026-12-13 16:59
+priority: medium
+tags:
+- git
+- single-writer
+- lab
+- data-quality
+spec: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13). experiments/gold-thb-usd-causality/data/*.csv are GIT-TRACKED
+  job outputs rewritten daily by collect.py/analyze.py on tony-dell exec checkout. When ansible-repo-sync-recover
+  full lane (Sun 07:00, -e recover=true) finds the checkout wip-behind (dirty tracked files + behind>0 — guaranteed
+  most weekends since lab collect runs 06:33 and dispatch merges land constantly), it commits ALL tracked WIP to
+  rescue/<host>-wip-<epoch> (pushed to origin — data preserved, not lost), then `git checkout master` reverts every
+  rescued file to the last COMMITTED version. usd_thb.csv/usd_eur.csv were last committed 2026-12-07 (OPS-era snapshot
+  ending 12-06) so the lab lost a week of THB/EUR rows; xau_usd.csv survived only because OPS-2298 commits refreshed
+  it upstream today.
+
+
+  Evidence: origin/rescue/tony-dell-wip-1797120121 (commit 25610bb604e, 2026-12-13 07:02:01 +0700, Ansible RepoSyncRecover)
+  holds usd_thb.csv through 2026-12-11 while master HEAD ends 2026-12-06; worktree file mtimes 07:02:06 = checkout-master
+  write; collect.py journal shows last=2026-12-11 at 06:33 then file reverted by 07:02. Prior rescues: Dec-04, Dec-06,
+  Dec-11 (tony-dell-wip-1796947027), plus idc02/con01/mn01/tony-omen/macbook — any checkout with tracked job outputs
+  + dirt is exposed.
+
+
+  Impact: every downstream consumer (analyze.py returns/aligned, score_window OOS, walkforward, tech_snapshot, paper_trade)
+  silently scores stale inputs in the window between recover-run and next collect; also hits any other experiment/host
+  whose tracked outputs are dirty at recover time.
+
+
+  Fix options (pick one):
+
+  A) Exclude producer-owned output paths from the rescue commit — repo-sync-recover.yml `git add -u` -> `git add
+  -u -- . ":(exclude)experiments/**/data/**" (or a configurable exclude list). Rescue-tip then differs from master
+  only in non-data files, so `git checkout master` leaves data appends dirty in place. Preserves tracking; protects
+  ALL experiments at once. Edge: if upstream also changed a data file, checkout refuses -> attention alert instead
+  of silent wipe (acceptable).
+
+  B) Untrack volatile outputs: git rm --cached experiments/gold-thb-usd-causality/data/*.csv + gitignore (keep SEAM.md/docs
+  tracked). Cleanest data hygiene but worktrees lose the CSVs entirely (KNOWN_PITFALLS already routes --data at
+  the exec checkout) and other experiments need the same treatment individually.
+
+  C) Post-collect commit+push of data files upstream — rejected: daily commits + append-only CSVs guarantee merge
+  conflicts on every pull (card-union driver only covers card YAMLs).
+
+
+  Recommend A. Also worth a guard: repo-sync-recover report should flag when a rescue branch contains experiments/**/data/
+  paths so wipes are visible.'
+ref: OPS-2329
+comms:
+- at: 2026-12-13 16:59
+  from: devin
+  text: card captured via board-api
