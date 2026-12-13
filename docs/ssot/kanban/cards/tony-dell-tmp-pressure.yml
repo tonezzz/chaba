@@ -1,7 +1,7 @@
 id: tony-dell-tmp-pressure
 title: tony-dell /tmp tmpfs 80% full — reaper needed + adobe-stock quota failures
-column: backlog
-updated: 2026-12-13 18:13
+column: doing
+updated: 2026-12-13 18:15
 brief: 'Sweep 2026-12-13: /tmp on tony-dell is tmpfs 7.5G at 80% (6.0G used). Already breaking jobs (adobe-stock-reindex-sync
   ''Disk quota exceeded'' on reindex.json) and will break more. Needs a reaper job or size cap per host-hygiene
   rules.'
@@ -59,10 +59,20 @@ comms:
 - at: 2026-12-13 18:13
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 18:15
+  from: con01
+  text: claimed
+- at: 2026-12-13 18:15
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: repo_fix
   executor: claude
   executor_source: queue
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 18:15
