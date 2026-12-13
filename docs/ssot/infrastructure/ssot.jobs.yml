@@ -218,6 +218,7 @@ jobs:
     FOCUS_DISPATCHER_COMMIT: '1'
     FOCUS_DISPATCHER_PUSH: '1'
   note: runs from the chaba-tony-dell checkout (writes focus-inbox + commits)
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_omen copy removed — note already flagged possible-dual-run; served-checkout writer is idc03.
 - id: ssot-optimization-snapshot
   name: SSOT Optimization Snapshot
   host: con01
@@ -5023,6 +5024,7 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. 30-min nag loop for pending decisions;
     served-checkout path preserved.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — per-host state file caused double LINE pushes.
 - id: chaba-report-watch
   name: Report-graph watcher (30 min)
   host: idc03
@@ -5034,6 +5036,7 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Makes report deltas actionable;
     served-checkout path preserved.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — it wrote focus-inbox/card files into the non-writer mirror checkout.
 - id: or-credits-poll
   name: Hourly OpenRouter credits snapshot
   host: idc03
@@ -6148,7 +6151,7 @@ jobs:
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 1h
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
     stdlib-only, append-only dedupe), then analyze.py (returns.csv,
@@ -6173,7 +6176,17 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     deterministic bias); the trailing lesson-add.py upserts the
     Education:Gold-Morning-Review lesson daily (non-fatal || true).
     Leaf lessons: Gold-Technical-Indicators-Field-Guide,
-    Gold-Macro-Drivers-FRED, Gold-Lab-THB-Causality-How-To-Read.'
+    Gold-Macro-Drivers-FRED, Gold-Lab-THB-Causality-How-To-Read.
+    research/jump_hazard.py --label {up,dn,abs2} runs at the tail
+    (OPS-2309 / card gold-jump-hazard-daily): daily hazard-score
+    accumulation into data/jump_hazard_{up,dn,abs2}.csv +
+    jump_hazard_report_{label}.json + incremental preds ckpts —
+    the ~30-60d live-evidence clock gating any future alert slot.
+    Observational only: prediction ckpts extend by refitting just the
+    newest month(s) (monthly walk-forward is deterministic), and
+    walk-forward emits scores for the trailing label-NaN days so the
+    newest bar is always scored. Log: ~/gold-eval/jump-hazard.log.
+    NOT a trading signal — no score_window/paper_trade/alert changes.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell
@@ -6182,14 +6195,20 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-sm2t15mh730 --mtf-sell-max 2 --trail-pct 15 --max-hold-days 730 --fill next-open --mtf-log >> %h/gold-eval/paper/cron.log 2>&1'
   note: 'OPS-2055 — paper-trade the new-ideas gold strategy (buy r5_xau<=0
     & THB-below-med20-hysteresis; sell r5>+3% & THB-above; convert <=21d;
     96.5% BG units). Runs baseline + volume-filtered variants daily after
     the 06:30 lab collect. Ledgers: ~/gold-eval/paper/ledger_{oos,oos-vol}.csv.
     Hysteresis buf 0.03 added 2026-12-08 (median-hover flapping fix).
     --mtf-log added 2026-12-12 (OPS-2214): observe-only mtf_w/m/q/y/score
-    columns, no gate — builds OOS evidence for the MTF overlay.'
+    columns, no gate — builds OOS evidence for the MTF overlay.
+    oos-sm2t15mh730 added 2026-12-13 (OPS-2214, Tony-approved v2 spec):
+    sell-cap 2.0 + 15% trailing stop + 730d max-hold, next-open fills —
+    parallel forward evidence for the giveback-bounded sell-cap variant
+    (in-sample +45.8k vs unbounded sellmax5 +47.5k, ~96% of upside with
+    a real exit floor). Paper-only; invented params flagged for veto —
+    approved 2026-12-13.'
 - id: set-paper-trade
   name: SET paper-trade ledgers — daily OOS refresh (MAI dual-momentum)
   host: tony_dell
@@ -6241,7 +6260,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:30:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos-liqgate --min-turnover 50000000 >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
     the momentum factor, the only stock-level variant that beat SET50
     buy-hold in factor_test.py: top10 of 51 SET50 stocks by 6m momentum,
@@ -6250,9 +6269,16 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     maxdd -39% — in-sample + survivorship caveat (current constituents
     only), hence OOS tag from 2026-12-12 accumulating forward. Timing
     strategies (trend/dualmom baskets) both LOST to buy-hold insample
-    (-19%/-36%) — momentum selection is the live hypothesis. Ledgers:
-    ~/set-eval/paper/ledger_{insample,oos}_mom6.csv. Runs after
-    set-stock-screen (07:20) refreshes stock CSVs.'
+    (-19%/-36%) — momentum selection is the live hypothesis. The
+    oos-liqgate variant (card set-factor-paper-liqgate / OPS-2284,
+    added 2026-12-13) applies a point-in-time liquidity gate at each
+    rebalance: name eligible only if trailing-252d median daily
+    turnover (close*volume, THB) >= 50M — the OPS-2277 floor, but
+    evaluated per-rebalance instead of as a static universe filter.
+    Insample check: +117.7% vs ungated +183.3% (static-floor bound was
+    +56.4% — PIT gate is less restrictive ex-post). Ledgers:
+    ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv. Runs
+    after set-stock-screen (07:20) refreshes stock CSVs.'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell
@@ -6968,7 +6994,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     rain% + HA-FC daily mm; state ~/.local/share/ada/rain-watch-state.json).
     SOAK TARGET = Tony''s mn DM 8960073266 until promote-to-group is approved.
     Env: ~/.config/secrets/ada-ai-kraut.env (HA v6 URL + TG send :8917).
-    Added 2026-10-20.'
+    Added 2026-10-20. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ada-ai-kraut lane runs on idc03; dell copy was failing (exit 1) and per-host dedup state would double-push anyway.'
 - id: news-flood
   name: Hourly flood-news refresh
   host: idc03
@@ -6977,21 +7003,32 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: hourly
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-flood-fetch.py
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1). Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ssot.wp-boards.yml declares idc03; dell copy doubled fetches.'
 - id: wp-lane-timeline
   name: Ada lane transcripts -> WP timeline (mn-ha)
   host: idc03
   dispatch: systemd
   emit_run: true
-  every: 15m
+  on_calendar: '*:0/15'
   persistent: true
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py
   condition_path: '%h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py'
-  note: 'Lane membership via journalctl --user -u ada-ai-kraut session= ids ->
-    *-<sid>.md under ~/.local/share/ada/transcripts (shared pool, no lane tag
-    in files). Writes private timeline_block post 872 "Timeline — mn-ha",
-    newest-first turns, cap 200, 7d window. Added 2026-10-17.'
+  note: 'Lane membership via MDDB ops-plane sid collections
+    (ada-ha-{recall-summary,actions,events}-michael meta.session_id, :11025)
+    union journald session= bonus -> *-<sid>.md under
+    ~/.local/share/ada/transcripts (shared pool, no lane tag in files).
+    Journal-only attribution was retired 2026-12-13 (OPS-2278): user-journal
+    retention ~2d + sparse session= lines zeroed the map and blanked post
+    872; MDDB map is durable (same model as lane-retention.py). Empty
+    items now skip the WP write instead of clobbering. Writes private
+    timeline_block post 872 "Timeline — mn-ha", newest-first turns, cap 200.
+    Added 2026-10-17. Canonical idc03 (OPS-2274, 2026-12-13): tony_dell copy
+    removed — ada-ai-kraut only runs on idc03 so the dell copy had no lane
+    sessions and would have clobbered post 872. Schedule changed
+    every:15m -> on_calendar *:0/15 — the monotonic OnUnitActiveSec render
+    left the timer elapsed with no next elapse (stuck since 2026-12-08,
+    post 872 stale ~5d).'
 - id: wp-news-situation
   name: News situation sweep + situations index refresh
   host: idc03
@@ -7010,7 +7047,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     situations (TH-first pinned+watching list). Runs at :45, after
     wp-news-fetch (:00) and wp-news-digest (:20). Member-ask promotion is
     interactive: news-situation.py ask "<text>" or comment pin/unpin via
-    wp-comment-sync. Added 2026-10-15.'
+    wp-comment-sync. Added 2026-10-15. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ssot.wp-boards.yml declares idc03.'
 - id: ada-tg-webhook-watch
   name: Ada Telegram webhook registration monitor
   host: idc03
@@ -7031,7 +7068,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     recent delivery errors, or API failure; sends recovery notice when
     healthy again. Does NOT silently call setWebhook. Token and secret
     are never printed. State at ~/.local/state/telegram-webhook-watch.json;
-    repeated identical alerts are throttled to 6h.'
+    repeated identical alerts are throttled to 6h. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — monitors the idc03 ada-tg-relay webhook; a second watcher would double-alert.'
 - id: devin-dispatch-tg-watch
   name: Devin dispatch watch — TG notify on job-ledger state changes
   host: idc03
@@ -7055,7 +7092,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     the whole fleet. First tick primes silently (no history replay);
     DEVIN_TG_WATCH_CATCHUP_MIN=<n> re-admits recent docs on that tick.
     OFF SWITCH: `touch ~/.config/devin-dispatch-tg-watch.off` (each tick
-    exits silently), rm to resume — or pull this job entry.'
+    exits silently), rm to resume — or pull this job entry. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — local seen-state would double-TG every dispatch event.'
 - id: memory-recall-ablation
   name: Memory recall ablation (L0/L1/L2/distilled hit rate over the golden set)
   host: idc03
@@ -7088,6 +7125,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Repeat-asks register sync to WP
     every 15 min.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — single WP writer for the repeat_ask CPT.
 - id: line-chat-timeline
   name: LINE chat -> WP timeline sync (5 min)
   host: idc03
@@ -7098,6 +7136,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. LINE chat timeline sync every 5
     min; no Persistent in hand unit — kept off.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — dell has no LINE archives (~/.local/share/ada/line-media empty) and was overwriting WP timeline posts with items=0 every 5min.
 - id: wp-news-fetch
   name: Hourly WP news fetch
   host: idc03
@@ -7108,6 +7147,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-fetch.py
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Hourly WP news fetch.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ssot.wp-boards.yml declares idc03.
 - id: immich-slip-watch
   name: Immich slip watcher (iPhone photos -> slip classify -> gdrive filing)
   host: con01
@@ -8100,7 +8140,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Access login codes) are archived immediately — INBOX+UNREAD labels
     off, reversible, no digest. State
     ~/.local/state/gmail-mail-watch.json. OFF SWITCH:
-    `touch ~/.config/gmail-mail-watch.off`.'
+    `touch ~/.config/gmail-mail-watch.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: hotmail-mail-watch
   name: Hotmail unread-mail watch — TG digest on flagged mail
   host: idc03
@@ -8125,7 +8166,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     stays meaningful; a failed/deferred push leaves ids unseen+unread
     and retries. First tick reports the current flagged backlog once.
     OFF SWITCH: `touch ~/.config/hotmail-mail-watch.off` (each tick
-    exits silently).'
+    exits silently). Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: gmail-mail-archive
   name: Gmail auto-archive — old inbox mail -> Archive/<topic> labels
   host: idc03
@@ -8153,7 +8195,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     metadata GETs ≈ 10min + batchModify chunks fits the 45m timeout.
     Manual cleanup 2026-12-06 archived 4046 + trashed 1246 automated
     unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
-    `touch ~/.config/gmail-mail-archive.off`.'
+    `touch ~/.config/gmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: hotmail-mail-archive
   name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
   host: idc03
@@ -8184,7 +8227,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ErrorItemNotFound) are per-id tolerated — failed ids land in
     ~/.config/hotmail-mail-archive.skip and retry after 30d; only
     chunk-level failures fail the unit. OFF SWITCH:
-    `touch ~/.config/hotmail-mail-archive.off`.'
+    `touch ~/.config/hotmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: mail-finance-digest
   name: Weekly finance-mail digest — banks/receipts -> TG + mark read
   host: idc03
@@ -8209,7 +8253,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     items read — they stay in inbox until the daily archive jobs file
     them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
     the review surface; raw mail becomes redundant. OFF SWITCH:
-    `touch ~/.config/mail-finance-digest.off`.'
+    `touch ~/.config/mail-finance-digest.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
+
 - id: lab-news-headlines-archive
   name: Monthly lab news_headlines JSONL gzip archive (>12mo old)
   host: tony_dell
@@ -8662,6 +8708,80 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
     the review surface; raw mail becomes redundant. OFF SWITCH:
     `touch ~/.config/mail-finance-digest.off`.'
+- id: embed-pool-capacity-tony-omen
+  name: Embed-pool capacity producer (tony-omen -> MDDB embed-pool-capacity)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host tony-omen
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'card embed-pool-capacity-aware-racing (MEM-1883, Phase 2 of
+    MEM-1881) — publishes embed_ready + load_per_core + queue_depth for
+    this host to MDDB collection embed-pool-capacity; embed-pool-shim
+    deprioritizes saturated upstreams (records >600s stale = unknown =
+    no penalty). Producer reads ssot.embed-pool.yml for the upstream URL
+    the shim races. One job per enabled pool host; kk-mac''s leg runs on
+    idc03 against the :11447 admission shim. Trail doc
+    docs/ssot/jobs/infrastructure/2026-12-13-embed-pool-phase2-capacity.yml.'
+- id: embed-pool-capacity-idc02
+  name: Embed-pool capacity producer (idc02 -> MDDB embed-pool-capacity)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host idc02
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.'
+- id: embed-pool-capacity-con01
+  name: Embed-pool capacity producer (con01 -> MDDB embed-pool-capacity)
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host con01
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.'
+- id: embed-pool-capacity-tony-dell
+  name: Embed-pool capacity producer (tony-dell -> MDDB embed-pool-capacity)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host tony-dell --probe http://127.0.0.1:11434
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.
+    --probe pins the loopback bind (dell ollama is loopback-only; the
+    pool reaches it through the idc03 :11446 ssh tunnel, which is the
+    `upstream` the producer publishes for shim matching).'
+- id: embed-pool-capacity-kk-mac
+  name: Embed-pool capacity producer (kk-mac via idc03 admission shim -> MDDB)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host kk-mac --probe http://127.0.0.1:11447
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.
+    Runs ON idc03 (kk-mac is macOS, no systemd job host): probes the
+    kkmac-admission-shim :11447 — the exact endpoint the pool races —
+    so embed_ready reflects admission state and queue_depth counts
+    in-flight conns to the shim port.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
