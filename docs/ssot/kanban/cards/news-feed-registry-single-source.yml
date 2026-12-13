@@ -1,7 +1,7 @@
 id: news-feed-registry-single-source
 title: 'News feeds: single-source the feed registry (news-feeds.json vs market-news-feeds.json drift risk)'
 column: doing
-updated: 2026-12-13 16:44
+updated: 2026-12-13 16:49
 brief: market-news-feeds.json duplicates the same 7 Google News feed URLs from news-feeds.json fin-* entries; its
   own _comment says 'change both together' — a drift waiting to happen. Consolidate to one canonical feed registry.
 priority: low
@@ -76,6 +76,13 @@ comms:
   text: 'dispatch started — plan: news-feeds.json becomes canonical registry (market:true on the 7 fin feeds), market-news-feeds.json
     shrinks to page->feed-name map, market-news-update.py resolves names->urls (pairs still accepted for backward
     compat).'
+- at: 2026-12-13 16:49
+  from: devin
+  text: 'done — commit 17deb0312f1 on dispatch/20261213-164224-today-verified-2026-12-13-scri. news-feeds.json is
+    now the canonical registry (7 fin feeds flagged market:true); market-news-feeds.json shrank to a page->feed-name
+    map; market-news-update.py resolves names->urls and writes feed NAMES back to the MDDB registry doc so URL edits
+    keep propagating (legacy pairs/--feed/MARKET_NEWS_FEEDS still honored). Verified: news-fetch.py --dry-run all
+    25 feeds OK; market-news-update.py --dry-run --force render'
 action:
   type: dispatch
   status: running
