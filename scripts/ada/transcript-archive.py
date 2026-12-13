@@ -36,7 +36,7 @@ Usage:
 
 Env:
   ADA_TRANSCRIPT_DIR     default ~/.local/share/ada/transcripts
-  ADA_ARCHIVE_MDDB       default http://100.102.134.91:11023/v1
+  ADA_ARCHIVE_MDDB       default http://100.123.163.11:11025/v1 (ops plane)
   ADA_ARCHIVE_INSTANCES  default tony,kk,michael,dev
   ADA_ARCHIVE_NOTEBOOK   default c36cd0fc-ca98-484a-a2bd-b1ee405f3773
                          ("Ada — Transcript Archive")
@@ -64,8 +64,9 @@ TRANSCRIPT_DIR = Path(os.environ.get(
     "ADA_TRANSCRIPT_DIR",
     os.path.expanduser("~/.local/share/ada/transcripts")))
 STATE_PATH = TRANSCRIPT_DIR.parent / "transcript-archive-state.json"
-MDDB = os.environ.get("ADA_ARCHIVE_MDDB",
-                      "http://100.102.134.91:11023/v1").rstrip("/")
+MDDB = (os.environ.get("ADA_ARCHIVE_MDDB")
+        or os.environ.get("MDDB_OPS_URL")
+        or "http://100.123.163.11:11025/v1").rstrip("/")
 INSTANCES = [s.strip() for s in os.environ.get(
     "ADA_ARCHIVE_INSTANCES", "tony,kk,michael,dev").split(",") if s.strip()]
 NOTEBOOK = os.environ.get(
