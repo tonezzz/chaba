@@ -1,0 +1,45 @@
+id: news-sentiment-auto-eval
+title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
+column: backlog
+updated: 2026-12-13 13:09
+brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
+  job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
+  continuous evidence.
+priority: medium
+tags:
+- gold
+- set
+- news
+- sentiment
+- eval
+spec: 'Add a scheduled eval in the gold lab (experiments/gold-thb-usd-causality/): weekly timer (e.g. Sun 07:00
+  tony_dell, after the 06:30 daily sentiment job) that runs the sentiment-variant machinery from score_window.py
+  — sentgate/sentaug/sentsolo vs the threshold baseline — against news_sentiment_xau.csv (legacy mirror), news_sentiment_thb.csv,
+  news_sentiment_set.csv as coverage accumulates.
+
+
+  Output: append one JSON line per run to data/sentiment_eval.jsonl (or extend scored_window.json — pick the lighter
+  fit): {date, asset, variant, metric, value, n_scored_days, window, low_power: bool}. Journalctl carries the human
+  summary.
+
+
+  LOW-POWER GUARD: with <~60 scored days (and thb/set trailing windows are autocorrelated — effective n is lower)
+  label every eval low_power:true and do NOT emit a verdict; the job exists to accumulate the evidence trail, not
+  to decide early. Report Wilson CI where the harness already computes it.
+
+
+  Registration: ssot.jobs.yml entry + rendered units (lab jobs live on tony_dell; follow the gold-thb-usd-lab job
+  pattern). Must not interfere with the daily 06:30 chain — read-only on data/, writes only its own eval log.
+
+
+  Consumers: OPS-2273 open request (sentiment-as-feature decision), the ~2027-01-04 scorer-flip gate, and OPS-2290
+  (live-series vs GDELT-hist comparison needs the same variant definitions).
+
+
+  Done-when: job registered + rendered + first eval output verified on tony-dell; outcome doc notes cadence and
+  low-power labeling.'
+ref: OPS-2293
+comms:
+- at: 2026-12-13 13:09
+  from: tony
+  text: card captured via board-api
