@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
-column: doing
-updated: 2026-12-13 11:39
+column: backlog
+updated: 2026-12-13 11:40
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -417,9 +417,21 @@ comms:
 - at: 2026-12-13 11:39
   from: chaba
   text: started devin-task-embed-pool-capacity-aware-racing-1797136763 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 11:40
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 11:40
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 11:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:40'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -462,13 +474,13 @@ action:
   repo: chaba
   attempts: 2
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797134869.service:
+    quota_exceeded:S2 did 5/5 | exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797136763.service:
     Main process exited, code=exited, status=2/INVAL'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 19:32
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797134869.service:
+    quota_exceeded:S2 did 5/5 | exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797136763.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-t'
   runner: idc02
 claim:
