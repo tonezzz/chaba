@@ -87,6 +87,43 @@ def test_fetch_runs_filters(monkeypatch):
     assert len(runs) == 2  # only the two 12-07 docs
 
 
+def test_fetch_runs_since_sends_server_filter(monkeypatch):
+    """since= must reach /v1/search as filter={ts:{gte:<UTC ISO>}} —
+    the server-side predicate that keeps windowed fetches off the
+    whole-collection materialization (job-run-distill-mddb-scan-fix).
+    Non-UTC inputs normalize to UTC; no since -> no filter key."""
+    seen = []
+
+    def fake_iter(page=1000, max_pages=40, timeout=60, meta_filter=None):
+        seen.append(meta_filter)
+        return iter([])
+
+    monkeypatch.setattr(jobruns, "iter_docs", fake_iter)
+    # 2026-12-07 03:00 +07:00 == 2026-12-06 20:00 UTC
+    since = datetime(2026, 12, 7, 3, 0,
+                     tzinfo=timezone(timedelta(hours=7)))
+    jobruns.fetch_runs(since=since)
+    assert seen[-1] == {"ts": {"gte": "2026-12-06T20:00:00+00:00"}}
+    jobruns.fetch_runs(since="2026-12-07T00:00:00+00:00")
+    assert seen[-1] == {"ts": {"gte": "2026-12-07T00:00:00+00:00"}}
+    jobruns.fetch_runs()
+    assert seen[-1] is None
+
+
+def test_iter_docs_filter_in_search_body(monkeypatch):
+    bodies = []
+
+    def fake_post(base, path, payload, timeout=60):
+        bodies.append(payload)
+        return []
+
+    monkeypatch.setattr(jobruns, "mddb_post", fake_post)
+    list(jobruns.iter_docs(meta_filter={"ts": {"gte": "x"}}))
+    assert bodies[0]["filter"] == {"ts": {"gte": "x"}}
+    list(jobruns.iter_docs())
+    assert "filter" not in bodies[1]
+
+
 # ------------------------------------------------------------- distill
 SPEC = importlib.util.spec_from_file_location(
     "job_run_distill", REPO / "scripts/ops/job-run-distill.py")
