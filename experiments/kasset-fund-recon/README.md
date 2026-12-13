@@ -71,9 +71,14 @@ Sep-25↔Oct-25 (฿750k month-end redemptions). Zero unexplained.
   credit-date−lag for STM redemptions) vs ~0.5% month-NAV otherwise.
   K-My Funds app has no API — not needed; the public fund pages carry
   the daily series.
-- Monthly "Consolidated Statement" emails (Oct-2017→Apr-2018, 10 PDFs,
-  national-ID encrypted) are NOT yet harvested — they would extend era
-  A anchors ~16 months past the last 2016-12 snap.
+- Monthly "Consolidated Statement" emails (Jul-2017→Apr-2018, 10 PDFs,
+  national-ID encrypted) are harvested (pdf/txt pairs in tony-dell
+  `~/bank-harvest/kasset-stmts/`) but cover the **ABPIF account
+  000004025199969-000**, not the K-Cyber trading account — parsed into
+  `abpif_account.snaps` in `trading_account_snaps.json`. Era A remains
+  anchored at the last trading-account snap (2016-12); the 2017→2024
+  trading-account gap stays uncovered (no KAsset statement emails for
+  that account after May-2018).
 - Statement PDFs and `pdf-index.db` are NOT in git (size/PII) — era B
   needs tony-dell's `~/bank-harvest/`.
 
