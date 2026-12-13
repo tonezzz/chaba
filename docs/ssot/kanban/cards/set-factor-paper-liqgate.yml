@@ -1,7 +1,7 @@
 id: set-factor-paper-liqgate
 title: SET factor paper — liquidity-gated momentum variant (OOS)
 column: doing
-updated: 2026-12-13 13:44
+updated: 2026-12-13 13:48
 brief: 'Follow-up to OPS-2277 finding: the mom6 basket edge is substantially illiquid-name momentum (full-hist >=50M
   THB/day floor: SET50 +183%->+56%, SET100 +372%->+94%). Add a liquidity gate to set_factor_paper.py (e.g. --min-turnover
   filter on trailing-12m median turnover) and run a parallel OOS ledger so forward evidence tests the GATED strategy,
@@ -61,6 +61,13 @@ comms:
   text: dispatch started on con01 worktree; verified live state on tony-dell via m2m ssh — set50_stocks CSVs carry
     volume (no turnover col), volume*close gives THB/day in expected range (ADVANC med ~2.1B, AWC ~135M). OOS ledgers
     currently empty (data ends 2026-12-11; first rows Monday). Implementing --min-turnover + gated OOS ledger next.
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'DONE (dispatch worktree, commit 6baf2d951fe, not pushed). (1) live/set_factor_paper.py gains --min-turnover
+    THB/day: turnover = close*volume (schema has no turnover col; volume=shares), L = rolling(252d, min_periods=126).median()
+    per stock on native days ffilled to bench cal — identical convention to research/liquidity_premium_test.py;
+    gate applied at rebalance selection only, window ends at rebalance date (PIT, no lookahead); NaN-history names
+    ineligible. (2) Existing set-factor-paper job exten'
 action:
   type: dispatch
   status: running
