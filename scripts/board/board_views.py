@@ -17,6 +17,7 @@ remains the admission authority (fail-closed on drift).
 """
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import sys
@@ -881,6 +882,17 @@ def preflight(card: dict[str, Any]) -> dict[str, Any]:
 # mirrored.
 STAGED_PROFILES = ("ops-readonly", "ssot-research", "storage-dryrun")
 STAGED_TARGET_HOST = "idc02"
+# Envelope stage — lane_gate.admit is an exact-match gate, so a pin
+# the lane has not promoted to makes the card wait (visibly, no
+# attempts burned) rather than run. S3 remains the target: it is the
+# first stage that runs WITHOUT a per-job independent_devin verifier
+# (S2 requires one — not a free lane at all), and idc02's lane is
+# legitimately unpromoted at S2 (2026-10 rollback on mutating-command
+# safety failures; promotion review evidence missing as of 2026-12).
+# The knob exists for the promotion day and for pilots; the rate-limit
+# fix is executor-scoped claiming in runner-agent, not re-staging.
+# (devin-lane-rate-limit-governance investigation, 2026-12-13)
+STAGED_STAGE = os.environ.get("OPENCODE_STAGED_STAGE", "S3")
 LANE_PROFILE_DEFAULT = {"free_lane": "ops-readonly"}
 # action keys board-api's /card write door accepts (mirror of
 # board-api.ACTION_KEYS) — status/runner/task_id/attempts stay
@@ -1038,7 +1050,7 @@ def build_staged_action(card: dict[str, Any],
                 "id": f"s3-{cid}-{profile}"[:80],
                 "card": cid,
                 "task_class": tc,
-                "stage": "S3",
+                "stage": STAGED_STAGE,
                 "target_host": STAGED_TARGET_HOST,
                 "executor": "opencode",
                 "profile": profile,

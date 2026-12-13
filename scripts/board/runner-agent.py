@@ -4849,13 +4849,15 @@ def finish_pass(st: dict) -> bool:
             # the finish notes so the board sees why claims paused.
             sig = rate_limit_scan(unit, result)
             if sig:
-                ratelimit_record(unit, sig)
+                fam = _rl_family(str(ent.get("ex") or ""))
+                ratelimit_record(unit, sig, fam)
                 notes.append(
                     f"provider rate-limit signature on {unit} "
-                    f"({sig}) — {HOST} holds new claims "
-                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m")
+                    f"({sig}) — {HOST} holds {fam}-lane claims "
+                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m; "
+                    "other lanes keep flowing")
                 print(f"{cid}: rate-limit signature ({sig}) — "
-                      "claim cooldown armed")
+                      f"claim cooldown armed for {fam} lane")
         if ok and ent.get("type") == "dispatch":
             if cards is None:
                 cards = {c.get("id"): c for c in
@@ -5136,21 +5138,67 @@ def rate_limit_scan(unit: str, result: str) -> str:
     return rate_limit_hit(tail)
 
 
-def ratelimit_record(unit: str, sig: str) -> None:
+def _rl_family(ex: str) -> str:
+    """Cooldown family for a resolved executor — the devin cloud API is
+    one shared pool: '' (executor-unset, resolves to the devin path)
+    and explicit devin are the same family. Lane executors key by
+    their own name so a lane-model 429 freezes only the provider pool
+    that actually throttled (devin-lane-rate-limit-governance)."""
+    return str(ex or "").strip() or "devin"
+
+
+def ratelimit_record(unit: str, sig: str, family: str = "devin") -> None:
     """Arm/extend the claim cooldown — best-effort, a state-dir write
-    failure must never break the finish path."""
+    failure must never break the finish path. Family-attributed: the
+    per-family windows let the brake hold only the throttled provider's
+    lane while opencode/claude/script keep flowing."""
     try:
         log = json.loads(RATELIMIT_FILE.read_text())
     except Exception:
         log = {}
-    log.update(until=time.time() + RATELIMIT_COOLDOWN_S,
+    until = time.time() + RATELIMIT_COOLDOWN_S
+    log.update(until=until,
                hits=int(log.get("hits") or 0) + 1, last=unit, sig=sig,
                at=int(time.time()))
+    fams = log.get("families")
+    if not isinstance(fams, dict):
+        fams = {}
+    fams[family] = {"until": until, "sig": sig, "last": unit}
+    log["families"] = fams
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         RATELIMIT_FILE.write_text(json.dumps(log))
     except OSError:
         pass
+
+
+def ratelimit_blocked() -> set:
+    """Executor families with an active cooldown. {'*'} = everything —
+    the legacy pre-attribution window behaviour, kept for cooldown
+    files written before family attribution so a deployed-old-runner's
+    record stays conservative. Family-attributed logs scope the brake
+    to the provider pool that throttled."""
+    try:
+        log = json.loads(RATELIMIT_FILE.read_text())
+    except Exception:
+        return set()
+    now = time.time()
+    fams = log.get("families")
+    if isinstance(fams, dict) and fams:
+        out = set()
+        for f, e in fams.items():
+            try:
+                if now < float((e or {}).get("until") or 0):
+                    out.add(f)
+            except (TypeError, ValueError):
+                continue
+        return out
+    try:
+        if now < float(log.get("until") or 0):
+            return {"*"}
+    except (TypeError, ValueError):
+        pass
+    return set()
 
 
 def ratelimit_reason() -> str:
@@ -5413,6 +5461,17 @@ def _note_capacity_skip(cap: str, exempt: set | None = None) -> None:
 
 def claim_pass(st: dict) -> bool:
     cap = _capacity_reason(st)
+    rl_active = False
+    if cap and cap == ratelimit_reason():
+        # Executor-scoped brake (devin-lane-rate-limit-governance):
+        # a provider cooldown no longer freezes every lane — per-card
+        # family filtering below holds only the throttled provider's
+        # cards while the other lanes keep flowing.
+        rl_active = True
+        print(f"claim pass: rate-limit brake active "
+              f"({sorted(ratelimit_blocked())}) — non-blocked "
+              "lanes proceed")
+        cap = ""
     allowed = _load_gate_classes(cap)
     if allowed is not None and not allowed:
         # every capacity reason that isn't the overload gate (cap,
@@ -5485,6 +5544,16 @@ def claim_pass(st: dict) -> bool:
             continue
         ex = claim_executor(card)
         cls = "remote" if ex in REMOTE_EXECUTORS else "local"
+        if rl_active:
+            fams = ratelimit_blocked()
+            if "*" in fams or _rl_family(ex) in fams:
+                note_defer(
+                    card, "ratelimit",
+                    f"provider rate-limited — {_rl_family(ex)} lane "
+                    "claims held while the cooldown runs; lanes on "
+                    "other providers keep flowing "
+                    "(devin-lane-rate-limit-governance)")
+                continue
         if allowed is not None and _claim_gate(typ, ex) not in allowed:
             continue  # this class's load gate holds for the card
         # per-executor caps (OPS-1284): local claims draw RUNNER_CAP,
@@ -5885,8 +5954,12 @@ def verdict_pass(st: dict) -> None:
         # load gate is per-class (OPS-1182 script + OPS-1284 remote)
         # and the slot caps are per executor class
         cap = _capacity_reason(st)
+        rl_active = bool(cap and cap == ratelimit_reason())
+        if rl_active:
+            cap = ""  # per-card family filter below, mirroring claim_pass
         allowed = _load_gate_classes(cap)
         local_n, remote_n = _cap_counts(st)
+        rl_fams = ratelimit_blocked() if rl_active else set()
         for c in cards:
             cid = c.get("id")
             if not cid or (_act(c)).get("status") != "queued":
@@ -5900,6 +5973,10 @@ def verdict_pass(st: dict) -> None:
             # capacity -> class gate -> per-class cap -> blocked_by ->
             # gpu preflight
             ex = claim_executor(c)
+            if rl_active and ("*" in rl_fams or _rl_family(ex) in rl_fams):
+                verdicts[cid] = {"ok": False,
+                                 "reason": ratelimit_reason()}
+                continue
             if allowed is not None and \
                     (not allowed or
                      _claim_gate(typ, ex) not in allowed):
