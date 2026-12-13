@@ -1,7 +1,7 @@
 id: news-sentiment-xau-thai
 title: 'News sentiment: Thai-language coverage for xau (gold) asset'
 column: doing
-updated: 2026-12-13 16:56
+updated: 2026-12-13 17:02
 brief: OPS-2291 fixed thb/set (EN-only blind spot) but xau remains gl=US&ceid=US:en — Thai gold coverage (ราคาทองคำ,
   สมาคมทองคำ, ร้านทอง) is the dominant local signal and never enters the gold sentiment series. Same dual-feed pattern
   applies.
@@ -81,6 +81,10 @@ comms:
     last wins cleanly (OPS-2291 card can close once either lands). xau now merges en+th feeds (hl=th&gl=TH&ceid=TH:th,
     query ราคาทอง OR ทองคำ OR สมาคมทองคำ) + BULL/BEAR_XAU_TH lexicon. Verified on 7-day live sample: bare ขึ้น/ลง
     excluded (ขึ้น cancelled 4 Fed-hike items live; ลง hits '
+- at: 2026-12-13 17:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-164132-follow-up-to-ops-2291-news-sen no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -89,5 +93,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:02
 claim:
   since: 2026-12-13 16:40
