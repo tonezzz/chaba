@@ -63,13 +63,15 @@ any backtest number in the trading labs
 ## 4. Data integrity
 
 - [ ] Prices are split/dividend adjusted as needed for the horizon.
-- [ ] **Frozen bad prints**: append-only collectors freeze first-seen
-      values — `xau_usd.csv` holds ~180 days (2015→2026 eval window)
-      where the close diverges >$50 from GC=F truth (Alpha Vantage
-      stale ticks; verified vs GLGC/GLD on 2026-01-30 crash day).
-      7 coincide with actual gold-strategy signal dates. Cross-check
-      signal series against an OHLC twin before trusting absolute
-      results; carded for rebuild.
+- [x] **Frozen bad prints** — RESOLVED 2026-12-13 (OPS-2298):
+      `xau_usd.csv` held ~180 divergent closes (Alpha Vantage stale
+      ticks vs GC=F truth; GLD-verified on the 2026-01-30 crash).
+      Rebuilt close column from `xau_usd_ohlc.csv` (GC=F); AV values
+      kept only on GC=F-closed days (US holidays/weekends). Result:
+      baseline realized P&L revised +47.8k → +40.0k THB — the bad
+      prints were *flat[tering]* the backtest. Lesson: append-only
+      collectors need periodic reconciliation against an independent
+      source.
 - [ ] Missing bars are halts/hole days, not silently ffilled through —
       check `ffill` limits on thin series.
 - [ ] Fundamentals (if ever used) are as-of: restated values leak the
@@ -96,5 +98,5 @@ any backtest number in the trading labs
 | `research/backtest.py` (gold) | causal ✓, close-fill only — next-open not ported |
 | `live/*_paper_trade.py` | OOS signal ledgers, close marks — ground truth for signals |
 | `live/mtf.py` | HTF one-bar lag ✓ |
-| `data/xau_usd.csv` | **~180 frozen bad prints in eval window** — rebuild carded |
+| `data/xau_usd.csv` | rebuilt 2026-12-13: close column now GC=F-sourced (OPS-2298); AV spot kept only on GC=F-closed days |
 | stock-level work | **blocked on OPS-2289 PIT constituents** |
