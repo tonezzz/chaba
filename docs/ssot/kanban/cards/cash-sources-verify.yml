@@ -1,7 +1,7 @@
 id: cash-sources-verify
 title: Verify remaining cash sources — TTB bank, eToro, KTB refresh, BANPUU disposition
-column: review
-updated: 2026-12-13 13:31
+column: backlog
+updated: 2026-12-13 13:32
 brief: 'My-Portfolio cash section (cash_summary.json, live 2026-12-13) now covers KBank savings+cards, KTB savings,
   KTB/Paotang unitemized remainder, TTB Wealth securities. Open gaps need Tony''s input: (1) TTB bank deposit accounts
   — no e-statements in Hotmail; do any exist? (2) eToro — newsletters only; any holdings? (3) KTB WealthFolio data
@@ -65,15 +65,25 @@ comms:
   from: local
   text: 'pub milestone: card finish: cash-sources-verify on idc03 — finished (unknown) → review — finished (unknown)
     → review [evt-980ebb7324483b43]'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms
+    when the session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: done
+  status: queued
   task_class: summary
   executor: kk_mac_local
-  runner: idc03
   repo: chaba
   attempts: 1
   result: ' finished (unknown) — see `devin-dispatch logs `'
+  verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
+  sweep:
+    zero_commit: 2026-12-13 13:32
 claim:
   since: 2026-12-13 13:29
 review_kind: verify
