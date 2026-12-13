@@ -1,7 +1,7 @@
 id: vi-paper-off-cycle-monitor-weekly-mark-a-da33ab
 title: 'vi-paper off-cycle monitor: weekly mark + anomaly alert (no trading)'
 column: doing
-updated: 2026-12-13 15:05
+updated: 2026-12-13 15:11
 spec: "Close the 'quarterly cadence is slow' gap WITHOUT changing strategy. Add a weekly monitor job for the vi-paper
   ledger: mark-to-market only (scripts/vi-paper.py status already does this — no trades, no writes to ledger).\n\nBEHAVIOR:\n-
   Weekly (suggest Sun 06:00 Asia/Bangkok, after weekend data settles) run vi-paper.py status\n- Compare vs last
@@ -48,6 +48,13 @@ comms:
   text: 'dispatch picked up: designing scripts/vi-paper-monitor.py (importlib reuse of vi-paper.py mark logic, alert-only
     via deduped board-api /inbox), ssot.jobs.yml entry vi-paper-monitor Sun 06:00 Asia/Bangkok on tony_dell, render-jobs
     generated units + remote --install. condition_path will guard the not-yet-merged script.'
+- at: 2026-12-13 15:11
+  from: devin
+  text: 'DONE (commit aaaf5f88155 on dispatch branch). Delivered: scripts/vi-paper-monitor.py (importlib reuse of
+    vi-paper.py mark path — no trades, no ledger writes; alert-only via deduped board-api /inbox on the 4 spec anomaly
+    classes), ssot.jobs.yml job vi-paper-monitor (tony_dell, Sun 06:00 Asia/Bangkok, emit_run, condition_path guards
+    pre-merge script), rendered+committed units, runbook docs/ssot/jobs/trading/2026-12-13-vi-paper-monitor.yml.
+    INSTALLED on tony_dell via render-jobs --ids --install (un'
 action:
   type: dispatch
   status: running
