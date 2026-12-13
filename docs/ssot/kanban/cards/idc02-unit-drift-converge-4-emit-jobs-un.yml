@@ -1,7 +1,7 @@
 id: idc02-unit-drift-converge-4-emit-jobs-un
 title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
 column: doing
-updated: 2026-12-13 12:33
+updated: 2026-12-13 12:36
 brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
   and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
   on idc02 — full converge would ACTIVATE them (new hourly telemetry emit timers); (2) ~60 unit files mode-drift
@@ -98,6 +98,10 @@ comms:
     enabled+started, ExecMainStatus=0, tool-calls.jsonl receiving idc02 events; ~60 mode bits + fleet-restic-backup
     content drift also converged; verify 50 timers 0 problems. ROOT CAUSE of why this needed manual dispatch: --check
     exits rc=2 on not-yet-installed units -> converge-check s'
+- at: 2026-12-13 12:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-105228-evidence-ansible-run-sh-playbo no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -106,5 +110,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 12:36
 claim:
   since: 2026-12-13 10:51
