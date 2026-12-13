@@ -1,7 +1,7 @@
 id: timer-alert-idc03-nlm-queue-watch
 title: Timer nlm-queue-watch on idc03 failing
 column: doing
-updated: 2026-12-13 17:17
+updated: 2026-12-13 17:19
 priority: high
 tags:
 - timer-alert
@@ -79,6 +79,12 @@ comms:
     as mddb-ops/gev-cmd-relay, see docs/ssot/jobs/ops/2026-12-12-idc02-mddb-ops-down-eval-smoke-failures.yml) and
     stayed down ~21.5h — Restart=on-failure does not fire on clean stop. Container restarted 12-13 09:42; /health
     + /health/auth ok; manual watcher run now rc=0 (dead_queue 135'
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'dispatch done: RCA documented + committed on dispatch branch (docs/ssot/jobs/ops/2026-12-13-nlm-queue-watch-idc03-notebooklm-rest-outage.yml).
+    Underlying outage already resolved (notebooklm-rest up since 12-13 09:42, watcher rc=0 verified live). Remediation
+    plan on card: Restart=always audit for clean-stopped quadlets + optional sentinel warn/crit distinction — both
+    need approval/separate card.'
 spec: 'Investigate the failure of the user systemd timer `nlm-queue-watch.service` on host idc03, which exited with
   a non-zero exit code at 06:22 on 12-10. Repo: chaba (fleet ops, systemd, host services, timer). Constraints: run
   diagnostics via SSH/journalctl on idc03 as specified in the card note and review CMS timer-timeline-idc03 without
