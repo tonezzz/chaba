@@ -1,7 +1,7 @@
 id: cash-sources-verify
 title: Verify remaining cash sources — TTB bank, eToro, KTB refresh, BANPUU disposition
-column: review
-updated: 2026-12-13 13:35
+column: backlog
+updated: 2026-12-13 13:36
 brief: 'My-Portfolio cash section (cash_summary.json, live 2026-12-13) now covers KBank savings+cards, KTB savings,
   KTB/Paotang unitemized remainder, TTB Wealth securities. Open gaps need Tony''s input: (1) TTB bank deposit accounts
   — no e-statements in Hotmail; do any exist? (2) eToro — newsletters only; any holdings? (3) KTB WealthFolio data
@@ -116,20 +116,25 @@ comms:
     now 176,885 THB in Aug-31 M007; cost basis carried. Not cash-out, not another broker. (2) cash_positions.py
     +freshness gap: latest M007 >45d old -> gaps[] entry (fires now, Aug-31=104d). (3) docs/ssot/jobs/lab/2026-12-13-cash-sources-verify.yml
     runbook. (4) Board request raised f'
+- at: 2026-12-13 13:36
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothing; attempt limit reached, needs a human (column -> backlog)'
 action:
   type: dispatch
-  status: done
+  status: failed
   task_class: summary
   executor: kk_mac_local
   repo: chaba
   attempts: 2
   result: ' finished (unknown) — see `devin-dispatch logs `'
   verified: false
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
-    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
-    nothing'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
   sweep:
-    zero_commit: 2026-12-13 13:32
+    zero_commit: 2026-12-13 13:36
   runner: idc03
 claim:
   since: 2026-12-13 13:33
