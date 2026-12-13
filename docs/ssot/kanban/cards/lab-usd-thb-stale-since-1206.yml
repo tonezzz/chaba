@@ -1,7 +1,7 @@
 id: lab-usd-thb-stale-since-1206
 title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
-column: doing
-updated: 2026-12-13 17:02
+column: done
+updated: 2026-12-13 17:08
 brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
   but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
   score ~1 week less than available.'
@@ -116,7 +116,7 @@ comms:
     expected until durable fix — filed SYS-2330 (untrack vs r'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   repo: chaba
@@ -124,9 +124,13 @@ action:
   sweep:
     stale_running: 2026-12-13 16:51
     zero_commit: 2026-12-13 16:51
-  verified: false
+  verified: true
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
     hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: con01
 claim:
   since: 2026-12-13 16:52
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-165252-evidence-tony-dell-exec-checko.md
