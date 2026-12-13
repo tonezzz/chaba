@@ -74,6 +74,12 @@ def _ttb_acct(ref):
     return re.sub(r"(?i)^ttb\s*:\s*", "", s)
 
 
+# Tony's known TTB accounts (verified via TTB Touch 2026-12-13). A
+# 'ttb: XX####' counterparty outside this set is a third party's TTB
+# account — debit only, no phantom credit leg.
+TTB_OWN = {"XX1049", "XX2043"}
+
+
 def _ttb_date(text, fallback):
     m = TTB_DATE.search(text)
     if m:
@@ -170,7 +176,8 @@ def parse_ttb_alert(m):
     subj = m.get("subject") or ""
     desc = subj[:200] + (f" — {memo[:120]}" if memo else "")
     doc = m.get("msgid", "")
-    from_own, to_own = _ttb_own(frm), _ttb_own(to)
+    from_own = _ttb_own(frm)
+    to_own = _ttb_acct(to) in TTB_OWN
     rows = []
     base = {"bank": "ttb", "posted_date": posted, "value_date": posted,
             "description": desc, "channel": "alert",
@@ -224,9 +231,14 @@ TC_BANK_NORM = {"kasikorn bank pcl.": "kasikorn", "kbank": "kasikorn",
                 "siam commercial bank": "scb", "scb": "scb"}
 
 
+# Tony's only observed Thanachart account (full number in alert
+# bodies). Other 239- accounts — his unknown seconds or third parties'
+# — are counterparties, not own.
+TC_OWN = {"239-2-70438-8"}
+
+
 def _tc_own(acct):
-    """Own Thanachart account = bank code 239 prefix."""
-    return bool(re.match(r"^239-", (acct or "").strip()))
+    return (acct or "").strip() in TC_OWN
 
 
 def _tc_date(text, fallback):
@@ -300,6 +312,352 @@ def parse_thanachart_alert(m):
              "source": "alert", "doc": doc, "period": ""}]
 
 
+# Krungthai NEXT alerts (internet@krungthai.com etc). Modern English
+# template:
+#   Transaction date : 03/11/2026 14:41:10   (DD/MM/YYYY)
+#   Reference no. : A42b7d2ca101b4838        (unique per txn)
+#   From : NAME / Account number : Krungthai XXX-X-XX353-6   (own)
+#   To   : NAME / Account number : Krungsri XXX-X-XX607-4   (counterparty)
+#   or   : NAME / PromptPay number : XXXXXX2772
+#   Amount : 200,000.00 THB / Fee : 0.00 THB / Note : memo
+# Bills-payment variant has To : <merchant> with no account line.
+# Older Thai template (label/value on separate lines):
+#   บัญชีที่โอน/บัญชีที่ใช้ชำระ : name \n A/C No. : 9844XXXXX2   (own)
+#   บัญชีผู้รับโอน/บัญชีที่รับชำระ : payee ...                (counterparty)
+#   จำนวนเงินที่โอน|ที่ชำระ : THB N / ค่าธรรมเนียม : THB N
+#   หมายเลขอ้างอิง : ref / วันที่ทำการโอนเงิน|วันที่จ่าย : D/M/YYYY
+KTB_DATE_EN = re.compile(
+    r"Transaction date\s*:\s*(\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2})")
+KTB_REF = re.compile(r"Reference no\.?\s*:\s*([0-9A-Za-z]+)")
+KTB_AMT_EN = re.compile(r"Amount\s*:\s*([\d,]+\.\d{2})\s*THB", re.I)
+KTB_FEE_EN = re.compile(r"Fee\s*:\s*([\d,]+\.\d{2})", re.I)
+KTB_NOTE_EN = re.compile(r"^Note\s*:\s*(.+)$", re.M | re.I)
+KTB_PAIR = re.compile(
+    r"(From|To)\s*:\s*([^\n]+?)\s*\n\s*"
+    r"(?:Account number|PromptPay number)\s*:\s*([^\n]+)", re.I)
+KTB_TO_NAME = re.compile(r"^To\s*:\s*([^\n]+)", re.M)
+# Thai old format — labels and values sit on separate lines
+KTB_TH_REF = re.compile(r"หมายเลขอ้างอิง\s*:\s*([0-9A-Za-z]+)")
+KTB_TH_DATE = re.compile(
+    r"วันที่(?:ทำการโอนเงิน|จ่าย|โอน)\s*:\s*(\d{1,2}/\d{1,2}/\d{4})")
+KTB_TH_AMT = re.compile(
+    r"จำนวนเงินที่(?:โอน|ชำระ)\s*:\s*THB\s*([\d,]+\.\d{2})")
+KTB_TH_AMT2 = re.compile(r"จำนวนเงิน\s*:\s*THB\s*([\d,]+\.\d{2})")
+KTB_TH_FEE = re.compile(r"ค่าธรรมเนียม\s*:\s*THB\s*([\d,]+\.\d{2})")
+KTB_TH_OWN = re.compile(
+    r"บัญชีที่(?:โอน|ใช้ชำระ)\s*:\s*([^\n]+?)\s*A/C\s*No\.?\s*:\s*([^\n]+)")
+KTB_TH_CP = re.compile(
+    r"บัญชี(?:ผู้รับโอน|ที่รับชำระ)\s*:\s*([^\n]+?)(?=\s*(?:เลขที่บัตร|"
+    r"A/C\s*No|จำนวนเงิน|$))", re.S)
+KTB_TH_IN = re.compile(r"เข้าบัญชี\s*:\s*(\S+)")
+
+# KTB own-account universe is built per-file by _ktb_own_accounts():
+# an account seen in From position is controlled by Tony; a Krungthai-
+# prefixed To account NOT in that set is a third party's KTB account
+# (e.g. Advance Margin Corp …511-9 — CCTV job payments, NOT own).
+
+
+def _dmy(s):
+    """'03/11/2026 14:41:10' or '8/8/2017' -> ISO 'YYYY-MM-DD[ HH:MM:SS]'."""
+    s = s.strip()
+    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(s, fmt).strftime(
+                "%Y-%m-%d %H:%M:%S" if fmt != "%d/%m/%Y"
+                else "%Y-%m-%d")
+        except ValueError:
+            continue
+    return s
+
+
+def _ktb_acct_norm(acctline):
+    """'Krungthai XXX-X-XX823-2' -> 'XXX-X-XX823-2'; other banks keep
+    their full 'Bank mask' string (they're counterparties anyway)."""
+    s = (acctline or "").strip()
+    return re.sub(r"(?i)^krungthai\s+", "", s)
+
+
+def _ktb_own_accounts(path):
+    """Scan a krungthai.jsonl once: accounts appearing in From position
+    (EN template) or as บัญชีที่โอน/ใช้ชำระ owner (TH template) are
+    Tony's. Returns a set of normalized account masks."""
+    own = set()
+    try:
+        fh = open(path, errors="replace")
+    except OSError:
+        return own
+    with fh:
+        for line in fh:
+            try:
+                m = json.loads(line)
+            except Exception:
+                continue
+            t = m.get("text") or ""
+            for role, _name, acct in KTB_PAIR.findall(t):
+                if role.lower() == "from":
+                    own.add(_ktb_acct_norm(acct))
+            om = KTB_TH_OWN.search(t)
+            if om:
+                own.add(om.group(2).strip())
+    return own
+
+
+def parse_ktb_alert(m, own_accts=None):
+    """Krungthai NEXT transfer / PromptPay / bill-pay result -> txns.
+
+    own_accts: set from _ktb_own_accounts (None = legacy lenient mode).
+    Direction: own on From -> debit, own on To -> credit; BOTH own ->
+    own->own transfer emits debit+credit legs; a Krungthai-prefixed To
+    account outside own_accts is a third-party KTB account -> debit only.
+    """
+    t = m.get("text") or ""
+    subj = (m.get("subject") or "")
+    ref_m = KTB_REF.search(t) or KTB_TH_REF.search(t)
+    doc = f"ktbref:{ref_m.group(1)}" if ref_m else \
+        (m.get("msgid") or "")
+    rows = []
+    # ---- modern English template ----
+    if KTB_DATE_EN.search(t) and KTB_AMT_EN.search(t):
+        dts = _dmy(KTB_DATE_EN.search(t).group(1))
+        amt = num(KTB_AMT_EN.search(t).group(1))
+        fee_m = KTB_FEE_EN.search(t)
+        fee = num(fee_m.group(1)) if fee_m else 0.0
+        pairs = KTB_PAIR.findall(t)
+        own_pairs, cp = [], None
+        for role, name, acct in pairs:
+            an = acct.strip()
+            anorm = _ktb_acct_norm(an)
+            is_own = (anorm in own_accts) if own_accts is not None \
+                else bool(re.match(r"(?i)^krungthai\b", an))
+            if is_own:
+                own_pairs.append((role.lower(), name.strip(), anorm))
+            elif cp is None:
+                cp = (name.strip(), an)
+        if not own_pairs and pairs:
+            # fallback: no known own acct — To-side Krungthai = incoming
+            # to Tony, otherwise first pair is the source account
+            to_pair = next((p for p in pairs if p[0].lower() == "to"),
+                           None)
+            if to_pair and re.match(r"(?i)^krungthai\b",
+                                    to_pair[2].strip()):
+                own_pairs = [("to", to_pair[1].strip(),
+                              _ktb_acct_norm(to_pair[2]))]
+                cp = None
+            else:
+                own_pairs = [(pairs[0][0].lower(), pairs[0][1].strip(),
+                              _ktb_acct_norm(pairs[0][2]))]
+        if not own_pairs:
+            return []
+        desc = subj[:200]
+        note_m = KTB_NOTE_EN.search(t)
+        if note_m and note_m.group(1).strip() not in ("-", ""):
+            desc += " — " + note_m.group(1).strip()[:100]
+
+        def _emit(role, name, acct_norm, counter):
+            direction_out = role == "from"
+            return {"bank": "krungthai", "account": acct_norm[:60],
+                    "posted_date": dts[:10], "value_date": dts[:10],
+                    "description": desc, "channel": "alert",
+                    "counterparty": counter,
+                    "debit": (amt + fee) if direction_out else 0.0,
+                    "credit": 0.0 if direction_out else amt,
+                    "balance": None, "source": "alert", "doc": doc,
+                    "period": ""}
+
+        from_own = [p for p in own_pairs if p[0] == "from"]
+        to_own = [p for p in own_pairs if p[0] == "to"]
+        if from_own and to_own:
+            # own->own: debit leg on source, credit leg on dest
+            f, tt = from_own[0], to_own[0]
+            rows.append(_emit("from", f[1], f[2],
+                              f"{tt[2]} {tt[1]}"[:200]))
+            rows.append(_emit("to", tt[1], tt[2],
+                              f"{f[2]} {f[1]}"[:200]))
+        elif from_own:
+            counter = f"{cp[1]} {cp[0]}"[:200] if cp else ""
+            if not cp and not any(p[0] == "to" for p in pairs):
+                tn = KTB_TO_NAME.search(t)
+                if tn:
+                    counter = tn.group(1).strip()[:200]
+            rows.append(_emit("from", from_own[0][1], from_own[0][2],
+                              counter))
+        else:
+            counter = f"{cp[1]} {cp[0]}"[:200] if cp else ""
+            rows.append(_emit("to", to_own[0][1], to_own[0][2],
+                              counter))
+        return rows
+    # ---- old Thai template ----
+    am = KTB_TH_AMT.search(t) or KTB_TH_AMT2.search(t)
+    if not am:
+        return []
+    amt = num(am.group(1))
+    fee_m = KTB_TH_FEE.search(t)
+    fee = num(fee_m.group(1)) if fee_m else 0.0
+    dt_m = KTB_TH_DATE.search(t)
+    dts = _dmy(dt_m.group(1)) if dt_m else (m.get("date") or "")[:10]
+    own_m = KTB_TH_OWN.search(t)
+    own_acct = own_m.group(2).strip()[:60] if own_m else ""
+    cp_m = KTB_TH_CP.search(t)
+    counter = re.sub(r"\s+", " ", cp_m.group(1)).strip()[:200] \
+        if cp_m else ""
+    incoming = bool(KTB_TH_IN.search(t)) and not own_m
+    rows.append({
+        "bank": "krungthai", "account": own_acct,
+        "posted_date": dts[:10], "value_date": dts[:10],
+        "description": subj[:200], "channel": "alert",
+        "counterparty": counter,
+        "debit": 0.0 if incoming else amt + fee,
+        "credit": amt if incoming else 0.0,
+        "balance": None, "source": "alert", "doc": doc,
+        "period": ""})
+    return rows
+
+
+# Bangkok Bank / Bualuang iBanking — "Funds Transfer Confirmation"
+# notifies money OUT of the BBL account; the account number shown is
+# the interbank DESTINATION (e.g. KBank …6572), source acct not shown.
+#   Date: 5 August 2016 at 12:59:37 (Thailand time)
+#   Account Number: 3402XXX572 / Amount (Baht): 9,500.00
+BBL_DATE = re.compile(
+    r"Date:\s*(\d{1,2}\s+\w+\s+\d{4})\s+at\s+(\d{2}):(\d{2}):(\d{2})")
+BBL_AMT = re.compile(r"Amount \(Baht\)\s*([\d,]+\.\d{2})")
+BBL_ACCT = re.compile(r"Account Number:\s*(\S+)")
+
+
+def parse_bbl_alert(m):
+    t = m.get("text") or ""
+    subj = m.get("subject") or ""
+    if "Funds Transfer Confirmation" not in subj and \
+            "ยืนยันการโอนเงิน" not in subj:
+        return []
+    am = BBL_AMT.search(t)
+    dm = BBL_DATE.search(t)
+    if not am or not dm:
+        return []
+    amt = num(am.group(1))
+    try:
+        dts = datetime.strptime(
+            f"{dm.group(1)} {dm.group(2)}:{dm.group(3)}:{dm.group(4)}",
+            "%d %B %Y %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        dts = (m.get("date") or "")[:10]
+    acct_m = BBL_ACCT.search(t)
+    counter = acct_m.group(1).strip()[:60] if acct_m else ""
+    return [{"bank": "bangkokbank", "account": "",
+             "posted_date": dts[:10], "value_date": dts[:10],
+             "description": subj[:200], "channel": "alert",
+             "counterparty": counter, "debit": amt, "credit": 0.0,
+             "balance": None, "source": "alert",
+             "doc": (m.get("msgid") or ""), "period": ""}]
+
+
+# Kiatnakin Phatra Bank (KKP) — bilingual one-line fields:
+#   Into account : X4950 Amount (THB) : 1,700.00
+#   Transaction date : 22/04/2023 - 14:01        -> credit
+#   From Account : X4950 Amount (THB) : 1,655.82 -> debit
+# Thai mirrors: เข้าบัญชี/จากบัญชี + จำนวนเงิน (บาท) + วันที่…
+KKP_PAIR_EN = re.compile(
+    r"(Into account|From Account)\s*:\s*(\S+)\s*"
+    r"Amount \(THB\)\s*:\s*([\d,]+\.\d{2})\s*"
+    r"Transaction date\s*:\s*(\d{2}/\d{2}/\d{4})\s*-\s*(\d{2}:\d{2})",
+    re.I)
+KKP_PAIR_TH_IN = re.compile(
+    r"เข้าบัญชี\s*:\s*(\S+?)\s*จำนวนเงิน \(บาท\)\s*:\s*([\d,]+\.\d{2})"
+    r"\s*วันที่เงินเข้าบัญชี\s*:\s*(\d{2}/\d{2}/\d{4})\s*-\s*(\d{2}:\d{2})")
+KKP_PAIR_TH_OUT = re.compile(
+    r"จากบัญชี\s*:\s*(\S+?)\s*จำนวนเงินโอน \(บาท\)\s*:\s*([\d,]+\.\d{2})"
+    r"\s*วันที่ทำรายการ\s*:\s*(\d{2}/\d{2}/\d{4})\s*-\s*(\d{2}:\d{2})")
+
+
+def parse_kkp_alert(m):
+    t = m.get("text") or ""
+    subj = (m.get("subject") or "")[:200]
+    doc = (m.get("msgid") or "")
+    cands = []
+    for mm in KKP_PAIR_EN.finditer(t):
+        role, acct, amt_s, d, tm = mm.groups()
+        cands.append((acct, num(amt_s), _dmy(f"{d} {tm}"),
+                      role.lower().startswith("into")))
+    for mm in KKP_PAIR_TH_IN.finditer(t):
+        acct, amt_s, d, tm = mm.groups()
+        cands.append((acct, num(amt_s), _dmy(f"{d} {tm}"), True))
+    for mm in KKP_PAIR_TH_OUT.finditer(t):
+        acct, amt_s, d, tm = mm.groups()
+        cands.append((acct, num(amt_s), _dmy(f"{d} {tm}"), False))
+    out = []
+    for acct, amt, dts, incoming in cands:
+        out.append({
+            "bank": "kkp", "account": acct[:60],
+            "posted_date": dts[:10], "value_date": dts[:10],
+            "description": subj, "channel": "alert",
+            "counterparty": "", "debit": 0.0 if incoming else amt,
+            "credit": amt if incoming else 0.0,
+            "balance": None, "source": "alert", "doc": doc,
+            "period": ""})
+    return out
+
+
+# TNS / Thanachart Nakorn Securities settlement alerts (set.jsonl) —
+# the OLD brokerage feeding today's TTB Wealth acct 01-203979-0
+# (settlement acct 2039791 / cash acct 2039790). Two txn shapes:
+#   "TNS Trade Settlement Alert" — cell-per-line table:
+#     DN2013011001715 / 10/01/2013 / 15/01/2013 / 48,858.40 / D / UNPAID
+#     cols: doc, trade date, settlement date, net amount, Dr/Cr, status
+#   "Cash Deposit" slip — Account No. / Deposit Date / Deposit Amount
+TNS_SETTLE = re.compile(
+    r"\b([A-Z]{2}\d{9,})\s+(\d{2}/\d{2}/\d{4})\s+(\d{2}/\d{2}/\d{4})"
+    r"\s+([\d,]+\.\d{2})\s+([DC])\b")
+TNS_ACCT = re.compile(r"ATS Account[^\d]{0,60}(\d{6,})", re.I)
+TNS_DEP_ACCT = re.compile(r"Account No\.[^\d]{0,40}(\d{6,})", re.I)
+TNS_DEP_DATE = re.compile(r"Deposit Date[^\d]{0,40}(\d{2}/\d{2}/\d{2,4})",
+                          re.I)
+TNS_DEP_AMT = re.compile(r"Deposit Amount[^\d]{0,40}([\d,]+)", re.I)
+TNS_DEP_BANK = re.compile(r"Bank Name\s*:?\s*([^\n]+)", re.I)
+
+
+def parse_tns_alert(m):
+    t = m.get("text") or ""
+    subj = (m.get("subject") or "")[:200]
+    doc = (m.get("msgid") or "")
+    out = []
+    if "Settlement" in subj:
+        acct_m = TNS_ACCT.search(t)
+        acct = acct_m.group(1) if acct_m else "2039791"
+        for sm in TNS_SETTLE.finditer(t):
+            docno, tdate, sdate, amt_s, dc = sm.groups()
+            dts = _dmy(sdate)
+            amt = num(amt_s)
+            out.append({
+                "bank": "set", "account": acct,
+                "posted_date": dts[:10], "value_date": dts[:10],
+                "description": f"{subj} {docno}",
+                "channel": "alert", "counterparty": "",
+                "debit": amt if dc == "D" else 0.0,
+                "credit": 0.0 if dc == "D" else amt,
+                "balance": None, "source": "alert",
+                "doc": f"{doc}|{docno}", "period": ""})
+        return out
+    if "Cash Deposit" in subj or "ฝากเงิน" in subj:
+        am = TNS_DEP_AMT.search(t)
+        dm = TNS_DEP_DATE.search(t)
+        if not am or not dm:
+            return []
+        acct_m = TNS_DEP_ACCT.search(t)
+        bm = TNS_DEP_BANK.search(t)
+        bank_name = re.sub(r"\s+", " ", bm.group(1)).strip()[:60] \
+            if bm else ""
+        amt = num(am.group(1))
+        dts = _dmy(dm.group(1))
+        out.append({
+            "bank": "set", "account": acct_m.group(1) if acct_m else "",
+            "posted_date": dts[:10], "value_date": dts[:10],
+            "description": subj, "channel": "alert",
+            "counterparty": bank_name,
+            "debit": 0.0, "credit": amt, "balance": None,
+            "source": "alert", "doc": doc, "period": ""})
+    return out
+
+
 def parse_alerts():
     """Yield txn dicts from ~/bank-alerts/*.jsonl bodies (outgoing txns)."""
     if not ALERT_DIR.exists():
@@ -309,6 +667,7 @@ def parse_alerts():
         seen = set()  # jsonl can hold the same email 2-3x; UNIQUE can't
         # dedupe because alert rows carry balance=NULL — dedupe on
         # (doc, account, debit, credit) so own->own double legs survive
+        ktb_own = _ktb_own_accounts(jf) if bank == "krungthai" else None
         for line in open(jf, errors="replace"):
             try:
                 m = json.loads(line)
@@ -318,6 +677,14 @@ def parse_alerts():
                 cands = parse_ttb_alert(m)
             elif bank == "thanachart":
                 cands = parse_thanachart_alert(m)
+            elif bank == "krungthai":
+                cands = parse_ktb_alert(m, ktb_own)
+            elif bank == "bangkokbank":
+                cands = parse_bbl_alert(m)
+            elif bank == "kkp":
+                cands = parse_kkp_alert(m)
+            elif bank == "set":
+                cands = parse_tns_alert(m)
             else:
                 cands = []
                 t = m.get("text") or ""
