@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
-column: doing
-updated: 2026-12-13 18:49
+column: backlog
+updated: 2026-12-13 18:52
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -191,9 +191,17 @@ comms:
     INSTALL GAP found + fixed 2026-12-13 ~16:20 ICT: the; jobs-units-converge --check fails rc=2 on not-yet-installed
     manifest units (syst; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; ansible
     `command` tasks skip in --check mode; read-only probe'
+- at: 2026-12-13 18:52
+  from: con01
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-184936-two-fixes-to-ansible-playbooks.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:52
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-184936-two-fixes-to-ansible-playbooks (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: codemod
   lane_source: kw
   repo: chaba
@@ -202,12 +210,12 @@ action:
     stale_running: 2026-12-13 17:22
     dirty: 1
     zero_commit: 2026-12-13 17:37
-  last_failure: 'exit=1 k-20261213-174926-two-fixes-to-ansible-playbooks.service: Failed with result ''exit-code''.
-    | devin-task-20261213-174926-two-fixes-to-ansible-playbooks.service: Consumed 43.737s CPU time over 26min 20.430s
-    wall clock time, 503.9M memory peak.'
-  result: 'exit=1 k-20261213-174926-two-fixes-to-ansible-playbooks.service: Failed with result ''exit-code''. |
-    devin-task-20261213-174926-two-fixes-to-ansible-playbooks.service: Consumed 43.737s CPU time over 26min 20.430s
-    wall clock time, 503.9M memory peak.'
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-184936-two-fixes-to-ansible-playbooks.service:
+    Failed with result ''exit-code''. | devin-task-20261213-184936-two-fixes-to-ansible-playbooks.service: Consumed
+    3.701s CPU time.'
+  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-184936-two-fixes-to-ansible-playbooks.service:
+    Failed with result ''exit-code''. | devin-task-20261213-184936-two-fixes-to-ansible-playbooks.service: Consumed
+    3.701s CPU time.'
   runner: con01
 claim:
   since: 2026-12-13 18:49
