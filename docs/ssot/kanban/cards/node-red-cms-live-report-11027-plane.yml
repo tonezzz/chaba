@@ -1,7 +1,7 @@
 id: node-red-cms-live-report-11027-plane
 title: Re-import Node-RED cms-live-report flow to MDDB :11027 (stops :11023 ada-cms-pages leak)
 column: doing
-updated: 2026-12-13 13:30
+updated: 2026-12-13 13:36
 brief: Deployed Node-RED flow still POSTs ada-cms-pages/nodred-live-demo to parked primary :11023 every 5 min; repo
   copy was patched to :11027 on 2026-10-28 but never re-imported. Until re-imported, deleting :11023/ada-cms-pages
   just recreates the wrong-plane trap.
@@ -49,6 +49,12 @@ comms:
     can itself be poisoned: the :11023 `cms-audit-report; auto-kb.mjs was silently overriding MDDB defaults to :11023
     until 2026-12-13 (9a; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [lessons-mddb-mirror-thin]
     DONE (attempt 2, con01): premise w'
+- at: 2026-12-13 13:36
+  from: devin
+  text: 'state changed under us: 13:29Z sweep already deleted :11023 residue (38 cols) and repointed tony-dell Node-RED
+    to :11027 — but trap reset: tony-omen Node-RED still POSTs nodred-live-demo to :11023 every 5min, and idc03
+    ada-scenario-smoke ExecStopPost cms-audit --publish (MDDB_BASE_URL=:11023) republished a poisoned 0/0 report
+    to :11023 at 06:34Z. Fixing omen flow + cms-audit env contract now.'
 action:
   type: dispatch
   status: running
