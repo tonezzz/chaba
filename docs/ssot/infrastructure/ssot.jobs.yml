@@ -8110,10 +8110,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     idc02:~/secrets-backup -> gdrive:chaba-secrets-backup/,
     idc03:~/obsidian-backups -> gdrive:chaba-obsidian-backups/,
     local ansible/inventory -> gdrive:chaba-vault/ansible-inventory/
-    (rsync -a --delete pull to /dell-backup/gdrive-mirror-staging
-    then rclone sync --checksum — staging mirrors the producer so
-    upstream deletions propagate to gdrive; card
-    gdrive-mirror-staging-orphan-accumulation). 06:45 clears the fleet backup window
+    (rsync-pull to /dell-backup/gdrive-mirror-staging then
+    rclone sync --checksum). 06:45 clears the fleet backup window
     (latest remote timer con01 04:50 + g2s pull needs their writes
     done); 12h timeout covers first whole-repo WAN upload. Live unit
     is ansible-managed (playbooks/restic-gdrive-mirror.yml +
@@ -8393,6 +8391,32 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     job-health-sweep -> job-auto-health card. 05:30 clears
     dispatch-wt-clean (04:30), ansible-audit-board (06:30) and
     ansible-repo-sync-report (06:45).'
+- id: ansible-disk-remediate-dell
+  name: Evening ansible disk remediate T1 (dell twin — SPOF cover + 12h cadence)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 17:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 45m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/disk-remediate.yml'
+  exec: >-
+    /usr/bin/ansible-playbook playbooks/disk-remediate.yml
+    --limit idc02:idc03:tony-dell:tony-omen:mn01:con01
+    -e disk_remediate_apply=true
+  note: 'Twin of ansible-disk-remediate (idc02 05:30), added 2026-12-13.
+    Two jobs on purpose: (a) SPOF cover — idc02 is both the sickest
+    host and the only remediation controller; if it is down the fleet
+    loses detect+fix together, so tony-dell (the other ansible-equipped
+    host) runs the same pressure-gated playbook at 17:30. (b) Latency —
+    two daily passes halve worst-case threshold->cleanup from ~24h to
+    ~12h. T1 cleans are idempotent so overlap is harmless: whichever
+    runs second finds needs_fix already resolved and exits. Same
+    --limit host list (six infra Linux hosts), same apply=true —
+    playbook asserts still enforce --limit + tier=1. 17:30 clears
+    dell''s evening job cluster; failures surface via tony-dell''s
+    job-health-sweep.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

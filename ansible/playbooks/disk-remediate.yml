@@ -142,7 +142,7 @@
     # gated EVERY tool-dependent T1 task off fleet-wide (latent bug
     # found 2026-12-13 adding the podman probe; only pip/pytest ran).
     - name: Locate available cleanup tools
-      ansible.builtin.shell: "command -v {{ item }}"
+      ansible.builtin.shell: "command -v {{ item }}"  # noqa command-instead-of-shell
       check_mode: false
       loop: [uv, npm, pnpm, go, journalctl, apt-get, podman]
       changed_when: false
@@ -166,6 +166,46 @@
       failed_when: false
       register: disk_podman_df
       when: disk_podman_bin | length > 0
+
+    # Report-only structural probes (2026-12-13): the two disk classes T1
+    # cannot fix — deleted-but-open files held by stale processes (omen
+    # 14.4G) and root-owned /var dirs invisible to user-level du. Surfaced
+    # in every assessment so they show up as telemetry, not manual digs.
+    - name: Probe deleted-but-open file space (report-only)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if command -v lsof >/dev/null 2>&1; then
+          lsof +L1 -nP 2>/dev/null | awk 'NR>1 {n++; s+=$7} END {printf "%d %d", n+0, s+0}'
+        else
+          echo "-1 0"
+        fi
+      args:
+        executable: /bin/bash
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_lsof_del
+
+    - name: Probe root-owned /var breakdown (report-only, become)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        du -x -d1 /var 2>/dev/null | sort -rn | head -6
+      args:
+        executable: /bin/bash
+      become: true
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_var_du
+
+    - name: Parse structural probe sizes
+      ansible.builtin.set_fact:
+        # lsof SIZE/OFF is bytes for regular files; -1 count = lsof absent
+        disk_delopen_count: "{{ (disk_lsof_del.stdout.split()[0] | default('-1')) | int }}"
+        disk_delopen_mib: >-
+          {{ (((disk_lsof_del.stdout.split()[1] | default('0')) | int)
+              / 1048576) | round(1) }}
+        disk_var_top: "{{ disk_var_du.stdout_lines | default([]) | join(' ; ') }}"
 
     - name: Compute disk level
       ansible.builtin.set_fact:
@@ -201,6 +241,9 @@
             (false = dry run; Tier-1 rebuildable/ephemeral only; T2/T3 never auto-deleted)
           - >-
             podman: {{ disk_podman_df.stdout_lines | default(['podman absent']) | join(' | ') }}
+          - >-
+            deleted-open: {{ disk_delopen_count }} files ~{{ disk_delopen_mib }}MiB
+            (lsof +L1; -1 = lsof absent) | /var top: {{ disk_var_top | default('n/a') }}
 
     - name: Write normalized disk status JSON (assessment)
       ansible.builtin.copy:
