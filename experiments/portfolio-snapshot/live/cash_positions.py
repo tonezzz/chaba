@@ -46,6 +46,7 @@ BANK = Path(os.environ.get(
 TXNS_DB = BANK / "txns.db"
 PDF_DB = BANK / "pdf-index.db"
 OUT = BANK / "cash_summary.json"
+MANUAL = BANK / "manual_accounts.json"
 GDRIVE = "gdrive:bank-statements"
 SECRETS = Path.home() / ".config/secrets"
 NUM = r"[\d,]+\.\d{2}"
@@ -333,6 +334,11 @@ def ttb_wealth(tmp):
     return {"as_of": as_of, "doc": name, "accounts": accts}
 
 
+# TTB alert mails mask accounts as XX####; Tony verified the real
+# numbers via TTB Touch on 2026-12-13 (last-4 digits match).
+TTB_ACCT_MAP = {"XX1049": "126-2-51104-9", "XX2043": "272-2-40204-3"}
+
+
 # ------------------------------------------------------------ TTB bank flow
 def ttb_bank_flow(txns_path=TXNS_DB):
     """TTB bank transfer flow from txns.db alert rows — bank='ttb'
@@ -363,6 +369,7 @@ def ttb_bank_flow(txns_path=TXNS_DB):
     for key, a in sorted(agg.items()):
         out["accounts"].append({
             "bank": a["bank"], "acct": a["acct"],
+            "resolved_acct": TTB_ACCT_MAP.get(a["acct"]),
             "debit_thb": round(a["debit"], 2),
             "credit_thb": round(a["credit"], 2),
             "net_thb": round(a["credit"] - a["debit"], 2),
@@ -371,12 +378,26 @@ def ttb_bank_flow(txns_path=TXNS_DB):
     return out
 
 
+def load_manual():
+    """~/bank-harvest/manual_accounts.json — Tony-verified balances for
+    accounts with no harvestable statement (e.g. TTB Touch). List of
+    {bank, kind, label, acct, balance_thb, as_of, note}."""
+    if not MANUAL.exists():
+        return []
+    try:
+        data = json.loads(MANUAL.read_text())
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
 # ------------------------------------------------------------ assemble
 def main():
     tmp = tempfile.mkdtemp(prefix="cashpos-")
     out = {"generated": datetime.now().isoformat(timespec="seconds"),
            "accounts": [], "debts": [], "securities": [],
            "unitemized": [], "gaps": [], "totals": {}}
+    manual = load_manual()
     try:
         cons = kbank_consolidated()
         sav = kbank_savings()
@@ -500,15 +521,30 @@ def main():
             nets = ", ".join(
                 f"{_alabel(a)} net {a['net_thb']:+,.0f}"
                 for a in tflow["accounts"])
+            bal_note = ("balances manual via TTB Touch entry"
+                        if any(a.get("bank") == "TTB" for a in manual)
+                        else "check TTB Touch for current balance")
             out["gaps"].append(
-                f"TTB bank: no e-statements (balances unknown) — "
-                f"transfer flow in txns.db: {tflow['txns']} txns "
-                f"({nets}); check TTB Touch for current balance")
+                f"TTB bank: no e-statements — transfer flow in "
+                f"txns.db: {tflow['txns']} txns ({nets}); {bal_note}")
         else:
             out["gaps"].append(
                 "TTB bank (ttb.co.th): no e-statements harvested — "
                 "check app for deposit accounts")
         out["gaps"].append("eToro: newsletters only, holdings not tracked")
+
+        # manual balance entries (Tony-verified, no statement source)
+        for a in manual:
+            if not a.get("balance_thb"):
+                continue
+            out["accounts"].append({
+                "bank": a.get("bank", "manual"),
+                "kind": a.get("kind", "savings"),
+                "label": a.get("label") or f"Acct {a.get('acct', '')}",
+                "acct": a.get("acct"),
+                "balance_thb": round(float(a["balance_thb"]), 2),
+                "as_of": a.get("as_of"), "src": "manual",
+                "note": a.get("note")})
 
         # totals
         cash = sum(a["balance_thb"] for a in out["accounts"])
