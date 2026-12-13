@@ -1,7 +1,7 @@
 id: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
 title: mddb MCP :9000 fronts primary :11023 — chaba-*/kb-* collections invisible to MCP queries
 column: done
-updated: 2026-12-13 13:47
+updated: 2026-12-13 14:00
 brief: 'The mddb MCP server (100.102.134.91:9000/mcp) proxies the MDDB primary (:11023), which hosts parked legacy
   collections — a stale 2-doc chaba-lessons. The live mirror agents need is on the content plane :11027 (MEM-0545
   split). Verified 2026-12-12: MCP search_documents on chaba-lessons returns only the parked docs; lesson-0c3cb1871a89
@@ -183,6 +183,16 @@ comms:
 - at: 2026-12-13 13:47
   from: tony
   text: closed by tony
+- at: 2026-12-13 14:00
+  from: devin
+  text: 'DECISION 2026-12-13: boundary, not shim. Evidence: (1) parked :11023 collections fully deleted today —
+    MCP can no longer return WRONG data, only empty for content collections; (2) audit doc 2026-12-13-mddb-mcp-plane-trap-audit.yml
+    showed repoint impossible (:9000 is in-process on primary) and routing needs mddb-fork work; (3) no known consumer
+    queries chaba-*/kb-*/ada-cms-* via MCP — agents use REST :11027 or board-api source:mddb (the documented door).
+    Residual: if a real consumer ever needs co'
+- at: 2026-12-13 14:00
+  from: devin
+  text: closed by devin
 action:
   type: dispatch
   status: done
