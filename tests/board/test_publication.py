@@ -572,6 +572,37 @@ class NoiseTest(PubTestBase):
         self.assertIn("Category:News/Geography/Thailand", edit["text"])
         self.assertTrue(calls[-1][1])
 
+    def test_mediawiki_sink_desk_category_follows_meta_desk(self):
+        calls = []
+
+        def fake_api(params, post=False):
+            calls.append((dict(params), post))
+            if params.get("type") == "login":
+                return {"query": {"tokens": {"logintoken": "login-token"}}}
+            if params.get("action") == "login":
+                return {"login": {"result": "Success", "lgusername": "Ada"}}
+            if params.get("meta") == "tokens":
+                return {"query": {"tokens": {"csrftoken": "csrf-token"}}}
+            return {"edit": {"result": "Success", "pageid": 7,
+                              "newrevid": 8}}
+
+        sink = pub.MediaWikiSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=fake_api)
+        e = pub.validate_event(ev(
+            kind="news", title="Market digest", body="Items.",
+            evidence=["https://example/source"], confidence="verified",
+            visibility="public", meta={
+                "wiki_title": "News/Desks/Markets/2026-12-13",
+                "summary": "Daily market news digest.",
+                "desk": "Markets", "topic": "markets",
+            }))
+        sink.publish(e)
+        text = calls[-1][0]["text"]
+        self.assertIn("Category:News/Desks/Markets", text)
+        self.assertIn("|desk=Markets", text)
+        self.assertNotIn("News/Desks/DevNest", text)
+
     def test_mediawiki_sink_is_public_only(self):
         sink = pub.MediaWikiSink(
             "https://wiki.example/api.php", "ada", "secret",

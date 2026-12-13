@@ -429,6 +429,16 @@ def lesson_wiki_title(topic: str, prefix: str = "Education:") -> str:
     return prefix + " ".join(words)
 
 
+_DESK_BAD = re.compile(r"[^A-Za-z0-9 _-]+")
+
+
+def _desk_category(meta: dict) -> str:
+    """Category-safe desk name for News/Desks/<Desk> — meta.desk wins,
+    DevNest stays the default so pre-desk events keep their category."""
+    desk = _DESK_BAD.sub("", str((meta or {}).get("desk") or "")).strip()
+    return desk or "DevNest"
+
+
 def _topic_slug(topic: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(topic).lower()).strip("-")
 
@@ -667,7 +677,7 @@ class MediaWikiSink(Sink):
             f"|status={meta.get('status', 'review' if ev['visibility'] == 'private' else 'published')}",
             f"|visibility={ev['visibility']}",
             f"|confidence={ev['confidence']}",
-            f"|desk={meta.get('desk', 'DevNest')}",
+            f"|desk={_desk_category(meta)}",
             f"|geo_scope={meta.get('geo_scope', '')}",
             f"|country={meta.get('country', '')}",
             f"|region={meta.get('region', '')}",
@@ -682,7 +692,7 @@ class MediaWikiSink(Sink):
         ]
         lines.extend(f"* [{url} {url}]" for url in ev["evidence"])
         categories = [] if ev["visibility"] == "private" else [
-            "News", "News/Desks/DevNest"]
+            "News", f"News/Desks/{_desk_category(meta)}"]
         geo_scope = str(meta.get("geo_scope") or "").strip()
         if categories and geo_scope == "world":
             categories.append("News/Geography/World")

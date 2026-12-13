@@ -8087,6 +8087,36 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Install after merge + repo-sync: render-jobs.py --host idc03 --ids
     market-news-refresh --install.'
 
+- id: wiki-market-news-digest
+  name: Daily market-news digest -> wiki News/Desks/Markets (07:30 ICT)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:30:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/wiki-market-news-digest.py
+  env:
+    BOARD_API: http://127.0.0.1:8787
+  note: 'Card wiki-market-news-digest (OPS-2332, 2026-12-13). Compiles the
+    day''s finance items — market RSS feeds named in
+    scripts/ada/market-news-feeds.json (URLs via news-feeds.json registry)
+    plus WP news CPT finance/gold/markets items — dedups, sections per
+    desk (Gold/FX-THB/SET/Oil/Macro), and POSTs ONE canonical
+    PublicationEvent to board-api /publish (kind=news, visibility=public,
+    confidence=verified, idempotency_key=news-digest-YYYY-MM-DD,
+    sinks=[wiki,json]). MediaWikiSink writes leaf
+    News/Desks/Markets/<date>; the job then refreshes the desk rollup
+    News/Desks/Markets via /wiki/page (desk-index titles admitted by
+    board-api WIKI_DESK_INDEX_RE). Curated digest, not an RSS mirror —
+    per docs/ssot/apps/ssot.mediawiki-news.yml. 07:30 lands after the
+    :00 wp-news-fetch import and clear of market-report-update 06:45 /
+    market-research-ingest 14:45. Install after merge + repo-sync +
+    board-api restart (publication.py desk-category + do_wiki_page
+    desk-index changes must be live): render-jobs.py --host idc03 --ids
+    wiki-market-news-digest --install + systemctl --user restart
+    chaba-board-api.'
+
 - id: gmail-mail-watch
   name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
   host: idc03
