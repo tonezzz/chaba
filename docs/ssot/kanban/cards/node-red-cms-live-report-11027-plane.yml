@@ -1,0 +1,26 @@
+id: node-red-cms-live-report-11027-plane
+title: Re-import Node-RED cms-live-report flow to MDDB :11027 (stops :11023 ada-cms-pages leak)
+column: backlog
+updated: 2026-12-13 13:12
+brief: Deployed Node-RED flow still POSTs ada-cms-pages/nodred-live-demo to parked primary :11023 every 5 min; repo
+  copy was patched to :11027 on 2026-10-28 but never re-imported. Until re-imported, deleting :11023/ada-cms-pages
+  just recreates the wrong-plane trap.
+priority: medium
+tags:
+- mddb
+- cms
+- node-red
+- infra
+spec: 'Evidence 2026-12-13: :11023 ada-cms-pages/nodred-live-demo updated 2026-12-13T06:07:22Z (written_by node-red)
+  vs :11027 twin stale at 03:07Z; :11023 cms-audit-report is a poisoned 0-pass/0-fail run from cms-audit.py --publish
+  resolving MDDB_BASE_URL=:11023. Done: (1) re-import stacks/tony-dell/node-red/flows-cms-live-report.json (already
+  :11027) into the live Node-RED editor or repoint the deployed flow, (2) find/fix the cms-audit.py --publish path
+  that still resolves MDDB_BASE_URL=:11023 (cms-audit.py reads MDDB_BASE_URL only; chaba-audit units set MDDB_BASE/MDDB_CMS_URL),
+  (3) verify nodred-live-demo + cms-audit-report land on :11027 and stop appearing on :11023, (4) then delete :11023/ada-cms-pages
+  via scripts/ops/mddb-plane-residue-cleanup.py after export backup. Ref: docs/ssot/jobs/devnest/2026-10-28-node-red-devnest-map.yml
+  open_question; docs/ssot/jobs/infrastructure/2026-12-13-mddb-11023-parked-residue-redelete.yml.'
+ref: MEM-2295
+comms:
+- at: 2026-12-13 13:12
+  from: devin
+  text: card captured via board-api
