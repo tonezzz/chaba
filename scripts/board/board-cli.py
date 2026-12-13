@@ -178,6 +178,11 @@ def main() -> int:
                     help="dict option {id,label,action}; action one of "
                          "queue|retry|close|hold|none (optional); a bare "
                          "word stays a plain string option")
+    rq.add_argument("--suggested", default="",
+                    help="recommended option (must match an option); "
+                         "auto-derived when exactly one option carries "
+                         "recommended:true or ★ — the ssot-optimize "
+                         "gate flags open requests without it")
     rq.add_argument("--from", dest="frm", default="devin")
 
     rs = sub.add_parser("respond")
@@ -263,9 +268,13 @@ def main() -> int:
                             "hold|none")
                     opt["action"] = act
                 options.append(opt)
-            out = call("POST", "/request",
-                       {"id": args.id, "from": args.frm,
-                        "ask": args.text, "options": options}, ssh)
+            body = {"id": args.id, "from": args.frm,
+                    "ask": args.text}
+            if options:
+                body["options"] = options
+            if args.suggested:
+                body["suggested"] = args.suggested
+            out = call("POST", "/request", body, ssh)
         elif args.cmd == "card-set":
             s = {}
             if args.lane is not None:

@@ -1653,6 +1653,12 @@ def drain_verified(card: dict, dry: bool) -> bool:
             if c.get("column") != "review":
                 c["column"] = "review"
                 changed = True
+            # review cards need a close-out contract or the
+            # ssot-optimize gate flags them (ssot-card-schema-
+            # producer-fields) — verify is the safe default;
+            # auto_done_when alone already satisfies the gate
+            if not c.get("auto_done_when"):
+                c.setdefault("review_kind", "verify")
         elif c.get("column") != "done":
             c["column"] = "done"
             c["auto_close"] = {
@@ -1879,6 +1885,8 @@ def sweep_card(card: dict, active: dict, dry: bool,
                     held["why"] = hold
                     # human-gated — surface in review, don't close
                     c["column"] = "review"
+                    if not c.get("auto_done_when"):
+                        c.setdefault("review_kind", "verify")
                 else:
                     c["column"] = "done"
                     c["auto_close"] = {

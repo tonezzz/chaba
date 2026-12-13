@@ -44,10 +44,14 @@ Rails: you are processing kanban card '{id}' (docs/ssot/kanban/cards/{id}.yml).
   deliverables are. The dispatcher will mark the action done and move
   the card to review.
 - If you need Tony to answer something, raise a board request — do NOT
-  edit the card YAML directly (that races the API's flock):
+  edit the card YAML directly (that races the API's flock). Always pass
+  options (the click-able choices) and suggested (YOUR recommendation —
+  must match one option; the ssot-optimize gate flags open requests
+  without it). Marking the recommended option is enough: a dict option's
+  recommended:true or a ★ in its label/id auto-fills suggested.
     curl -s -X POST {api}/request \\
       -H 'Content-Type: application/json' \\
-      -d '{{"id":"{id}","from":"devin","ask":"<question>"}}'
+      -d '{{"id":"{id}","from":"devin","ask":"<question>","options":["<choice A>","<choice B>"],"suggested":"<choice A>"}}'
 - If you raised a request and kept working, the answer may arrive while
   you run: board-api appends it to $TASK_DIR/answers.jsonl (one JSON
   object per line: {{"at","card","from","kind","request_id","answer"}}).

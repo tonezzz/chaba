@@ -383,6 +383,11 @@ def flag_card(card_dir: Path, cid: str | None, text: str,
                         note=text[:500])
         if card.get("column") != "review":
             card["column"] = "review"
+        # YAML-fallback twin of board-api do_move's stamp — review cards
+        # need a close-out contract or the ssot-optimize gate flags them
+        # (auto_done_when alone already satisfies it)
+        if not card.get("auto_done_when"):
+            card.setdefault("review_kind", "verify")
         card["updated"] = now()
         dump(target, card)
         _flag_mark(fkey)

@@ -119,6 +119,11 @@ Endpoints (after prefix strip):
       `suggested` must match one of options[] (string, {id,label}, or the
       'id — label' composite) — stored on the entry as a recommendation
       the UI renders ★ + 'accept suggestion'; never auto-applied.
+      When `suggested` is absent and exactly one option is marked
+      recommended — a dict option's `recommended: true` or the ★ in an
+      option's id/label (merge-sweep/answer-sweep convention) — the
+      marked option is recorded as suggested automatically
+      (ssot-card-schema-producer-fields).
   POST /pipeline {id, opt_in?, pipeline?, stage?, status?, detail?, from?}
       CI pipeline write path (docs/ssot/ssot.ci.yml). opt_in:true sets the
       `pipeline: ci` opt-in; pipeline:{...} merges a full status block
@@ -2086,6 +2091,12 @@ def do_verify_close(card: dict, body: dict, frm: str) -> str:
     # sweep pass.
     if card.get("column") not in ("review", "done"):
         card["column"] = "review"
+    if card.get("column") == "review" and not card.get("auto_done_when"):
+        # review-column cards need a close-out contract or the
+        # ssot-optimize gate flags them (same default do_move/do_finish
+        # stamp — ssot-card-schema-producer-fields); auto_done_when
+        # alone already satisfies the gate
+        card.setdefault("review_kind", "verify")
     fails = [r for r in norm if r["ok"] is not True]
     sig = vc.fail_signature(norm)
     if stamp.get("last_fail") != sig:
@@ -3051,6 +3062,33 @@ def do_attach(card: dict, body: dict, frm: str) -> tuple:
     return f"attached {dest.name} ({len(blob)} B)", [dest], rel
 
 
+def _recommended_suggestion(opts) -> str:
+    """The option the emitter marked as recommended, as a `suggested`
+    value that validates against options[] — or '' when zero/multiple
+    options carry the mark (ambiguous: don't guess, the optimize gate
+    keeps nudging for an explicit suggested).
+
+    Marks: a dict option's `recommended: true` (explicit), or the ★
+    convention merge-sweep/answer-sweep already use in the option's
+    id/label. Returns the 'id — label' composite for dicts (the same
+    shape those emitters pass as suggested), the string verbatim for
+    string options."""
+    marked = []
+    for o in opts or []:
+        if isinstance(o, str):
+            if "★" in o:
+                marked.append(o)
+            continue
+        if not isinstance(o, dict):
+            continue
+        oid = str(o.get("id") or "")
+        lbl = str(o.get("label") or "")
+        if o.get("recommended") or "★" in oid + lbl:
+            marked.append(f"{oid} — {lbl}" if oid and lbl
+                          else (lbl or oid))
+    return marked[0] if len(marked) == 1 else ""
+
+
 def do_request(card: dict, body: dict) -> str:
     ask = str(body.get("ask") or "").strip()
     if not ask:
@@ -3094,6 +3132,14 @@ def do_request(card: dict, body: dict) -> str:
                     f"{sorted(OPTION_ACTIONS)} (got {act!r})")
         req["options"] = opts
     sug = str(body.get("suggested") or "").strip()
+    if not sug:
+        # producer default (ssot-card-schema-producer-fields): an
+        # option marked recommended — ★ in its label or
+        # recommended:true — IS the recorded recommendation; derive
+        # suggested instead of making the raiser repeat it. Requests
+        # with no marked option stay suggested-less on purpose: the
+        # ssot-optimize warning is the nudge to record one.
+        sug = _recommended_suggestion(req.get("options"))
     if sug:
         valid = set()
         for o in req.get("options") or []:
@@ -3438,6 +3484,13 @@ def do_create(body: dict, frm: str) -> dict:
         v = str(body.get(key) or "").strip()
         if v:
             card[key] = v[:120]
+    if col == "review" and not card.get("auto_done_when"):
+        # close-out contract parity with do_move/do_finish — a review
+        # card declaring neither auto_done_when nor review_kind trips
+        # the ssot-optimize gate on every commit
+        # (ssot-card-schema-producer-fields). auto_done_when alone
+        # already satisfies the gate — don't stamp a kind over it.
+        card.setdefault("review_kind", "verify")
     if tags:
         card["tags"] = [str(t)[:40] for t in tags][:20]
     spec = str(body.get("spec") or "").strip()
@@ -8410,7 +8463,7 @@ def _selftest() -> None:
               "action": "queue"},
              {"id": "hold", "label": "Hold", "action": "hold"}]
     # requests[] path: an approve click arms the card immediately
-    qcard = {"id": "c-q", "column": "backlog",
+    qcard = {"id": "c-q", "column": "backlog", "spec": "do the thing",
              "action": {"type": "dispatch", "executor": "devin"},
              "requests": [{"id": "ap", "ask": "dispatch?",
                            "status": "open", "options": qopts}]}
@@ -8476,14 +8529,14 @@ def _selftest() -> None:
     assert "queue@respond" in (bcard["requests"][0].get("executed") or "")
     # card-level ask: an index pick AND a uniquely-resolved voice answer
     # both execute a declared action
-    acard2 = {"id": "c-a2", "column": "backlog",
+    acard2 = {"id": "c-a2", "column": "backlog", "spec": "do the thing",
               "action": {"type": "dispatch", "executor": "devin"},
               "ask": {"question": "dispatch?", "options": qopts}}
     msg = do_respond(acard2, {"option": 0}, "tony")
     assert "executed queue" in msg, msg
     assert acard2["action"]["status"] == "queued"
     assert "queue@respond" in (acard2["ask"].get("executed") or "")
-    vcard = {"id": "c-v", "column": "backlog",
+    vcard = {"id": "c-v", "column": "backlog", "spec": "do the thing",
              "action": {"type": "dispatch", "executor": "devin"},
              "ask": {"question": "dispatch?", "options": qopts}}
     msg = do_respond(vcard, {"text": "dispatch"}, "tony")
@@ -8772,6 +8825,32 @@ def _selftest() -> None:
                                       "options": [{"id": "a", "label": "A"}],
                                       "suggested": "b"}),
             "suggested must match one of the options")
+    # suggested auto-derive (ssot-card-schema-producer-fields): exactly
+    # one option marked recommended — ★ in a string option, ★ in a dict
+    # label, or recommended:true — becomes suggested verbatim-valid;
+    # zero or multiple marks stay unset (the optimize gate keeps
+    # nudging), and an explicit suggested always wins.
+    do_request(card, {"ask": "auto sug str",
+                      "options": ["nah", "yes do it ★"]})
+    assert card["requests"][-1]["suggested"] == "yes do it ★"
+    do_request(card, {"ask": "auto sug dict",
+                      "options": [{"id": "go", "label": "Go ★"},
+                                  {"id": "stop", "label": "Stop"}]})
+    assert card["requests"][-1]["suggested"] == "go — Go ★"
+    do_request(card, {"ask": "auto sug flag",
+                      "options": [{"id": "a", "label": "A",
+                                   "recommended": True},
+                                  {"id": "b", "label": "B"}]})
+    assert card["requests"][-1]["suggested"] == "a — A"
+    do_request(card, {"ask": "auto sug ambiguous",
+                      "options": ["x ★", "y ★", "z"]})
+    assert "suggested" not in card["requests"][-1]
+    do_request(card, {"ask": "auto sug none",
+                      "options": ["x", "y"]})
+    assert "suggested" not in card["requests"][-1]
+    do_request(card, {"ask": "explicit wins",
+                      "options": ["x ★", "y"], "suggested": "y"})
+    assert card["requests"][-1]["suggested"] == "y"
     # dict-option action contract (KNB-0180): valid actions pass,
     # unknown actions and label-less dicts are refused at the door
     do_request(card, {"ask": "act?",
@@ -9048,6 +9127,18 @@ def _selftest() -> None:
     assert c5["brief"] == "short brief" and c5["priority"] == "high"
     assert c5["tags"] == ["report-session-loop", "x"]
     assert c5["program"] == "ada-tools" and c5["blocked_by"] == "other-card"
+    # column=review create stamps the close-out contract default
+    # (ssot-card-schema-producer-fields) — explicit review_kind wins,
+    # non-review columns stay untouched
+    do_create({"title": "t", "id": "spawn-rev",
+               "column": "review"}, "devin")
+    assert mkfile("spawn-rev")["review_kind"] == "verify"
+    do_create({"title": "t", "id": "spawn-rev2",
+               "column": "review", "review_kind": "decide"}, "devin")
+    assert mkfile("spawn-rev2")["review_kind"] == "decide"
+    do_create({"title": "t", "id": "spawn-rev3",
+               "column": "backlog"}, "devin")
+    assert "review_kind" not in mkfile("spawn-rev3")
     # on_exists — default error path unchanged
     rejects(lambda: do_create({"title": "t", "id": "spawn-5"}, "devin"),
             "already exists")
