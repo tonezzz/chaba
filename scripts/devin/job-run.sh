@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # job-run — dispatch and track a generic background job (ssh command, local
 # script, scenario run) with the same completion reporting as devin-dispatch:
-# chaba-admin event + iPhone push + job/<id> doc in the devin-handoff MDDB
-# collection. Unlike devin-dispatch the emit happens INSIDE the job's
-# systemd unit, so no watch timer is required.
+# chaba-admin event + iPhone push + job/<id> doc in the devin-handoff bank
+# via the board-api /memory write door (SEC-2236). Unlike devin-dispatch
+# the emit happens INSIDE the job's systemd unit, so no watch timer is
+# required.
 #
 #   job-run.sh start <id> "<desc>" -- <cmd...>   launch detached, prints id
 #   job-run.sh status [id]                       list jobs / show one
@@ -17,13 +18,14 @@
 # carries the question. Answering goes through Ada (devin_answer) or this
 # repo's reports/dispatch ledger.
 #
-# Env: JOBRUN_DIR (default ~/.local/share/job-run), MDDB_URL,
+# Env: JOBRUN_DIR (default ~/.local/share/job-run), BOARD_API
+#      (default https://idc03.taila0626a.ts.net:10000 — the /memory door),
 #      JOB_COLLECTION (default ada-ha-bank-devin-handoff), HA_URL,
 #      EVENT_LOG (chaba-event-log.py path), EVENT_SSH (fallback host).
 set -uo pipefail
 
 JOBRUN_DIR="${JOBRUN_DIR:-$HOME/.local/share/job-run}"
-MDDB="${MDDB_URL:-http://100.102.134.91:11023/v1}"
+BOARD_API="${BOARD_API:-https://idc03.taila0626a.ts.net:10000}"
 COLLECTION="${JOB_COLLECTION:-ada-ha-bank-devin-handoff}"
 HA_URL="${HA_URL:-https://tony-dell.taila0626a.ts.net:8123}"
 EVENT_LOG="${EVENT_LOG:-$HOME/.config/home-assistant/scripts/chaba-event-log.py}"
@@ -61,10 +63,14 @@ _needs_input() { # task_dir -> prints question, rc 0 if blocked
 }
 
 mddb_job() { # id status summary question — best-effort, rc always 0
+  # Writes go through the board-api /memory door (SEC-2236): the
+  # devin-handoff bank is registry-governed write_policy=confirmed, so
+  # the service writer asserts confirmed. A custom JOB_COLLECTION must
+  # be declared in ssot.mddb-write-door.yml or the door refuses it.
   local id="$1" st="$2" summ="$3" q="${4:-}"
   ID="$id" ST="$st" SUMM="$summ" Q="$q" COLL="$COLLECTION" \
   HOSTN="$(hostname)" python3 - <<'PY' | curl -sf -m 15 -X POST \
-      -H "Content-Type: application/json" -d @- "$MDDB/add" >/dev/null 2>&1
+      -H "Content-Type: application/json" -d @- "$BOARD_API/memory" >/dev/null 2>&1
 import json, os
 from datetime import datetime, timezone
 meta = {"kind": ["job"], "status": [os.environ["ST"]],
@@ -80,9 +86,11 @@ if os.environ.get("Q"):
     body += f"\n\nNeeds input: {os.environ['Q']}"
 if os.environ.get("SUMM"):
     body += f"\n\n{os.environ['SUMM']}"
-print(json.dumps({"collection": os.environ["COLL"],
+print(json.dumps({"op": "put", "collection": os.environ["COLL"],
                   "key": "job/" + os.environ["ID"], "lang": "en",
-                  "contentMd": body, "meta": meta}))
+                  "contentMd": body, "meta": meta,
+                  "confirmed": True, "tool": "job-run",
+                  "from": "chaba"}))
 PY
   return 0
 }
@@ -169,7 +177,7 @@ cmd_start() {
   systemd-run --user --unit="job-run-$id" --collect \
     --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
     --setenv=TASK_DIR="$d" --setenv=JOB_ID="$id" \
-    --setenv=JOBRUN_SELF="$SELF" --setenv=MDDB_URL="$MDDB" \
+    --setenv=JOBRUN_SELF="$SELF" --setenv=BOARD_API="$BOARD_API" \
     --setenv=JOB_COLLECTION="$COLLECTION" --setenv=HA_URL="$HA_URL" \
     --setenv=EVENT_LOG="$EVENT_LOG" --setenv=EVENT_SSH="$EVENT_SSH" \
     --setenv=JOB_SECRET_ENV="$SECRET_ENV" \

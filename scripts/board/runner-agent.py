@@ -2808,8 +2808,10 @@ def needs_input_question(ent: dict, unit: str = "") -> str:
 
 def _job_doc(job_id: str, status: str, question: str = "",
              detail: str = "") -> dict:
-    """MDDB /add payload — mirrors scripts/devin/job-run.sh exactly
-    (every meta value is a list; the bank's schema expects that shape)."""
+    """Ledger doc fields (collection/key/lang/contentMd/meta) — the
+    shape job-run.sh's mddb_job produces; posted through the board-api
+    /memory write door (SEC-2236). Every meta value is a list; the
+    bank's schema expects that shape."""
     now = datetime.now(timezone.utc).isoformat()
     meta = {"kind": ["job"], "status": [status], "job_id": [job_id],
             "host": [HOST], "ts": [now], "subject": ["job-" + job_id],
@@ -2828,15 +2830,23 @@ def _job_doc(job_id: str, status: str, question: str = "",
 
 def job_ledger_write(job_id: str, status: str, question: str = "",
                      detail: str = "") -> bool:
-    """Best-effort upsert of job/<id> in the dispatch bank. Returns False
-    on failure — never raises, never blocks the lane."""
+    """Best-effort upsert of job/<id> in the dispatch bank via the
+    board-api /memory write door (migrate-agent-lane-mddb-writes,
+    SEC-2236 — ada-ha-bank-devin-handoff is registry-governed
+    write_policy=confirmed, so the service writer asserts confirmed).
+    Returns False on failure — never raises, never blocks the lane."""
     if not JOB_LIFECYCLE_ON or not job_id:
         return False
     try:
-        payload = json.dumps(
-            _job_doc(job_id, status, question, detail)).encode()
+        doc = _job_doc(job_id, status, question, detail)
+        body = {"op": "put", "collection": doc["collection"],
+                "key": doc["key"], "lang": doc["lang"],
+                "contentMd": doc["contentMd"], "meta": doc["meta"],
+                "confirmed": True, "tool": "runner-agent",
+                "from": "chaba"}
+        payload = json.dumps(body).encode()
         req = urllib.request.Request(
-            DISPATCH_JOB_MDDB + "/add", data=payload,
+            API + "/memory", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=10) as resp:
             return 200 <= resp.status < 300
