@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
 column: backlog
-updated: 2026-12-13 16:42
+updated: 2026-12-13 17:10
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -291,9 +291,19 @@ comms:
 - at: 2026-12-13 16:42
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:10
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:10
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 17:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:10'
 action:
   type: dispatch
-  status: queued
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -334,7 +344,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-12 19:20
     zero_commit: 2026-12-12 19:20
@@ -344,5 +354,6 @@ action:
   result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
     idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
     a declared matching subject_host + mcp_debug allowlist'
+  runner: idc02
 claim:
-  since: 2026-12-13 16:40
+  since: 2026-12-13 17:10
