@@ -159,6 +159,25 @@
              or (jobs_units_prune_result is defined
                  and jobs_units_prune_result is changed))
 
+    # Probe which rendered .timer files are actually installed. In
+    # --check mode the copy above does not write files, so units that are
+    # NEW in the manifest are invisible to systemd — enabling them would
+    # fail 'Could not find the requested service', the play exits rc!=0,
+    # and converge-check reads that as status=error (auto-apply never
+    # fires for new-unit drift — card idc02-unit-drift-converge-4-emit-jobs-un,
+    # 2026-12-13). Absent files are already flagged as drift by the copy
+    # task itself; in a real apply run the copy has landed, so every
+    # rendered timer is present and gets enabled.
+    - name: Probe which rendered timers are installed on host
+      ansible.builtin.stat:
+        path: '{{ jobs_units_dest }}/{{ item }}'
+      loop: >-
+        {{ jobs_units_names
+           | select('match', '.*\.timer$') | list }}
+      loop_control:
+        label: '{{ item }}'
+      register: jobs_units_timer_stat
+
     # Enable + start every rendered .timer — same contract as
     # render-jobs.py --install (`enable --now` on the .timer names, never
     # the bare ids which would resolve to .service). state: started on a
@@ -173,8 +192,8 @@
         state: started
         daemon_reload: true
       loop: >-
-        {{ jobs_units_names
-           | select('match', '.*\.timer$') | list }}
+        {{ jobs_units_timer_stat.results
+           | selectattr('stat.exists') | map(attribute='item') | list }}
       loop_control:
         label: '{{ item }}'
       when: jobs_units_apply | bool
