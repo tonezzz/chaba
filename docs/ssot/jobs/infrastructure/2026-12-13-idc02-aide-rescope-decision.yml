@@ -1,139 +1,151 @@
 ---
 job: 2026-12-13-idc02-aide-rescope-decision
-title: idc02 aide rescope — decision, empirical verification, codification
+title: idc02 aide rescope — decision + codification (pending apply approval)
 area: infrastructure
 created: '2026-12-13'
-status: decided-awaiting-apply-approval
+status: decided-awaiting-approval
 card: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 ref: SEC-2279
 evidence: docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-dailyaidecheck-scope-audit.yml
 decision:
-  chosen: >-
-    Option (a): negative-rule drop-in
-    /etc/aide/aide.conf.d/99_zz-chaba-volatile-excludes sorting after
-    99_aide_root, plus COPYNEWDB=ifnochange in /etc/default/aide.
-    Codified as gated apply in ansible/playbooks/audit-aide-converge.yml.
-  rules_deployed: >-
-    !/home/tony/\\.config/containers
-    !/home/tony/\\.local/share/containers
-    !/home/tony/mddb-backups            (prefix: covers mddb-backups + mddb-backups-idc03 + future)
-    !/home/tony/CascadeProjects/dispatch-wt-
-    !/home/tony/web-srv/yt-cache
+  chosen: option-a-exclusions-plus-copynewdb
   rejected:
-    b_explicit_system_paths: >-
-      Replacing `/ 0 Full` with enumerated system paths loses FIM coverage
-      of anything not listed and /home still needs the catch-all — the same
-      volatile exclusions would be required anyway. Higher drift risk, no
-      benefit over (a).
-    c_sha256_only: >-
-      `Checksums = H` expands to 11 checksums/file (md5 sha1 rmd160 tiger
-      crc32 haval gost crc32b sha256 sha512 whirlpool + xattrs/acl/caps/
-      selinux — confirmed via `aide --path-check` attribute dump). Dropping
-      to SHA256 would cut per-byte hash CPU ~10x but changes the baseline
-      attribute set → mass-change report and COPYNEWDB promotion
-      complications. Worth a follow-up AFTER exclusions land and the
-      baseline stabilizes; not bundled into this change.
-    d_weekly_timer: >-
-      Moves dailyaidecheck.timer to weekly — weakens file-integrity
-      monitoring cadence 7x and does not reduce per-run cost. Revisit only
-      if post-exclusion runtime is still unacceptable.
+    - option-b-explicit-system-paths: >-
+        Replacing the `/ 0 Full` catch-all with explicit system paths
+        (/etc /usr /bin /sbin /lib /boot /var) drops ALL of /home from FIM
+        coverage — user configs, CascadeProjects code and web-srv content
+        become unmonitored. Larger diff, silent-coverage-gap risk when new
+        top-level dirs appear. Inferior security posture for no runtime
+        benefit over (a) on the system dirs themselves.
+    - option-c-checksums-h-to-sha256: >-
+        Cuts per-byte hash CPU ~5-6x but still walks + stats + SHA256-hashes
+        every file; the 19.5G live mddb.db and daily multi-GB backup
+        archives are still fully read every run. Weakens hash diversity
+        for a partial win. Keep as fallback if (a) proves insufficient.
+    - option-d-weekly-timer: >-
+        Treats frequency, not scope — an ~8-12h run weekly still saturates
+        idc02 for half a day and grows the change window between baseline
+        updates. Weakest option.
+  rationale: >-
+    Option (a) is surgical: aide negative rules (`!<regex>`) ignore the
+    matching directory AND its children, pruning the subtrees from the
+    scan entirely — no stat/hash walk. It removes ~78G of provably
+    volatile/regenerable data (rootless container stores ~26G incl. the
+    live 19.5G mddb.db, mddb backup archives ~42G, 28+ dispatch worktrees
+    ~6.5G+, yt-cache ~3.8G) while keeping Full FIM coverage on everything
+    else including the rest of /home/tony. Verified semantics against
+    aide.conf(5) on idc02 (aide 0.18.6): "The children of matching
+    directories are also ignored"; deepest-match rule tree means the
+    exclusions win over the `/ 0 Full` catch-all regardless of file order
+    — the 99_z_ filename sorting after 99_aide_root is belt-and-braces.
   copynewdb: >-
-    COPYNEWDB=no meant aide.db.new was never promoted — the baseline would
-    have stayed frozen at the 2026-12-12 aideinit forever, so every daily
-    report would re-report all accumulated changes. ifnochange is the
-    Debian-recommended middle ground for COMMAND=update (promotes on
-    clean runs so ANF/ARF reporting works; never promotes over a dirty
-    baseline).
-verification:
-  method: >-
-    Empirical, on idc02 itself, BEFORE any prod mutation: built
-    /tmp/aide-ruletest/aide-real.conf = live /etc/aide/aide.conf with only
-    database paths repointed to /tmp and the 5 candidate rules appended;
-    ran `aide --init` on a synthetic tree (db confirmed: excluded subtrees
-    absent, parents kept) and `aide --path-check=f:<path>` probes against
-    REAL /home/tony and system paths.
-  results:
-    - "/home/tony/mddb-backups-idc03/x.db.gz -> negative rule"
-    - "/home/tony/mddb-backups/y -> negative rule"
-    - "/home/tony/.config/containers/mddb-embed/data/mddb.db -> negative rule"
-    - "/home/tony/.local/share/containers/c/o -> negative rule"
-    - "/home/tony/CascadeProjects/dispatch-wt-2026/x -> negative rule"
-    - "/home/tony/web-srv/yt-cache/v -> negative rule"
-    - "/home/tony/CascadeProjects/chaba/AGENTS.md -> selective rule (kept)"
-    - "/home/tony/web-srv/yt-corpus/v -> selective rule (kept, per spec)"
-    - "/home/tony/.bashrc, /etc/passwd, /usr/bin/python3 -> selective rule"
-  semantics_notes: >-
-    AIDE uses deepest-match tree + first-match inside node (man aide.conf),
-    NOT simple last-match-wins — the audit doc's 'last-match-wins' phrasing
-    was imprecise but the conclusion (rules sorting after 99_aide_root)
-    is correct and harmless. Negative rules are `!<regex>` with implicit
-    ^ anchor; children of matching directories are ignored, and the
-    unanchored-end prefix form used here also matches every descendant
-    path directly — robust under either traversal model. `\\.` in the
-    conf file is the literal-dot escape (same as stock 70_aide_tmp).
-    aide --path-check works on nonexistent paths (pure regex match) —
-    ideal post-apply probe.
-scope_impact: >-
-  Removes ~78G of ~194G scanned on idc02: container stores ~26G (incl.
-  the live 19.5G mddb.db rehashed every run), mddb-backups* ~42G+, 26
-  dispatch-wt-* worktrees ~6.5G+, web-srv/yt-cache ~3.8G. Remaining scan
-  ~115G still includes .local/share non-container live DBs (~6G churn),
-  yt-corpus 8.9G, /tmp 10G — daily runtime should drop well below the
-  8.5-13h first-run figure; the always-churning excluded set was the
-  floor-setter.
-apply:
-  command: >-
-    cd ansible && ansible-playbook playbooks/audit-aide-converge.yml
-    -e audit_aide_apply=true
-    -e card_id=idc02-aide-scope-exclude-volatile-data-d-7b63e1
-  gates: >-
-    Existing playbook contract: apply requires audit_aide_apply=true +
-    card_id/card_ref (ssot.ansible-change-procedure.yml gated_apply).
-    Pre-mutation backup now also covers aide.conf.d/ and
-    /etc/default/aide (rollback: restore from /etc/audit-aide-backup-<ts>).
-  post_apply_verify: >-
-    Playbook self-verifies: `aide --config=/etc/aide/aide.conf -D`
-    config-check + `--path-check=f:/home/tony/mddb-backups-idc03/probe`
-    must report 'negative rule' (hard assert). External verify: next-day
-    `journalctl -u dailyaidecheck.service` runtime vs the 8.5h+ baseline;
-    first post-change report will show excluded paths as 'removed' once
-    (expected migration noise vs the frozen aideinit baseline).
-  hosts: >-
-    mn01+idc02 (playbook scope; rules no-op where paths absent — mn01 runs
-    aide 0.19.2, -D/--path-check/!regex syntax all supported).
-  stale_scan: >-
-    The 2026-12-13 02:30 run (PID 538732) was still running at 13h+/110%
-    CPU on the OLD scope when this was written. Recommended: stop
-    dailyaidecheck.service after config lands — its aide.db.new covers
-    obsolete scope and cannot promote over a dirty baseline anyway.
-    Offered as an option in the board request.
-status_note: >-
-  Board request raised 2026-12-13 ~14:30 +07 with options
-  (apply idc02+mn01+stop scan [recommended] / idc02 only / config-only /
-  hold). Apply is gated on Tony's approval per card spec (prod change).
+    COPYNEWDB=no -> ifnochange in /etc/default/aide. With COMMAND=update
+    the baseline never advanced, so every run diffed against the
+    2026-12-12 aideinit baseline forever. ifnochange self-advances the
+    baseline on quiet days (Debian-documented ANF/ARF requirement) while
+    keeping change-days visible until manual promotion — strictly better
+    than `no`, safer than `yes` (which would absorb change+revert pairs
+    within 24h). Note: post-exclusion the remaining /home still churns
+    daily (CascadeProjects auto-commits, live DBs under .local), so
+    promotion may stay manual in practice — acceptable, it is the
+    documented aide workflow.
+codification:
+  playbook: ansible/playbooks/audit-aide-converge.yml
+  files_added:
+    - ansible/files/audit/99_z_chaba_excludes
+  tasks_added:
+    - stat + drift report of /etc/aide/aide.conf.d/99_z_chaba_excludes and COPYNEWDB
+    - copy 99_z_chaba_excludes -> /etc/aide/aide.conf.d/ (mode 0644 — x_include EXECUTES x-bit files)
+    - lineinfile COPYNEWDB=ifnochange in /etc/default/aide
+    - aide --config-check post-deploy validation
+    - aide --path-check verify loop (9 excluded paths expect rc=1, 4 covered paths expect rc=0)
+  gating: >-
+    All mutations behind existing audit_aide_apply=true + card_id assert;
+    rescope tasks additionally gated on aide_rescope_hosts: [idc02] so a
+    bare run cannot touch mn01 (keeps stock scope — 1.4h runtime is fine).
+verification_done:
+  - >-
+    Rule semantics + syntax proven on idc02 BEFORE touching /etc: copied
+    /etc/aide/aide.conf.d to /tmp/aide-test.d, added the new file, pointed
+    a sed'd copy of aide.conf at it — `aide -c /tmp/aide-test.conf -D`
+    rc=0; `--path-check` showed every excluded dir+child rc=1
+    (.config/containers incl. the 19.5G mddb.db, .local/share/containers,
+    mddb-backups + mddb-backups-idc03 + files inside, dispatch-wt-*,
+    yt-cache) and covered paths rc=0 (xconfig non-match proves `\\.`
+    escaping, CascadeProjects/chaba, /etc/hostname, yt-corpus,
+    mddb-bench).
+  - >-
+    ansible --check --diff -e audit_aide_apply=true -e card_id=<card>
+    --limit idc02: changed=2 (file deploy + COPYNEWDB line), 0 failed,
+    0 unreachable; drift report confirmed 99_z_chaba_excludes=absent,
+    COPYNEWDB=no pre-state.
+verification_pending:
+  - >-
+    Apply (needs Tony approval — prod /etc change):
+    scripts/ansible-run.sh playbooks/audit-aide-converge.yml --limit idc02
+    -e audit_aide_apply=true -e card_id=idc02-aide-scope-exclude-volatile-data-d-7b63e1
+  - >-
+    Next-day journal runtime on idc02 (card's own verify condition):
+    journalctl -u dailyaidecheck.service — expect large drop from 11h50m+
+    toward mn01-like ~1-2h. NOTE: today's run (PID 538732, started
+    02:30, still active at 14:20+ = 11h50m @ ~110% CPU) must be stopped
+    or it will still be running at tomorrow's 01:50-03:50 timer window
+    and the oneshot service cannot start a second instance — the
+    verification run would be silently skipped.
+rollback: >-
+  rm /etc/aide/aide.conf.d/99_z_chaba_excludes && sed -i
+  's/^COPYNEWDB=ifnochange/COPYNEWDB=no/' /etc/default/aide; pre-mutation
+  backup at /etc/audit-aide-backup-<ts> (playbook step). Re-running the
+  playbook after removing the file from ansible/files/audit/ also
+  converges (copy would need state:absent — manual rollback is simplest).
 followups:
   - >-
-    After exclusions stabilize (a few clean daily runs), evaluate
-    Checksums H->SHA256 as a second-stage runtime cut — needs a planned
-    baseline transition to avoid a mass-change report.
+    If post-rescope runtime is still >~3h, next lever is excluding the
+    remaining always-churning live DBs under ~/.local/share (devin
+    sessions.db ~2G, mddb-ops ~1.9G, opencode ~4G) and/or /tmp (10G,
+    currently Full via catch-all — 70_aide_tmp only sets attrs on the
+    dir entry itself) — deferred until runtime evidence.
   - >-
-    Consider whether /tmp (10G on idc02) and .local/share non-container
-    live DBs (~6G churn: devin sessions.db, opencode.db, mddb-ops) belong
-    in a future exclusion review — deliberately left in scope per card spec.
+    mn01 could adopt the same file later if its 1.4h runtime becomes a
+    problem; playbook already supports it via aide_rescope_hosts.
+  - >-
+    Cosmetic (both aide hosts): unit runs as _aide without mail
+    capability → end-of-run "WARN: it is not possible to use mail(1)"
+    + fold broken pipe. Harmless (exit 0); set MAILTO=/dev/null path or
+    accept.
 lessons:
   - >-
-    AIDE rule semantics are deepest-match + first-match-in-node, not
-    last-match-wins — verify with `aide --path-check=FILE_TYPE:PATH`
-    (works on nonexistent paths, instant, no db needed) before writing
-    exclusion rules.
+    aide negative rules prune whole subtrees ("children of matching
+    directories are also ignored") — one `!dir$` line removes the entire
+    hash walk, not just the dir entry. Verify with `aide -c conf -p
+    f:/type:path` (rc 0=in-db, 1=excluded) instead of guessing.
   - >-
-    Debian aide.conf negative rules are bare `!<regex>` (implicit ^
-    anchor); `\\.` is the literal-dot escape; unanchored-end prefixes
-    exclude a dir AND every descendant directly.
+    aide.conf(5) unescapes `\\` before regex — write `\\.` in conf.d files
+    for a literal dot; a single `\.` also worked in testing but `\\.` is
+    the deterministic form.
   - >-
-    `Checksums = H` is not one hash — it expands to 11 checksum algorithms
-    plus xattrs/acl/caps/selinux per file; --path-check prints the full
-    expansion.
+    `@@x_include` EXECUTES conf.d files with the x bit — deployed rule
+    files must be mode 0644 or they run as scripts.
   - >-
-    aide -D (--config-check) + --path-check give a complete read-only
-    pre/post verification loop for config changes — no scan required.
+    Filename must match ^[a-zA-Z0-9_-]+$ (no dots) and sorting after
+    99_aide_root keeps the catch-all last under any match-order reading.
+consolidation: >-
+  Two dispatches ran this card in parallel (141157 committed first at
+  14:21, 141912 at ~14:30). Both independently chose option (a) +
+  COPYNEWDB=ifnochange after live verification on idc02. This file is the
+  141157 implementation; dispatch 141912's branch was merged in and its
+  genuinely-additive pieces kept: (1) the playbook's pre-mutation backup
+  now also covers /etc/aide/aide.conf.d/ and /etc/default/aide (141157's
+  apply mutates both but the original backup only covered aide.conf +
+  audit rules.d); (2) an independent database-level verification —
+  `aide --init` on a synthetic /tmp tree produced a db containing only
+  non-excluded paths, confirming subtree pruning end-to-end, not just
+  per-path rule matching; (3) `Checksums = H` expansion detail — it is
+  11 checksum algorithms + xattrs/acl/caps/selinux per file (seen in the
+  --path-check attribute dump), strengthening the deferred option-(c)
+  analysis. 141912's alternate filenames (99_zz-chaba-volatile-excludes,
+  bare-prefix regexes, mn01+idc02 scope) were dropped in favor of this
+  spec-scoped idc02-only variant; its second board request
+  (approve-applying-the-verified-aide-resco-a7f6da) is a duplicate of
+  aide-rescope-decided-codified-needs-appl-714252 — approving either
+  covers this consolidated apply.
