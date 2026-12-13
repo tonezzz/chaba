@@ -169,7 +169,7 @@ def parse_ttb_alert(m):
     posted = dts[:10]
     subj = m.get("subject") or ""
     desc = subj[:200] + (f" — {memo[:120]}" if memo else "")
-    doc = m.get("msgid", "")[:80]
+    doc = m.get("msgid", "")
     from_own, to_own = _ttb_own(frm), _ttb_own(to)
     rows = []
     base = {"bank": "ttb", "posted_date": posted, "value_date": posted,
@@ -283,7 +283,7 @@ def parse_thanachart_alert(m):
         return (f"{bank_}:{acct_}" if bank_ else acct_ or "")[:200]
 
     counter = _cp(bank_code, to)
-    doc = f"ref:{ref}" if ref else (m.get("msgid") or "")[:80]
+    doc = f"ref:{ref}" if ref else (m.get("msgid") or "")
     # direction: own acct on the FROM side -> debit; on TO side -> credit
     if _tc_own(to) and not _tc_own(frm):
         return [{"bank": "thanachart", "account": to,
@@ -306,37 +306,51 @@ def parse_alerts():
         return
     for jf in ALERT_DIR.glob("*.jsonl"):
         bank = jf.stem
+        seen = set()  # jsonl can hold the same email 2-3x; UNIQUE can't
+        # dedupe because alert rows carry balance=NULL — dedupe on
+        # (doc, account, debit, credit) so own->own double legs survive
         for line in open(jf, errors="replace"):
             try:
                 m = json.loads(line)
             except Exception:
                 continue
             if bank == "ttb":
-                yield from parse_ttb_alert(m)
-                continue
-            if bank == "thanachart":
-                yield from parse_thanachart_alert(m)
-                continue
-            t = m.get("text") or ""
-            am = AMT_RE.search(t) or AMT_TH_RE.search(t)
-            if not am:
-                continue
-            amt = num(am.group(1))
-            dt = DATE_RE.search(t) or DATE_TH_RE.search(t)
-            dts = dt.group(1) if dt else (m.get("date") or "")[:10]
-            if not re.match(r"\d{4}-\d{2}-\d{2}", dts):
-                dts = (m.get("date") or "")[:10]
-            nm = NAME_RE.search(t) or NAME_TH_RE.search(t)
-            counter = (nm.group(1).strip()[:200] if nm else "")
-            subj = m.get("subject") or ""
-            # KPLUS/alert confirmations are actions Tony initiated = money OUT
-            yield {
-                "bank": bank, "account": "", "posted_date": dts[:10],
-                "value_date": dts[:10], "description": subj[:200],
-                "channel": "alert", "counterparty": counter,
-                "debit": amt, "credit": 0.0, "balance": None,
-                "source": "alert", "doc": m.get("msgid", "")[:80],
-                "period": ""}
+                cands = parse_ttb_alert(m)
+            elif bank == "thanachart":
+                cands = parse_thanachart_alert(m)
+            else:
+                cands = []
+                t = m.get("text") or ""
+                am = AMT_RE.search(t) or AMT_TH_RE.search(t)
+                if am:
+                    amt = num(am.group(1))
+                    dt = DATE_RE.search(t) or DATE_TH_RE.search(t)
+                    dts = dt.group(1) if dt else (m.get("date") or "")[:10]
+                    if not re.match(r"\d{4}-\d{2}-\d{2}", dts):
+                        dts = (m.get("date") or "")[:10]
+                    nm = NAME_RE.search(t) or NAME_TH_RE.search(t)
+                    counter = (nm.group(1).strip()[:200] if nm else "")
+                    subj = m.get("subject") or ""
+                    # KPLUS/alert confirmations are actions Tony initiated
+                    # = money OUT
+                    cands = [{
+                        "bank": bank, "account": "",
+                        "posted_date": dts[:10], "value_date": dts[:10],
+                        "description": subj[:200], "channel": "alert",
+                        "counterparty": counter, "debit": amt,
+                        "credit": 0.0, "balance": None, "source": "alert",
+                        "doc": m.get("msgid", ""), "period": ""}]
+            for tx in cands:
+                doc = tx.get("doc")
+                if not doc:
+                    yield tx
+                    continue
+                key = (doc, tx.get("account"),
+                       tx.get("debit"), tx.get("credit"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                yield tx
 
 
 def main():
