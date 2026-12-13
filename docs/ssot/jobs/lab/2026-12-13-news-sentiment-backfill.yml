@@ -1,5 +1,5 @@
 title: 'Lab: news sentiment backfill (GDELT) + backtest — verdict on sentiment features'
-subtitle: GDELT timeline-tone backfill 2021->2026; gold sentiment variants do NOT beat baseline; SET pending fetch
+subtitle: GDELT timeline-tone backfill 2021->2026 complete (xau/thb/set); gold AND SET sentiment variants show no robust edge
 icon: flask
 
 decision:
@@ -18,14 +18,16 @@ decision:
     docs and third-party live verification, at daily resolution for
     ranges >1 week — a SINGLE call per theme per mode covers the whole
     window. The real blocker is rate limiting: GDELT returned HTTP 429
-    to nearly every request from every host (4 IPs tested) for most of
+    to nearly every request from every host (5 IPs tested) for most of
     the session — roughly one success per several minutes per IP,
-    erratic. Fetchers ran under nohup on tony-omen (xau), idc02 (thb),
-    idc03 (set), con01 (all themes); con01 landed xau vol+tone first.
-    Scripts: experiments/gold-thb-usd-causality/research/
+    erratic. All 6 chunks eventually landed ~15:35 ICT: con01's
+    sequential fetcher completed the full set first; omen/idc02/idc03
+    per-theme fetchers covered the rest. Raw JSONs archived at
+    experiments/gold-thb-usd-causality/data/gdelt_raw/ on tony-dell;
+    rebuild is byte-identical (verified). Scripts:
+    experiments/gold-thb-usd-causality/research/
     gdelt_full_fetch.py + gdelt_fetch2.py (resumable, heavy 429
-    backoff); raw JSONs in /tmp/gdelt_full/ on each host; builder
-    gdelt_build_hist.py.
+    backoff); builder gdelt_build_hist.py.
   construct: >
     score = clip(volume-weighted mean daily GDELT tone / 10, -1, 1);
     n_headlines = article count summed over the same window. LOOKBACK
@@ -58,15 +60,30 @@ decision:
     construct — different scorer, sparser, sign-balanced — which still
     needs its ~30d forward eval ~2027-01-04.)
   set_eval: >
-    PENDING — set theme GDELT fetch still running at session end (same
-    429 throttle). Machinery is ready and smoke-tested:
     research/set_backtest.py --sentiment data/news_sentiment_set_hist.csv
     adds pre-registered F_dual_mom_sentgate (bearish-news entry veto +
     exit), G_dual_mom_sentaug (strong news calls it, else dual-mom),
-    H_sent_solo (pure sentiment) vs buy-hold and dual-mom champion on
-    the same 10y window; sentiment shifted one trading day (T usable
-    for T+1 only). Synthetic-series smoke test produced sane variant
-    outputs.
+    H_sent_solo (pure sentiment) vs buy-hold and dual-mom champion;
+    sentiment shifted one trading day (T usable for T+1 only) and a
+    "cov" window (2021-01-05->2026-12-11, covered span only) gives the
+    apples-to-apples comparison. Covered-window results (ret%):
+    set: D +1.7 / F +8.0 / G -14.2 / H -31.9 / E -4.7;
+    set50: D +2.6 / F +4.9 / G -21.1 / H -29.9 / E +2.6;
+    set100: D +4.3 / F +12.9 / G -14.5 / H -29.7 / E -1.2;
+    sethd: D +15.0 / F +17.9 / G -1.1 / H -23.6 / E +42.2;
+    mai: D +56.4 / F +49.9 / G +7.5 / H -40.4 / E -39.4;
+    tdex-set50: D +6.5 / F +9.3 / G -12.0 / H -33.2 / E +4.3.
+    At floor=0.10 F beats D on 5/6 indices — BUT the edge is NOT
+    robust: SENT_FLOOR=0.20 sensitivity collapses F to ~D everywhere
+    (set +1.6 vs +1.7, set100 +3.7 vs +4.3, sethd +15.1 vs +15.0,
+    mai +57.7 vs +56.4). The floor-0.10 gains live entirely in the
+    marginal 0.10-0.20 score band where GDELT tone is noisiest.
+    G_sentaug and H_sent_solo are clearly worse everywhere at both
+    floors (H loses to buy-hold on 5/6 indices). VERDICT for SET: no
+    reliable sentiment edge — do not wire news sentiment into
+    set_paper_trade / set_stock_screen on this evidence. (Construct
+    seam stands: this is GDELT global tone, not the live Thai
+    Google-News lexicon series.)
   alpha_vantage: >
     Tony-approved cross-validation BLOCKED: AV NEWS_SENTIMENT is a
     premium endpoint and the alphavantage MCP key is free-tier
@@ -74,12 +91,13 @@ decision:
     overlap-window check; documented, not averaged away.
 
 followups:
-  - Collect /tmp/gdelt_full/{thb,set}.{timelinevolraw,timelinetone}.json
-    from idc02/idc03/tony-omen/con01 once the fetchers land them, then
-    run research/gdelt_build_hist.py + set_backtest.py --sentiment and
-    post SET verdict on card sentiment-backfill-backtest.
-  - "If GDELT stays degraded, the honest fallback for the ~30d live eval
-    is unchanged — let news_sentiment_{xau,thb,set}.csv accumulate and
-    re-run score_window/set evals ~2027-01-04."
-  - Consider a scheduled re-fetch (weekly) of the GDELT timeline pull —
-    once the throttle clears, the whole 2021->now series is ~6 calls.
+  - "Live-construct eval still stands ~2027-01-04 — the live
+    news_sentiment_{xau,thb,set}.csv lexicon series keeps accumulating;
+    re-run score_window.py + set_backtest.py --sentiment on the live
+    series when ~30d coverage exists. The GDELT backtest lowers the
+    prior but does not test the live scorer."
+  - "Do NOT promote GDELT tone itself as a trading feature — tested and
+    failed on both gold and SET."
+  - "If GDELT stays degraded, re-fetch is cheap — the whole 2021->now
+    series is 6 timeline-mode calls once the throttle clears (raws
+    already archived under data/gdelt_raw/ on tony-dell)."
