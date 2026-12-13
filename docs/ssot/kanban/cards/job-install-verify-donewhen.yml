@@ -1,7 +1,7 @@
 id: job-install-verify-donewhen
 title: 'Job cards: done-when must verify timer active + consumer proof, not just merged'
-column: doing
-updated: 2026-12-13 16:52
+column: review
+updated: 2026-12-13 16:58
 brief: OPS-2272/OPS-2297 closed done while their units sat uninstalled ~5h — 'units rendered' passed review because
   nothing checks 'timer active on host'. Add install-verification to job-card close-out + a fleet audit for declared-but-inactive
   timers.
@@ -87,14 +87,46 @@ comms:
     §10 — job cards must carry file_exists:systemd/generated/<host>/<id>.timer + service_active:<id>.timer@<ssh-alias>
     + first-run rc=0-or-documented-reason; kanban-act holds the card in review until the timer is actually active.
     AUDIT: jobs-rende'
+- at: 2026-12-13 16:58
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261213-164052-gap-observed-2026-12-13-market/transcript.json
+    | devin-task-'
+- at: 2026-12-13 16:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 16:58
+  from: chaba
+  text: pushed dispatch/20261213-164052-gap-observed-2026-12-13-market to origin
+- at: 2026-12-13 16:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 16:58
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 16:58
+  from: chaba
+  text: auto-merged 3706eb8d (dispatch/20261213-164052-gap-observed-2026-12-13-market) → origin/master
+- at: 2026-12-13 16:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-164052-gap-observed-2026-12-13-market,
+    branch dispatch/20261213-164052-gap-observed-2026-12-13-market'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261213-164052-gap-observed-2026-12-13-market/transcript.json
+    | devin-task-20261213-164052-gap-observed-2026-12-13-market.service: Consumed 5min 6.306s CPU time, 470.4M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-13 16:40
+review_kind: verify
