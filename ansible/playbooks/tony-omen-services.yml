@@ -275,49 +275,13 @@
       changed_when: omen_cron_dedupe.stdout | default('') | length > 0
       when: tony_omen_services_apply | bool
 
-    - name: Declare surviving crontab entries
-      ansible.builtin.cron:
-        name: "{{ item.name }}"
-        minute: "{{ item.minute | default(omit) }}"
-        hour: "{{ item.hour | default(omit) }}"
-        day: "{{ item.day | default(omit) }}"
-        month: "{{ item.month | default(omit) }}"
-        weekday: "{{ item.weekday | default(omit) }}"
-        job: "{{ item.job }}"
-        special_time: "{{ item.special_time | default(omit) }}"
-        state: present
-      loop:
-        - name: system-maintenance
-          minute: "0"
-          hour: "3"
-          day: "*"
-          month: "*"
-          weekday: "*"
-          job: "/home/tony/CascadeProjects/chaba/scripts/system-maintenance.mjs >> /home/tony/CascadeProjects/chaba/logs/automation/system-maintenance.log 2>&1"
-        - name: backup-configs
-          minute: "0"
-          hour: "3"
-          day: "*"
-          month: "*"
-          weekday: "*"
-          job: "/home/tony/CascadeProjects/chaba/scripts/backup-configs.sh >> /home/tony/CascadeProjects/chaba/docs/backups/backup.log 2>&1"
-        - name: verify-docs-weekly
-          minute: "0"
-          hour: "2"
-          day: "*"
-          month: "*"
-          weekday: "0"
-          job: "/home/tony/CascadeProjects/chaba/scripts/verify-docs.sh >> /home/tony/CascadeProjects/chaba/docs/backups/verify.log 2>&1"
-        - name: browsermetrics-cleanup
-          minute: "*/30"
-          hour: "*"
-          day: "*"
-          month: "*"
-          weekday: "*"
-          job: "find /home/tony/.config -maxdepth 2 -type f -name \"BrowserMetrics-*.pma\" -mmin +120 -delete"
-      loop_control:
-        label: "{{ item.name }}"
-      when: tony_omen_services_apply | bool
+    # Declare NO surviving crontab entries (2026-12-13): all four jobs
+    # this block used to declare — system-maintenance, backup-configs,
+    # verify-docs-weekly, browsermetrics-cleanup — have since migrated to
+    # enabled systemd user timers (verified live on tony-omen). Declaring
+    # them here double-ran the scripts alongside the timers (once, caught
+    # and removed 2026-12-13). The user crontab is now empty by design;
+    # the retire/orphan tasks above stay to clean legacy stragglers.
 
     # snap-boot-verify retired 2026-12-06 (card legacy-cron-jobs-audit):
     # self-removing OPS-1323 @reboot verifier — script already gone, entry
