@@ -1,0 +1,85 @@
+title: OPS-2274 news-pipeline timer dedup — idc03 canonical, tony_dell/omen orphans removed
+subtitle: stale-branch merge had resurrected dual-host entries; mail jobs belong on idc03 because board_notify tg is loopback-only there
+icon: wrench
+version: 1
+
+card: news-jobs-duplicate-timers-cleanup
+date: 2026-12-13
+dispatch: 20261213-103854-verify-first-read-only-then-fi
+
+finding: |
+  ssot.jobs.yml carried BOTH host entries for the whole news pipeline
+  (news-flood, wp-news-fetch, wp-news-situation, wp-lane-timeline) plus
+  line-chat-timeline, kraut-rain-watch, chaba-nag, chaba-report-watch,
+  chaba-repeat-asks-sync on tony_dell, the five mail jobs
+  (gmail/hotmail-mail-watch, gmail/hotmail-mail-archive,
+  mail-finance-digest) on BOTH tony_dell and idc03, and three dormant
+  omen entries (focus-dispatcher-overnight, ada-tg-webhook-watch,
+  devin-dispatch-tg-watch). Root cause is the same stale-branch merge
+  documented in 2026-12-12-ops2068-rebalance-loopback-deps.yml — the
+  OPS-2068 rebalance entries were resurrected alongside the canonical
+  ones, so every job ran twice.
+
+  Direction mattered: the OPS-2068 doc predicted the tony_dell mail
+  copies were silently dead — confirmed live. board_notify tg POSTs to
+  ada-tg-relay /send at 127.0.0.1:8911 which binds loopback on idc03
+  only (no BOARD_NOTIFY_TG_SEND_URL override in the units; curl from
+  tony_dell to its own :8911 = connection refused). So the mail jobs'
+  canonical host is idc03, NOT tony_dell — removing the idc03 copies
+  first and catching it mid-flight, the fix was reversed: dell copies
+  deleted, idc03 copies kept and re-armed.
+
+  wp-lane-timeline tails LOCAL journalctl for ada-ai-kraut session=
+  ids; on idc03 the journal reaches 2026-12-11 with zero session=
+  matches so it writes items=0 every 15min — follow-up card filed:
+  wp-lane-timeline-empty-items-session-ids-gone (OPS-2278).
+
+action: |
+  ssot.jobs.yml: removed 14 duplicate host entries — tony_dell
+  news-flood, wp-news-fetch, wp-news-situation, wp-lane-timeline,
+  line-chat-timeline, kraut-rain-watch, chaba-nag, chaba-report-watch,
+  chaba-repeat-asks-sync, gmail-mail-watch, hotmail-mail-watch,
+  gmail-mail-archive, hotmail-mail-archive, mail-finance-digest;
+  tony_omen focus-dispatcher-overnight, ada-tg-webhook-watch,
+  devin-dispatch-tg-watch. Surviving entries got canonical-dedup note
+  lines; wp-lane-timeline idc03 moved every:15m -> on_calendar */15
+  (wall-clock cadence + 5min random delay). Re-rendered
+  systemd/generated + docs/ssot/generated/jobs.*.yml; pruned 10 stale
+  tony_dell mail unit files render-jobs.py leaves behind (it writes,
+  never deletes).
+
+  Live converge: idc03 — installed the 5 mail unit pairs from
+  systemd/generated/idc03/, enable --now all five timers (watch timers
+  fired immediately, archives/digest scheduled). tony_dell — removed
+  unit files + wants symlinks for all 14 retired jobs, daemon-reload,
+  reset-failed; list-timers clean. tony_omen — removed
+  focus-dispatcher-overnight.service.d drop-in remnant.
+
+  Trade drift (OPS-2197): deleted stacks/web/public/apps/trade/
+  (tradecanvas-ui + wick-ui, 77 files), apps.yml trade nav/group/app
+  entries, ssot.health.yml trade-api/trading-terminal checks;
+  ssot.apps.trade.yml status -> retired/superseded by gold lab.
+  chaba-h3 public/apps/trade removed via pushed branch commit
+  ac73636f2; verified 404 on chaba.h3.gizmo-thailand.com and
+  idc02.taila0626a.ts.net for both /apps/trade/ and /chaba-h3/apps/trade/.
+  Edge Caddyfile already clean (routes retired earlier in
+  ssot.routes.yml).
+
+verified: |
+  systemctl --user list-timers on idc03 shows exactly one timer per
+  news job (news-flood, wp-news-fetch, wp-news-situation,
+  wp-lane-timeline, wp-news-digest, wp-news-morning-brief) plus the 5
+  mail timers; tony_dell list-timers has zero matches for any retired
+  job; tony_omen has no tg-watch/overnight units. jobs-render-drift:
+  the only remaining FAILs are pre-existing at HEAD (dispatch-wt-clean
+  description drift on idc03/mn01, ansible-disk-remediate-dell orphan)
+  — unrelated to this change.
+
+rule: |
+  When deduplicating jobs that use board_notify channel=tg, check
+  WHERE the relay binds before picking the survivor — 127.0.0.1:8911
+  is idc03-loopback, so tony_dell copies can never deliver. "Both
+  hosts run it" is not proof both work; verify the notify path per
+  host. Also: render-jobs.py never deletes stale generated files —
+  after removing manifest entries, diff systemd/generated/<host>/ vs
+  the job list and rm the orphans by hand.

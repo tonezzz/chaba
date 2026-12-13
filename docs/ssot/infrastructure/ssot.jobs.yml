@@ -218,6 +218,7 @@ jobs:
     FOCUS_DISPATCHER_COMMIT: '1'
     FOCUS_DISPATCHER_PUSH: '1'
   note: runs from the chaba-tony-dell checkout (writes focus-inbox + commits)
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_omen copy removed — note already flagged possible-dual-run; served-checkout writer is idc03.
 - id: ssot-optimization-snapshot
   name: SSOT Optimization Snapshot
   host: con01
@@ -5233,6 +5234,7 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. 30-min nag loop for pending decisions;
     served-checkout path preserved.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — per-host state file caused double LINE pushes.
 - id: chaba-repeat-asks-sync
   name: Repeat-ask -> WP sync (15 min)
   host: tony_dell
@@ -5256,6 +5258,7 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Makes report deltas actionable;
     served-checkout path preserved.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — it wrote focus-inbox/card files into the non-writer mirror checkout.
 - id: line-chat-timeline
   name: LINE chat -> WP timeline sync (5 min)
   host: tony_dell
@@ -6445,14 +6448,9 @@ jobs:
     missing). xau_usd.csv history is Alpha Vantage spot through
     2026-08-25, GC=F futures after — returns-level seam, documented
     in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
-per-asset headlines (Google News RSS -> lexicon; xau/thb/set ->
-data/news_sentiment_{xau,thb,set}.csv, gold mirrored to legacy
-data/news_sentiment.csv for score_window/tech_snapshot) and persists
-scored headlines to data/news_headlines_YYYY-MM.jsonl. LLM scorer
-(NEWS_SENTIMENT_SCORER=llm) now targets the LiteLLM gateway `summary`
-lane — real completion verified 2026-12-13; flip gated to ~30d eval
-(~2027-01-04) to avoid a mid-window scorer seam. Signal evaluation
-needs ~30d of history.
+daily gold headlines (Google News RSS -> lexicon; LLM scorer via
+NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
+data/news_sentiment.csv — signal evaluation needs ~30d of history.
     collect.py also pulls FRED macro (DFII10 real10y, DGS10, DFF, T10YIE
     via fredgraph.csv — requests lib required, stdlib urllib is
     tarpit-dropped). tech_snapshot.py emits data/tech_snapshot.json +
@@ -7281,7 +7279,7 @@ needs ~30d of history.
     rain% + HA-FC daily mm; state ~/.local/share/ada/rain-watch-state.json).
     SOAK TARGET = Tony''s mn DM 8960073266 until promote-to-group is approved.
     Env: ~/.config/secrets/ada-ai-kraut.env (HA v6 URL + TG send :8917).
-    Added 2026-10-20.'
+    Added 2026-10-20. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ada-ai-kraut lane runs on idc03; dell copy was failing (exit 1) and per-host dedup state would double-push anyway.'
 - id: news-flood
   name: Hourly flood-news refresh
   host: idc03
@@ -7290,13 +7288,13 @@ needs ~30d of history.
   on_calendar: hourly
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-flood-fetch.py
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1). Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ssot.wp-boards.yml declares idc03; dell copy doubled fetches.'
 - id: wp-lane-timeline
   name: Ada lane transcripts -> WP timeline (mn-ha)
   host: idc03
   dispatch: systemd
   emit_run: true
-  every: 15m
+  on_calendar: '*:0/15'
   persistent: true
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py
@@ -7304,7 +7302,12 @@ needs ~30d of history.
   note: 'Lane membership via journalctl --user -u ada-ai-kraut session= ids ->
     *-<sid>.md under ~/.local/share/ada/transcripts (shared pool, no lane tag
     in files). Writes private timeline_block post 872 "Timeline — mn-ha",
-    newest-first turns, cap 200, 7d window. Added 2026-10-17.'
+    newest-first turns, cap 200, 7d window. Added 2026-10-17. Canonical
+    idc03 (OPS-2274, 2026-12-13): tony_dell copy removed — ada-ai-kraut only
+    runs on idc03 so the dell copy had no lane sessions and would have
+    clobbered post 872. Schedule changed every:15m -> on_calendar *:0/15 —
+    the monotonic OnUnitActiveSec render left the timer elapsed with no
+    next elapse (stuck since 2026-12-08, post 872 stale ~5d).'
 - id: wp-news-situation
   name: News situation sweep + situations index refresh
   host: idc03
@@ -7323,7 +7326,7 @@ needs ~30d of history.
     situations (TH-first pinned+watching list). Runs at :45, after
     wp-news-fetch (:00) and wp-news-digest (:20). Member-ask promotion is
     interactive: news-situation.py ask "<text>" or comment pin/unpin via
-    wp-comment-sync. Added 2026-10-15.'
+    wp-comment-sync. Added 2026-10-15. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ssot.wp-boards.yml declares idc03.'
 - id: ada-tg-webhook-watch
   name: Ada Telegram webhook registration monitor
   host: idc03
@@ -7344,7 +7347,7 @@ needs ~30d of history.
     recent delivery errors, or API failure; sends recovery notice when
     healthy again. Does NOT silently call setWebhook. Token and secret
     are never printed. State at ~/.local/state/telegram-webhook-watch.json;
-    repeated identical alerts are throttled to 6h.'
+    repeated identical alerts are throttled to 6h. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — monitors the idc03 ada-tg-relay webhook; a second watcher would double-alert.'
 - id: devin-dispatch-tg-watch
   name: Devin dispatch watch — TG notify on job-ledger state changes
   host: idc03
@@ -7368,7 +7371,7 @@ needs ~30d of history.
     the whole fleet. First tick primes silently (no history replay);
     DEVIN_TG_WATCH_CATCHUP_MIN=<n> re-admits recent docs on that tick.
     OFF SWITCH: `touch ~/.config/devin-dispatch-tg-watch.off` (each tick
-    exits silently), rm to resume — or pull this job entry.'
+    exits silently), rm to resume — or pull this job entry. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — local seen-state would double-TG every dispatch event.'
 - id: hotmail-mail-watch
   name: Hotmail unread-mail watch — TG digest on flagged mail
   host: idc03
@@ -7393,7 +7396,8 @@ needs ~30d of history.
     stays meaningful; a failed/deferred push leaves ids unseen+unread
     and retries. First tick reports the current flagged backlog once.
     OFF SWITCH: `touch ~/.config/hotmail-mail-watch.off` (each tick
-    exits silently).'
+    exits silently). Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: hotmail-mail-archive
   name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
   host: idc03
@@ -7424,7 +7428,8 @@ needs ~30d of history.
     ErrorItemNotFound) are per-id tolerated — failed ids land in
     ~/.config/hotmail-mail-archive.skip and retry after 30d; only
     chunk-level failures fail the unit. OFF SWITCH:
-    `touch ~/.config/hotmail-mail-archive.off`.'
+    `touch ~/.config/hotmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: gmail-mail-archive
   name: Gmail auto-archive — old inbox mail -> Archive/<topic> labels
   host: idc03
@@ -7452,7 +7457,8 @@ needs ~30d of history.
     metadata GETs ≈ 10min + batchModify chunks fits the 45m timeout.
     Manual cleanup 2026-12-06 archived 4046 + trashed 1246 automated
     unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
-    `touch ~/.config/gmail-mail-archive.off`.'
+    `touch ~/.config/gmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: gmail-mail-watch
   name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
   host: idc03
@@ -7476,7 +7482,8 @@ needs ~30d of history.
     Access login codes) are archived immediately — INBOX+UNREAD labels
     off, reversible, no digest. State
     ~/.local/state/gmail-mail-watch.json. OFF SWITCH:
-    `touch ~/.config/gmail-mail-watch.off`.'
+    `touch ~/.config/gmail-mail-watch.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
 - id: memory-recall-ablation
   name: Memory recall ablation (L0/L1/L2/distilled hit rate over the golden set)
   host: idc03
@@ -7509,6 +7516,7 @@ needs ~30d of history.
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Repeat-asks register sync to WP
     every 15 min.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — single WP writer for the repeat_ask CPT.
 - id: line-chat-timeline
   name: LINE chat -> WP timeline sync (5 min)
   host: idc03
@@ -7519,6 +7527,7 @@ needs ~30d of history.
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. LINE chat timeline sync every 5
     min; no Persistent in hand unit — kept off.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — dell has no LINE archives (~/.local/share/ada/line-media empty) and was overwriting WP timeline posts with items=0 every 5min.
 - id: wp-news-fetch
   name: Hourly WP news fetch
   host: idc03
@@ -7529,6 +7538,7 @@ needs ~30d of history.
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-fetch.py
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Hourly WP news fetch.
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — ssot.wp-boards.yml declares idc03.
 - id: mail-finance-digest
   name: Weekly finance-mail digest — banks/receipts -> TG + mark read
   host: idc03
@@ -7553,7 +7563,9 @@ needs ~30d of history.
     items read — they stay in inbox until the daily archive jobs file
     them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
     the review surface; raw mail becomes redundant. OFF SWITCH:
-    `touch ~/.config/mail-finance-digest.off`.'
+    `touch ~/.config/mail-finance-digest.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+
+
 - id: immich-slip-watch
   name: Immich slip watcher (iPhone photos -> slip classify -> gdrive filing)
   host: con01
