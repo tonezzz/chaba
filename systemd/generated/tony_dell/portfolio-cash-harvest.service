@@ -1,0 +1,8 @@
+[Unit]
+Description=Portfolio cash positions collector — bank-harvest/cash_summary.json (job:portfolio-cash-harvest, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c '%h/bank-harvest/venv/bin/python3 %h/CascadeProjects/chaba/experiments/portfolio-snapshot/live/cash_positions.py >> %h/bank-harvest/cash_positions.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job portfolio-cash-harvest --host tony_dell --unit %n

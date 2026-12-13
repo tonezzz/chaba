@@ -83,3 +83,40 @@ rule: |
   host. Also: render-jobs.py never deletes stale generated files —
   after removing manifest entries, diff systemd/generated/<host>/ vs
   the job list and rm the orphans by hand.
+
+reapply: |
+  2026-12-13 (card ops2274-jobs-dedup-reapply, dispatch
+  20261213-125846): the dedup above was LOST minutes after landing —
+  merge 28ca8a43d2a (the merge that pulled the dispatch branch into
+  master) resurrected all 17 duplicate host entries while correctly
+  keeping master's new jobs (market-news-refresh,
+  portfolio-cash-harvest, kasset-nav-harvest, ansible-disk-remediate
+  + -dell). Classic same-file merge hazard: the branch deleted hunks
+  that master had independently touched, and the merge kept both
+  sides' versions of those regions.
+
+  Re-applied as a 3-way file merge instead of cherry-pick:
+  base=96ee4e6a3e5^ ssot.jobs.yml, theirs=96ee4e6a3e5, ours=master —
+  `git merge-file` produced exactly one conflict (tail-of-file: master's
+  new jobs vs the relocated idc03 mail block; resolved keep-both).
+  Verified: all 17 ids exist exactly once, host=idc03, with the
+  canonical OPS-2274 note lines; wp-lane-timeline idc03
+  on_calendar '*:0/15' (matches the already-installed timer); zero
+  duplicate (id,host) pairs in the 472-job manifest.
+
+  Re-rendered systemd/generated + docs/ssot/generated/jobs.*.yml.
+  render-jobs.py wrote 4 previously-missing/stale units the resurrected
+  manifest had masked (tony_dell portfolio-cash-harvest pair,
+  jev-bench + ada-pi-orch-bench MDDB-URL refresh) and the 4 resurrected
+  tony_omen unit files (ada-tg-webhook-watch,
+  devin-dispatch-tg-watch) were git-rm'd by hand — the renderer never
+  deletes. jobs-render-drift (full host-probe run): 45 FAILs at the
+  pre-change baseline -> 6 FAILs after, zero new — the survivors are
+  all pre-existing dispatch-wt-clean description drift on
+  idc03/mn01/tony_omen hosts (unrelated, live units intentionally
+  untouched). Repo-side drift went to zero.
+
+  Lesson for the next dedup: after ANY merge that touches
+  ssot.jobs.yml, re-run the id|host uniqueness check — merges
+  silently resurrect deleted entries, and the generated-artifact
+  drift gate is the only tripwire that catches it.
