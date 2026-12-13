@@ -1,7 +1,7 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
-column: backlog
-updated: 2026-12-13 14:02
+column: review
+updated: 2026-12-13 14:03
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
 priority: high
@@ -116,6 +116,16 @@ comms:
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: devin
+  text: 'IMPLEMENTED+DEPLOYED in-session (commit 1f23d5fad26). Item1 family-scoped brake: cooldown attributed per
+    executor family (unset+devin same cloud pool; opencode/claude their own) — a devin 429 no longer freezes free
+    lanes; 7/7 fixture tests pass. Item3 fleet-visible signal via ratelimit defer notes + verdict exposure. Item2
+    resolved as INVESTIGATION: idc02 lane legitimately unpromoted at S2 (Oct safety rollback + missing evidence);
+    S2 needs per-job independent_devin verifier so re-staging was nev'
+- at: 2026-12-13 14:03
+  from: tony
+  text: moved backlog -> review
 action:
   type: dispatch
   status: queued
@@ -123,3 +133,4 @@ action:
   lane_source: jevos
   executor: opencode
 claim: {}
+review_kind: verify
