@@ -1,0 +1,23 @@
+id: vi-paper-off-cycle-monitor-weekly-mark-a-da33ab
+title: 'vi-paper off-cycle monitor: weekly mark + anomaly alert (no trading)'
+column: backlog
+updated: 2026-12-13 15:02
+spec: "Close the 'quarterly cadence is slow' gap WITHOUT changing strategy. Add a weekly monitor job for the vi-paper
+  ledger: mark-to-market only (scripts/vi-paper.py status already does this — no trades, no writes to ledger).\n\nBEHAVIOR:\n-
+  Weekly (suggest Sun 06:00 Asia/Bangkok, after weekend data settles) run vi-paper.py status\n- Compare vs last
+  refresh baseline: portfolio return, per-holding returns, benchmark\n- ALERT ONLY on anomalies — post a one-line
+  board comm / ops note when any of:\n  * any holding ret <= -15% since entry (or -10% since last weekly mark)\n
+  \ * any holding marked stale (delisted/halted/data gap — the new report flag)\n  * portfolio excess vs bench diverges
+  >10pp since last refresh\n  * kill streaks change\n- Normal weeks: silent (or one-line job-runs entry via emit_run)
+  — no report spam\n\nIMPLEMENTATION: small wrapper script (scripts/vi-paper-monitor.py) reading docs/reports/vi-paper-ledger.json
+  + calling the same mark logic, plus ssot.jobs.yml entry + render-jobs install on tony_dell (same host/pattern
+  as vi-paper-refresh). Reuse vi-paper.py internals via importlib like vi-flags-backtest.py does.\n\nWHY: catastrophic
+  events (fraud, delisting, blown earnings) currently wait up to 3 months for the next refresh. This gives early
+  WARNING visibility — it does NOT trigger trades; exits remain a quarterly-refresh decision (or a manual Tony call
+  surfaced via the alert).\n\nNot urgent: useful any time before the Feb-15 refresh so the first live quarter is
+  watched."
+ref: OPS-2305
+comms:
+- at: 2026-12-13 15:02
+  from: tony
+  text: card captured via board-api
