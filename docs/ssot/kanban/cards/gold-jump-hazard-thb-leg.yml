@@ -1,7 +1,7 @@
 id: gold-jump-hazard-thb-leg
 title: 'Gold jump-hazard THB leg — XAU/THB labels + baht-stress features (recon done: +20% events, era-dependent)'
-column: doing
-updated: 2026-12-13 18:51
+column: backlog
+updated: 2026-12-13 18:53
 brief: 'Tony''s YLG position is THB-settled — the USD-leg hazard score misses baht-driven jumps. Recon (devin session
   2026-12-13): on 2003-12→2026 XAU/THB window, h5 up-jumps 660 vs USD-leg 551 (+20%); 253 THB-only up-jump days
   vs 144 USD-only. Amplification is era-dependent: THB/USD jump ratio 1.86 in 2009-15, ~1.11 in 2003-08, 0.90 post-2016.
@@ -15,17 +15,17 @@ spec: In experiments/gold-thb-usd-causality/. Builds on merged --label{up,dn,abs
   daily-job wiring is a separate later decision.
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: devin
   lane_source: kw
   repo: chaba
   attempts: 2
-  result: 'exit=1 vin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Failed with result ''exit-code''.
-    | devin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Consumed 2h 18min 33.880s CPU time, 1.3G
-    memory peak, 0B memory swap peak.'
-  last_failure: 'exit=1 vin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Failed with result ''exit-code''.
-    | devin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Consumed 2h 18min 33.880s CPU time, 1.3G
-    memory peak, 0B memory swap peak.'
+  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service: Consumed
+    8.958s CPU time.'
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service: Consumed
+    8.958s CPU time.'
   runner: idc02
 comms:
 - at: 2026-12-13 17:35
@@ -133,6 +133,17 @@ comms:
     duty (Tony 2026-12-13): keep Education:Predic; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified
     live 2026-12-13 — ; [gold-jump-hazard-bakeoff] primer injected 8 lesson(s): [gold-lab-jump-hazard] W; ssot.jobs.yml
     has manifest/generated drift on idc02/idc03/ton'
+- at: 2026-12-13 18:53
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:53
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185129-in-experiments-gold-thb-usd-ca (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:53
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 19:23'
 ref: OPS-2340
 claim:
   since: 2026-12-13 18:50
