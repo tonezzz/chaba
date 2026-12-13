@@ -1,0 +1,9 @@
+[Unit]
+Description=Embed-pool capacity producer (idc02 -> MDDB embed-pool-capacity) (job:embed-pool-capacity-idc02, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=60
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host idc02
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job embed-pool-capacity-idc02 --host idc02 --unit %n
+Environment="MDDB_URL=http://100.102.134.91:11023/v1"

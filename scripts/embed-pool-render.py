@@ -81,6 +81,22 @@ def render_content(doc: dict) -> str:
         body += f"Environment=EMBED_POOL_TIMEOUT_S={pool['timeout_s']}\n"
     if pool.get("defer_after_ms") is not None:
         body += f"Environment=EMBED_POOL_DEFER_AFTER_MS={pool['defer_after_ms']}\n"
+    cap = pool.get("capacity") or {}
+    if cap:
+        # Phase 2 capacity weighting — only emitted when the manifest
+        # declares the capacity plane; absent = shim runs unweighted.
+        env = {
+            "EMBED_POOL_CAPACITY_URL": cap.get("mddb_url"),
+            "EMBED_POOL_CAPACITY_COLLECTION": cap.get("collection"),
+            "EMBED_POOL_CAPACITY_TTL_S": cap.get("ttl_s"),
+            "EMBED_POOL_CAPACITY_STALE_S": cap.get("stale_s"),
+            "EMBED_POOL_CAPACITY_DEFER_MS": cap.get("defer_ms"),
+            "EMBED_POOL_SAT_LOAD_CORE": cap.get("sat_load_core"),
+            "EMBED_POOL_SAT_QUEUE_DEPTH": cap.get("sat_queue_depth"),
+        }
+        for k, v in env.items():
+            if v is not None:
+                body += f"Environment={k}={v}\n"
     return body
 
 

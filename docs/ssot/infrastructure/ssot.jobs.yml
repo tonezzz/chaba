@@ -1161,6 +1161,80 @@ jobs:
     State ~/.local/state/embed-upstream-watch.json. All thresholds env-
     tunable (EMBED_WATCH_*) for MEM-1881 capacity work. Trail doc
     docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
+- id: embed-pool-capacity-tony-omen
+  name: Embed-pool capacity producer (tony-omen -> MDDB embed-pool-capacity)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host tony-omen
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'card embed-pool-capacity-aware-racing (MEM-1883, Phase 2 of
+    MEM-1881) — publishes embed_ready + load_per_core + queue_depth for
+    this host to MDDB collection embed-pool-capacity; embed-pool-shim
+    deprioritizes saturated upstreams (records >600s stale = unknown =
+    no penalty). Producer reads ssot.embed-pool.yml for the upstream URL
+    the shim races. One job per enabled pool host; kk-mac''s leg runs on
+    idc03 against the :11447 admission shim. Trail doc
+    docs/ssot/jobs/infrastructure/2026-12-13-embed-pool-phase2-capacity.yml.'
+- id: embed-pool-capacity-idc02
+  name: Embed-pool capacity producer (idc02 -> MDDB embed-pool-capacity)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host idc02
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.'
+- id: embed-pool-capacity-con01
+  name: Embed-pool capacity producer (con01 -> MDDB embed-pool-capacity)
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host con01
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.'
+- id: embed-pool-capacity-tony-dell
+  name: Embed-pool capacity producer (tony-dell -> MDDB embed-pool-capacity)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host tony-dell --probe http://127.0.0.1:11434
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.
+    --probe pins the loopback bind (dell ollama is loopback-only; the
+    pool reaches it through the idc03 :11446 ssh tunnel, which is the
+    `upstream` the producer publishes for shim matching).'
+- id: embed-pool-capacity-kk-mac
+  name: Embed-pool capacity producer (kk-mac via idc03 admission shim -> MDDB)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-pool-capacity-producer.py --host kk-mac --probe http://127.0.0.1:11447
+  env:
+    MDDB_URL: http://100.102.134.91:11023/v1
+  note: 'Phase 2 capacity producer — see embed-pool-capacity-tony-omen.
+    Runs ON idc03 (kk-mac is macOS, no systemd job host): probes the
+    kkmac-admission-shim :11447 — the exact endpoint the pool races —
+    so embed_ready reflects admission state and queue_depth counts
+    in-flight conns to the shim port.'
 - id: nvidia-driver-drift
   name: NVIDIA driver drift check (kernel module vs userspace + reboot-required -> inbox)
   host: tony_omen
