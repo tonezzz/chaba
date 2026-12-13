@@ -1,7 +1,7 @@
 id: disk-remediate-sweep-var-tmp-podman-pull-be06c1
 title: 'disk-remediate: sweep /var/tmp podman pull-staging + pytest basetemp orphans (omen / leak class)'
-column: doing
-updated: 2026-12-13 13:36
+column: done
+updated: 2026-12-13 13:37
 priority: medium
 spec: 'Evidence: docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml — omen / hit 72%
   because /var/tmp held 28G: 13 orphaned /var/tmp/container_images_storage* podman pull-staging dirs (~27G, killed
@@ -78,7 +78,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -87,5 +87,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 13:36
+  verified: true
 claim:
   since: 2026-12-13 13:31
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-133204-evidence-docs-ssot-jobs-infras.md
