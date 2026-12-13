@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
 column: doing
-updated: 2026-12-13 13:17
+updated: 2026-12-13 13:45
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -96,6 +96,13 @@ comms:
     daily pull is infeasible in-session. Design: ONE union artlist query/day (all 3 themes, client-side require+lexicon
     classification reusing news_sentiment.py lists + THB/SET/Thai extensions), ICT-date buckets matching live convention,
     resumable state + round-robin year ordering so pa'
+- at: 2026-12-13 13:45
+  from: devin
+  text: 'progress: prior run left backfill+eval code in worktree but GDELT has mn01 IP-banned (429s since ~13:20).
+    CRITICAL FINDING while re-scoping: GDELT DOC 2.0 artlist mode only indexes the last ~3 months of articles (official
+    docs) — daily artlist backfill to 2021 is infeasible regardless of rate limits. Pivoting to TimelineTone/TimelineVolRaw
+    modes which reach back to 2017: ~18-36 requests total for 2021->now daily tone+volume per theme (vs 2173). Construct
+    changes from lexicon-on-titles to GDELT c'
 action:
   type: dispatch
   status: running
