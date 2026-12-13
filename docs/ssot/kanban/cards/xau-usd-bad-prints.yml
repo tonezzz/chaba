@@ -1,7 +1,7 @@
 id: xau-usd-bad-prints
 title: xau_usd.csv frozen bad prints — rebuild close column from GC=F
 column: doing
-updated: 2026-12-13 13:39
+updated: 2026-12-13 13:43
 brief: 'data/xau_usd.csv (the gold strategy''s SIGNAL series) contains ~180 days in the 2015-2026 eval window where
   close diverges >$50 from GC=F truth — stale Alpha Vantage ticks frozen by collect.py''s append-only merge (''existing
   rows are frozen''). Verified against GLD on the 2026-01-30 crash day: GC=F OHLC (4745) is correct, xau_usd.csv
@@ -120,6 +120,13 @@ comms:
 - at: 2026-12-13 13:39
   from: chaba
   text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 14:09'
+- at: 2026-12-13 13:43
+  from: devin
+  text: 'attempt-2 gap closure (dispatch/20261213-133916, commit 86847d942be). Verified rebuild on master e785efa4242
+    is exact: |xau_usd close - GC=F close| = 0 on all 3907 overlap dates (2026-01-30 = 4745.100098, GLD-verified).
+    Closed remaining spec gaps: (1) created data/SEAM.md — documents AV-spot->GC=F seam, revision record, divergence
+    stats (187 days >$50 concentrated 2024-26; median AV/GC=F 0.99977 = stale ticks not basis), eval impact, known
+    edges; root .gitignore `data/` had been silently swallow'
 action:
   status: running
   type: dispatch
