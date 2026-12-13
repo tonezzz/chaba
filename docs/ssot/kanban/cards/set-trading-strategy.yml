@@ -1,7 +1,7 @@
 id: set-trading-strategy
 title: SET index trading strategy — research, backtest, paper-trade
 column: doing
-updated: 2026-12-13 13:00
+updated: 2026-12-13 13:02
 brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
   + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
   gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
@@ -91,3 +91,14 @@ comms:
     +650% vs +372%, 2016->2026-12-11, same engine/costs). mom6 within liquid half is flat (+13%/+1%); within thin
     half turnover sort still wins. Implication for the strategy card: any stock-selection edge here is a liquidity/size
     phenomenon concentrated in ~20M THB/day nam'
+- at: 2026-12-13 13:02
+  from: devin
+  text: 'PIT fill-convention check (2026-12-13): added --fill next-open to research/set_backtest.py — signal at
+    close i fills at next session''s open (entry day earns open->close, exit day earns prevclose->open; telescoping
+    verified). Re-ran full family table, y10 window:
+
+
+    MAI D_dual_mom: close-fill +45.9%/sharpe 0.47 -> next-open +51.1%/sharpe 0.51 (n=49). The convention was NOT
+    flattering this strategy — next-open slightly improves it.
+
+    MAI D_dual_mom+mtf-g0: close +48.2%/0.54 -> next-open +49.3%/sharpe '
