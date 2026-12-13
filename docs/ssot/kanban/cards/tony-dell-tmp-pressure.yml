@@ -1,7 +1,7 @@
 id: tony-dell-tmp-pressure
 title: tony-dell /tmp tmpfs 80% full — reaper needed + adobe-stock quota failures
-column: backlog
-updated: 2026-12-13 18:19
+column: doing
+updated: 2026-12-13 18:50
 brief: 'Sweep 2026-12-13: /tmp on tony-dell is tmpfs 7.5G at 80% (6.0G used). Already breaking jobs (adobe-stock-reindex-sync
   ''Disk quota exceeded'' on reindex.json) and will break more. Needs a reaper job or size cap per host-hygiene
   rules.'
@@ -107,19 +107,26 @@ comms:
   from: chaba
   text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
     keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:50
+  from: con01
+  text: claimed
+- at: 2026-12-13 18:50
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: repo_fix
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1 URE | devin-task-20261213-181617-measured-2026-12-13-18-0x-ict-.service: Failed with result ''exit-code''.
     | devin-task-20261213-181617-measured-2026-12-13-18-0x-ict-.service: Consumed 5.386s CPU time, 271.4M memory
     peak, 0B memory swap peak.'
   last_failure: 'exit=1 URE | devin-task-20261213-181617-measured-2026-12-13-18-0x-ict-.service: Failed with result
     ''exit-code''. | devin-task-20261213-181617-measured-2026-12-13-18-0x-ict-.service: Consumed 5.386s CPU time,
     271.4M memory peak, 0B memory swap peak.'
+  runner: con01
 claim:
-  since: 2026-12-13 18:15
+  since: 2026-12-13 18:50
