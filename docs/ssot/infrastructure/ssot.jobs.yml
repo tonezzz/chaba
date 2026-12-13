@@ -8067,9 +8067,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   env:
     MDDB_BASE_URL: http://100.102.134.91:11027/v1
   note: 'Card market-news-feeds-collect (2026-12-13). Renders the <!-- market:news -->
-    block into ada-cms-pages market-report (en+th) from the finance RSS feeds in
-    scripts/ada/market-news-feeds.json (same gn-fin-*/kaohoon feeds that feed the WP
-    news CPT via news-feeds.json). content_md5-gated — unchanged item set skips the
+    block into ada-cms-pages market-report (en+th) from the finance RSS feeds named in
+    scripts/ada/market-news-feeds.json — a page->feed-name map; URLs resolve against the
+    canonical registry scripts/ada/news-feeds.json ("market": true fin-* feeds, same
+    feeds that feed the WP news CPT; card news-feed-registry-single-source). Registry
+    write-back stores feed names, not URL pairs, so news-feeds.json edits propagate.
+    content_md5-gated — unchanged item set skips the
     MDDB write. Disjoint markers vs <!-- market:auto --> (market-report-update.py,
     tony_omen 06:45) and <!-- market:research --> (market-research-ingest, tony_dell
     14:45); :10 hourly lands clear of both windows and their persistent catchups.

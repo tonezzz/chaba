@@ -1,5 +1,5 @@
 {
-  "_comment": "news-fetch.py feed map — WordPress `news` CPT ingestion. Each feed: {name, url, categories: [wp category slugs], tags: [wp tag names], require: <regex on title+excerpt, optional>, max_items}. Dedup is by deterministic slug n-<md5(link)> looked up in WP — no local ledger. flood/* feeds reuse the Google News query URLs from flood-news-feeds.json; WP news items complement (not duplicate) the CMS flood situation pages. fin-* feeds are the finance desk (card market-news-feeds-collect): gn-fin-* are Google News RSS queries (en feeds use gl=US&ceid=US:en — Google 302s TH:en queries to US:en anyway; the gn-fin-th-th feed keeps hl=th&gl=TH&ceid=TH:th for Thai-language coverage), kaohoon-finance is a direct Thai stock RSS (The Standard/Thansettakij/efin have no usable RSS — verified 2026-12-13). market-news-update.py reuses the same gn-fin queries for the CMS market-report <!-- market:news --> block via market-news-feeds.json.",
+  "_comment": "news-fetch.py feed map — WordPress `news` CPT ingestion. Each feed: {name, url, categories: [wp category slugs], tags: [wp tag names], require: <regex on title+excerpt, optional>, max_items, market: true on feeds shared with market-news-update.py}. Dedup is by deterministic slug n-<md5(link)> looked up in WP — no local ledger. flood/* feeds reuse the Google News query URLs from flood-news-feeds.json; WP news items complement (not duplicate) the CMS flood situation pages. fin-* feeds are the finance desk (card market-news-feeds-collect): gn-fin-* are Google News RSS queries (en feeds use gl=US&ceid=US:en — Google 302s TH:en queries to US:en anyway; the gn-fin-th-th feed keeps hl=th&gl=TH&ceid=TH:th for Thai-language coverage), kaohoon-finance is a direct Thai stock RSS (The Standard/Thansettakij/efin have no usable RSS — verified 2026-12-13). market-news-update.py resolves the CMS market-report <!-- market:news --> block's feeds BY NAME from this file — feeds flagged \"market\": true are the canonical registry (card news-feed-registry-single-source); market-news-feeds.json only maps page slugs to feed names and carries no URLs.",
   "feeds": [
     {
       "name": "bangkokpost-thailand",
@@ -118,6 +118,7 @@
     {
       "name": "gn-fin-gold-en",
       "url": "https://news.google.com/rss/search?q=gold%20price%20OR%20XAU%20OR%20bullion&hl=en-US&gl=US&ceid=US:en",
+      "market": true,
       "categories": ["finance", "gold"],
       "tags": ["google-news", "finance", "en"],
       "require": "gold|xau|bullion",
@@ -126,6 +127,7 @@
     {
       "name": "gn-fin-thb-en",
       "url": "https://news.google.com/rss/search?q=USD%2FTHB%20OR%20%22Thai%20baht%22&hl=en-US&gl=US&ceid=US:en",
+      "market": true,
       "categories": ["finance", "markets"],
       "tags": ["google-news", "finance", "en"],
       "require": "\\A(?!convert)(?=.*(?:usd.?thb|\\bbaht\\b|exchange rate|forex|\\bfx\\b|\\bthb\\b))",
@@ -134,6 +136,7 @@
     {
       "name": "gn-fin-set-en",
       "url": "https://news.google.com/rss/search?q=SET%20index%20OR%20SET50%20OR%20%22Thai%20stock%20market%22&hl=en-US&gl=US&ceid=US:en",
+      "market": true,
       "categories": ["finance", "markets"],
       "tags": ["google-news", "finance", "en"],
       "require": "set50|set\\s*index|หุ้น(?!ธุรกิจ)|ตลาดหลักทรัพย์|ดัชนี|stock\\s*market|thai\\s+stock|stock\\s+exchange|equity\\s+market|\\bset\\b\\s*(index|จุด|market|close|open|gain|fall|rise|drop|บวก|ลบ|แตะ|ยืน|ร่วง|ขึ้น)",
@@ -142,6 +145,7 @@
     {
       "name": "gn-fin-dollar-en",
       "url": "https://news.google.com/rss/search?q=DXY%20OR%20%22dollar%20index%22%20OR%20%22Fed%20rate%22&hl=en-US&gl=US&ceid=US:en",
+      "market": true,
       "categories": ["finance", "markets"],
       "tags": ["google-news", "finance", "en"],
       "require": "dxy|dollar|fed\\b|fomc|interest\\s*rate|rate\\s*(cut|hike|decision)|central\\s*bank|ดอกเบี้ย|ธนาคารกลาง|ค่าเงิน",
@@ -150,6 +154,7 @@
     {
       "name": "gn-fin-oil-en",
       "url": "https://news.google.com/rss/search?q=oil%20price%20OR%20WTI%20OR%20Brent&hl=en-US&gl=US&ceid=US:en",
+      "market": true,
       "categories": ["finance", "markets"],
       "tags": ["google-news", "finance", "en"],
       "require": "\\boil\\b|wti|brent|crude|opec|น้ำมัน|petrol",
@@ -158,6 +163,7 @@
     {
       "name": "gn-fin-th-th",
       "url": "https://news.google.com/rss/search?q=%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B8%B2%E0%B8%97%E0%B8%AD%E0%B8%87%20OR%20%E0%B8%84%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99%E0%B8%9A%E0%B8%B2%E0%B8%97%20OR%20%E0%B8%AB%E0%B8%B8%E0%B9%89%E0%B8%99%E0%B9%84%E0%B8%97%E0%B8%A2&hl=th&gl=TH&ceid=TH:th",
+      "market": true,
       "categories": ["finance", "gold", "markets"],
       "tags": ["google-news", "finance", "th"],
       "require": "ทอง|ค่าเงินบาท|หุ้น(?!ธุรกิจ)|ตลาด|ดัชนี|เศรษฐกิจ|น้ำมัน|ธนาคาร|อัตราแลกเปลี่ยน|ปันผล|งบการเงิน",
@@ -166,6 +172,7 @@
     {
       "name": "kaohoon-finance",
       "url": "https://www.kaohoon.com/feed",
+      "market": true,
       "categories": ["finance", "markets"],
       "tags": ["kaohoon", "th", "finance"],
       "require": "หุ้น(?!ธุรกิจ)|ทอง|บาท|ตลาด|เศรษฐกิจ|น้ำมัน|ธนาคาร|กองทุน|งบการเงิน|งบประมาณ|กำไร|ปันผล|set50|\\bset\\b|จดทะเบียน|บมจ|ราคาหุ้น",

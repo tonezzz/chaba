@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """market-news-update.py — finance news RSS -> market-report CMS block.
 
-Card market-news-feeds-collect (part B). Pulls the finance feeds in
-market-news-feeds.json (Google News queries + direct Thai finance RSS —
-the same feeds that feed the WP `news` CPT via news-feeds.json fin-*
-entries), dedups by normalized title, and renders a <!-- market:news -->
-managed block into the ada-cms-pages `market-report` page (en+th).
+Card market-news-feeds-collect (part B). Pulls the finance feeds named in
+market-news-feeds.json (a page->feed-name map; URLs resolve against the
+canonical registry news-feeds.json — the same feeds that feed the WP
+`news` CPT via its fin-* entries), dedups by normalized title, and renders
+a <!-- market:news --> managed block into the ada-cms-pages `market-report`
+page (en+th).
 
 Sibling blocks on the same page: <!-- market:auto --> owned by
 market-report-update.py (daily snapshot) and <!-- market:research -->
@@ -29,7 +30,8 @@ Usage:
 
 Env:
     MDDB_BASE_URL      default http://100.102.134.91:11027/v1
-    MARKET_NEWS_FEEDS  path to feeds config (default: market-news-feeds.json)
+    MARKET_NEWS_FEEDS  path to page->feed config (default: market-news-feeds.json)
+    NEWS_FEEDS         path to the canonical feed registry (default: news-feeds.json)
 """
 import argparse
 import email.utils
@@ -66,6 +68,10 @@ FEEDS_CONFIG = os.environ.get(
     "MARKET_NEWS_FEEDS",
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
                  "market-news-feeds.json"))
+FEED_REGISTRY = os.environ.get(
+    "NEWS_FEEDS",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                 "news-feeds.json"))
 BLOCK_RE = re.compile(
     re.escape(BLOCK_BEGIN) + r".*?" + re.escape(BLOCK_END), re.S)
 
@@ -80,6 +86,63 @@ def _as_int(v, default, name, page=None):
 
 
 # ---------- feeds ----------
+
+def load_feed_registry(path=None):
+    """Canonical feed registry (news-feeds.json) -> {name: url}.
+
+    Feeds flagged "market": true are the finance desk shared with the WP
+    news CPT; name resolution accepts any entry so a page config can
+    legitimately point at a non-market feed."""
+    path = path or FEED_REGISTRY
+    try:
+        cfg = json.load(open(path))
+    except FileNotFoundError:
+        return {}
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"error: cannot load feed registry {path}: {e}")
+    return {f["name"]: f["url"] for f in cfg.get("feeds") or []
+            if isinstance(f, dict) and f.get("name") and f.get("url")}
+
+
+def resolve_feeds(feeds, feed_urls):
+    """Normalize a feeds list to [(name, url), ...].
+
+    Entries may be a bare feed name (resolved via the news-feeds.json
+    registry), a legacy [name, url] pair, or a {name, url} dict — the
+    latter two cover old configs, MDDB registry overrides, and --feed."""
+    out = []
+    for f in feeds or []:
+        if isinstance(f, str):
+            url = feed_urls.get(f)
+            if url:
+                out.append((f, url))
+            else:
+                print(f"warn: unknown feed name {f!r} — not in {FEED_REGISTRY}",
+                      file=sys.stderr)
+        elif isinstance(f, dict):
+            if f.get("name") and f.get("url"):
+                out.append((f["name"], f["url"]))
+            else:
+                print(f"warn: bad feed entry {f!r}", file=sys.stderr)
+        elif isinstance(f, (list, tuple)) and len(f) == 2:
+            out.append((f[0], f[1]))
+        else:
+            print(f"warn: bad feed entry {f!r}", file=sys.stderr)
+    return out
+
+
+def canonical_declared(resolved, feed_urls):
+    """Write-back form of resolved feeds for the MDDB registry doc:
+    entries matching a registry feed collapse to its bare name so the
+    doc stores names, not frozen URLs — news-feeds.json edits keep
+    propagating. True ad-hoc pairs stay pairs."""
+    url2name = {u: n for n, u in feed_urls.items()}
+    out = []
+    for name, url in resolved:
+        canon = name if feed_urls.get(name) == url else url2name.get(url)
+        out.append(canon if canon else [name, url])
+    return out
+
 
 def fetch_feed(name, url, timeout=20):
     """RSS items -> [{title, link, pub, source, desc}] (flood-news shape)."""
@@ -282,8 +345,10 @@ def seed_entry(config, page):
     return {}
 
 
-def effective_config(page, seed, reg, overrides):
-    """Merged switches/knobs for one page — registry wins over seed."""
+def effective_config(page, seed, reg, overrides, feed_urls):
+    """Merged switches/knobs for one page — registry wins over seed.
+    Feed entries resolve to (name, url) pairs via the news-feeds.json
+    registry; bare names, legacy pairs, and {name,url} dicts all work."""
     cfg = {"enabled": True, "interval_min": 0, "run_now": False}
     cfg.update(seed)
     if reg:
@@ -293,7 +358,10 @@ def effective_config(page, seed, reg, overrides):
     feeds = cfg.get("feeds")
     if not feeds or not isinstance(feeds, list):
         return cfg, False
-    cfg["feeds"] = [tuple(f) for f in feeds]
+    cfg["feeds"] = resolve_feeds(feeds, feed_urls)
+    if not cfg["feeds"]:
+        return cfg, False
+    cfg["_feeds_declared"] = canonical_declared(cfg["feeds"], feed_urls)
     return cfg, True
 
 
@@ -331,6 +399,9 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
         if args.dry_run or not registry_up:
             return
         st = dict(cfg)
+        # Persist declared feed names (not resolved URL pairs) so the
+        # registry doc never freezes URLs — see canonical_declared.
+        st["feeds"] = st.pop("_feeds_declared", st.get("feeds"))
         st.update({"run_now": False, "last_run": now.isoformat(timespec="seconds"),
                    "last_status": status, "last_count": count,
                    "last_duration_s": round(time.monotonic() - started, 1)})
@@ -435,6 +506,7 @@ def main():
     if args.config:
         FEEDS_CONFIG = args.config
     config = load_config()
+    feed_urls = load_feed_registry()
     overrides = [parse_feed_override(f) for f in args.feed] or None
     registry, registry_up = list_registry()
 
@@ -448,7 +520,8 @@ def main():
     for page in pages:
         reg_key = f"{page}:news"
         cfg, ok = effective_config(
-            page, seed_entry(config, page), registry.get(reg_key), overrides)
+            page, seed_entry(config, page), registry.get(reg_key), overrides,
+            feed_urls)
         if not ok:
             print(f"== {page}: skipped (no feeds configured)")
             continue
