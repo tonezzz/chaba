@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`gmail-statement-index.timer` on `tony-dell` is disabled but expected active (audit census / critical list).
-  Deliberate? If not: `systemctl --user enable --now gmail-statement-index.timer`. See CMS `timer-timeline`.'
+note: '`gmail-statement-index.timer` on `tony-dell` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now gmail-statement-index.timer`. See CMS `timer-timeline`.'
 ref: OPS-2263
 comms:
 - at: 2026-12-13 09:46
@@ -16,6 +16,13 @@ comms:
   text: card captured via board-api
 - at: 2026-12-13 09:56
   from: devin
-  text: '[still suspicious] `gmail-statement-index.timer` on `tony-dell` is disabled but expected active (audit
-    census / critical list). Deliberate? If not: `systemctl --user enable --now gmail-statement-index.timer`. See
-    CMS `timer-timeline`.'
+  text: '[still suspicious] `gmail-statement-index.timer` on `tony-dell` is disabled but expected active
+    (audit census / critical list). Deliberate? If not: `systemctl --user enable --now gmail-statement-index.timer`.
+    See CMS `timer-timeline`.'
+- at: 2026-12-13 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: Enable and start the `gmail-statement-index.timer` on `tony-dell`. Host: tony-dell. Repo:
+  chaba. Constraints: Only run the provided systemctl command if the disabled state is not deliberate.
+  Testable done-condition: `systemctl --user is-enabled gmail-statement-index.timer` returns ''enabled''
+  and `systemctl --user is-active gmail-statement-index.timer` returns ''active''.'
