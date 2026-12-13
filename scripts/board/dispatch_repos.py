@@ -1814,11 +1814,16 @@ SESSION_SCRATCH_RE = re.compile(r"^dispatch-outcome.*\.md$")
 # every gate can still lose the HEAD:<base> push to a non-FF rejection
 # (OPS-1803/MEM-1812/OPS-1825, 2026-12-05 — cards sat 'done' with
 # unmerged branches until merge-sweep rescued them). close_out retries
-# the whole fetch+merge+gate+push on the fresh tip up to this many total
-# attempts; a still-rejected push or a non-trivial conflict falls back to
-# the leave-for-merge-sweep path with the reason in the card comms.
+# the fetch+merge+push on the fresh tip up to this many total attempts —
+# attempt 1 runs the full gate (merge guards + pytest), later attempts
+# rebuild via _merge_and_guard only: the test verdict stands and each
+# retry's race window shrinks from ~gate-length to ~seconds
+# (dispatch-merge-reconcile: re-running the suite per retry is what kept
+# losing the non-FF race — OPS-2291 burned all 3 attempts that way).
+# A still-rejected push or a non-trivial conflict falls back to the
+# leave-for-merge-sweep path with the reason in the card comms.
 AUTO_MERGE_PUSH_ATTEMPTS = max(
-    1, int(os.environ.get("KANBAN_MERGE_PUSH_ATTEMPTS", "3")))
+    1, int(os.environ.get("KANBAN_MERGE_PUSH_ATTEMPTS", "5")))
 
 
 def checkpoint(worktree: Path, label: str = "") -> dict:
@@ -2735,26 +2740,45 @@ def pin_contract_gate(wt: Path, base: str) -> dict:
             "command": PIN_CONTRACT_TEST}
 
 
-def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
-                    base: str) -> tuple:
-    """_merge_in + shadow guard + pin contract + the post-merge test gate ->
-    (ok, conflicts, err, tests, shadows).
+def _merge_and_guard(mwt: Path, mref: str, base: str) -> tuple:
+    """_merge_in + shadow guard + pin contract gate (NO pytest) ->
+    (ok, conflicts, err, shadows, pins).
 
-    tests is the run_test_gate() result ({} when the merge never got
-    that far); shadows is the shadow_paths() flag list ([] likewise).
-    ok=False means do NOT push the merged tree."""
+    This is the cheap half of _merge_and_gate — merge-sweep's push
+    retries and close_out's non-FF retries rebuild the merge on a fresh
+    base without re-running the minute-scale test suite whose window is
+    what keeps losing the race (OPS-2291/dispatch-merge-reconcile: 3
+    straight non-FF rejections, each after a full gate). pins is the
+    pin_contract_gate() result ({} when the merge never reached it)."""
     ok, conflicts, merr = _merge_in(mwt, mref)
     if not ok:
-        return False, conflicts, merr, {}, []
+        return False, conflicts, merr, [], {}
     shadows = shadow_paths(mwt, base, "HEAD")
     if shadows:
-        return False, [], "", {}, shadows
+        return False, [], "", shadows, {}
     pins = pin_contract_gate(mwt, base)
     if not pins.get("ok"):
         detail = "; ".join(pins.get("failed") or [])
         detail = detail or pins.get("error") or "contract test failed"
         return False, [], (f"runner-tooling pin contract gate blocked: "
-                           f"{detail}"), pins, []
+                           f"{detail}"), [], pins
+    return True, [], "", [], pins
+
+
+def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
+                    base: str) -> tuple:
+    """_merge_and_guard + the post-merge test gate ->
+    (ok, conflicts, err, tests, shadows).
+
+    tests is the run_test_gate() result ({} when the merge never got
+    that far); shadows is the shadow_paths() flag list ([] likewise).
+    ok=False means do NOT push the merged tree."""
+    ok, conflicts, err, shadows, pins = _merge_and_guard(mwt, mref, base)
+    if not ok:
+        # pins rides the tests slot on a pin-gate failure (it carries
+        # ran/ok/failed detail) — same shape the pre-split code returned
+        tests = pins if pins and not pins.get("ok") else {}
+        return False, conflicts, err, tests, shadows
     tests = baseline_aware_test_gate(mwt, repo_name, base)
     if not tests.get("ok") and tests.get("timeout") \
             and _docs_only_paths(mwt, base):
@@ -3179,6 +3203,7 @@ def close_out(card: dict) -> dict:
         mref = branch if _rev_parse(repo, f"refs/heads/{branch}") \
             else s["head"]
         push_err = ""
+        gate_tests = None
         for attempt in range(1, AUTO_MERGE_PUSH_ATTEMPTS + 1):
             if attempt > 1:
                 # remote moved between fetch and push — resync and
@@ -3187,8 +3212,22 @@ def close_out(card: dict) -> dict:
                    timeout=45)
                 sh(["git", "-C", str(mwt), "reset", "-q", "--hard",
                     s["base_ref"]], timeout=30)
-            ok, conflicts, merr, tests, shadows = _merge_and_gate(
-                mwt, mref, s.get("repo_name") or "", s["base_ref"])
+            if gate_tests is None:
+                ok, conflicts, merr, tests, shadows = _merge_and_gate(
+                    mwt, mref, s.get("repo_name") or "", s["base_ref"])
+                if ok:
+                    gate_tests = tests
+            else:
+                # push-rejection retry: the pytest gate already passed
+                # on this branch's diff — re-running the ~minute-scale
+                # suite inside every retry is what kept losing the
+                # non-FF race (each gate window gives kanban-commit
+                # time to move master again; OPS-2291 lost 3 straight,
+                # dispatch-merge-reconcile). Rebuild + cheap guards
+                # only; the attempt-1 gate verdict stands.
+                ok, conflicts, merr, shadows, _pins = _merge_and_guard(
+                    mwt, mref, s["base_ref"])
+                tests = dict(gate_tests, merge_retry=attempt)
             if tests:
                 out["tests"] = tests
             if not ok:

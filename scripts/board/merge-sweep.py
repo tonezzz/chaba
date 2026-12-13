@@ -118,6 +118,13 @@ Git merges only ever happen inside the per-repo served checkout map
 ada-voice -> ~/CascadeProjects/ada-voice, anything else -> its
 repos.conf path.
 
+Origin reconcile (card dispatch-merge-reconcile, the 2026-12-13
+OPS-2291 strand): after the per-card lane, sweep_stranded_branches
+scans origin dispatch/* refs directly — unmerged heads that map to an
+in-scope card (task-id suffix or comms mention) go through the same
+_merge_head lane, so a pushed-but-unmerged branch can't strand when
+the session-identity chain (task_id -> probe -> repo) is broken.
+
 Env: CHABA_REPO (cards checkout), MERGE_SWEEP_TARGETS
 ("chaba=/p,ada-voice=/q"), MERGE_SWEEP_HOSTS ("tony-omen,mn01"),
 BOARD_API, ZOMBIE_AGE_H, ZOMBIE_IDLE_MIN, MERGE_SWEEP_COMMIT (=0 disables
@@ -1165,6 +1172,7 @@ def fail_attempt(card: dict, why: str, dry: bool,
         a = _ensure_act(c)
         a["verified"] = False  # checked, and NOT verified
         a["last_failure"] = why[:280]
+        a.pop("merge_pending", None)  # requeue/failed owns the card now
         if zero_commit:
             a.setdefault("sweep", {})["zero_commit"] = now()
         _ensure_claim(c).pop("session", None)
@@ -1320,19 +1328,29 @@ def resolve_repo(card: dict, probe: dict, tid: str,
     repo = served_repo(name) if name else None
     evidence = src or "session meta"
     synth = None
-    if repo is None:
-        branch = str(probe.get("branch") or "") or f"dispatch/{tid}"
-        oname, repo, sha = branch_repo(branch)
-        if repo is not None:
-            name, evidence = dr.canon_repo(oname), f"origin {branch}"
-            if not probe.get("head") and not probe.get("wt_exists"):
-                # no usable session evidence (runner unreachable or
-                # session pruned) — synthesize a probe from the origin
-                # branch, preserving whatever the probe DID collect
-                # (exit_code/unit/journal feed the verified gate).
-                # inbox_relay still gets first shot at a relayed bundle.
+    branch = str(probe.get("branch") or "") or f"dispatch/{tid}"
+    no_evidence = not (probe.get("head") or probe.get("wt_exists"))
+    if repo is None or no_evidence:
+        # The session branch on origin is the deliverable whenever the
+        # runner left no usable local evidence — whether the repo name
+        # resolved or not (OPS-2291/dispatch-merge-reconcile: the runner
+        # pushed dispatch/<tid>, auto-merge lost the non-FF race, the
+        # worktree+meta were GC'd, and the sweep reported 'no session'
+        # while refs/heads/<branch> sat on origin). With evidence
+        # present the normal fetch path owns the head and this lookup
+        # is skipped entirely.
+        oname, orepo, osha = branch_repo(branch)
+        if orepo is not None:
+            cname = dr.canon_repo(oname)
+            if repo is None or cname != dr.canon_repo(name):
+                name, repo, evidence = cname, orepo, f"origin {branch}"
+            if no_evidence:
+                # synthesize a probe from the origin branch, preserving
+                # whatever the probe DID collect (exit_code/unit/
+                # journal feed the verified gate). inbox_relay still
+                # gets first shot at a relayed bundle.
                 synth = dict(probe)
-                synth.update({"head": sha, "branch": branch,
+                synth.update({"head": osha, "branch": branch,
                               "worktree": "", "wt_exists": False,
                               "dirty": 0, "repo_root": str(repo)})
                 synth.pop("fetch_path", None)
@@ -1645,6 +1663,8 @@ def drain_verified(card: dict, dry: bool) -> bool:
             return False
         a = _ensure_act(c)
         changed = a.get("status") != "done"
+        if a.pop("merge_pending", None) is not None:
+            changed = True  # stale flag clear persists even fully drained
         a["status"] = "done"
         _ensure_claim(c).pop("session", None)
         hold = close_hold_reason(c)
@@ -1810,6 +1830,22 @@ def sweep_card(card: dict, active: dict, dry: bool,
                   f"{probe.get('fetch_path')} {probe.get('fetch_ref')} "
                   "failed — runner down or worktree gone?", dry)
         return False
+    return _merge_head(card, probe, repo_name, repo, runner, tid, head,
+                       base, base_ref, dry, by_id)
+
+
+def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
+                runner: str, tid: str, head: str, base: str,
+                base_ref: str, dry: bool,
+                by_id: dict | None = None) -> bool:
+    """The merge lane's tail, shared by sweep_card (session-identity
+    path) and sweep_stranded_branches (origin-ref discovery): merge
+    state -> verified early-outs -> verified gate -> merge_strict ->
+    stamps/requests. `probe` supplies branch/worktree/relay fields;
+    `head` is already fetched into `repo`. True when the board changed.
+    """
+    a = _act(card)
+    cid = card.get("id") or "?"
     m = dr.merge_state(repo, head, base_ref)
     if not m.get("checked"):
         flag_once(card, "state_err",
@@ -1879,6 +1915,7 @@ def sweep_card(card: dict, active: dict, dry: bool,
                 a = _ensure_act(c)
                 a["verified"] = True
                 a["status"] = "done"
+                a.pop("merge_pending", None)  # merge confirmed
                 _ensure_claim(c).pop("session", None)
                 hold = close_hold_reason(c)
                 if hold:
@@ -1991,6 +2028,120 @@ def sweep_card(card: dict, active: dict, dry: bool,
               f"merge-sweep: landing devin-task-{tid} failed: "
               f"{res.get('error') or 'unknown'}", dry)
     return False
+
+
+# ------------------------------------- origin dispatch/* reconcile
+# Card dispatch-merge-reconcile (the 2026-12-13 OPS-2291 strand): the
+# per-card lane above reaches a session branch through session
+# identity — task_id/claim/comms -> probe -> repo -> fetch. When that
+# chain breaks (worktree+meta GC'd, task_id lost, runner long gone)
+# a pushed dispatch/* head still sits on origin with real work while
+# the card reads 'done, merge unconfirmed' — and nothing looks at the
+# refs themselves. This pass scans origin dispatch/* heads directly:
+# unmerged branches that map to an in-scope card go through the SAME
+# _merge_head lane (verified gate, merge_strict, conflict request), so
+# only discovery differs.
+_BRANCH_RE = re.compile(r"dispatch/[A-Za-z0-9][A-Za-z0-9._/-]*")
+
+
+def _dispatch_branch_refs(repo: Path, base: str) -> list:
+    """[(branch, sha)] — origin dispatch/* heads carrying commits not
+    yet in origin/<base>. One refspec fetch refreshes the
+    remote-tracking refs; ancestry is then checked locally."""
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin",
+        "+refs/heads/dispatch/*:refs/remotes/origin/dispatch/*"],
+       timeout=240)
+    base_ref = f"origin/{base}"
+    if not dr._rev_parse(repo, base_ref):
+        return []
+    out = sh(["git", "-C", str(repo), "for-each-ref",
+              "--format=%(refname:strip=3) %(objectname)",
+              "refs/remotes/origin/dispatch"], timeout=30)
+    res = []
+    for ln in (out.stdout or "").splitlines():
+        parts = ln.split()
+        if len(parts) != 2:
+            continue
+        branch, sha = parts
+        if not branch.startswith("dispatch/"):
+            continue
+        if dr._rev_parse(repo, sha) != sha:
+            continue
+        if sh(["git", "-C", str(repo), "merge-base", "--is-ancestor",
+               sha, base_ref], timeout=30).returncode == 0:
+            continue
+        res.append((branch, sha))
+    return res
+
+
+def _branch_cards(cards: list) -> dict:
+    """branch name -> card for in-scope dispatch cards: the task-id
+    suffix first, then comms mentions ('pushed dispatch/<branch>',
+    merge notes) — the reconcile pass's card<->branch join for when
+    action.task_id and claim.session are both gone."""
+    out = {}
+    for c in cards:
+        tid = task_id_for(c, str(_act(c).get("runner") or ""))
+        if tid:
+            out.setdefault(f"dispatch/{tid}", c)
+        for m in c.get("comms") or []:
+            for b in _BRANCH_RE.findall(str(m.get("text") or "")):
+                out.setdefault(b.rstrip(".,;:)"), c)
+    return out
+
+
+def sweep_stranded_branches(cards: list, active: dict, dry: bool,
+                            by_id: dict | None = None) -> bool:
+    """Reconcile pass over origin dispatch/* refs (see the section
+    comment above _dispatch_branch_refs). `active` = live devin-task
+    units — an in-flight session's branch is never touched. True when
+    the board changed."""
+    in_scope = [c for c in cards
+                if c.get("column") in ("doing", "review")
+                and not terminal(c)
+                and _act(c).get("type") == "dispatch"]
+    if not in_scope:
+        return False
+    branch_cards = _branch_cards(in_scope)
+    changed = False
+    orphans = 0
+    for name, repo in _merge_candidates():
+        base = dr._default_branch(repo, {}, name) or "master"
+        for branch, sha in _dispatch_branch_refs(repo, base):
+            card = branch_cards.get(branch)
+            if card is None:
+                orphans += 1
+                continue
+            a = _act(card)
+            st = a.get("status")
+            if st in ("queued", "starting"):
+                continue
+            tid = branch[len("dispatch/"):]
+            if st == "running" and tid in active:
+                continue  # in-flight — the zombie lane watches it
+            if st == "failed" and a.get("verified") is not True:
+                continue  # unverified partial work is never auto-merged
+            if a.get("verified") is True:
+                continue  # sweep_card's verified path owns anomalies
+            want = dr.canon_repo(str(a.get("repo") or ""))
+            if want and want != dr.canon_repo(name):
+                continue  # card pins a different repo — not this origin
+            head = fetch_origin_branch(repo, branch)
+            if not head or head != sha:
+                continue  # moved since the ref scan — next pass
+            probe = {"head": head, "branch": branch, "worktree": "",
+                     "wt_exists": False, "dirty": 0,
+                     "repo_root": str(repo), "meta": {}}
+            changed |= _merge_head(
+                card, probe, name, repo,
+                str(a.get("runner") or ""), tid, head, base,
+                f"origin/{base}", dry, by_id)
+    if orphans:
+        print(f"merge-sweep: {orphans} unmerged origin dispatch/* "
+              "branch(es) map to no in-scope card — left alone")
+    return changed
 
 
 def sweep_zombies(host_units: dict, cards_by_tid: dict,
@@ -2349,6 +2500,15 @@ def main(cards=None) -> int:
             changed |= sweep_card(c, active, dry, by_id)
         except Exception as e:
             print(f"{c.get('id')}: sweep error {type(e).__name__}: {e}")
+    # origin dispatch/* reconcile (card dispatch-merge-reconcile): the
+    # per-card lane reaches branches through session identity; this
+    # pass scans the refs themselves so a pushed-but-unmerged head
+    # can't strand when that chain breaks (the OPS-2291 failure).
+    try:
+        changed |= sweep_stranded_branches(cards, active, dry, by_id)
+    except Exception as e:
+        print(f"merge-sweep: stranded-branch scan error "
+              f"{type(e).__name__}: {e}")
     zombies = sweep_zombies(host_units, by_tid, dry)
     changed |= bool(zombies)
 

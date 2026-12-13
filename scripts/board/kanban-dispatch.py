@@ -608,6 +608,7 @@ def _fail_or_requeue(card: dict, why: str) -> str:
     Returns the verdict text for the caller's comms line."""
     a = _ensure_act(card)
     a["last_failure"] = why[:280]
+    a.pop("merge_pending", None)  # the dead attempt's merge state is moot
     _ensure_claim(card).pop("session", None)
     att = int(a.get("attempts") or 0)
     max_att = dr.dispatch_attempt_cap(card)
@@ -1050,6 +1051,16 @@ def merge_pending_one(path: Path) -> str:
                 ops_event(
                     f"kanban-dispatch auto-retry `{card.get('id') or path.stem}` "
                     f"(attempt {att + 1}/{max_att}) on {HOST}: {why}")
+        elif not res.get("noop"):
+            # transient close-out outcome — push race exhausted, fetch
+            # error, session refs gone. The session branch may sit
+            # unmerged on origin; merge_pending STAYS SET as the
+            # durable 'merge not confirmed' marker. merge-sweep's
+            # verified stamp / requeue clears it and its origin
+            # dispatch/* reconcile owns the landing
+            # (dispatch-merge-reconcile). noop sessions produced
+            # nothing to merge — no marker.
+            a["merge_pending"] = True
         for n in dr.close_out_notes(res):
             comms_add(card, "chaba", n)
         for n in gc_notes:
