@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-13 19:12
+updated: 2026-12-13 19:13
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -201,6 +201,16 @@ comms:
 - at: 2026-12-13 19:12
   from: tony-dell
   text: claimed
+- at: 2026-12-13 19:13
+  from: chaba
+  text: started devin-task-25691213-191311-job-run-distill-add-ts-meta-se on tony-dell (dispatch)
+- at: 2026-12-13 19:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s
+    M; [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s M; job-run-distill''s MDDB
+    scan is O(entire job-runs collection) via 40 sequential o; [timer-alert-idc03-chaba-bge-education-shadow] SWEEP
+    diagnosis: killed by timeou; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a;
+    dev-kanban page freshness is meta.updated on ada-cms-pages/de'
 action:
   type: dispatch
   status: running
@@ -219,5 +229,7 @@ action:
     | devin-task-20261213-184922-job-run-distill-add-ts-meta-se.service: Consumed 18.163s CPU time over 1min 37.193s
     wall clock time, 387M memory peak.'
   runner: tony-dell
+  task_id: 25691213-191311-job-run-distill-add-ts-meta-se
 claim:
   since: 2026-12-13 19:12
+  session: 25691213-191311-job-run-distill-add-ts-meta-se
