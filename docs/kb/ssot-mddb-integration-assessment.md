@@ -4,6 +4,12 @@ category: operations
 
 # SSOT-MDDB Integration Assessment
 
+> **Dated snapshot (2026-08-12)** — point-in-time assessment, not a
+> current reference. Every `:11023`/`tony-dell` endpoint below predates
+> the MDDB plane split; today :11023 is the memory plane only. Current
+> map: `docs/kb/mddb-ops-split.md` (top section) — :11025 ops,
+> :11026 logs, :11027 content/CMS, :11028 embed replica.
+
 **Date**: 2026-08-12
 **Purpose**: Assess options for using MDDB for SSOT search while keeping direct YAML editing
 
