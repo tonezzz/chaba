@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: doing
-updated: 2026-12-13 17:20
+updated: 2026-12-13 17:22
 priority: high
 tags:
 - timer-alert
@@ -47,6 +47,10 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-idc02-superseded-branch-audit-1797157200 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-13 17:22
+  from: chaba
+  text: 'merge-sweep: devin-task-timer-alert-idc02-superseded-branch-audit-1797157200 no longer active on idc02
+    but card still says running — sweeping its branch'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -97,5 +101,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:22
 claim:
   since: 2026-12-13 17:20
