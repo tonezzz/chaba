@@ -1,7 +1,7 @@
 id: omen-root-fs-28g-deleted-open-devin-files
 title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
 column: doing
-updated: 2026-12-13 13:06
+updated: 2026-12-13 13:08
 brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
   fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
   ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
@@ -147,6 +147,13 @@ comms:
     (PID 636014, pre-3.17.16-upgrade inodes). No stale PIDs -> nothing to TERM; <1G not worth killing live acp sessions,
     self-releases on next desktop restart. Fixed the phantom telemetry at source: disk-remediate lsof probe now
     dedups dev:inode (was reporting 14.4GiB). Carried attempt-1 unmerged deliverables into this branch.'
+- at: 2026-12-13 13:08
+  from: devin
+  text: 'dispatch complete (commit f402ef116dc on dispatch/20261213-130344-evidence-ssh-tony-omen-lsof-l1). VERDICT:
+    no stale devin-des holders — 271 lsof +L1 rows dedup to 98 unique inodes/0.94GiB, all pinned by ONE live devin-desktop
+    (PID 636014) holding pre-3.17.16-upgrade files; nothing to TERM, self-releases on next desktop restart. FIXED
+    phantom telemetry: disk-remediate lsof probe now dedups device:inode (was 14.4GiB -> now reports ~962MiB truth).
+    Deliverables: job doc docs/ssot/jobs/infrastructur'
 action:
   type: dispatch
   status: running
