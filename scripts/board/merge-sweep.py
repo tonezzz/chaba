@@ -224,9 +224,9 @@ ZOMBIE_IDLE_S = float(os.environ.get("ZOMBIE_IDLE_MIN", "60")) * 60
 # devnest-fl-pilot-report-1793011692) — accept either or a held opencode
 # merge can never resolve its session once finish_pass consumed
 # state.json (the 2026-10-26 devnest-fl-pilot-report stranded branch).
-TASK_ID_RE = re.compile(
-    r"devin-task-((?:[0-9]{8}-[0-9]{6}|[a-z0-9][a-z0-9-]*?[0-9]{9,})"
-    r"[a-z0-9-]*)")
+# Canonical copy lives in dispatch_repos (shared with board-api session
+# delivery + render-board's mirror — board-api-session-delivery-task-id).
+TASK_ID_RE = dr.TASK_ID_RE
 
 # Terminal columns — the sweep never rewrites workflow fields on a card
 # that already closed (the 2026-10-26 nest-node-hardware resurrection:
@@ -636,23 +636,10 @@ def zombie_probe(host: str) -> list:
 
 
 def runner_task_ids(host: str) -> dict:
-    """card_id -> task_id from the runner's runner-agent state.json."""
-    if not host or host == HOST:
-        p = Path.home() / ".local/share/runner-agent/state.json"
-        try:
-            st = json.loads(p.read_text())
-        except Exception:
-            return {}
-    else:
-        r = sh(["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
-                host, "cat",
-                "~/.local/share/runner-agent/state.json"], timeout=20)
-        try:
-            st = json.loads(r.stdout)
-        except Exception:
-            return {}
-    return {cid: ent.get("tid") for cid, ent in st.items()
-            if isinstance(ent, dict) and ent.get("tid")}
+    """card_id -> task_id from the runner's runner-agent state.json.
+    Canonical impl: dispatch_repos.runner_task_ids (host validated
+    before it becomes an ssh argv element)."""
+    return dr.runner_task_ids(host, self_host=HOST)
 
 
 # ----------------------------------------------------------- card i/o
@@ -1527,48 +1514,18 @@ def gc_runner_worktree(card: dict, runner: str, probe: dict,
 
 
 def _comms_task_id(card: dict) -> str:
-    """Newest devin-task-<id> mentioned in card comms, extended to the
-    full run id when the newest mention is a comms-truncated prefix of
-    it. '' when no comms carry an id.
-
-    finish/sweep comms are text-capped, so the newest mention can be a
-    strict prefix of the same run's full id that its 'started
-    devin-task-<id>' line recorded (OPS-1898: the sweep probed
-    '...nesttoo' forever while '...nesttools-parit' sat merged on
-    master). Different attempts differ at the timestamp/epoch and
-    never prefix-match — render-board._task_id_for parity."""
-    tids = []
-    for m in reversed([m for m in (card.get("comms") or [])
-                       if isinstance(m, dict)]):
-        hit = TASK_ID_RE.search(str(m.get("text") or ""))
-        if hit and hit.group(1) not in tids:
-            tids.append(hit.group(1))
-    if not tids:
-        return ""
-    best = tids[0]
-    for t in tids:
-        if len(t) > len(best) and t.startswith(best):
-            best = t
-    return best
+    """Newest devin-task-<id> mentioned in card comms — canonical impl
+    dispatch_repos.comms_task_id (kept as a named local for the call
+    sites that read better with the underscore)."""
+    return dr.comms_task_id(card)
 
 
 def task_id_for(card: dict, runner: str) -> str:
     """action.task_id -> claim.session -> comms 'devin-task-<id>' line ->
-    runner-agent state.json on the runner host."""
-    a = _act(card)
-    tid = str(a.get("task_id") or "").strip()
-    if tid:
-        return tid
-    tid = str(_claim(card).get("session") or "").strip()
-    if tid:
-        return tid
-    # newest comms first — a retried card's earlier attempt ids are dead;
-    # the latest devin-task line is the live session (ADA-0242: the sweep
-    # kept probing attempt-1's dirty worktree after attempt-2 landed)
-    tid = _comms_task_id(card)
-    if tid:
-        return tid
-    return runner_task_ids(runner).get(card.get("id") or "", "")
+    runner-agent state.json on the runner host — canonical impl
+    dispatch_repos.session_task_id (board-api session delivery shares
+    the same order)."""
+    return dr.session_task_id(card, runner, self_host=HOST)
 
 
 def runner_for(card: dict, tid: str) -> str:

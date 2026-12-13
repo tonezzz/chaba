@@ -1399,6 +1399,128 @@ def session(card: dict) -> dict:
     return out
 
 
+# --- dispatch session task-id resolution -------------------------------
+# board-api-session-delivery-task-id: ONE parser + ONE probe order for
+# recovering a card's dispatch session id. merge-sweep.task_id_for,
+# render-board._task_id_for and board-api session delivery all resolve
+# the same run ids; divergent copies drifted (OPS-1898 prefix-extension
+# bug). The 'devin-task-<id>' comms shape covers devin-dispatch tids
+# (YYYYMMDD-HHMMSS-slug) and runner-agent lane tids (<card-id>-<epoch>).
+TASK_ID_RE = re.compile(
+    r"devin-task-((?:[0-9]{8}-[0-9]{6}|[a-z0-9][a-z0-9-]*?[0-9]{9,})"
+    r"[a-z0-9-]*)")
+
+# Launch-marker variant: only the 'started devin-task-<id>' comms line
+# every lane posts at claim — session DELIVERY wants the running
+# session, not merely the newest mention (a comment quoting a foreign
+# or dead-attempt tid must not reroute the answer into that taskdir).
+STARTED_TASK_ID_RE = re.compile(
+    r"started devin-task-((?:[0-9]{8}-[0-9]{6}"
+    r"|[a-z0-9][a-z0-9-]*?[0-9]{9,})[a-z0-9-]*)")
+
+
+def claim_session(card: dict) -> str:
+    """card['claim']['session'] read accessor — scalar-tolerant like
+    _act: marker cards can carry non-dict claim blocks."""
+    c = card.get("claim")
+    return str(c.get("session") or "").strip() \
+        if isinstance(c, dict) else ""
+
+
+def comms_task_id(card: dict, launched_only: bool = False) -> str:
+    """Newest devin-task-<id> mentioned in card comms, extended to the
+    full run id when the newest mention is a comms-truncated prefix of
+    it. '' when no comms carry an id. launched_only=True restricts the
+    scan to 'started devin-task-<id>' launch lines — the running
+    session marker (board-api session delivery); merge-sweep's wider
+    any-mention scan stays the default for branch/session resolution.
+
+    finish/sweep comms are text-capped, so the newest mention can be a
+    strict prefix of the same run's full id that its 'started
+    devin-task-<id>' line recorded (OPS-1898: the sweep probed
+    '...nesttoo' forever while '...nesttools-parit' sat merged on
+    master). Different attempts differ at the timestamp/epoch and
+    never prefix-match — render-board._task_id_for parity."""
+    rx = STARTED_TASK_ID_RE if launched_only else TASK_ID_RE
+    tids = []
+    for m in reversed([m for m in (card.get("comms") or [])
+                       if isinstance(m, dict)]):
+        hit = rx.search(str(m.get("text") or ""))
+        if hit and hit.group(1) not in tids:
+            tids.append(hit.group(1))
+    if not tids:
+        return ""
+    best = tids[0]
+    for t in tids:
+        if len(t) > len(best) and t.startswith(best):
+            best = t
+    return best
+
+
+def runner_task_ids(host: str, self_host: str = "") -> dict:
+    """card_id -> task_id from a runner's runner-agent state.json —
+    local read when `host` is unset or this host, ssh cat otherwise.
+    self_host lets callers pass their own HOST constant; the canon
+    compare keeps tony_omen/tony-omen pins resolving local. The host
+    name is validated before it becomes an ssh argv element (a card's
+    runner field is semi-trusted — '-o…' must never parse as an ssh
+    option; same guard board-api's delivery door applies)."""
+    host = str(host or "").strip()
+    if not host or (self_host
+                    and canon_host(host) == canon_host(self_host)):
+        p = Path.home() / ".local/share/runner-agent/state.json"
+        try:
+            st = json.loads(p.read_text())
+        except Exception:
+            return {}
+    else:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", host):
+            return {}
+        r = sh(["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
+                host, "cat",
+                "~/.local/share/runner-agent/state.json"], timeout=20)
+        try:
+            st = json.loads(r.stdout)
+        except Exception:
+            return {}
+    return {cid: ent.get("tid") for cid, ent in st.items()
+            if isinstance(ent, dict) and ent.get("tid")}
+
+
+def session_task_id(card: dict, runner: str = "", self_host: str = "",
+                    accept=None, launched_only: bool = False) -> str:
+    """action.task_id -> claim.session -> comms 'devin-task-<id>' line
+    -> runner-agent state.json on the runner host — merge-sweep's
+    task_id_for order, shared by board-api session delivery
+    (board-api-session-delivery-task-id).
+
+    `accept` is an optional per-candidate predicate: board-api passes
+    its task-id charset gate so a corrupt action.task_id can't shadow a
+    valid claim.session/comms leg. `launched_only` narrows the comms
+    leg to 'started devin-task-<id>' launch lines — delivery wants the
+    running session, merge-sweep keeps the wider any-mention scan.
+    Legs stay lazy — the state.json ssh probe only runs when every
+    card-local leg misses."""
+    ok = accept or (lambda _t: True)
+    a = _act(card)
+    tid = str(a.get("task_id") or "").strip()
+    if tid and ok(tid):
+        return tid
+    tid = claim_session(card)
+    if tid and ok(tid):
+        return tid
+    # newest comms first — a retried card's earlier attempt ids are
+    # dead; the latest devin-task line is the live session (ADA-0242:
+    # the sweep kept probing attempt-1's dirty worktree after
+    # attempt-2 landed)
+    tid = comms_task_id(card, launched_only=launched_only)
+    if tid and ok(tid):
+        return tid
+    tid = str(runner_task_ids(runner, self_host)
+              .get(str(card.get("id") or ""), "") or "").strip()
+    return tid if tid and ok(tid) else ""
+
+
 def merge_state(repo_root: Path, head: str, base_ref: str) -> dict:
     """Ancestry of the session head vs the default-branch ref."""
     base_tip = _rev_parse(repo_root, base_ref)
