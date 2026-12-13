@@ -1,7 +1,7 @@
 id: conformance-devin-desktop-capability
 title: Declare devin_desktop capability in ssot.host-software.yml (or document exclusion)
 column: doing
-updated: 2026-12-13 10:51
+updated: 2026-12-13 10:55
 spec: 'Found by conformance sweep 2026-12-12 (unit ansible/playbooks/devin-desktop-update.yml, verdict docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-update-yml.json).
   ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software,
   but there is no `devin_desktop` capability — the devin-desktop .deb on the four devin_desktop_hosts (tony-dell,
@@ -64,6 +64,13 @@ comms:
     SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; VPS hosts idc02/idc03/con01 boot graphical.target with
     zero desktop packages — c; audit playbooks'' --check --diff on a fresh worktree fails on missing reports/ans;
     audit playbooks'' --check --diff on a FRESH worktree fails on '
+- at: 2026-12-13 10:55
+  from: devin
+  text: 'DONE (option a): devin_desktop capability declared in ssot.host-software.yml — dpkg-query probe, reported-not-gated,
+    on tony-dell/tony-omen/tony-macbook/mn01 (= devin_desktop_hosts). Verified live: all 4 report devin-desktop
+    3.17.16-1796795303. Bonus fix: hosts key kk-macbook renamed to tony-macbook (dead tailnet identity — host-ready-check
+    could never ssh it; sw_key_map now self-maps) and parity gate now checks devin_desktop_hosts<->capability. Commits
+    f1ca998 + 11343b3 on dispatch branch; job '
 action:
   type: dispatch
   status: running
