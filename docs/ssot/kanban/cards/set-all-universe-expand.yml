@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
-column: backlog
-updated: 2026-12-13 11:08
+column: doing
+updated: 2026-12-13 11:09
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -91,9 +91,12 @@ comms:
 - at: 2026-12-13 11:08
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 11:09
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -134,12 +137,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797133140.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT '
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797133140.service:
     Main process exited, code=exited, statu'
+  runner: idc02
 claim:
-  since: 2026-12-13 10:39
+  since: 2026-12-13 11:09
