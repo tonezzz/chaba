@@ -8133,6 +8133,33 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     each host reports its own; heartbeats queue in board-api state if
     the watcher host is down). Install after merge + repo-sync:
     render-jobs.py --host idc03 --ids backup-freshness-watch --install.'
+- id: backup-heartbeat-watchdog
+  name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30min
+  timeout: 2m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/backup-heartbeat-watchdog.sh
+  note: 'card backup-alerting-blind-spots FIX 1 (2026-12-13) — dead-man
+    switch for the heartbeat pipeline. backup-freshness-watch on idc03
+    is the aggregation point but can only read state board-api serves:
+    if idc03/board-api dies, producer POSTs fail silently and the
+    watcher cannot run — total blindness exactly when idc03-hosted
+    backups matter most. This watchdog runs on tony_dell (always-on LAN
+    host, independent of idc03) and FAILS the unit when (a) board-api
+    /backup-heartbeat is unreachable/non-2xx/malformed, (b) the
+    freshest heartbeat of any kind is older than 26h (nobody reported),
+    or (c) zero repos have a fresh ok heartbeat in 26h while beats
+    arrive (fleet-wide failure). A failed oneshot surfaces through
+    tony-dell''s own job-health-sweep (hourly :23) -> job-auto-health
+    card — the alert path survives idc03 loss (sweep state queues
+    locally until board-api returns). Monitor, not producer: never
+    POSTs a heartbeat; declared in ssot.backup-repos.yml
+    excluded_jobs. Per-repo verdicts stay with the idc03 watcher —
+    this is only the dead-man floor. Install after merge + repo-sync:
+    render-jobs.py --host tony_dell --ids backup-heartbeat-watchdog
+    --install.'
 - id: market-research-ingest
   name: Broker research mail -> market-report ingest (14:45 ICT)
   host: tony_dell
