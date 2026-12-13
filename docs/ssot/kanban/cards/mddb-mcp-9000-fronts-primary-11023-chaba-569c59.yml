@@ -1,7 +1,7 @@
 id: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
 title: mddb MCP :9000 fronts primary :11023 — chaba-*/kb-* collections invisible to MCP queries
 column: doing
-updated: 2026-12-13 13:10
+updated: 2026-12-13 13:14
 brief: 'The mddb MCP server (100.102.134.91:9000/mcp) proxies the MDDB primary (:11023), which hosts parked legacy
   collections — a stale 2-doc chaba-lessons. The live mirror agents need is on the content plane :11027 (MEM-0545
   split). Verified 2026-12-12: MCP search_documents on chaba-lessons returns only the parked docs; lesson-0c3cb1871a89
@@ -140,6 +140,12 @@ comms:
     :11027 holds live copies). Remaining content-plane residue: empty husks documents/infrastructure-ssot/ada-cms-pages-kk-dev
     + live ada-cms-pages (2 docs; Node-RED/cms-audit still write :11023). Patching cleanup script ssot routing +
     documenting.'
+- at: 2026-12-13 13:14
+  from: devin
+  text: 'DONE — verified approved re-delete target already absent on :11023 (chaba-*/kb-*/ssot = 0 hits; :11027
+    holds live copies). Findings: /v1/delete-collection is a no-op on documentCount=0 husks (documents/infrastructure-ssot/ada-cms-pages-kk-dev
+    remain, documented); ada-cms-pages left in place — live Node-RED + cms-audit writers still pin :11023, carded
+    MEM-2295 (node-red-cms-live-report-11027-plane) for the writer repoint before delete. Deliverables: dispatch-outcome-20261213-130322-options-a-repo'
 action:
   type: dispatch
   status: running
