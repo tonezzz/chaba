@@ -1,7 +1,7 @@
 id: news-jobs-duplicate-timers-cleanup
 title: News-jobs duplicate timers cleanup (tony_dell vs idc03) + retired trade UI drift
-column: doing
-updated: 2026-12-13 10:58
+column: review
+updated: 2026-12-13 11:02
 brief: 'Tony 2026-12-13 session finding: ssot.jobs.yml defines wp-news-fetch, news-flood, wp-news-situation and
   wp-lane-timeline for BOTH tony_dell and idc03 — all four appear in generated units for both hosts, so likely both
   live. ssot.wp-boards.yml documents idc03 as canonical for the news pipeline (news_fetch/news_digest/news_situation
@@ -106,13 +106,45 @@ comms:
     omen overnight+2 dormant tg-watch). KEY CORRECTION: mail jobs canonical = idc03 NOT dell — board_notify tg hits
     ada-tg-relay 127.0.0.1:8911 loopback-on-idc03-only; dell copies were silently dead since OPS-2068 (confirmed
     curl refused). wp-lane-timeline -> on_calendar */15. Trade: apps/trade dir + apps.yml + ssot.health + ssot.apps.trade.yml'
+- at: 2026-12-13 11:02
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261213-103854-verify-first-read-only-then-fi/transcript.json
+    | devin-task-20'
+- at: 2026-12-13 11:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 11:02
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 11:02
+  from: chaba
+  text: pushed dispatch/20261213-103854-verify-first-read-only-then-fi to origin
+- at: 2026-12-13 11:02
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 11:02
+  from: chaba
+  text: auto-merged 28ca8a43 (dispatch/20261213-103854-verify-first-read-only-then-fi) → origin/master
+- at: 2026-12-13 11:02
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-103854-verify-first-read-only-then-fi,
+    branch dispatch/20261213-103854-verify-first-read-only-then-fi'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261213-103854-verify-first-read-only-then-fi/transcript.json
+    | devin-task-20261213-103854-verify-first-read-only-then-fi.service: Consumed 4min 17.143s CPU time, 1.0G memory
+    peak, 85.6M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-13 10:38
+review_kind: verify
