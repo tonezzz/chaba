@@ -1,7 +1,7 @@
 id: idc02-unit-drift-converge-4-emit-jobs-un
 title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
 column: doing
-updated: 2026-12-13 12:03
+updated: 2026-12-13 12:06
 brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
   and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
   on idc02 — full converge would ACTIVATE them (new hourly telemetry emit timers); (2) ~60 unit files mode-drift
@@ -84,6 +84,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.37907397235332096 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-13 12:06
+  from: devin
+  text: 'extra finds folded into this branch: (1) jobs-render-drift --repo-only was 6-fail -> now 0-fail: regenerated
+    jobs.{idc02,tony_dell,tony_omen} catalogs AND removed merge-resurrected host:tony_omen entries for ada-tg-webhook-watch+devin-dispatch-tg-watch
+    (idc03-only by prior decision; stale merges keep resurrecting them — OPS-2283 resolved-by-branch). (2) Live
+    --check verification of the playbook fix running against idc03 (has pending emit units, 316-file manifest) —
+    will post rc when done. Trail '
 action:
   type: dispatch
   status: running
