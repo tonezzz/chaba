@@ -1,7 +1,7 @@
 id: news-sentiment-auto-eval
 title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
-column: review
-updated: 2026-12-13 18:17
+column: backlog
+updated: 2026-12-13 18:35
 brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
   job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
   continuous evidence.
@@ -120,13 +120,20 @@ comms:
 - at: 2026-12-13 18:17
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 action:
   type: dispatch
-  status: done
+  status: queued
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: con01
   repo: chaba
   attempts: 1
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261213-131123-add-a-scheduled-eval-in-the-go/transcript.json
@@ -158,4 +165,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
+  executed: 2026-12-13 queue
