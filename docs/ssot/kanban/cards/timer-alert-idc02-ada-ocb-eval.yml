@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: backlog
-updated: 2026-12-13 18:50
+updated: 2026-12-13 20:10
 priority: high
 tags:
 - timer-alert
@@ -588,6 +588,13 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-13 18:25) of `ada-ocb-eval.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u ada-ocb-eval.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-13 20:10
+  from: devin
+  text: 'Diag (2026-12-13, idc02 journal): intermittent flake, not persistent regression. 12:20/06:23/00:20 passed
+    10/10. 18:24:55 run failed 9/10 (ssot-host-spec-tony-macbook missing 100.77.76/Ubuntu/MacBookPro13|tailnet)
+    + ''MDDB write failed: Connection refused'' and mddb_error TimeoutError writing result (rc=1). Prior 12-12 18:24
+    failed card-context-pack similarly during MDDB refusal; 12-12 12:23 all PASS but exit 1 on MDDB write. Root
+    cause: transient MDDB unavailability/timeout (bridge ada_ssot_get r'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
