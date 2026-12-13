@@ -1,0 +1,79 @@
+title: SET50 xlsx_panel pre-2023 backfill — news-API enumeration + predecessor lineage
+subtitle: Card set-fundamentals-pre2023-backfill — 5y rolling window is the hard ceiling; 51/51 tickers now span 2021-2026
+icon: database
+
+report:
+  status: completed
+  completed_at: 2026-12-13
+  summary: |
+    Extended experiments/gold-thb-usd-causality xlsx_panel.jsonl from
+    ~3-4y (2023+) to 6y (2021-2026) for all 51 SET50 tickers.
+
+    ENUMERATION (the real work): SET's Nuxt frontend calls
+    GET /api/set/news/search?symbol=<T>&perPage=20&page=<N>
+    &fromDate=DD/MM/YYYY&toDate=DD/MM/YYYY&lang=th — page is
+    ZERO-indexed, perPage>20 silently returns empty, and the server
+    enforces a rolling ~5y window ("Date not allowed" 400 beyond;
+    resolve_window_start probes today-1820d). Detail endpoint
+    /api/set/news/<id>/detail has NO date cap. Both need the
+    Playwright/xvfb cookie-jar (Incapsula on www.set.or.th).
+    enum_set_filings.py walks ticker x year-chunk, pre-filters
+    filing-like headlines (Thai F45/F50/งบการเงิน hints), detail-fetches
+    downloadUrls -> filing_urls_pre2023.jsonl (6162 rows) +
+    news_index_pre2023.jsonl (13793 audit items).
+
+    PREDECESSOR LINEAGE (the subtle win): four SET50 tickers had news
+    gaps because their current symbol is a POST-merger successor.
+    /api/set/company/delisted-company?lang=th maps old->new:
+    BANPUU->BANPU (merged 2026-07-31), TRUEE->TRUE (True-Dtac
+    2023-03-01), GULFI->GULF (GULFI+INTUCH merger 2025-04-01),
+    NTL->TIDLOR (voluntary delist, TIDLOR Holdings replaced it
+    2025-05-15). Re-enumerated the 4 old symbols (+229 rows) and
+    remapped ticker->successor with prev_symbol stamped
+    (remap_predecessor_tickers.py). Excluded BPP/DTAC/INTUCH —
+    merged-in companies whose standalone FS are NOT the successor's.
+
+    SIDE LANES PROBED (documented, not harvested):
+    - /api/set/company/<T>/report/one?lang=th -> latest 5 annual
+      One-Report (F56-1) zips under dat/f56/ — hard-capped at 5,
+      PDF-only contents (no FINANCIAL_STATEMENTS) -> one_report_urls.jsonl
+      (254 rows) kept separate so the downloader skips them.
+    - dat/f56/F<company4>T<ccyy>.zip is GUESSABLE back to ~2013
+      (verified ADVANC F0268T19..T13=200, T20=403 exists-but-denied)
+      — also PDF-only, future PDF-lane material.
+    - /api/cms/v1/news/set 401s; /api/set/news/<T>/list caps at 4;
+      /api/set/{stock,factsheet}/<T>/financialstatement* serve latest
+      period only; financialstatement-submission caps at 4.
+    - Pre-Dec-2021 quarterly FS xlsx has NO discovered public lane —
+      the ~5y news window is the ceiling. DONE-WHEN (>=5yr) met;
+      the ~2015 aspirational goal needs a different source
+      (SET XBRL repo / DBD / commercial).
+
+    PARSER BUG FIXED: filing zips sometimes contain
+    FINANCIAL_STATEMENTS.XLS that is really xlsx content — openpyxl
+    rejects on extension, xlrd rejects on content -> zero rows
+    (BEM/BTS/PTT/VGI/DELTA went from ~6-21 to ~60 rows each).
+    iter_zip_statements now sniffs PK magic and retries via the xlsx
+    reader. Panel rebuilt from scratch (1334 zips -> 3799 rows).
+
+    QC QUARANTINE: 4 workbooks mis-parse systematically (units 1000x
+    off / sign-flipped comparatives / nonsense period labels):
+    SCB/22062373.zip, KBANK/0016FIN200420251450440389T.zip,
+    BDMS/0264FIN140520251728520875T.zip (income row only),
+    TIDLOR/2027FIN090520251507110582T.zip. Dropped 9 rows, relabeled
+    BDMS BS Q32024->Q12025 (endDate+CF sibling confirm; values
+    interpolation-consistent). QC gate: 0 hard, 61 warn, PASS.
+    If xlsx_panel.done is ever wiped these zips re-parse bad —
+    re-quarantine the same 4.
+
+    RESULT: xlsx_panel.jsonl = 3790 rows, 51 SET50 tickers, every
+    ticker spans 2021-2026 (6yr >= DONE-WHEN 5yr). filings/ grew
+    187MB->600MB (1091 new zips, 1 dead-link 404). Daily/weekly
+    collectors unaffected — they only append forward; parser change
+    is backward-compatible.
+
+lessons:
+  - "set.or.th news API: page is 0-indexed, perPage<=20, rolling ~5y window on search only — detail endpoint has no date cap."
+  - "Delisted-company lineage matters: post-merger successors show a news gap exactly at the delist date; re-enumerate old symbols."
+  - "SET zips misname xlsx content as .XLS — sniff PK magic, don't trust extensions (openpyxl ext-check vs xlrd content-check)."
+  - "Duplicate/amended filings per period are common — QC quarantine beats heuristic heroics when a good sibling row exists."

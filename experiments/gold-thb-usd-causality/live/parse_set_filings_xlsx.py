@@ -626,7 +626,19 @@ def iter_zip_statements(zfp):
             try:
                 sheets = list(sheet_rows_xls(xfp))
             except Exception:
-                return
+                # SET filings sometimes ship xlsx content misnamed .XLS:
+                # openpyxl rejects on extension, xlrd rejects on content.
+                # Sniff the PK zip magic and retry through the xlsx path.
+                try:
+                    with open(xfp, "rb") as fh:
+                        if fh.read(2) == b"PK":
+                            xfp2 = xfp + ".xlsx"
+                            shutil.copyfile(xfp, xfp2)
+                            sheets = list(sheet_rows_xlsx(xfp2))
+                except Exception:
+                    pass
+        if sheets is None:
+            return
         # group sheets by statement type — but first split each sheet
         # into statement SECTIONS: combined workbooks (e.g. BH "PL&CF")
         # stack Q3 + 9M income statements and cash-flow sections in one
