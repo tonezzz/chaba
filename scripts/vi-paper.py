@@ -67,7 +67,7 @@ import os
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -443,7 +443,205 @@ def _f(x, nd=2):
     return "—" if x is None else f"{x:,.{nd}f}"
 
 
-def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
+# ------------------------------------------------------------- narrative --
+# One-page plain-English layer on top of the tables (card
+# vi-paper-refresh-add-one-page-narrative-eb69aa). Built entirely from
+# data already in memory at refresh time + the latest vi-flags-*.json
+# pair for flag fired/cleared deltas. vi-flags has no scheduled job —
+# the narrative names the flags report it read so staleness is visible.
+
+def _prev_refresh_date(ledger: dict, today: str):
+    dates = sorted(d for d in (ledger.get("scores") or {}) if d < today)
+    return dates[-1] if dates else None
+
+
+def _latest_flags_reports(report_dir: Path):
+    files = sorted(report_dir.glob("vi-flags-*.json"))
+    if not files:
+        return None, None
+    return files[-1], (files[-2] if len(files) > 1 else None)
+
+
+def _load_json(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _flag_set(flags_payload, sym: str) -> set:
+    if not flags_payload:
+        return set()
+    n = (flags_payload.get("names") or {}).get(sym) or {}
+    return {k for k, f in (n.get("flags") or {}).items()
+            if isinstance(f, dict) and f.get("flag")}
+
+
+def _next_quarter_end(today: str):
+    d = datetime.strptime(today, "%Y-%m-%d")
+    for mm, dd in ((3, 31), (6, 30), (9, 30), (12, 31)):
+        try:
+            qe = datetime(d.year, mm, dd)
+        except ValueError:
+            continue
+        if qe >= d:
+            return qe
+    return datetime(d.year + 1, 3, 31)
+
+
+def _last_div(bars_map: dict, sym: str):
+    divs = sorted((bars_map.get(sym) or {}).get("divs") or [])
+    if not divs:
+        return None
+    t, amt = divs[-1]
+    return (datetime.fromtimestamp(t, tz=timezone.utc)
+            .strftime("%Y-%m-%d"), amt)
+
+
+def build_narrative(period: dict, ledger: dict, rows: list,
+                    bars_map: dict, report_dir: Path, today: str) -> list:
+    p = period
+    lines = ["", "## Narrative — the quarter in plain words", ""]
+    scores_now = {r["sym"]: r["score"] for r in rows}
+    prev_d = _prev_refresh_date(ledger, today)
+    prev_scores = ((ledger.get("scores") or {}).get(prev_d)
+                   if prev_d else None) or {}
+    holdings = p.get("positions") or {}
+
+    # ---- what moved ----
+    if p.get("port_ret") is None:
+        lines.append(
+            "Baseline refresh — the book starts equal-weight across the "
+            "gate-selected names at ~1M THB NAV. No period comparison "
+            "yet; the first real read comes at the next refresh.")
+    else:
+        lines.append(
+            f"Portfolio {_pct(p.get('port_ret'))} vs the equal-weight "
+            f"TH universe {_pct(p.get('bench_ret'))} this period "
+            f"({_pct(p.get('excess'))} excess); since inception "
+            f"{_pct(p.get('cum_ret'))} vs "
+            f"{_pct(p.get('cum_bench_ret'))}.")
+    if holdings and prev_d is None:
+        lines += ["",
+                  "Per-holding period returns and score deltas start "
+                  "next refresh — there is no earlier refresh to "
+                  "compare against yet."]
+    elif holdings:
+        hrows = []
+        for sym, m in holdings.items():
+            r = (total_return_since(bars_map.get(sym), prev_d)
+                 if prev_d else None)
+            contrib = (m.get("value") or 0.0) * r if r is not None else None
+            sd = (scores_now[sym] - prev_scores[sym]
+                  if sym in scores_now and sym in prev_scores else None)
+            hrows.append((sym, r, contrib, sd))
+        hrows.sort(key=lambda x: (x[2] is None, -(x[2] or 0.0)))
+        lines += [
+            "",
+            "| Holding | Period ret | ~THB moved | Score Δ |",
+            "|---|---|---|---|",
+        ]
+        for sym, r, contrib, sd in hrows:
+            lines.append(
+                f"| {sym} | {_pct(r)} | "
+                f"{'—' if contrib is None else f'{contrib:+,.0f}'} | "
+                f"{'—' if sd is None else f'{sd:+.0f}'} |")
+        done = [h for h in hrows if h[2] is not None]
+        if done:
+            top, bot = done[0], done[-1]
+            lines.append(
+                f"Biggest contributor: **{top[0]}** "
+                f"({_pct(top[1])}); biggest laggard: **{bot[0]}** "
+                f"({_pct(bot[1])}).")
+
+    # ---- thesis check ----
+    flags_cur_path, flags_prev_path = _latest_flags_reports(report_dir)
+    flags_cur = _load_json(flags_cur_path) if flags_cur_path else None
+    flags_prev = (_load_json(flags_prev_path)
+                  if flags_prev_path else None)
+    lines += ["", "### Thesis check — score + forensic flags", ""]
+    if flags_cur_path is None:
+        lines.append(
+            "- No vi-flags report found — run `scripts/vi-flags.py` to "
+            "arm the flag-diff half of this check.")
+    else:
+        fdate = (flags_cur.get("date")
+                 or flags_cur_path.stem.removeprefix("vi-flags-"))
+        stale = "" if fdate == today else (
+            f" (report dated {fdate} — vi-flags has no schedule; rerun "
+            "`scripts/vi-flags.py` for fresh flags)")
+        lines.append(f"Flags per `vi-flags-{fdate}.json`{stale}:")
+        for sym in sorted(holdings):
+            fired = cleared = set()
+            if flags_prev is not None:
+                fired = (_flag_set(flags_cur, sym)
+                         - _flag_set(flags_prev, sym))
+                cleared = (_flag_set(flags_prev, sym)
+                           - _flag_set(flags_cur, sym))
+            cur = _flag_set(flags_cur, sym)
+            sd = (scores_now[sym] - prev_scores[sym]
+                  if sym in scores_now and sym in prev_scores else None)
+            bits = []
+            if sd is not None:
+                bits.append(f"score {prev_scores[sym]:.0f}→"
+                            f"{scores_now[sym]:.0f} ({sd:+.0f})")
+            if fired:
+                bits.append("flags FIRED: " + ", ".join(sorted(fired)))
+            if cleared:
+                bits.append("flags cleared: " + ", ".join(sorted(cleared)))
+            persist = cur - fired
+            if persist:
+                bits.append("active flags: "
+                            + ", ".join(sorted(persist)))
+            if not cur:
+                bits.append("no active flags"
+                            + ("" if flags_prev is not None
+                               else " (first flags baseline)"))
+            if fired:
+                verdict = "thesis WEAKENED"
+            elif cleared or (sd is not None and sd >= 3):
+                verdict = "thesis strengthened"
+            elif sd is not None and sd <= -3:
+                verdict = "thesis weakened (score)"
+            else:
+                verdict = "broadly intact"
+            lines.append(f"- **{sym}** — {'; '.join(bits) or 'no data'}"
+                         f" -> {verdict}.")
+
+    # ---- what to watch ----
+    lines += ["", "### What to watch next quarter", ""]
+    qe = _next_quarter_end(today)
+    due = qe + timedelta(days=45)
+    lines.append(
+        f"- Results season: quarter ending {qe:%b %-d, %Y} reports due "
+        f"~{due:%b %-d, %Y} — the first hard test of each thesis "
+        "(watch revenue/NI growth vs the score's expectations).")
+    div_notes = []
+    for sym in sorted(holdings):
+        ev = _last_div(bars_map, sym)
+        if ev:
+            div_notes.append(f"{sym} last div {ev[0]} ฿{ev[1]:.2f}/sh")
+    if div_notes:
+        lines.append("- Dividend tape: " + "; ".join(div_notes) +
+                     " — watch SET announcements for the next "
+                     "declaration (and `div_coverage` flags).")
+    lines.append(
+        "- Macro: BOT MPC decisions and the US Fed path are the "
+        "rate-sensitive swing factors for the bank/retail-heavy book; "
+        "watch weekly SET foreign-flow data.")
+
+    # ---- kill status ----
+    lines += ["", "### Kill-criteria status", ""]
+    lines.append(
+        f"**{p.get('kill')}** — trail_streak "
+        f"{p.get('trail_streak')}/2, spearman_streak "
+        f"{p.get('spearman_streak')}/2. Kill triggers at 2 "
+        "consecutive misses on either leg (rules below).")
+    return lines
+
+
+def write_report(path_md: Path, path_json: Path, payload: dict,
+                 narrative: list | None = None) -> None:
     p = payload["period"]
     lines = [
         f"# VI paper-trade refresh — {payload['date']}",
@@ -472,6 +670,8 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
         f"{sp.get('from','—')}..{payload['date']}): "
         f"{_f(sp.get('rho'), 3)} over n={sp.get('n','—')}"
         + (f" ({sp['note']})" if sp.get("note") else ""))
+    if narrative:
+        lines += narrative
     lines += [
         "",
         "## Selected names (equal weight)",
@@ -695,8 +895,10 @@ def main() -> int:
         "kill": kill,
     }
     stem = f"{args.out_prefix}-{today}"
+    narrative = build_narrative(period, ledger, rows, bars_map,
+                                REPORT_DIR, today)
     write_report(REPORT_DIR / f"{stem}.md",
-                 REPORT_DIR / f"{stem}.json", payload)
+                 REPORT_DIR / f"{stem}.json", payload, narrative)
 
     print(f"\nrule={rule} selected={len(selected)} "
           f"nav={nav_post:,.0f} bench={ledger['bench']['nav_post']:,.0f} "
