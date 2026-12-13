@@ -1,0 +1,19 @@
+id: timer-sentinel-expected-alert-exit-gap
+title: timer-sentinel ignores expected_alert_exit — warn/crit jobs re-alert every run
+column: backlog
+updated: 2026-12-13 17:19
+priority: high
+tags:
+- timer-sentinel
+- watchdog
+- auto
+note: 'Found via timer-alert-tony-dell-aihub-credit-usage-sweep diagnosis (2026-12-13). aihub-credit-usage-sweep
+  exits 1/2 by design on warn/crit findings (ssot.jobs.yml expected_alert_exit:true; job-health-sweep honors it
+  via ALERT_EXIT_MARKERS). timer-sentinel suspicion + _live_verify only check systemctl Result=exit-code, so every
+  nonzero-but-contractual run reopens/comments the alert card — infinite reopen loop (this card reopened 4x in 9
+  days). Fix options: (a) sentinel reads ssot.jobs.yml expecte'
+ref: OPS-2335
+comms:
+- at: 2026-12-13 17:19
+  from: devin
+  text: card captured via board-api
