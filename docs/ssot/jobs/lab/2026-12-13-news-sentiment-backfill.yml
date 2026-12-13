@@ -1,5 +1,5 @@
 title: 'Lab: news sentiment backfill (GDELT) + backtest — verdict on sentiment features'
-subtitle: GDELT timeline-tone backfill 2021->2026 complete (xau/thb/set); gold AND SET sentiment variants show no robust edge
+subtitle: GDELT timeline-tone backfill 2021->2026 complete (xau/thb/set); SET no edge; gold read flipped weak-positive on rebuilt price data (n.s.)
 icon: flask
 
 decision:
@@ -59,6 +59,32 @@ decision:
     GDELT-tone as a feature. (Does not rule out the live lexicon
     construct — different scorer, sparser, sign-balanced — which still
     needs its ~30d forward eval ~2027-01-04.)
+  gold_eval_rebuilt_xau: >
+    ATTEMPT-3 RE-VERIFICATION (con01, 2026-12-13 ~16:40 ICT) — the
+    gold_eval numbers above ran on returns.csv generated 06:33,
+    BEFORE the OPS-2298 xau_usd.csv rebuild (commit e785efa4242,
+    ~13:25: ~180 stale AV closes replaced by GC=F, 47 dates appended).
+    analyze.py re-run on rebuilt prices gives a different returns.csv
+    (3106 vs 3144 rows; tony-dell's stored returns.csv is still the
+    stale one — regenerate before the next score_window run).
+    Re-eval with SENTIMENT_CSV=data/news_sentiment_xau_hist.csv:
+    threshold OOS drops to 52.29% (1765 preds) — the rebuild itself
+    moved the baseline ~5.7pp. On the sentiment-covered span
+    (1495d, 2021-01-01->2026-12-04, actual_ret!=0), per-call accuracy:
+    floor=0.10 — thr 51.29% (739 calls), sentgate 56.08% (378 kept;
+    its 361 vetoes sat on days thr hit only 46.26% -> vetoes now
+    REMOVE net-losing calls, opposite of the stale-data read),
+    sentaug 54.38% (1449 calls; paired diff days 361: variant 194 vs
+    thr 167 correct, sign-test p=0.171), sentsolo 54.26% (1397),
+    always-up 49.29% (1471). floor=0.20 — thr 51.29, sentgate 52.02
+    (120 vetoes @47.5%), sentaug 53.92 (diff 120d: 63 vs 57),
+    sentsolo 56.43 (645 calls). REFINED VERDICT: on clean prices the
+    GDELT-tone variants show a WEAK POSITIVE association (sentsolo
+    ~54-56% vs always-up ~49%, mild dose-response in floor) but it is
+    NOT significant (paired p~0.17), nowhere near the >60% metric,
+    and per-call gains partly reflect different call sets. Not a
+    promotion case; also does not resurrect the construct seam
+    caveat. Live lexicon eval ~2027-01-04 remains the decider.
   set_eval: >
     research/set_backtest.py --sentiment data/news_sentiment_set_hist.csv
     adds pre-registered F_dual_mom_sentgate (bearish-news entry veto +
@@ -96,8 +122,13 @@ followups:
     re-run score_window.py + set_backtest.py --sentiment on the live
     series when ~30d coverage exists. The GDELT backtest lowers the
     prior but does not test the live scorer."
-  - "Do NOT promote GDELT tone itself as a trading feature — tested and
-    failed on both gold and SET."
+  - "Do NOT promote GDELT tone itself as a trading feature — no
+    significant edge on SET, and only a weak non-significant positive
+    on gold after the xau_usd.csv rebuild (see
+    gold_eval_rebuilt_xau)."
+  - "Regenerate data/returns.csv via analyze.py on tony-dell before
+    the next score_window.py run — the stored copy predates the
+    OPS-2298 xau_usd.csv rebuild and silently scores stale prices."
   - "If GDELT stays degraded, re-fetch is cheap — the whole 2021->now
     series is 6 timeline-mode calls once the throttle clears (raws
     already archived under data/gdelt_raw/ on tony-dell)."
