@@ -134,8 +134,9 @@ latest_snapshot() {
 try:
     s=json.load(sys.stdin)
     if not s: sys.exit(1)
-    top=max(s, key=lambda x: x.get("summary",{}).get("total_bytes",0))
-    print("%s|%s" % (top.get("id",""), top.get("summary",{}).get("total_bytes",0)))
+    top=max(s, key=lambda x: x.get("summary",{}).get("total_bytes_processed") or x.get("summary",{}).get("total_bytes",0))
+    tb=top.get("summary",{}).get("total_bytes_processed") or top.get("summary",{}).get("total_bytes",0)
+    print("%s|%s" % (top.get("id",""), tb))
 except Exception:
     sys.exit(1)'
 }

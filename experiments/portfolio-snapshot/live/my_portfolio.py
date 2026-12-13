@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""My-Portfolio wiki page — cross-asset snapshot (gold + KAsset funds).
+
+Composes the two existing recon outputs into one allocation view:
+  Education:My-Portfolio via board-api /lesson upsert.
+
+Inputs :
+  $BANK_HARVEST_DIR/kasset_summary.json      (kasset-recon.py output)
+  $GOLD_EVAL_DIR/gold_position.json          (BG position)
+  $GOLD_EVAL_DIR/watch_state.json            (XAU-THB, USD/BG, USD/THB snap)
+  $GOLD_EVAL_DIR/ylg_email_events.jsonl      (order-level fills, optional)
+  <repo>/gold-thb-usd-causality/trades.jsonl + live/costbasis.py
+
+Posts ONLY when rendered content changes (sha1 minus _generated).
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+API = "https://idc03.taila0626a.ts.net:10000/lesson"
+TOPIC = "My-Portfolio"
+BANK = Path(os.environ.get(
+    "BANK_HARVEST_DIR", Path.home() / "bank-harvest"))
+GOLD = Path(os.environ.get("GOLD_EVAL_DIR", Path.home() / "gold-eval"))
+KASSET_SUMMARY = BANK / "kasset_summary.json"
+STATE = BANK / "my_portfolio_state.json"
+# repo layout: experiments/portfolio-snapshot/live/this file
+GOLD_DIR = Path(__file__).resolve().parents[2] / "gold-thb-usd-causality"
+
+
+def baht(v):
+    return f"{v:,.0f}" if isinstance(v, (int, float)) and v == v else "n/a"
+
+
+def _j(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except Exception:
+        return {}
+
+
+def snap_prices():
+    """Parse watch_state.snap: 'XAU $.. | USD/THB .. | XAU-THB ฿..../BG |
+    USD/BG $....' -> dict of floats."""
+    snap = (_j(GOLD / "watch_state.json").get("snap") or "")
+    out = {}
+    m = re.search(r"USD/THB ([\d.]+)", snap)
+    if m:
+        out["fx"] = float(m.group(1))
+    m = re.search(r"XAU-THB ฿([\d,]+)/BG", snap)
+    if m:
+        out["xau_thb"] = float(m.group(1).replace(",", ""))
+    m = re.search(r"USD/BG \$([\d,]+)", snap)
+    if m:
+        out["usd_bg"] = float(m.group(1).replace(",", ""))
+    m = re.search(r"XAU \$([\d,\.]+)", snap)
+    if m:
+        out["xau_usd"] = float(m.group(1).replace(",", ""))
+    return out
+
+
+def gold_section(prices):
+    """Return dict with gold holding/P&L or {} if unavailable."""
+    pos = _j(GOLD / "gold_position.json")
+    bg = pos.get("position_bg")
+    if bg is None:
+        return {}
+    fx = prices.get("fx")
+    xau_thb = prices.get("xau_thb")
+    usd_bg = prices.get("usd_bg")
+    g = {"bg": float(bg),
+         "value_thb": bg * xau_thb if xau_thb else None,
+         "note_ts": _j(GOLD / "watch_state.json").get("ts")}
+    # cost basis via gold's engine (FIFO headline, all methods for realized)
+    try:
+        sys.path.insert(0, str(GOLD_DIR / "live"))
+        import costbasis as cb
+        trades = GOLD_DIR / "trades.jsonl"
+        if trades.exists():
+            ev = GOLD / "ylg_email_events.jsonl"
+            extra = (str(ev),) if ev.exists() else ()
+            res = cb.compute(str(trades), usd_bg, extra_paths=extra)
+            f = res.get("fifo") or {}
+            g["cost_usd"] = f.get("cost")
+            g["unreal_usd"] = f.get("unrealized")
+            g["realized"] = {k: round(v["realized"], 0)
+                             for k, v in res.items()}
+            g["remaining_bg"] = f.get("remaining_bg")
+    except Exception as e:
+        g["cb_error"] = str(e)[:80]
+    if fx:
+        for k in ("cost_usd", "unreal_usd"):
+            if g.get(k) is not None:
+                g[k.replace("_usd", "_thb")] = g[k] * fx
+        if g.get("realized"):
+            g["realized_thb"] = {k: round(v * fx)
+                                 for k, v in g["realized"].items()}
+    return g
+
+
+def render():
+    ks = _j(KASSET_SUMMARY)
+    eb = ks.get("era_b") or {}
+    latest = eb.get("latest") or {}
+    g = gold_section(snap_prices())
+    L = []
+    p = L.append
+    p("Cross-asset portfolio snapshot — tracked investments")
+    p(f"_generated {datetime.now():%Y-%m-%d %H:%M} · sources: "
+      "kasset_summary.json (bank-verified), gold watch/position state, "
+      "costbasis engine_")
+    p("")
+    p("== Holdings ==")
+    p("{| class='wikitable'")
+    p("! asset !! holding !! value (฿) !! cost (฿) !! unrealized (฿)")
+    tot_val = tot_cost = 0.0
+    have = False
+    if g:
+        have = True
+        bg = g["bg"]
+        val = g.get("value_thb")
+        cost = g.get("cost_thb")
+        unr = g.get("unreal_thb")
+        if val:
+            tot_val += val
+        if cost:
+            tot_cost += cost
+        p(f"| Gold (YLG){' ⚠' if g.get('cb_error') else ''} || "
+          f"{bg:,.2f} BG || {baht(val)} || {baht(cost)} || {baht(unr)}")
+    order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
+    for f in sorted(latest, key=lambda x: (order.index(x)
+                                           if x in order else 99, x)):
+        d = latest[f]
+        have = True
+        tot_val += d["value"]
+        tot_cost += d["cost"]
+        p(f"| {f} || {d['units']:,.0f}u || {baht(d['value'])} || "
+          f"{baht(d['cost'])} || {d['unrealized']:+,.0f}")
+    if have:
+        p(f"| '''TOTAL''' || || '''{baht(tot_val)}''' || "
+          f"'''{baht(tot_cost)}''' ||")
+    p("|}")
+    if not have:
+        p("_no holdings data — recon inputs missing_")
+    p("")
+    p("== Realized P&L ==")
+    if g and g.get("realized_thb"):
+        r = g["realized_thb"]
+        p(f"* Gold (YLG, USD ledger ×FX): FIFO {r.get('fifo', 0):+,.0f} · "
+          f"LIFO {r.get('lifo', 0):+,.0f} · AVG {r.get('avg', 0):+,.0f} ฿")
+    elif g and g.get("cb_error"):
+        p(f"* Gold: cost basis unavailable ({g['cb_error']})")
+    if eb:
+        ea_real = ((_j(KASSET_SUMMARY).get("era_a") or {})
+                   .get("total_realized"))
+        p(f"* KAsset funds: redemptions {eb.get('redemption_realized', 0):+,.0f}"
+          f" ฿ · switches {eb.get('switch_realized', 0):+,.0f} ฿ "
+          f"(internal)"
+          + (f" · era-A archive {ea_real:+,.0f} ฿" if ea_real is not None
+             else ""))
+    p("")
+    p("Detail: [[Education:My-Gold]] · [[Education:My-Funds-Portfolio]]")
+    p("_Gold unrealized/cost shown FIFO; cash & untracked assets "
+      "excluded._")
+    return "\n".join(L) + "\n"
+
+
+def post(body):
+    payload = {"topic": TOPIC, "level": "working", "source": "chat",
+               "format": "wikitext", "content": body}
+    req = urllib.request.Request(
+        API, data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read() or b"{}")
+    except Exception as e:
+        print(f"post failed: {e}", file=sys.stderr)
+        return {}
+
+
+def main():
+    body = render()
+    h = hashlib.sha1(re.sub(r"_generated [^\n]+", "",
+                            body).encode()).hexdigest()
+    try:
+        last = json.loads(STATE.read_text()).get("sha1")
+    except Exception:
+        last = None
+    if h == last:
+        print(f"states same ({datetime.now():%Y-%m-%d %H:%M})")
+        return
+    res = post(body)
+    if res:
+        STATE.write_text(json.dumps(
+            {"sha1": h, "at": datetime.now().isoformat()}) + "\n")
+        print(f"posted {TOPIC} <- {res.get('message', res)}")
+    else:
+        print("post failed — state not updated")
+
+
+if __name__ == "__main__":
+    main()
