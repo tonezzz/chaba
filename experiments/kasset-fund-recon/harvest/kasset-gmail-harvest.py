@@ -151,23 +151,34 @@ def main():
         if (i + 1) % 20 == 0:
             print(f"  {i+1}/{len(msgs)}...")
 
-    # merge with existing OUT — stale index must never drop rows
+    # multiset merge with existing OUT — stale index must never drop
+    # rows, and repeated identical rows within one email are preserved
     key = lambda r: (r.get("src_id"), r.get("date"), r.get("fund"),
                      r.get("type"), r.get("units"), r.get("nav"),
                      r.get("amount"))
-    old = {}
+    pools = {}
     if OUT.exists():
         for line in OUT.read_text().splitlines():
             try:
                 r = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            old[key(r)] = r
+            pools.setdefault(key(r), []).append(r)
+    new_by_key = {}
     for r in recs:
-        old[key(r)] = r
-    merged = sorted(old.values(),
-                    key=lambda r: (r.get("date") or "",
-                                   r.get("fund") or ""))
+        new_by_key.setdefault(key(r), []).append(r)
+    merged = []
+    for k, olds in pools.items():
+        take = olds[:]
+        extra = new_by_key.get(k, [])
+        if len(extra) > len(take):
+            take = extra
+        merged.extend(take)
+    for k, rs in new_by_key.items():
+        if k not in pools:
+            merged.extend(rs)
+    merged.sort(key=lambda r: (r.get("date") or "",
+                               r.get("fund") or ""))
     OUT.write_text("\n".join(json.dumps(r, ensure_ascii=False)
                              for r in merged) + "\n")
     print(f"\nwrote {len(merged)} records ({len(recs)} new) -> {OUT}")

@@ -388,23 +388,35 @@ def run_searches(env):
 
 
 def merge_existing(recs):
-    """Union freshly parsed recs with existing OUT — never lose rows
-    when a search returns fewer hits than a previous run."""
+    """Multiset union of fresh recs with existing OUT — never lose rows
+    when a search returns fewer hits, and preserve legitimately repeated
+    rows (one email can yield identical rows from two body tables)."""
     if not OUT.exists():
         return recs
     key = lambda r: (r.get("src_id"), r.get("date"), r.get("fund"),
                      r.get("type"), r.get("units"), r.get("nav"),
                      r.get("amount"))
-    old = {}
+    pools = {}
     for line in OUT.read_text().splitlines():
         try:
             r = json.loads(line)
         except json.JSONDecodeError:
             continue
-        old[key(r)] = r
+        pools.setdefault(key(r), []).append(r)
+    new_by_key = {}
     for r in recs:
-        old[key(r)] = r
-    return sorted(old.values(),
+        new_by_key.setdefault(key(r), []).append(r)
+    merged = []
+    for k, olds in pools.items():
+        take = olds[:]
+        extra = new_by_key.get(k, [])
+        if len(extra) > len(take):
+            take = extra          # fresh parse saw more copies
+        merged.extend(take)
+    for k, rs in new_by_key.items():
+        if k not in pools:
+            merged.extend(rs)
+    return sorted(merged,
                   key=lambda r: (r.get("date") or "",
                                  r.get("fund") or ""))
 
