@@ -1,7 +1,7 @@
 id: job-install-verify-donewhen
 title: 'Job cards: done-when must verify timer active + consumer proof, not just merged'
 column: doing
-updated: 2026-12-13 16:40
+updated: 2026-12-13 16:43
 brief: OPS-2272/OPS-2297 closed done while their units sat uninstalled ~5h — 'units rendered' passed review because
   nothing checks 'timer active on host'. Add install-verification to job-card close-out + a fleet audit for declared-but-inactive
   timers.
@@ -74,6 +74,12 @@ comms:
     survive job migrations: ssot.jobs.yml said con01 but ome; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user
     of the hos; Rendered units (ssot.jobs.yml -> systemd user) need BOTH the SSOT job removed an; mddb-backup-offload.timer
     existed but had never fired — decla'
+- at: 2026-12-13 16:43
+  from: devin
+  text: '[progress] Located surfaces: done-when templates = docs/ssot/templates/card.yml + ssot.kanban.yml card_schema
+    + dispatch_task.py TASK_RAILS; audit = scripts/ops/jobs-render-drift.py (currently WARNs on missing units, no
+    timer state probe). Extending probe to emit is-enabled/is-active per timer and upgrading declared-but-not-installed
+    to FAIL.'
 action:
   type: dispatch
   status: running
