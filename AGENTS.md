@@ -815,13 +815,14 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 
 ## MDDB / chaba-glossary
 
+- MDDB is **plane-split** (2026-12): pick the port by collection — memory/banks `:11023`, ops telemetry `:11025`, host-logs/device-telemetry `:11026`, content (`chaba-*`, `kb-*`, `ada-cms-*`, `infrastructure-ssot`, `chaba-lessons`) `:11027`. Bases `http://100.102.134.91:<port>/v1` (idc03) / `http://100.123.163.11:11025/v1` (idc02 ops). Full map: `docs/kb/mddb-ops-split.md` top section; mddb MCP `:9000` fronts :11023 only.
 - Sync: `python3 scripts/sync-ssot-to-mddb.py` creates `chaba-glossary` from `ssot.values.yml` and `infrastructure-ssot` from all SSOT YAML.
 - Timer: `systemctl --user status ssot-mddb-sync.timer` (daily)
-- Exact values: query `chaba-glossary` (uses plain-English value statements).
-- Topic search: query `infrastructure-ssot` (raw SSOT YAML).
+- Exact values: query `chaba-glossary` (uses plain-English value statements) — **content plane :11027**.
+- Topic search: query `infrastructure-ssot` (raw SSOT YAML) — **content plane :11027**.
 - Example:
   ```bash
-  curl -sS -X POST http://127.0.0.1:11023/v1/search \
+  curl -sS -X POST http://100.102.134.91:11027/v1/search \
     -H "Content-Type: application/json" \
     -d '{"collection":"chaba-glossary","query":"Tailscale IP of tony-dell","limit":1}'
   ```
