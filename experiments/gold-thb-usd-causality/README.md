@@ -40,6 +40,15 @@ All root scripts resolve `data/` via `ROOT = Path(__file__).parent` —
 that's why they must stay at the experiment root. `research/` scripts
 use `Path(__file__).parent.parent` for the same reason.
 
+Data freshness gotcha (2026-12-13, card lab-usd-thb-stale-since-1206):
+the market CSVs in `data/` are git-TRACKED. collect.py's daily appends
+leave the tony-dell exec checkout dirty, and ansible repo-sync-recover
+resets wip-behind checkouts to the last committed snapshot (WIP is
+preserved on `rescue/tony-dell-wip-*` branches, not lost). So a CSV can
+show a multi-day gap even when Yahoo is current — check
+`git log -1 -- <file>` and the rescue branches before suspecting the
+source. Runbook: docs/ssot/jobs/lab/2026-12-13-usd-thb-stale-repo-sync-recover.yml
+
 ## Live jobs (all declared in ssot.jobs.yml)
 
 | Script | Cadence | Role |
