@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""Parse FINANCIAL_STATEMENTS.{XLSX,XLS} inside harvested SET filing zips
+into top-line fundamentals rows (pre-2023 annual/quarterly history layer).
+
+Input : data/set50_factsheets/filings/<T>/*.zip
+        data/set50_factsheets/api/<T>/*.json   (for url->period map)
+Output: data/set50_factsheets/xlsx_panel.jsonl   (resumable per zip)
+
+Each row: {ticker, kind:"xlsx_fs", statement, period, endDate, fiscalYearEnd,
+           sheet, source_zip, total_revenue, net_profit_parent, eps,
+           total_assets, total_liabilities, equity_parent, minority_interest,
+           ocf, units, period_src}
+Values normalized to baht (units row honored); eps left as baht/share.
+
+Column heuristic: consolidated-current-period column = column of the
+"งบการเงินรวม" group marker, else first 25xx/26xx header year, else first
+numeric column right of the label. Only latest/current-period column is
+stored (prior-year comparatives live in the same sheet, skipped for v1).
+"""
+import json, os, re, sys, glob, zipfile, tempfile, shutil
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+DATA = os.path.join(ROOT, "data", "set50_factsheets")
+FILINGS = os.path.join(DATA, "filings")
+API = os.path.join(DATA, "api")
+OUT = os.path.join(DATA, "xlsx_panel.jsonl")
+DONE = os.path.join(DATA, "xlsx_panel.done")
+
+TH_MONTH = {"มกราคม": 1, "กุมภาพันธ์": 2, "มีนาคม": 3, "เมษายน": 4,
+            "พฤษภาคม": 5, "มิถุนายน": 6, "กรกฎาคม": 7, "สิงหาคม": 8,
+            "กันยายน": 9, "ตุลาคม": 10, "พฤศจิกายน": 11, "ธันวาคม": 12}
+UNIT_MULT = {"บาท": 1, "พันบาท": 1e3, "หมื่นบาท": 1e4, "ล้านบาท": 1e6,
+             "สิบล้านบาท": 1e7, "ร้อยล้านบาท": 1e8, "พันล้านบาท": 1e9,
+             "หมื่นล้านบาท": 1e10, "แสนล้านบาท": 1e11}
+
+STMT_KEY = {
+    "income_statement": ["งบกำไรขาดทุน"],
+    "balance_sheet": ["งบแสดงฐานะการเงิน", "งบฐานะการเงิน"],
+    "cash_flow": ["งบกระแสเงินสด"],
+}
+# careful: "งบกำไรขาดทุนเบ็ดเสร็จ" is still the income statement
+
+
+def to_num(v):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        s = v.strip().replace(",", "").replace(" ", "")
+        if not s:
+            return None
+        neg = s.startswith("-") or (s.startswith("(") and s.endswith(")"))
+        s2 = s.strip("()-")
+        try:
+            n = float(s2)
+        except ValueError:
+            return None
+        return -n if neg else n
+    return None
+
+
+def row_text(cells):
+    return " ".join(str(c) for c in cells if c is not None).strip()
+
+
+def label_of(cells):
+    """First text cell = row label. Labels may sit in col0 or be indented
+    (e.g. section totals at col4); note refs are numeric or '22, 29'-style
+    and always come AFTER the label, so first Thai-text cell wins."""
+    for c in cells:
+        if c is None:
+            continue
+        if isinstance(c, str):
+            s = c.strip()
+            if s and re.search(r"[ก-๙A-Za-z]", s):
+                return s
+        elif not isinstance(c, (int, float)):
+            s = str(c).strip()
+            if s and re.search(r"[ก-๙A-Za-z]", s):
+                return s
+    return ""
+
+
+def find_metric(rows, pred):
+    """rows = list of cell-lists; return (row_idx, cells)."""
+    for i, cells in enumerate(rows):
+        label = label_of(cells)
+        if label and pred(label):
+            return i, cells
+    return None, None
+
+
+def nums_after(cells, start=1):
+    out = []
+    for j in range(start, len(cells)):
+        n = to_num(cells[j])
+        if n is not None:
+            out.append((j, n))
+    return out
+
+
+def pick_col(rows, ncols):
+    """Choose consolidated-current-period column index (0-based)."""
+    # 1) cell containing งบการเงินรวม
+    for cells in rows[:15]:
+        for j, c in enumerate(cells):
+            if c and "งบการเงินรวม" in str(c):
+                return j
+    # 2) first 25xx/26xx year header (int or float cells -> "2568"/"2568.0")
+    for cells in rows[:15]:
+        for j, c in enumerate(cells):
+            if c is not None:
+                s = str(c).strip()
+                if re.fullmatch(r"(?:25|26)\d\d(?:\.0+)?", s):
+                    return j
+    # 3) leftmost dense numeric column (data cols repeat per row; note-ref
+    #    cols are sparse). Columns ordered current->prior, so leftmost wins.
+    ncols = max((len(r) for r in rows), default=0)
+    counts = [0] * ncols
+    for cells in rows[5:80]:
+        for j in range(2, min(len(cells), ncols)):
+            if to_num(cells[j]) is not None:
+                counts[j] += 1
+    if counts:
+        mx = max(counts)
+        if mx > 0:
+            for j in range(2, ncols):
+                if counts[j] >= max(3, mx * 0.5):
+                    return j
+    return None
+
+
+def value_at(cells, col):
+    if col is None or col >= len(cells):
+        return None
+    n = to_num(cells[col])
+    if n is not None:
+        return n
+    # merged/shifted: scan a small window right of col
+    for j in range(col, min(col + 4, len(cells))):
+        n = to_num(cells[j])
+        if n is not None:
+            return n
+    return None
+
+
+def units_mult(rows):
+    for cells in rows[:12]:
+        t = row_text(cells)
+        if "หน่วย" in t:
+            for k, m in sorted(UNIT_MULT.items(), key=lambda x: -len(x[0])):
+                if k in t:
+                    return m
+    return 1
+
+
+def parse_period_title(rows):
+    """Extract period label + end date from statement header rows.
+
+    period: FY<yr> | 9M<yr> | 6M<yr> | Q<n><yr> (n = quarter of END month)
+    Balance sheets titled "ณ วันที่ ..." (as-of) return period=None — the
+    caller inherits the period from a sibling income/cash-flow sheet.
+    """
+    text = " ".join(row_text(c) for c in rows[:8])
+    m = re.search(r"(\d{1,2})\s+(%s)\s+(25\d\d|26\d\d)" %
+                  "|".join(TH_MONTH), text)
+    if not m:
+        return None, None
+    day, mon, yr = int(m.group(1)), TH_MONTH[m.group(2)], int(m.group(3))
+    be_year = yr - 543
+    end = "%04d-%02d-%02d" % (be_year, mon, day)
+    if "ณ วันที่" in text[:m.start() + 30]:
+        return None, end
+    # period phrase sits before "สิ้นสุดวันที่" which precedes the date
+    head = text[max(0, m.start() - 100):m.start()]
+    qm = re.search(r"(\d+)\s*เดือน", head)
+    n = int(qm.group(1)) if qm else 0
+    if not n:
+        for w, k in (("เก้าเดือน", 9), ("หกเดือน", 6), ("สามเดือน", 3),
+                     ("สิบสองเดือน", 12), ("ปี", 12)):
+            if w in head:
+                n = k
+                break
+    if n >= 12 or "ปีสิ้นสุด" in head:
+        return "FY%d" % be_year, end
+    if n == 9:
+        return "9M%d" % be_year, end
+    if n == 6:
+        return "6M%d" % be_year, end
+    if n == 3:
+        q = (mon + 2) // 3  # quarter of the END month
+        return "Q%d%d" % (q, be_year), end
+    return "FY%d" % be_year, end
+
+
+# ---- metric predicates (label = first cell text, stripped) ----
+def p_revenue(label):
+    return label.startswith("รวมรายได้")
+
+
+def p_net_profit(label):
+    l = label.replace(" ", "")
+    bad = ["ต่อหุ้น", "ก่อน", "เบื้องต้น", "อัตราแลกเปลี่ยน", "เงินปันผล",
+           "เงินลงทุน", "เครื่องมือ", "จำหน่าย", "ดำเนินงาน", "เบ็ดเสร็จ",
+           "อื่น", "ขั้นต้น", "กิจกรรม", "ส่วนได้เสีย", "ร่วมค้า"]
+    if any(b in l for b in bad):
+        return False
+    # net income for the period (Thai GAAP headline line)
+    if re.search(r"กำไร(?:\(ขาดทุน\))?สำหรับปี$", l) or \
+       re.search(r"ขาดทุนสำหรับปี$", l):
+        return True
+    return "สุทธิ" in l and ("กำไร" in l or l.startswith("ขาดทุน"))
+
+
+def p_eps(label):
+    l = label.replace(" ", "")
+    return "ต่อหุ้น" in l and ("สุทธิ" in l or "กำไร" in l or "ขาดทุน" in l)
+
+
+def p_total_assets(label):
+    l = label.strip()
+    return l in ("รวมสินทรัพย์", "สินทรัพย์รวม", "รวมสินทรัพย์ทั้งสิ้น")
+
+
+def p_total_liab(label):
+    l = label.strip()
+    return l in ("รวมหนี้สิน", "หนี้สินรวม")
+
+
+def p_equity(label):
+    l = label.replace(" ", "")
+    if "ส่วนของผู้ถือหุ้น" not in l and "ส่วนของเจ้าของ" not in l:
+        return False
+    if "ส่วนน้อย" in l or "non-controlling" in l.lower():
+        return False
+    # totals only — exclude component rows (องค์ประกอบอื่น, ส่วนเกินทุน,
+    # กำไรสะสม, หุ้นทุน, องค์ประกอบอื่นของส่วนของผู้ถือหุ้น ...)
+    bad = ["องค์ประกอบ", "ส่วนเกิน", "กำไรสะสม", "ขาดทุนสะสม", "หุ้นทุน",
+           "หุ้นที่ถือ", "องค์ประกอบอื่น", "ทุนสำรอง", "สำรอง"]
+    if any(b in l for b in bad):
+        return False
+    # total rows are "รวม..." or a bare "ส่วนของผู้ถือหุ้น" section total
+    return l.startswith("รวม") or l in ("ส่วนของผู้ถือหุ้น", "ส่วนของเจ้าของ",
+                                      "ส่วนของผู้ถือหุ้นและส่วนได้เสียที่ไม่มีสิทธิในส่วนทุน")
+
+
+def p_minority(label):
+    l = label.replace(" ", "")
+    return ("ส่วนของผู้ถือหุ้นส่วนน้อย" in l) or \
+           ("ส่วนน้อย" in l and "ส่วนของ" in l)
+
+
+def p_ocf(label):
+    l = label.replace(" ", "")
+    return "กิจกรรมดำเนินงาน" in l and "สุทธิ" in l
+
+
+METRICS = [
+    ("income_statement", "total_revenue", p_revenue),
+    ("income_statement", "net_profit_parent", p_net_profit),
+    ("income_statement", "eps", p_eps),
+    ("balance_sheet", "total_assets", p_total_assets),
+    ("balance_sheet", "total_liabilities", p_total_liab),
+    ("balance_sheet", "equity_parent", p_equity),
+    ("balance_sheet", "minority_interest", p_minority),
+    ("cash_flow", "ocf", p_ocf),
+]
+
+
+def find_all_metrics(rows, pred):
+    out = []
+    for i, cells in enumerate(rows):
+        label = label_of(cells)
+        if label and pred(label):
+            out.append((i, label, cells))
+    return out
+
+
+def val_for_row(cells, col):
+    v = value_at(cells, col)
+    if v is None:
+        ns = nums_after(cells, 2)  # skip col0/1: label + note-ref zone
+        v = ns[0][1] if ns else None
+    return v
+
+
+def extract_statement(rows, stmt, mult):
+    """Return dict of metric->value; first candidate row yielding a number wins."""
+    col = pick_col(rows, max(len(r) for r in rows) if rows else 0)
+    out = {}
+    for _stmt, field, pred in [m for m in METRICS if m[0] == stmt]:
+        cands = find_all_metrics(rows, pred)
+        if field == "equity_parent":
+            # parent-attributable first, then total-incl-minority
+            cands.sort(key=lambda c: 0 if ("บริษัทใหญ่" in c[1] or
+                                           "บริษัทมารดา" in c[1]) else 1)
+        elif field == "eps":
+            # prefer basic EPS over diluted/section headers
+            cands.sort(key=lambda c: 0 if "ขั้นพื้นฐาน" in c[1] else 1)
+        for _, _lab, cells in cands:
+            v = val_for_row(cells, col)
+            if v is not None:
+                out[field] = v * (1 if field == "eps" else mult)
+                break
+    return out
+
+
+def sheet_rows_xlsx(xfp):
+    import openpyxl
+    wb = openpyxl.load_workbook(xfp, read_only=True, data_only=True)
+    for sn in wb.sheetnames:
+        ws = wb[sn]
+        rows = [list(r) for r in ws.iter_rows(values_only=True)]
+        yield sn, rows
+    wb.close()
+
+
+def sheet_rows_xls(xfp):
+    import xlrd
+    wb = xlrd.open_workbook(xfp)
+    for sn in wb.sheet_names():
+        sh = wb.sheet_by_name(sn)
+        rows = [[sh.cell_value(r, c) for c in range(sh.ncols)]
+                for r in range(sh.nrows)]
+        yield sn, rows
+
+
+def classify_sheet(rows):
+    head = " ".join(row_text(c) for c in rows[:8])
+    for stmt, keys in STMT_KEY.items():
+        if any(k in head for k in keys):
+            return stmt
+    return None
+
+
+def load_url_period_map():
+    """zip basename -> {ticker,period,endDate,statement} from API downloadUrls."""
+    m = {}
+    for fp in glob.glob(os.path.join(API, "*", "*.json")):
+        t = fp.split(os.sep)[-2]
+        try:
+            d = json.load(open(fp))
+        except Exception:
+            continue
+        data = d.get("data", d) if isinstance(d, dict) else d
+        items = data if isinstance(data, list) else [data]
+        for f in items:
+            if not isinstance(f, dict):
+                continue
+            u = f.get("downloadUrl")
+            if not u:
+                continue
+            base = os.path.basename(u.split("?")[0])
+            q, y = f.get("quarter"), f.get("year")
+            period = ("%s%d" % (q, y)) if q and y else None
+            stmt = {"factsheet_fin_is": "income_statement",
+                    "factsheet_fin_bs": "balance_sheet",
+                    "factsheet_fin_cf": "cash_flow"}.get(
+                        os.path.basename(fp)[:-5])
+            # income/balance/cashflow share the same zip -> keep first stmt
+            # but merge period info regardless
+            if base not in m:
+                m[base] = {"ticker": t, "period": period,
+                           "endDate": (f.get("endDate") or "")[:10] or None,
+                           "statement": stmt}
+            else:
+                if period and not m[base].get("period"):
+                    m[base]["period"] = period
+                if stmt and not m[base].get("statement"):
+                    m[base]["statement"] = stmt
+    return m
+
+
+def iter_zip_statements(zfp):
+    """Yield (stmt, rows) for each statement sheet in the filing workbook."""
+    tmp = tempfile.mkdtemp()
+    try:
+        with zipfile.ZipFile(zfp) as z:
+            names = [n for n in z.namelist()
+                     if "FINANCIAL_STATEMENTS" in n.upper()]
+            if not names:
+                return
+            z.extract(names[0], tmp)
+        xfp = os.path.join(tmp, names[0])
+        sheets = None
+        try:
+            sheets = list(sheet_rows_xlsx(xfp))
+        except Exception:
+            try:
+                sheets = list(sheet_rows_xls(xfp))
+            except Exception:
+                return
+        # group sheets by statement type
+        by_stmt = {}
+        for sn, rows in sheets:
+            stmt = classify_sheet(rows)
+            if stmt:
+                by_stmt.setdefault(stmt, []).append((sn, rows))
+        for stmt, cand in by_stmt.items():
+            yield stmt, cand
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def pick_best_sheet(cand, want_period, want_end):
+    """Choose candidate sheet whose header period best matches filing period."""
+    if len(cand) == 1:
+        return cand[0]
+    best, best_score = cand[0], -1
+    for sn, rows in cand:
+        period, end = parse_period_title(rows)
+        score = 0
+        if want_period and period == want_period:
+            score += 2
+        if want_end and end == want_end:
+            score += 2
+        if period:
+            score += 1
+        # prefer consolidated marker presence
+        head = " ".join(row_text(c) for c in rows[:15])
+        if "งบการเงินรวม" in head:
+            score += 1
+        if score > best_score:
+            best, best_score = (sn, rows), score
+    return best
+
+
+def main():
+    urlmap = load_url_period_map()
+    done = set()
+    if os.path.exists(DONE):
+        done = set(open(DONE).read().split())
+    out = open(OUT, "a")
+    dfd = open(DONE, "a")
+    stats = {"zips": 0, "rows": 0, "skipped": 0, "no_xlsx": 0, "errors": 0}
+    for tdir in sorted(os.listdir(FILINGS)):
+        tpath = os.path.join(FILINGS, tdir)
+        if not os.path.isdir(tpath):
+            continue
+        for zf in sorted(os.listdir(tpath)):
+            if not zf.endswith(".zip"):
+                continue
+            zfp = os.path.join(tpath, zf)
+            if zfp in done:
+                stats["skipped"] += 1
+                continue
+            stats["zips"] += 1
+            info = urlmap.get(zf) or {}
+            want_period = info.get("period")
+            want_end = info.get("endDate")
+            try:
+                pending = []
+                for stmt, cand in iter_zip_statements(zfp):
+                    sn, rows = pick_best_sheet(cand, want_period, want_end)
+                    mult = units_mult(rows)
+                    period, end = parse_period_title(rows)
+                    if want_period:
+                        period = want_period
+                    if want_end:
+                        end = want_end
+                    vals = extract_statement(rows, stmt, mult)
+                    if not vals:
+                        continue
+                    row = {"ticker": tdir, "kind": "xlsx_fs",
+                           "statement": stmt, "period": period,
+                           "endDate": end, "sheet": sn,
+                           "source_zip": zf, "units_mult": mult,
+                           "period_src": "api" if want_period else "header"}
+                    row.update(vals)
+                    pending.append(row)
+                # balance sheets titled "ณ วันที่" carry no period word —
+                # inherit from income/cash-flow sibling in the same filing
+                known = next((r["period"] for r in pending
+                              if r["period"] and r["statement"] != "balance_sheet"), None)
+                for r in pending:
+                    if r["statement"] == "balance_sheet" and not r["period"]:
+                        r["period"] = known
+                        r["period_src"] = "sibling"
+                    out.write(json.dumps(r, ensure_ascii=False) + "\n")
+                    stats["rows"] += 1
+                if not pending:
+                    stats["no_xlsx"] += 1
+                dfd.write(zfp + "\n")
+                dfd.flush()
+            except Exception as e:
+                stats["errors"] += 1
+                print("ERR %s/%s: %s" % (tdir, zf, str(e)[:100]), flush=True)
+                dfd.write(zfp + "\n")
+                dfd.flush()
+            if stats["zips"] % 25 == 0:
+                print("progress", stats, flush=True)
+    out.close(); dfd.close()
+    print("DONE", json.dumps(stats), flush=True)
+
+
+if __name__ == "__main__":
+    main()
