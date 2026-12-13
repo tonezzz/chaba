@@ -102,6 +102,11 @@ def nums_after(cells, start=1):
 
 FOREIGN_CUR = ("เหรียญสหรัฐ", "ดอลลาร์", "USD", "ยูโร", "EUR", "เยน", "JPY",
                "ปอนด์", "GBP", "สิงคโปร์", "SGD")
+FOREIGN_CODES = ("USD", "EUR", "JPY", "GBP", "SGD", "CNY", "HKD")
+# bare unit cells — some filers write just "พันบาท" with no "หน่วย:" prefix
+UNIT_WORD = re.compile(
+    r"^(พันล้านบาท|ล้านบาท|หมื่นล้านบาท|พันบาท|หมื่นบาท|แสนบาท|บาท|"
+    r"พันเหรียญสหรัฐ|เหรียญสหรัฐ|ดอลลาร์สหรัฐ|ดอลลาร์|USD|EUR|JPY|GBP|SGD)$")
 
 
 def unit_mult_text(t):
@@ -111,20 +116,32 @@ def unit_mult_text(t):
     return 1
 
 
+def cell_unit(c):
+    """(currency, mult) if cell text is a unit label, else None.
+    Accepts 'หน่วย: พันบาท' forms and bare 'พันบาท'/'USD' cells."""
+    if c is None:
+        return None
+    s = str(c).strip()
+    if len(s) > 40:
+        return None
+    is_unit = "หน่วย" in s or bool(UNIT_WORD.fullmatch(s))
+    if not is_unit:
+        return None
+    cur = ("FOREIGN" if any(k in s for k in FOREIGN_CUR)
+           or s.upper() in FOREIGN_CODES else "THB")
+    return cur, unit_mult_text(s)
+
+
 def currency_groups(rows):
-    """Parse 'หน่วย: ...' label cells in the header zone ->
+    """Parse unit-label cells in the header zone ->
     [(label_col, currency, mult)]. A label covers columns from its own
     index until the next label. currency: THB | FOREIGN."""
     groups = []
     for cells in rows[:12]:
         for j, c in enumerate(cells):
-            if c is None:
-                continue
-            t = str(c)
-            if "หน่วย" not in t:
-                continue
-            cur = "FOREIGN" if any(k in t for k in FOREIGN_CUR) else "THB"
-            groups.append((j, cur, unit_mult_text(t)))
+            u = cell_unit(c)
+            if u:
+                groups.append((j, u[0], u[1]))
     groups.sort()
     return groups
 
@@ -220,28 +237,39 @@ def value_at(cells, col):
 
 def units_mult(rows):
     for cells in rows[:12]:
-        t = row_text(cells)
-        if "หน่วย" in t:
-            for k, m in sorted(UNIT_MULT.items(), key=lambda x: -len(x[0])):
-                if k in t:
+        found = [cell_unit(c) for c in cells]
+        found = [u for u in found if u]
+        if found:
+            for cur, m in found:
+                if cur == "THB":
                     return m
+            return found[0][1]
     return 1
 
 
 def parse_period_title(rows):
     """Extract period label + end date from statement header rows.
 
-    period: FY<yr> | 9M<yr> | 6M<yr> | Q<n><yr> (n = quarter of END month)
-    Balance sheets titled "ณ วันที่ ..." (as-of) return period=None — the
-    caller inherits the period from a sibling income/cash-flow sheet.
+    period: Q9<yr> (annual — SET API convention) | 9M<yr> | 6M<yr> |
+    Q<n><yr> (n = quarter of END month). Balance sheets titled
+    "ณ วันที่ ..." (as-of) return period=None — the caller inherits the
+    period from a sibling income/cash-flow sheet.
     """
-    text = " ".join(row_text(c) for c in rows[:8])
-    m = re.search(r"(\d{1,2})\s+(%s)\s+(25\d\d|26\d\d)" %
+    text = " ".join(row_text(c) for c in rows[:10])
+    # day + month, optional era marker (พ.ศ./ปี), optional year — some
+    # filers put the year headers on a separate row (e.g. KBANK)
+    m = re.search(r"(\d{1,2})\s+(%s)\s*(?:พ\.?\s*ศ\.?\s*|ปี\s*)?(25\d\d|26\d\d)?" %
                   "|".join(TH_MONTH), text)
     if not m:
         return None, None
-    day, mon, yr = int(m.group(1)), TH_MONTH[m.group(2)], int(m.group(3))
-    be_year = yr - 543
+    day, mon = int(m.group(1)), TH_MONTH[m.group(2)]
+    yr = m.group(3)
+    if yr is None:
+        ym = re.search(r"(25|26)\d\d", text)
+        if not ym:
+            return None, None
+        yr = ym.group(0)
+    be_year = int(yr) - 543
     end = "%04d-%02d-%02d" % (be_year, mon, day)
     if "ณ วันที่" in text[:m.start() + 30]:
         return None, end
@@ -255,8 +283,15 @@ def parse_period_title(rows):
             if w in head:
                 n = k
                 break
-    if n >= 12 or "ปีสิ้นสุด" in head:
-        return "FY%d" % be_year, end
+    if not n and "ตั้งแต่วันที่" in head:
+        # "สำหรับรอบระยะเวลาตั้งแต่วันที่ <d> <month> ... สิ้นสุดวันที่ ..."
+        sm = re.search(r"ตั้งแต่วันที่\s*(\d{1,2})\s+(%s)" %
+                       "|".join(TH_MONTH), head)
+        if sm:
+            m1 = TH_MONTH[sm.group(2)]
+            n = ((mon - m1) % 12) + 1
+    if n >= 12 or n == 0 or "ปีสิ้นสุด" in head:
+        return "Q9%d" % be_year, end
     if n == 9:
         return "9M%d" % be_year, end
     if n == 6:
@@ -264,7 +299,7 @@ def parse_period_title(rows):
     if n == 3:
         q = (mon + 2) // 3  # quarter of the END month
         return "Q%d%d" % (q, be_year), end
-    return "FY%d" % be_year, end
+    return "Q9%d" % be_year, end
 
 
 # ---- metric predicates (label = first cell text, stripped) ----
@@ -274,15 +309,36 @@ def p_revenue(label):
             or l.startswith("รายได้จากสัญญา") or l.startswith("รายได้รวม"))
 
 
+# component revenue lines that must not win over the total-revenue line
+REV_COMPONENT = ("อุปกรณ์", "สินค้า", "ดอกเบี้ย", "ค่าเช่า", "ค่าธรรมเนียม",
+                 "รายได้อื่น", "อื่น")
+
+
+def rev_tier(label):
+    """0 = explicit total, 1 = generic revenue-from-sales total,
+    2 = component/other — lower wins."""
+    l = label.strip()
+    if l.startswith("รวมรายได้") or l.startswith("รายได้รวม"):
+        return 0
+    if (l.startswith("รายได้จากการขาย") or l.startswith("รายได้จากสัญญา")):
+        return 2 if any(x in l for x in REV_COMPONENT) else 1
+    return 2
+
+
 def p_net_profit(label):
     l = label.replace(" ", "")
     bad = ["ต่อหุ้น", "ก่อน", "เบื้องต้น", "อัตราแลกเปลี่ยน", "เงินปันผล",
            "เงินลงทุน", "เครื่องมือ", "จำหน่าย", "ดำเนินงาน", "เบ็ดเสร็จ",
-           "อื่น", "ขั้นต้น", "กิจกรรม", "ส่วนได้เสีย", "ร่วมค้า"]
+           "อื่น", "ขั้นต้น", "กิจกรรม", "ส่วนได้เสีย", "ร่วมค้า", "ส่วนแบ่ง",
+           "สะสม"]
     if any(b in l for b in bad):
         return False
+    # component gain/loss lines: "กำไรจาก..."/"ขาดทุนจาก..." = gain or
+    # loss FROM something (FX, derivatives, investments) — not net income
+    if re.search(r"(?:กำไร|ขาดทุน)(?:\(ขาดทุน\)|\(กำไร\))?จาก", l):
+        return False
     # net income for the period (Thai GAAP headline line)
-    if re.search(r"(?:กำไร(?:\(ขาดทุน\))?|ขาดทุน)สำหรับ(?:ปี|รอบระยะเวลา)$", l):
+    if re.search(r"(?:กำไร(?:\(ขาดทุน\))?|ขาดทุน)สำหรับ(?:ปี|งวด|รอบระยะเวลา)$", l):
         return True
     return "สุทธิ" in l and ("กำไร" in l or l.startswith("ขาดทุน"))
 
@@ -369,6 +425,10 @@ def extract_statement(rows, stmt, mult):
     out = {}
     for _stmt, field, pred in [m for m in METRICS if m[0] == stmt]:
         cands = find_all_metrics(rows, pred)
+        if field == "total_revenue":
+            # total-revenue line beats component lines (e.g. ADVANC's
+            # "รายได้จากการขาย" device sales vs "รวมรายได้")
+            cands.sort(key=lambda c: rev_tier(c[1]))
         if field in ("equity_parent", "net_profit_parent"):
             # parent-attributable first, then total-incl-minority
             cands.sort(key=lambda c: 0 if any(k in c[1] for k in
@@ -482,29 +542,44 @@ def iter_zip_statements(zfp):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def pick_best_sheet(cand, want_period, want_end):
-    """Choose candidate sheet whose header period best matches filing period."""
-    if len(cand) == 1:
-        return cand[0]
-    best, best_score = cand[0], -1
+CONS_MARK = ("งบการเงินรวม", "ข้อมูลทางการเงินรวม",
+             "การเงินรวมเสมือน", "consolidated")
+
+
+def score_sheet(rows, want_period, want_end):
+    period, end = parse_period_title(rows)
+    score = 0
+    if want_period and period == want_period:
+        score += 2
+    if want_end and end == want_end:
+        score += 2
+    if period:
+        score += 1
+    head = " ".join(row_text(c) for c in rows[:15])
+    if any(k in head for k in CONS_MARK):
+        score += 1
+    return score
+
+
+def pick_best_group(cand, want_period, want_end):
+    """Group candidate sheets by parsed (period, end); return the members
+    of the best-scoring group sorted by score desc. Split statements
+    (e.g. PTT BS-Asset/Liability/Equity) share one period key, so their
+    fields merge; Conso/Co variants of the same period also merge with
+    the consolidated sheet winning per-field."""
+    groups = {}
     for sn, rows in cand:
-        period, end = parse_period_title(rows)
-        score = 0
-        if want_period and period == want_period:
-            score += 2
-        if want_end and end == want_end:
-            score += 2
-        if period:
-            score += 1
-        # prefer consolidated marker presence
-        head = " ".join(row_text(c) for c in rows[:15])
-        CONS_MARK = ("งบการเงินรวม", "ข้อมูลทางการเงินรวม",
-                     "การเงินรวมเสมือน", "consolidated")
-        if any(k in head for k in CONS_MARK):
-            score += 1
-        if score > best_score:
-            best, best_score = (sn, rows), score
-    return best
+        groups.setdefault(parse_period_title(rows), []).append((sn, rows))
+    best_key, best_score = None, -1
+    for key, members in groups.items():
+        sc = max(score_sheet(r, want_period, want_end)
+                 for _sn, r in members)
+        if sc > best_score:
+            best_key, best_score = key, sc
+    members = sorted(groups[best_key],
+                     key=lambda sr: -score_sheet(sr[1], want_period,
+                                                 want_end))
+    return members
 
 
 def main():
@@ -533,22 +608,33 @@ def main():
             try:
                 pending = []
                 for stmt, cand in iter_zip_statements(zfp):
-                    sn, rows = pick_best_sheet(cand, want_period, want_end)
-                    mult = units_mult(rows)
-                    period, end = parse_period_title(rows)
+                    members = pick_best_group(cand, want_period, want_end)
+                    nfields = len([m for m in METRICS if m[0] == stmt])
+                    vals_all, eff_mult = {}, None
+                    sn = period = end = None
+                    for msn, rows in members:
+                        mult = units_mult(rows)
+                        vals, mm = extract_statement(rows, stmt, mult)
+                        for k, v in vals.items():
+                            vals_all.setdefault(k, v)
+                        if eff_mult is None:
+                            eff_mult = mm
+                        if sn is None:
+                            sn, period, end = msn, *parse_period_title(rows)
+                        if len(vals_all) >= nfields:
+                            break
+                    if not vals_all:
+                        continue
                     if want_period:
                         period = want_period
                     if want_end:
                         end = want_end
-                    vals, eff_mult = extract_statement(rows, stmt, mult)
-                    if not vals:
-                        continue
                     row = {"ticker": tdir, "kind": "xlsx_fs",
                            "statement": stmt, "period": period,
                            "endDate": end, "sheet": sn,
                            "source_zip": zf, "units_mult": eff_mult,
                            "period_src": "api" if want_period else "header"}
-                    row.update(vals)
+                    row.update(vals_all)
                     pending.append(row)
                 # balance sheets titled "ณ วันที่" carry no period word —
                 # inherit from income/cash-flow sibling in the same filing
