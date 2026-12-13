@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
-column: backlog
-updated: 2026-12-13 18:17
+column: doing
+updated: 2026-12-13 18:49
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -141,19 +141,23 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:49
+  from: tony-macbook
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 18:15
     zero_commit: 2026-12-13 18:16
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: tony-macbook
 claim:
-  since: 2026-12-13 18:10
+  since: 2026-12-13 18:49
