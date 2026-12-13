@@ -9,7 +9,8 @@ both backends are local:
   tei    : http://100.75.102.88:11439/embed      (cpu-1.10.1, CPU)
   tei-cuda: http://100.75.102.88:11440/embed     (turing-1.10.1, GPU — optional)
 
-Corpus: real MDDB docs — ada-cms-pages (:11027) + chaba-lessons (:11023),
+Corpus: real MDDB docs — ada-cms-pages + chaba-lessons (:11027 content
+plane; :11023 chaba-lessons is parked pre-split residue),
 Thai slice guaranteed by unicode-range filter. Vectors are cached to
 <out>.vecs.json so parity/perf phases can rerun without re-embedding.
 
@@ -80,7 +81,7 @@ def build_corpus():
     for base, coll, lim in [
         (MDDB_CMS, "ada-cms-pages", 700),
         (MDDB_MAIN, "ada-cms-pages", 300),
-        (MDDB_MAIN, "chaba-lessons", 300),
+        (MDDB_CMS, "chaba-lessons", 300),
         (MDDB_MAIN, "ada-ha-scenario-reports", 200),
     ]:
         for d in fetch_collection(base, coll, lim):
