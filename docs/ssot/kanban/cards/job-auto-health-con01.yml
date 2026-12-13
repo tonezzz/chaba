@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-13 20:24
+updated: 2026-12-13 21:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -819,5 +819,17 @@ comms:
     ''{"ok": true, "job": "doc-mirror", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
     "mddb": null, "mddb_error": "T'''
   req: jhs-con01-doc-mirror-new-e16
+- at: 2026-12-13 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: audit-edge-upstreams (Edge upstream audit — serve mounts + caddy
+    reverse_proxy dead-port sweep (hourly)) — consecutive-failures:3 — journal: 98 attempt(s), 9 success(es), consec-fail=3
+    — last error: ''{"ok": true, "job": "audit-edge-upstreams", "service_result": "exit-code", "rc": 1, "jsonl":
+    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_'''
+  req: jhs-con01-audit-edge-upstreams-new-e1
+- at: 2026-12-13 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: immich-slip-watch (Immich slip watcher (iPhone photos -> slip
+    classify -> gdrive filing)) — timer-no-next-elapse — journal: 587 attempt(s), 587 success(es), consec-fail=0'
+  req: jhs-con01-immich-slip-watch-new-e2
 action:
   status: done
