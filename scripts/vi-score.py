@@ -107,7 +107,10 @@ TS_TYPES = [
 CYCLE_SWING_CAP = 3.0     # >3x swing: consistency component hard-capped
 CYCLE_NORM_SWING = 2.0    # >2x swing: valuation uses mid-cycle earnings
 
-QS_MODULES = "summaryDetail,defaultKeyStatistics,financialData"
+# assetProfile added 2026-12-13 (vi-paper shadow sector-cap variant) —
+# additive module only; no score() input reads it, v1 scores unchanged.
+QS_MODULES = ("summaryDetail,defaultKeyStatistics,financialData,"
+              "assetProfile")
 
 # ---------------------------------------------------------------- helpers --
 

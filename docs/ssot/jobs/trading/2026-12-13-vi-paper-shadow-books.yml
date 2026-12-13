@@ -1,0 +1,74 @@
+title: 'VI paper shadow books — parallel rule-variant evidence track (vi-paper-shadow-book-run-rule-variants-i-b1cbb8)'
+subtitle: scripts/vi-paper.py refresh now marks hypothetical books for alternative selection rules at zero cost
+icon: chart-line
+
+decision:
+  summary: >
+    Added a SHADOW selection layer to scripts/vi-paper.py refresh
+    (card vi-paper-shadow-book-run-rule-variants-i-b1cbb8, ref OPS-2304,
+    relates DEV-2296 scorer v2 + OPS-2303 narrative). Motivation: the
+    "don't change rules mid-experiment" constraint forced scorer v2
+    (card ...-b1266f) into a parked parallel track — this converts
+    "wait 2 quarters then decide" into "accumulate comparative live
+    evidence every refresh". When a variant beats live for 3-4
+    refreshes, promotion is evidence-based, not a guess.
+  mechanism: >
+    SHADOW_VARIANTS is a list of {name, scorer, sector_cap} dicts —
+    scorer names a vi-score.py scorer version (v2 = cyclical penalty +
+    moat fix + mid-cycle valuation, already implemented behind
+    --scorer), sector_cap optionally caps names per assetProfile
+    sector. Each refresh: fetch_scores computes every needed scorer's
+    score/gate/IV per name in-memory (compute_metrics is a pure
+    transform — zero extra network), select_portfolio() runs the SAME
+    gate->top-quintile rule under each variant's scorer (+ cap), and
+    run_shadow_books() rebalances a hypothetical equal-weight book at
+    cost_rate=0 against the same bars_map. State persists in
+    ledger['shadow'][variant] = {cash, positions(lots), nav_post,
+    nav_date} — mark-only: no costs, no real cash, self-financing
+    float only.
+  variants_shipped: >
+    scorer-v2 (v2 scorer, same gate rule) and scorer-v2-cap2 (v2 +
+    max 2 names per sector). Sector comes from Yahoo assetProfile —
+    QS_MODULES in vi-score.py gained the module (additive; no score()
+    input reads it, v1 scores byte-identical). Fundamentals caches
+    predating the module count as stale in fetch_fundamentals_fresh
+    when a sector-cap variant is enabled, so sector data backfills on
+    the next refresh; symbols with no Yahoo profile refetch each run
+    (bounded, few names) and are exempt from the cap.
+  outputs: >
+    period JSON gains period['shadow'][variant] = {scorer, sector_cap,
+    rule, notes, n_selected, weight, nav_pre/post, ret,
+    excess_vs_bench, cum_ret, turnover, selected[{sym,score,gate,
+    sector}], dropped_by_cap, vs_live{added,removed}}. The .md report
+    gains a 'Shadow books' section: per-variant NAV/cum-ret/cum-minus-
+    live/period-ret/excess-vs-bench/diff-vs-live-picks table plus the
+    would-be picks. 'Cum - live' is the headline promotion metric.
+    `vi-paper.py status` prints shadow NAVs. OPS-2303's quarterly
+    narrative can consume period['shadow'] for the shadow-vs-live line.
+  evidence_rule: >
+    A variant is a promotion candidate after it beats the live book
+    on cum_ret (cum-minus-live > 0) for 3-4 consecutive refreshes —
+    the same bar the card spec sets. Shadow NAVs are gross of the
+    0.4% cost the live book pays, so small edges (<~cost drag per
+    rebalance) should be read with that in mind.
+  first_output: >
+    Shadow books initialise at nav0 on the first refresh that runs
+    this code (baseline nav_post = nav0, ret=None); meaningful
+    comparative reads start the refresh after — expected Feb-15-2027
+    or the one after per the card's own timeline.
+
+verification:
+  - "python3 -m py_compile scripts/vi-paper.py scripts/vi-score.py"
+  - "synthetic-rows smoke — gate/top-quintile selection under v1 vs v2, sector cap drops lowest-score over-cap names, shadow NAV/lot accounting round-trips through run_shadow_books + rebalance (cost_rate=0)"
+  - "write_report renders the Shadow books section (table + picks + cap-drop notes)"
+  - "live path unchanged — select_portfolio(rows, bars_map) defaults reproduce the previous v1 selection exactly; ledger['shadow'] is additive, old ledgers gain the key via setdefault"
+
+related:
+  cards:
+    - vi-score-v2-cyclical-penalty-moat-pillar-b1266f  # scorer v2 (DEV-2296)
+    - vi-paper-refresh-add-one-page-narrative-eb69aa  # OPS-2303 consumer
+    - vi-paper-quarterly-refresh-job-ssot-jobs-d71b35 # refresh cadence
+  files:
+    - scripts/vi-paper.py
+    - scripts/vi-score.py
+    - docs/reports/vi-paper-ledger.json  # gains ledger['shadow'] on next refresh
