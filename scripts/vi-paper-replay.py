@@ -148,13 +148,13 @@ def build_m(o: dict, owners: dict, neutral_owner: bool) -> dict:
 
 def score_obs(o: dict, owners: dict, opts: dict) -> dict:
     m = build_m(o, owners, opts["neutral_owner"])
-    total, comps = viscore.score(m, "TH", "v1")
+    total, comps = viscore.score(m, opts["region"], "v1")
     nc = opts.get("neutral_comp")
     if nc in comps:
         # ablate: pretend this component scored a neutral 0.5 —
         # score' = total + w*(0.5 - c_k), same 0-100 scale
         total = total + WEIGHTS[nc] * (0.5 - comps[nc])
-    iv, iv_fcf, iv_earn = viscore.intrinsic_value(m, "TH", "v1")
+    iv, iv_fcf, iv_earn = viscore.intrinsic_value(m, opts["region"], "v1")
     px = m.get("price")
     gate = bool(total >= opts["gate_score"]
                 and (not opts["mos"] or (iv and px <= MOS_RATIO * iv)))
@@ -267,13 +267,17 @@ def simulate(by_date: dict[str, list[dict]], owners: dict,
 
 
 def bench_series(by_date: dict[str, list[dict]]) -> dict[str, float]:
-    """bench_3 per date — verify identical across rows, take first."""
+    """Region-correct benchmark: equal-weight mean fwd_3 across THIS
+    region's obs rows per date. NOTE: the obs 'bench_3' field is the
+    backtest's MIXED TH+US universe mean (vi-backtest.py pools all
+    per_sym names regardless of region) — do NOT use it here; it
+    flatteres whichever region is weaker. obs-only universe is a
+    slight narrowing vs all per_sym names (unscored names excluded) —
+    disclosed approximation."""
     out = {}
     for d, rows in by_date.items():
-        vals = {r.get("bench_3") for r in rows
-                if r.get("bench_3") is not None}
-        out[d] = vals.pop() if len(vals) == 1 else (
-            statistics.mean(vals) if vals else None)
+        vals = [r["fwd_3"] for r in rows if r.get("fwd_3") is not None]
+        out[d] = statistics.mean(vals) if vals else None
     return out
 
 
@@ -311,6 +315,8 @@ def perf_stats(periods: list[dict], bench: dict[str, float]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--backtest", default=str(DEFAULT_BACKTEST))
+    ap.add_argument("--region", default="TH", choices=["TH", "US"],
+                    help="obs region to replay (default TH)")
     ap.add_argument("--owner-snap", default=str(DEFAULT_OWNERS))
     ap.add_argument("--neutral-owner", action="store_true",
                     help="drop current-snapshot insider pct (ins_s=0.3)")
@@ -335,12 +341,13 @@ def main() -> int:
     owners = {}
     if Path(args.owner_snap).exists():
         owners = json.loads(Path(args.owner_snap).read_text())
-    obs = [o for o in d["obs"] if o.get("region") == "TH"]
+    obs = [o for o in d["obs"] if o.get("region") == args.region]
     by_date: dict[str, list[dict]] = defaultdict(list)
     for o in obs:
         by_date[o["date"]].append(o)
 
-    opts = {"neutral_owner": args.neutral_owner,
+    opts = {"region": args.region,
+            "neutral_owner": args.neutral_owner,
             "gate_score": args.gate_score, "mos": not args.no_mos,
             "force_quintile": args.force_quintile,
             "cap_n": args.cap_n or None,
@@ -397,7 +404,7 @@ def main() -> int:
         f"{(stats.get('cagr') or 0)*100:+.1f}%, maxDD "
         f"{(stats.get('maxdd') or 0)*100:.1f}%, Sharpe~"
         f"{stats.get('sharpe_q') or 0:.2f})",
-        f"- Benchmark (EW TH scored universe, gross): "
+        f"- Benchmark (EW {opts['region']} scored universe, gross): "
         f"{stats.get('bench_total_ret', 0)*100:+.1f}%",
         f"- Excess: {(stats.get('total_ret',0)-stats.get('bench_total_ret',0))*100:+.1f}pp",
         f"- Total costs paid: {stats.get('total_cost',0):,.0f} THB",
@@ -419,15 +426,14 @@ def main() -> int:
                    and not opts["neutral_owner"])
     if is_baseline:
         lines += [
-            "The gate selects 5-10 names in 17 of 18 quarters (one "
-            "top-quintile fallback). Net of 0.4% RT costs the book "
-            "underperforms the equal-weight scored universe — the "
-            "absolute score+MOS gate does not pick winners vs just "
-            "holding the universe on this PIT sample. Costs are small "
-            "(~2.5% cumulative); the gap is selection, not friction. "
-            "Survivorship bias flatters both legs equally, so the "
-            "RELATIVE verdict is the robust part; absolute returns "
-            "are overstated on both sides.",
+            "Net of 0.4% RT costs the book's result vs the equal-weight "
+            "scored universe of the SAME region is the headline number "
+            "— read the sign, not just the magnitude. Benchmark is the "
+            "obs-universe mean (region-correct; the backtest's bench_* "
+            "fields pool TH+US and are NOT used). Survivorship bias "
+            "flatters both legs equally, so the RELATIVE verdict is the "
+            "robust part; absolute returns are overstated on both "
+            "sides.",
             ""]
     lines += [
         "## Per-quarter",

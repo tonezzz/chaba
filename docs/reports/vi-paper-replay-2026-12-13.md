@@ -2,22 +2,24 @@
 
 Card OPS-2308. Replays the LIVE selection rule (absolute Phase-0 score>=60 & price<=0.77*IV; all gate-passers when >=5 else top-quintile; equal-weight; quarterly; 0.4% RT) over the vi-backtest PIT obs (survivorship-biased universe).
 
+**Variant opts:** `{"cap_n": null, "force_quintile": false, "gate_score": 60.0, "mos": true, "neutral_comp": null, "neutral_owner": false, "region": "TH"}`
+
 ## Result
 
 - Portfolio: +46.1% total (4.2y, CAGR +9.4%, maxDD -12.8%, Sharpe~0.63)
-- Benchmark (EW TH scored universe, gross): +68.7%
-- Excess: -22.6pp
+- Benchmark (EW TH scored universe, gross): +26.4%
+- Excess: +19.7pp
 - Total costs paid: 25,131 THB
 - Holdings marked at 0 (no fwd_3): 0
 
 ## Attribution
 
 - Mean next-quarter return of selected names: +2.70%
-- Mean next-quarter return of universe (bench_3): +3.28%
+- Mean next-quarter return of universe (bench_3): +1.84%
 
 ## Reading
 
-The gate selects 5-10 names in 17 of 18 quarters (one top-quintile fallback). Net of 0.4% RT costs the book underperforms the equal-weight scored universe — the absolute score+MOS gate does not pick winners vs just holding the universe on this PIT sample. Costs are small (~2.5% cumulative); the gap is selection, not friction. Survivorship bias flatters both legs equally, so the RELATIVE verdict is the robust part; absolute returns are overstated on both sides.
+Net of 0.4% RT costs the book's result vs the equal-weight scored universe of the SAME region is the headline number — read the sign, not just the magnitude. Benchmark is the obs-universe mean (region-correct; the backtest's bench_* fields pool TH+US and are NOT used). Survivorship bias flatters both legs equally, so the RELATIVE verdict is the robust part; absolute returns are overstated on both sides.
 
 ## Per-quarter
 
