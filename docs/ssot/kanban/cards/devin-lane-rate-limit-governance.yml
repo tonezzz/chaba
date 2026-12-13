@@ -1,0 +1,43 @@
+id: devin-lane-rate-limit-governance
+title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
+column: backlog
+updated: 2026-12-13 13:42
+brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
+  executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
+priority: high
+tags:
+- kanban
+- pipeline
+- cost
+spec: 'Goal: stop the devin-lane burn by default. Evidence: runner-agent logs on macbook+idc02 2026-12-13 13:39
+  ''rate-limit signature — claim cooldown armed'', claims held ~29m; root leak = executor-unset dispatch cards auto-route
+  to devin (paid API), and queue-time staging pins stage=S3 envelopes that are unadmissible in the S2 lane — pushing
+  people to re-route cards to devin as the workaround.
+
+
+  Host/Repo: chaba — runner-agent.py executor_auto/claim path + queue-time staging classifier.
+
+
+  Constraints/changes to evaluate+implement:
+
+  1. executor-unset cards must NOT default to devin while a rate-limit cooldown is active — hold them queued (no
+  claim, no burn) or prefer opencode/claude lanes.
+
+  2. Queue-time staging: investigate why fresh dispatch cards get stage=S3 pinned when the lane sits at S2 — the
+  mismatch makes opencode cards unadmissible and creates pressure to reroute to devin. Either stop pinning S3 until
+  the lane promotes, or auto-correct stage at claim.
+
+  3. Surface a single fleet-visible signal (card comm or jobs metric) when the provider is rate-limited so humans
+  see the brake state.
+
+  4. Manual re-route reference: on 2026-12-13 seven cards were hand-fixed stage S3->S2 + executor=opencode (free
+  lane) and seven devin/unset cards held idle — comms on devin-lane-rate-limit-governance.
+
+
+  Done-condition: with the provider rate-limited, zero new devin sessions start fleet-wide while opencode/claude
+  lanes keep flowing; the brake lifts automatically when the limit clears.'
+ref: KNB-2301
+comms:
+- at: 2026-12-13 13:42
+  from: tony
+  text: card captured via board-api
