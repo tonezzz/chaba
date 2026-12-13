@@ -1,0 +1,39 @@
+id: dispatch-merge-reconcile
+title: 'Dispatch pipeline: reconcile pushed-but-unmerged branches (OPS-2291 stranded ~2h)'
+column: backlog
+updated: 2026-12-13 16:38
+brief: OPS-2291 dispatch exit=0, branch pushed to origin, auto-merge rejected non-fast-forward x3, worktree GC'd,
+  merge-sweep found no session — complete work stranded on origin/dispatch/20261213-131131-*. Card sits in review
+  until a human notices.
+priority: high
+tags:
+- dispatch
+- ops
+spec: 'Observed 2026-12-13: card news-sentiment-thai-coverage dispatch finished exit=0 and pushed dispatch/20261213-131131-problem-verified-2026-12-13-in
+  to origin (2 commits, complete work). Auto-merge rejected non-fast-forward after 3 attempts; worktree GC''d; merge-sweep
+  reported ''no session/worktree found on tony-macbook — if the work was never pushed it may be gone'' (it WAS pushed).
+  Card stuck in review; master lacks the feature.
+
+
+  Fix (dispatch chooses):
+
+  1) merge-sweep (or a small reconcile job) scans origin/dispatch/* branches: for each, if branch is ahead of master
+  AND its card is in review/doing without a merged outcome -> attempt merge (git rebase onto master first, then
+  merge; the card-union merge driver handles card yml) or post a card comms flag ''merge-ready branch X''.
+
+  2) Auto-merge should try rebase-before-reject rather than failing after 3 plain attempts.
+
+  3) Dispatch close-out should not report done until merge is confirmed OR explicitly mark ''merge-pending'' so
+  sweeps pick it up.
+
+
+  Immediate: OPS-2291''s branch dispatch/20261213-131131-problem-verified-2026-12-13-in is merge-ready (verified
+  content: en+th dual feeds, Thai lexicons) — land it as part of this or manually now.
+
+
+  Done-when: stranded-branch detection exists and OPS-2291''s branch is merged; outcome doc notes mechanism.'
+ref: OPS-2321
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
