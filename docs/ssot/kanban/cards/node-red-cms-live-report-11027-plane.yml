@@ -1,7 +1,7 @@
 id: node-red-cms-live-report-11027-plane
 title: Re-import Node-RED cms-live-report flow to MDDB :11027 (stops :11023 ada-cms-pages leak)
 column: doing
-updated: 2026-12-13 14:01
+updated: 2026-12-13 14:11
 brief: Deployed Node-RED flow still POSTs ada-cms-pages/nodred-live-demo to parked primary :11023 every 5 min; repo
   copy was patched to :11027 on 2026-10-28 but never re-imported. Until re-imported, deleting :11023/ada-cms-pages
   just recreates the wrong-plane trap.
@@ -120,6 +120,13 @@ comms:
     rev); idc03 ada-scenario-smoke.container ExecStopPost cms-audit --publish inherited [Service] MDDB_BASE_URL=:11023
     — patched live unit to pin MDDB_BASE_URL=:11027 for that ExecStopPost only + daemon-reload done; cms-audit.py
     code fix (prefer MDDB_CMS_URL, /v1-normalized) in worktree. Now repointing omen flow + restarting node-red.'
+- at: 2026-12-13 14:11
+  from: devin
+  text: 'DONE attempt 2. (1) omen node-red flows.json repointed :11023→:11027 + container restarted — :11027 nodred-live-demo
+    advancing on 5-min cadence (07:01:49Z, 07:06:46Z), :11023 frozen. (2) cms-audit --publish path fixed twice:
+    live idc03 ada-scenario-smoke.container ExecStopPost pinned MDDB_BASE_URL=:11027 (daemon-reload verified; .bak
+    kept) AND cms-audit.py now prefers MDDB_CMS_URL w/ /v1 normalize (commit 9c3dc8d). Manual pinned run published
+    real 433p/39f report to :11027. (3) verified both key'
 action:
   type: dispatch
   status: running
