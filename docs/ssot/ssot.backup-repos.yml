@@ -4,7 +4,7 @@ subtitle: Declared backup producers — one heartbeat repo id per backup
   backup-freshness-watch on idc03 alerts on staleness/missing
 icon: database
 version: 1
-last_updated: "2026-12-12"
+last_updated: "2026-12-13"
 card: backup-freshness-heartbeat
 
 purpose: |
@@ -41,14 +41,24 @@ fields:
     comes from playbooks/fleet-restic.yml, not ssot.jobs.yml).
   kind: >-
     restic | mddb | secrets | vault | yomi | gdrive | ada-memory |
-    configs | ha-config | offload — drives the age_probe choice and
-    groups digest output.
-  cadence: daily | weekly | monthly — documentation; stale_after_h is
-    the enforced bound.
+    configs | ha-config | offload | monitor | mirror — drives the
+    age_probe choice and groups digest output.
+  cadence: daily | weekly | monthly | 30min | on-demand —
+    documentation; stale_after_h is the enforced bound.
+  standby: >-
+    true marks a failover/standby repo (card
+    backup-resilience-gap-closure): it only receives snapshots when
+    the producer's primary repo was unreachable, so SILENCE is the
+    healthy state — the watcher inverts verdicts (no heartbeat is
+    fine; a fresh beat is a "failover-in-use" finding that clears
+    stale_after_h after the last failover run). No drop-in is
+    rendered; the producer script POSTs the heartbeat itself.
   stale_after_h: >-
     alert threshold — heartbeat `at` age in hours. Daily producers
     use 26 (one missed run + jitter); weekly use 190 (~8d — one
-    missed week plus slack). Tune per producer, not globally.
+    missed week plus slack). For standby repos it is the window a
+    failover-in-use finding stays visible after the last failover
+    beat. Tune per producer, not globally.
   age_probe: >-
     how the producer computes snapshot age (posted as age_h):
     restic — helper sources ~/.config/secrets/restic-fleet.env and
@@ -126,6 +136,49 @@ repos:
     age_probe: restic
     note: full-$HOME restic (FLEET_RESTIC_FULL_HOME=1) — longest leg
       in the fleet.
+
+  # --- LAN-host gdrive FAILOVER repos (card
+  # backup-resilience-gap-closure, 2026-12-13): fleet-restic-backup.sh
+  # retries the run against rclone:gdrive:chaba-restic/<host>-failover
+  # when the sdb primary is unreachable after the NET_WAIT/ATTEMPTS
+  # budget. Same RESTIC_PASSWORD as the host's fleet env;
+  # RESTIC_FALLBACK_REPOSITORY / RESTIC_FALLBACK_REPO_ID arrive via the
+  # secrets flow (secrets-config.yml — never templated). standby:true —
+  # silence is healthy; the script POSTs this repo's heartbeat only
+  # when a run landed here (the beat IS the failover-in-use alert).
+  # tony-dell is deliberately absent: it is the sdb TARGET, not a
+  # fleet-restic client. Remote VPS hosts need no failover — gdrive is
+  # already their primary. g2s mirror legs pull them back to sdb. ---
+  - id: restic-tony-omen-gdrive-failover
+    host: tony_omen
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: on-demand
+    stale_after_h: 26
+    age_probe: none
+    standby: true
+    note: failover target for restic-tony-omen-sdb.
+  - id: restic-mn01-gdrive-failover
+    host: mn01
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: on-demand
+    stale_after_h: 26
+    age_probe: none
+    standby: true
+    note: failover target for restic-mn01-sdb.
+  - id: restic-tony-macbook-gdrive-failover
+    host: macbook
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: on-demand
+    stale_after_h: 26
+    age_probe: none
+    standby: true
+    note: failover target for restic-tony-macbook-sdb.
 
   # --- dell-local restic legs (tony-dell is the sdb repo TARGET, its
   # own backups are these three legs; repos live under /dell-backup) ---
@@ -227,6 +280,25 @@ repos:
     note: covers g2s (LAN hosts -> gdrive) AND s2g (VPS gdrive ->
       sdb) legs plus the file-tier rclone syncs in one run.
 
+  # --- dead-man monitor (card backup-resilience-gap-closure FIX 1) ---
+  - id: monitor-backup-heartbeat-watchdog
+    host: tony_dell
+    unit: backup-heartbeat-watchdog.service
+    job: backup-heartbeat-watchdog
+    kind: monitor
+    cadence: 30min
+    stale_after_h: 2    # 4 missed 30-min runs — dead tony-dell or dead
+                        # timer surfaces fast; Persistent catches reboots
+    age_probe: none
+    note: >-
+      Mutual monitoring: the watchdog's own liveness rides the standard
+      ExecStartPost/ExecStopPost drop-in (ok on a clean check, fail on
+      a suspect pipeline, stale if the host/timer dies) so
+      backup-freshness-watch sees a dead watchdog even when tony-dell's
+      job-health-sweep — the watchdog's other alert path — is itself
+      dead. The watchdog script excludes this id from its own
+      aggregation so self-beats cannot mask pipeline silence.
+
   # --- gdrive tier (idc02 mddb-dump offload; SYS-2208 gdrive tier
   # landing adds more repos here when the mirror job ships) ---
   - id: gdrive-backup-idc02
@@ -287,9 +359,9 @@ excluded_jobs:
   - restic-restore-drill     # monthly restore VERIFICATION — proves a
                              # restore works; job-health owns its failures
   - backup-freshness-watch   # the watcher itself
-  - backup-heartbeat-watchdog  # dead-man monitor on tony_dell (card
-                             # backup-alerting-blind-spots) — reads
-                             # /backup-heartbeat, never POSTs one
+  # backup-heartbeat-watchdog was removed 2026-12-13 (card
+  # backup-resilience-gap-closure): it now declares a heartbeat repo
+  # (monitor-backup-heartbeat-watchdog) — mutual monitoring.
   - mddb-pre-upgrade-prune   # retention prune (deletes), not a producer
                              # (matched via name text, kept for safety)
   - mddb-backup-remote-retention  # hot-tier retention + gdrive cold
