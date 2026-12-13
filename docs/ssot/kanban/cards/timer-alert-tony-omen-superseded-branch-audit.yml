@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
 column: backlog
-updated: 2026-12-13 18:04
+updated: 2026-12-13 18:13
 priority: high
 tags:
 - timer-alert
@@ -67,6 +67,11 @@ comms:
   from: devin
   text: 'SWEEP diagnosis: killed by timeout — 30min wall on omen. Same root cause as idc02 (AUD-2246): audit outgrew
     its timeout scanning all branches vs master. Fix once in the shared script/ssot.jobs.yml — applies to both hosts.'
+- at: 2026-12-13 18:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
