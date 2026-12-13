@@ -22,6 +22,8 @@ Two eras:
      STM gives dated cash legs; emails fill what they can. Redemptions are
      costed at the statement's reported avg cost (ราคาต้นทุน).
 """
+import bisect
+import csv
 import json
 import os
 import re
@@ -58,6 +60,13 @@ ERA_A_SNAPS = _input("kasset-stmts/trading_account_snaps.json")
 LEDGER_OUT = HERE / "kasset_ledger.jsonl"
 REPORT = HERE / "kasset_recon_report.txt"
 SUMMARY = HERE / "kasset_summary.json"
+
+# Daily NAV series (harvest/kasset-nav-harvest.py -> kasset-nav/<FUND>.csv,
+# cols date,nav,offer,bid,nav_total_thb). Live copies land in
+# $BANK_HARVEST_DIR/kasset-nav/ on tony-dell; a committed bootstrap
+# snapshot lives in inputs/kasset-nav/. Absent -> statement-NAV
+# estimates exactly as before.
+NAV_SUBDIR = "kasset-nav"
 
 # STM account-descriptor -> fund name (from กองทุนเปิด... descriptions)
 X_FUND = {
@@ -575,7 +584,70 @@ def snap_at(snaps, fund, ym):
     return ds[sorted(ds)[0]]
 
 
-def era_b_recon(snaps, cashflows, confirms, switches, orders=()):
+# ------------------------------------------------------- daily NAV series
+def load_nav_series():
+    """{fund: {"dates": [iso...], "rows": {iso: (nav, offer, bid)}}}
+
+    Reads kasset-nav/<FUND>.csv — $BANK_HARVEST_DIR first (live harvest),
+    then the committed inputs/ snapshot. offer/bid fall back to nav when
+    the page leaves them blank. Missing dir/files -> {} (callers fall
+    back to statement NAV).
+    """
+    series = {}
+    for d in (HERE / NAV_SUBDIR, REPO_DATA / NAV_SUBDIR):
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("*.csv")):
+            fund = p.stem.upper()
+            if fund in series:
+                continue          # live dir wins over repo snapshot
+            rows = {}
+            try:
+                with open(p, newline="") as fh:
+                    for r in csv.DictReader(fh):
+                        dt = (r.get("date") or "").strip()
+                        if not dt:
+                            continue
+
+                        def fnum(k, r=r):
+                            v = (r.get(k) or "").replace(",", "").strip()
+                            try:
+                                return float(v) if v else None
+                            except ValueError:
+                                return None
+
+                        nav = fnum("nav")
+                        if nav is None:
+                            continue
+                        offer, bid = fnum("offer"), fnum("bid")
+                        rows[dt] = (nav, offer if offer is not None else nav,
+                                    bid if bid is not None else nav)
+            except OSError:
+                continue
+            if rows:
+                series[fund] = {"dates": sorted(rows), "rows": rows}
+    return series
+
+
+def daily_nav(series, fund, date_iso, kind="nav"):
+    """Daily price for fund on date_iso — the most recent published date
+    <= target (funds don't strike on weekends/holidays). kind is
+    nav|offer|bid; offer = subscription price, bid = redemption price.
+    None when the fund has no series or no date <= target."""
+    if not date_iso:
+        return None
+    ent = (series or {}).get(fund)
+    if not ent:
+        return None
+    i = bisect.bisect_right(ent["dates"], date_iso) - 1
+    if i < 0:
+        return None
+    return ent["rows"][ent["dates"][i]][{"nav": 0, "offer": 1,
+                                       "bid": 2}[kind]]
+
+
+def era_b_recon(snaps, cashflows, confirms, switches, orders=(),
+                nav_series=None):
     """Monthly flow reconciliation for 2024+ funds."""
     funds = sorted(snaps)
     months = sorted({k[:6] for f in funds for k in snaps[f]})
@@ -702,7 +774,11 @@ def era_b_recon(snaps, cashflows, confirms, switches, orders=()):
         if cm and cm.get("units") and cm.get("nav"):
             units_est, nav = cm["units"], cm["nav"]
         else:
-            nav = s["nav"] if s else None
+            # proceeds = units x redemption (bid) price at trade date;
+            # cash lands ~settle_lag biz days later — walk back.
+            tdate = add_biz_days(c["date"], -settle_lag(f, c["date"]))
+            px = daily_nav(nav_series, f, tdate, "bid")
+            nav = px if px is not None else (s["nav"] if s else None)
             units_est = c["amount"] / nav if nav else None
         cost_rel = units_est * cost if (units_est and cost) else None
         realized = c["amount"] - cost_rel if cost_rel is not None else None
@@ -726,12 +802,17 @@ def era_b_recon(snaps, cashflows, confirms, switches, orders=()):
         settle_out, settle_in = settle_dates[i]
         so = snap_at(snaps, fo, yyyymm_prev(yym))
         si = snap_at(snaps, fi, yyyymm(settle_in))
-        nav_o = so["nav"] if so else None
+        # daily NAV when harvested: out-leg redeems at fund_out's bid on
+        # settle_out, in-leg subscribes at fund_in's offer on settle_in —
+        # near-exact vs month-statement NAV (~0.5%).
+        px_o = daily_nav(nav_series, fo, settle_out, "bid")
+        nav_o = px_o if px_o is not None else (so["nav"] if so else None)
         units_o = amt / nav_o if nav_o else None
         cost_o = so["cost"] if so else None
         cost_rel = units_o * cost_o if (units_o and cost_o) else None
         realized = amt - cost_rel if cost_rel is not None else None
-        nav_i = si["nav"] if si else None
+        px_i = daily_nav(nav_series, fi, settle_in, "offer")
+        nav_i = px_i if px_i is not None else (si["nav"] if si else None)
         units_i = amt / nav_i if nav_i else None
         switch_events.append(dict(
             date=s["date"], fund_out=fo, fund_in=fi, amount=amt,
@@ -800,10 +881,17 @@ def _month_end_order(dstr):
         _last_biz_day(yyyymm(dstr)).isoformat(), -2))
 
 
-def _order_units(o, snaps, f):
-    """Estimated units for an order ack = amount / statement NAV of the
-    order month (trade-date NAV is not published; month NAV is the
-    closest durable proxy — good to ~0.5%)."""
+def _order_units(o, snaps, f, nav_series=None):
+    """Estimated units for an order ack = amount / transaction price.
+
+    With a daily NAV series this is the trade-date offer (buy) or bid
+    (sell) — near-exact. Otherwise the statement NAV of the order
+    month (trade-date NAV is not published; month NAV is the closest
+    durable proxy — good to ~0.5%)."""
+    kind = "bid" if o.get("type") == "sell" else "offer"
+    px = daily_nav(nav_series, f, o.get("date") or "", kind)
+    if px and o.get("amount"):
+        return o["amount"] / px
     s = snap_at(snaps, f, yyyymm(o["date"]))
     nav = s["nav"] if s else None
     if not nav or not o.get("amount"):
@@ -833,7 +921,7 @@ def _straddle_months(o, f):
     return (um, cm) if um != cm else None
 
 
-def _straddle_legs(orders, inflows, snaps):
+def _straddle_legs(orders, inflows, snaps, nav_series=None):
     """Unit/cash month legs for orders that straddle a month boundary.
 
     Sell legs are matched to the actual bank redemption credit — the
@@ -871,7 +959,8 @@ def _straddle_legs(orders, inflows, snaps):
             continue
         _, i, o = best
         used.add(i)
-        est = _order_units(dict(o, amount=c["amount"]), snaps, f)
+        est = _order_units(dict(o, amount=c["amount"]), snaps, f,
+                           nav_series)
         legs.append(dict(fund=f, date=o["date"], cash_date=c["date"],
                          amount=c["amount"], type="sell",
                          unit_month=yyyymm(o["date"]),
@@ -886,7 +975,7 @@ def _straddle_legs(orders, inflows, snaps):
             continue
         legs.append(dict(fund=f, date=o["date"], amount=o["amount"],
                          type="sell", unit_month=sm[0], cash_month=sm[1],
-                         est_units=_order_units(o, snaps, f),
+                         est_units=_order_units(o, snaps, f, nav_series),
                          src="sell-ack-model"))
     for o in orders:
         if o.get("type") != "buy" or not o.get("amount"):
@@ -899,12 +988,12 @@ def _straddle_legs(orders, inflows, snaps):
             continue
         legs.append(dict(fund=f, date=o["date"], amount=o["amount"],
                          type="buy", unit_month=sm[0], cash_month=sm[1],
-                         est_units=_order_units(o, snaps, f),
+                         est_units=_order_units(o, snaps, f, nav_series),
                          src="buy-ack"))
     return legs
 
 
-def explain_residuals(summary, orders, inflows, snaps):
+def explain_residuals(summary, orders, inflows, snaps, nav_series=None):
     """Annotate each monthly resid with order-ack evidence.
 
     Adjacent-month opposite-sign resid pairs are units/cash booked in
@@ -914,7 +1003,7 @@ def explain_residuals(summary, orders, inflows, snaps):
     it (the real residual gap). Single-month resids above the noise
     floor are checked against nearby same-fund orders.
     """
-    legs = _straddle_legs(orders, inflows, snaps)
+    legs = _straddle_legs(orders, inflows, snaps, nav_series)
     by_fund = defaultdict(list)
     for o in orders:
         f = order_fund(o)
@@ -962,7 +1051,7 @@ def explain_residuals(summary, orders, inflows, snaps):
                 if o["date"][:6] not in (r["month"], _prev_ym(r["month"]),
                                          _next_ym(r["month"])):
                     continue
-                est = _order_units(o, snaps, f)
+                est = _order_units(o, snaps, f, nav_series)
                 if est and abs(est - abs(resid)) / abs(resid) <= RESID_TOL:
                     cands.append((o, est))
             notes.setdefault(f, []).append(dict(
@@ -988,6 +1077,7 @@ def main():
     confirms = load_trades()
     switches = load_switches()
     orders = load_orders()
+    nav_series = load_nav_series()
 
     # ---- era A statement snapshots (KAsset outstanding-units PDFs)
     era_a_snaps_j = {}
@@ -1007,8 +1097,10 @@ def main():
 
     # ---- era B
     summB, realB, attr, inflows, outflows, switch_events = era_b_recon(
-        snaps, cashflows, confirms, switches, orders)
-    resid_notes = explain_residuals(summB, orders, inflows, snaps)
+        snaps, cashflows, confirms, switches, orders,
+        nav_series=nav_series)
+    resid_notes = explain_residuals(summB, orders, inflows, snaps,
+                                    nav_series=nav_series)
 
     # positions AS OF the newest statement month — a fund absent from
     # that statement has exited (last-appearance-per-fund would show
@@ -1027,6 +1119,21 @@ def main():
     def last_seen(f):
         rows = summB.get(f, [])
         return rows[-1]["month"] if rows else None
+
+    # daily marks: latest published NAV per fund -> near-real-time
+    # value/unrealized vs the month-end statement figures
+    mark = {}
+    for f in FUND_ORDER:
+        ent = (nav_series or {}).get(f)
+        last = latest_pos(f)
+        if not ent or not ent["dates"] or last is None:
+            continue
+        d = ent["dates"][-1]
+        nav_d = ent["rows"][d][0]
+        mark[f] = dict(
+            date=d, nav=round(nav_d, 4),
+            value=round(last["units"] * nav_d, 2),
+            unrealized=round(last["units"] * (nav_d - last["cost"]), 2))
 
     # ---- write ledger
     with open(LEDGER_OUT, "w") as fh:
@@ -1251,6 +1358,22 @@ def main():
         p(f"  {f:15s} units={last['units']:>12,.2f} "
           f"value={last['val']:>12,.2f} cost={last['units']*last['cost']:>12,.2f} "
           f"unrealized={unr:>10,.2f}")
+    if mark:
+        p("")
+        p("-- daily mark (latest published NAV — kasset-nav harvest) --")
+        p("  statement figures above are month-end; marks revalue the")
+        p("  same units/cost at the newest daily NAV.")
+        tmv = tmu = 0.0
+        for f in FUND_ORDER:
+            m = mark.get(f)
+            if not m:
+                continue
+            tmv += m["value"]
+            tmu += m["unrealized"]
+            p(f"  {f:15s} {m['date']} nav={m['nav']:>8.4f} "
+              f"value={m['value']:>14,.2f} unrealized={m['unrealized']:>12,.2f}")
+        p(f"  {'TOTAL':15s} {'':10s} {'':>9s} {tmv:>14,.2f} "
+          f"{tmu:>12,.2f}")
 
     REPORT.write_text("\n".join(L) + "\n")
 
@@ -1309,10 +1432,12 @@ def main():
                 for f in FUND_ORDER if resid_notes.get(f)},
             as_of=latest_b_month,
             latest=era_b_latest,
-            exited=era_b_exited),
+            exited=era_b_exited,
+            mark=mark),
         inputs=dict(trades_a=str(TRADES[0]), trades_b=str(TRADES[1]),
                     snaps=str(ERA_A_SNAPS), db=str(DB),
-                    db_present=DB.exists()),
+                    db_present=DB.exists(),
+                    nav_series=sorted(nav_series)),
     ), ensure_ascii=False, indent=1) + "\n")
 
     print(f"wrote {LEDGER_OUT}, {REPORT} and {SUMMARY}")

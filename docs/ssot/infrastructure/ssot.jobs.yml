@@ -6408,6 +6408,26 @@ jobs:
     content changes (sha1 state in ~/bank-harvest/my_funds_state.json).
     Era A = statement-anchored K-Cyber 2011-2017; era B = K PLUS monthly
     positions + bank-verified cash flows 2024-.'
+- id: kasset-nav-harvest
+  name: KAsset daily NAV harvest — fund profile pages -> kasset-nav/*.csv
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 12h
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-nav-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  note: 'Daily NAV series for the 4 era-B funds (K-TREASURY,
+    K-WPBALANCED, K-FIXED-A, K-FIXEDPRO). Scrapes the public fund
+    profile pages (kasikornasset.com .../Pages/<FUND>.aspx embed full
+    daily NAV history as JSON — same source as gold-thb-usd-causality
+    fetch_funds.py; no auth, no K-My Funds API). Writes
+    ~/bank-harvest/kasset-nav/<FUND>.csv (date,nav,offer,bid,
+    nav_total_thb), idempotent upsert by date. kasset-recon.py consumes
+    the series when present: order-ack units at trade-date offer/bid,
+    switch legs at settle-date offer/bid, STM redemption units at
+    estimated trade-date bid, plus a daily mark section in the report /
+    My-Funds page. Committed bootstrap snapshot:
+    experiments/kasset-fund-recon/inputs/kasset-nav/.'
 - id: cot-collector
   name: CFTC COT collector — weekly managed-money positioning -> market_cot
   host: tony_dell

@@ -47,11 +47,11 @@ def render(s):
     latest = eb.get("latest") or {}
     as_of = eb.get("as_of") or "?"
     p(f"_as of statement {as_of}_")
+    order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
     if latest:
         p("{| class='wikitable'")
         p("! fund !! units !! NAV !! value (฿) !! cost (฿) !! unrealized (฿)")
         tot_val = tot_cost = tot_unr = 0.0
-        order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
         for f in sorted(latest, key=lambda x: (order.index(x)
                                                if x in order else 99, x)):
             d = latest[f]
@@ -68,6 +68,26 @@ def render(s):
     if exited:
         p("Exited: " + ", ".join(
             f"{f} (last seen {m})" for f, m in sorted(exited.items())))
+    mark = eb.get("mark") or {}
+    if mark:
+        mark_date = max(m["date"] for m in mark.values())
+        p("")
+        p(f"== Daily mark ({mark_date} — latest published NAV) ==")
+        p("{| class='wikitable'")
+        p("! fund !! NAV !! marked value (฿) !! unrealized (฿)")
+        tot_mv = tot_mu = 0.0
+        for f in sorted(mark, key=lambda x: (order.index(x)
+                                             if x in order else 99, x)):
+            m = mark[f]
+            tot_mv += m["value"]
+            tot_mu += m["unrealized"]
+            p(f"| {f} || {m['nav']:.4f} || {baht(m['value'])} || "
+              f"{m['unrealized']:+,.0f}")
+        p(f"| '''TOTAL''' || || '''{baht(tot_mv)}''' || "
+          f"'''{tot_mu:+,.0f}'''")
+        p("|}")
+        p("_Same units/cost as the statement table above, revalued at "
+          "today's NAV — intramonth drift vs the month-end statement._")
     p("")
     p("== Settlement lag (KAsset T+n) ==")
     p("Units and cash settle on different clocks: redemption cash "

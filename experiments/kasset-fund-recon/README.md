@@ -24,6 +24,12 @@ fund trading history — three sources merged into one ledger:
 - `harvest/kasset-gmail-harvest.py` — Gmail harvest ->
   `kasset_trades_gmail.jsonl` (needs `~/bank-harvest/gmail-index.py` +
   `gmail-bank.jsonl` index).
+- `harvest/kasset-nav-harvest.py` — daily NAV harvest ->
+  `~/bank-harvest/kasset-nav/<FUND>.csv` for the 4 era-B funds
+  (K-TREASURY, K-WPBALANCED, K-FIXED-A, K-FIXEDPRO). Scrapes the public
+  kasikornasset.com fund profile pages (embedded daily NAV JSON — no
+  auth, no K-My Funds API). Idempotent upsert by date; committed
+  bootstrap snapshot in `inputs/kasset-nav/`.
 - `live/my_funds.py` — renders `Education:My-Funds-Portfolio` via
   board-api `/lesson`; posts only when content changes.
 - `inputs/` — committed snapshot of trades + statement parses (durable
@@ -60,8 +66,11 @@ Sep-25↔Oct-25 (฿750k month-end redemptions). Zero unexplained.
 - KFI3MAF/KFI6MAQ realized unknown (positions predate email coverage).
 - K-OIL `end_units=13,150` — final exit Oct-2015→Dec-2015 uncaptured.
 - K PLUS / Wealth PLUS order acks carry amount only — units/NAV still
-  estimated at statement NAV (~0.5%); K-My Funds app has no API, manual
-  export only.
+  estimated, but at daily offer/bid when the kasset-nav series is
+  present (trade-date for orders, settle-date for switch legs,
+  credit-date−lag for STM redemptions) vs ~0.5% month-NAV otherwise.
+  K-My Funds app has no API — not needed; the public fund pages carry
+  the daily series.
 - Monthly "Consolidated Statement" emails (Oct-2017→Apr-2018, 10 PDFs,
   national-ID encrypted) are NOT yet harvested — they would extend era
   A anchors ~16 months past the last 2016-12 snap.
@@ -70,6 +79,9 @@ Sep-25↔Oct-25 (฿750k month-end redemptions). Zero unexplained.
 
 ## Ops
 
-- `kasset-trade-harvest` (weekly, tony-dell): both harvesters + recon.
-- `kasset-my-page` (30m, tony-dell): recon + page upsert.
+- `kasset-nav-harvest` (12h, tony-dell): daily NAV series ->
+  `~/bank-harvest/kasset-nav/`.
+- `kasset-trade-harvest` (weekly, tony-dell): both trade harvesters + recon.
+- `kasset-my-page` (30m, tony-dell): recon + page upsert; the page shows
+  a daily-mark table (latest published NAV) when the series is present.
 - Declarations: `docs/ssot/infrastructure/ssot.jobs.yml`.

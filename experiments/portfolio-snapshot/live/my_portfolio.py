@@ -108,7 +108,20 @@ def snapshot():
     portfolio_digest.py so page and Telegram digest read identically."""
     ks = _j(KASSET_SUMMARY)
     eb = ks.get("era_b") or {}
-    latest = {f: dict(d) for f, d in (eb.get("latest") or {}).items()}
+    mark = eb.get("mark") or {}
+    latest = {}
+    for f, d in (eb.get("latest") or {}).items():
+        dd = dict(d)
+        m = mark.get(f)
+        if m:
+            # daily-mark overlay: value/unrealized at the latest published
+            # NAV; statement month-end figures kept under stmt_*
+            dd["stmt_value"], dd["stmt_unrealized"], dd["stmt_nav"] = \
+                dd.get("value"), dd.get("unrealized"), dd.get("nav")
+            dd["value"], dd["unrealized"], dd["nav"] = \
+                m["value"], m["unrealized"], m["nav"]
+            dd["mark_date"] = m["date"]
+        latest[f] = dd
     g = gold_section(snap_prices())
     gold_val = g.get("value_thb") or 0.0
     fund_val = sum(d.get("value") or 0.0 for d in latest.values())
@@ -166,6 +179,11 @@ def render():
     p("|}")
     if not have:
         p("_no holdings data — recon inputs missing_")
+    mark_dates = sorted({d.get("mark_date") for d in latest.values()
+                         if d.get("mark_date")})
+    if mark_dates:
+        p(f"_KAsset funds marked at daily NAV {mark_dates[-1]} "
+          "(kasset-nav harvest); statement NAV is month-end._")
     p("")
     p("== Realized P&L ==")
     if g and g.get("realized_thb"):
