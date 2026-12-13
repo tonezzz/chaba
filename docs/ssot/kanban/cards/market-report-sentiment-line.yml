@@ -1,7 +1,7 @@
 id: market-report-sentiment-line
 title: 'market-report page: surface daily news-sentiment scores (xau/thb/set)'
-column: backlog
-updated: 2026-12-13 16:39
+column: doing
+updated: 2026-12-13 16:41
 brief: The lab computes daily per-asset sentiment (news_sentiment_{xau,thb,set}.csv on tony_dell) but the market-report
   page shows prices+research+news with no sentiment readout. Surface latest scores in the market:news block — completes
   the page's story.
@@ -51,9 +51,12 @@ comms:
 - at: 2026-12-13 16:39
   from: devin
   text: queued for processing
+- at: 2026-12-13 16:41
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -93,4 +96,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 16:41
