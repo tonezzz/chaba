@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
-column: doing
-updated: 2026-12-13 14:23
+column: backlog
+updated: 2026-12-13 14:24
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -116,14 +116,27 @@ comms:
   text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.5489482507989487 choice=halt backends={''noul'':
     ''jevos'', ''choice'': ''jevos''}) — SIGTERM to devin-task-20261213-130637-goal-data-backed-answer-to-doe; finish
     pass reports it failed'
+- at: 2026-12-13 14:24
+  from: mn01
+  text: 'finished (failed): stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record
+    — unit not-found reports collect — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 14:24
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-130637-goal-data-backed-answer-to-doe (429) — mn01
+    holds devin-lane claims ~30m; other lanes keep flowing
 action:
   type: dispatch
-  status: running
+  status: queued
   task_class: report_triage
   executor: claude
   executor_source: queue
-  runner: mn01
   repo: chaba
   attempts: 1
+  result: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit not-found
+    reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248 (sleep)
+    on client request. | devin-task-20261213-130637-goal-data-backed-answer-to-doe.service'
+  last_failure: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit
+    not-found reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248
+    (sleep) on client request. | devin-task-20261213-130637-goal-data-backed-a'
 claim:
   since: 2026-12-13 13:06
