@@ -1,7 +1,7 @@
 id: gdrive-mirror-staging-orphan-accumulation
 title: restic-gdrive-mirror ssh-leg staging accumulates orphans — gdrive hot tier grows unboundedly
 column: doing
-updated: 2026-12-13 10:28
+updated: 2026-12-13 10:31
 priority: medium
 spec: 'Found during backup-file-tier-restore-proof verification (2026-12-13). restic-gdrive-mirror.sh sync_leg()
   pulls ssh legs with `rsync -a` (NO --delete) into /dell-backup/gdrive-mirror-staging/<name>/ then `rclone sync
@@ -62,6 +62,13 @@ comms:
   text: 'investigating: staging consumers checked — only restic-gdrive-mirror.sh writes/reads /dell-backup/gdrive-mirror-staging
     (restore drill reads gdrive directly, comments only). Applying option (a): rsync -a --delete so staging mirrors
     producer; existing gdrive orphans self-heal via rclone sync delete on next run.'
+- at: 2026-12-13 10:31
+  from: devin
+  text: 'DONE (option a): sync_leg() ssh pull now `rsync -a --delete` — staging mirrors producer exactly; rclone
+    sync delete pass then purges the same orphans from gdrive on the same run, so existing gdrive orphans self-heal
+    at the next 06:45 mirror, no manual cleanup. Consumer check: staging has no other readers (restore drill hits
+    gdrive directly). Commits 1f3d81538f2 + 360324e9321 on dispatch branch; ssot.jobs.yml + drill comments updated.
+    NOT yet live — needs ansible converge `playbooks/restic-gdrive'
 action:
   type: dispatch
   status: running
