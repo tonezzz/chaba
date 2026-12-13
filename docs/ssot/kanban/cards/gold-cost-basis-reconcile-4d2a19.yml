@@ -1,0 +1,39 @@
+id: gold-cost-basis-reconcile-4d2a19
+title: Reconcile real cost basis for held gold lots (46 old BG estimate -> verified)
+column: backlog
+updated: 2026-12-13 19:27
+brief: gold_position.json holds 46 old BG with an ESTIMATED ~$1,902/BG basis and an unverified Nov-2025..Oct-2026
+  gap. P&L, USD/THB conversion decisions and tax math all rest on that guess. Reconstruct the lot ledger from the
+  YLG statement/ledger archive and record verified per-lot cost.
+priority: high
+tags:
+- gold-lab
+- accounting
+spec: 'CONTEXT: 2026-12-13 reconciliation note in gold_position.json: 51 BG held; 46 old BG (~Oct-2025 cost est
+  $1,902) + 5 BG Nov-16 @1837.74. Sources available: gdrive:takeout-nest/classified/gold-ledger.csv (executed slip
+  rows incl email:* YLG confirmations), gold-ledger-notes.md (methodology), YLG monthly/daily statements referenced
+  by the 2026-12-12 session, and docs/kb/gold-trading-ylg.md.
+
+
+  BUILD:
+
+  1. scripts/live/gold_cost_basis.py in the gold lab: load the ledger (rclone cat gdrive default, --ledger PATH
+  override), replay buys/sells FIFO from the documented opening balance, and print remaining lots + weighted avg
+  cost + total BG.
+
+  2. Cross-check the replayed total against gold_position.json position_bg (51) and the latest YLG statement balance;
+  exit non-zero on mismatch.
+
+  3. --write updates gold_position.json buy_lots with the verified lots (evidence id per lot), leaving position_bg/asks/usd_lots
+  untouched.
+
+  4. Document any lot whose basis cannot be evidenced (opening balance) explicitly instead of estimating.
+
+
+  DONE WHEN: buy_lots in gold_position.json carry real evidence per lot (no ''est''), and the replay total matches
+  the statement balance.'
+ref: OPS-2349
+comms:
+- at: 2026-12-13 19:27
+  from: tony
+  text: card captured via board-api
