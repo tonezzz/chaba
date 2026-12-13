@@ -294,8 +294,8 @@ CONVERGES = [
     # docs/ssot/ssot.backup-repos.yml (card backup-freshness-heartbeat).
     # Copy-only file converge — .d/ paths trip MANUAL_PATTERNS so drift
     # is digest-only (human review), matching systemd-governance's
-    # posture. Hosts with no declared repos end_host early — listed
-    # only where ssot.backup-repos.yml has entries (con01 has none).
+    # posture. Hosts with no declared repos end_host early — con01
+    # gained restic-con01-gdrive 2026-12-13.
     ("playbooks/backup-heartbeat-converge.yml", "tony-dell",
      "backup_heartbeat_apply"),
     ("playbooks/backup-heartbeat-converge.yml", "tony-omen",
@@ -307,6 +307,8 @@ CONVERGES = [
     ("playbooks/backup-heartbeat-converge.yml", "mn01",
      "backup_heartbeat_apply"),
     ("playbooks/backup-heartbeat-converge.yml", "tony-macbook",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "con01",
      "backup_heartbeat_apply"),
     # embed-pool-converge.yml converges embed-pool-shim.service env
     # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
