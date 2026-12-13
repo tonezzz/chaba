@@ -12,8 +12,10 @@ documenting the split, bank-plane code, this guard) are expected; the
 value is catching NEW stragglers at commit time, not zero output.
 
 Usage:
-  mddb-plane-guard.py [repo_dir ...] [--units-dir DIR] [--strict]
+  mddb-plane-guard.py [repo_dir ...] [--units-dir DIR] [--strict] [--staged]
 Defaults: chaba repo root + ../ada-voice when present.
+--staged scans only `git diff --cached` files in the cwd repo — the
+pre-commit hook mode; repo_dir args are ignored.
 Advisory by default (exit 0) — hits need human review; false positives
 are expected for bank-plane files that mention migrated names in passing.
 --strict exits 1 on any hit for CI gating once the backlog is triaged.
@@ -61,7 +63,6 @@ ALLOW = {
     "scripts/devnest/verify-opencode-models.py",  # ocb-model-verify lives :11023
     "ansible/files/antigravity/agy-readonly/server.py",  # generic proxy — MEM-2249 boundary class
     "stacks/web/public/apps/routes.json",  # eye-mddb app route on mddb host
-    "scripts/ada/recall-canary.yml",       # expect_text '11023' = stale test datum, noted
 }
 
 
@@ -113,8 +114,29 @@ def scan_units(units_dir: Path) -> list[str]:
     return hits
 
 
+def staged_files(root: Path) -> list[Path]:
+    """`git diff --cached --name-only` under root, existing files only."""
+    import subprocess
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "diff", "--cached",
+             "--name-only", "--diff-filter=ACM"],
+            capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    files = []
+    for rel in out.stdout.splitlines():
+        p = root / rel
+        if not p.is_file() or any(part in SKIP_DIRS for part in p.parts):
+            continue
+        if p.suffix in SCAN_EXT or p.suffix in {"", ".service", ".timer"}:
+            files.append(p)
+    return files
+
+
 def main() -> int:
     strict = "--strict" in sys.argv
+    staged = "--staged" in sys.argv
     units_dir = None
     skip = False
     args = []
@@ -133,20 +155,24 @@ def main() -> int:
         units_dir = Path(sys.argv[i + 1])
     here = Path(__file__).resolve()
     chaba = here.parents[2]
-    roots = [Path(a).resolve() for a in args] or [
-        chaba, chaba.parent / "ada-voice"]
     findings: list[str] = []
-    for root in roots:
-        if not root.is_dir():
-            continue
-        for p in iter_files(root):
+    if staged:
+        root = Path.cwd().resolve()
+        for p in staged_files(root):
             findings.extend(scan_file(p, root))
+    else:
+        roots = [Path(a).resolve() for a in args] or [
+            chaba, chaba.parent / "ada-voice"]
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for p in iter_files(root):
+                findings.extend(scan_file(p, root))
     if units_dir and units_dir.is_dir():
         findings.extend(scan_units(units_dir))
     for f in findings:
         print(f"FLAG {f}")
-    print(f"mddb-plane-guard: {len(findings)} hit(s) across "
-          f"{len(roots)} root(s)")
+    print(f"mddb-plane-guard: {len(findings)} hit(s)")
     return 1 if (strict and findings) else 0
 
 
