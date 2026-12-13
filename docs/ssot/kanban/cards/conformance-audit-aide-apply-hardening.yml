@@ -1,7 +1,7 @@
 id: conformance-audit-aide-apply-hardening
 title: 'audit-aide-converge.yml: add card_id assert + pre-mutation backup to apply gate'
-column: doing
-updated: 2026-12-13 10:53
+column: review
+updated: 2026-12-13 10:58
 brief: 'Conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-audit-aide-converge-yml.json (debt):
   the gated apply lacks the card_id/card_ref assert required by ssot.ansible-change-procedure.yml var_contract.gated_apply,
   and mutates /etc/aide/aide.conf + /etc/audit/* without a workflow step-6 timestamped backup.'
@@ -67,14 +67,46 @@ comms:
     + /etc/audit/rules.d/* to /etc/audit-aide-backup-<ts>/ before mutation, path echoed as rollback evidence; (3)
     --check --diff mn01,idc02 report path unchanged (ok=4 changed=0 both). Apply-gate assert verified failing without
     card_id; backup task skips cleanly under --check.'
+- at: 2026-12-13 10:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/25691213-105001-in-ansible-playbooks-audit-aid/transcript.json
+    | devin-task-2569121'
+- at: 2026-12-13 10:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 10:58
+  from: chaba
+  text: pushed dispatch/25691213-105001-in-ansible-playbooks-audit-aid to origin
+- at: 2026-12-13 10:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 10:58
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 10:58
+  from: chaba
+  text: auto-merged 7c5be81a (dispatch/25691213-105001-in-ansible-playbooks-audit-aid) → origin/master
+- at: 2026-12-13 10:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-105001-in-ansible-playbooks-audit-aid,
+    branch dispatch/25691213-105001-in-ansible-playbooks-audit-aid'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 al/share/devin-dispatch/tasks/25691213-105001-in-ansible-playbooks-audit-aid/transcript.json |
+    devin-task-25691213-105001-in-ansible-playbooks-audit-aid.service: Consumed 55.317s CPU time over 3min 26.847s
+    wall clock time, 1.1G memory peak.'
+  verified: true
 claim:
   since: 2026-12-13 10:49
+review_kind: verify
