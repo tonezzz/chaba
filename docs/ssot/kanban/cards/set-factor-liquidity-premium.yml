@@ -1,0 +1,29 @@
+id: set-factor-liquidity-premium
+title: SET factor disentangle — is mom6 edge just the liquidity/neglect premium?
+column: backlog
+updated: 2026-12-13 12:54
+brief: 'OPS-2277 found the mom6 basket edge collapses under a liquidity floor (SET50 +183%->+56%, SET100 +372%->+94%)
+  — momentum picks lean on thin names (JTS 31.8% of months @ ~5M THB/day). Question: is the factor momentum at all,
+  or just an illiquidity/neglect premium? Test turnover (and a size proxy if derivable) as a STANDALONE sorting
+  factor plus momentum-within-liquidity-strata on the same panel. Research-only.'
+priority: medium
+program: set-trading-strategy
+tags:
+- research
+spec: 'On tony-dell exec checkout experiments/gold-thb-usd-causality (data lives there, gitignored): data/set50_stocks/
+  (51 names) + data/set100_stocks/ (100 names) daily OHLCV 2016->2026-12-11; index benches data/set50.csv + data/set100.csv.
+  First check CSV schema (date,open,high,low,close,volume? — turnover = volume*close if no turnover column; document
+  which). Reuse live/set_factor_paper.py machinery (now parameterized: --data/--stocks/--bench/--out) or research/factor_test.py
+  — same conventions: monthly month-end rebalance, top-10 equal weight, 0.15% cost x turnover, window 2016-01-04->2026-12-11.
+  Runs: (a) turnover-ASC basket — bottom-10 by trailing-12m median daily turnover (the neglect premium candidate);
+  (b) turnover-DESC top-10 (liquid names — should be ~index); (c) mom6 top-10 restricted to names above median trailing
+  turnover (momentum-within-liquid); (d) optional size proxy if market cap derivable (shares outstanding not in
+  CSVs — skip if not, turnover is the proxy). Report total ret/CAGR/Sharpe/maxDD per run vs both benches, on BOTH
+  universes where sensible. Deliverable: docs/reports/2026-12-1X-liquidity-premium-disentangle.md + summary JSONs
+  under docs/reports/<slug>/ + comm on card set-trading-strategy (OPS-2222). Verdict needed: does mom6 add anything
+  beyond turnover sorting? Do NOT touch live ledgers/jobs.'
+ref: OPS-2285
+comms:
+- at: 2026-12-13 12:54
+  from: tony
+  text: card captured via board-api
