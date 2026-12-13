@@ -1,0 +1,24 @@
+id: gdrive-mirror-staging-orphan-accumulation
+title: restic-gdrive-mirror ssh-leg staging accumulates orphans — gdrive hot tier grows unboundedly
+column: backlog
+updated: 2026-12-13 09:43
+priority: medium
+spec: 'Found during backup-file-tier-restore-proof verification (2026-12-13). restic-gdrive-mirror.sh sync_leg()
+  pulls ssh legs with `rsync -a` (NO --delete) into /dell-backup/gdrive-mirror-staging/<name>/ then `rclone sync
+  staging/ -> gdrive:chaba-*`. Files deleted at the producer stay in staging forever and are re-synced to gdrive
+  permanently — dst accumulates every file ever synced. This defeats the mddb-backup-remote-retention bound on the
+  gdrive hot tier (~10G/week growth flagged on idc02-disk card): retention deletes local dumps, archives to gdrive:chaba-mddb-archive,
+  but the dumps ALSO stay in gdrive:chaba-mddb-backups via staging. Live evidence 2026-12-13: newest object in gdrive:chaba-mddb-backups
+  is mddb-20261122-0230.db.gz which has NO counterpart in idc02:~/mddb-backups-idc03 (deleted by retention) — the
+  file-tier restore drill now skips such orphans (+N orphan(s) skipped in comms) but the gdrive growth is real.
+  Fix options: (a) add --delete to the staging rsync so staging mirrors the producer exactly (staging is a pure
+  pull cache — verify no leg relies on accumulation first); (b) periodic staging wipe/rebuild; (c) rclone sync direct
+  from remote via sftp backend (bigger change, drops the staging cache). Recommend (a) after checking staging has
+  no other consumers.'
+note: Surfaced by the new file-tier leg of restic-restore-drill (card backup-file-tier-restore-proof, 2026-12-13).
+  Drill tolerates orphans; this card is about the underlying mirror semantics.
+ref: OPS-2260
+comms:
+- at: 2026-12-13 09:43
+  from: devin
+  text: card captured via board-api
