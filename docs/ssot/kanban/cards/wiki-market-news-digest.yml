@@ -1,0 +1,47 @@
+id: wiki-market-news-digest
+title: 'Wiki: publish market-news digest to MediaWiki News (DevNest standard)'
+column: backlog
+updated: 2026-12-13 17:10
+brief: 'Tony 2026-12-13: ''are we not using wiki?'' — the MediaWiki News tree (wiki.h3.gizmo-thailand.com) is scaffolding-only:
+  17 pages, tests + 1 real story. The operational news layer (WP CPT, CMS market:news, lab sentiment) is live but
+  nothing publishes to the wiki''s public archive plane. Add a Markets desk + scheduled curated digest via /publish
+  -> MediaWikiSink.'
+priority: medium
+tags:
+- wiki
+- news
+- market
+spec: 'Goal: finance news gets a durable public archive on the wiki, per docs/ssot/apps/ssot.mediawiki-news.yml
+  — NOT an RSS mirror (the standard forbids unverified firehose; digest = curated, evidence-backed).
+
+
+  1) HIERARCHY — add News/Desks/Markets desk to ssot.mediawiki-news.yml (branches e.g. Gold, FX-THB, SET, Macro)
+  OR use News/Countries/Thailand with market topics — dispatch picks per the geography/desk/topic rule (desk answers
+  editorial lens; Markets is a desk). Create the desk index page first.
+
+
+  2) DIGEST — new job (ssot.jobs.yml, idc03 near market-news-refresh or daily morning): compile the day''s finance
+  items — reuse market-news-feeds.json registry (post-OPS-2324 it''s a page->feed-name map over news-feeds.json)
+  + WP news CPT finance{gold,markets} items as the source pool — render a NewsReport wikitext digest (top ~10 items,
+  source links, per-asset sections), publish via board-api POST /publish with a canonical PublicationEvent (visibility=public,
+  confidence per evidence, idempotency_key=news-digest-YYYY-MM-DD). MediaWikiSink writes News/Desks/Markets/<date>
+  leaf + updates desk rollup.
+
+
+  3) POLICY GATE — ssot names Tony as human_editor approval role for public news. DECISION NEEDED (put a requests:
+  block on the card): (a) auto-publish daily digest (market news is public info, low risk — recommended), (b) queue
+  digests for Tony approval before publish, (c) auto-publish but only ''notable'' items above a significance threshold.
+  Default recommendation (a) — digest is compiled from already-public RSS, evidence=source links.
+
+
+  4) VERIFICATION — after first publish: fetch the leaf URL, confirm categories/desk links render, revision receipt
+  returned; wiki page visible publicly (visibility=public gate).
+
+
+  Done-when: desk exists, digest job registered+installed (verify timer active — OPS-2322 lesson), first leaf published
+  with receipt on card, policy choice recorded.'
+ref: OPS-2332
+comms:
+- at: 2026-12-13 17:10
+  from: tony
+  text: card captured via board-api
