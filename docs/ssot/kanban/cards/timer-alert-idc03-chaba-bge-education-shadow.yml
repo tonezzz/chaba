@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: doing
-updated: 2026-12-13 17:29
+updated: 2026-12-13 17:33
 priority: high
 tags:
 - timer-alert
@@ -114,6 +114,10 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-idc03-chaba-bge-education-shadow-17971577 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep: devin-task-timer-alert-idc03-chaba-bge-education-shadow-17971577 no longer active on idc02
+    but card still says running — sweeping its branch'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
@@ -163,5 +167,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:33
 claim:
   since: 2026-12-13 17:29
