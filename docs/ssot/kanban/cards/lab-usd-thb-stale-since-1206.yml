@@ -1,0 +1,45 @@
+id: lab-usd-thb-stale-since-1206
+title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
+column: backlog
+updated: 2026-12-13 16:47
+brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
+  but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
+  score ~1 week less than available.'
+priority: medium
+tags:
+- gold
+- lab
+- data-quality
+spec: 'Evidence (tony-dell exec checkout, experiments/gold-thb-usd-causality/data/): xau_usd.csv last row 2026-12-11;
+  usd_thb.csv last row 2026-12-06; aligned.csv + returns.csv end 2026-12-06. analyze.py ran clean (rc=0) — output
+  is correct given inputs; the THB source is the bottleneck.
+
+
+  Diagnose: which source feeds usd_thb.csv in collect.py (Yahoo THB=X? BOT API? other)? Check whether the fetch
+  is silently failing (stderr swallowed by job''s > /dev/null?), the source itself lags, or a date-parsing/timezone
+  edge drops recent rows. FX trades Sun->Fri so Dec-11 (Fri) data should exist.
+
+
+  Impact: every downstream consumer (analyze.py returns, score_window.py OOS eval, walkforward, tech_snapshot, paper_trade)
+  silently loses the last week of THB-leg data — the exact window where the newest sentiment/eval evidence lives.
+
+
+  Done-when: usd_thb.csv refreshed through latest trading day; root cause documented (source lag vs fetch bug vs
+  parsing); if source lags legitimately, note expected lag in lab README; outcome doc on card.'
+ref: OPS-2328
+comms:
+- at: 2026-12-13 16:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:47
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-13 16:47
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+claim: {}
