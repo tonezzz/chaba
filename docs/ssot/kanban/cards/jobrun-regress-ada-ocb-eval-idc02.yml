@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-ocb-eval-idc02
 title: Job-run regression — ada-ocb-eval on idc02
 column: backlog
-updated: 2026-12-13 11:04
+updated: 2026-12-13 12:58
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -189,9 +189,12 @@ comms:
 - at: 2026-12-13 11:04
   from: chaba
   text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 12:58
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -232,17 +235,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797133073.service:
-    Main process exited, code=exited, status=2/INVALI'
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-ta'
   sweep:
     stale_running: 2026-12-12 19:32
     zero_commit: 2026-12-12 19:32
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797133073.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-ta'
-  runner: idc02
 claim:
   since: 2026-12-13 10:37
 requests:
@@ -269,4 +268,3 @@ spec: "Job-run regression — ada-ocb-eval on idc02\nada-ocb-eval @ idc02:\n- sl
   weak_verifier:stage requires independent_devin, and quota_exceeded:S2 did 5/5) and is currently in retry backoff
   until 2026-12-12 21:26. Because the note explicitly states 'Generated b\n  answer: Acknowledge and snooze the
   card until the S3 stage policy and quota are cleared"
-awaiting_action: true
