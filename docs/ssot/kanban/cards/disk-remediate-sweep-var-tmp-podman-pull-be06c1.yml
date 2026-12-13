@@ -1,7 +1,7 @@
 id: disk-remediate-sweep-var-tmp-podman-pull-be06c1
 title: 'disk-remediate: sweep /var/tmp podman pull-staging + pytest basetemp orphans (omen / leak class)'
 column: doing
-updated: 2026-12-13 13:35
+updated: 2026-12-13 13:36
 priority: medium
 spec: 'Evidence: docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml — omen / hit 72%
   because /var/tmp held 28G: 13 orphaned /var/tmp/container_images_storage* podman pull-staging dirs (~27G, killed
@@ -72,6 +72,10 @@ comms:
     disabled snap rev count/size in assessment line. Verified --check --diff --limit tony-omen: ok=20 failed=0;
     live probes show pull-staging already cleaned (0 dirs, / at 44%), disabled snaps 9 revs ~1.5G reported. Job
     trail: docs/ssot/jobs/infrastructure/'
+- at: 2026-12-13 13:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-133204-evidence-docs-ssot-jobs-infras no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -81,5 +85,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 13:36
 claim:
   since: 2026-12-13 13:31
