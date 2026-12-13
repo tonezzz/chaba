@@ -493,10 +493,12 @@ def main():
         tflow = ttb_bank_flow()
         if tflow["txns"]:
             out["ttb_flow"] = tflow
+            def _alabel(a):
+                digs = re.sub(r"\D", "", a["acct"])
+                tag = digs[-4:] if digs else a["acct"]
+                return f"{a['bank']}/…{tag}"
             nets = ", ".join(
-                f"{a['bank']}/…{re.sub(r'[0-9X]', '', '') or ''}"
-                f"{re.sub(r'\\D', '', a['acct'])[-4:]} "
-                f"net {a['net_thb']:+,.0f}"
+                f"{_alabel(a)} net {a['net_thb']:+,.0f}"
                 for a in tflow["accounts"])
             out["gaps"].append(
                 f"TTB bank: no e-statements (balances unknown) — "
