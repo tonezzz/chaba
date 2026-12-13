@@ -462,12 +462,14 @@ BLOCK_RE = re.compile(
 def apply_block(body, block):
     """Same insertion contract as market-report-update.apply_block but
     for the <!-- market:research --> marker pair — the two jobs own
-    disjoint regions of the same page."""
+    disjoint regions of the same page. Heading search is
+    managed-block-aware (mru.first_heading_pos) so a fresh insert can't
+    land inside a sibling block (market:auto / market:news)."""
     if BLOCK_RE.search(body or ""):
         return BLOCK_RE.sub(lambda m: block, body, count=1)
-    m = re.search(r"^## ", body or "", re.M)
-    if m:
-        return body[:m.start()] + block + "\n\n" + body[m.start():]
+    pos = mru.first_heading_pos(body or "")
+    if pos >= 0:
+        return body[:pos] + block + "\n\n" + body[pos:]
     return (body or "").rstrip() + "\n\n" + block + "\n"
 
 

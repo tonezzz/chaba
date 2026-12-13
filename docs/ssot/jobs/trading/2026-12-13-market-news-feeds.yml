@@ -1,0 +1,100 @@
+title: Market news feeds — WP news CPT finance desk + market-report news block
+subtitle: card market-news-feeds-collect — one canonical collection, two surfaces
+icon: newspaper
+version: 1
+
+card: market-news-feeds-collect
+ref: OPS-2272
+date: 2026-12-13
+dispatch: 20261213-104318-two-parts-one-card-a-feeds-add
+
+question: |
+  Tony 2026-12-13: collect financial news for the trade project (gold lab +
+  SET trading). WP news CPT reserved finance{gold,markets} categories but no
+  feeds fed them; the market-report CMS page had prices + broker research but
+  no news flow. Design agreed in session: one canonical collection
+  (news-feeds.json -> WP news CPT), derived surfaces (CMS market:news block).
+
+deliverable: |
+  A) scripts/ada/news-feeds.json — 7 new feeds (fin-*/kaohoon):
+     gn-fin-gold-en / gn-fin-thb-en / gn-fin-set-en / gn-fin-dollar-en /
+     gn-fin-oil-en (Google News RSS, gl=US&ceid=US:en — Google 302s
+     TH:en queries to US:en anyway), gn-fin-th-th (hl=th&gl=TH&ceid=TH:th),
+     kaohoon-finance (direct Thai stock RSS https://www.kaohoon.com/feed).
+     Categories finance+gold|markets, tags google-news/finance/en|th,
+     per-feed require regex + max_items 10. Hourly wp-news-fetch on
+     idc03+tony_dell picks them up; slug dedup, no new infra.
+
+  B) scripts/ada/market-news-update.py + market-news-feeds.json — modeled
+     on flood-news-update.py; renders <!-- market:news --> into
+     ada-cms-pages market-report (en+th), content_md5-gated
+     (<!-- market:news-md5:... --> inside the block — unchanged item set
+     skips the MDDB write), registry doc ada-cms-automation/
+     'market-report:news' for enabled/interval_min/run_now (disjoint from
+     market-report-update's 'market-report' registry doc). Job
+     market-news-refresh registered in ssot.jobs.yml (idc03, hourly :10 —
+     clear of market-report-update 06:45 and market-research-ingest 14:45
+     windows); units rendered under systemd/generated/idc03/.
+
+feed_evaluation: |
+  * The Standard (thestandard.co.th): unreachable from probe host (conn
+    fail on all /feed variants) — skipped.
+  * Thansettakij: /feed returns SPA HTML, no RSS — skipped.
+  * efin (efin.finance): SPA, /feed -> HTML, /api/news/rss -> "Unknown
+    service" — no RSS — skipped.
+  * kaohoon.com/feed: real RSS (ข่าวหุ้นธุรกิจออนไลน์, ~10 items) — added.
+  * themomentum.co/feed works but is general-interest, not finance — skipped.
+  * Bangkok Post business feed was already present.
+
+regex_gotchas: |
+  * kaohoon RSS descriptions append "The post <title> appeared first on
+    ข่าวหุ้นธุรกิจออนไลน์" — bare 'หุ้น' in a require regex matches EVERY
+    item via the boilerplate. Guard: หุ้น(?!ธุรกิจ). Applied to all feeds
+    whose results can include kaohoon-sourced items.
+  * gn-fin-thb-en query 'USD/THB OR "Thai baht"' is dominated by Bybit
+    crypto-converter pages ("Convert 500 THB ... to SOL"). Fixed with a
+    title-anchored negative lookahead: \A(?!convert)(?=.*(?:usd.?thb|
+    \bbaht\b|exchange rate|forex|\bfx\b|\bthb\b)). news-fetch compiles
+    require with Python re, so lookaheads are legal.
+  * Google News en queries with gl=TH&ceid=TH:en 302 to gl=US&ceid=US:en —
+    use US:en directly (same result, no redirect hop).
+  * gn-fin-set-en is thin on weekends (US-edition GN indexes Thai stock
+    news slowly; ~1 item/72h on a Sunday) — correct but sparse; Thai
+    coverage comes from gn-fin-th-th + kaohoon + bangkokpost-business.
+
+clobber_hazard_fixed: |
+  market-report-update.apply_block and market-research-update.apply_block
+  inserted a missing managed block before the first '^## ' heading — but
+  the market-report page's only '## ' headings live INSIDE managed blocks,
+  so a fresh insert would have landed inside a sibling block and the next
+  sibling run would clobber it. Added MANAGED_RE + first_heading_pos() to
+  market-report-update.py (managed-block-aware heading search) and switched
+  both siblings' apply_block to it. market-news-update.py uses the same
+  helper via importlib (same pattern as market-research-update.py's mru
+  import). market-report page verified live: market:auto + market:news
+  coexist, md5 gate skips unchanged writes.
+
+verify: |
+  * news-fetch.py --dry-run per new feed — items shown (gold 10, thb 7,
+    set 1@weekend, dollar 10, oil 10, th 10, kaohoon 5).
+  * market-news-update.py --dry-run renders en+th blocks; real run
+    published market:news into ada-cms-pages market-report en+th
+    (verified by re-reading MDDB: both managed blocks intact);
+    --force rerun -> 'block unchanged' skips (md5 gate).
+  * WP landing: wp-boards.env exists only on idc03/tony_dell/tony_omen —
+    post-merge the hourly wp-news-fetch imports fin-* items with
+    finance/gold/markets categories (categories verified live: finance=15,
+    gold=16, markets=17; bangkokpost-business already lands there).
+    Check: curl 'https://boards.surf-thailand.com/wp/index.php?rest_route=
+    /wp/v2/news&categories=16&per_page=5'
+  * Job install post-merge + repo-sync:
+    render-jobs.py --host idc03 --ids market-news-refresh --install
+
+notes: |
+  * tests/ops/test_render_jobs.py has a PRE-EXISTING failure on master:
+    tony_omen/ada-tg-webhook-watch + devin-dispatch-tg-watch units declared
+    in ssot.jobs.yml but missing from systemd/generated/ (verified on clean
+    tree). Unrelated to this card — left for its own fix.
+  * news-digest.py / news-situation.py consume the WP news CPT unchanged —
+    finance items flow through; situation sweep only watches disaster
+    categories (finance correctly excluded).

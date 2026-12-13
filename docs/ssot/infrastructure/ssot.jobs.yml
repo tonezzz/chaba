@@ -8437,6 +8437,28 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     estimated trade-date bid, plus a daily mark section in the report /
     My-Funds page. Committed bootstrap snapshot:
     experiments/kasset-fund-recon/inputs/kasset-nav/.'
+- id: market-news-refresh
+  name: Hourly market-report news block refresh (:10)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*:10:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/market-news-update.py
+  env:
+    MDDB_BASE_URL: http://100.102.134.91:11027/v1
+  note: 'Card market-news-feeds-collect (2026-12-13). Renders the <!-- market:news -->
+    block into ada-cms-pages market-report (en+th) from the finance RSS feeds in
+    scripts/ada/market-news-feeds.json (same gn-fin-*/kaohoon feeds that feed the WP
+    news CPT via news-feeds.json). content_md5-gated — unchanged item set skips the
+    MDDB write. Disjoint markers vs <!-- market:auto --> (market-report-update.py,
+    tony_omen 06:45) and <!-- market:research --> (market-research-ingest, tony_dell
+    14:45); :10 hourly lands clear of both windows and their persistent catchups.
+    Run state in ada-cms-automation registry doc market-report:news (enabled/
+    interval_min/run_now). MDDB_BASE_URL pinned per flood-news convention.
+    Install after merge + repo-sync: render-jobs.py --host idc03 --ids
+    market-news-refresh --install.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
