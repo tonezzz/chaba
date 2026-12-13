@@ -1,6 +1,6 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
-column: backlog
+column: doing
 updated: 2026-12-13 17:48
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
@@ -111,13 +111,16 @@ comms:
 - at: 2026-12-13 17:48
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:48
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: codemod
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-13 17:22
     dirty: 1
@@ -125,5 +128,6 @@ action:
   last_failure: 'exit=143 ice: No such file or directory | devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
     Failed to open /run/user/1001/systemd/transient/devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
     No such file or directory'
+  runner: mn01
 claim:
-  since: 2026-12-13 17:35
+  since: 2026-12-13 17:48

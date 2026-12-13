@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
 column: doing
-updated: 2026-12-13 17:40
+updated: 2026-12-13 17:48
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -542,6 +542,13 @@ comms:
     finished (failed): start failed: staged profi; [embed-pool-capacity-aware-racing] finished (failed): start failed:
     staged profi; [mddb-embed-idc02-down-20261205] FIXED 2026-12-05 ~08:20 ICT: started via ansibl; [ops-kanban-commit-guard]
     [auto-dispatch] paused after 3 cons'
+- at: 2026-12-13 17:48
+  from: devin
+  text: 'Phase 2 implemented in dispatch worktree (commit 5f85fb70fba): (a) scripts/embed/embed-pool-capacity-producer.py
+    + 5 ssot.jobs.yml timers (2min) publishing embed_ready/load_per_core/queue_depth to MDDB embed-pool-capacity
+    keyed by ssot host — kk-mac leg produced on idc03 via :11447 admission shim, dell via loopback :11434; (b) embed-pool-shim
+    capacity tiering — saturated/not-ready upstreams join 4s late within each tier, dead-cooldown hard floor, stale>600s/missing=unknown=no
+    penalty, all-penali'
 action:
   type: dispatch
   status: running
