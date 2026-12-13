@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
 column: doing
-updated: 2026-12-13 17:19
+updated: 2026-12-13 17:24
 priority: high
 tags:
 - timer-alert
@@ -196,6 +196,10 @@ comms:
   text: 'Dispatch complete — diagnosis posted above. Deliverables: docs/ssot/jobs/ops/2026-12-13-aihub-credit-usage-sweep-exit-code-diagnosis.yml
     (committed on dispatch branch 4795398), follow-up card timer-sentinel-expected-alert-exit-gap (OPS-2335). No
     state modified; safe to close as diagnosed — unit exits nonzero by design on warn/crit.'
+- at: 2026-12-13 17:24
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-171734-the-goal-is-to-investigate-the no longer active on tony-macbook
+    but card still says running — sweeping its branch'
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to
@@ -211,5 +215,7 @@ action:
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:24
 claim:
   since: 2026-12-13 17:16
