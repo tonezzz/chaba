@@ -1,7 +1,7 @@
 id: vi-paper-off-cycle-monitor-weekly-mark-a-da33ab
 title: 'vi-paper off-cycle monitor: weekly mark + anomaly alert (no trading)'
 column: doing
-updated: 2026-12-13 15:03
+updated: 2026-12-13 15:05
 spec: "Close the 'quarterly cadence is slow' gap WITHOUT changing strategy. Add a weekly monitor job for the vi-paper
   ledger: mark-to-market only (scripts/vi-paper.py status already does this — no trades, no writes to ledger).\n\nBEHAVIOR:\n-
   Weekly (suggest Sun 06:00 Asia/Bangkok, after weekend data settles) run vi-paper.py status\n- Compare vs last
@@ -43,6 +43,11 @@ comms:
     was a linked unit running a stale scripts/-only ; [mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f]
     Dispatch closeout:; `docs/ssot/infrastructure/ssot.home-assistant.tony.yml` is stale (still says hos; `render-jobs.py
     --host <h>` regenerates ALL of a host''s units'
+- at: 2026-12-13 15:05
+  from: devin
+  text: 'dispatch picked up: designing scripts/vi-paper-monitor.py (importlib reuse of vi-paper.py mark logic, alert-only
+    via deduped board-api /inbox), ssot.jobs.yml entry vi-paper-monitor Sun 06:00 Asia/Bangkok on tony_dell, render-jobs
+    generated units + remote --install. condition_path will guard the not-yet-merged script.'
 action:
   type: dispatch
   status: running
