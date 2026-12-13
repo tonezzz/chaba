@@ -1,0 +1,24 @@
+id: set-factor-paper-liqgate
+title: SET factor paper — liquidity-gated momentum variant (OOS)
+column: backlog
+updated: 2026-12-13 12:50
+brief: 'Follow-up to OPS-2277 finding: the mom6 basket edge is substantially illiquid-name momentum (full-hist >=50M
+  THB/day floor: SET50 +183%->+56%, SET100 +372%->+94%). Add a liquidity gate to set_factor_paper.py (e.g. --min-turnover
+  filter on trailing-12m median turnover) and run a parallel OOS ledger so forward evidence tests the GATED strategy,
+  not just the raw one. Research-only; existing ledgers untouched.'
+priority: medium
+program: set-trading-strategy
+tags:
+- research
+spec: 'On tony-dell exec checkout experiments/gold-thb-usd-causality: (1) add --min-turnover THB/day option to live/set_factor_paper.py
+  — filter universe at each rebalance by trailing median daily turnover (compute from the same price CSVs; volume*close
+  or turnover column if present — check CSV schema first). (2) Wire a second daily job or extend set-factor-paper
+  to also emit a gated ledger (paper/<tag>_liqgate_oos_*.csv) — same mom6/top10/monthly rules, gate applied at selection
+  time only (point-in-time, no lookahead: turnover window must end at rebalance date). (3) Declare in ssot.jobs.yml
+  only if a new timer is needed — prefer extending the existing set-factor-paper job to write both ledgers in one
+  run. (4) Report first-month ledger state on card set-trading-strategy.'
+ref: OPS-2284
+comms:
+- at: 2026-12-13 12:50
+  from: tony
+  text: card captured via board-api
