@@ -1,7 +1,7 @@
 id: conformance-devin-desktop-capability
 title: Declare devin_desktop capability in ssot.host-software.yml (or document exclusion)
-column: backlog
-updated: 2026-12-13 10:49
+column: doing
+updated: 2026-12-13 10:51
 spec: 'Found by conformance sweep 2026-12-12 (unit ansible/playbooks/devin-desktop-update.yml, verdict docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-update-yml.json).
   ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software,
   but there is no `devin_desktop` capability — the devin-desktop .deb on the four devin_desktop_hosts (tony-dell,
@@ -48,10 +48,17 @@ comms:
   from: chaba
   text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
     — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 10:51
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 10:51
