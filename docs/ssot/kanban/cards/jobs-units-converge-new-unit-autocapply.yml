@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: doing
-updated: 2026-12-13 16:34
+updated: 2026-12-13 16:38
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -57,6 +57,12 @@ comms:
     fails rc=2 on not-yet-installed manifest units (syst; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user
     of the hos; ansible `command` tasks skip in --check mode; read-only probes need `check_mode:; ssot.jobs.yml
     jobs can be declared+generated yet never instal'
+- at: 2026-12-13 16:38
+  from: devin
+  text: 'dispatch started (con01 worktree). Plan: ship option (a) — copy stays the ungated inert/whitelist-safe
+    converge, enable/start stays gated; drop per-item daemon_reload (160 reloads/run -> 1 conditional reload; verified
+    systemd lazy-loads unit files so enable works without it). Will verify --check --diff on a host with pending
+    new-unit drift.'
 action:
   type: dispatch
   status: running
