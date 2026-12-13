@@ -1,7 +1,7 @@
 id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
 column: review
-updated: 2026-12-13 14:17
+updated: 2026-12-13 14:18
 brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
   /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
@@ -232,6 +232,10 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-141130-goal-update-board-api-memory-d,
     branch dispatch/20261213-141130-goal-update-board-api-memory-d'
+- at: 2026-12-13 14:18
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-141130-goal-update-board-api-memory-d on
+    con01 — if the work was never pushed it may be gone'
 requests:
 - id: the-card-requests-migrating-ag-cb82cf
   ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
@@ -261,6 +265,7 @@ action:
   sweep:
     stale_running: 2026-12-13 13:37
     zero_commit: 2026-12-13 13:37
+    session_gone: 2026-12-13 14:18
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
     hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: con01
