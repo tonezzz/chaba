@@ -1,0 +1,42 @@
+id: tony-dell-tmp-pressure
+title: tony-dell /tmp tmpfs 80% full — reaper needed + adobe-stock quota failures
+column: backlog
+updated: 2026-12-13 18:05
+brief: 'Sweep 2026-12-13: /tmp on tony-dell is tmpfs 7.5G at 80% (6.0G used). Already breaking jobs (adobe-stock-reindex-sync
+  ''Disk quota exceeded'' on reindex.json) and will break more. Needs a reaper job or size cap per host-hygiene
+  rules.'
+priority: medium
+tags:
+- host-hygiene
+spec: 'Measured 2026-12-13 ~18:0x ICT: /tmp 6.0G/7.5G tmpfs. Top consumers: takeout-x-djhlr8ow 2.1G (Google Takeout
+  extraction — verify no active job), chrome-main-cache 889M, pytest-of-tony 667M, chaba-sec1936 642M, dispatch-merge-zwf93dr9
+  503M, pc-tree 230M, devin-overflows-1000 157M, set-archive-full.zip 98M, chrome-relaunch6.log 94M, bnb0.4x/0.5x
+  installer dirs ~200M combined.
+
+
+  Work: (a) one-time safe reap of clearly-stale dirs (old dispatch-merge-*, pytest-of-tony from finished runs, takeout-x
+  if extraction done) — VERIFY nothing active owns them first (fuser/lsof); (b) durable fix per docs/kb/host-hygiene-rules.md
+  — tmp reaper job in ssot.jobs.yml (e.g. daily, delete /tmp entries older than N days owned by job patterns) or
+  systemd-tmpfiles config; (c) optionally redirect the biggest writers (adobe reindex.json, takeout) off /tmp to
+  ~/var.
+
+
+  Done-when: /tmp <50% and a reaper mechanism declared; adobe-stock-reindex-sync next run passes.'
+ref: OPS-2344
+comms:
+- at: 2026-12-13 18:04
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 18:05
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-13 18:05
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+claim: {}
