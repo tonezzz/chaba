@@ -23,3 +23,5 @@ xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh
 .venv/bin/python live/parse_set_filings_xlsx.py
 cp data/set50_factsheets/fundamentals_panel.jsonl \
    "data/set50_factsheets/panels/$(date +%F).jsonl"
+cp data/set50_factsheets/xlsx_panel.jsonl \
+   "data/set50_factsheets/panels/$(date +%F).xlsx.jsonl"
