@@ -21,7 +21,9 @@ nest-bench/orch. Each run writes reports/nest/nest-overview.yml
 appends one timeline event — staleness is observable by L3.
 
 Env:
-    MDDB_BASE_URL   default http://100.102.134.91:11023/v1
+    MDDB_BASE_URL   memory plane, default http://100.102.134.91:11023/v1
+    MDDB_CMS_URL    content plane (ada-cms-*), default :11027
+    MDDB_OPS_URL    ops plane (ada-ha-scenario-reports), default :11025
 
 Usage: nest-overview.py [--force] [--dry-run]
 """
@@ -48,15 +50,25 @@ MDDB = os.environ.get(
     "MDDB_BASE_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 MDDB_CMS = os.environ.get(
     "MDDB_CMS_URL", "http://100.102.134.91:11027/v1").rstrip("/")
+MDDB_OPS = os.environ.get(
+    "MDDB_OPS_URL", "http://100.123.163.11:11025/v1").rstrip("/")
 _CMS_COLS = ("ada-cms-", "chaba-", "kb-")
 _CMS_EXACT = {"documents", "infrastructure-ssot", "devin-kb", "ada-tools",
               "ada-scenario", "ada-session-audit", "ada-tool-profile", "ssot"}
+# Mirrors backend/mddb_client.py OPS_COLLECTION_PREFIXES (ada-voice) —
+# ops telemetry lives on the :11025 plane, banks/memory on :11023.
+_OPS_PREFIXES = ("host-logs", "ada-ha-events-", "ada-ha-actions-",
+                 "ada-ha-snapshots-", "ada-ha-recall-summary-",
+                 "ada-ha-scenario-reports", "yomi-digest")
 
 
 def _base(payload):
     c = str((payload or {}).get("collection", ""))
-    return (MDDB_CMS if c.startswith(_CMS_COLS) or c in _CMS_EXACT
-            else MDDB)
+    if c.startswith(_CMS_COLS) or c in _CMS_EXACT:
+        return MDDB_CMS
+    if c.startswith(_OPS_PREFIXES):
+        return MDDB_OPS
+    return MDDB
 
 
 COLLECTION = "ada-cms-pages"
