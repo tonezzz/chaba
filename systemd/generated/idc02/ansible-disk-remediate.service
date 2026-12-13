@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily ansible disk remediate T1 (pressure-gated apply, infra Linux) (job:ansible-disk-remediate, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/disk-remediate.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=2700
+ExecStart=/usr/bin/ansible-playbook playbooks/disk-remediate.yml --limit idc02:idc03:tony-dell:tony-omen:mn01:con01 -e disk_remediate_apply=true
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ansible-disk-remediate --host idc02 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

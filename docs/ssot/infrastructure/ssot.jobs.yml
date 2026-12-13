@@ -8337,13 +8337,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     appends new downloadUrls to filing_manifest.jsonl and downloads only
     new zips to data/set50_factsheets/filings/<T>/. Then
     parse_set_factsheets.py rebuilds fundamentals_panel.jsonl +
-    fundamentals_latest.csv. Scripts are tracked on master under
-    experiments/gold-thb-usd-causality/live/ (canonicalized
-    2026-12-13). First full run 2026-12-13: 861 API JSONs + 243/243 zips,
-    0 failures. Sibling: set50-factsheet-collect (OPS-2250) runs the
-    superset chain daily 18:30 incl. xlsx_panel + dated panel archive —
-    this weekly entry kept per Tony''s call 2026-12-13 as an independent
-    mid-week refresh lane; redundant fetch overlap is accepted.'
+    fundamentals_latest.csv. Scripts are untracked in the exec checkout
+    live/ dir (same pattern as the wayback harvester). First full run
+    2026-12-13: 861 API JSONs + 243/243 zips, 0 failures.'
 - id: portfolio-morning-digest
   name: My-Portfolio Telegram digest — 07:00 ICT morning summary
   host: tony_dell
@@ -8363,26 +8359,38 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     portfolio-my-page to on_calendar 07:00 daily (morning-edition
     model — page as daily snapshot, My-Gold/My-Funds pages carry
     intraday) and disable this timer.'
-- id: set-factsheet-harvest
-  name: SET50 factsheet harvest — weekly API + filing-zip refresh
-  host: tony_dell
+- id: ansible-disk-remediate
+  name: Daily ansible disk remediate T1 (pressure-gated apply, infra Linux)
+  host: idc02
   dispatch: systemd
   emit_run: true
-  on_calendar: Sun *-*-* 09:00:00
+  on_calendar: '*-*-* 05:30:00 Asia/Bangkok'
   persistent: true
-  timeout: 1h
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh >> %h/set-eval/factsheet-harvest.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/factsheet-harvest.log 2>&1'
-  note: 'card set50-factsheet-wayback-history / OPS-2222 — weekly refresh
-    of the SET factsheet harvest on tony-dell. fetch_set_bulk.py all
-    --refresh re-pulls the 17 /api/set/* endpoints for all 52 non-index
-    tickers (Incapsula: one warmed xvfb Chrome session; page-context
-    fetch for www.set.or.th, cookie-jar ctx.request for weblink zips),
-    appends new downloadUrls to filing_manifest.jsonl and downloads only
-    new zips to data/set50_factsheets/filings/<T>/. Then
-    parse_set_factsheets.py rebuilds fundamentals_panel.jsonl +
-    fundamentals_latest.csv. Scripts are untracked in the exec checkout
-    live/ dir (same pattern as the wayback harvester). First full run
-    2026-12-13: 861 API JSONs + 243/243 zips, 0 failures.'
+  timeout: 45m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/disk-remediate.yml'
+  exec: >-
+    /usr/bin/ansible-playbook playbooks/disk-remediate.yml
+    --limit idc02:idc03:tony-dell:tony-omen:mn01:con01
+    -e disk_remediate_apply=true
+  note: 'Closes the detect->fix loop (2026-12-13): disk-headroom detects
+    and cards, this job remediates. Policy already confirmed 2026-12-06
+    in the playbook header — auto-apply Tier-1 rebuildable/ephemeral
+    only, infra Linux hosts. Internally pressure-gated: needs_fix
+    requires root >= ceiling (ssot.audit.hosts max_root_disk_percent,
+    default 90) or < 15GiB free, so a healthy day costs one df per host
+    and exits. Playbook asserts keep blast radius honest: apply=true
+    requires --limit (satisfied by the explicit host list) and
+    disk_cleanup_tier must be 1. Eligible set excludes macOS member
+    devices and kk-mac (disabled) — same boundary as the playbook''s
+    all:!macos:!disabled. T1 set after the 2026-12-13 fixes: uv/pip/go/
+    npm/pnpm caches, apt cache, journal vacuum, pytest tmp, podman
+    image prune; volumes stay report-only. Runs on idc02 — the
+    canonical ansible lane host (only idc02+tony-dell have
+    ansible-playbook installed). Failures surface via idc02''s
+    job-health-sweep -> job-auto-health card. 05:30 clears
+    dispatch-wt-clean (04:30), ansible-audit-board (06:30) and
+    ansible-repo-sync-report (06:45).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
