@@ -1,6 +1,6 @@
 id: classifier-staging-impossible-envelopes
 title: Queue-time classifier stages opencode envelopes for work the lane can never execute
-column: backlog
+column: doing
 updated: 2026-12-13 17:33
 priority: high
 tags:
@@ -66,14 +66,17 @@ comms:
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:33
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:32
     zero_commit: 2026-12-13 17:32
@@ -81,5 +84,6 @@ action:
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: finish report ''failed'';
     retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
     nothing'
+  runner: tony-dell
 claim:
-  since: 2026-12-13 17:30
+  since: 2026-12-13 17:33
