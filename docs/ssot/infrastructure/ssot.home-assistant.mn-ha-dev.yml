@@ -18,7 +18,7 @@ environments:
   dev:
     host: mn01   # migrated tony-dell -> idc03 2026-10-09 -> idc02 2026-10-26 -> mn01 2026-11-25
     container: mn-ha-dev
-    image: docker.io/homeassistant/home-assistant:2026.9.0
+    image: docker.io/homeassistant/home-assistant:2026.12.2
     runtime: rootless podman
     network: podman (was host-net on tony-dell)
     port: 8124
@@ -164,7 +164,10 @@ scripts:
 
 custom_components:
   dev_parity:
-    - ha_mcp_tools (port 9585; secret path /<PRIVATE_TOKEN>)
+    - ha_mcp_tools 9.5.0 (port 9585; secret path /<PRIVATE_TOKEN>) — upgraded
+      2026-12-13 with HA core 2026.12.2; pip_spec pin auto-removed by the
+      component's minor_version 1->2 entry migration (card
+      nesttools-ha-mcp-component-unpin-after-core-upgrade)
     - sunsynk-power-flow-card fork deployed to /config/www/ for dev testing
 
 entity_mocks:

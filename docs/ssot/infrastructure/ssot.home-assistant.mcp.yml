@@ -33,17 +33,21 @@ servers:
     webhook_id: mcp_ed77567866f1ebbb6fb091dc816cb550
     custom_component: ha_mcp_tools
     status: active
-    verified_at: '2026-10-26'
+    verified_at: '2026-12-13'
     notes: |
       Container migrated tony-dell -> idc03 2026-10-09 -> idc02 2026-10-26
       -> mn01 2026-11-25. Quadlet on mn01
       (~/.config/containers/systemd/mn-ha-dev.container) publishes
-      127.0.0.1:9585 and 100.106.196.22:9585 (tailnet-only; moved idc03 -> idc02 2026-10-26 -> mn01 2026-11-25). Same ha_mcp_tools
-      timeout patch as tony-ha applied to
-      ~/.config/mn-ha-dev/custom_components/ha_mcp_tools/embedded_server.py
-      (_READY_STALL_TIMEOUT_SECONDS=300s, _READY_TOTAL_CAP_SECONDS=900s).
-      Without this the MCP server timed out after 90s during slow imports on
-      HA 2026.9.0. Verified with mcp_list_tools 2026-09-09.
+      127.0.0.1:9585 and 100.106.196.22:9585 (tailnet-only; moved idc03 -> idc02 2026-10-26 -> mn01 2026-11-25).
+      Upgraded 2026-12-13: HA core 2026.9.0 -> 2026.12.2, component
+      2.0.1 -> 9.5.0, options.pip_spec pin auto-removed by the component's
+      minor_version 1->2 entry migration — embedded server now pairs to
+      the manifest pin ha-mcp==9.5.0 (no floating auto-update). Slow-import
+      timeout patch carried forward on the new constant names
+      (READY_STALL_TIMEOUT_SECONDS=300, READY_TOTAL_CAP_SECONDS=900 in
+      embedded_server.py). Verified: initialize reports ha-mcp 9.5.0,
+      tools/list=77 ha_* tools, ha_get_state sun.sun live, UI 200.
+      Job doc: docs/ssot/jobs/mcp-tools/2026-12-13-ha-mcp-9-5-unpin-component-upgrade.yml
     verified_tools:
       - ha_reload_core: reloaded 15 core components, brief groups API warning
       - ha_get_state: returned sensor.battery_1_charge_power state and attributes
