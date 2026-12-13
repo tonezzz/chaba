@@ -110,8 +110,13 @@ def main() -> int:
     rid = args.request_id or f"approve-{args.card}"
     body = {"id": args.card, "from": args.frm, "to": args.to,
             "request_id": rid, "ask": args.ask, "options": options}
-    if args.suggested:
-        body["suggested"] = args.suggested
+    # the default approve/hold menu's recommendation IS approve — record
+    # it so the request doesn't trip the ssot-optimize suggested nudge
+    # (ssot-card-schema-producer-fields). Custom --options-json menus
+    # carry no inherent recommendation: pass --suggested explicitly.
+    sug = args.suggested or ("" if args.options_json else "approve")
+    if sug:
+        body["suggested"] = sug
 
     if args.dry_run:
         print(json.dumps(body, indent=1))

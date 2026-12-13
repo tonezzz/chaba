@@ -868,9 +868,12 @@ Rails: you are processing kanban card '{id}' on runner '{host}'.
       -d '{{"id":"{id}","from":"devin","text":"<short status>"}}'
 - Do NOT push to git remotes unless the card spec explicitly says to.
 - If you need Tony to answer something, raise a board request instead of
-  stalling:
+  stalling — pass options (click-able choices) and suggested (your
+  recommendation, must match an option; the ssot-optimize gate flags
+  open requests without it — a recommended:true dict option or ★ in the
+  label auto-fills suggested):
     curl -s -X POST {api}/request -H 'Content-Type: application/json' \\
-      -d '{{"id":"{id}","from":"devin","ask":"<question>"}}'
+      -d '{{"id":"{id}","from":"devin","ask":"<question>","options":["<choice A>","<choice B>"],"suggested":"<choice A>"}}'
 - If you raised a request and kept working, the answer may arrive while
   you run: board-api appends it to $TASK_DIR/answers.jsonl (one JSON
   object per line: {{"at","card","from","request_id","answer"}}). Check
@@ -2997,7 +3000,11 @@ def _raise_input_request(cid: str, question: str, rid: str) -> None:
                 {"id": "answer", "label": "Answer — reply in chat",
                  "action": "none"},
                 {"id": "hold", "label": "Hold — leave blocked",
-                 "action": "hold"}]})
+                 "action": "hold"}],
+            # the blocked job's way forward is the answer — record it as
+            # the recommendation (ssot-optimize flags suggested-less
+            # open requests)
+            "suggested": "answer"})
         err = str((resp or {}).get("error") or "")
         if err and "duplicate" not in err.lower():
             print(f"{cid}: board input request failed: {err}")

@@ -73,7 +73,14 @@ card_schema:
              sweep closes verified dispatch cards itself — verify/absent
              kinds go column->done with an auto_close record; decide/
              triage and cards with open requests hold in review with a
-             comms note instead (never auto-closed)."
+             comms note instead (never auto-closed).
+             Producer default (2026-12-13, ssot-card-schema-producer-
+             fields): every board write path that lands a card in review
+             stamps review_kind=verify when neither review_kind nor
+             auto_done_when is declared — /card create, /action move,
+             runner finish, verify-close hold, merge-sweep holds. The
+             ssot-optimize gate flags any review card still missing
+             both."
   claim: {session: "worker session/task id", since: "datetime"}
   brief: "2-3 sentences max, plain language for the OPERATOR — situation
          first, then the expected action (review it / answer on the card
@@ -293,13 +300,22 @@ card_schema:
         a free-text box. Items are strings ('A — syncthing clipboard dir')
         or {id, label} objects; {id, label, action} additionally declares
         what answer-sweep executes when that option wins (queue|retry|
-        close|hold|none — knb-answer-action-triage). Answering posts the
+        close|hold|none — knb-answer-action-triage). {id, label,
+        recommended: true} marks the raiser's pick — board-api derives
+        suggested from it when suggested is absent. Answering posts the
         option text."
       suggested: "optional — must equal one of options[] (string item, the
         option's id or label, or the 'id — label' composite). A
         recommendation, NOT a default: the suggested option renders ★
         green/bold next to a one-click 'accept suggestion' button; nothing
-        auto-answers (kanban-request-suggested-answer)."
+        auto-answers (kanban-request-suggested-answer). Auto-derived
+        (2026-12-13, ssot-card-schema-producer-fields): when absent and
+        exactly one option is marked recommended — recommended:true on a
+        dict option or ★ in an option's id/label (the merge-sweep/
+        answer-sweep convention) — board-api records that option as
+        suggested. Producers should still pass suggested explicitly —
+        the ssot-optimize gate flags open requests that end up without
+        one."
       status: "open | answered"
       answer: null
       executed: "YYYY-MM-DD <verb> — stamped by answer-sweep.py when the
@@ -382,7 +398,10 @@ write_path:
       "raises a requests[] entry {id, ask, status: open, at, from, to?,
       options?, suggested?}; id is request_id or a slugged ask. 400 on
       missing ask, duplicate id, bad to, or a suggested that doesn't match
-      an option ('suggested requires options' when options absent). A request targeting tony (to absent/tony)
+      an option ('suggested requires options' when options absent). When
+      suggested is absent and exactly one option is marked recommended
+      (recommended:true or ★ in id/label), the marked option is recorded
+      as suggested automatically. A request targeting tony (to absent/tony)
       raised by a non-tony actor queues a push notification — debounced
       30s so bursts batch into one summary (board_notify.py; channel env
       BOARD_NOTIFY_CHANNEL, default HA iPhone push -> /chaba-admin/board).
