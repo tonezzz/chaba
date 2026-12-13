@@ -1,0 +1,75 @@
+title: KAsset Recon — Order-Ack Feed Closes All Era-B Residuals
+subtitle: Card kasset-kplus-transaction-source (OPS-2256) — recon residuals
+  verified via K PLUS / Wealth PLUS order acks, 2026-12-13
+icon: check
+
+report:
+  status: completed
+  completed_at: "2026-12-13"
+  summary: |
+    Card asked for a transaction-level source for K PLUS / K-My Funds
+    fund orders to close era-B recon residuals in
+    experiments/kasset-fund-recon, or per-residual documentation of why
+    they are un-closable.
+
+    Result: the order-ack feed (already harvested into
+    kasset_trades*.jsonl as role=order rows — date+fund+amount, no
+    units/NAV) was joined into kasset-recon.py and every residual is
+    now VERIFIED — zero unexplained.
+
+    Changes (kasset-recon.py):
+    - load_orders() + order_fund(): all role=order acks; the k-plus
+      parser sometimes leaves trailing text in Fund Code — leading
+      K-XXXX code extracted via regex.
+    - era_b_recon(orders=): each bank debit matched to a buy ack
+      (±5d, ±1% amount); the ack's fund is authoritative over the STM
+      channel label (Wealth PLUS orders for non-WP funds debit via
+      'K PLUS', k-plus plan orders via 'Wealth Plus'). Unmatched
+      debits fall back to channel/growth attribution as before.
+    - explain_residuals(): adjacent-month opposite-sign resid pairs
+      checked against _straddle_legs() — buy legs via month-end order
+      rule (units strike next statement), sell legs matched to the
+      ACTUAL bank redemption credit (the modeled T+n lag misses
+      holidays — a 23-Dec WP redemption paid 5-Jan). Verdicts
+      verified/partial/no-order-evidence land in the report +
+      kasset_summary.json era_b.resid_explanations.
+
+    Verified residuals (all settlement straddles, none unexplained):
+    - K-TREASURY 202412<->202501 (-22,033/+22,018u): the card's known
+      unexplained +22,018u = Dec-31-2024 ฿300k K PLUS buy ack; units
+      struck the Jan statement. est 22,015u vs mag 22,025u.
+    - K-WPBALANCED 202512<->202601 (-21,428/+21,000u): Dec-23-2025
+      ฿214,659.43 sell ack, bank credit landed 2026-01-05.
+      est 21,105u vs mag 21,214u.
+    - K-FIXED-A 202509<->202510 (-53,104/+54,830u): Sep-29/30 sells
+      ฿200k+฿550k paid Oct-1/2. est 52,924u vs mag 53,967u.
+
+    Dead ends documented (no transaction-level feed exists):
+    - 8 'นำส่งเอกสารกองทุนรวม' Gmail emails (2012-2017) = K-Mutual
+      Fund E News annual/semi-annual fund REPORT delivery links —
+      no transactions, no attachments.
+    - K-My Funds app: no public API; manual CSV/Excel/PDF export
+      only (docs/runbooks/investment-data-sources-kasset-set.md).
+    - K-Cyber Invest era: ka.cyberinvest@ unit-transaction confirms
+      already harvested (102 era-A confirm rows). Monthly
+      'Consolidated Statement' emails Oct-2017->Apr-2018 (10 PDFs,
+      national-ID password) are position snapshots, not transactions —
+      not yet harvested; would extend era A anchors ~16 months.
+      No KAsset statement emails exist after May-2018; the 2018-2024
+      gap has no email coverage at all.
+
+  verification: |
+    BANK_HARVEST_DIR=/tmp/kasset-test-bh (symlinks to tony-dell
+    ~/bank-harvest) python3 kasset-recon.py on tony-dell:
+    eraA realized -390,084.61; eraB proceeds 4,971,771.48 /
+    subscriptions 5,595,350.00 (unchanged); residual explanations
+    3 pairs verified, 0 partial, 0 no-order-evidence, 0 flagged
+    singles. Report section '-- residual explanations
+    (order-ack verified) --'; summary JSON gains
+    era_b.resid_explanations.
+
+  followups:
+    - Harvest the 10 monthly Consolidated Statement PDFs
+      (Oct-2017->Apr-2018) to extend era-A statement anchors past
+      2016-12 — position-level only, reduces auto_* estimation in
+      the K-GOLD tail.

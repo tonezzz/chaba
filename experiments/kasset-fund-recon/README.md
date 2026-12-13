@@ -37,15 +37,34 @@ fund trading history — three sources merged into one ledger:
   auto-subscriptions and un-emailed orders never generated confirms).
   Realized ≈ −฿390k, dominated by K-GOLD (−฿409k, gold bear market).
 - **B — K PLUS / Wealth PLUS 2024-2026**: monthly statement snapshots +
-  bank-verified cash legs + K PLUS switch acks. Redemptions ฿4.97M,
-  subscriptions ฿5.60M, realized ~+฿24k.
+  bank-verified cash legs + K PLUS switch acks + **order acks**
+  (date+fund+amount, no units/NAV) used to attribute debits and verify
+  residuals. Redemptions ฿4.97M, subscriptions ฿5.60M, realized ~+฿24k.
+  All monthly residuals verified against order evidence (see
+  `resid_explanations` in `kasset_summary.json`).
+
+## Residual verification (era B)
+
+`explain_residuals()` in `kasset-recon.py` classifies each monthly unit
+residual: opposite-sign adjacent-month pairs are settlement straddles
+checked against `_straddle_legs()` — buy legs via the month-end order
+rule, sell legs matched to the actual bank redemption credit (the T+n
+model misses holidays). Verdicts: `verified` / `partial` /
+`no-order-evidence`. As of 2026-12: 3 pairs, all verified —
+K-TREASURY Dec-24↔Jan-25 (฿300k month-end buy), K-WPBALANCED
+Dec-25↔Jan-26 (฿214.7k redemption paid 5-Jan), K-FIXED-A
+Sep-25↔Oct-25 (฿750k month-end redemptions). Zero unexplained.
 
 ## Known gaps (flagged in report)
 
 - KFI3MAF/KFI6MAQ realized unknown (positions predate email coverage).
 - K-OIL `end_units=13,150` — final exit Oct-2015→Dec-2015 uncaptured.
-- K PLUS direct orders generate no emails; era B relies on statements
-  + bank cash legs.
+- K PLUS / Wealth PLUS order acks carry amount only — units/NAV still
+  estimated at statement NAV (~0.5%); K-My Funds app has no API, manual
+  export only.
+- Monthly "Consolidated Statement" emails (Oct-2017→Apr-2018, 10 PDFs,
+  national-ID encrypted) are NOT yet harvested — they would extend era
+  A anchors ~16 months past the last 2016-12 snap.
 - Statement PDFs and `pdf-index.db` are NOT in git (size/PII) — era B
   needs tony-dell's `~/bank-harvest/`.
 
