@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
 column: doing
-updated: 2026-12-13 13:06
+updated: 2026-12-13 13:09
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -77,6 +77,18 @@ comms:
     (one bulk re-file stamping the same date on 160+ less; `USD/THB OR "Thai baht"` GN query is dominated by Bybit
     crypto-converter pages —; [ada-ocb-eval-fixture] raised request archive-guard-keep-open: PERMANENT FIXTURE;
     [gold-lab-news-sentiment-v2] primer injected 8 lesson(s): [la'
+- at: 2026-12-13 13:09
+  from: devin
+  text: 'Spec additions from 2026-12-13 review (Tony approved):
+
+
+    1) CROSS-VALIDATE with Alpha Vantage NEWS_SENTIMENT on the overlap window — it has time_from/time_to history
+    with per-article sentiment + relevance scores (a different construct than GDELT titles+lexicon). ~25 calls/day
+    free tier; weekly buckets make it feasible. If GDELT and AV disagree on the eval verdict, the answer is ''sentiment
+    construct matters'' — report both, don''t average.
+
+
+    2) LOOKBACK PARITY — live series uses trailing windows (thb'
 action:
   type: dispatch
   status: running
