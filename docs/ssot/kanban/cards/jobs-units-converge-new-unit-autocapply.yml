@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
-column: doing
-updated: 2026-12-13 17:22
+column: backlog
+updated: 2026-12-13 17:35
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -71,16 +71,25 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261213-163437-two-fixes-to-ansible-playbooks on con01 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-13 17:35
+  from: con01
+  text: 'finished (failed): exit=143 ice: No such file or directory | devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
+    Failed to o — auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: codemod
   lane_source: kw
-  runner: con01
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 17:22
     dirty: 1
+  result: 'exit=143 ice: No such file or directory | devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
+    No such file or directory'
+  last_failure: 'exit=143 ice: No such file or directory | devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261213-163437-two-fixes-to-ansible-playbooks.service:
+    No such file or directory'
 claim:
   since: 2026-12-13 16:34
