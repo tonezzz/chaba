@@ -1,7 +1,7 @@
 id: lesson-audit-bodylen-tagstrip-noise
 title: 'lessons-audit body_len: angle-bracket math false-positives the HTML-tag strip'
 column: doing
-updated: 2026-12-13 11:02
+updated: 2026-12-13 11:07
 brief: 'audit_one body_len = len(re.sub(r"<[^>]+>","",content)) treats comparison text (EBITDA<3, close <200w SMA)
   as HTML tags — false-positive matches can span ~2.5KB of real content, making body_chars/R2:thin unreliable on
   such lessons (seen on lesson-2113593b0847 2026-12-13: a <200w SMA...> match ran EN->Thai section). Fix: tighten
@@ -74,6 +74,10 @@ comms:
     stripped. Verified live over all 308 lessons via op:list{content:1}: 50 lessons measure longer (max +14.5Kch;
     lesson-2113593b0847 5029->7667ch), ZERO R2:thin boundary crossings — same 5 thin flags, 500ch threshold stands.
     New tests/test_lessons_audi'
+- at: 2026-12-13 11:07
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-105835-in-scripts-lessons-audit-py-au no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -82,5 +86,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 11:07
 claim:
   since: 2026-12-13 10:58
