@@ -1,0 +1,27 @@
+id: set-momentum-survivorship-bound
+title: SET momentum survivorship-bias bound — rerun factor on SET100 universe
+column: backlog
+updated: 2026-12-13 10:41
+brief: 'The +183% momentum-basket backtest (set_factor_paper.py / factor_test.py) ran on today''s SET50 constituents
+  — winners that survived are overrepresented, so the result is an upper bound. Bound the bias: rerun the same factor
+  on a wider fixed universe (SET100, ~100 names) and report the delta vs the SET50 result. Residual caveat: delisted
+  names are unobservable in our price data — document, don''t pretend to fix.'
+priority: medium
+program: set-trading-strategy
+tags:
+- research
+spec: 'Context: experiments/gold-thb-usd-causality/ on tony-dell exec checkout. factor_test.py / set_stock_paper.py
+  momentum-basket backtest used data/set50_stocks/<T>.csv (51 current constituents, daily OHLCV 2016->2026 from
+  siamchart). Task: (1) extend fetch to SET100 constituents — check how fetch_set50_stocks.py builds its ticker
+  list (probably hardcoded or from a file); SET100 member list needs a source (SET website inductee list, or derive
+  as SET50 + next 50 by mcap — document which). (2) fetch daily OHLCV same window to data/set100_stocks/. (3) rerun
+  the momentum-basket backtest (top-10 by 6m momentum, monthly rebalance — same rules as the SET50 run for comparability)
+  on SET100. (4) Report: SET50-universe result vs SET100-universe result, same window — the delta is the survivorship-bias
+  estimate. Include per-name turnover/liquidity sanity (drop names below liquidity floor if the existing code has
+  one). (5) Write findings to docs/ssot/jobs/<area>/ or a report + comm on card set-trading-strategy (OPS-2222 parent).
+  Do NOT touch live jobs/ledgers — this is research-only; the OOS paper ledgers keep running unchanged.'
+ref: OPS-2277
+comms:
+- at: 2026-12-13 10:41
+  from: tony
+  text: card captured via board-api
