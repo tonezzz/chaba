@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
-column: backlog
-updated: 2026-12-13 18:25
+column: doing
+updated: 2026-12-13 18:56
 priority: high
 tags:
 - timer-alert
@@ -195,13 +195,16 @@ comms:
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:56
+  from: idc02
+  text: claimed
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
   is verified when the failure cause is identified and documented in the card comments, or the service is successfully
   fixed and verified running.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -243,7 +246,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797161088.service:
     Main process exited, code=exited, status=2/IN'
@@ -253,5 +256,6 @@ action:
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797161088.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devi'
+  runner: idc02
 claim:
-  since: 2026-12-13 18:24
+  since: 2026-12-13 18:56
