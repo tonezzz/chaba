@@ -1,7 +1,7 @@
 id: vi-backtest-bench-mixed-region
 title: 'vi-backtest: bench_* fields pool TH+US into one mixed-universe mean'
 column: done
-updated: 2026-12-13 18:01
+updated: 2026-12-13 18:03
 brief: 'Found 2026-12-13 via vi-paper-replay: scripts/vi-backtest.py ~line 1003 by_date_vals iterates per_sym.items()
   across ALL regions, so every obs row''s bench_{3,6,12} = equal-weight mean over the combined TH+US universe (~169
   names), not its own region. Consumers comparing a regional portfolio to bench_* get a benchmark flatting the stronger
@@ -55,6 +55,15 @@ comms:
   from: devin
   text: closed by devin
 - at: 2026-12-13 18:01
+  from: devin
+  text: closed by devin
+- at: 2026-12-13 18:02
+  from: devin
+  text: 'DONE (re-post — first comment was lost to a dispatch-writer race) — bench_{3,6,12} now keyed by (date,
+    region) instead of pooled TH+US. Rerun produced docs/reports/vi-backtest-v3-benchfix-2026-12-13.{json,md}: TH
+    bench_3 -0.69% vs US -5.57% @2022-06-30 (mixed was -3.28%); obs identical 2951 rows. compute_stats universe_mean
+    now region-correct. Commit 4583575d2a8 on master.'
+- at: 2026-12-13 18:03
   from: devin
   text: closed by devin
 action:
