@@ -1,7 +1,7 @@
 id: nesttools-ha-mcp-component-unpin-after-core-upgrade
 title: Unpin ha-mcp==9.2.0 + upgrade ha_mcp_tools component after HA core upgrades
 column: doing
-updated: 2026-12-13 14:20
+updated: 2026-12-13 14:27
 brief: 'Follow-up from nesttools-security-rotate-scrub-ha-mcp-p-223447 (2026-12-12): all three HA-MCP instances
   now pin options.pip_spec=ha-mcp==9.2.0 because the auto-update to server 9.5.0 broke the handshake — component
   2.0.1 is too old and component 9.5.0 needs newer HA core helpers (homeassistant.helpers.validation_errors) + deps
@@ -156,6 +156,12 @@ comms:
   from: devin
   text: 'raised request ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144: ha-mcp 9.5.0 needs HA core >=2026.12.1.
     mn-ha-dev (dev) is being upgraded+unpin-verified now. For the two PROD instances'
+- at: 2026-12-13 14:27
+  from: devin
+  text: 'mn-ha-dev DONE + verified: HA core 2026.9.0->2026.12.2, component 2.0.1->9.5.0, pip_spec pin auto-removed
+    by entry migration (minor_version 1->2), MCP initialize reports ha-mcp 9.5.0, tools/list=77, ha_get_state/ha_list_services/ha_get_system_health
+    all live, UI+dashboard 200, zero component errors. Job doc: docs/ssot/jobs/mcp-tools/2026-12-13-ha-mcp-9-5-unpin-component-upgrade.yml.
+    Prod pair (tony-ha 4-month jump, michael-ha pending one-step) awaiting board request ha-mcp-9-5-0-needs-ha-core-20'
 requests:
 - id: the-card-requests-unpinning-ha-dc8aa8
   ask: The card requests unpinning ha-mcp==9.2.0 and upgrading the ha_mcp_tools component after Home Assistant core
