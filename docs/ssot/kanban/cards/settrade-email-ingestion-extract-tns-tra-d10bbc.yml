@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
 column: backlog
-updated: 2026-12-13 16:31
+updated: 2026-12-13 16:40
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -278,6 +278,16 @@ comms:
 - at: 2026-12-13 16:31
   from: tony
   text: retry requested
+- at: 2026-12-13 16:40
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:40
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:10'
 action:
   type: dispatch
   status: queued
@@ -321,12 +331,15 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-12 19:20
     zero_commit: 2026-12-12 19:20
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
+  result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
+    idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
+    a declared matching subject_host + mcp_debug allowlist'
 claim:
-  since: 2026-12-13 14:09
+  since: 2026-12-13 16:40
