@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-pytest-suite
 title: Timer chaba-pytest-suite on tony-omen failing
 column: doing
-updated: 2026-12-13 17:18
+updated: 2026-12-13 17:24
 priority: high
 tags:
 - timer-alert
@@ -597,6 +597,13 @@ comms:
     [job-health-sweep] NEW failure on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure
     on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-report-wa;
     [timer-alert-idc02-embed-lane-banks] [batch A 18:55 +07] Root'
+- at: 2026-12-13 17:24
+  from: devin
+  text: 'investigating: pulled journal on tony-omen — 12-13 run failed 23 tests / 3498 passed. Root causes identified,
+    fixes on dispatch branch: (1) test_wp_read_update_drop still stubbed backend.wp_client after SEC-2048 wp_door
+    rewire (16 ImportErrors) — harness rewritten to stub wp_door; (2) fleet_host_parsing tests stale since con01
+    gained devin executor 2026-12-07; (3) consultant fixture cited 3 cards since moved to cards/archive/; (4) gemini-api-dev
+    skill added without updating explored-skills contr'
 spec: Investigate the failure of the chaba-pytest-suite.service systemd user timer on the tony-omen host, where
   the last run at 03:57 on 11-21 exited with an error code. Access the host systemd journal using `journalctl --user
   -u chaba-pytest-suite.service` and review the timer-timeline-tony-omen CMS entry to identify the root cause of
