@@ -290,6 +290,51 @@ def load_switches():
     return out
 
 
+def load_orders():
+    """All role=order acks (buy/sell/switch/open) from the trade files.
+
+    Era B K PLUS / Wealth PLUS acks carry date+fund+amount — a
+    transaction-level feed (no units/NAV). Used to attribute bank
+    debits to the right fund and to verify monthly residuals.
+    """
+    out, seen = [], set()
+    for path in TRADES:
+        if not path.exists():
+            continue
+        for line in open(path):
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("role") != "order":
+                continue
+            key = (r.get("src_id"), r.get("date"), r.get("type"),
+                   r.get("fund") or r.get("fund_out"), r.get("amount"))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(r)
+    out.sort(key=lambda r: (r.get("date") or "", r.get("fund") or ""))
+    return out
+
+
+_FUND_CODE = re.compile(r"(K-[A-Z0-9]+(?:-[A-Z0-9]+)*)")
+
+
+def order_fund(o):
+    """Clean fund code from an order ack.
+
+    The k-plus Investment-Plan parser sometimes leaves trailing text in
+    Fund Code ('K-WPBALANCED Amount (Baht): 200,000.00') — take the
+    leading K- code; fall back to norm_fund for Thai names.
+    """
+    f = (o.get("fund") or "").strip()
+    m = _FUND_CODE.match(f)
+    if m:
+        return m.group(1)
+    return norm_fund(f) if f else None
+
+
 SIDE = {"purchase": "buy", "buy": "buy", "subscription": "buy",
         "redemption": "sell", "sell": "sell", "auto_redeem": "sell",
         "switch_in": "switch_in", "switch_out": "switch_out",
@@ -530,7 +575,7 @@ def snap_at(snaps, fund, ym):
     return ds[sorted(ds)[0]]
 
 
-def era_b_recon(snaps, cashflows, confirms, switches):
+def era_b_recon(snaps, cashflows, confirms, switches, orders=()):
     """Monthly flow reconciliation for 2024+ funds."""
     funds = sorted(snaps)
     months = sorted({k[:6] for f in funds for k in snaps[f]})
@@ -569,13 +614,44 @@ def era_b_recon(snaps, cashflows, confirms, switches):
                 delta[f][yym] = snaps[f][d]["units"] - snaps[f][prev]["units"]
             prev = d
 
+    # order-ack feed: every K PLUS / Wealth PLUS order emails an ack with
+    # date+fund+amount (no units/NAV). Match each bank debit to its ack —
+    # the ack's fund is authoritative; the STM channel label is not
+    # (Wealth PLUS orders for non-WP funds debit via the 'K PLUS'
+    # descriptor, and k-plus plan orders debit via 'Wealth Plus').
+    buy_orders = [o for o in orders
+                  if o.get("type") == "buy" and o.get("amount")
+                  and order_fund(o)]
+
+    def match_order(c):
+        best = None
+        for o in buy_orders:
+            if abs(o["amount"] - c["amount"]) / max(c["amount"], 1) > 0.01:
+                continue
+            try:
+                dd = abs((date.fromisoformat(o["date"]) -
+                          date.fromisoformat(c["date"])).days)
+            except (ValueError, TypeError):
+                continue
+            if dd <= 5 and (best is None or dd < best[0]):
+                best = (dd, o)
+        return best[1] if best else None
+
     # for each month, distribute outflows
     attribution = {}  # (fund, yyyymm) -> baht bought
     for c in outflows:
         yym = yyyymm(c["date"])
+        o = match_order(c)
+        if o is not None:
+            f = order_fund(o)
+            attribution[(f, yym)] = attribution.get((f, yym), 0) + c["amount"]
+            c["fund_attr"], c["attr_via"] = f, "order-ack"
+            c["order_date"], c["order_amount"] = o["date"], o["amount"]
+            continue
         if c["channel"] == "wealth-plus":
             attribution[("K-WPBALANCED", yym)] = \
                 attribution.get(("K-WPBALANCED", yym), 0) + c["amount"]
+            c["fund_attr"], c["attr_via"] = "K-WPBALANCED", "channel"
             continue
         # k-plus: pick fund with max positive unexplained unit growth
         best, bestscore = None, -1
@@ -589,8 +665,10 @@ def era_b_recon(snaps, cashflows, confirms, switches):
                 best, bestscore = f, score
         if best and bestscore > 0:
             attribution[(best, yym)] = attribution.get((best, yym), 0) + c["amount"]
+            c["fund_attr"], c["attr_via"] = best, "growth"
         else:
             attribution[("?", yym)] = attribution.get(("?", yym), 0) + c["amount"]
+            c["fund_attr"], c["attr_via"] = "?", "unmatched"
 
     # realized P&L per redemption event using statement avg cost;
     # prefer exact units/nav from a matching email confirm when present
@@ -689,6 +767,213 @@ def era_b_recon(snaps, cashflows, confirms, switches):
         switch_events
 
 
+# ---------------------------------------------------- residual explanations
+RESID_PAIR_MIN = 5000.0    # units — same bar as the straddle check
+RESID_SINGLE_MIN = 2000.0  # units — below this is NAV-timing noise
+RESID_TOL = 0.15           # est-units vs resid magnitude tolerance
+
+
+def _next_ym(ym):
+    y, m = int(ym[:4]), int(ym[4:]) + 1
+    if m == 13:
+        y, m = y + 1, 1
+    return f"{y:04d}{m:02d}"
+
+
+def _prev_ym(ym):
+    return yyyymm_prev(ym)
+
+
+def _last_biz_day(ym):
+    y, m = int(ym[:4]), int(ym[4:])
+    d = (date(y, 12, 31) if m == 12
+         else date(y, m + 1, 1) - timedelta(days=1))
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def _month_end_order(dstr):
+    """Order in the last ~3 business days of its month: units strike at
+    the next statement (the month-end snapshot predates settlement)."""
+    return date.fromisoformat(dstr) >= date.fromisoformat(add_biz_days(
+        _last_biz_day(yyyymm(dstr)).isoformat(), -2))
+
+
+def _order_units(o, snaps, f):
+    """Estimated units for an order ack = amount / statement NAV of the
+    order month (trade-date NAV is not published; month NAV is the
+    closest durable proxy — good to ~0.5%)."""
+    s = snap_at(snaps, f, yyyymm(o["date"]))
+    nav = s["nav"] if s else None
+    if not nav or not o.get("amount"):
+        return None
+    return o["amount"] / nav
+
+
+def _straddle_months(o, f):
+    """(unit_month, cash_month) for an order ack; None if same month.
+
+    sell: units deducted ~trade month, cash pays at the fund's T+n
+    settlement lag (weekend-only model — misses holidays; prefer the
+    bank-credit legs from _straddle_legs when available). buy: cash
+    debits ~order month, units strike order month unless it is a
+    month-end order (then next month).
+    """
+    d = o.get("date")
+    if not d or not o.get("amount"):
+        return None
+    ud = yyyymm(d)
+    if o.get("type") == "sell":
+        um, cm = ud, yyyymm(add_biz_days(d, settle_lag(f, d)))
+    elif o.get("type") == "buy":
+        um, cm = (_next_ym(ud) if _month_end_order(d) else ud), ud
+    else:
+        return None
+    return (um, cm) if um != cm else None
+
+
+def _straddle_legs(orders, inflows, snaps):
+    """Unit/cash month legs for orders that straddle a month boundary.
+
+    Sell legs are matched to the actual bank redemption credit — the
+    modeled T+n lag misses holidays (e.g. a 23-Dec WP redemption pays
+    5-Jan, not the modeled late-Dec). Unmatched sells fall back to the
+    modeled lag. Buy legs use the month-end order rule.
+    """
+    legs = []
+    sells = [o for o in orders if o.get("type") == "sell"
+             and order_fund(o) and o.get("date")]
+    used = set()
+    for c in sorted(inflows, key=lambda x: x["date"]):
+        f = c.get("fund")
+        if not f:
+            continue
+        best = None
+        for i, o in enumerate(sells):
+            if i in used or order_fund(o) != f:
+                continue
+            try:
+                dd = (date.fromisoformat(c["date"]) -
+                      date.fromisoformat(o["date"])).days
+            except (ValueError, TypeError):
+                continue
+            if not (0 <= dd <= 25):
+                continue
+            amt_ok = bool(o.get("amount")) and \
+                abs(o["amount"] - c["amount"]) / c["amount"] <= 0.03
+            if o.get("amount") and not amt_ok:
+                continue
+            score = (dd, 0 if amt_ok else 1)
+            if best is None or score < best[0]:
+                best = (score, i, o)
+        if best is None:
+            continue
+        _, i, o = best
+        used.add(i)
+        est = _order_units(dict(o, amount=c["amount"]), snaps, f)
+        legs.append(dict(fund=f, date=o["date"], cash_date=c["date"],
+                         amount=c["amount"], type="sell",
+                         unit_month=yyyymm(o["date"]),
+                         cash_month=yyyymm(c["date"]),
+                         est_units=est, src="sell-ack+stm"))
+    for i, o in enumerate(sells):
+        if i in used:
+            continue
+        f = order_fund(o)
+        sm = _straddle_months(o, f)
+        if not sm:
+            continue
+        legs.append(dict(fund=f, date=o["date"], amount=o["amount"],
+                         type="sell", unit_month=sm[0], cash_month=sm[1],
+                         est_units=_order_units(o, snaps, f),
+                         src="sell-ack-model"))
+    for o in orders:
+        if o.get("type") != "buy" or not o.get("amount"):
+            continue
+        f = order_fund(o)
+        if not f:
+            continue
+        sm = _straddle_months(o, f)
+        if not sm:
+            continue
+        legs.append(dict(fund=f, date=o["date"], amount=o["amount"],
+                         type="buy", unit_month=sm[0], cash_month=sm[1],
+                         est_units=_order_units(o, snaps, f),
+                         src="buy-ack"))
+    return legs
+
+
+def explain_residuals(summary, orders, inflows, snaps):
+    """Annotate each monthly resid with order-ack evidence.
+
+    Adjacent-month opposite-sign resid pairs are units/cash booked in
+    different months; each pair is checked against K PLUS / Wealth PLUS
+    order acks — 'verified' when the straddling orders' estimated units
+    match the pair magnitude, 'no-order-evidence' when nothing explains
+    it (the real residual gap). Single-month resids above the noise
+    floor are checked against nearby same-fund orders.
+    """
+    legs = _straddle_legs(orders, inflows, snaps)
+    by_fund = defaultdict(list)
+    for o in orders:
+        f = order_fund(o)
+        if (f and o.get("type") in ("buy", "sell") and o.get("amount")
+                and o.get("date")):
+            by_fund[f].append(o)
+
+    notes = {}
+    for f, rows in summary.items():
+        rs = [r for r in rows if r.get("resid") is not None]
+        paired = set()
+        for a, b in zip(rs, rs[1:]):
+            ra, rb = a["resid"], b["resid"]
+            if ra is None or rb is None or ra * rb >= 0:
+                continue
+            if abs(ra) < RESID_PAIR_MIN or abs(rb) < RESID_PAIR_MIN:
+                continue
+            mag = (abs(ra) + abs(rb)) / 2
+            cands = [l for l in legs
+                     if l["fund"] == f
+                     and {l["unit_month"], l["cash_month"]}
+                     == {a["month"], b["month"]}]
+            tot = sum(l["est_units"] or 0 for l in cands)
+            if cands and abs(tot - mag) / mag <= RESID_TOL:
+                verdict = "verified"
+            elif cands:
+                verdict = "partial"
+            else:
+                verdict = "no-order-evidence"
+            notes.setdefault(f, []).append(dict(
+                kind="pair", months=[a["month"], b["month"]],
+                resid=[ra, rb], mag=mag, est_units=tot,
+                verdict=verdict,
+                orders=[dict(date=l["date"], type=l["type"],
+                             amount=l["amount"], est_units=l["est_units"],
+                             src=l["src"]) for l in cands]))
+            paired.update((a["month"], b["month"]))
+        for r in rs:
+            resid = r.get("resid")
+            if (resid is None or r["month"] in paired
+                    or abs(resid) < RESID_SINGLE_MIN):
+                continue
+            cands = []
+            for o in by_fund.get(f, []):
+                if o["date"][:6] not in (r["month"], _prev_ym(r["month"]),
+                                         _next_ym(r["month"])):
+                    continue
+                est = _order_units(o, snaps, f)
+                if est and abs(est - abs(resid)) / abs(resid) <= RESID_TOL:
+                    cands.append((o, est))
+            notes.setdefault(f, []).append(dict(
+                kind="single", month=r["month"], resid=resid,
+                verdict="explained" if cands else "unexplained",
+                orders=[dict(date=o["date"], type=o["type"],
+                             amount=o["amount"], est_units=e)
+                        for o, e in cands]))
+    return notes
+
+
 def main():
     HERE.mkdir(parents=True, exist_ok=True)
     if DB.exists():
@@ -702,6 +987,7 @@ def main():
         snaps, cashflows = {}, []
     confirms = load_trades()
     switches = load_switches()
+    orders = load_orders()
 
     # ---- era A statement snapshots (KAsset outstanding-units PDFs)
     era_a_snaps_j = {}
@@ -721,7 +1007,8 @@ def main():
 
     # ---- era B
     summB, realB, attr, inflows, outflows, switch_events = era_b_recon(
-        snaps, cashflows, confirms, switches)
+        snaps, cashflows, confirms, switches, orders)
+    resid_notes = explain_residuals(summB, orders, inflows, snaps)
 
     # positions AS OF the newest statement month — a fund absent from
     # that statement has exited (last-appearance-per-fund would show
@@ -760,7 +1047,10 @@ def main():
             fh.write(json.dumps(dict(
                 date=c["date"], side="subscribe_cash", amount=c["amount"],
                 channel=c["channel"], ref=c.get("ref"), acct=c.get("acct"),
-                src="stm-debit"), ensure_ascii=False) + "\n")
+                fund=(None if c.get("fund_attr") in (None, "?")
+                      else c.get("fund_attr")),
+                attr_via=c.get("attr_via"), src="stm-debit"),
+                ensure_ascii=False) + "\n")
         for s in switch_events:
             fh.write(json.dumps(dict(
                 date=s["date"], side="switch", amount=s["amount"],
@@ -889,12 +1179,14 @@ def main():
     p("  holidays too (THAI_HOLIDAYS, 2023-2028), so Songkran/NY")
     p("  windows shift settle dates a day or two vs weekends-only.")
     p("")
-    p("-- subscription payments (bank-verified) --")
+    p("-- subscription payments (bank-verified, fund via order ack) --")
     tot_out = 0.0
     for c in outflows:
         tot_out += c["amount"]
+        fa = c.get("fund_attr")
+        tag = f" ->{fa}" if fa and fa != "?" else ""
         p(f"  {c['date']} {c['channel']:12s} {c['amount']:>12,.2f} "
-          f"ref={c.get('ref') or '-'} acct={c.get('acct')}")
+          f"ref={c.get('ref') or '-'} acct={c.get('acct')}{tag}")
     p(f"  TOTAL paid {tot_out:,.2f}")
     p("")
     p("-- monthly positions --")
@@ -914,20 +1206,38 @@ def main():
               f"{r['cash_in']:>11,.0f} {r['cash_out']:>11,.0f} "
               f"{r['sw_in']:>10,.0f} {r['sw_out']:>10,.0f}")
     p("")
-    p("-- residual straddle check (month-end T+n timing) --")
-    p("  opposite-signed resid pairs in adjacent months ~= units")
-    p("  deducted in one statement while cash settles in the next")
+    p("-- residual explanations (order-ack verified) --")
+    p("  resid = statement dUnits minus flows implied by bank cash +")
+    p("  switches (units). Opposite-sign adjacent-month pairs = units")
+    p("  and cash booked in different months; each is checked against")
+    p("  K PLUS / Wealth PLUS order acks (date+fund+amount — no")
+    p("  units/NAV). 'verified' = straddling orders' estimated units")
+    p("  match the pair; 'no-order-evidence' = genuinely unexplained.")
+    n_verified = n_partial = n_noev = n_single = 0
     for f in FUND_ORDER:
-        rows = summB.get(f) or []
-        for a, b in zip(rows, rows[1:]):
-            ra, rb = a.get("resid"), b.get("resid")
-            if ra is None or rb is None or ra * rb >= 0:
-                continue
-            if abs(ra) < 5000 or abs(rb) < 5000:
-                continue
-            p(f"  {f}: {a['month']} {ra:+,.0f}u <-> "
-              f"{b['month']} {rb:+,.0f}u — probable "
-              f"month-end settlement straddle")
+        for n in resid_notes.get(f, []):
+            if n["kind"] == "pair":
+                v = n["verdict"].upper()
+                if n["verdict"] == "verified":
+                    n_verified += 1
+                elif n["verdict"] == "partial":
+                    n_partial += 1
+                else:
+                    n_noev += 1
+                p(f"  {f} {n['months'][0]}<->{n['months'][1]}: "
+                  f"resid {n['resid'][0]:+,.0f}/{n['resid'][1]:+,.0f}u "
+                  f"~{n['mag']:,.0f}u vs orders ~{n['est_units']:,.0f}u"
+                  f" — {v}")
+            else:
+                n_single += 1
+                p(f"  {f} {n['month']}: resid {n['resid']:+,.0f}u — "
+                  f"{n['verdict'].upper()}")
+            for o in n.get("orders", []):
+                p(f"      {o['date']} {o['type']:4s} "
+                  f"฿{o['amount']:>12,.2f} ~{o['est_units']:>10,.0f}u "
+                  f"[{o.get('src', '')}]")
+    p(f"  pairs: {n_verified} verified, {n_partial} partial, "
+      f"{n_noev} no-order-evidence; singles flagged: {n_single}")
     p("")
     p("-- positions as of latest statement "
       f"({latest_b_month or 'n/a'}) --")
@@ -986,6 +1296,17 @@ def main():
             redemption_realized=round(tot_real_b, 2),
             subscriptions_paid=round(tot_out, 2),
             switch_realized=round(tot_sw_real, 2),
+            resid_explanations={
+                f: [dict(kind=n["kind"],
+                         months=n.get("months") or [n.get("month")],
+                         resid=n.get("resid"),
+                         verdict=n["verdict"],
+                         est_units=round(n.get("est_units", 0), 1),
+                         orders=[dict(date=o["date"], type=o["type"],
+                                      amount=o["amount"])
+                                 for o in n.get("orders", [])])
+                    for n in resid_notes.get(f, [])]
+                for f in FUND_ORDER if resid_notes.get(f)},
             as_of=latest_b_month,
             latest=era_b_latest,
             exited=era_b_exited),
