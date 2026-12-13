@@ -1,7 +1,7 @@
 id: conformance-audit-aide-apply-hardening
 title: 'audit-aide-converge.yml: add card_id assert + pre-mutation backup to apply gate'
 column: doing
-updated: 2026-12-13 10:50
+updated: 2026-12-13 10:53
 brief: 'Conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-audit-aide-converge-yml.json (debt):
   the gated apply lacks the card_id/card_ref assert required by ssot.ansible-change-procedure.yml var_contract.gated_apply,
   and mutates /etc/aide/aide.conf + /etc/audit/* without a workflow step-6 timestamped backup.'
@@ -60,6 +60,13 @@ comms:
     was a linked unit running a stale scripts/-only ; audit playbooks'' --check --diff on a FRESH worktree fails
     on missing reports/ans; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02 controller): re-; [conformance-cloudflare-dns-converge-drift-detection]
     progres'
+- at: 2026-12-13 10:53
+  from: devin
+  text: 'done on dispatch/25691213-105001-in-ansible-playbooks-audit-aid (commit 861b16befc9): (1) assert gated
+    on audit_aide_apply requires card_id|card_ref, sibling-play style; (2) backup task snapshots /etc/aide/aide.conf
+    + /etc/audit/rules.d/* to /etc/audit-aide-backup-<ts>/ before mutation, path echoed as rollback evidence; (3)
+    --check --diff mn01,idc02 report path unchanged (ok=4 changed=0 both). Apply-gate assert verified failing without
+    card_id; backup task skips cleanly under --check.'
 action:
   type: dispatch
   status: running
