@@ -463,4 +463,25 @@ if [ -f "$CHK" ]; then
     fi
 fi
 
+# --- Stale-buffer revert guard (added 2026-12-12, session lesson) -----------
+# A checkout shared with live editors can hold an old-buffer save whose
+# staged diff silently REVERTS newer committed content. Signature: deleted
+# lines carrying dated changelog notes (e.g. "2026-12-12 update: ...").
+# Warn-only — legit edits delete dated lines too, so never block. Skips
+# meta fields (updated/date/at/...) which change on every normal edit.
+DATED_DEL="$(git diff --cached -U0 -- '*.yml' '*.md' 2>/dev/null \
+    | grep -E '^-' | grep -vE '^---' \
+    | grep -E '20[0-9]{2}-[01][0-9]-[0-3][0-9]' \
+    | grep -vE '^-[[:space:]]*(updated|date|last_updated|created|modified|at|deadline|completed|started|finished|timestamp)[[:space:]]*:' \
+    || true)"
+DEL_N="$(printf '%s' "$DATED_DEL" | grep -c . || true)"
+if [ "${DEL_N:-0}" -ge 3 ]; then
+    echo "⚠️  stale-buffer check: staged diff deletes $DEL_N dated note line(s) —" >&2
+    echo "   an old editor buffer may be reverting newer committed content:" >&2
+    printf '%s\n' "$DATED_DEL" | head -4 | sed 's/^/   /' >&2
+    echo "   Check 'git diff --cached -- <file>' that these deletions are intended." >&2
+    echo "   (2026-12-12: a stale jobs.yml buffer nearly erased the compact-lane" >&2
+    echo "   relaxation + oos-mtf-g0 entries on a shared exec checkout.)" >&2
+fi
+
 exit 0
