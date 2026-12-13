@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-13 17:28
+updated: 2026-12-13 19:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2714,5 +2714,37 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-media-inbox-update-kk-rec-e2
+- at: 2026-12-13 19:24
+  from: chaba
+  text: '[job-health-sweep] 10 NEW failures on idc03 (1/2):
+
+    - board-janitor[consecutive-failures consec=7]
+
+    - chaba-kanban-brief[consecutive-failures consec=3]
+
+    - chaba-nag[consecutive-failures consec=5]
+
+    - chaba-starboard-tracker[timer-no-next-elapse consec=1]
+
+    - chaba-tony-ideas[consecutive-failures consec=3]
+
+    - embed-lane-news[timer-no-next-elapse]
+
+    - embed-pool-capacity-kk-mac[units-missing]'
+  req: jhs-idc03-newbatch-2026-12-13-0
+- at: 2026-12-13 19:24
+  from: chaba
+  text: '[job-health-sweep] 10 NEW failures on idc03 (2/2):
+
+    - media-inbox-update-kk[timer-no-next-elapse,consecutive-failures consec=4]
+
+    - media-inbox-update-tony[consecutive-failures consec=5]
+
+    - ops-health-report[consecutive-failures consec=5]'
+  req: jhs-idc03-newbatch-2026-12-13-1
+- at: 2026-12-13 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-jev-lane-probe-rec-e5
 action:
   status: done
