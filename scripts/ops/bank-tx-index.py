@@ -150,6 +150,266 @@ def parse_statements():
             prev_bal = bal
 
 
+# ---- KBank e-Mail Statements 2008-2012 (gmail harvest, bank=
+# 'kasikorn-legacy'): layout 'DD Mon YYYY  desc  amt  bal  channel refs'.
+# Account masked XXX-2-#####-X in PDF; canonical full accts recovered
+# from K-CyberBanking alert mails (xxx-x-#####-N reveals last digit).
+KB_LEG_ACCT_RE = re.compile(r"เลขที่บัญชีเงินฝาก\s+XXX-2-(\d{5})-X")
+KB_LEG_ACCT_MAP = {"76657": "340-2-76657-2", "08270": "340-2-08270-5",
+                   "01396": "340-2-01396-2"}
+KB_LEG_PERIOD_RE = re.compile(
+    r"รอบระหว่างวันที่\s+(\d{2}\s+\w{3}\s+\d{4})\s*-\s*"
+    r"(\d{2}\s+\w{3}\s+\d{4})")
+KB_LEG_BFWD_RE = re.compile(r"ยอดยกมา/Beginning Balance\s+([\d,]+\.\d{2})")
+KB_LEG_ROW_RE = re.compile(
+    r"^\s*(\d{1,2}\s+[A-Z][a-z]{2}\s+\d{4})\s+(.*\S)\s+"
+    r"([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*(.*)$")
+KB_LEG_MONTH = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
+                "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
+KB_LEG_SKIP_RE = re.compile(
+    r"Total|รวมรายการ|ขอบคุณ|Thank|ข้อมูลรายการ|Period|Account Type|"
+    r"Statement of Account|Description|Withdrawal|Deposit|Outstanding|"
+    r"Channel|Bank Use|Beginning Balance|ยอดยกมา|วัน เดือน|รายการ|"
+    r"K-eMail|e-Maill?|Copyright|Page|^\s*\d+/\d+\s*$", re.I)
+
+
+def _kb_leg_date(s):
+    m = re.match(r"(\d{1,2})\s+(\w{3})\s+(\d{4})", s.strip())
+    if not m:
+        return s.strip()[:10]
+    d, mon, y = m.groups()
+    mo = KB_LEG_MONTH.get(mon)
+    return f"{y}-{mo:02d}-{int(d):02d}" if mo else s.strip()[:10]
+
+
+def parse_kbank_legacy_statements():
+    """Yield txn dicts from legacy-layout K-eMail Statement docs inside
+    bank='kasikorn' (2008-2012, acct masked XXX-2-#####-X). The current
+    kasikorn parser's ROW_RE can't match 'DD Mon YYYY' rows so the two
+    passes are disjoint. Direction from running-balance delta."""
+    if not PDF_DB.exists():
+        return
+    con = sqlite3.connect(PDF_DB)
+    rows = con.execute(
+        "SELECT f.path, f.text FROM fts f JOIN docs d ON f.path=d.path "
+        "WHERE d.bank IN ('kasikorn','kasikorn-legacy') "
+        "AND d.status='ok'").fetchall()
+    con.close()
+    for path, text in rows:
+        am = KB_LEG_ACCT_RE.search(text)
+        if not am:
+            continue  # not a legacy-layout doc
+        acct = KB_LEG_ACCT_MAP.get(am.group(1), "")
+        pm = KB_LEG_PERIOD_RE.search(text)
+        period = (f"{_kb_leg_date(pm.group(1))}..{_kb_leg_date(pm.group(2))}"
+                  if pm else "")
+        bf = KB_LEG_BFWD_RE.search(text)
+        prev_bal = num(bf.group(1)) if bf else None
+        # row blocks: dated line + short non-footer continuation lines
+        # (pdftotext wraps long channel/description text onto next line)
+        blocks = []  # [lineno, date, desc, amt, bal, extra]
+        for ln, line in enumerate(text.splitlines()):
+            r = KB_LEG_ROW_RE.match(line)
+            if r:
+                blocks.append([ln, r.group(1), r.group(2),
+                               r.group(3), r.group(4), r.group(5)])
+            elif blocks and line.strip() and \
+                    not KB_LEG_SKIP_RE.search(line) and \
+                    len(line.strip()) < 80:
+                blocks[-1][5] += " " + line.strip()
+        for ln, dts, desc, amt_s, bal_s, extra in blocks:
+            amt, bal = num(amt_s), num(bal_s)
+            debit = credit = 0.0
+            if prev_bal is not None:
+                delta = round(bal - prev_bal, 2)
+                if delta >= 0:
+                    credit = amt
+                else:
+                    debit = amt
+            yield {
+                "bank": "kasikorn", "account": acct,
+                "posted_date": _kb_leg_date(dts),
+                "value_date": _kb_leg_date(dts),
+                "description": re.sub(r"\s+", " ", desc).strip()[:200],
+                "channel": "K-eMail Statement",
+                "counterparty": re.sub(r"\s+", " ", extra).strip()[:200],
+                "debit": debit, "credit": credit, "balance": bal,
+                "source": "statement", "doc": f"{path}#L{ln}",
+                "period": period}
+            prev_bal = bal
+
+
+# ---- K-CyberBanking alerts 2009-2011 (gmail harvest -> kbank-legacy.jsonl)
+# TH label/value lines, values may sit on the next line after ':'.
+#   วันที่ทำรายการ(โอน): DD/MM/YYYY HH:MM:SS AM|PM.
+#   หมายเลขอ้างอิง: TRTR…/BILR…/KBKR…
+#   โอนเงินจากบัญชี|ชำระเงินจากบัญชี|จากบัญชี: <acct> [nickname]
+#   เพื่อเข้าบัญชี(?!บริษัท): <acct> [payee name]
+#   เพื่อเข้าบัญชีบริษัท: <biller>   /   เพื่อชำระบัตรเครดิตเลขที่: <card>
+#   บัญชีผู้รับโอน: <full acct> + ชื่อผู้โอน: <sender>  -> incoming
+#   จำนวนเงิน (บาท): N  /  ค่าธรรมเนียม (บาท): N  /  บันทึก(ของท่าน|ช่วยจำ)
+KB_AL_DATE = re.compile(
+    r"วันที่(?:ทำรายการโอน|ทำรายการ|กำหนดชำระเงิน)\s*:?\s*"
+    r"(\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}:\d{2}\s*[AP]\.?M\.?|"
+    r"\d{1,2}/\d{1,2}/\d{4})")
+KB_AL_AMT = re.compile(r"จำนวนเงิน\s*\(บาท\)\s*:?\s*([\d,]+\.\d{2})")
+KB_AL_FEE = re.compile(r"ค่าธรรมเนียม\s*\(บาท\)\s*:?\s*([\d,]+\.\d{2})")
+KB_AL_REF = re.compile(r"หมายเลขอ้างอิง\s*:?\s*([A-Z0-9]+)")
+KB_AL_TH_SUBJ = re.compile(r"เรื่อง\s+(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_FROM = re.compile(
+    r"(?:โอนเงินจากบัญชี|ชำระเงินจากบัญชี|จากบัญชี)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_TO = re.compile(r"เพื่อเข้าบัญชี(?!บริษัท)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_BILLTO = re.compile(r"เพื่อเข้าบัญชีบริษัท\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_CARD = re.compile(r"เพื่อชำระบัตรเครดิตเลขที่\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_RECV = re.compile(r"บัญชีผู้รับโอน\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_SENDER = re.compile(r"ชื่อผู้โอน\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_RECV_MEMO = re.compile(r"ข้อความจากผู้โอน\s*:?\s*(?![^\n:]{2,40}:)([^\n:]*)")
+KB_AL_PAYEE = re.compile(r"ชื่อบัญชี\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_IBANK = re.compile(r"ธนาคารของบัญชีผู้รับโอน\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_REGNAME = re.compile(r"ชื่อเจ้าของบัญชีในฐานข้อมูล\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_AL_MEMO = re.compile(r"บันทึก(?:ของท่าน|ช่วยจำ)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]*)")
+KB_AL_PAYDATE = re.compile(r"วันที่กำหนดชำระเงิน\s*:?\s*(\d{1,2}/\d{1,2}/\d{4})")
+# masked/partial accts seen in alerts -> canonical full acct
+KB_AL_ACCT_NORM = {
+    "###-2-76657-#": "340-2-76657-2", "xxx-x-76657-2": "340-2-76657-2",
+    "###-2-08270-#": "340-2-08270-5", "xxx-x-08270-5": "340-2-08270-5",
+    "###-2-01396-#": "340-2-01396-2", "xxx-x-01396-2": "340-2-01396-2",
+}
+KB_AL_OWN = set(KB_AL_ACCT_NORM.values())
+
+
+def _kb_al_acct(val):
+    """'###-2-76657-#', 'xxx-x-76657-2 Salary', '340-2-85414-5 Name'
+    -> (canonical_acct, alias_or_name)."""
+    s = (val or "").strip()
+    parts = s.split(None, 1)
+    acct = parts[0] if parts else ""
+    alias = parts[1].strip() if len(parts) > 1 else ""
+    return KB_AL_ACCT_NORM.get(acct, acct), alias
+
+
+def _kb_al_dt(s):
+    """'13/12/2011 05:49:31 PM.' or '25/7/2011' -> ISO."""
+    s = (s or "").strip().rstrip(".")
+    m = re.match(
+        r"(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})\s*"
+        r"([AP])\.?M?", s, re.I)
+    if m:
+        d, mo, y, hh, mi, ss, ap = m.groups()
+        h = int(hh) % 12 + (12 if ap.upper() == "P" else 0)
+        return f"{y}-{int(mo):02d}-{int(d):02d} {h:02d}:{mi}:{ss}"
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        d, mo, y = m.groups()
+        return f"{y}-{int(mo):02d}-{int(d):02d}"
+    return s[:10]
+
+
+def parse_kbank_legacy_alert(m):
+    """K-CyberBanking 2009-2011 alert body -> txn dicts.
+
+    Direction: 'บัญชีผู้รับโอน'+'ชื่อผู้โอน' = incoming credit; own-xfer
+    (masked to-acct in own set) emits debit+credit legs; everything else
+    with a from-account = debit amt+fee."""
+    t = m.get("text") or m.get("body") or ""
+    subj = m.get("subject") or ""
+    if "cyber" not in t.lower():
+        return []
+    am = KB_AL_AMT.search(t)
+    if not am:
+        return []
+    amt = num(am.group(1))
+    fee_m = KB_AL_FEE.search(t)
+    fee = num(fee_m.group(1)) if fee_m else 0.0
+    ref_m = KB_AL_REF.search(t)
+    doc = f"kbref:{ref_m.group(1)}" if ref_m else \
+        (m.get("msgid") or m.get("id") or "")
+    th = KB_AL_TH_SUBJ.search(t)
+    desc = re.sub(r"\s+", " ", th.group(1)).strip()[:200] if th else subj[:200]
+    memo_m = KB_AL_MEMO.search(t)
+    memo = memo_m.group(1).strip() if memo_m else ""
+    if memo and memo not in ("-", "''", '""'):
+        desc += f" — {memo[:80]}"
+
+    def _row(acct, dts, debit, credit, counter):
+        return {"bank": "kasikorn", "account": acct[:60],
+                "posted_date": dts[:10], "value_date": dts[:10],
+                "description": desc, "channel": "alert",
+                "counterparty": counter[:200], "debit": debit,
+                "credit": credit, "balance": None, "source": "alert",
+                "doc": doc, "period": ""}
+
+    # ---- incoming: money TO Tony's account ----
+    recv_m = KB_AL_RECV.search(t)
+    sender_m = KB_AL_SENDER.search(t)
+    if recv_m and sender_m:
+        acct, _ = _kb_al_acct(recv_m.group(1))
+        sender = sender_m.group(1).strip()
+        rm = KB_AL_RECV_MEMO.search(t)
+        rmemo = rm.group(1).strip() if rm else ""
+        cp = sender + (f" — {rmemo}" if rmemo else "")
+        d_m = KB_AL_DATE.search(t)
+        dts = _kb_al_dt(d_m.group(1)) if d_m else (m.get("date") or "")[:10]
+        return [_row(acct, dts, 0.0, amt, cp)]
+
+    # ---- own fields ----
+    from_m = KB_AL_FROM.search(t)
+    if not from_m:
+        return []
+    from_acct, from_alias = _kb_al_acct(from_m.group(1))
+
+    # scheduled KBank credit-card payment -> use scheduled pay date
+    if KB_AL_CARD.search(t):
+        card, _ = _kb_al_acct(KB_AL_CARD.search(t).group(1))
+        d_m = KB_AL_PAYDATE.search(t) or KB_AL_DATE.search(t)
+        dts = _kb_al_dt(d_m.group(1)) if d_m else (m.get("date") or "")[:10]
+        return [_row(from_acct, dts, amt + fee, 0.0,
+                     f"KBank card {card} {from_alias}".strip())]
+
+    # interbank: has receiving-bank label
+    ib_m = KB_AL_IBANK.search(t)
+    if ib_m:
+        to_m = KB_AL_TO.search(t)
+        to_val = to_m.group(1).strip() if to_m else ""
+        to_tok = to_val.split(None, 1)
+        to_acct = to_tok[0] if to_tok else ""
+        to_name = to_tok[1].strip() if len(to_tok) > 1 else ""
+        rn_m = KB_AL_REGNAME.search(t)
+        rn = rn_m.group(1).strip() if rn_m else ""
+        bank = ib_m.group(1).strip()
+        cp = " ".join(x for x in (bank, to_acct, to_name, rn) if x)
+        d_m = KB_AL_DATE.search(t)
+        dts = _kb_al_dt(d_m.group(1)) if d_m else (m.get("date") or "")[:10]
+        return [_row(from_acct, dts, amt + fee, 0.0, cp)]
+
+    # bill payment to a company
+    bill_m = KB_AL_BILLTO.search(t)
+    if bill_m:
+        d_m = KB_AL_DATE.search(t)
+        dts = _kb_al_dt(d_m.group(1)) if d_m else (m.get("date") or "")[:10]
+        return [_row(from_acct, dts, amt + fee, 0.0,
+                     bill_m.group(1).strip()[:200])]
+
+    # own<->own or third-party transfer
+    to_m = KB_AL_TO.search(t)
+    if to_m:
+        to_acct, to_alias = _kb_al_acct(to_m.group(1))
+        payee_m = KB_AL_PAYEE.search(t)
+        payee = payee_m.group(1).strip() if payee_m else ""
+        d_m = KB_AL_DATE.search(t)
+        dts = _kb_al_dt(d_m.group(1)) if d_m else (m.get("date") or "")[:10]
+        if to_acct in KB_AL_OWN or "#" in to_m.group(1) or \
+                to_m.group(1).strip().startswith("x"):
+            # own->own: debit on source, credit on dest
+            cp_to = f"{to_acct} {payee or to_alias}".strip()
+            cp_from = f"{from_acct} {from_alias}".strip()
+            return [_row(from_acct, dts, amt + fee, 0.0, cp_to),
+                    _row(to_acct, dts, 0.0, amt, cp_from)]
+        cp = " ".join(x for x in (to_acct, payee or to_alias) if x)
+        return [_row(from_acct, dts, amt + fee, 0.0, cp)]
+    return []
+
+
 def parse_ttb_alert(m):
     """TTB bank transfer-confirmation -> txn dicts (1 or 2 rows).
 
@@ -817,6 +1077,8 @@ def parse_alerts():
                 cands = parse_kkp_alert(m)
             elif bank == "set":
                 cands = parse_tns_alert(m)
+            elif bank == "kbank-legacy":
+                cands = parse_kbank_legacy_alert(m)
             else:
                 cands = []
                 t = m.get("text") or ""
@@ -865,7 +1127,9 @@ def main():
     con.execute("DELETE FROM txns")
     n_s = n_a = 0
     if not alerts_only:
-        for tx in parse_statements() or []:
+        stmt_iter = list(parse_statements() or [])
+        stmt_iter += list(parse_kbank_legacy_statements() or [])
+        for tx in stmt_iter:
             con.execute(
                 "INSERT OR IGNORE INTO txns(bank,account,posted_date,value_date,"
                 "description,channel,counterparty,debit,credit,balance,source,doc)"
