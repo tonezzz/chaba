@@ -1,7 +1,7 @@
 id: idc02-aide-dailyaidecheck-7h-98pct-cpu
 title: idc02 dailyaidecheck ~7h at 98% CPU daily — scope audit (402min CPU on 2026-12-13 run)
 column: doing
-updated: 2026-12-13 10:50
+updated: 2026-12-13 11:02
 brief: aide --update via dailyaidecheck.service running since 02:30 on idc02, 402min CPU at 98% single-core — ~7h
   wall for a daily integrity check is scope creep, not normal. Likely scanning grown paths (containers? mddb-backups?
   worktrees?). Audit /etc/aide/aide.conf + a daily check on other hosts for the same pattern; consider excluding
@@ -55,6 +55,13 @@ comms:
   from: devin
   text: dispatch started on tony-dell worktree — pulling live ps/systemd evidence from idc02 + comparing idc03/omen/dell
     dailyaidecheck runtimes
+- at: 2026-12-13 11:02
+  from: devin
+  text: 'audit done — KEY CORRECTION: this is not a daily-7h pattern. Every prior dailyaidecheck run died <1s: /etc/aide/aide.conf
+    was stale pre-0.19 syntax (database=, parse error rc=17), fixed 2026-12-12 ~11:52 by AUD-2191 sweep + aideinit
+    (aide.db never existed before). Dec 13 02:30 run = FIRST real scan ever; still running 8.5h+/554min CPU at ~21MB/s.
+    Scope = stock catch-all `/ 0 Full` + Checksums=H over ~194G; /home/tony alone 163G (mddb-backups-idc03 42G,
+    .config/containers 19G incl live 19.5G mddb'
 action:
   type: dispatch
   status: running
