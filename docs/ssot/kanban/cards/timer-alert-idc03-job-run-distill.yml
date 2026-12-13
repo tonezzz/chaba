@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-run-distill
 title: Timer job-run-distill on idc03 failing
-column: doing
-updated: 2026-12-13 17:22
+column: backlog
+updated: 2026-12-13 17:23
 priority: high
 tags:
 - timer-alert
@@ -76,6 +76,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261213-171919-investigate-why-the-user-syste no longer active on tony-macbook
     but card still says running — sweeping its branch'
+- at: 2026-12-13 17:23
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during the last
   run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd services, and timers
   is `chaba`. Constraints include running the investigation via SSH on `idc03` using `journalctl --user -u job-run-distill.service`
@@ -83,14 +88,17 @@ spec: Investigate why the user systemd service `job-run-distill.service` timed o
   of the timeout cause attached to the card comms or resolved service state.
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: timer-alert
   executor: devin
-  runner: tony-macbook
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 17:22
+    zero_commit: 2026-12-13 17:23
+  verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-13 17:18
