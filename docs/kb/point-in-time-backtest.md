@@ -53,12 +53,57 @@ any backtest number in the trading labs
 
 - [ ] Index-level backtests (SET, SET50, MAI…) are immune — the index
       level exists regardless of constituents.
-- [ ] **Stock-level backtests are NOT** — they require point-in-time
+- [x] **Stock-level backtests are NOT** — they require point-in-time
       constituent lists (who was in SET50 on date *t*, not today) AND
       delisting returns, or results are inflated by construction.
-      Prerequisite card: `set-pit-constituents` (backlog).
+      RESOLVED 2026-12-13 (OPS-2289): `data/set_constituents_pit.csv`
+      + `live/set_constituents.py` give effective-dated SET50/SET100
+      membership 2005-01-01 → 2026-12-31 from the official SET
+      semi-annual review documents (all 55 files on the
+      constituents-list page, parsed by
+      `live/parse_set_index_reviews.py`, emitted by
+      `live/build_set_constituents_pit.py`). See notes below.
 - [ ] Corporate actions: splits/bonus issues must be adjusted or the
-      price series is fictional around ex-dates.
+      price series is fictional around ex-dates. The siamchart stock
+      CSVs are RAW closes — adjust via SET corp-action events
+      (`data/set50_factsheets/api/<T>/stock_corpaction.json`,
+      caType XS/XR/XB + XD dividends, xdate = ex-date) before computing
+      returns; coverage today is the 52 fetched tickers only —
+      delisted/removed names need an API backfill.
+
+### PIT constituents — usage notes (OPS-2289)
+
+- Query: `members_on("SET50", "2015-05-15")` or
+  `python3 live/set_constituents.py members SET50 2015-05-15`.
+- CSV columns: `index,symbol,valid_from,valid_to,source_file,published`.
+  One row per member per roster interval; mid-period "revised"/"update"
+  review docs split intervals at their publication date (never
+  earlier — publication is the knowable boundary).
+- Coverage: SET50 + SET100, 2005-01-01 → 2026-12-31, contiguous
+  semi-annual periods. SET50 ⊂ SET100 holds except one source-data
+  artifact: SCIB appears in the SET50 but not the SET100 sheet of the
+  H1-2005 XLS (SET's own file; kept verbatim).
+- Ticker aliases normalized at emit time: era "1" → "TRUE" (the two
+  labels were used interchangeably across 2005-2010 files). Era
+  tickers like `M`, `U`, `S`, `CP7-11`, `TT&T`, `N-PARK` are real
+  symbols — join to price files by exact symbol.
+- **MAI index is NOT in this table** — it is a composite index over
+  ALL mai-listed common stocks (excl. >3-month suspensions), not a
+  reviewed list; membership = the mai listed universe (IPO/delist/
+  market-migration calendar). No MAI per-stock price data exists in
+  the lab yet — a MAI stock-level backtest needs that universe +
+  prices first.
+- **Delisting / terminal return**: index removal ≠ delisting, and the
+  review docs carry no delist prices. Convention: a member's price
+  series ends at its last traded close (siamchart archive); use that
+  as the terminal mark. Members removed while still listed keep
+  trading — only their index membership ends. For true delistings
+  (mergers e.g. ATC+RRC→PTTAR 2008, ticker changes) the successor
+  ticker continues the price history; map via the review docs'
+  Inclusion/Exclusion notes and `remap_predecessor_tickers.py`.
+- **Weights**: review docs publish rosters + sector only, no weights.
+  For cap-weighted approximations compute weights from member prices
+  × shares (or use SET index-level returns for the benchmark leg).
 
 ## 4. Data integrity
 
@@ -99,4 +144,4 @@ any backtest number in the trading labs
 | `live/*_paper_trade.py` | OOS signal ledgers, close marks — ground truth for signals |
 | `live/mtf.py` | HTF one-bar lag ✓ |
 | `data/xau_usd.csv` | rebuilt 2026-12-13: close column now GC=F-sourced (OPS-2298); AV spot kept only on GC=F-closed days |
-| stock-level work | **blocked on OPS-2289 PIT constituents** |
+| stock-level work | SET50/SET100 PIT constituents landed (OPS-2289): `data/set_constituents_pit.csv` + `live/set_constituents.py`; delist returns + CA adjustment still consumer-side |
