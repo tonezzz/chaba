@@ -1,7 +1,7 @@
 id: vi-paper-shadow-variants-cap-n-6-sector-1da1b5
 title: 'vi-paper shadow variants: cap-n=6 + sector-cap from replay ablation'
 column: review
-updated: 2026-12-13 17:18
+updated: 2026-12-13 17:19
 priority: high
 tags:
 - vi-quant
@@ -62,6 +62,7 @@ action:
   verified: false
   sweep:
     stale_running: 2026-12-13 17:18
+    conflict_sig: ad8dc6aa72ce|scripts/vi-paper.py
 comms:
 - at: 2026-12-13 17:08
   from: chaba
@@ -114,7 +115,34 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261213-170920-add-two-replay-pre-screened-se no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-13 17:19
+  from: chaba
+  text: 'merge-sweep: dispatch/20261213-170920-add-two-replay-pre-screened-se conflicts with origin/master: scripts/vi-paper.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-13 17:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261213-170920-add-two-replay-pre-screened-se:
+    1 commit(s) conflict with origin/master '
 ref: OPS-2331
 claim:
   since: 2026-12-13 17:08
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261213-170920-add-two-replay-pre-screened-se: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/vi-paper.py. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261213-170920-add-two-replay-pre-screened-se
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-13 17:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
