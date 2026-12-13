@@ -1,7 +1,7 @@
 id: mddb-plane-guard-hit-triage
 title: Triage ~59 mddb-plane-guard hits into legit vs straggler
-column: backlog
-updated: 2026-12-13 14:04
+column: done
+updated: 2026-12-13 14:06
 brief: 'scripts/audit/mddb-plane-guard.py (2c94a4201e3) flags files referencing :11023 + migrated collections without
   plane-routing markers. First run: ~59 hits across chaba + ada-voice — mix of true bank-plane legit uses (memory-staleness-sweep,
   memory-gap-report, bank-inspect: banks ARE :11023) and possible residual stragglers. Deliverable: per-file verdict
@@ -13,3 +13,15 @@ comms:
 - at: 2026-12-13 14:04
   from: tony
   text: card captured via board-api
+- at: 2026-12-13 14:06
+  from: devin
+  text: 'TRIAGE DONE 2026-12-13, fixes on master 11dacdcb148. Verdicts: REAL stragglers fixed — telemetry-ha-push
+    (device-telemetry reader was on :11023, beacon writes :11026 — HA mirror silently empty), input-bridge/server.mjs
+    (ENROLL_MDDB_URL :11023 -> :11025 for ada-ha-events-tony; rare host_online emits explain frozen :11023 copy),
+    recall-canary.py (content collections kb-*/infra-ssot/devin-kb now route :11027 via _base_for; verified vector-search
+    live). FALSE POSITIVES (~55): bank-plane scripts (mem'
+- at: 2026-12-13 14:06
+  from: devin
+  text: closed by devin
+action:
+  status: done
