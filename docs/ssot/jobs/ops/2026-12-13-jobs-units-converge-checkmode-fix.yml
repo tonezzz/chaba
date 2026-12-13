@@ -72,6 +72,16 @@ rule: |
   branches resurrect deleted job entries (this is the second
   resurrection of the same two entries in 2 days).
 
+verification: |
+  Playbook fix verified live post-commit: --check --diff
+  -e jobs_units_apply=true --limit mn01 (mn01 carries the same 3 pending
+  emit units, 16-file manifest) exited rc=0 — the stat probe filtered the
+  3 absent timers out of the enable loop (13 items ran, no 'Could not
+  find service'), changed=1 (copy), verify probe reports the pending
+  timers 'not active' informationally. Pre-fix this exact scenario was
+  rc=2. An idc03 --check (316-file manifest) was abandoned inside the
+  copy loop after ~70min — mn01 already proved the changed path.
+
 followups: |
   - Remaining hosts still carry the emit-unit drift (con01, idc03,
     mn01, tony_dell, tony_omen, tony-macbook): once this branch merges,
