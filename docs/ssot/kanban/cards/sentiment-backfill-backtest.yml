@@ -1,0 +1,54 @@
+id: sentiment-backfill-backtest
+title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
+column: backlog
+updated: 2026-12-13 13:05
+brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
+  (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
+  today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
+  to 2015), score with the existing lexicon, run the lab''s existing variant eval.'
+priority: medium
+tags:
+- gold
+- set
+- news
+- backtest
+- sentiment
+spec: 'Goal: data-backed answer to ''does news sentiment improve gold/SET trading signals?'' without waiting ~30d
+  for forward coverage.
+
+
+  1) BACKFILL — GDELT DOC 2.0 API (api.gdeltproject.org/api/v2/doc/doc, mode=artlist, format=json, no key): per
+  theme per day (v0 may use weekly buckets), queries mirroring news_sentiment.py + market-news-feeds.json: gold
+  (gold price OR XAU OR bullion), thb (USD/THB OR Thai baht OR BOT), set (SET index OR SET50 OR Thai stock market)
+  + Thai-language variants (ราคาทอง, ค่าเงินบาท, หุ้นไทย). Collect title+seendate, dedup, require-regex discipline
+  same as feeds. Score titles with the existing finance lexicon (extend BULL/BEAR for THB/SET terms — central bank,
+  rate decision, baht, SET keywords). Output data/news_sentiment_{xau,thb,set}_hist.csv (date,score,n_headlines
+  + source=gdelt marker). Rate ~1 req/5s; ~3 themes x ~1300 weekdays = few hours one-off, or weekly sampling for
+  v0. 2021-01 -> present aligns with the SET backtest window.
+
+
+  2) GOLD EVAL — feed the backfilled series into score_window.py''s variant machinery (sentgate/sentaug/sentsolo
+  vs threshold baseline) as an ALTERNATE source — does sentiment beat the 58.2% OOS baseline historically? Keep
+  pre-registered variant definitions; report Wilson CI + p-values per lab convention.
+
+
+  3) SET EVAL — sentiment-gated momentum variant inside set_backtest.py''s framework (trend-gated + sentiment gate/augment)
+  vs buy-and-hold and the existing dual-mom champion on the same 10y window.
+
+
+  4) HONESTY — document the construct seam: GDELT global all-news titles scored by lexicon != Google News RSS gold
+  headlines; Thai-language coverage is thinner in GDELT; date-grain alignment must respect lookahead (sentiment
+  day T usable for T+1 decisions only, same convention as the live CSV). Multiple-comparison discipline: declare
+  variants BEFORE scoring.
+
+
+  5) OUTPUT — verdict + metrics on this card; post the recommendation back onto OPS-2273''s open request (sentiment-backfill-backtest
+  informs options a/b/c there).
+
+
+  Done-when: backfilled series exists + eval results on card + OPS-2273 request answered with evidence.'
+ref: OPS-2290
+comms:
+- at: 2026-12-13 13:05
+  from: tony
+  text: card captured via board-api
