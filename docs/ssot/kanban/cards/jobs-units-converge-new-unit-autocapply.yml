@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
-column: backlog
-updated: 2026-12-13 18:47
+column: doing
+updated: 2026-12-13 18:49
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -178,13 +178,16 @@ comms:
 - at: 2026-12-13 18:47
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 18:49
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: codemod
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:22
     dirty: 1
@@ -195,5 +198,6 @@ action:
   result: 'exit=1 k-20261213-174926-two-fixes-to-ansible-playbooks.service: Failed with result ''exit-code''. |
     devin-task-20261213-174926-two-fixes-to-ansible-playbooks.service: Consumed 43.737s CPU time over 26min 20.430s
     wall clock time, 503.9M memory peak.'
+  runner: con01
 claim:
-  since: 2026-12-13 17:48
+  since: 2026-12-13 18:49
