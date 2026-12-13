@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-13 22:27
+updated: 2026-12-13 23:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1801,5 +1801,17 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-log-shipper-rec-e12
+- at: 2026-12-13 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: embed-lane-banks (Embed lane — MDDB bank sync into mddb-embed
+    (bge-m3)) — consecutive-failures:3 — journal: 47 attempt(s), 44 success(es), consec-fail=3 — last error: ''{"ok":
+    true, "job": "embed-lane-banks", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_erro'''
+  req: jhs-idc02-embed-lane-banks-new-e2
+- at: 2026-12-13 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 47 attempt(s), 28 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e12
 action:
   status: done
