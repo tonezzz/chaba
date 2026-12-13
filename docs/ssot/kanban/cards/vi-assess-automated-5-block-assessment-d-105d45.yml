@@ -1,0 +1,66 @@
+id: vi-assess-automated-5-block-assessment-d-105d45
+title: 'vi-assess: automated 5-block assessment drafter + batch mode'
+column: backlog
+updated: 2026-12-13 16:39
+priority: medium
+tags:
+- vi-quant
+- assessment
+spec: 'Build scripts/vi-assess.py — emits the VI 5-block assessment template for any ticker with blocks 1-4 machine-filled
+  from existing caches, leaving block 5 (verdict) for the human.
+
+
+  WHY: human deep-read is the bottleneck — only 3 names done (BANPU/M/RCL) vs 167 machine-scored. Drafting blocks
+  1-4 cuts human time per stock from hours to ~15-20min.
+
+
+  BLOCKS:
+
+  1. BUSINESS — sector/industry from vi-sector-decay sector map + run-2 scorecard industry field; one-line description
+  from fundamentals meta.
+
+  2. SCORECARD — pull latest scorecard row (subscores, gate, metrics).
+
+  3. FORENSIC FLAGS — run vi-flags.py logic or read latest flags report row; severity + which flags fired. Read
+  as interrogate-not-avoid (flags backtest verdict).
+
+  4. CONFIRM/DENY — auto-metrics: earnings_yield, fcf_yield, pb/pe, div_yield_ttm, div_coverage flag, price vs 52w
+  range, 6m momentum, mktcap.
+
+  5. VERDICT — left blank with prompt: buy/watch/reject + what would change my mind.
+
+
+  BATCH MODE: --symbols file or --gate (all names passing gate from latest scorecard) + --holdings (reads vi-paper-ledger.json
+  positions). Emits one .md per symbol under docs/reports/assessments/<sym>-<date>.md plus an index .md.
+
+
+  VERDICT LOG: assessments/*.md carry a machine-readable front-matter line (sym,date,verdict) — later a tiny script
+  aggregates verdicts vs subsequent returns for human-layer calibration (same method as flags backtest).
+
+
+  SECTOR TRIAGE: in batch index, annotate each name with sector and whether score is historically inverted there
+  (Consumer Cyclical/Utilities/Real Estate per vi-sector-decay-2026-12-13) — inverted-sector gated names get an
+  extra-skepticism note.
+
+
+  CONSTRAINTS: advisory only — must NOT touch vi-score.py selection, vi-paper.py gate, or any live rule. Read-only
+  over caches; may call vi-flags.py functions via import (same pattern as vi-flags-backtest.py).
+
+
+  DONE WHEN: vi-assess.py BBL.BK produces a complete draft .md; batch mode over the 6 current holdings produces
+  6 drafts + index; committed + report filed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-13 16:39
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 16:39
+  from: devin
+  text: card captured via board-api
+ref: OPS-2326
