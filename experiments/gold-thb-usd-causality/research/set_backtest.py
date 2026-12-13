@@ -40,9 +40,13 @@ def load(fn, col="close"):
     return df[col].astype(float).sort_index()
 
 
-def prep(px, thb=None):
+def prep(px, thb=None, opn=None):
     df = pd.DataFrame(index=px.index)
     df["px"] = px
+    if opn is not None:
+        # next-open fills need the open print; missing opens fall back
+        # to that day's close (rare; keeps the series NaN-free)
+        df["open"] = opn.reindex(px.index, method="ffill").fillna(px)
     df["r5"] = px.pct_change(5)
     df["sma200"] = px.rolling(200).mean()
     df["mom6m"] = px.pct_change(126)
@@ -55,12 +59,22 @@ def prep(px, thb=None):
     return df.dropna(subset=["r5"])
 
 
-def simulate(df, entry_fn, exit_fn):
+def simulate(df, entry_fn, exit_fn, fill="close"):
     """Long-only daily sim. Signal at close of day i -> position earns
     returns from day i+1. Costs applied per transition. Returns metrics.
+
+    fill="close":      transact at the signal day's close print.
+    fill="next-open":  transact at next session's open — signal at close
+                       i fills at open i+1. Entry day earns open->close,
+                       exit day earns prevclose->open (overnight gap
+                       only). Point-in-time conservative convention.
     """
     px = df["px"].to_numpy(dtype=float)
     n = len(px)
+    if fill == "next-open":
+        op = df["open"].to_numpy(dtype=float)
+    else:
+        op = None
     rets = np.zeros(n)
     rets[1:] = px[1:] / px[:-1] - 1.0
 
@@ -78,10 +92,30 @@ def simulate(df, entry_fn, exit_fn):
             if exit_fn(r, hold):
                 cur = False
                 target[i] = 0.0
-                pnls.append(px[i] / px[entry_i] - 1.0 - 2 * COST)
+                if fill == "next-open":
+                    fi, fe = entry_i + 1, i + 1
+                    ep = op[fi] if fi < n else px[entry_i]
+                    xp = op[fe] if fe < n else px[i]
+                    pnls.append(xp / ep - 1.0 - 2 * COST)
+                else:
+                    pnls.append(px[i] / px[entry_i] - 1.0 - 2 * COST)
 
     held = np.concatenate([[0.0], target[:-1]])   # pos during day i
-    gross = np.cumprod(1.0 + held * rets)
+    if fill == "next-open":
+        prev_held = np.concatenate([[0.0], held[:-1]])
+        day_ret = np.zeros(n)
+        # entered at today's open: earn open -> close
+        m = (held == 1) & (prev_held == 0)
+        day_ret[m] = px[m] / op[m] - 1.0
+        # carried overnight: earn prev close -> close
+        m = (held == 1) & (prev_held == 1)
+        day_ret[m] = rets[m]
+        # exited at today's open: earn prev close -> open (gap only)
+        m = (held == 0) & (prev_held == 1)
+        day_ret[m] = op[m] / px[np.maximum(np.where(m)[0] - 1, 0)] - 1.0
+        gross = np.cumprod(1.0 + day_ret)
+    else:
+        gross = np.cumprod(1.0 + held * rets)
     # cost drag: each entry/exit transition
     trans = np.diff(np.concatenate([[0.0], held])) != 0
     eq = gross * np.cumprod(1.0 - COST * trans.astype(float))
@@ -108,28 +142,32 @@ def _mtf_ok(r, gate):
     return float(s) >= gate
 
 
-def strategies(df, mtf_gate=None):
+def strategies(df, mtf_gate=None, fill="close"):
     out = {}
     out["A_trend_pullback"] = simulate(
         df,
         lambda r: r["px"] > r["sma200"] and r["r5"] <= DIP,
-        lambda r, h: r["r5"] > SPIKE or r["px"] < r["sma200"])
+        lambda r, h: r["r5"] > SPIKE or r["px"] < r["sma200"],
+        fill=fill)
     out["B_mean_revert"] = simulate(
         df,
         lambda r: r["r5"] <= OVERSOLD,
-        lambda r, h: r["r5"] >= SPIKE or h >= MAX_HOLD_MR)
+        lambda r, h: r["r5"] >= SPIKE or h >= MAX_HOLD_MR,
+        fill=fill)
     if "thb_below" in df.columns:
         out["C_gold_analog"] = simulate(
             df,
             lambda r: r["r5"] <= DIP and bool(r["thb_below"]),
             lambda r, h: (r["r5"] > SPIKE and not bool(r["thb_below"]))
-            or r["px"] < r["sma200"])
+            or r["px"] < r["sma200"],
+            fill=fill)
         out["D_dual_mom"] = simulate(
             df,
             lambda r: (not np.isnan(r.get("mom6m", np.nan))
                        and r["mom6m"] > 0
                        and r.get("thb_mom6m", 0) < 0),
-            lambda r, h: r["px"] < r["sma200"])
+            lambda r, h: r["px"] < r["sma200"],
+            fill=fill)
     # buy-hold on same window
     px = df["px"]
     yrs = (df.index[-1] - df.index[0]).days / 365.25
@@ -143,23 +181,27 @@ def strategies(df, mtf_gate=None):
         out["A_trend_pullback_mtf"] = simulate(
             df,
             lambda r: r["px"] > r["sma200"] and r["r5"] <= DIP and g(r),
-            lambda r, h: r["r5"] > SPIKE or r["px"] < r["sma200"])
+            lambda r, h: r["r5"] > SPIKE or r["px"] < r["sma200"],
+            fill=fill)
         out["B_mean_revert_mtf"] = simulate(
             df,
             lambda r: r["r5"] <= OVERSOLD and g(r),
-            lambda r, h: r["r5"] >= SPIKE or h >= MAX_HOLD_MR)
+            lambda r, h: r["r5"] >= SPIKE or h >= MAX_HOLD_MR,
+            fill=fill)
         if "thb_below" in df.columns:
             out["C_gold_analog_mtf"] = simulate(
                 df,
                 lambda r: r["r5"] <= DIP and bool(r["thb_below"]) and g(r),
                 lambda r, h: (r["r5"] > SPIKE and not bool(r["thb_below"]))
-                or r["px"] < r["sma200"])
+                or r["px"] < r["sma200"],
+                fill=fill)
             out["D_dual_mom_mtf"] = simulate(
                 df,
                 lambda r: (not np.isnan(r.get("mom6m", np.nan))
                            and r["mom6m"] > 0
                            and r.get("thb_mom6m", 0) < 0 and g(r)),
-                lambda r, h: r["px"] < r["sma200"])
+                lambda r, h: r["px"] < r["sma200"],
+                fill=fill)
     return out
 
 
@@ -167,6 +209,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mtf-gate", type=float, default=None,
                     help="add *_mtf variants: entries require mtf_score >= N")
+    ap.add_argument("--fill", choices=["close", "next-open"],
+                    default="close",
+                    help="execution convention: signal-close fill (default, "
+                         "mildly optimistic) or next-session open (PIT)")
     a = ap.parse_args()
     thb = load("usd_thb.csv") if (DATA / "usd_thb.csv").exists() else None
     results = {}
@@ -177,7 +223,8 @@ def main():
             continue
         name = fn.replace(".csv", "")
         px = load(fn)
-        df = prep(px, thb)
+        opn = load(fn, "open") if a.fill == "next-open" else None
+        df = prep(px, thb, opn)
         if a.mtf_gate is not None:
             sys.path.insert(0, str(Path(__file__).parent.parent / "live"))
             import mtf as mtf_mod
@@ -185,9 +232,9 @@ def main():
         # warmup: need sma200 + thb med20 -> restrict to last ~10y for
         # comparable modern-regime window AND full history separately
         res = {}
-        res["full"] = strategies(df, mtf_gate=a.mtf_gate)
+        res["full"] = strategies(df, mtf_gate=a.mtf_gate, fill=a.fill)
         df10 = df[df.index >= df.index[-1] - pd.DateOffset(years=10)]
-        res["y10"] = strategies(df10, mtf_gate=a.mtf_gate)
+        res["y10"] = strategies(df10, mtf_gate=a.mtf_gate, fill=a.fill)
         results[name] = res
         print(f"== {name} ({df.index[0].date()} -> {df.index[-1].date()})")
         for strat, m in res["y10"].items():
