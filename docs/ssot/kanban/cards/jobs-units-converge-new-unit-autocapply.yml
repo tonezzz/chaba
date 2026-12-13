@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
-column: backlog
-updated: 2026-12-13 16:33
+column: doing
+updated: 2026-12-13 16:34
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -44,9 +44,16 @@ comms:
 - at: 2026-12-13 16:33
   from: devin
   text: queued for processing
+- at: 2026-12-13 16:34
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: codemod
   lane_source: kw
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 16:34
