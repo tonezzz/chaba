@@ -1,7 +1,7 @@
 id: news-sentiment-auto-eval
 title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
 column: doing
-updated: 2026-12-13 13:17
+updated: 2026-12-13 13:23
 brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
   job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
   continuous evidence.
@@ -74,6 +74,12 @@ comms:
     daily chain unchanged), sentiment_eval.py written (xau via score_window machinery; thb/set via generic own-trend
     threshold baseline, same sentgate/sentaug/sentsolo defs; AR(1) effective-n low-power guard <60). Next: verify
     first eval on tony-dell, then ssot.jobs.yml + rendered units.'
+- at: 2026-12-13 13:23
+  from: devin
+  text: 'DONE (commit 5078a5c7b9b, dispatch branch — not pushed per dispatch rules). sentiment_eval.py: weekly per-asset
+    sentgate/sentaug/sentsolo vs threshold baseline -> data/sentiment_eval.jsonl ({date,asset,variant,metric,value,n_scored_days,n_eff_days,window,low_power,wilson90_ci,...}).
+    xau reuses score_window.build_predictions() verbatim (refactor extracted it, main() output verified identical);
+    thb/set run the same variant block on an own-trend Sharpe-searched baseline (thb flips USD/THB->baht ter'
 action:
   type: dispatch
   status: running
