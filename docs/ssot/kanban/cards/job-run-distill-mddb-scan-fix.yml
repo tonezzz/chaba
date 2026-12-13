@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-13 17:56
+updated: 2026-12-13 17:57
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -72,6 +72,13 @@ comms:
     is meta.updated on ada-cms-pages/dev-kanban; kanban-sy; mddb deleteWhere re-evaluates the meta filter over the
     WHOLE collection per call; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: prune-old-docs ;
     [job-auto-health-idc03] [job-health-sweep] still-failing summ'
+- at: 2026-12-13 17:57
+  from: devin
+  text: 'DONE (commit e65e2329 on dispatch branch). (1) job-emit _mirror_mddb stamps meta.ts=ts_end(UTC) on every
+    doc; (2) jobruns.fetch_runs pushes filter={ts:{gte:since}} server-side — live verify: job-runs.py stats --since
+    24h returned in 0.218s vs ~60s/page before; (3) ssot.mddb-retention.yml gains cms bank + job-runs sweep (ts,30d,path:auto)
+    + prune-old-docs BANK_URLS.cms -> :11027 (dry-run verified: expired 0 pre-ts-meta, deleteWhere live). Extra:
+    job-run-distill skips board writes on empty window '
 action:
   type: dispatch
   status: running
