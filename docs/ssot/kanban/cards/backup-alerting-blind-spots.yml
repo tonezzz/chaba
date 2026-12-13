@@ -1,7 +1,7 @@
 id: backup-alerting-blind-spots
 title: Backup alerting blind spots — pipeline dead-man + mirror skip-leg
 column: doing
-updated: 2026-12-13 09:15
+updated: 2026-12-13 09:17
 brief: 'Night-1 verification of the gdrive DR tier proved the heartbeat loop works — and exposed two places where
   green signals can hide dead pipes: (1) board-api/idc03 is the single heartbeat collection point — if it dies,
   producers'' POSTs fail silently and the watcher can''t read state, total blindness exactly when idc03-hosted backups
@@ -72,6 +72,10 @@ comms:
     + excluded_jobs, units rendered+committed. Alert path = tony-dell job-health-sweep, survives idc03 loss. FIX
     2: restic-gdrive-mirror ssh legs now FAIL on absent source (was SKIP+exit-0); RESTIC_GDRIVE_OPTIONAL_LEGS escape
     hatch; --preflight now checks source reachability.'
+- at: 2026-12-13 09:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-090817-two-fixes-one-card-fix-1-dead- no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -80,5 +84,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 09:17
 claim:
   since: 2026-12-13 09:07
