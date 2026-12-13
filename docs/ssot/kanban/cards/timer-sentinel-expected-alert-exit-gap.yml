@@ -1,7 +1,7 @@
 id: timer-sentinel-expected-alert-exit-gap
 title: timer-sentinel ignores expected_alert_exit — warn/crit jobs re-alert every run
-column: doing
-updated: 2026-12-13 18:12
+column: backlog
+updated: 2026-12-13 18:16
 priority: high
 tags:
 - timer-sentinel
@@ -65,13 +65,29 @@ comms:
   text: 'investigating: plan is shared scripts/lib/alert_exit.py contract module; collector (timer-timeline-update)
     records alert_exit verdicts in state.json; sentinel honors it in suspicion + _live_verify + _heal_reason; job-health-sweep
     refactored onto same markers'
+- at: 2026-12-13 18:16
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-180510-timer-sentinel-ignores-expecte (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:46'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: devin
   lane_source: fallback
-  runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=1 RE | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service: Failed with result ''exit-code''.
+    | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service: Consumed 38.488s CPU time, 294.0M memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 RE | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service: Failed with result
+    ''exit-code''. | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service: Consumed 38.488s CPU time,
+    294.0M memory peak, 0B memory swap peak.'
 claim:
   since: 2026-12-13 18:04
