@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-tg-webhook-watch-tony-omen
 title: Job-run regression — ada-tg-webhook-watch on tony_omen
 column: review
-updated: 2026-12-13 06:34
+updated: 2026-12-13 09:23
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -208,6 +208,10 @@ comms:
 
     - rc-streak: 1216 consecutive failing runs (latest rc=1, result=exit-code, ts=2026-12-12T19:59:31+07:00)'
   req: jrd-jobrun-regress-ada-tg-webhook-watch-tony-omen-e3
+- at: 2026-12-13 09:23
+  from: devin
+  text: 'raised request rc-1-streak-alert-delivery-fails-job-pos-516c28: RC=1 streak: alert delivery fails — job
+    POSTs to 127.0.0.1:8911 (ada-tg-relay), but relay binds loopback on IDC03; omen '
 action:
   type: dispatch
   status: done
@@ -262,3 +266,23 @@ action:
   verified: true
 claim:
   since: 2026-12-12 19:56
+requests:
+- id: rc-1-streak-alert-delivery-fails-job-pos-516c28
+  ask: 'RC=1 streak: alert delivery fails — job POSTs to 127.0.0.1:8911 (ada-tg-relay), but relay binds loopback
+    on IDC03; omen can never reach it. Same gap affects devin-dispatch-tg-watch (also tony_omen + BOARD_NOTIFY_CHANNEL=tg).
+    Units now exist (rendered dfa4aff) — they will reinstall and re-fail on next alert.'
+  status: open
+  at: 2026-12-13 09:23
+  from: devin
+  options:
+  - id: fwd8911
+    label: tailnet-forward :8911 on idc03 (same pattern as ada-relay-fwd :8912 MEM-1879) + set BOARD_NOTIFY_TG_SEND_URL
+      on omen jobs — real redundancy
+    action: none
+  - id: remove-omen
+    label: remove tony_omen entries for ada-tg-webhook-watch + devin-dispatch-tg-watch — idc03 copy covers; omen
+      copy is dead weight
+    action: none
+  - id: keep
+    label: leave as is — watcher still detects, only alert delivery fails
+    action: none
