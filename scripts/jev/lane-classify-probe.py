@@ -28,9 +28,9 @@ Usage:
       [--emit-mddb] [--mddb-url URL] [--dry-run]
 
 Env: JEVOS_URL (default: dispatch_repos.JEVOS), JEV_LANE_MIN_CONF
-(default 0.5 — same floor classify_lane applies), MDDB_BASE_URL
-(default http://100.102.134.91:11023/v1 — ada-ha-scenario-reports is an
-ops-plane collection, writes go to the idc03 leader).
+(default 0.5 — same floor classify_lane applies), MDDB_OPS_URL
+(default http://100.123.163.11:11025/v1 — ada-ha-scenario-reports lives
+on the ops plane since the mddb split; :11023 is memory-plane only).
 
 Card: jev-bench-covers-wrong-lane — option (c): daily student bench +
 hourly jevos classify probe.
@@ -215,7 +215,7 @@ def main():
     ap.add_argument("--stats-out", default="")
     ap.add_argument("--emit-mddb", action="store_true")
     ap.add_argument("--mddb-url", default=os.environ.get(
-        "MDDB_BASE_URL", "http://100.102.134.91:11023/v1"))
+        "MDDB_OPS_URL", "http://100.123.163.11:11025/v1"))
     ap.add_argument("--dry-run", action="store_true",
                     help="print the payload for the first case only")
     args = ap.parse_args()

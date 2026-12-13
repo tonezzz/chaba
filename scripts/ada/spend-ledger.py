@@ -58,9 +58,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-MDDB = (os.environ.get("MDDB_OPS_URL")
-        or os.environ.get("MDDB_BASE_URL")
-        or "http://100.102.134.91:11023/v1").rstrip("/")
+MDDB = os.environ.get(
+    "MDDB_OPS_URL", "http://100.123.163.11:11025/v1").rstrip("/")
 MDDB_CMS = os.environ.get(
     "MDDB_CMS_URL", "http://100.102.134.91:11027/v1").rstrip("/")
 _CMS_COLS = ("ada-cms-", "chaba-", "kb-")

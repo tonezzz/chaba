@@ -49,7 +49,8 @@ Env overrides:
               ~/CascadeProjects/open-jev/.venv/bin/python)
   CHAMP       incumbent endpoint (default http://tony-omen.taila0626a.ts.net:8780)
   CORPUS_LIVE / CORPUS_ARCHIVE   ssh hosts (default idc03 / idc01)
-  MDDB        mddb base (default http://100.102.134.91:11023/v1)
+  MDDB        mddb ops base (default http://100.123.163.11:11025/v1 —
+              scenario-reports is ops-plane; :11023 is memory-plane only)
   BOARD_API   board api base (default https://tony-dell.../apps/board-api)
   CARD        owning card id (default nest-micro-training)
   CAND_HOME   candidate ckpt dir root (default ~/jev-student-candidates)
@@ -99,7 +100,8 @@ CHAMP = os.environ.get(
     "CHAMP", "http://tony-omen.taila0626a.ts.net:8780").rstrip("/")
 CORPUS_LIVE = os.environ.get("CORPUS_LIVE", "idc03")
 CORPUS_ARCHIVE = os.environ.get("CORPUS_ARCHIVE", "idc01")
-MDDB = os.environ.get("MDDB", "http://100.102.134.91:11023/v1").rstrip("/")
+MDDB = (os.environ.get("MDDB_OPS_URL") or os.environ.get("MDDB")
+        or "http://100.123.163.11:11025/v1").rstrip("/")
 BOARD_API = os.environ.get(
     "BOARD_API",
     "https://tony-dell.taila0626a.ts.net/apps/board-api").rstrip("/")
