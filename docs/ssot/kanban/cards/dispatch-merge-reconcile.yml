@@ -1,7 +1,7 @@
 id: dispatch-merge-reconcile
 title: 'Dispatch pipeline: reconcile pushed-but-unmerged branches (OPS-2291 stranded ~2h)'
 column: doing
-updated: 2026-12-13 16:51
+updated: 2026-12-13 17:27
 brief: OPS-2291 dispatch exit=0, branch pushed to origin, auto-merge rejected non-fast-forward x3, worktree GC'd,
   merge-sweep found no session — complete work stranded on origin/dispatch/20261213-131131-*. Card sits in review
   until a human notices.
@@ -79,6 +79,13 @@ comms:
     the same merge message slipped in first (FETCH_HEAD ambiguity) — content-neutral, real merge is on top. Now
     implementing: merge-sweep origin-branch fallback + dispatch/* reconcile scan, auto-merge fast-rebase retry,
     merge-pending marker.'
+- at: 2026-12-13 17:27
+  from: devin
+  text: 'done: merge-reconcile landed as 0367bdc74da on dispatch/25691213-164015-observed-2026-12-13-card-news-.
+    Three fixes: (1) close_out push-retries now gate once then cheap _merge_and_guard rebuilds (was re-running ~70s
+    pytest inside every non-FF race window — the OPS-2291 killer), attempts 3->5; (2) merge-sweep resolve_repo synthesizes
+    a probe from the session branch on origin when session evidence is GC''d, plus new sweep_stranded_branches pass
+    scanning origin dispatch/* refs -> same _merge_head la'
 action:
   type: dispatch
   status: running
