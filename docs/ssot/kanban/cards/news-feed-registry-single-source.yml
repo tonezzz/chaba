@@ -1,7 +1,7 @@
 id: news-feed-registry-single-source
 title: 'News feeds: single-source the feed registry (news-feeds.json vs market-news-feeds.json drift risk)'
 column: doing
-updated: 2026-12-13 16:49
+updated: 2026-12-13 16:51
 brief: market-news-feeds.json duplicates the same 7 Google News feed URLs from news-feeds.json fin-* entries; its
   own _comment says 'change both together' — a drift waiting to happen. Consolidate to one canonical feed registry.
 priority: low
@@ -83,6 +83,10 @@ comms:
     map; market-news-update.py resolves names->urls and writes feed NAMES back to the MDDB registry doc so URL edits
     keep propagating (legacy pairs/--feed/MARKET_NEWS_FEEDS still honored). Verified: news-fetch.py --dry-run all
     25 feeds OK; market-news-update.py --dry-run --force render'
+- at: 2026-12-13 16:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-164224-today-verified-2026-12-13-scri no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -91,5 +95,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 16:51
 claim:
   since: 2026-12-13 16:41
