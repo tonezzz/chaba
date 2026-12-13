@@ -1,6 +1,6 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: doing
+column: backlog
 updated: 2026-12-13 17:33
 priority: high
 tags:
@@ -118,12 +118,17 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-timer-alert-idc03-chaba-bge-education-shadow-17971577 no longer active on idc02
     but card still says running — sweeping its branch'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: running
+  status: queued
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -164,10 +169,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 17:33
+    zero_commit: 2026-12-13 17:33
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-13 17:29
