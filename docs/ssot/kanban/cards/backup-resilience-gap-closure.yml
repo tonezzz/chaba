@@ -1,0 +1,44 @@
+id: backup-resilience-gap-closure
+title: Backup resilience gaps — watchdog mutual-monitor + LAN-host gdrive failover
+column: backlog
+updated: 2026-12-13 09:30
+brief: 'Two cons from the 2026-12-13 backup assessment: (1) dead-man watchdog''s alert path dies if tony-dell''s
+  job-health-sweep dies — give the watchdog its own liveness signal the idc03 watcher can monitor; (2) tony-dell/sdb
+  is LAN hosts'' only write path — add a gdrive failover repo so backups still land when the hub is down.'
+priority: high
+tags:
+- backup
+spec: 'Two fixes, one card (same pattern as backup-alerting-blind-spots):
+
+
+  FIX 1 — WATCHDOG MUTUAL MONITORING. scripts/ops/backup-heartbeat-watchdog.sh (tony_dell) currently surfaces failure
+  only via unit-fail -> job-health-sweep -> card. If tony-dell''s sweep itself dies, a watchdog failure is silent
+  — the last unmonitored link. Make the watchdog ALSO report its own liveness to board-api /backup-heartbeat under
+  a reserved id (e.g. repo id ''monitor-backup-heartbeat-watchdog'' or a monitors: section in ssot.backup-repos.yml
+  — pick whichever fits the existing schema with least churn). It must POST ok/fail each run (it is currently in
+  excluded_jobs as a non-producer — reconcile: either remove from excluded_jobs and give it a declared entry, or
+  keep exclusion and use a separate liveness field — dispatch decides, document choice in card comms). Then backup-freshness-watch
+  on idc03 picks it up automatically once declared — dead watchdog becomes a watcher finding. Note residual: tony-dell
+  sweep death itself remains covered only by the watchdog''s unit-fail path; document that boundary in the script
+  header.
+
+
+  FIX 2 — LAN-HOST GDRIVE FAILOVER. LAN hosts (tony_dell, tony_omen, mn01, tony-macbook) write restic only to sftp:tony-dell:/dell-backup/restic-fleet/<host>
+  — if tony-dell or sdb is down, their backups fail outright (detected by heartbeat, but data still stops). Add
+  failover to scripts/ops/fleet-restic-backup.sh: when the primary repo is unreachable after the existing NET_WAIT/ATTEMPTS
+  budget, retry the run against a fallback repo rclone:gdrive:chaba-restic/<host>-failover (new repos, same password
+  as the host''s fleet env). Requirements: (a) declare the 4 failover repos in docs/ssot/ssot.backup-repos.yml with
+  heartbeat ids so freshness watch covers them; (b) RESTIC_FALLBACK_REPOSITORY env in restic-fleet.env via the secrets
+  flow (ansible secrets-converge pattern — never template secrets); (c) restic-gdrive-mirror.sh g2s legs must include
+  the failover repos so snapshots copy back to sdb when the hub returns (declare in the mirror leg list — check
+  how legs are enumerated, likely ssot.backup-repos.yml or the script''s repo list); (d) script must log which repo
+  served the run and the heartbeat/report should note failover-used so a silent permanent failover is visible; (e)
+  failover repos need  once — idempotent, script or ansible task. Do NOT change remote hosts (idc02/idc03/con01
+  already gdrive-primary). Verify: run fleet-restic-backup.sh on one LAN host with primary forced unreachable (e.g.
+  RESTIC_REPOSITORY pointing at a dead sftp target or iptables-free approach — pick the least invasive) and confirm
+  snapshot lands in the failover repo + heartbeat reports it.'
+ref: OPS-2259
+comms:
+- at: 2026-12-13 09:30
+  from: tony
+  text: card captured via board-api
