@@ -29,14 +29,25 @@ Checks (FAIL = drift, nonzero exit):
           job-rendered (Description marker) or the chaba-jobs dispatcher
           meta-units are byte-identical to render_host() output; no
           orphan rendered unit files remain for jobs that were removed,
-          disabled, or moved.
+          disabled, or moved; every expected .timer is enabled and
+          active on the host.
+
+FAIL (added 2026-12-13, card job-install-verify-donewhen):
+  - a declared unit file absent on the host — the 'declared but never
+    installed' class. audit-fleet-services expected_services only files
+    a board delta (never fails the unit), so market-news-refresh +
+    wp-news-retention sat merged-but-uninstalled invisibly until a
+    human noticed the CMS block was stale. This lane is the FAIL-level
+    gate: jobs-units-converge closes the gap.
+  - an installed .timer that is not enabled/active (is-enabled /
+    is-active over the same ssh probe) — file present but the schedule
+    was never armed.
 
 WARN (reported, not fatal):
-  - a declared unit file absent on the host — presence/active-state is
-    already gated daily by audit-fleet-services expected_services, so
-    this lane does not double-fail it;
   - host unreachable over ssh (portables sleep; idc01 retired) —
-    consistent with the rc=4 unreachable tolerance of the audit board.
+    consistent with the rc=4 unreachable tolerance of the audit board;
+  - timer state unreadable on the host (systemctl probe failed) —
+    file/content checks still ran.
 
 Usage:
   jobs-render-drift.py [--repo-only] [--hosts idc02,idc03] [--json]
@@ -66,12 +77,15 @@ SSH_ALIAS = {
     "macbook": "tony-macbook",
 }
 
-# Remote probe: emit {unit_file_name: content} for every user unit that is
-# job-rendered. Rendered units carry the marker in Description; the
-# dispatcher meta-units (chaba-jobs.{service,timer}) are matched by name
-# because their Description has no per-job marker.
+# Remote probe: emit {"units": {unit_file_name: content}, "timers":
+# {timer_name: {"enabled": <is-enabled>, "active": <is-active>}}} for
+# every user unit that is job-rendered. Rendered units carry the marker
+# in Description; the dispatcher meta-units (chaba-jobs.{service,timer})
+# are matched by name because their Description has no per-job marker.
+# Timer state comes from systemctl --user over the same ssh session —
+# file presence alone cannot see 'installed but never enabled'.
 REMOTE_PROBE = r"""
-import json, pathlib, sys
+import json, pathlib, subprocess, sys
 d = pathlib.Path.home() / ".config/systemd/user"
 out = {}
 if d.is_dir():
@@ -91,8 +105,29 @@ if d.is_dir():
             out[p.name] = p.read_text()
         except (OSError, UnicodeDecodeError):
             out[p.name] = "\x00UNREADABLE\x00"
-print(json.dumps(out))
+states = {}
+for name in out:
+    if not name.endswith(".timer"):
+        continue
+    try:
+        en = subprocess.run(
+            ["systemctl", "--user", "is-enabled", name],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+        ac = subprocess.run(
+            ["systemctl", "--user", "is-active", name],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception:
+        en = ac = "probe-error"
+    states[name] = {"enabled": en or "unknown", "active": ac or "unknown"}
+print(json.dumps({"units": out, "timers": states}))
 """
+
+# is-enabled states that satisfy 'the schedule is armed'. Rendered
+# timers carry [Install] WantedBy=timers.target so a converged unit
+# reports enabled*; static/indirect/generated/alias appear on hosts
+# where the unit was satisfied transitively. disabled/masked/not-found
+# all mean the timer will never fire.
+_ENABLED_OK = ("enabled", "static", "indirect", "generated", "alias")
 
 
 def _load_render_jobs():
@@ -164,20 +199,27 @@ def check_repo(findings):
 
 
 def _probe_host(alias: str):
-    """-> (units dict, error str|None)."""
+    """-> (units dict, timers dict, error str|None)."""
     try:
         r = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
              alias, "python3 -"],
             input=REMOTE_PROBE, capture_output=True, text=True, timeout=45)
     except Exception as e:
-        return None, f"ssh error: {e}"
+        return None, None, f"ssh error: {e}"
     if r.returncode != 0:
-        return None, f"ssh rc={r.returncode}: {r.stderr.strip()[:160]}"
+        return None, None, f"ssh rc={r.returncode}: {r.stderr.strip()[:160]}"
     try:
-        return json.loads(r.stdout), None
+        data = json.loads(r.stdout)
     except json.JSONDecodeError:
-        return None, f"unparseable probe output: {r.stdout[:160]!r}"
+        return None, None, f"unparseable probe output: {r.stdout[:160]!r}"
+    # tolerate a pre-timer-state probe payload (plain units dict) so a
+    # stale remote python can't silently disable the state checks
+    if isinstance(data, dict) and "units" in data:
+        return data.get("units") or {}, data.get("timers") or {}, None
+    if isinstance(data, dict):
+        return data, {}, None
+    return None, None, f"unexpected probe payload: {r.stdout[:160]!r}"
 
 
 def _first_diff(a: str, b: str) -> str:
@@ -195,16 +237,17 @@ def check_hosts(man, findings, only=None):
     for host in repo_hosts:
         expected = rj.render_host(man, host)
         alias = SSH_ALIAS.get(host, host)
-        probed, err = _probe_host(alias)
+        probed, timers, err = _probe_host(alias)
         if err:
             _finding(findings, "WARN", "host-probe", host,
                      f"{alias}: {err} (unreachable tolerated — portable/"
                      f"retired host or ssh down)")
             continue
         for name in sorted(set(expected) - set(probed)):
-            _finding(findings, "WARN", "host-units", f"{host}/{name}",
-                     "declared unit file not installed — presence/state "
-                     "is gated by audit-fleet-services expected_services")
+            _finding(findings, "FAIL", "host-units", f"{host}/{name}",
+                     "declared but never installed — rendered unit file "
+                     "absent on host (jobs-units-converge / "
+                     "render-jobs.py --install has not run since merge)")
         for name in sorted(set(probed) - set(expected)):
             _finding(findings, "FAIL", "host-units", f"{host}/{name}",
                      "orphan rendered unit file — job removed/disabled/"
@@ -217,6 +260,23 @@ def check_hosts(man, findings, only=None):
                 _finding(findings, "FAIL", "host-units", f"{host}/{name}",
                          "content drift vs render — "
                          + _first_diff(probed[name], expected[name]))
+            if name.endswith(".timer") and name in timers:
+                st = timers[name] or {}
+                en, ac = st.get("enabled", ""), st.get("active", "")
+                if en == "probe-error" or ac == "probe-error":
+                    _finding(findings, "WARN", "host-timer-state",
+                             f"{host}/{name}",
+                             "timer state probe failed on host — "
+                             "file/content checks still applied")
+                elif ac != "active" or not (
+                        en.startswith("enabled")
+                        or en in _ENABLED_OK):
+                    _finding(findings, "FAIL", "host-timer-state",
+                             f"{host}/{name}",
+                             f"declared timer not armed — is-enabled="
+                             f"{en or 'unknown'} is-active="
+                             f"{ac or 'unknown'} (needs "
+                             f"systemctl --user enable --now {name})")
 
 
 def main() -> int:
