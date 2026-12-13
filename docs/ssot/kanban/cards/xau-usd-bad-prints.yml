@@ -1,0 +1,38 @@
+id: xau-usd-bad-prints
+title: xau_usd.csv frozen bad prints — rebuild close column from GC=F
+column: backlog
+updated: 2026-12-13 13:15
+brief: 'data/xau_usd.csv (the gold strategy''s SIGNAL series) contains ~180 days in the 2015-2026 eval window where
+  close diverges >$50 from GC=F truth — stale Alpha Vantage ticks frozen by collect.py''s append-only merge (''existing
+  rows are frozen''). Verified against GLD on the 2026-01-30 crash day: GC=F OHLC (4745) is correct, xau_usd.csv
+  (5335) is wrong. 7 bad days coincide with actual strategy signal dates; 111 fall inside roundtrip windows (contaminating
+  r5_xau, med20 context, MTF resamples). Found during PIT next-open work 2026-12-13. NOTE: next-open fills now use
+  clean GC=F opens (xau_usd_ohlc.cs'
+priority: medium
+spec: 'Goal: make xau_usd.csv close column match GC=F truth.
+
+
+  Scope:
+
+  1. Quantify exactly: diff xau_usd.csv vs data/xau_usd_ohlc.csv close on all overlap dates; classify divergences
+  (bad tick vs AV-vs-futures basis ~0.3-1% vs roll artifacts).
+
+  2. Rebuild: overwrite divergent historical closes with GC=F values (or rebuild whole file from OHLC close column)
+  — this REVISES frozen history, so keep a backup (data/xau_usd_av_backup.csv) and note the revision in data/SEAM.md.
+
+  3. Re-run eval_mtf.py close + next-open before/after to measure how much the bad prints moved results.
+
+  4. Optional hardening: collect.py merge could sanity-check new appends vs previous close (>15% single-day move
+  = suspect, log warning) — gold did move ~12% on 2026-01-30 so threshold must be generous.
+
+
+  Done when: |xau_usd close - GC=F close| ~0 on all overlap dates, eval re-run documented on mtf-trend-overlay-gold-strategy
+  (OPS-2214), SEAM.md updated.
+
+
+  Related: docs/kb/point-in-time-backtest.md section 4, OPS-2214, OPS-2289'
+ref: OPS-2298
+comms:
+- at: 2026-12-13 13:15
+  from: tony
+  text: card captured via board-api
