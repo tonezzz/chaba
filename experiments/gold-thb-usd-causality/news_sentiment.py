@@ -30,10 +30,11 @@ sentgate/sentaug/sentsolo variants are unaffected. The first run
 seeds news_sentiment_xau.csv from the legacy file's history.
 
 Raw scored headlines persist to data/news_headlines_YYYY-MM.jsonl
-({"date","asset","title","source","score"}; date = scoring date, same
-as the CSV row) before being discarded — the experiment record for
-LLM re-scoring, lexicon audits, and scorer-seam forensics. data/ is
-gitignored; the JSONL accumulates on the job host (tony-dell).
+({"date","asset","title","source","score","pub"}; date = scoring
+date, same as the CSV row; pub = ISO-8601 UTC article publish time)
+before being discarded — the experiment record for LLM re-scoring,
+lexicon audits, and scorer-seam forensics. data/ is gitignored; the
+JSONL accumulates on the job host (tony-dell).
 
 Scorer: NEWS_SENTIMENT_SCORER=lexicon (default — deterministic
 per-asset finance lexicon, always works) or =llm (OpenAI-compatible
@@ -322,18 +323,22 @@ def fetch_headlines(cfg):
                 dt = email.utils.parsedate_to_datetime(pub)
             except Exception:
                 continue
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
         if dt < cutoff:
             continue
-        items.append({"title": title, "source": source,
-                      "date": dt.strftime("%Y-%m-%d")})
-    # dedupe by normalized title, keep newest
+        items.append({"title": title, "source": source, "dt": dt})
+    # dedupe by normalized title, keep newest — real publish datetime,
+    # not the day string, so within-day ordering isn't RSS-order luck
     seen, out = set(), []
-    for it in sorted(items, key=lambda x: x["date"], reverse=True):
+    for it in sorted(items, key=lambda x: x["dt"], reverse=True):
         key = norm_title(it["title"])
         if key in seen:
             continue
         seen.add(key)
-        out.append(it)
+        out.append({"title": it["title"], "source": it["source"],
+                    "pub": it["dt"].astimezone(
+                        timezone.utc).isoformat()})
     return out[:MAX_HEADLINES]
 
 
@@ -476,7 +481,8 @@ def append_jsonl(path, today, asset, scores, headlines):
             seen.add(key)
             f.write(json.dumps(
                 {"date": today, "asset": asset, "title": h["title"],
-                 "source": h["source"], "score": int(s)},
+                 "source": h["source"], "score": int(s),
+                 "pub": h.get("pub")},
                 ensure_ascii=False) + "\n")
 
 
