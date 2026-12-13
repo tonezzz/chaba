@@ -1,7 +1,7 @@
 id: set-factor-paper-liqgate
 title: SET factor paper — liquidity-gated momentum variant (OOS)
-column: doing
-updated: 2026-12-13 13:51
+column: done
+updated: 2026-12-13 13:52
 brief: 'Follow-up to OPS-2277 finding: the mom6 basket edge is substantially illiquid-name momentum (full-hist >=50M
   THB/day floor: SET50 +183%->+56%, SET100 +372%->+94%). Add a liquidity gate to set_factor_paper.py (e.g. --min-turnover
   filter on trailing-12m median turnover) and run a parallel OOS ledger so forward evidence tests the GATED strategy,
@@ -74,7 +74,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: jevos
   runner: con01
@@ -82,5 +82,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 13:51
+  verified: true
 claim:
   since: 2026-12-13 13:32
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:52
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-133235-on-tony-dell-exec-checkout-exp.md
