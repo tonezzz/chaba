@@ -328,6 +328,12 @@ comms:
 - at: 2026-12-13 18:03
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:03'
+- at: 2026-12-13 18:03
+  from: devin
+  text: 'SWEEP diagnosis: rc=1 is the probe REPORTING a real finding, not crashing — idc02 ollama_bge_m3 unreachable
+    (curl 100.123.163.11:11434 refused; ollama.service inactive on idc02). Two truths possible: (a) ollama retired/moved
+    -> probe target list is stale, fix the probe config; (b) ollama should run -> start it on idc02. Check ssot.services/ssot.jobs
+    for ollama''s intended host BEFORE touching the probe — do not ''fix'' the probe to hide a real outage.'
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
