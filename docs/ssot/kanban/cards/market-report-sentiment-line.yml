@@ -1,7 +1,7 @@
 id: market-report-sentiment-line
 title: 'market-report page: surface daily news-sentiment scores (xau/thb/set)'
 column: backlog
-updated: 2026-12-13 17:12
+updated: 2026-12-13 17:22
 brief: The lab computes daily per-asset sentiment (news_sentiment_{xau,thb,set}.csv on tony_dell) but the market-report
   page shows prices+research+news with no sentiment readout. Surface latest scores in the market:news block — completes
   the page's story.
@@ -89,9 +89,12 @@ comms:
 - at: 2026-12-13 17:12
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:12'
+- at: 2026-12-13 17:22
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -132,13 +135,9 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 staged read-only profile. | devin-task-market-report-sentiment-line-1797156742.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | dev'
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 staged read-only profile. | devin-task-market-report-sentiment-line-1797156742.service:
-    Main process exited, code=exited, status=2/I'
-  runner: idc02
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | dev'
 claim:
   since: 2026-12-13 17:12
