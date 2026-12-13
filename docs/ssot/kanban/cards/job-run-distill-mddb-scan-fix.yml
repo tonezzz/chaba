@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-13 18:07
+updated: 2026-12-13 18:10
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -85,6 +85,18 @@ comms:
     (live-probed :11027 — filter honored, SRCH-017 compareMeta parses dates so offsets are safe), (3) retention
     sweep on cms bank :11027. Also adding X-Total-Count truncation warning + explicit sort=updatedAt so MAX_PAGES
     ceiling degrades to newest-first instead of key-order. Will document residual scaling notes in outcome.'
+- at: 2026-12-13 18:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 18:10
+  from: chaba
+  text: pushed dispatch/20261213-175105-job-run-distill-add-ts-meta-se to origin
+- at: 2026-12-13 18:10
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 18:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
   status: running
