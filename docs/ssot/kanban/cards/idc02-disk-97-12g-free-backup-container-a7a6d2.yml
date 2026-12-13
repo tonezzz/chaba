@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: done
-updated: 2026-12-13 08:30
+updated: 2026-12-13 10:16
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -146,6 +146,13 @@ comms:
     per bank (mddb/mddb-ops/mddb-cms) hot in ~/mddb-backups-idc03; older dated snapshots rclone-copyto gdrive:chaba-mddb-archive/
     (cold tier, OUTSIDE the restic-gdrive-mirror leg-C sync path so it is never propagated back) and are deleted
     locally ONLY after size-verify. *-pre-* upgrade snapshots exc'
+- at: 2026-12-13 10:16
+  from: chaba
+  text: '2026-12-13 Devin: detect->fix loop closed. New job ansible-disk-remediate (master dd99dc8bd30) runs disk-remediate.yml
+    daily 05:30 Bangkok on idc02 with apply=true across the six infra Linux hosts — executes the auto-apply-T1 policy
+    declared in the playbook since 2026-12-06 that had no runner. Pressure-gated needs_fix (>=ceiling or <15GiB)
+    so healthy days cost one df/host. Verified live: manual service run assessed all 6 hosts level=low needs_fix=False
+    in ~2min, per-host status JSONs written, ti'
 action:
   type: dispatch
   status: done
