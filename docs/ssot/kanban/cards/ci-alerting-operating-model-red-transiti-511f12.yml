@@ -1,7 +1,7 @@
 id: ci-alerting-operating-model-red-transiti-511f12
 title: ci-alerting-operating-model-red-transition-notify
 column: doing
-updated: 2026-12-13 10:51
+updated: 2026-12-13 10:53
 note: 'SSOT CI was red ~4 days (Dec-8→12) unnoticed until 161 GitHub failure-notification emails flooded the inbox
   — alert channel = per-push email, no consumer. Checks themselves are good (policy engine over ~10k machine-written
   YAML files); the operating model is broken. Three fixes from assessment (lesson-c9264eea67c2): (1) alert on master
@@ -62,6 +62,13 @@ comms:
   text: 'dispatch picked up: implementing transition-only master CI alerting — new watcher script + ssot.jobs.yml
     timer on tony_omen (same gh-auth host as gh-runs-watch), state-file diff, board_notify+inbox alert only on red/green
     flips'
+- at: 2026-12-13 10:53
+  from: devin
+  text: 'DONE (dispatch branch, not pushed): commit c49f8a606bc adds scripts/audits/ci-master-transition-watch.py
+    + ssot.jobs.yml job ci-master-transition-watch on tony_omen (15m, emit_run). Derives master state from each
+    workflow''s latest completed run; alerts via board_notify+board-api /inbox ONLY on red/green flips — one notification
+    each way, per-push failures stay in gh-runs-watch inbox dedup. Verified: 11 unit tests + stubbed-gh e2e (green
+    baseline silent, exactly one alert per flip). Trail: docs/s'
 spec: 'Goal: implement master red/green transition alerting to stop per-push notification floods, comparing last-run
   conclusion via scheduled job. Host/repo: chaba (fleet ops, SSOT docs, ansible, dashboards, host services, scripts).
   Constraints: implement transition-only alerts (one notification each way, not per-push) based on the three fixes
