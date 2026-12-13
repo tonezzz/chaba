@@ -7,7 +7,8 @@ card is live rather than a static placeholder.
 Usage:
     .venv/bin/python mddb_search.py
 
-Requires MDDB API on MDDB_HOST (default http://tony-dell:11023).
+Requires MDDB API on MDDB_HOST (default http://100.102.134.91:11027 —
+the content plane that hosts kb-*; :11023 carries only pre-split residue).
 """
 import json
 import os
@@ -17,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 DATA = ROOT / "data"
-MDDB_HOST = os.environ.get("MDDB_HOST", "tony-dell:11023")
+MDDB_HOST = os.environ.get("MDDB_HOST", "100.102.134.91:11027")
 MDDB_URL = f"http://{MDDB_HOST}/v1/vector-search"
 
 QUERIES = [

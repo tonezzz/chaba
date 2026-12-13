@@ -10,7 +10,9 @@ both backends are local:
   tei-cuda: http://100.75.102.88:11440/embed     (turing-1.10.1, GPU — optional)
 
 Corpus: real MDDB docs — ada-cms-pages + chaba-lessons (:11027 content
-plane; :11023 chaba-lessons is parked pre-split residue),
+plane; :11023 chaba-lessons is parked pre-split residue) +
+ada-ha-scenario-reports (:11025 ops plane — the live side; :11023 only
+keeps pre-split history).
 Thai slice guaranteed by unicode-range filter. Vectors are cached to
 <out>.vecs.json so parity/perf phases can rerun without re-embedding.
 
@@ -34,6 +36,7 @@ import urllib.request
 
 MDDB_CMS = os.environ.get("MDDB_CMS", "http://100.102.134.91:11027/v1")
 MDDB_MAIN = os.environ.get("MDDB_MAIN", "http://100.102.134.91:11023/v1")
+MDDB_OPS = os.environ.get("MDDB_OPS_URL", "http://100.123.163.11:11025/v1")
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "bge-m3:latest")
 BACKENDS = {
@@ -82,7 +85,7 @@ def build_corpus():
         (MDDB_CMS, "ada-cms-pages", 700),
         (MDDB_MAIN, "ada-cms-pages", 300),
         (MDDB_CMS, "chaba-lessons", 300),
-        (MDDB_MAIN, "ada-ha-scenario-reports", 200),
+        (MDDB_OPS, "ada-ha-scenario-reports", 200),
     ]:
         for d in fetch_collection(base, coll, lim):
             key = f"{coll}:{d.get('key','?')}:{d.get('lang','?')}"
