@@ -1,7 +1,7 @@
 id: news-retention-prune
 title: 'News retention: prune WP news CPT + archive lab sentiment JSONL'
 column: doing
-updated: 2026-12-13 13:16
+updated: 2026-12-13 13:22
 brief: WP news CPT accumulates ~hourly items forever (no prune job); news_headlines_*.jsonl grows monthly forever
   on tony_dell (gitignored, local disk — host has memory-pressure history). Add a scheduled prune/archive policy,
   dry-run first.
@@ -55,6 +55,13 @@ comms:
     on tony-macbook — WP-writing jobs can''t be live-verified; [idc03-load-gate-and-sampler-check] primer injected
     8 lesson(s): idc02''s kanban-; [job-auto-health-idc03] Failing-set triage complete (2026-12-02 ~17:00): - devin;
     [secrets-converge-apply-is-not-a-clean-no-209bfd] TRUE drift '
+- at: 2026-12-13 13:22
+  from: devin
+  text: 'news-retention.py built (scripts/ada/news-retention.py, --scope wp|jsonl, dry-run default). LIVE DRY-RUN
+    on idc03 vs boards.surf-thailand.com: retention=90d cutoff=2026-09-14 -> publish-posts-before-cutoff=0, candidates=0
+    (news CPT oldest post is 2026-10-14, ~60d — first trashes land ~mid-Jan 2027). Sanity run at --retention-days
+    30 proves the query path: 3405 publish posts scanned, 141 digest parents (d-*) auto-exempt, 3264 candidates
+    across thailand/bangkok/disaster/flood/world/finance/markets'
 action:
   type: dispatch
   status: running
