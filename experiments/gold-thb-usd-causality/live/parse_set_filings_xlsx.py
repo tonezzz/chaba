@@ -640,6 +640,52 @@ def pick_best_group(cand, want_period, want_end):
     return members
 
 
+def parse_zip_rows(zfp, ticker, want_period=None, want_end=None):
+    """Parse one filing zip -> list of panel row dicts (one per
+    statement/period-group). Shared by main() and check_xlsx_panel.py
+    so the QC gate exercises the exact production path."""
+    pending = []
+    for stmt, cand in iter_zip_statements(zfp):
+        members = pick_best_group(cand, want_period, want_end)
+        nfields = len([m for m in METRICS if m[0] == stmt])
+        vals_all, eff_mult = {}, None
+        sn = period = end = None
+        for msn, rows in members:
+            mult = units_mult(rows)
+            vals, mm = extract_statement(rows, stmt, mult)
+            for k, v in vals.items():
+                vals_all.setdefault(k, v)
+            if eff_mult is None:
+                eff_mult = mm
+            if sn is None:
+                sn, period, end = msn, *parse_period_title(rows)
+            if len(vals_all) >= nfields:
+                break
+        if not vals_all:
+            continue
+        if want_period:
+            period = want_period
+        if want_end:
+            end = want_end
+        row = {"ticker": ticker, "kind": "xlsx_fs",
+               "statement": stmt, "period": period,
+               "endDate": end, "sheet": sn,
+               "source_zip": os.path.basename(zfp),
+               "units_mult": eff_mult,
+               "period_src": "api" if want_period else "header"}
+        row.update(vals_all)
+        pending.append(row)
+    # balance sheets titled "ณ วันที่" carry no period word —
+    # inherit from income/cash-flow sibling in the same filing
+    known = next((r["period"] for r in pending
+                  if r["period"] and r["statement"] != "balance_sheet"), None)
+    for r in pending:
+        if r["statement"] == "balance_sheet" and not r["period"]:
+            r["period"] = known
+            r["period_src"] = "sibling"
+    return pending
+
+
 def main():
     urlmap = load_url_period_map()
     done = set()
@@ -664,44 +710,8 @@ def main():
             want_period = info.get("period")
             want_end = info.get("endDate")
             try:
-                pending = []
-                for stmt, cand in iter_zip_statements(zfp):
-                    members = pick_best_group(cand, want_period, want_end)
-                    nfields = len([m for m in METRICS if m[0] == stmt])
-                    vals_all, eff_mult = {}, None
-                    sn = period = end = None
-                    for msn, rows in members:
-                        mult = units_mult(rows)
-                        vals, mm = extract_statement(rows, stmt, mult)
-                        for k, v in vals.items():
-                            vals_all.setdefault(k, v)
-                        if eff_mult is None:
-                            eff_mult = mm
-                        if sn is None:
-                            sn, period, end = msn, *parse_period_title(rows)
-                        if len(vals_all) >= nfields:
-                            break
-                    if not vals_all:
-                        continue
-                    if want_period:
-                        period = want_period
-                    if want_end:
-                        end = want_end
-                    row = {"ticker": tdir, "kind": "xlsx_fs",
-                           "statement": stmt, "period": period,
-                           "endDate": end, "sheet": sn,
-                           "source_zip": zf, "units_mult": eff_mult,
-                           "period_src": "api" if want_period else "header"}
-                    row.update(vals_all)
-                    pending.append(row)
-                # balance sheets titled "ณ วันที่" carry no period word —
-                # inherit from income/cash-flow sibling in the same filing
-                known = next((r["period"] for r in pending
-                              if r["period"] and r["statement"] != "balance_sheet"), None)
+                pending = parse_zip_rows(zfp, tdir, want_period, want_end)
                 for r in pending:
-                    if r["statement"] == "balance_sheet" and not r["period"]:
-                        r["period"] = known
-                        r["period_src"] = "sibling"
                     out.write(json.dumps(r, ensure_ascii=False) + "\n")
                     stats["rows"] += 1
                 if not pending:
