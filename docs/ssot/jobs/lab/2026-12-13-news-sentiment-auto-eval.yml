@@ -1,0 +1,118 @@
+title: 'Lab: scheduled news-sentiment eval — weekly sentgate/sentaug/sentsolo scoring per asset'
+subtitle: news-sentiment-eval job (Sun 07:00 tony-dell) -> data/sentiment_eval.jsonl; low-power guard until ~60 effective scored days
+icon: flask
+
+decision:
+  summary: >
+    Card news-sentiment-auto-eval (OPS-2293), dispatch 2026-12-13 on
+    con01. New experiments/gold-thb-usd-causality/sentiment_eval.py +
+    ssot.jobs.yml job news-sentiment-eval (Sun *-*-* 07:00 tony_dell,
+    persistent, 15m cap, emit_run) with rendered units committed. The
+    eval runs the score_window.py sentiment-variant machinery once per
+    week per asset and appends one JSON line per
+    (asset, variant, metric) to data/sentiment_eval.jsonl —
+    {date, asset, variant, metric, value, n_scored_days, n_eff_days,
+    sent_lag1_autocorr, window, low_power, sentiment_file, data_end,
+    + metric extras (wilson90_ci, p-values, n_predictions, spans)}.
+    Metrics: window_dir_acc (last-30 predictions + Wilson 90% CI +
+    binomial p-values, same as score_window.score), oos_dir_acc (full
+    OOS span), coverage_dir_acc (accuracy on sentiment-covered days —
+    for threshold this is its accuracy on the SAME covered days, the
+    honest partial-coverage comparison).
+  variant_definitions: >
+    xau reuses score_window.build_predictions() verbatim — the lab's
+    real monthly-recalibrated THB->XAU threshold baseline plus
+    sentgate (suppress when |sentiment|>=SENT_FLOOR opposes the
+    signal), sentaug (strong sentiment takes the call, else threshold),
+    sentsolo (pure sentiment direction, flat otherwise). score_window.py
+    was refactored to expose build_predictions() and parametrized
+    load_sentiment(path)/sentiment_coverage(actual_col) — main() output
+    is unchanged (verified: rerun on live data reproduces
+    scored_window.json numbers exactly). thb/set use the SAME variant
+    block on a generic baseline: monthly Sharpe-searched threshold on
+    the asset's own TREND_WINDOW-day return sum with signal direction
+    (momentum vs mean-reversion) also searched on the train window —
+    thb has no lab causality model, so this is the honest generic
+    analogue; set target = next-day SET index log return (set.csv,
+    fallback set50.csv). Sign conventions: sentiment +1 always means
+    "asset up" — thb flips USD/THB returns into baht terms.
+  low_power_guard: >
+    n_scored_days = OOS prediction days carrying a sentiment score.
+    Because thb/set scores are trailing 120h/168h news windows (and
+    even xau's 30h window overlaps day to day), n_eff_days discounts
+    lag-1 autocorrelation of the sentiment series (AR(1) approx, rho
+    clipped to [0,0.95]). Every line for an asset is low_power:true
+    and NO verdict is emitted while n_eff_days < 60 — the job exists
+    to accumulate the evidence trail for the ~2027-01-04 scorer-flip
+    gate, the OPS-2273 sentiment-as-feature decision, and the OPS-2290
+    live-vs-GDELT-hist comparison (same variant definitions), not to
+    decide early.
+  tracked_csv_caveat: >
+    xau_usd.csv / usd_thb.csv / usd_eur.csv / scored_window.json /
+    predictions.csv are COMMITTED snapshots under the experiment's
+    data/ dir (root .gitignore 'data/' covers only UNtracked files).
+    Verified live 2026-12-13: tony-dell's hourly repo-sync restored
+    them to HEAD at 07:02, rewinding the day's appended bars to the
+    12-06 snapshot while untracked returns.csv kept its 12-11 rows.
+    The daily 06:30 collect self-heals the tail each morning, but the
+    eval must not depend on the tracked CSVs: xau/thb read returns.csv
+    (analyze.py output, untracked), set reads set.csv (untracked),
+    scored_window.json/predictions.csv are never parsed — the eval
+    recomputes predictions so a rewound artifact can't feed it stale
+    numbers.
+  first_run: >
+    Verified on tony-dell 2026-12-13 from /tmp against the live data
+    dir (script+score_window copied pre-merge): 28 JSONL lines, all
+    three assets LOW_POWER. xau scored_days=5 n_eff=5.0 (sentiment
+    coverage 2026-12-05..13, 5 covered prediction days) — threshold
+    w30=0.4333 oos=0.5798 cov=0.6667; sentgate w30=0.3667 (suppressed
+    all 3 covered threshold calls -> 0 coverage predictions); sentaug
+    w30=0.4 cov=0.25; sentsolo w30=0.25 cov=0.25. thb/set scored_days=0
+    (per-asset sentiment CSVs created same day by a manual
+    news_sentiment.py run — first coverage lands with the next trading
+    day) — own-trend baselines: thb oos=0.5172, set oos=0.5225, all
+    variants degenerate to threshold until sentiment coverage exists.
+    news_sentiment.py was also run once manually on tony-dell to create
+    news_sentiment_{xau,thb,set}.csv + seed the xau file from legacy
+    history a day early (idempotent, same as the 06:30 job).
+  deployment: >
+    Job is DECLARED + RENDERED only — units land on tony-dell via the
+    normal path (merge -> chaba-repo-sync -> jobs-units-converge /
+    render-jobs --install). First scheduled run: Sunday 2026-12-14
+    ~07:00-07:05 (5min RandomizedDelaySec). Manual first output already
+    verified at data/sentiment_eval.jsonl on the exec checkout.
+  consumers: >
+    OPS-2273 open request (sentiment-as-feature decision), the
+    ~2027-01-04 scorer-flip gate, OPS-2290 (live-series vs GDELT-hist
+    comparison needs the same variant definitions — sentiment_eval.py
+    is the canonical per-asset variant implementation to mirror).
+caveats:
+  - thb/set n_scored_days will stay ~0 until per-asset sentiment CSVs
+    accumulate trading-day coverage (files created 2026-12-13; first
+    covered prediction day needs a trading day >= the first score date).
+  - rho/n_eff is an AR(1) approximation on calendar-day sentiment
+    scores; treat n_eff_days as a conservative effective-n, not a
+    formal correction.
+  - sentsolo emits value:null lines while no |sentiment|>=SENT_FLOOR
+    day exists — consumers should treat null as "no predictions", not
+    0% accuracy.
+  - If returns.csv or set.csv are missing/stale the asset is skipped
+    with a journal note; the job exits nonzero only when NO asset
+    produces lines.
+followups:
+  - First scheduled run Sun 2026-12-14 ~07:00 — check journalctl
+    -u news-sentiment-eval.service and the JSONL tail.
+  - At ~60 effective scored days (~early 2027 for xau; later for
+    thb/set) revisit whether any variant deserves a verdict — that
+    decision belongs to the card reviews, not this job.
+  - Consider filing a card for the tracked-data-CSV stomp class
+    (committed snapshots under data/ vs daily appends + repo-sync
+    rewind) if it bites other consumers.
+verification: >
+  .venv/bin/python sentiment_eval.py --data-dir <lab data> --dry-run on
+  tony-dell produced 28 lines across xau/thb/set, all low_power:true;
+  real run appended data/sentiment_eval.jsonl (28 lines). Refactored
+  score_window.py rerun on live data reproduces scored_window.json
+  variant numbers exactly. render-jobs.py --check OK (473 jobs);
+  jobs-render-drift.py --repo-only: 1 ok / 0 fail; test_render_jobs.py
+  44 passed.

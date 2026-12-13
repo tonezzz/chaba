@@ -200,14 +200,16 @@ def flow_at(flow, date):
     return flow.iloc[i] if i >= 0 else None
 
 
-def load_sentiment():
+def load_sentiment(path=None):
     """Daily gold-news sentiment score in [-1,+1] from news_sentiment.py
-    (data/news_sentiment.csv: date,score,n_headlines; override path via
-    SENTIMENT_CSV env for backfill evals). Returns a Series indexed by
-    score date, or None when the file is absent/empty. Lookup ffills at
-    query time, so a missed collector day carries the prior score
-    forward; dates before coverage start return NaN."""
-    p = Path(SENTIMENT_CSV)
+    (data/news_sentiment.csv: date,score,n_headlines; override via
+    SENTIMENT_CSV env for backfill evals, or the `path` arg used by
+    sentiment_eval.py for the per-asset news_sentiment_xau.csv).
+    Returns a Series indexed by score date, or None when the file is
+    absent/empty. Lookup ffills at query time, so a missed collector
+    day carries the prior score forward; dates before coverage start
+    return NaN."""
+    p = Path(path) if path else Path(SENTIMENT_CSV)
     if not p.exists():
         return None
     s = pd.read_csv(p, parse_dates=["date"])
@@ -288,14 +290,16 @@ def score(pred, name):
     }
 
 
-def sentiment_coverage(pred, sig_col):
+def sentiment_coverage(pred, sig_col, actual_col="actual_xau_ret"):
     """Accuracy of `sig_col` restricted to days where sentiment data
     exists (sent_score notna) — the honest sentiment-effect read while
     coverage is partial. Compares against the threshold model on the
     SAME covered days. Days where the variant is flat are not
-    predictions (same convention as score())."""
+    predictions (same convention as score()). `actual_col` names the
+    realized-return column (default the gold lab's actual_xau_ret;
+    sentiment_eval.py passes actual_ret for thb/set)."""
     cov = pred[pred["sent_score"].notna()].copy()
-    cov = cov[cov["actual_xau_ret"] != 0]
+    cov = cov[cov[actual_col] != 0]
     out = {"n_covered_days": int(len(cov)),
            "covered_from": str(cov["date"].min().date()) if len(cov) else None,
            "covered_to": str(cov["date"].max().date()) if len(cov) else None}
@@ -305,11 +309,11 @@ def sentiment_coverage(pred, sig_col):
     var = cov[cov[sig_col] != 0]
     out["n_predictions"] = int(len(var))
     out["variant_accuracy"] = (round(float(
-        (np.sign(var[sig_col]) == np.sign(var["actual_xau_ret"])).mean()), 4)
+        (np.sign(var[sig_col]) == np.sign(var[actual_col])).mean()), 4)
         if len(var) else None)
     out["threshold_accuracy_same_days"] = (round(float(
         (np.sign(thr["signal_threshold"])
-         == np.sign(thr["actual_xau_ret"])).mean()), 4)
+         == np.sign(thr[actual_col])).mean()), 4)
         if len(thr) else None)
     # paired view: on covered days where BOTH models called, who won?
     both = cov[(cov["signal_threshold"] != 0) & (cov[sig_col] != 0)]
@@ -322,18 +326,21 @@ def sentiment_coverage(pred, sig_col):
         if len(diff):
             out["diff_days_variant_correct"] = int(
                 (np.sign(diff[sig_col])
-                 == np.sign(diff["actual_xau_ret"])).sum())
+                 == np.sign(diff[actual_col])).sum())
             out["diff_days_threshold_correct"] = int(
                 (np.sign(diff["signal_threshold"])
-                 == np.sign(diff["actual_xau_ret"])).sum())
+                 == np.sign(diff[actual_col])).sum())
     return out
 
 
-def main():
-    df = load()
-    cot_s = load_cot_pctile()
-    sent_s = load_sentiment()
-    flow = build_flow_frame()
+def build_predictions(df, cot_s, sent_s, flow=None):
+    """Monthly walk-forward loop shared by main() and sentiment_eval.py:
+    per OOS day emit the threshold/always/cotgate/sentgate/sentaug/
+    sentsolo + flowgate/flowz/flowfade signals + sent_score +
+    actual_xau_ret. `flow` is the build_flow_frame() spine; None ->
+    flow_at() returns None and the flow variants degenerate to their
+    threshold/cotgate bases (what sentiment_eval.py relies on).
+    Returns (pred DataFrame, month_log)."""
     months = df.index.to_period("M").unique()
 
     rows = []
@@ -412,7 +419,15 @@ def main():
                 "actual_xau_ret": float(row["xau_t1"]),
             })
 
-    pred = pd.DataFrame(rows)
+    return pd.DataFrame(rows), month_log
+
+
+def main():
+    df = load()
+    cot_s = load_cot_pctile()
+    sent_s = load_sentiment()
+    flow = build_flow_frame()
+    pred, month_log = build_predictions(df, cot_s, sent_s, flow)
     if pred.empty:
         print("No out-of-sample days produced (insufficient history).", file=sys.stderr)
         raise SystemExit(1)

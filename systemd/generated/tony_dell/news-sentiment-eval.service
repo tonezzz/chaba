@@ -1,0 +1,8 @@
+[Unit]
+Description=News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl (job:news-sentiment-eval, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python sentiment_eval.py"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job news-sentiment-eval --host tony_dell --unit %n
