@@ -360,8 +360,8 @@ SEARCH_QUERIES = [
     "from:kasikornasset.com",
     "from:wealthplus@kasikornbank.com",
     "from:kplus@kasikornbank.com",
-    "\"K-Cyber Invest\"",
-    "\"Confirming investment unit transactions\"",
+    "K-Cyber Invest",
+    "Confirming investment unit transactions",
 ]
 
 
@@ -379,7 +379,7 @@ def run_searches(env):
                 "&$top=100&$select=id,subject,from,receivedDateTime,isRead")
         try:
             msgs = hg.graph_list(env, path, 100)
-        except Exception as e:
+        except BaseException as e:   # hg sys.exits on HTTP errors
             print(f"  search {q!r} failed: {e}", file=sys.stderr)
             continue
         (outdir / f"kasset_{slug}.json").write_text(json.dumps(msgs))
