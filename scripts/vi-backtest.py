@@ -376,7 +376,24 @@ def _div_metrics(bars_rec: dict, score_date: str, close: float | None
     return dy, frac
 
 
-def metrics_at(ts_raw: dict, bars_rec: dict, score_date: str) -> dict:
+def _ni_series(panel: dict) -> dict[str, float]:
+    """Preferred NI series: common-stockholders NI, else NI."""
+    return (panel.get("annualNetIncomeCommonStockholders")
+            or panel.get("annualNetIncome") or {})
+
+
+def _ni_swing_mid(panel: dict) -> tuple[float | None, float | None]:
+    """(swing, positive-year median NI): swing = max/min over positive-NI
+    FYs, needs >=3 positive years — same definition as vi-score.py v2."""
+    vals = [v for v in _ni_series(panel).values() if v is not None]
+    pos = [v for v in vals if v > 0]
+    if len(pos) < 3:
+        return None, None
+    return max(pos) / min(pos), statistics.median(pos)
+
+
+def metrics_at(ts_raw: dict, bars_rec: dict, score_date: str,
+               scorer: str = "v1") -> dict:
     """Raw PIT metrics for one (symbol, score_date)."""
     panel = _series_at(ts_raw, score_date)
     if not panel:
@@ -451,6 +468,7 @@ def metrics_at(ts_raw: dict, bars_rec: dict, score_date: str) -> dict:
         m["ni_frac_pos"] = _frac_pos(panel, "annualNetIncome")
     m["fcf_frac_pos"] = _frac_pos(panel, "annualFreeCashFlow")
     m["ocf_frac_pos"] = _frac_pos(panel, "annualOperatingCashFlow")
+    m["ni_swing"], m["ni_mid"] = _ni_swing_mid(panel)
 
     # balance sheet
     ebitda = (ebit + da) if (ebit is not None and da is not None) else ebit
@@ -484,6 +502,14 @@ def metrics_at(ts_raw: dict, bars_rec: dict, score_date: str) -> dict:
             m["earnings_yield"] = ni_avg3 / mktcap
         if fcf_avg3:
             m["fcf_yield"] = fcf_avg3 / mktcap
+        if scorer == "v2" and m.get("ni_swing") and m["ni_swing"] > 2.0 \
+                and m.get("ni_mid"):
+            # mid-cycle normalisation: cyclical names valued on the
+            # positive-year median NI, not the cycle-flattered 3y avg
+            m["earnings_yield"] = m["ni_mid"] / mktcap
+            m["ey_basis"] = "mid"
+        elif scorer == "v2":
+            m["ey_basis"] = "avg"
         ni_l = ni if (ni and ni > 0) else ni_any
         if ni_l and ni_l > 0:
             m["pe"] = mktcap / ni_l
@@ -518,6 +544,12 @@ METRIC_MAP = {
     "pe": ("valuation", -1), "pb": ("valuation", -1),
 }
 
+# scorer v2 (card ...-b1266f): adds earnings-swing to consistency (low
+# swing ranks better — the cyclical penalty); valuation already uses
+# mid-cycle earnings_yield for swing>2 names via metrics_at(scorer).
+METRIC_MAP_V2 = dict(METRIC_MAP)
+METRIC_MAP_V2["ni_swing"] = ("consistency", -1)
+
 
 def _ranks(vals: list[tuple[str, float, int]]) -> dict[str, float]:
     """Average-tie percentile ranks in (0,1]; vals = (key, value, dir)."""
@@ -539,14 +571,16 @@ def _ranks(vals: list[tuple[str, float, int]]) -> dict[str, float]:
     return {vals[i][0]: ranks[i] for i in range(n)}
 
 
-def build_panel(per_sym: dict[str, dict]) -> list[dict]:
+def build_panel(per_sym: dict[str, dict], scorer: str = "v1"
+                ) -> list[dict]:
     """per_sym: {sym: {region, ts, bars}} -> scored obs rows."""
+    metric_map = METRIC_MAP_V2 if scorer == "v2" else METRIC_MAP
     # gather raw metric rows per (date, region)
     rows: list[dict] = []
     for sym, rec in per_sym.items():
         ts, bars_rec, region = rec["ts"], rec["bars"], rec["region"]
         for sd in SCORE_DATES:
-            m = metrics_at(ts, bars_rec, sd)
+            m = metrics_at(ts, bars_rec, sd, scorer=scorer)
             if not m:
                 continue
             m.update({"sym": sym, "region": region, "date": sd})
@@ -559,7 +593,7 @@ def build_panel(per_sym: dict[str, dict]) -> list[dict]:
 
     for (sd, region), grp in groups.items():
         metric_rank: dict[str, dict[str, float]] = {}
-        for metric, (comp, direction) in METRIC_MAP.items():
+        for metric, (comp, direction) in metric_map.items():
             vals = [(r["sym"], r[metric], direction)
                     for r in grp
                     if isinstance(r.get(metric), (int, float))
@@ -575,7 +609,7 @@ def build_panel(per_sym: dict[str, dict]) -> list[dict]:
             comps: dict[str, float] = {}
             for comp in WEIGHTS:
                 rs = [metric_rank[r["sym"]][m]
-                      for m, (c, _) in METRIC_MAP.items()
+                      for m, (c, _) in metric_map.items()
                       if c == comp and m in metric_rank.get(r["sym"], {})]
                 if rs:
                     comps[comp] = sum(rs) / len(rs)
@@ -874,6 +908,11 @@ def main() -> int:
     ap.add_argument("--lag", type=int, default=PUBLISH_LAG_DAYS,
                     help="publication lag days for FY eligibility")
     ap.add_argument("--out-prefix", default="vi-backtest")
+    ap.add_argument("--scorer", choices=("v1", "v2"), default="v1",
+                    help="v1 = validated rank score (default); v2 = "
+                         "parallel-track sensitivity: +ni_swing in "
+                         "consistency, mid-cycle earnings_yield for "
+                         "cyclicals (card ...-b1266f)")
     args = ap.parse_args()
 
     global LAG_DAYS
@@ -930,7 +969,7 @@ def main() -> int:
                 print(f"  layer2 fetch fail {s}: {e}", file=sys.stderr)
 
     # ---- score panel ----
-    scored = build_panel(per_sym)
+    scored = build_panel(per_sym, scorer=args.scorer)
     print(f"scored obs={len(scored)} "
           f"({len({r['sym'] for r in scored})} syms, "
           f"{len({r['date'] for r in scored})} dates)", flush=True)
@@ -994,6 +1033,7 @@ def main() -> int:
             "publish_lag_days": LAG_DAYS,
             "horizons_months": list(HORIZONS_MONTHS),
             "weights": WEIGHTS,
+            "scorer": args.scorer,
             "min_components": MIN_COMPONENTS,
             "benchmark": "equal-weight mean fwd return, all universe "
                          "names with prices",
@@ -1025,7 +1065,9 @@ def write_markdown(path: Path, payload: dict) -> None:
     st = payload["stats"]
     lines = [
         f"# VI-Quant Phase 2 — walk-forward backtest "
-        f"({payload['generated_at'][:10]})",
+        f"({payload['generated_at'][:10]})"
+        + (f" — scorer {payload['method'].get('scorer', 'v1')}"
+           if payload["method"].get("scorer") != "v1" else ""),
         "",
         f"Universe {payload['n_universe']} names; fetched "
         f"{payload['n_fetched']}; scored obs {payload['n_scored_obs']} "

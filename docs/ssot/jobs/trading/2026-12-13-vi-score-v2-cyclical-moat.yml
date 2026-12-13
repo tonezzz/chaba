@@ -1,0 +1,68 @@
+title: 'VI scorer v2 — cyclical penalty + moat pillar fix (parallel track, gated on paper-track maturity)'
+subtitle: scripts/vi-score.py --scorer v2 + scripts/vi-backtest.py --scorer v2 sensitivity
+icon: chart-line
+
+card: vi-score-v2-cyclical-penalty-moat-pillar-b1266f
+ref: DEV-2296
+date: 2026-12-13
+
+status: >
+  IMPLEMENTED AS OPT-IN PARALLEL VARIANT — NOT ADOPTED. Dispatched
+  despite the card's DEFERRED gate (OPS-2286 paper ledger showed 1
+  refresh, <2 required). The work was done in a way that cannot
+  contaminate the live track: `vi-score.py` defaults to `--scorer v1`
+  and every v1 path is unchanged; v2 is reachable only via the flag.
+  Backtest sensitivity says v2 KEEPS the TH top-quintile edge, so it is
+  proposed for the NEXT paper-track iteration.
+
+changes:
+  vi-score.py:
+    - new `--scorer {v1,v2}` (default v1); `score()` and
+      `intrinsic_value()` take scorer; `compute_metrics(rec, scorer)`.
+    - TS_TYPES += annualOperatingRevenue, annualGoodwillAndOtherIntangible-
+      Assets, annualNetPPE (extra cached data; v1 ignores it).
+    - new metrics — ni_swing (max/min positive-NI years, >=3y),
+      ni_pos_median, ni_norm, earnings_yield_norm, ni_cyclical inputs,
+      op/gp_margin_cv_ts (timeseries CVs — quoteSummary
+      incomeStatementHistory is gutted), intangibles_assets, nppe_assets.
+    - v2 consistency — cons *= min(1, 3/ni_swing); swing>3x hard cap 0.5.
+    - v2 moat — two margin-CV stabilities + continuous rd_rev + capex_rev
+      (intangibles/nppe collected but NOT scored — they anti-predict
+      12m returns in the Phase-2 backtest).
+    - v2 valuation/IV — swing>2 names use ni_norm = min(3y-avg NI,
+      positive-year median NI) for earnings_yield and iv_earn.
+    - v2 revenue resolution reads annualOperatingRevenue; v1 keeps
+      revenue=None so live scores are byte-identical.
+  vi-backtest.py:
+    - new `--scorer {v1,v2}` (default v1); METRIC_MAP_V2 adds
+      ni_swing -> consistency (-1); metrics_at(scorer) applies
+      mid-cycle earnings_yield for swing>2 names (ey_basis recorded).
+
+root_cause_found: >
+  The flat moat pillar was not just a scoring-formula problem: v1 never
+  fetched a revenue series (annualTotalRevenue/annualOperatingRevenue
+  absent from TS_TYPES) and incomeStatementHistory is gutted, so
+  revenue=None -> capex_rev/rd_rev/has_rd all defaults, both margin CVs
+  None -> moat_s = 0.45*0.3 + 0.30*0.3 + 0.25*0.4 = 0.325 for EVERY
+  name. Confirmed live: 16/16 smoke names scored moat=0.33 under v1.
+  v2 fixes the data path, not just the formula.
+
+sensitivity_result: >
+  Full PIT rerun (168/169 names, 2951 obs): docs/reports/
+  vi-backtest-v2-2026-12-13.{json,md}. TH edge preserved/slightly
+  better: 12m rho/date +0.183->+0.188, pooled +0.166->+0.171, Q5-Q1
+  +8.6pp (unchanged), hit 57%; 6m spread +4.9->+6.2pp; 3m +1.7->+2.1pp.
+  13/14 TH 12m dates positive (same lone negative 2025-06-30 as v1).
+  US unchanged (no edge, still excluded). ~22% of obs got mid-cycle
+  earnings (638/2951).
+
+recommendation: >
+  Run `vi-score.py --scorer v2` in parallel with v1 at the next
+  quarterly paper-track refresh; compare gated sets for one cycle,
+  then decide adoption. Do not retrofit into the current OPS-2286
+  track. Full write-up: docs/reports/vi-score-v2-proposal-2026-12-13.md.
+
+relation_to_vi-flags: >
+  scripts/vi-flags.py already computes an earnings_volatility forensic
+  flag (additive, not scored). ni_swing is the scored counterpart —
+  same spirit, different layer; no conflict.
