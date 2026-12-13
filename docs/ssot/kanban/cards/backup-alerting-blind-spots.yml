@@ -1,6 +1,6 @@
 id: backup-alerting-blind-spots
 title: Backup alerting blind spots — pipeline dead-man + mirror skip-leg
-column: doing
+column: done
 updated: 2026-12-13 09:17
 brief: 'Night-1 verification of the gdrive DR tier proved the heartbeat loop works — and exposed two places where
   green signals can hide dead pipes: (1) board-api/idc03 is the single heartbeat collection point — if it dies,
@@ -78,7 +78,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   runner: idc02
@@ -86,5 +86,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 09:17
+  verified: true
 claim:
   since: 2026-12-13 09:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 09:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-090817-two-fixes-one-card-fix-1-dead-.md
