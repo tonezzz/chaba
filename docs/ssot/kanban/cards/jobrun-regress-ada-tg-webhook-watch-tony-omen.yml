@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-tg-webhook-watch-tony-omen
 title: Job-run regression — ada-tg-webhook-watch on tony_omen
 column: review
-updated: 2026-12-13 09:23
+updated: 2026-12-13 09:54
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -212,6 +212,12 @@ comms:
   from: devin
   text: 'raised request rc-1-streak-alert-delivery-fails-job-pos-516c28: RC=1 streak: alert delivery fails — job
     POSTs to 127.0.0.1:8911 (ada-tg-relay), but relay binds loopback on IDC03; omen '
+- at: 2026-12-13 09:54
+  from: devin
+  text: 'RESOLVED per Tony (remove-omen — fewer moving parts): deleted the tony_omen entries for ada-tg-webhook-watch
+    + devin-dispatch-tg-watch from jobs.yml and the generated units, pushed 667721c. No live units existed on omen
+    (hygiene had already removed them) — nothing to tear down. The idc03 copies keep full coverage: webhook-watch
+    every 5m, dispatch-tg-watch every 5m. Streak cannot recur.'
 action:
   type: dispatch
   status: done
