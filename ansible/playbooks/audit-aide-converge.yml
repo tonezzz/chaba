@@ -80,16 +80,54 @@
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }}: aide.conf syntax = {{ aide_conf_era.stdout }}"
 
+    # --- AIDE volatile-scope rescope (card
+    # idc02-aide-scope-exclude-volatile-data-d-7b63e1) -------------------
+    # The stock `/ 0 Full` catch-all + `Checksums = H` (11 checksums/file)
+    # hashed ~194G on idc02 incl. ~78G of volatile data (container stores,
+    # mddb backup archives, dispatch worktrees, yt-cache) — first real run
+    # exceeded 13h at ~110% CPU. Fix = negative-rule drop-in sorting after
+    # 99_aide_root (deepest-match beats the catch-all; verified via
+    # `aide --path-check` on the live config 2026-12-13) + COPYNEWDB
+    # =ifnochange. Evidence: docs/ssot/jobs/infrastructure/
+    # 2026-12-13-idc02-aide-dailyaidecheck-scope-audit.yml.
+
+    - name: Stat aide rescope state (report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/aide/aide.conf.d/99_zz-chaba-volatile-excludes
+        - /etc/default/aide
+      register: aide_rescope_stat
+
+    - name: Read COPYNEWDB setting (report)
+      ansible.builtin.shell: grep -E '^COPYNEWDB=' /etc/default/aide 2>/dev/null || echo 'COPYNEWDB=<unset>'
+      changed_when: false
+      failed_when: false
+      register: aide_copynewdb
+
+    - name: Report aide rescope drift
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}:
+          volatile-excludes={{ 'present' if aide_rescope_stat.results[0].stat.exists else 'absent' }}
+          {{ aide_copynewdb.stdout }}
+
     - name: Compute pre-mutation backup dir
       ansible.builtin.set_fact:
         audit_aide_backup_dir: "/etc/audit-aide-backup-{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
       when: audit_aide_apply | bool
 
-    - name: Back up aide.conf and audit rules.d before mutation
+    - name: Back up aide.conf, aide.conf.d and audit rules.d before mutation
       ansible.builtin.shell: |
         mkdir -p '{{ audit_aide_backup_dir }}/rules.d'
         if [ -f /etc/aide/aide.conf ]; then
           cp -a /etc/aide/aide.conf '{{ audit_aide_backup_dir }}/aide.conf'
+        fi
+        if [ -d /etc/aide/aide.conf.d ]; then
+          cp -a /etc/aide/aide.conf.d '{{ audit_aide_backup_dir }}/aide.conf.d'
+        fi
+        if [ -f /etc/default/aide ]; then
+          cp -a /etc/default/aide '{{ audit_aide_backup_dir }}/aide-default'
         fi
         if [ -d /etc/audit/rules.d ]; then
           cp -a /etc/audit/rules.d/. '{{ audit_aide_backup_dir }}/rules.d/'
@@ -159,6 +197,48 @@
       when: audit_aide_apply | bool
       register: aide_conf_swap
       changed_when: aide_conf_era.stdout == 'old'
+
+    - name: Deploy AIDE volatile-data exclusion drop-in
+      ansible.builtin.copy:
+        src: "{{ audit_aide_files }}/99_zz-chaba-volatile-excludes"
+        dest: /etc/aide/aide.conf.d/99_zz-chaba-volatile-excludes
+        owner: root
+        group: root
+        mode: "0644"
+      when: audit_aide_apply | bool
+
+    - name: Set COPYNEWDB=ifnochange so aide.db.new promotes on clean runs
+      ansible.builtin.lineinfile:
+        path: /etc/default/aide
+        regexp: '^COPYNEWDB='
+        line: 'COPYNEWDB=ifnochange'
+        owner: root
+        group: root
+        mode: "0644"
+      when: audit_aide_apply | bool
+
+    - name: Validate aide config parses after rescope
+      ansible.builtin.command: aide --config=/etc/aide/aide.conf -D
+      changed_when: false
+      when: audit_aide_apply | bool
+
+    - name: Probe volatile path resolves to negative rule
+      ansible.builtin.command: >-
+        aide --config=/etc/aide/aide.conf
+        --path-check=f:/home/tony/mddb-backups-idc03/probe
+      changed_when: false
+      register: aide_probe
+      when: audit_aide_apply | bool
+
+    - name: Assert volatile probe hits the exclusion rule
+      ansible.builtin.assert:
+        that:
+          - aide_probe.stdout is search('negative rule')
+        fail_msg: >-
+          {{ inventory_hostname }}: /home/tony/mddb-backups-idc03/probe did
+          not match a negative rule after deploy — exclusion drop-in is not
+          in effect. Probe output: {{ aide_probe.stdout }}
+      when: audit_aide_apply | bool
 
     - name: Report post-apply state
       ansible.builtin.debug:
