@@ -1,7 +1,7 @@
 id: board-api-session-delivery-task-id
 title: 'board-api: session delivery skips on missing action.task_id — stamp at claim + comms fallback'
 column: doing
-updated: 2026-12-13 17:38
+updated: 2026-12-13 17:53
 brief: Recurring 'answer/comment saved but session delivery skipped (bad task_id)' — _deliver_to_session requires
   action.task_id but the claim path never stamps it (only writes the 'started devin-task-<id>' comm). Hit live on
   OPS-2332 2026-12-13; pattern appears across dozens of archived cards. Mid-flight answers silently never reach
@@ -66,6 +66,13 @@ comms:
 - at: 2026-12-13 17:38
   from: devin
   text: 'dispatch started: investigating _deliver_to_session + claim-path task_id stamping'
+- at: 2026-12-13 17:53
+  from: devin
+  text: 'done — both halves landed on dispatch branch (c6f7f59b9e7 + outcome 0aab3a37ebb). (1) STAMP: new /action
+    do=session verb; runner-agent posts it after start_task (task_id+claim.session, claiming-host gated, idempotent).
+    (2) FALLBACK: dispatch_repos.session_task_id is now the canonical resolver (task_id->claim.session->started-devin-task
+    comms->runner state.json); merge-sweep delegates to it; _deliver_to_session + _hide_dispatch_session_now resolve
+    through it with launched_only+charset gates. Veri'
 action:
   type: dispatch
   status: running
