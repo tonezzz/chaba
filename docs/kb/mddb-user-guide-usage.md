@@ -2,6 +2,16 @@
 category: operations
 ---
 
+> **Current access (2026-12-13)** — the `tony-omen.local`/`:3002`/`:9001`
+> endpoints below are pre-split/pre-migration. MDDB is now tailnet
+> quadlets with per-collection planes — pick by collection:
+> memory `:11023` (`ada-ha-bank-*`), ops `:11025` (`ada-ha-*` telemetry,
+> scenario-reports), logs `:11026` (`host-logs`, `device-telemetry`),
+> content `:11027` (`kb-*`, `chaba-*`, `ada-cms-*`, `infrastructure-ssot`).
+> REST base `http://<plane-host>:<port>/v1` — see the plane table in
+> `docs/kb/mddb-ops-split.md`. The mddb MCP (`:9000`) fronts the memory
+> plane only; content collections need REST on :11027 (MEM-2249).
+
 # Edit SSOT configuration
 
 vim /home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/ssot.health.yml
@@ -50,11 +60,11 @@ python3 scripts/sync-ssot-to-mddb.py
 - High relevance scores (0.45-0.80)
 - Fast response times (88-550ms)
 
-**Access Methods**:
+**Access Methods** (current — see banner above for the plane map):
 
-1. **Web UI**: http://tony-omen.local:3002/
-2. **MCP Integration**: mddb server (http://localhost:9001)
-3. **REST API**: http://tony-omen.local:11023/
+1. **REST API**: `http://<plane-host>:<port>/v1` — :11023 memory, :11025 ops, :11026 logs, :11027 content
+2. **MCP Integration**: mddb server `:9000` — memory plane (:11023) only
+3. Web UI: none — the old :3002 UI is retired
 
 **Search Usage**:
 
