@@ -4456,6 +4456,13 @@ def _wiki_page_templates(env: dict) -> set:
 
 
 WIKI_PAGE_PREFIXES = ("Education:", "Reports:", "Infrastructure:")
+# News/Desks index + desk root pages (card wiki-market-news-digest):
+# navigation rollups, not articles — News is main-namespace subpages so
+# no namespace registration applies. Exactly 'News/Desks' or one desk
+# segment deep; leaf pages (News/Desks/<Desk>/<leaf>) stay gated behind
+# the /publish NewsReport door.
+WIKI_DESK_INDEX_RE = re.compile(
+    r"News/Desks(?:/[A-Za-z0-9][A-Za-z0-9 _-]{0,60})?")
 # Interface (MediaWiki:) pages editable via this door -- narrowly
 # allowlisted because they require the editinterface right
 # (sysop/interface-admin), which the door's Ada account holds.
@@ -4472,12 +4479,14 @@ WIKI_PAGE_TEXT_MAX = 200000
 def do_wiki_page(body: dict, frm: str) -> dict:
     """POST /wiki/page — guarded raw page write for support pages the
     kind-gated sinks can't reach: แม่แบบ:Education / แม่แบบ:Report
-    templates and Education:/Reports:/Infrastructure: index/portal/host
-    pages (card wiki-member-knowledge-surface-migrate-wp-3a1cf2;
-    Infrastructure: admitted by wiki-page-door-infrastructure-namespace).
-    The allowlist keeps this from becoming a generic write backdoor
-    around the News review gate — main space, News/, PrivateNews: and
-    every other namespace are refused. Prefixed writes additionally
+    templates, Education:/Reports:/Infrastructure: index/portal/host
+    pages, and News/Desks[/<Desk>] desk index rollups (card
+    wiki-market-news-digest; leaves stay on the /publish NewsReport
+    door; Infrastructure: admitted by wiki-page-door-infrastructure-
+    namespace). The allowlist keeps this from becoming a generic write
+    backdoor around the News review gate — main space, News/ article
+    pages, PrivateNews: and every other namespace are refused.
+    Prefixed writes additionally
     verify the namespace is actually registered (siteinfo) so a premature
     call can't litter main space with 'Education:Foo' pages — and
     Infrastructure: edits still have to pass the wiki-side Lockdown
@@ -4494,15 +4503,17 @@ def do_wiki_page(body: dict, frm: str) -> dict:
     env, api_url = _wiki_env()
     opener = urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(CookieJar()))
-    if (title not in _wiki_page_templates(env)
+    is_desk_index = bool(WIKI_DESK_INDEX_RE.fullmatch(title))
+    if (not is_desk_index
+            and title not in _wiki_page_templates(env)
             and title not in WIKI_PAGE_EXACT_TITLES):
         prefix = next((p for p in WIKI_PAGE_PREFIXES
                        if title.startswith(p)), None)
         if prefix is None:
             raise ValueError(
                 "title not allowed — must be an approved template, one of "
-                f"{sorted(WIKI_PAGE_EXACT_TITLES)}, or under "
-                f"{'/'.join(WIKI_PAGE_PREFIXES)}")
+                f"{sorted(WIKI_PAGE_EXACT_TITLES)}, News/Desks[/<Desk>], "
+                f"or under {'/'.join(WIKI_PAGE_PREFIXES)}")
         if prefix[:-1].lower() not in _wiki_namespaces(api_url, opener):
             raise ValueError(
                 f"namespace {prefix[:-1]!r} is not registered on the "
