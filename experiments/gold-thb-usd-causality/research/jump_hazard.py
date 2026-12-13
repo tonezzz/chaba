@@ -5,10 +5,13 @@ estimate P(an up-jump occurs within h days | current state). Success =
 precision@top-decile lift vs base rate + calibration (Brier), NOT Sharpe.
 
 Labels on data/xau_usd.csv daily log returns (GC=F-rebuilt close,
-OPS-2298):
+OPS-2298); --label picks which family is modeled (up/dn/abs2):
   up-jump primary : r > +2.5%
   variants        : down-jump r < -2.5%, top-2% |r| (descriptive base rates)
 Horizons h in {1,5}: y_h(t) = 1{max(r[t+1..t+h]) > thr}.
+All three label families are always computed (add_labels/base_rates);
+--label only selects which one the walk-forward models and which output
+files are written, so up/dn/abs2 hazard CSVs coexist.
 
 Features (existing collectors only, all point-in-time):
   gold leg : realized vol 5/20/60d + vol-of-vol, rv5/rv60, momentum 5/20d
@@ -45,17 +48,32 @@ Evaluation (pooled OOS across walk-forward months):
   - phase-2 ablation: feature sets {gold+local (A), credit-FRED (B),
     A+B} — which leg carries the lift
 
-Outputs:
-  data/jump_hazard.csv          date, p_up_h1, p_up_h5, score_h1,
-                                score_h5, top feature contributions
-  data/jump_hazard_report.json  all metrics/tables
-  data/jump_hazard_preds_*.csv  per-combo OOS prediction checkpoints
+Outputs (per --label; suffixed so the three hazard series coexist):
+  data/jump_hazard_{label}.csv          date, p_{label}_h1, p_{label}_h5,
+                                score_h1, score_h5, model_h1, model_h5,
+                                top feature contributions
+  data/jump_hazard_report_{label}.json  all metrics/tables
+  data/jump_hazard_preds_{label}_*.csv  per-combo OOS prediction checkpoints
 
-NOT wired into live jobs. Research only — reflexivity caveat: a predicted
-jump can be traded away; lift is reported honestly, no timing claims.
+Daily mode (gold-jump-hazard-daily, OPS-2309): prediction checkpoints are
+incremental — an existing ckpt is extended by re-fitting only the month
+containing its last covered date onward (monthly walk-forward is
+deterministic, so refitting that month is idempotent). Predictions are
+emitted for EVERY walk-forward test day, including the trailing h days
+whose labels are not yet observable — that is what makes the daily
+hazard CSV a live score rather than an evaluation artifact. Eval metrics
+(decile lift, Brier) are unchanged: they dropna on the label anyway.
+
+Wired into the gold-thb-usd-lab 06:30 chain (ssot.jobs.yml) for daily
+CSV accumulation only — observational evidence gathering, NOT a trading
+signal: no score_window gates, paper_trade ledgers, or alert slots are
+touched. Reflexivity caveat: a predicted jump can be traded away; lift
+is reported honestly, no timing claims.
 
 Usage:
-    .venv/bin/python research/jump_hazard.py                 # full run
+    .venv/bin/python research/jump_hazard.py                 # up label
+    .venv/bin/python research/jump_hazard.py --label dn      # down-jumps
+    .venv/bin/python research/jump_hazard.py --label abs2    # |r| jumps
     .venv/bin/python research/jump_hazard.py --skip-fred     # phase 1 only
     .venv/bin/python research/jump_hazard.py --refresh-fred  # refetch FRED
 """
@@ -365,9 +383,19 @@ def fit_predict_month(train_X, train_y, test_X, model_kind):
     return m.predict_proba(test_X)[:, 1]
 
 
-def walk_forward(df, feature_cols, horizon, model_kind, label_col):
-    """Monthly walk-forward OOS probabilities for one combo."""
+def walk_forward(df, feature_cols, horizon, model_kind, label_col,
+                 from_month=None):
+    """Monthly walk-forward OOS probabilities for one combo.
+
+    Predicts EVERY test day in each processed month — including the
+    trailing h days whose labels are still NaN — so the daily hazard CSV
+    scores the newest bar. Eval metrics dropna on the label downstream.
+    from_month (a pandas Period 'M') restricts refits to that month and
+    later; used for incremental ckpt extension.
+    """
     months = pd.Series(df.index).dt.to_period("M").unique()
+    if from_month is not None:
+        months = [m for m in months if m >= from_month]
     preds = pd.Series(np.nan, index=df.index, dtype=float,
                       name=f"p_{model_kind}_h{horizon}")
     lr_models = {}
@@ -390,24 +418,19 @@ def walk_forward(df, feature_cols, horizon, model_kind, label_col):
         Xtr_df = df[feature_cols].iloc[train_idx][ok]
         ytr = ytr[ok]
         Xte_df = df[feature_cols].iloc[test_idx]
-        yte = df[label_col].iloc[test_idx].values
-        valid = ~np.isnan(yte)
-        if not valid.any():
-            continue
-        # drop cols all-NaN in train: HGB binning crashes on them, and the
-        # LR imputer drops them anyway -> identical effective feature set
+        # predict all test days (labels may be NaN on the trailing h days)
         keep = Xtr_df.columns[Xtr_df.notna().any()]
         if len(keep) < 3:
             continue
         Xtr = Xtr_df[keep].values
         Xte = Xte_df[keep].values
         try:
-            p = fit_predict_month(Xtr, ytr, Xte[valid], model_kind)
+            p = fit_predict_month(Xtr, ytr, Xte, model_kind)
         except Exception as e:  # noqa: BLE001
             print(f"  WARN fit {month} {model_kind} h{horizon}: {e}",
                   file=sys.stderr)
             continue
-        preds.iloc[test_idx[valid]] = p
+        preds.iloc[test_idx] = p
         if model_kind == "lr":
             lr_models[month] = (train_idx[ok], Xtr)
     return preds, lr_models
@@ -471,9 +494,11 @@ def trailing_pct(s, window=252, minp=60):
     return out
 
 
-def event_study(df, score_col, jump_ret_col="xau_ret", n_jumps=15):
+def event_study(df, score_col, jump_ret_col="xau_ret", n_jumps=15,
+                ascending=False):
     """Score percentile in the 5 days before each of the n largest jumps."""
-    jumps = df[jump_ret_col].nlargest(n_jumps)
+    s = df[jump_ret_col]
+    jumps = s.nsmallest(n_jumps) if ascending else s.nlargest(n_jumps)
     rows = []
     idx = df.index
     pos = {d: i for i, d in enumerate(idx)}
@@ -548,10 +573,6 @@ def lr_walk_contribs(df, feature_cols, label_col):
             continue
         Xtr = Xtr_df[keep].values
         Xte_df = df[feature_cols].iloc[test_idx]
-        yte = df[label_col].iloc[test_idx].values
-        valid = ~np.isnan(yte)
-        if not valid.any():
-            continue
         try:
             model = make_pipeline(
                 SimpleImputer(strategy="median"),
@@ -575,9 +596,9 @@ def lr_walk_contribs(df, feature_cols, label_col):
             a = coef_acc.setdefault(c, {"abs": [], "raw": []})
             a["abs"].append(abs(float(b)))
             a["raw"].append(float(b))
-        # per-day contributions on the valid test rows
-        vidx = test_idx[valid]
-        Xv = Xte_df[keep].iloc[valid]
+        # per-day contributions on all test rows (incl. label-NaN tail)
+        vidx = test_idx
+        Xv = Xte_df[keep]
         try:
             Xs = sc.transform(imp.transform(Xv.values))
             contrib = Xs * coef
@@ -626,7 +647,9 @@ def main():
     ap.add_argument("--refresh-fred", action="store_true")
     ap.add_argument("--sets", default="A_gold_local,B_credit_fred,AB_combined")
     ap.add_argument("--models", default="lr,hgb")
+    ap.add_argument("--label", default="up", choices=["up", "dn", "abs2"])
     args = ap.parse_args()
+    LABEL = args.label
 
     data = Path(args.data)
     sets = [s.strip() for s in args.sets.split(",") if s.strip()]
@@ -680,7 +703,8 @@ def main():
         "generated_at": str(pd.Timestamp.now()),
         "data_span": [str(df.index.min().date()), str(df.index.max().date())],
         "n_days": int(len(df)),
-        "params": {"train_days": TRAIN_DAYS, "min_train_days": MIN_TRAIN_DAYS,
+        "params": {"label": LABEL, "train_days": TRAIN_DAYS,
+                   "min_train_days": MIN_TRAIN_DAYS,
                    "min_pos": MIN_POS, "up_jump": UP_JUMP,
                    "knn_window": KNN_WINDOW, "knn_k": KNN_K},
         "base_rates": base_rates(df),
@@ -696,20 +720,36 @@ def main():
         if missing:
             print(f"  set {sname}: MISSING cols {missing}")
         for h in HORIZONS:
-            ycol = f"y_up_h{h}"
+            ycol = f"y_{LABEL}_h{h}"
             for mk in models:
                 key = f"{sname}|h{h}|{mk}"
-                ckpt = data / f"jump_hazard_preds_{sname}_h{h}_{mk}.csv"
+                ckpt = (data /
+                        f"jump_hazard_preds_{LABEL}_{sname}_h{h}_{mk}.csv")
                 if ckpt.exists():
-                    p = pd.read_csv(ckpt, parse_dates=["date"]
-                                    ).set_index("date").iloc[:, 0]
-                    p.index = pd.DatetimeIndex(p.index)
-                    print(f"  [ckpt] {key}: {p.notna().sum()} preds")
+                    p_old = pd.read_csv(ckpt, parse_dates=["date"]
+                                        ).set_index("date").iloc[:, 0]
+                    p_old.index = pd.DatetimeIndex(p_old.index)
+                    if len(p_old):
+                        # incremental: refit only from the month of the
+                        # first uncovered day onward (deterministic refit)
+                        redo = (p_old.index.max()
+                                + pd.Timedelta(days=1)).to_period("M")
+                        cutoff = redo.start_time
+                        p_new, _ = walk_forward(df, fcols, h, mk, ycol,
+                                                from_month=redo)
+                        p = pd.concat(
+                            [p_old[p_old.index < cutoff],
+                             p_new.dropna()]).sort_index()
+                        print(f"  [ckpt+] {key}: {len(p_old)} old + "
+                              f"{int(p_new.notna().sum())} new preds")
+                    else:
+                        p, _ = walk_forward(df, fcols, h, mk, ycol)
+                        print(f"  [ckpt] {key}: empty ckpt, full refit")
                 else:
                     print(f"  fitting {key} ({len(fcols)} feats)...")
                     p, _ = walk_forward(df, fcols, h, mk, ycol)
-                    pdf = pd.DataFrame({"date": p.index, "p": p.values})
-                    pdf.to_csv(ckpt, index=False)
+                pdf = pd.DataFrame({"date": p.index, "p": p.values})
+                pdf.to_csv(ckpt, index=False)
                 pc = f"p_{sname}_h{h}_{mk}"
                 oos[pc] = p
                 all_preds[key] = p
@@ -736,18 +776,36 @@ def main():
         best[h] = max(cands)[1] if cands else None
         print(f"  primary h{h}: {best[h]}")
 
-    # ---- jump_hazard.csv ----
+    # Sticky primary for the accumulating daily series: once a report
+    # exists, keep its primary_choice so jump_hazard_{label}.csv does not
+    # silently swap model definitions mid-series (all combos are still
+    # reported; model_h* columns record the choice per run).
+    report_path = data / f"jump_hazard_report_{LABEL}.json"
+    if report_path.exists():
+        try:
+            prev = json.loads(report_path.read_text())
+            for h in HORIZONS:
+                prev_key = (prev.get("primary_choice") or {}).get(f"h{h}")
+                if prev_key and prev_key in report["models"]:
+                    if best[h] != prev_key:
+                        print(f"  sticky primary h{h}: keep {prev_key} "
+                              f"(computed best was {best[h]})")
+                    best[h] = prev_key
+        except Exception as e:  # noqa: BLE001
+            print(f"  WARN sticky-primary load failed: {e}",
+                  file=sys.stderr)
+
+    # ---- jump_hazard_{label}.csv ----
     out = pd.DataFrame(index=df.index)
     out["xau_ret"] = df["xau_ret"]
     for h in HORIZONS:
         if best[h]:
-            sname, _, mk = best[h].split("|")
-            mk = mk.split("_")[0] if mk.startswith("h") else mk
             # key format: set|h<h>|<model>
             parts = best[h].split("|")
             pcol = f"p_{parts[0]}_h{parts[1][1:]}_{parts[2]}"
-            out[f"p_up_h{h}"] = oos[pcol]
-            out[f"score_h{h}"] = trailing_pct(out[f"p_up_h{h}"])
+            out[f"p_{LABEL}_h{h}"] = oos[pcol]
+            out[f"score_h{h}"] = trailing_pct(out[f"p_{LABEL}_h{h}"])
+            out[f"model_h{h}"] = best[h]
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
     report["feature_importance"] = {}
@@ -762,7 +820,7 @@ def main():
                 f"h{h}: primary {key} is not LR — no additive contributions")
             continue
         fcols = [c for c in FEATURE_SETS[sname] if c in df.columns]
-        contrib, stats = lr_walk_contribs(df, fcols, f"y_up_h{h}")
+        contrib, stats = lr_walk_contribs(df, fcols, f"y_{LABEL}_h{h}")
         out[f"top_pos_h{h}"] = contrib["top_pos"]
         out[f"top_neg_h{h}"] = contrib["top_neg"]
         report["feature_importance"][key] = stats
@@ -771,8 +829,8 @@ def main():
     if contrib_note:
         out.attrs["contrib_note"] = "; ".join(contrib_note)
 
-    out.to_csv(data / "jump_hazard.csv")
-    print(f"  wrote {data / 'jump_hazard.csv'} ({len(out)} rows)")
+    out.to_csv(data / f"jump_hazard_{LABEL}.csv")
+    print(f"  wrote {data / f'jump_hazard_{LABEL}.csv'} ({len(out)} rows)")
 
     # ---- event study on primary score ----
     event = {}
@@ -780,7 +838,14 @@ def main():
         if f"score_h{h}" in out.columns:
             d = out.copy()
             d["_score_pct"] = d[f"score_h{h}"]
-            event[f"h{h}"] = event_study(d, "_score_pct")
+            if LABEL == "abs2":
+                # abs2 jumps are the largest |r| days, not signed returns
+                d["_jump_ret"] = d["xau_ret"].abs()
+                event[f"h{h}"] = event_study(d, "_score_pct",
+                                             jump_ret_col="_jump_ret")
+            else:
+                event[f"h{h}"] = event_study(
+                    d, "_score_pct", ascending=(LABEL == "dn"))
     report["event_study"] = event
     report["primary_choice"] = {f"h{h}": best[h] for h in HORIZONS}
     report["contrib_note"] = contrib_note
@@ -801,9 +866,8 @@ def main():
                     float(any5.mean()), 4),
             }
 
-    (data / "jump_hazard_report.json").write_text(
-        json.dumps(report, indent=2, default=str))
-    print(f"  wrote {data / 'jump_hazard_report.json'}")
+    report_path.write_text(json.dumps(report, indent=2, default=str))
+    print(f"  wrote {report_path}")
 
     # ---- console digest ----
     print("\n=== base rates ===")
