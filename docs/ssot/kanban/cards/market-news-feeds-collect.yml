@@ -1,0 +1,43 @@
+id: market-news-feeds-collect
+title: Market news feeds -> WP news CPT + market-report news block
+column: backlog
+updated: 2026-12-13 10:31
+brief: 'Tony 2026-12-13: collect financial news for the trade project (gold lab + SET trading). WP news CPT already
+  reserves finance{gold,markets} categories but no feeds feed them; market-report CMS page has prices + broker research
+  but no news flow. Design agreed in session: one canonical collection (news-feeds.json -> WP news CPT), derived
+  surfaces (CMS market:news block, gold lab sentiment).'
+priority: medium
+tags:
+- finance
+- news
+- trade
+spec: 'Two parts, one card:
+
+
+  A) FEEDS — add finance feeds to scripts/ada/news-feeds.json (hourly wp-news-fetch on idc03 picks them up automatically;
+  slug dedup, no new infra):
+
+  - Google News RSS queries with require-regex + max_items, tagged [google-news, finance, en|th], categories [finance,
+  gold|markets]: gold price OR XAU OR bullion; USD/THB OR Thai baht; SET index OR SET50 OR Thai stock market; DXY
+  OR dollar index OR Fed rate; oil price OR WTI OR Brent; Thai-language query (ราคาทอง OR ค่าเงินบาท OR หุ้นไทย).
+
+  - Optional direct RSS where stable: Bangkok Post business already present; evaluate The Standard / Thansettakij
+  / efin business feeds.
+
+  - Verify: news-fetch.py --dry-run shows items; WP /wp/news/ shows finance-category items; news-digest/situation
+  pick them up unchanged.
+
+
+  B) SURFACE — new scripts/ada/market-news-update.py + market-news-feeds.json modeled on flood-news-update.py: renders
+  a <!-- market:news --> managed block into the ada-cms-pages market-report page (en+th), content_md5-gated, disjoint
+  markers vs market:auto (market-report-update.py) and market:research (market-research-update.py) so jobs never
+  clobber. Register in ssot.jobs.yml after market-report-update timing; render units.
+
+
+  Done-when: finance items land in WP news CPT with finance categories; market-report page renders the news block;
+  job registered + verified live (fetch the page AND check a WP news item by surface, not just producer).'
+ref: OPS-2272
+comms:
+- at: 2026-12-13 10:31
+  from: tony
+  text: card captured via board-api
