@@ -827,16 +827,18 @@ def main():
       f"(internal transfers — portfolio-neutral apart from fees/tax)")
     p("")
     p("-- settlement timing (KAsset T+n policy) --")
-    p("  switch = redeem fund_out at bid on T, buy fund_in at offer")
-    p("  price T+n — units land n business days after the order and can")
-    p("  straddle a month-end, splitting one switch across two monthly")
-    p("  statements. Lags (business days): K-TREASURY/K-MONEY T+0,")
-    p("  K-SF-A/K-SFPLUS-A/K-CBOND/K-DFIXED T+1, K-FIXED-A/K-FIXEDPRO")
-    p("  T+2, Wealth PLUS FOF (K-WP*) T+6 -> T+5 for orders from")
-    p("  2026-10-01 (KAsset announcement 25-Sep-2026). Residual unit")
-    p("  pairs across a month boundary (e.g. K-FIXED-A Sep/Oct-2025)")
-    p("  are the signature of un-emailed K PLUS switches settling late;")
-    p("  exits with no bank cash (TREASURY/FIXEDPRO) were switched.")
+    p("  units and cash settle on different clocks: units move ~T+1-2")
+    p("  while redemption cash pays at the fund's lag — T+0 money")
+    p("  market, T+2 fixed income, Wealth PLUS FOF T+6 -> T+5 for")
+    p("  orders from 2026-10-01 (KAsset announcement 25-Sep-2026).")
+    p("  Month-end orders straddle two statements: units appear in")
+    p("  one month's snapshot while cash lands in the next — e.g.")
+    p("  K-FIXED-A Sep/Oct-2025 resid pair (~+-54k units) = the")
+    p("  Sep-26/29/30 redemptions; K-WPBALANCED Dec-2025/Jan-2026")
+    p("  pair = 23-Dec redemption paid at T+5. Every K PLUS order")
+    p("  sends an ack email — residuals are timing, not missing")
+    p("  records. Switch in-leg units are struck at fund_in offer")
+    p("  price T+n (settle_in above); weekends only, no holidays.")
     p("")
     p("-- subscription payments (bank-verified) --")
     tot_out = 0.0
@@ -862,6 +864,21 @@ def main():
               f"{r['nav']:>8.4f} {r['val']:>12,.2f} {du} {rs} "
               f"{r['cash_in']:>11,.0f} {r['cash_out']:>11,.0f} "
               f"{r['sw_in']:>10,.0f} {r['sw_out']:>10,.0f}")
+    p("")
+    p("-- residual straddle check (month-end T+n timing) --")
+    p("  opposite-signed resid pairs in adjacent months ~= units")
+    p("  deducted in one statement while cash settles in the next")
+    for f in FUND_ORDER:
+        rows = summB.get(f) or []
+        for a, b in zip(rows, rows[1:]):
+            ra, rb = a.get("resid"), b.get("resid")
+            if ra is None or rb is None or ra * rb >= 0:
+                continue
+            if abs(ra) < 5000 or abs(rb) < 5000:
+                continue
+            p(f"  {f}: {a['month']} {ra:+,.0f}u <-> "
+              f"{b['month']} {rb:+,.0f}u — probable "
+              f"month-end settlement straddle")
     p("")
     p("-- positions as of latest statement "
       f"({latest_b_month or 'n/a'}) --")

@@ -69,17 +69,18 @@ def render(s):
         p("Exited: " + ", ".join(
             f"{f} (last seen {m})" for f, m in sorted(exited.items())))
     p("")
-    p("== Switch settlement lag (KAsset T+n) ==")
-    p("A fund switch redeems the source at bid on trade date T and buys "
-      "the target at its offer price T+n — proceeds never touch the bank "
-      "account, and units land n business days later, so a switch near "
-      "month-end splits across two statements (the Sep/Oct-2025 "
-      "K-FIXED-A residual pair is the signature). Lags: K-TREASURY "
-      "T+0 · K-FIXED-A/K-FIXEDPRO T+2 · K-WPBALANCED T+6→T+5 from "
-      "1-Oct-2026 — Wealth PLUS is a fund-of-funds, the longest "
-      "settlement in the family (KAsset announcement 25-Sep-2026). This "
-      "is also why the TREASURY/FIXEDPRO exits show no redemption cash: "
-      "they were switched, not redeemed.")
+    p("== Settlement lag (KAsset T+n) ==")
+    p("Units and cash settle on different clocks: redemption cash "
+      "pays T+0 (money market) / T+2 (fixed income) / T+5 (Wealth "
+      "PLUS — fund-of-funds, the longest; KAsset moved the WP family "
+      "T+6→T+5 for orders from 1-Oct-2026, announcement 25-Sep-2026) "
+      "while units move around T+1–2. Orders in the last days of a "
+      "month straddle two statements — e.g. the Sep-2025 K-FIXED-A "
+      "redemptions (฿800k ordered Sep-26/29/30) deducted units in the "
+      "Sep snapshot but paid cash in Oct; the 23-Dec-2025 "
+      "K-WPBALANCED redemption (฿214,659) deducted units in Dec, "
+      "paid in Jan. That timing — not missing records — explains the "
+      "recon residuals; every K PLUS order sends an ack email.")
     p("")
     p("Cash flows (bank-verified):")
     p(f"* Subscriptions paid in: ฿{baht(eb.get('subscriptions_paid', 0))}")
