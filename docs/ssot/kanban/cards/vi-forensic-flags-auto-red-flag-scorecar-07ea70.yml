@@ -1,0 +1,43 @@
+id: vi-forensic-flags-auto-red-flag-scorecar-07ea70
+title: 'vi forensic flags: auto red-flag scorecard per scored name (Layer 1.5)'
+column: backlog
+updated: 2026-12-13 13:22
+spec: 'Implement the machine half of the Financial-Statement Deep-Read layer (lesson-c6c510b1be5c, Tony-approved
+  2026-12-13).
+
+
+  BUILD: scripts/vi-flags.py (stdlib, reuses fundamentals-timeseries + candle-backtest fetchers) that emits per-name
+  forensic flags for the TH universe. ADDITIVE REPORT ONLY — do NOT wire into vi-score.py scoring or vi-paper.py
+  selection (paper track must run unchanged; flag-vs-outcome correlation gets evaluated after >=2 quarterly refreshes,
+  then a separate card decides whether flags gate selection).
+
+
+  FLAGS to compute (all from quarterly+annual BS/CF/IS already fetched):
+
+  - accruals_gap: (NI - OCF)/assets trend over available years; flag if NI rising while OCF flat/declining 2+ periods
+
+  - fcf_conversion: cumulative OCF/NI 3-5y; flag if <0.8
+
+  - wc_drift: receivables+inventory growth vs revenue growth; flag if WC growing >1.3x revenue for 2+ periods
+
+  - capex_trajectory: capex/depreciation ratio + direction; informational (expansion vs harvest)
+
+  - div_coverage: FCF / dividends paid; flag if <1.0 (the BANPU 92%-payout trap, mechanized)
+
+  - leverage_trend: net debt direction + interest coverage trend; flag if net debt rising while coverage <3
+
+  - earnings_volatility: NI max/min over window; flag if >3x (the RCL cyclical leak — feeds DEV-2296 scorer-v2 later)
+
+
+  OUTPUT: docs/reports/vi-flags-<date>.{md,json} — per-name flag list + severity; run for the full TH universe AND
+  overlay on the current vi-paper ledger positions (which flags does each holding carry?). Comms on this card with
+  first report summary.
+
+
+  HUMAN layer stays manual: notes-section reading, auditor judgment, industry context — document the checklist in
+  the report header for the quarterly deep-read pass.'
+ref: OPS-2299
+comms:
+- at: 2026-12-13 13:22
+  from: tony
+  text: card captured via board-api
