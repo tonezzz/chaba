@@ -83,7 +83,10 @@ MOS_RATIO = 0.77
 MIN_GATE = 5                 # "~5" per spec
 QUINTILE = 0.20
 NAV0_DEFAULT = 1_000_000.0   # THB paper NAV
-COST_RT = 0.0015             # 0.15% round-trip per rebalance
+COST_RT = 0.004             # 0.4% round-trip per rebalance
+                        # (broker ~0.15%x2 + stamp ~0.05-0.1% +
+                        #  SEC/VAT + small-cap slippage; was 0.15%
+                        #  — bumped 2026-12-13 for honest costs)
 FUND_MAX_AGE_DAYS = 75       # refetch fundamentals older than this
 MIN_SPEARMAN_N = 8
 WORKERS = 6
