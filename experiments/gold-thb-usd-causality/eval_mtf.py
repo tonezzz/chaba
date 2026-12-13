@@ -41,6 +41,16 @@ VARIANTS = [
     ("mtf-g2",      {"gate": 2.0}),
     ("mtf-sellmax2", {"sell_max": 2.0}),
     ("mtf-sellmax5", {"sell_max": 5.0}),
+    # giveback-bounded sell-cap grid (v2 spec candidates, invented
+    # params — flag for Tony veto before any live use)
+    ("sm2-trail15",  {"sell_max": 2.0, "trail": 15.0}),
+    ("sm2-trail25",  {"sell_max": 2.0, "trail": 25.0}),
+    ("sm2-mh730",    {"sell_max": 2.0, "maxhold": 730}),
+    ("sm5-trail15",  {"sell_max": 5.0, "trail": 15.0}),
+    ("sm5-mh730",    {"sell_max": 5.0, "maxhold": 730}),
+    ("base-trail15", {"trail": 15.0}),
+    ("base-trail25", {"trail": 25.0}),
+    ("sm2-t15-mh730", {"sell_max": 2.0, "trail": 15.0, "maxhold": 730}),
 ]
 
 
@@ -58,7 +68,9 @@ def main():
         led, trades = pt.run(d, START,
                              mtf_gate=kw.get("gate"),
                              mtf_sell_max=kw.get("sell_max"),
-                             fill=FILL)
+                             fill=FILL,
+                             trail_pct=kw.get("trail"),
+                             max_hold_days=kw.get("maxhold"))
         s = pt.summarize(led, trades)
         results[name] = s
         print(f"{name:14s} rt={s['n_roundtrips']:3d} "
