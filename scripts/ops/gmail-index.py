@@ -55,8 +55,9 @@ def api(path, params=None):
                 TOK = access_token()
                 req = urllib.request.Request(url, headers={"Authorization": f"Bearer {TOK}"})
                 continue
-            if e.code == 429 and attempt < 3:
-                time.sleep(2 ** attempt)
+            if e.code in (403, 429) and attempt < 3:
+                # 403 = Gmail per-user rate limit (parallel fetchers trip it)
+                time.sleep(2 ** attempt * 2)
                 continue
             raise
 
