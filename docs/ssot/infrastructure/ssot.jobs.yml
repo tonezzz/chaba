@@ -8119,26 +8119,35 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     entry is the jobs.yml catalog/spec mirror; rendered units land in
     systemd/generated/tony_dell/.'
 - id: restic-restore-drill
-  name: Quarterly restic restore drill -> card comms (tony-dell)
+  name: Monthly restic restore drill -> card comms (tony-dell)
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-01,04,07,10-01 06:30:00'
+  on_calendar: 'Sun *-*-01..07 06:30:00'
   persistent: true
   timeout: 1h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/restic-restore-drill.sh
-  note: 'Card gdrive-dr-backup-tier (2026-12-12). OPS-2078
-    verifies-by-surface: picks the smallest latest snapshot across
-    /dell-backup/restic + restic-fleet/* + restic-fleet-gdrive-mirror/*
-    + the remote hosts'' rclone:gdrive:chaba-restic/* primaries that
-    fits tmpfs (/dev/shm), `restic restore <id>` then sha256-verifies
-    N sampled files against `restic dump` — proves repo->decrypt->
-    restore end to end, including the gdrive DR path. Posts
-    PASS/FAIL/SKIP to card comms via board-api (RESTIC_DRILL_CARD,
-    default gdrive-dr-backup-tier). Quarterly Jan/Apr/Jul/Oct 1st
-    06:30 — clear of the nightly mirror (06:45) and fleet window.
-    Install after merge + repo-sync: render-jobs.py --host tony_dell
-    --ids restic-restore-drill --install.'
+  note: 'Card gdrive-dr-backup-tier (2026-12-12) + backup-file-tier-restore-proof
+    (2026-12-13). OPS-2078 verifies-by-surface: picks the smallest latest
+    snapshot across /dell-backup/restic + restic-fleet/* +
+    restic-fleet-gdrive-mirror/* + the remote hosts''
+    rclone:gdrive:chaba-restic/* primaries that fits tmpfs (/dev/shm),
+    `restic restore <id>` then sha256-verifies N sampled files against
+    `restic dump` — proves repo->decrypt->restore end to end, including
+    the gdrive DR path. File-tier leg (same comms post): for each
+    restic-gdrive-mirror SYNC leg (mddb-backups-idc03, secrets-backup,
+    obsidian-vault, ansible-vault -> gdrive:chaba-*) pulls the NEWEST
+    remote object via rclone and verifies vs source — streamed md5
+    pull-verify <=64MiB, stored gdrive MD5 vs source md5sum <=4GiB,
+    size+mtime above; source-newer-than-remote reported LAG (nightly
+    mirror owns freshness), not FAIL. Posts PASS/FAIL/SKIP to card
+    comms via board-api (RESTIC_DRILL_CARD, default
+    gdrive-dr-backup-tier). Monthly first-Sunday 06:30 — dropped from
+    quarterly 2026-12-13 while the DR tier is days old; relax back once
+    proven boring (card backup-file-tier-restore-proof). Clear of the
+    nightly mirror (06:45) and fleet window. Install after merge +
+    repo-sync: render-jobs.py --host tony_dell --ids
+    restic-restore-drill --install.'
 - id: backup-freshness-watch
   name: Backup freshness watch — declared-repo heartbeat staleness (30min)
   host: idc03
@@ -8277,9 +8286,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (position/watch/costbasis) into Education:My-Portfolio via
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
-    x spot FX -> THB approx; cash/untracked assets excluded.
-    Freshness cadence — the 07:00 review ritual lives in
-    portfolio-morning-digest (Telegram), not here.'
+    x spot FX -> THB approx; cash/untracked assets excluded.'
 - id: backup-heartbeat-watchdog
   name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
   host: tony_dell
