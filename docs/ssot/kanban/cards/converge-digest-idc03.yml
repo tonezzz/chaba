@@ -1,7 +1,7 @@
 id: converge-digest-idc03
 title: Ansible converge digest — idc03 drift (--check --diff)
 column: review
-updated: 2026-12-13 07:44
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -76,5 +76,10 @@ comms:
     --limit idc03 -e jevos_service_apply=true\n- deploy-mcp-scripts.yml: drift — 1 file(s): mcp-allowlist.py:content
     [auto-apply skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs
     live manually]]\n    would change: Deploy python"
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: (1) jevos-service ''no verdict'' error — converge-check patched (f5828a3): check-diff
+    clean now classifies as in-sync, next digest should drop it. (2) mcp-allowlist.py stale — deployed repo copy,
+    sha adcdf99 verified.'
 action:
   status: done
