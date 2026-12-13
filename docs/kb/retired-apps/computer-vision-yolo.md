@@ -1,18 +1,35 @@
-# Computer-vision YOLO — retirement in progress (2026-12-02)
+# Computer-vision YOLO — retirement verified at origin (2026-12-04)
 
 ## Live retirement status
 
-As of 2026-12-04, retirement is **partial, not complete**. User units were
-stopped and removed on `tony-omen`, `idc03`, and `mn01`. The mirrors on
-`idc02` and `mn01` reappeared after an older scheduled sync restored them;
-`tony-dell`'s mirror remains absent. The active idc02 `web` container still
-serves the old `/apps/yolo/` route with HTTP 200. A prior reload targeted the
-separate `caddy-edge` container, so it did not load the updated `web` config.
-HA removal stopped on a reported `configuration.yaml` backup mismatch, though
-the current source and backup hashes now match. Reconcile the source sync and
-re-run the governed cleanup before treating retirement as verified.
-Timestamped copies remain under each host's
-`~/.local/share/chaba/retired/yolo/` directory; inspect before rollback.
+As of 2026-12-04, the reversible retirement is **applied and verified at the
+origin**. The governed Ansible playbook converged idc02 and tony-omen, and a
+five-host check-mode pass reported zero failures and unreachable hosts.
+
+- YOLO user-unit files are absent on `tony-omen`, `idc03`, and `mn01`; the
+  affected services had been stopped and disabled before their unit files were
+  removed. Configured public app mirrors are absent on `idc02`, `mn01`, and
+  `tony-dell`.
+- On `idc02`, only Tony's `web.service` was restarted to recreate the
+  read-only Caddyfile bind mount. The host and container Caddyfile hashes
+  match, Caddy validation passes, and `/apps/yolo`, `/apps/yolo/`,
+  `/apps/yolo/api`, and `/apps/yolo/api/` each return HTTP `410` at the
+  origin.
+- Home Assistant's exact YAML blocks were backed up and removed. The config
+  check succeeded; automations, scripts, input selects, templates, and REST
+  entities were reloaded. The YAML dashboard no longer contains a YOLO view.
+  A few old entity-registry rows remain `unavailable`; their source config
+  and consumers are gone, so they are inert and may help a future restore.
+- Unauthenticated requests through the public hostname are intercepted by
+  Cloudflare Access and redirected to its login page. That does not reveal the
+  origin's status; no Access bypass was attempted. The origin result above is
+  authoritative for this run.
+
+Host audits on the five affected hosts also reported unrelated service drift;
+those findings were left untouched and are recorded in generated audit
+reports. No source, model weights, camera data, runtime history, or card
+history was deleted. The YOLO cards were retired through board-api rather
+than marked done; the unrelated `OPS-1653` card was excluded.
 
 ## Decision and scope
 
@@ -58,8 +75,11 @@ removed only after backup. Camwall image/manifest paths remain in service.
   `~/.local/share/camwall/` on the hosts where they existed.
 - Private, permission-restricted pre-change copies are kept on each affected
   host under `~/.local/share/chaba/retired/yolo/<stamp>/` (`units/`, `ha/`,
-  `apps/`, plus the idc02 Caddyfile). The observed initial stamp is
-  `20261202-175726`; verify the exact per-host directory before restoring.
+  `apps/`, plus the idc02 Caddyfiles). The final idc02 backup is
+  `20261204-141150` and the final Home Assistant backup on `tony-omen` is
+  `20261204-141509`; earlier unit/app roots were captured on the affected
+  hosts on 2026-12-02. Verify the exact per-host directory and hashes before
+  restoring.
 - Home Assistant YAML backups contain pre-retirement configuration. No
   secrets are copied into this repository.
 

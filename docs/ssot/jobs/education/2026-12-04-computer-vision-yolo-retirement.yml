@@ -1,0 +1,78 @@
+title: Retire computer-vision YOLO safely and reversibly
+subtitle: >
+  Verified host retirement, preserved rollback paths, and Wiki/Education
+  publication receipt for the YOLO retirement.
+icon: education
+version: 1
+
+card: retire-cv-yolo-systems-20261202  # OPS-1645
+date: 2026-12-04
+source_session: "2026-12-02 YOLO retirement continuation"
+
+delivered:
+  wiki:
+    page: Education:Computer-Vision-YOLO-Retirement
+    topic: computer-vision-yolo-retirement
+    slug: lesson-347838c04ec0
+    pageid: 395
+    revid: 1078
+    event_id: yolo-retirement-education-2026-12-04
+    visibility: private
+  operations:
+    playbook: ansible/playbooks/retire-cv-yolo.yml
+    idc02_backup_root: ~/.local/share/chaba/retired/yolo/20261204-141150
+    tony_omen_ha_backup_root: ~/.local/share/chaba/retired/yolo/20261204-141509
+    merged_fixes:
+      - "PR #301 / 94dbefb: recreate idc02 web container for the read-only Caddyfile mount"
+      - "PR #302 / 3a2b25a: make private YOLO backup parent directories Tony-owned"
+
+verify:
+  - "POST /publish returned wiki-education=delivered, pageid 395, revid 1078."
+  - "POST /lesson {op:get, source:wiki, topic:computer-vision-yolo-retirement} returned source=wiki, slug lesson-347838c04ec0, and the expected body."
+  - "Ansible apply succeeded on idc02 and tony-omen; five-host check mode returned 0 failed / 0 unreachable."
+  - "idc02 web.service is active; Caddy host/container hashes match; Caddy validates; the four origin routes return HTTP 410."
+  - "HA check_config succeeded; automations, scripts, input_selects, templates, and REST YAML were reloaded; dashboard search found no YOLO view."
+  - "OPS-1645 was retired from doing via board-api without marking it done; active YOLO search now returns only unrelated OPS-1653."
+  - "Unauthenticated public requests redirect to Cloudflare Access login; the public edge status is not inferred from those responses."
+
+audit_reports:
+  - reports/audit-hosts/idc02-20261204-141749.yml
+  - reports/audit-hosts/tony-omen-20261204-141811.yml
+  - reports/audit-hosts/idc03-20261204-142354.yml
+  - reports/audit-hosts/mn01-20261204-142400.yml
+  - reports/audit-hosts/tony-dell-20261204-142404.yml
+
+recovery:
+  record: docs/kb/retired-apps/computer-vision-yolo.md
+  index: docs/kb/retired-apps/README.md
+  host_audit_ssot: docs/ssot/infrastructure/ssot.audit.hosts.yml
+  routes_ssot: docs/ssot/infrastructure/ssot.routes.yml
+  backups: "~/.local/share/chaba/retired/yolo/<stamp>/"
+
+remaining:
+  - "Old image.yolo_annotated, script.yolo_cast, and sensor.yolo_person_count entity-registry rows remain unavailable; their YAML sources and consumers are gone."
+  - "External HTTP 410 was not independently tested through Cloudflare Access because an unauthenticated request is redirected to login."
+
+handoff:
+  objective: "Retire computer-vision YOLO reversibly, archive its cards, and publish the operational summary."
+  as_of: "2026-12-04 14:26 ICT"
+  current_state: "done at the idc02 origin; public unauthenticated status is obscured by Cloudflare Access."
+  canonical_refs:
+    - "docs/kb/retired-apps/computer-vision-yolo.md"
+    - "docs/kb/retired-apps/README.md"
+    - "docs/ssot/infrastructure/ssot.audit.hosts.yml"
+    - "docs/ssot/infrastructure/ssot.routes.yml"
+    - "ansible/playbooks/retire-cv-yolo.yml"
+    - "OPS-1645 (archived), OPS-1653 (unrelated, active)"
+    - "Education:Computer-Vision-YOLO-Retirement, revid 1078"
+  open_asks_decisions: []
+  next_action: "Wait until Tony explicitly reopens YOLO development; then follow the restore sequence in the retirement record."
+  where_filed:
+    - "Wiki/Education lesson -> Education:Computer-Vision-YOLO-Retirement (pageid 395, revid 1078)"
+    - "Recovery narrative and retired-services index -> docs/kb/retired-apps/"
+    - "Execution and publication evidence -> this job record"
+    - "Card history -> board-api archive; OPS-1645 plus 68 development cards; OPS-1653 excluded"
+  notes:
+    - "The new KB/job documentation is on branch docs/complete-yolo-retirement-20261204 and is not yet merged."
+    - "Host audits found unrelated drift; no unrelated units or services were changed."
+    - "Unavailable HA entity-registry rows are inert; restore only after reviewing the preserved consumers and config."
