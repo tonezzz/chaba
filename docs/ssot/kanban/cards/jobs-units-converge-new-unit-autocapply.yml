@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: doing
-updated: 2026-12-13 16:38
+updated: 2026-12-13 17:22
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -63,6 +63,10 @@ comms:
     converge, enable/start stays gated; drop per-item daemon_reload (160 reloads/run -> 1 conditional reload; verified
     systemd lazy-loads unit files so enable works without it). Will verify --check --diff on a host with pending
     new-unit drift.'
+- at: 2026-12-13 17:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-163437-two-fixes-to-ansible-playbooks no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -71,5 +75,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:22
 claim:
   since: 2026-12-13 16:34
