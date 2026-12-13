@@ -1,0 +1,33 @@
+id: vi-paper-shadow-book-run-rule-variants-i-b1cbb8
+title: 'vi-paper shadow book: run rule variants in parallel without contaminating live track'
+column: backlog
+updated: 2026-12-13 14:58
+spec: 'Efficiency fix for the ''don''t change rules mid-experiment'' constraint (same reason DEV-2296 is parked).
+  Add a SHADOW selection to each vi-paper refresh: alongside the live gate selection, compute what alternative rules
+  WOULD have picked — starting with scorer-v2 (cyclical penalty + moat fix, DEV-2296) and optionally a sector-cap
+  variant (max 2 names per sector).
+
+
+  DESIGN:
+
+  - vi-paper.py refresh emits shadow picks in the period JSON + a section in the .md report: shadow symbols, would-be
+  weights, shadow-vs-live selection diff
+
+  - Shadow book is MARK-ONLY (no cash accounting, no costs) — track its hypothetical NAV in the ledger under ledger[''shadow''][variant]
+  so each refresh accumulates comparable live evidence for every variant at zero contamination cost
+
+  - First variant = whatever DEV-2296 produces; structure should accept a list of variant scorers/selectors
+
+
+  WHY: converts ''wait 2 quarters then decide'' into ''accumulate comparative evidence every quarter'' — the force
+  multiplier for all future rule changes. When a variant beats live for 3-4 refreshes, promotion is an evidence-based
+  decision, not a guess.
+
+
+  Depends on/relates: DEV-2296 (scorer v2), OPS-2303 (narrative — include shadow-vs-live line in quarterly summary).
+  Not urgent: first useful output lands with the Feb-15 refresh or the one after.'
+ref: OPS-2304
+comms:
+- at: 2026-12-13 14:58
+  from: tony
+  text: card captured via board-api
