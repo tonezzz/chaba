@@ -1,7 +1,7 @@
 id: set-factor-paper-liqgate
 title: SET factor paper — liquidity-gated momentum variant (OOS)
 column: doing
-updated: 2026-12-13 13:48
+updated: 2026-12-13 13:51
 brief: 'Follow-up to OPS-2277 finding: the mom6 basket edge is substantially illiquid-name momentum (full-hist >=50M
   THB/day floor: SET50 +183%->+56%, SET100 +372%->+94%). Add a liquidity gate to set_factor_paper.py (e.g. --min-turnover
   filter on trailing-12m median turnover) and run a parallel OOS ledger so forward evidence tests the GATED strategy,
@@ -68,6 +68,10 @@ comms:
     per stock on native days ffilled to bench cal — identical convention to research/liquidity_premium_test.py;
     gate applied at rebalance selection only, window ends at rebalance date (PIT, no lookahead); NaN-history names
     ineligible. (2) Existing set-factor-paper job exten'
+- at: 2026-12-13 13:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-133235-on-tony-dell-exec-checkout-exp no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -76,5 +80,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 13:51
 claim:
   since: 2026-12-13 13:32
