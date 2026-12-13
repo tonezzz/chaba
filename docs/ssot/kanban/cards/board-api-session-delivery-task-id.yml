@@ -1,0 +1,40 @@
+id: board-api-session-delivery-task-id
+title: 'board-api: session delivery skips on missing action.task_id — stamp at claim + comms fallback'
+column: backlog
+updated: 2026-12-13 17:36
+brief: Recurring 'answer/comment saved but session delivery skipped (bad task_id)' — _deliver_to_session requires
+  action.task_id but the claim path never stamps it (only writes the 'started devin-task-<id>' comm). Hit live on
+  OPS-2332 2026-12-13; pattern appears across dozens of archived cards. Mid-flight answers silently never reach
+  running sessions.
+priority: medium
+tags:
+- dispatch
+- board-api
+spec: 'ROOT CAUSE (verified 2026-12-13): scripts/board/board-api.py::_deliver_to_session (~line 2870) reads a.get(''task_id'')
+  and regex-gates it; kanban-dispatch/runner-agent write the ''started devin-task-<id>-<epoch> on <host>'' comms
+  line at claim but never set action.task_id — so every answer/comment to a running session skips delivery. merge-sweep.py::task_id_for
+  already resolves task_id via claim.session -> comms ''devin-task-<id>'' -> runner state.json; board-api does not.
+
+
+  FIX (both halves):
+
+  1) STAMP AT CLAIM — wherever the ''started devin-task-...'' comm is emitted (kanban-dispatch.py claim path and/or
+  runner-agent.py), also set action.task_id on the card in the same write. The info is already in hand.
+
+  2) COMMS FALLBACK — in _deliver_to_session, when action.task_id is absent/invalid, resolve via the same order
+  merge-sweep uses (claim.session -> latest comms ''started devin-task-…'' line -> runner-agent state.json on the
+  runner host) before giving up. Reuse/extract shared helper if clean; do not fork divergent parsing.
+
+
+  VERIFY: on a card with a running dispatch, POST /respond or /comment -> comms must say ''delivered to running
+  session <tid>'' (not ''skipped (bad task_id)'') and the line must appear in <task_dir>/answers.jsonl on the runner
+  (ssh-verify for remote runners). Regression: card with no running action still returns '''' silently.
+
+
+  NOTE: answers.jsonl is the TASK_RAILS fast path — sessions also read comms, so impact is delayed-not-lost delivery;
+  still worth fixing since long sessions can run hours without re-reading comms.'
+ref: OPS-2341
+comms:
+- at: 2026-12-13 17:36
+  from: tony
+  text: card captured via board-api
