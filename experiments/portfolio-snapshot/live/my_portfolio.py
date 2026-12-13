@@ -103,15 +103,34 @@ def gold_section(prices):
     return g
 
 
-def render():
+def snapshot():
+    """Structured portfolio state — shared by render() and
+    portfolio_digest.py so page and Telegram digest read identically."""
     ks = _j(KASSET_SUMMARY)
     eb = ks.get("era_b") or {}
-    latest = eb.get("latest") or {}
+    latest = {f: dict(d) for f, d in (eb.get("latest") or {}).items()}
     g = gold_section(snap_prices())
+    gold_val = g.get("value_thb") or 0.0
+    fund_val = sum(d.get("value") or 0.0 for d in latest.values())
+    return {
+        "generated": datetime.now(),
+        "gold": g, "funds": latest, "era_b": eb,
+        "era_a_realized": ((ks.get("era_a") or {}).get("total_realized")),
+        "gold_value_thb": gold_val, "fund_value_thb": fund_val,
+        "total_value_thb": gold_val + fund_val,
+        "total_cost_thb": ((g.get("cost_thb") or 0.0)
+                           + sum(d.get("cost") or 0.0
+                                 for d in latest.values())),
+    }
+
+
+def render():
+    s = snapshot()
+    g, latest, eb = s["gold"], s["funds"], s["era_b"]
     L = []
     p = L.append
     p("Cross-asset portfolio snapshot — tracked investments")
-    p(f"_generated {datetime.now():%Y-%m-%d %H:%M} · sources: "
+    p(f"_generated {s['generated']:%Y-%m-%d %H:%M} · sources: "
       "kasset_summary.json (bank-verified), gold watch/position state, "
       "costbasis engine_")
     p("")
@@ -156,8 +175,7 @@ def render():
     elif g and g.get("cb_error"):
         p(f"* Gold: cost basis unavailable ({g['cb_error']})")
     if eb:
-        ea_real = ((_j(KASSET_SUMMARY).get("era_a") or {})
-                   .get("total_realized"))
+        ea_real = s["era_a_realized"]
         p(f"* KAsset funds: redemptions {eb.get('redemption_realized', 0):+,.0f}"
           f" ฿ · switches {eb.get('switch_realized', 0):+,.0f} ฿ "
           f"(internal)"

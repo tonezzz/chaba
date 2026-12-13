@@ -8119,26 +8119,35 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     entry is the jobs.yml catalog/spec mirror; rendered units land in
     systemd/generated/tony_dell/.'
 - id: restic-restore-drill
-  name: Quarterly restic restore drill -> card comms (tony-dell)
+  name: Monthly restic restore drill -> card comms (tony-dell)
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-01,04,07,10-01 06:30:00'
+  on_calendar: 'Sun *-*-01..07 06:30:00'
   persistent: true
   timeout: 1h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/restic-restore-drill.sh
-  note: 'Card gdrive-dr-backup-tier (2026-12-12). OPS-2078
-    verifies-by-surface: picks the smallest latest snapshot across
-    /dell-backup/restic + restic-fleet/* + restic-fleet-gdrive-mirror/*
-    + the remote hosts'' rclone:gdrive:chaba-restic/* primaries that
-    fits tmpfs (/dev/shm), `restic restore <id>` then sha256-verifies
-    N sampled files against `restic dump` — proves repo->decrypt->
-    restore end to end, including the gdrive DR path. Posts
-    PASS/FAIL/SKIP to card comms via board-api (RESTIC_DRILL_CARD,
-    default gdrive-dr-backup-tier). Quarterly Jan/Apr/Jul/Oct 1st
-    06:30 — clear of the nightly mirror (06:45) and fleet window.
-    Install after merge + repo-sync: render-jobs.py --host tony_dell
-    --ids restic-restore-drill --install.'
+  note: 'Card gdrive-dr-backup-tier (2026-12-12) + backup-file-tier-restore-proof
+    (2026-12-13). OPS-2078 verifies-by-surface: picks the smallest latest
+    snapshot across /dell-backup/restic + restic-fleet/* +
+    restic-fleet-gdrive-mirror/* + the remote hosts''
+    rclone:gdrive:chaba-restic/* primaries that fits tmpfs (/dev/shm),
+    `restic restore <id>` then sha256-verifies N sampled files against
+    `restic dump` — proves repo->decrypt->restore end to end, including
+    the gdrive DR path. File-tier leg (same comms post): for each
+    restic-gdrive-mirror SYNC leg (mddb-backups-idc03, secrets-backup,
+    obsidian-vault, ansible-vault -> gdrive:chaba-*) pulls the NEWEST
+    remote object via rclone and verifies vs source — streamed md5
+    pull-verify <=64MiB, stored gdrive MD5 vs source md5sum <=4GiB,
+    size+mtime above; source-newer-than-remote reported LAG (nightly
+    mirror owns freshness), not FAIL. Posts PASS/FAIL/SKIP to card
+    comms via board-api (RESTIC_DRILL_CARD, default
+    gdrive-dr-backup-tier). Monthly first-Sunday 06:30 — dropped from
+    quarterly 2026-12-13 while the DR tier is days old; relax back once
+    proven boring (card backup-file-tier-restore-proof). Clear of the
+    nightly mirror (06:45) and fleet window. Install after merge +
+    repo-sync: render-jobs.py --host tony_dell --ids
+    restic-restore-drill --install.'
 - id: backup-freshness-watch
   name: Backup freshness watch — declared-repo heartbeat staleness (30min)
   host: idc03
@@ -8270,17 +8279,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 07:00:00'
-  persistent: true
+  every: 30m
   timeout: 5m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/portfolio-snapshot && python3 live/my_portfolio.py >> %h/bank-harvest/my_portfolio.log 2>&1'
   note: 'Composes kasset_summary.json (funds) + gold-eval state
     (position/watch/costbasis) into Education:My-Portfolio via
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
-    x spot FX -> THB approx; cash/untracked assets excluded.
-    Daily 07:00 ICT — morning-review snapshot; detail pages
-    (My-Gold, My-Funds-Portfolio) stay on their own cadences.'
+    x spot FX -> THB approx; cash/untracked assets excluded.'
 - id: backup-heartbeat-watchdog
   name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
   host: tony_dell
@@ -8308,6 +8314,45 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     this is only the dead-man floor. Install after merge + repo-sync:
     render-jobs.py --host tony_dell --ids backup-heartbeat-watchdog
     --install.'
+- id: portfolio-morning-digest
+  name: My-Portfolio Telegram digest — 07:00 ICT morning summary
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:00:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/portfolio-snapshot && python3 live/portfolio_digest.py >> %h/bank-harvest/my_portfolio.log 2>&1'
+  note: 'Sends compact portfolio snapshot (total, per-asset values,
+    day-over-day deltas vs previous digest, realized P&L, wiki link)
+    to the ChabaGold Telegram group via
+    gold-thb-usd-causality/live/tg_send.py (@ChabaGoldBot direct,
+    devnest relay :8919 fallback). Delta baseline in
+    ~/bank-harvest/portfolio_digest_state.json; state only saved on
+    successful send. FALLBACK if the digest proves noisy: revert
+    portfolio-my-page to on_calendar 07:00 daily (morning-edition
+    model — page as daily snapshot, My-Gold/My-Funds pages carry
+    intraday) and disable this timer.'
+- id: set-factsheet-harvest
+  name: SET50 factsheet harvest — weekly API + filing-zip refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 09:00:00
+  persistent: true
+  timeout: 1h
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh >> %h/set-eval/factsheet-harvest.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/factsheet-harvest.log 2>&1'
+  note: 'card set50-factsheet-wayback-history / OPS-2222 — weekly refresh
+    of the SET factsheet harvest on tony-dell. fetch_set_bulk.py all
+    --refresh re-pulls the 17 /api/set/* endpoints for all 52 non-index
+    tickers (Incapsula: one warmed xvfb Chrome session; page-context
+    fetch for www.set.or.th, cookie-jar ctx.request for weblink zips),
+    appends new downloadUrls to filing_manifest.jsonl and downloads only
+    new zips to data/set50_factsheets/filings/<T>/. Then
+    parse_set_factsheets.py rebuilds fundamentals_panel.jsonl +
+    fundamentals_latest.csv. Scripts are untracked in the exec checkout
+    live/ dir (same pattern as the wayback harvester). First full run
+    2026-12-13: 861 API JSONs + 243/243 zips, 0 failures.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

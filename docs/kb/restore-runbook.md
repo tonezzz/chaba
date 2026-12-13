@@ -170,10 +170,16 @@ these tiers (paper/offline media) or the whole chain is circular.
   --read-data-subset=10%` over all `/dell-backup` repos (primary side).
 - `restic-gdrive-mirror.sh` Sundays: `restic check
   --read-data-subset=2%` over each gdrive repo (DR side).
-- `restic-restore-drill.timer` quarterly (Jan/Apr/Jul/Oct 1st 06:30):
+- `restic-restore-drill.timer` monthly first-Sunday 06:30 (was
+  quarterly until 2026-12-13, card backup-file-tier-restore-proof):
   restores the smallest latest snapshot to `/dev/shm`, sha256-verifies
-  25 sampled files against `restic dump`, posts PASS/FAIL to this card's
-  comms. Log: `~/var/log/restic-restore-drill.log` on tony-dell.
+  25 sampled files against `restic dump`, and file-tier-verifies the
+  newest object of each restic-gdrive-mirror SYNC leg (mddb-backups,
+  secrets, obsidian-vault, ansible-vault -> gdrive:chaba-*) against its
+  source — streamed md5 pull <=64MiB, stored-hash md5 <=4GiB,
+  size+mtime above; source-newer reported LAG not FAIL. Posts
+  PASS/FAIL to this card's comms. Log:
+  `~/var/log/restic-restore-drill.log` on tony-dell.
 - Mirror/sync leg failures → nonzero exit → `timer-alert-*` card via
   timer-sentinel; run metadata via `job-emit` (`emit_run: true` in
   ssot.jobs.yml).
