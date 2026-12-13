@@ -1,7 +1,7 @@
 id: set50-factsheet-wayback-history
 title: SET50 factsheet history via Wayback Machine — VI value-investor data layer
 column: doing
-updated: 2026-12-13 09:50
+updated: 2026-12-13 10:04
 brief: 'Tony 2026-12-12: start collecting SET50 company data through history via Wayback, prep for VI Value Investor
   project. Target: set.or.th factsheet pages (th+en) for the 51 SET50 constituents. Feasibility probe done in-session:
   SSR Nuxt payload carries factsheet.highlightData (point-in-time price/mcap/PE/PB/EV-EBITDA/52wk/turnover) + factsheet.profile
@@ -114,3 +114,10 @@ comms:
     on the Wayback lane still running — it is the critical path. (2) EPS verified CORRECT — baht-scale across all
     m=1000 rows, exempt from unit mult. (3) OPEN loops: no regression fixtures for the heuristic parser (new filing
     format can break silently — only ad-hoc suspicious-revenue'
+- at: 2026-12-13 10:04
+  from: devin
+  text: 'QC gate shipped (ee412e51d81 on master, live on tony-dell exec checkout): live/check_xlsx_panel.py runs
+    as LAST step of set50_collect_daily.sh — under set -e its rc IS the service verdict, so parser rot fails the
+    unit via emit_run/job-health instead of silently archiving. Two legs: (1) fixtures — 8 known-tricky zips (BH
+    lone-THB label, BDMS unit-exception+อื่น trap, BANPU FX groups, PTT split BS, AWC parens, CPF/KBANK/ADVANC)
+    re-parsed via parse_zip_rows (factored out of main, exact production p'
