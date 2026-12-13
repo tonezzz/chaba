@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: done
-updated: 2026-12-13 08:25
+updated: 2026-12-13 08:30
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -137,6 +137,15 @@ comms:
   text: 'answered idc02-archive-retention-policy: ship-through — ★ Ship-through to gdrive — files >14d old upload
     to gdrive:backups/mddb-idc03, verify-size, delete local (new idc02 leg in gdrive-backup.sh pattern; replaces
     the now-dead gdrive-backup '
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'mddb-backups-idc03 retention SHIPPED (2026-12-13, Tony approved archive-first design):
+
+
+    - scripts/mddb/mddb-backup-remote-retention.sh -> master 1b0ccbe9e3a. Runs on idc02: keeps newest-3 dated snapshots
+    per bank (mddb/mddb-ops/mddb-cms) hot in ~/mddb-backups-idc03; older dated snapshots rclone-copyto gdrive:chaba-mddb-archive/
+    (cold tier, OUTSIDE the restic-gdrive-mirror leg-C sync path so it is never propagated back) and are deleted
+    locally ONLY after size-verify. *-pre-* upgrade snapshots exc'
 action:
   type: dispatch
   status: done
