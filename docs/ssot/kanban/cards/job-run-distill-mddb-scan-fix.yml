@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: backlog
-updated: 2026-12-13 19:15
+updated: 2026-12-13 21:15
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -222,6 +222,13 @@ comms:
 - at: 2026-12-13 19:15
   from: chaba
   text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 19:45'
+- at: 2026-12-13 21:15
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691213-175617-job-run-distill-add-ts-meta-se ended 3h ago
+    still dirty — 8 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691213-175617-job-run-distill-add-ts-meta-se
+    transcript if the work matters.'
 action:
   type: dispatch
   status: failed
