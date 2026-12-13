@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: done
-updated: 2026-12-12 21:00
+updated: 2026-12-13 08:25
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -129,6 +129,9 @@ comms:
     is already an ancestor of the repo default branch is removed regardless of age (WT_GC_MERGED_FP=0 opts out).
     Dirty worktrees still wait 7d + salvage; squash-merged branches fall through to retention (tip not an ancestor).
     Verified DRY_RUN on idc02: flagged ada-bridge merged-clean; merged-dirty + unmerged left on re'
+- at: 2026-12-13 08:25
+  from: tony
+  text: 'answered idc02-cleanup-done-97-90-31g-free-remain-7f4456: proceed'
 action:
   type: dispatch
   status: done
@@ -151,12 +154,13 @@ requests:
   ask: 'idc02 cleanup done: / 97%->90% (31G free). Remaining whale: ~/mddb-backups-idc03 56G has ZERO retention
     — offload ships ~10-12G/day here, sole deep archive (idc03 restic rebuild-set excludes ~/mddb-backups). Pick
     archive policy:'
-  status: open
+  status: answered
   at: 2026-12-12 20:09
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 - id: idc02-archive-retention-policy
   ask: '~/mddb-backups-idc03 (56G) has zero retention — offload ships ~10-12G/day, sole deep archive (idc03 restic
     excludes ~/mddb-backups). / now 90%/31G free after cleanup. Pick archive policy (details in card comms + docs/ssot/jobs/mddb/2026-12-12-idc02-backup-archive-audit.yml):'
