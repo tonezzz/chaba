@@ -6244,7 +6244,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:30:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos-liqgate --min-turnover 50000000 >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
     the momentum factor, the only stock-level variant that beat SET50
     buy-hold in factor_test.py: top10 of 51 SET50 stocks by 6m momentum,
@@ -6253,9 +6253,16 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     maxdd -39% — in-sample + survivorship caveat (current constituents
     only), hence OOS tag from 2026-12-12 accumulating forward. Timing
     strategies (trend/dualmom baskets) both LOST to buy-hold insample
-    (-19%/-36%) — momentum selection is the live hypothesis. Ledgers:
-    ~/set-eval/paper/ledger_{insample,oos}_mom6.csv. Runs after
-    set-stock-screen (07:20) refreshes stock CSVs.'
+    (-19%/-36%) — momentum selection is the live hypothesis. The
+    oos-liqgate variant (card set-factor-paper-liqgate / OPS-2284,
+    added 2026-12-13) applies a point-in-time liquidity gate at each
+    rebalance: name eligible only if trailing-252d median daily
+    turnover (close*volume, THB) >= 50M — the OPS-2277 floor, but
+    evaluated per-rebalance instead of as a static universe filter.
+    Insample check: +117.7% vs ungated +183.3% (static-floor bound was
+    +56.4% — PIT gate is less restrictive ex-post). Ledgers:
+    ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv. Runs
+    after set-stock-screen (07:20) refreshes stock CSVs.'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell
