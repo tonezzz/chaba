@@ -1,6 +1,6 @@
 id: vi-paper-off-cycle-monitor-weekly-mark-a-da33ab
 title: 'vi-paper off-cycle monitor: weekly mark + anomaly alert (no trading)'
-column: doing
+column: done
 updated: 2026-12-13 15:17
 spec: "Close the 'quarterly cadence is slow' gap WITHOUT changing strategy. Add a weekly monitor job for the vi-paper
   ledger: mark-to-market only (scripts/vi-paper.py status already does this — no trades, no writes to ledger).\n\nBEHAVIOR:\n-
@@ -61,7 +61,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -70,5 +70,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 15:17
+  verified: true
 claim:
   since: 2026-12-13 15:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 15:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-150329-close-the-quarterly-cadence-is.md
