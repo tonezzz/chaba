@@ -1,0 +1,19 @@
+id: disk-remediate-sweep-var-tmp-podman-pull-be06c1
+title: 'disk-remediate: sweep /var/tmp podman pull-staging + pytest basetemp orphans (omen / leak class)'
+column: backlog
+updated: 2026-12-13 10:36
+priority: medium
+spec: 'Evidence: docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml — omen / hit 72%
+  because /var/tmp held 28G: 13 orphaned /var/tmp/container_images_storage* podman pull-staging dirs (~27G, killed
+  tei CUDA pulls 2026-12-07, zero open handles) + 3.4G stale pytest-of-tony/pytest-N basetemps. The T1 podman hygiene
+  landed in c128579383a (image prune + volume report) covers graphroot images on /home only — pull-staging leaks
+  on / are a different class. Extend ansible/playbooks/disk-remediate.yml T1 sweeps: (a) delete /var/tmp/container_images_storage*
+  older than N days (report-then-delete or direct — podman tmpfiles already R!-cleans on boot, so age-gate ~7d is
+  safe); (b) pytest basetemp retention (keep pytest-current + newest N); (c) report-only disabled snap revisions
+  count/size. Keep volume/report-only posture consistent with existing podman tasks. Verify with --check against
+  tony_omen inventory first.'
+ref: DEV-2266
+comms:
+- at: 2026-12-13 10:36
+  from: tony
+  text: card captured via board-api
