@@ -699,6 +699,14 @@ def score(m: dict, region: str, scorer: str = "v1"
     pb_s = sat(max(0.0, 3.0 - (pb or 99.0)) / 2.0, 1.0) if pb else 0.3
     c["valuation"] = 0.5 * yld_s + 0.25 * pe_s + 0.25 * pb_s
 
+    if scorer == "v3":
+        # OPS-2327 ablation hypothesis (shadow-only): owner_alignment
+        # and valuation are the anti-predictive cheapness tilt in the
+        # rule-faithful replay — hold both at neutral 0.5. Everything
+        # else identical to v1; IV/MOS leg untouched.
+        c["owner_alignment"] = 0.5
+        c["valuation"] = 0.5
+
     weights = {"profitability": 20, "earnings_consistency": 15,
                "balance_sheet": 20, "moat_proxies": 15,
                "owner_alignment": 10, "valuation": 20}

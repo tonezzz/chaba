@@ -117,6 +117,15 @@ SHADOW_VARIANTS = [
      "desc": "scorer v2 + max 2 names per sector"},
     {"id": "scorer-v1-cap2", "scorer": "v1", "sector_cap": 2,
      "desc": "live scorer v1 + max 2 names per sector"},
+    # OPS-2327 replay ablations (docs/reports/vi-replay-ablation-
+    # 2026-12-13.md): cap top-6 gated was the best variant (-6.5pp vs
+    # -22.6pp baseline); v3 tests the owner+valuation neutralization
+    # hypothesis live. Both mark-only shadows — live book untouched.
+    {"id": "v1-top6", "scorer": "v1", "sector_cap": None, "top_n": 6,
+     "desc": "live v1 + top-6 gated by score (replay best: -6.5pp)"},
+    {"id": "v3-nocheap", "scorer": "v3", "sector_cap": None,
+     "desc": "v3 scorer — owner+valuation held neutral 0.5 "
+             "(OPS-2327 ablation hypothesis)"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -433,6 +442,14 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
             notes.append(
                 f"sector cap {cap}: dropped {len(dropped)} name(s) "
                 f"over the per-sector limit: {', '.join(dropped)}")
+    top_n = variant.get("top_n")
+    if top_n and len(sel) > top_n:
+        dropped = [r["sym"] for r in sel[top_n:]]
+        sel = sel[:top_n]
+        rule = f"{rule}+top{top_n}"
+        notes.append(
+            f"top-{top_n} cap: dropped {len(dropped)} lower-score "
+            f"name(s): {', '.join(dropped)}")
     return rule, sel, notes
 
 
@@ -1104,7 +1121,8 @@ def main() -> int:
         only_lv = sorted(live_syms - set(s_syms))
         shadow_out[v["id"]] = {
             "desc": v["desc"], "scorer": v["scorer"],
-            "sector_cap": v.get("sector_cap"), "rule": s_rule,
+            "sector_cap": v.get("sector_cap"),
+            "top_n": v.get("top_n"), "rule": s_rule,
             "notes": s_notes, "n": len(s_syms),
             "names": s_syms,
             "weight": (1.0 / len(s_syms)) if s_syms else None,
