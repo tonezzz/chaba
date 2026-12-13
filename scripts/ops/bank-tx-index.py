@@ -40,6 +40,50 @@ NAME_TH_RE = re.compile(r"ชื่อบัญชี:\s*(\S(?:[^\d]{0,50}))")
 DATE_RE = re.compile(r"Transaction Date:\s*(\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2})")
 DATE_TH_RE = re.compile(r"วันที่ทำรายการ:\s*(\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2})")
 
+# TTB bank alert bodies (noreply@ttbbank.com) — different template:
+#   จากบัญชี: XX1049              own acct = bare X-mask, no bank prefix
+#   ไปยังบัญชี: KBANK: XX6572      counterparty carries BANK: prefix
+#   ไปยังบัญชี: ttb: XX2043        own OTHER TTB account (ttb: prefix)
+#   จำนวนเงิน: 8,000.00  /  ค่าธรรมเนียม: 0.00
+#   วันที่ทำรายการ: 25 พ.ค. 65 - 18:58 น.   (Thai month + Buddhist yr)
+TTB_FROM = re.compile(r"จากบัญชี\s*[:：]\s*([^\n]+)")
+TTB_TO = re.compile(r"ไปยังบัญชี\s*[:：]\s*([^\n]+)")
+TTB_AMT = re.compile(r"จำนวนเงิน\s*[:：]\s*([\d,]+\.\d{2})")
+TTB_FEE = re.compile(r"ค่าธรรมเนียม\s*[:：]\s*([\d,]+\.\d{2})")
+TTB_MEMO = re.compile(r"บันทึกช่วยจำ\s*[:：]\s*(.*)")
+TTB_DATE = re.compile(
+    r"วันที่ทำรายการ\s*[:：]\s*(\d{1,2})\s+(\S+?)\s+(\d{2})\s*-\s*"
+    r"(\d{1,2}):(\d{2})")
+TTB_MONTH = {"ม.ค.": 1, "ก.พ.": 2, "มี.ค.": 3, "เม.ย.": 4, "พ.ค.": 5,
+             "มิ.ย.": 6, "ก.ค.": 7, "ส.ค.": 8, "ก.ย.": 9, "ต.ค.": 10,
+             "พ.ย.": 11, "ธ.ค.": 12}
+
+
+def _ttb_own(ref):
+    """True when a TTB alert account ref is one of Tony's own TTB
+    accounts: bare 'XX####' or 'ttb: XX####'. Bank-prefixed refs
+    (KBANK:/BAY:/etc.) are counterparties."""
+    s = (ref or "").strip()
+    s = re.sub(r"(?i)^ttb\s*:\s*", "", s)
+    return re.match(r"^X{2}\d+$", s) is not None
+
+
+def _ttb_acct(ref):
+    s = (ref or "").strip()
+    return re.sub(r"(?i)^ttb\s*:\s*", "", s)
+
+
+def _ttb_date(text, fallback):
+    m = TTB_DATE.search(text)
+    if m:
+        d, mon, yy, hh, mi = m.groups()
+        mo = TTB_MONTH.get(mon.strip())
+        if mo:
+            be = int(yy) + 2500 if int(yy) < 100 else int(yy)
+            return (f"{be - 543}-{mo:02d}-{int(d):02d} "
+                    f"{int(hh):02d}:{mi}:00")
+    return fallback
+
 DEBIT_HINT = re.compile(r"หักบัญชี|ถอน|โอนออก|ชำระ|payment|debit", re.I)
 CREDIT_HINT = re.compile(r"ฝาก|โอนเข้า|รับโอน|credit", re.I)
 
@@ -99,6 +143,55 @@ def parse_statements():
             prev_bal = bal
 
 
+def parse_ttb_alert(m):
+    """TTB bank transfer-confirmation -> txn dicts (1 or 2 rows).
+
+    Own accounts appear as bare 'XX####' masks (XX1049 primary,
+    XX2043 secondary); counterparties carry a BANK: prefix. Internal
+    own->own transfers emit a debit + a credit row so per-account flow
+    stays balanced."""
+    t = m.get("text") or ""
+    am = TTB_AMT.search(t)
+    if not am:
+        return []
+    amt = num(am.group(1))
+    fee_m = TTB_FEE.search(t)
+    fee = num(fee_m.group(1)) if fee_m else 0.0
+    frm = (TTB_FROM.search(t) or [None, ""])[1].strip()
+    to = (TTB_TO.search(t) or [None, ""])[1].strip()
+    memo_m = TTB_MEMO.search(t)
+    memo = (memo_m.group(1).strip() if memo_m else "")
+    if memo in ("", "-"):
+        memo = ""
+    fb = (m.get("date") or "")[:10]
+    dts = _ttb_date(t, fb)
+    posted = dts[:10]
+    subj = m.get("subject") or ""
+    desc = subj[:200] + (f" — {memo[:120]}" if memo else "")
+    doc = m.get("msgid", "")[:80]
+    from_own, to_own = _ttb_own(frm), _ttb_own(to)
+    rows = []
+    base = {"bank": "ttb", "posted_date": posted, "value_date": posted,
+            "description": desc, "channel": "alert",
+            "source": "alert", "doc": doc}
+    if from_own and to_own:
+        rows.append({**base, "account": _ttb_acct(frm),
+                     "counterparty": _ttb_acct(to),
+                     "debit": amt, "credit": 0.0, "balance": None})
+        rows.append({**base, "account": _ttb_acct(to),
+                     "counterparty": _ttb_acct(frm),
+                     "debit": 0.0, "credit": amt, "balance": None})
+    elif from_own:
+        rows.append({**base, "account": _ttb_acct(frm),
+                     "counterparty": to[:200],
+                     "debit": amt + fee, "credit": 0.0, "balance": None})
+    elif to_own:
+        rows.append({**base, "account": _ttb_acct(to),
+                     "counterparty": frm[:200],
+                     "debit": 0.0, "credit": amt, "balance": None})
+    return rows
+
+
 def parse_alerts():
     """Yield txn dicts from ~/bank-alerts/*.jsonl bodies (outgoing txns)."""
     if not ALERT_DIR.exists():
@@ -109,6 +202,9 @@ def parse_alerts():
             try:
                 m = json.loads(line)
             except Exception:
+                continue
+            if bank == "ttb":
+                yield from parse_ttb_alert(m)
                 continue
             t = m.get("text") or ""
             am = AMT_RE.search(t) or AMT_TH_RE.search(t)

@@ -20,6 +20,8 @@ Sources (all live on tony-dell):
   TTB Wealth      — latest thanachart-sec TNS_M007 monthly statement
                     (plain PDF, pdftotext -layout): securities positions
                     + cash for accounts 01-203979-0/-1.
+  TTB bank        — transfer-confirmation alert emails -> txns.db
+                    (bank='ttb'); flow summary only, balances unknown.
 
 Requires: rclone remote `gdrive:`, pdftotext, pypdf (bank-harvest venv),
 secrets ~/.config/secrets/{ktb.txt,dob.txt}. Every source is wrapped —
@@ -331,6 +333,41 @@ def ttb_wealth(tmp):
     return {"as_of": as_of, "doc": name, "accounts": accts}
 
 
+# ------------------------------------------------------------ TTB bank flow
+def ttb_bank_flow(txns_path=TXNS_DB):
+    """TTB bank transfer flow from txns.db alert rows (bank='ttb').
+    Balances are unknown (no e-statements) but the flow shows account
+    activity: per-account debit/credit/net + date range."""
+    out = {"accounts": [], "txns": 0}
+    if not Path(txns_path).exists():
+        return out
+    con = sqlite3.connect(f"file:{txns_path}?mode=ro", uri=True)
+    try:
+        rows = con.execute(
+            "SELECT account, posted_date, debit, credit FROM txns "
+            "WHERE bank='ttb'").fetchall()
+    finally:
+        con.close()
+    agg = {}
+    for acct, dt, dr, cr in rows:
+        a = agg.setdefault(acct or "?",
+                           {"debit": 0.0, "credit": 0.0,
+                            "first": dt, "last": dt})
+        a["debit"] += dr or 0.0
+        a["credit"] += cr or 0.0
+        a["first"] = min(a["first"], dt)
+        a["last"] = max(a["last"], dt)
+    for acct, a in sorted(agg.items()):
+        out["accounts"].append({
+            "acct": acct,
+            "debit_thb": round(a["debit"], 2),
+            "credit_thb": round(a["credit"], 2),
+            "net_thb": round(a["credit"] - a["debit"], 2),
+            "first": a["first"], "last": a["last"]})
+    out["txns"] = len(rows)
+    return out
+
+
 # ------------------------------------------------------------ assemble
 def main():
     tmp = tempfile.mkdtemp(prefix="cashpos-")
@@ -437,10 +474,23 @@ def main():
         else:
             out["gaps"].append("TTB Wealth: latest M007 statement "
                                "missing/unparsed")
-        out["gaps"] += [
-            "TTB bank (ttb.co.th): no e-statements harvested — "
-            "check app for deposit accounts",
-            "eToro: newsletters only, holdings not tracked"]
+        # TTB bank: balances unknown (no e-statements) but transfer
+        # flow is tracked in txns.db from bank alert emails
+        tflow = ttb_bank_flow()
+        if tflow["txns"]:
+            out["ttb_flow"] = tflow
+            nets = ", ".join(
+                f"…{a['acct'][-4:]} net {a['net_thb']:+,.0f}"
+                for a in tflow["accounts"])
+            out["gaps"].append(
+                f"TTB bank: no e-statements (balances unknown) — "
+                f"transfer flow in txns.db: {tflow['txns']} txns "
+                f"({nets}); check TTB Touch for current balance")
+        else:
+            out["gaps"].append(
+                "TTB bank (ttb.co.th): no e-statements harvested — "
+                "check app for deposit accounts")
+        out["gaps"].append("eToro: newsletters only, holdings not tracked")
 
         # totals
         cash = sum(a["balance_thb"] for a in out["accounts"])
