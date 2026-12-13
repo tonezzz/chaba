@@ -1,7 +1,7 @@
 id: news-feed-registry-single-source
 title: 'News feeds: single-source the feed registry (news-feeds.json vs market-news-feeds.json drift risk)'
 column: doing
-updated: 2026-12-13 16:42
+updated: 2026-12-13 16:44
 brief: market-news-feeds.json duplicates the same 7 Google News feed URLs from news-feeds.json fin-* entries; its
   own _comment says 'change both together' — a drift waiting to happen. Consolidate to one canonical feed registry.
 priority: low
@@ -71,6 +71,11 @@ comms:
     DONE — both policies live as jobs-as-code. Commit 96cb566; cms_regen''s `--dry-run` still POSTs to the CMS API
     first — a regen_http_error on; [local-bin-census-inventory-local-bin-fle-68ebd7] primer injected 8 lesson(s):
     D; /home/tony/ansible on idc02 is a git repo with history but AL'
+- at: 2026-12-13 16:44
+  from: devin
+  text: 'dispatch started — plan: news-feeds.json becomes canonical registry (market:true on the 7 fin feeds), market-news-feeds.json
+    shrinks to page->feed-name map, market-news-update.py resolves names->urls (pairs still accepted for backward
+    compat).'
 action:
   type: dispatch
   status: running
