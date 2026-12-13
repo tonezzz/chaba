@@ -4,8 +4,11 @@ The runner_fleet prose in ssot.kanban.yml is the single declaration of
 who can claim work. A regex that silently omitted con01 (VPS) or kk-mac
 (macOS) made fleet-health blind to them and made host pins look
 unsatisfiable at queue time. The devin-cli check is capability-aware:
-con01 (script/container only) and kk-mac (devin Linux-only) do not
-serve devin, so a missing devin binary is not a bootstrap failure.
+kk-mac (devin Linux-only) does not serve devin, so a missing devin
+binary is not a bootstrap failure there. con01 gained the devin
+executor 2026-12-07 (card
+con01-tool-surface-decision) — it is devin-expected again; kk-mac
+stays the exempt case.
 """
 
 from __future__ import annotations
@@ -45,14 +48,19 @@ class FleetHostParsing(unittest.TestCase):
         for host in ("con01", "kk-mac"):
             self.assertIn(host, caps, f"{host} omitted by dispatch_repos")
         self.assertIn("push:chaba", caps["con01"]["labels"])
-        self.assertEqual(caps["con01"]["types"], {"script", "container"})
+        self.assertEqual(caps["con01"]["types"],
+                         {"dispatch", "script", "container"})
 
     def test_devin_exemption_is_capability_driven(self):
-        self.assertFalse(fh.devin_expected("con01"))
         self.assertFalse(fh.devin_expected("kk-mac"))
         self.assertTrue(fh.devin_expected("tony-dell"))
+        # con01 serves the devin executor since 2026-12-07
+        # (con01-tool-surface-decision) — no longer exempt.
+        self.assertTrue(fh.devin_expected("con01"))
 
-    def test_judge_does_not_flag_devin_for_con01(self):
+    def test_judge_flags_devin_for_con01_when_absent(self):
+        # con01 serves devin since 2026-12-07 — a probe with no devin
+        # binary and no installed devin-dispatch must flag both.
         probe = {
             "git_ok": True,
             "runner_env": {"RUNNER_LABELS": "push:chaba"},
@@ -68,8 +76,8 @@ class FleetHostParsing(unittest.TestCase):
         }
         violations, _ = fh.judge("con01", probe, {})
         keys = [key for key, _ in violations]
-        self.assertNotIn("devin-cli", keys)
-        self.assertNotIn("devin-dispatch", keys)
+        self.assertIn("devin-cli", keys)
+        self.assertIn("devin-dispatch", keys)
 
     def test_repo_checkout_alert_names_measured_base(self):
         # con01 2026-11-26: repos.conf declares mddb-fork=main, the
