@@ -36,6 +36,11 @@
 #   restic semantics both directions; local dst repo is init'd with the
 #   host's fleet password so RESTIC_FROM_PASSWORD defaults to
 #   RESTIC_PASSWORD (one env file per host both ways).
+#   The <host>-failover legs (card backup-resilience-gap-closure) pull
+#   the LAN hosts' gdrive FAILOVER repos back to sdb the same way —
+#   they stay empty until a host's sdb primary is unreachable and a
+#   run lands there; repo_leg SKIPs g2s legs whose src repo has no
+#   snapshots yet (also covers a not-yet-init'd failover repo).
 #
 # Both directions then run `forget <fleet policy> --prune` on the DEST
 # repo. Passwords: each leg's env file
@@ -224,6 +229,14 @@ build_repo_legs() {
       "idc02|/dell-backup/restic-fleet-gdrive-mirror/idc02|restic-fleet-idc02.env"
       "idc03|/dell-backup/restic-fleet-gdrive-mirror/idc03|restic-fleet-idc03.env"
       "con01|/dell-backup/restic-fleet-gdrive-mirror/con01|restic-fleet-con01.env"
+      # LAN-host gdrive FAILOVER repos (card
+      # backup-resilience-gap-closure): written directly by the hosts
+      # only while their sdb primary is unreachable; pulled back to
+      # sdb here so failover data is never stranded on gdrive. Empty
+      # until first failover — repo_leg skips snapshot-less srcs.
+      "tony-omen-failover|/dell-backup/restic-fleet-gdrive-mirror/tony-omen-failover|restic-fleet-tony-omen.env"
+      "mn01-failover|/dell-backup/restic-fleet-gdrive-mirror/mn01-failover|restic-fleet-mn01.env"
+      "tony-macbook-failover|/dell-backup/restic-fleet-gdrive-mirror/tony-macbook-failover|restic-fleet-tony-macbook.env"
     )
   fi
   while IFS= read -r leg; do G2S_LEGS+=("$leg"); done \
@@ -309,6 +322,22 @@ repo_leg() {
     src="$path"; dst="$RESTIC_GDRIVE_REMOTE/$slug"
   else
     src="$RESTIC_GDRIVE_REMOTE/$slug"; dst="$path"
+    # g2s src may be a standby/failover repo that is uninitialized or
+    # still empty until first failover — skip the leg instead of
+    # failing the run (restic copy would fail to OPEN a missing repo;
+    # an initialized-but-empty one copies nothing anyway). Probed in a
+    # throwaway subshell so the leg's own env stays isolated; also
+    # avoids init'ing a pointless empty local mirror repo.
+    if [ -f "$SECRETS_DIR/$envf" ]; then
+      local snaps
+      snaps="$( set -a; . "$SECRETS_DIR/$envf"; set +a
+        "$RESTIC" -r "$src" snapshots --latest 1 --json 2>/dev/null \
+        | grep -c '"time"' || true )"
+      if [ "${snaps:-0}" -eq 0 ]; then
+        log "$slug: gdrive src $src has no snapshots yet (failover standby) — SKIP"
+        SKIPPED=$((SKIPPED+1)); return 0
+      fi
+    fi
   fi
   log "--- repo leg $dir $slug: $src -> $dst ---"
 
