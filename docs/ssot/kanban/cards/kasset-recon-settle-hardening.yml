@@ -1,0 +1,18 @@
+id: kasset-recon-settle-hardening
+title: 'kasset-recon: settle-month bucketing + Thai holiday calendar'
+column: backlog
+updated: 2026-12-13 09:22
+priority: medium
+tags:
+- kasset,recon
+spec: 'experiments/kasset-fund-recon/kasset-recon.py already computes settle_out/settle_in per switch (business-day
+  lag, weekends only). Two correctness gaps: (1) monthly summary buckets sw_in/sw_out by ORDER month — attribute
+  by settle month instead so month-end-straddling switches land in the right bucket (~20 lines in era_b_recon);
+  (2) settle_lag counts weekends only — add Thai holiday calendar (static list or holidays lib) so settle dates
+  are exact around Songkran/NY etc. Done: report dates match KAsset contract notes; straddle-pair detector still
+  fires on the known Sep/Oct-2025 + Dec/Jan pairs.'
+ref: OPS-2253
+comms:
+- at: 2026-12-13 09:22
+  from: tony
+  text: card captured via board-api
