@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-13 08:26
+updated: 2026-12-13 08:56
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -170,3 +170,14 @@ comms:
   text: '[backup-freshness-watch] RECOVERED: restic-gdrive-mirror-tony-dell — was failing (no-heartbeat — producer
     never reported (dead timer/host or heartbeat hook not installed)), now green.'
   req: bfw-restic-gdrive-mirror-tony-dell-rec-e1
+- at: 2026-12-13 08:56
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: job:mddb-backup-remote-retention@idc02 (undeclared@idc02) — undeclared-backup-job
+    — ssot.jobs.yml declares mddb-backup-remote-retention on idc02 but ssot.backup-repos.yml has no heartbeat repo
+    for it (add one + a converge drop-in)'
+  req: bfw-job:mddb-backup-remote-retention@idc02-new-e0
+- at: 2026-12-13 08:56
+  from: chaba
+  text: '[backup-freshness-watch] RECOVERED: gdrive-backup-idc02 — was failing (no-heartbeat — producer never reported
+    (dead timer/host or heartbeat hook not installed)), now green.'
+  req: bfw-gdrive-backup-idc02-rec-e1
