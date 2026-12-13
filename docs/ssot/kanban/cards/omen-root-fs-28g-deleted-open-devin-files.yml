@@ -1,7 +1,7 @@
 id: omen-root-fs-28g-deleted-open-devin-files
 title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
-column: doing
-updated: 2026-12-13 10:37
+column: review
+updated: 2026-12-13 10:50
 brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
   fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
   ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
@@ -87,9 +87,16 @@ comms:
     + dispatch-outcome-20261213-102930-evidence-ssh-tony-omen-lsof-l1.md. Outcome: spec evidence verified; lsof
     14.4G corrected to 0.94G unique (one live devin-desktop, post-upgrade inodes — restart not worth it); REAL leak
     = /var/tmp 28G (13 orphaned podman pull-staging dirs ~27G from killed Dec-7 tei CUDA pulls + 3.4G pytest dirs)'
+- at: 2026-12-13 10:50
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-102930-evidence-ssh-tony-omen-lsof-l1/transcript.json
+    | devin-t'
+- at: 2026-12-13 10:50
+  from: chaba
+  text: ran under executor=devin provider=devin
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: jevos
   runner: con01
@@ -98,6 +105,9 @@ action:
   sweep:
     stale_running: 2026-12-13 10:33
     session_gone: 2026-12-13 10:33
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-102930-evidence-ssh-tony-omen-lsof-l1/transcript.json
+    | devin-task-20261213-102930-evidence-ssh-tony-omen-lsof-l1.service: Consumed 21.109s CPU time, 526.5M memory
+    peak, 0B memory swap peak.'
 claim:
   since: 2026-12-13 10:28
 requests:
@@ -114,3 +124,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
