@@ -230,6 +230,14 @@ run_restic() {
   done
 }
 
+# Clear stale repo locks left by killed runs before touching the repo —
+# 2026-10-13 macbook: a dead PID held the lock ~43h, every forget failed
+# rc=11 while backups kept succeeding. `restic unlock` drops only STALE
+# locks by default (a live concurrent run's fresh lock is untouched) and
+# is non-fatal here: an unreachable repo just falls through to the
+# backup retry loop's own diagnosis.
+"$RESTIC" unlock >/dev/null 2>&1 || true
+
 backup_rc=0
 run_restic backup "${PATHS[@]}" --exclude-caches --exclude "containers/*/data" --tag fleet-critical || backup_rc=$?
 if [ "$backup_rc" -ne 0 ]; then
@@ -243,8 +251,10 @@ if [ "$backup_rc" -ne 0 ]; then
 fi
 # Snapshots are safe on the serving repo — report the failover beat
 # BEFORE forget so a forget failure can't hide that the primary was
-# bypassed.
+# bypassed. Re-unlock in case the fallback repo carries its own stale
+# lock (unlock is idempotent; see note above).
 post_failover_heartbeat
+"$RESTIC" unlock >/dev/null 2>&1 || true
 run_restic forget --tag fleet-critical --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune || exit $?
 
 echo "=== $(date -Is) done ==="

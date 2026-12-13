@@ -8,7 +8,10 @@
 #   * default run is DRY RUN — it reports thresholds and would-be actions;
 #     nothing is deleted unless `-e disk_remediate_apply=true` is passed;
 #   * only REBUILDABLE / ephemeral Tier-1 candidates are cleaned (uv, pip,
-#     npm/pnpm caches, go-build, apt cache, journal vacuum, old pytest tmp).
+#     npm/pnpm caches, go-build, apt cache, journal vacuum, old pytest tmp,
+#     unused podman images). Volumes are report-only — a stopped quadlet's
+#     named volume is indistinguishable from an orphan until it restarts
+#     (2026-12-13 omen: tei-hf-cache/ollama-data class of loss).
 #     Never user documents, never personal caches on macOS member devices;
 #   * pressure-based: when needs_fix is true (>= ceiling or < free floor),
 #     Tier-1 cleanup runs regardless of per-cache caps (caps are report hints).
@@ -134,10 +137,14 @@
         disk_tmp_kib: "{{ (disk_du.stdout_lines[6] | default('0')) | int }}"
         disk_log_kib: "{{ (disk_du.stdout_lines[7] | default('0')) | int }}"
 
+    # shell (not command): `command -v` is a shell builtin — under the
+    # command module it exits rc=2 with empty stdout, which silently
+    # gated EVERY tool-dependent T1 task off fleet-wide (latent bug
+    # found 2026-12-13 adding the podman probe; only pip/pytest ran).
     - name: Locate available cleanup tools
-      ansible.builtin.command: "command -v {{ item }}"
+      ansible.builtin.shell: "command -v {{ item }}"
       check_mode: false
-      loop: [uv, npm, pnpm, go, journalctl, apt-get]
+      loop: [uv, npm, pnpm, go, journalctl, apt-get, podman]
       changed_when: false
       failed_when: false
       register: disk_tools
@@ -150,6 +157,15 @@
         disk_go_bin: "{{ disk_tools.results[3].stdout | trim }}"
         disk_journal_bin: "{{ disk_tools.results[4].stdout | trim }}"
         disk_apt_bin: "{{ disk_tools.results[5].stdout | trim }}"
+        disk_podman_bin: "{{ disk_tools.results[6].stdout | trim }}"
+
+    - name: Capture podman storage summary (T1 report; volumes stay report-only)
+      ansible.builtin.command: "{{ disk_podman_bin }} system df"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_podman_df
+      when: disk_podman_bin | length > 0
 
     - name: Compute disk level
       ansible.builtin.set_fact:
@@ -183,6 +199,8 @@
           - >-
             apply={{ disk_remediate_apply }}
             (false = dry run; Tier-1 rebuildable/ephemeral only; T2/T3 never auto-deleted)
+          - >-
+            podman: {{ disk_podman_df.stdout_lines | default(['podman absent']) | join(' | ') }}
 
     - name: Write normalized disk status JSON (assessment)
       ansible.builtin.copy:
@@ -323,6 +341,28 @@
         - not ansible_check_mode
         - disk_journal_bin | length > 0
       tags: [fix]
+
+    - name: Prune unused podman images (T1, pressure-based)
+      ansible.builtin.command: "{{ disk_podman_bin }} image prune -a -f"
+      register: disk_podman_prune
+      changed_when: true
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - disk_podman_bin | length > 0
+      tags: [fix]
+
+    - name: Report podman volume orphans (T1 report-only — never auto-deleted)
+      ansible.builtin.command: "{{ disk_podman_bin }} volume ls -q"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_podman_vols
+      when:
+        - disk_podman_bin | length > 0
+        - disk_needs_fix | bool
 
     - name: Re-probe root after remediation
       ansible.builtin.command: df -k /
