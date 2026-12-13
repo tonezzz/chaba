@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-13 18:27
+updated: 2026-12-13 19:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1763,5 +1763,21 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc02-opencode-models-verify-rec-e21
+- at: 2026-12-13 19:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
+    monitor page)) — timer-no-next-elapse — journal: 561 attempt(s), 561 success(es), consec-fail=0'
+  req: jhs-idc02-chaba-host-loads-new-e4
+- at: 2026-12-13 19:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — consecutive-failures:5
+    — journal: 187 attempt(s), 179 success(es), consec-fail=5 — last error: ''{"ok": true, "job": "cms-publish-site",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_erro'''
+  req: jhs-idc02-cms-publish-site-new-e1
+- at: 2026-12-13 19:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e26
 action:
   status: done
