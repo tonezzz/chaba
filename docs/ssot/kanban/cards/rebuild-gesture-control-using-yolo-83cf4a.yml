@@ -1,7 +1,7 @@
 id: rebuild-gesture-control-using-yolo-83cf4a
 title: Rebuild gesture control using YOLO
-column: doing
-updated: 2026-12-13 13:32
+column: backlog
+updated: 2026-12-13 13:33
 priority: medium
 note: Explore rebuilding gesture control using YOLO instead of MediaPipe on the client/PWA side.
 ref: OPS-1742
@@ -210,6 +210,11 @@ comms:
   from: devin
   text: attempt 1 (devin executor) started — investigating live vcast code + existing gesture/MediaPipe implementation
     before scoping the YOLO rebuild
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 requests:
 - id: we-need-to-decide-where-the-yo-3fa9c7
   ask: We need to decide where the YOLO-based gesture control client code should live and how it integrates with
@@ -232,7 +237,7 @@ spec: 'Goal: Rebuild V-Cast hand-gesture control by replacing browser-side Media
   in the chaba repo.'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -274,12 +279,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797134885.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-rebui'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-12 20:31
-    zero_commit: 2026-12-12 20:32
-  runner: idc02
+    zero_commit: 2026-12-13 13:33
+  verified: false
 claim:
   since: 2026-12-13 13:31
