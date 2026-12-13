@@ -1,7 +1,7 @@
 id: wp-lane-timeline-empty-items-session-ids-gone
 title: wp-lane-timeline writes items=0 — session= ids gone from ada-ai-kraut journal
 column: doing
-updated: 2026-12-13 13:13
+updated: 2026-12-13 13:15
 brief: 'Found during OPS-2274 dispatch 2026-12-13. After un-sticking wp-lane-timeline.timer (every:15m -> on_calendar
   *:0/15), the canonical idc03 job fires correctly but reports items=0 and overwrote WP timeline_block post 872
   empty. Root cause candidates: (a) ada-ai-kraut.service journal contains ZERO session=<hex> matches even over 30d
@@ -45,6 +45,13 @@ comms:
     under `~/.local/share/devin-dispatch/tasks/*/transcript.jso; idc02''s kanban-dispatch.service was a linked unit
     running a stale scripts/-only ; [ada-dev-lane-down-since-1127] primer injected 8 lesson(s): The card lives in
     th; [job-auto-health-idc03] [job-health-sweep] still-failing summ'
+- at: 2026-12-13 13:15
+  from: devin
+  text: 'ANSIBLE-FIRST note (Tony directive 2026-12-13): this card repairs a broken systemd timer on idc03 — prefer
+    the ansible path over ad-hoc ssh/systemctl: ansible/playbooks/unit-lifecycle.yml (gated unit ops), timer-health-converge.yml,
+    or systemd-governance.yml. Preflight: ansible-run.sh <playbook> --check --diff --limit idc03 first; controller
+    is tony-dell; follow docs/kb/ansible-fleet-change-procedure.md 9-step flow if the fix is non-trivial. If the
+    root cause turns out to be in render-jobs.py ou'
 action:
   type: dispatch
   status: running
