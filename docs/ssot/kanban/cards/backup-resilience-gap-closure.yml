@@ -1,6 +1,6 @@
 id: backup-resilience-gap-closure
 title: Backup resilience gaps — watchdog mutual-monitor + LAN-host gdrive failover
-column: backlog
+column: doing
 updated: 2026-12-13 09:30
 brief: 'Two cons from the 2026-12-13 backup assessment: (1) dead-man watchdog''s alert path dies if tony-dell''s
   job-health-sweep dies — give the watchdog its own liveness signal the idc03 watcher can monitor; (2) tony-dell/sdb
@@ -48,10 +48,20 @@ comms:
 - at: 2026-12-13 09:30
   from: tony
   text: queued for processing
+- at: 2026-12-13 09:30
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 09:30
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 09:30
