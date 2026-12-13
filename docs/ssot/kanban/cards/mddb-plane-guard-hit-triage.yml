@@ -1,7 +1,7 @@
 id: mddb-plane-guard-hit-triage
 title: Triage ~59 mddb-plane-guard hits into legit vs straggler
 column: done
-updated: 2026-12-13 14:06
+updated: 2026-12-13 14:29
 brief: 'scripts/audit/mddb-plane-guard.py (2c94a4201e3) flags files referencing :11023 + migrated collections without
   plane-routing markers. First run: ~59 hits across chaba + ada-voice — mix of true bank-plane legit uses (memory-staleness-sweep,
   memory-gap-report, bank-inspect: banks ARE :11023) and possible residual stragglers. Deliverable: per-file verdict
@@ -23,5 +23,12 @@ comms:
 - at: 2026-12-13 14:06
   from: devin
   text: closed by devin
+- at: 2026-12-13 14:29
+  from: devin
+  text: 'FOLLOW-UP 2026-12-13 (fb8abb5728f): guard tightened to ZERO hits across chaba+ada-voice — chaba- narrowed
+    to real collections (hostname collisions killed), documents requires collection context, tests/bench/results
+    skipped, reviewed-legit files allowlisted. --strict now exits 0 clean. Wired into run-and-ship.sh: weekly chaba-audit
+    runs guard --strict, output ships to reports/audits/mddb-plane-guard.txt. Tightened pass caught 2 more real
+    stragglers, both fixed: chaba-ask suggested-curl (:11023->:'
 action:
   status: done
