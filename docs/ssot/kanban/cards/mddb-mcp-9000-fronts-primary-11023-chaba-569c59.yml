@@ -1,7 +1,7 @@
 id: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
 title: mddb MCP :9000 fronts primary :11023 — chaba-*/kb-* collections invisible to MCP queries
-column: review
-updated: 2026-12-13 12:58
+column: doing
+updated: 2026-12-13 13:02
 brief: 'The mddb MCP server (100.102.134.91:9000/mcp) proxies the MDDB primary (:11023), which hosts parked legacy
   collections — a stale 2-doc chaba-lessons. The live mirror agents need is on the content plane :11027 (MEM-0545
   split). Verified 2026-12-12: MCP search_documents on chaba-lessons returns only the parked docs; lesson-0c3cb1871a89
@@ -118,21 +118,26 @@ comms:
 - at: 2026-12-13 12:58
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 13:02
+  from: chaba
+  text: 'answer-sweep: executed ''proceed'' -> queued for processing'
+- at: 2026-12-13 13:02
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: done
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: tony-dell
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 10:48
     close_held: 2026-12-13 10:51
-  verified: true
+  runner: con01
 claim:
-  since: 2026-12-13 10:28
+  since: 2026-12-13 13:02
 requests:
 - id: re-delete-parked-content-collections-on-752a69
   ask: 'Re-delete parked content collections on mddb primary :11023? They regrew after your 2026-10-23 delete-now
@@ -150,5 +155,5 @@ requests:
   - hold
   suggested: proceed
   answer: proceed
+  executed: 2026-12-13 queue
 review_kind: decide
-awaiting_action: true
