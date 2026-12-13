@@ -42,6 +42,11 @@ Lot value = thb * adj_now / adj_at(lot_date), both from the same fetch.
 
 State: docs/reports/vi-paper-ledger.json (committed — data/ is
 gitignored). Per-refresh report: docs/reports/vi-paper-<date>.{json,md}.
+Shadow books (OPS-2304): each refresh also runs SHADOW_VARIANTS —
+alternative scorers/selectors (scorer v2, sector caps) — and tracks a
+mark-only hypothetical NAV per variant under ledger['shadow'][id].
+No cash, no costs: pure comparative evidence for rule-change
+decisions; the live track is never touched by variant logic.
 
 Carried caveats (also printed in every report): survivorship-biased
 universe (today's liquid names only), overlapping forward windows in
@@ -66,6 +71,8 @@ import math
 import os
 import re
 import sys
+import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -90,6 +97,28 @@ COST_RT = 0.004             # 0.4% round-trip per rebalance
 FUND_MAX_AGE_DAYS = 75       # refetch fundamentals older than this
 MIN_SPEARMAN_N = 8
 WORKERS = 6
+
+# Shadow books (card vi-paper-shadow-book-run-rule-variants-i-b1cbb8,
+# OPS-2304): every refresh also computes what each rule VARIANT would
+# have picked and accumulates a mark-only hypothetical NAV under
+# ledger['shadow'][id] — no cash, no costs, zero contamination of the
+# live track. Turns "wait 2 quarters then decide" into comparable
+# evidence every refresh; a variant beating live for 3-4 refreshes is
+# an evidence-based promotion, not a guess.
+#   scorer  : vi-score.py scorer version feeding score/gate/IV
+#   sector_cap : max names per sector (None = uncapped); sectors come
+#             from a cached Yahoo quoteType fetch (sector is static
+#             enough for a ~1y TTL)
+SHADOW_VARIANTS = [
+    {"id": "scorer-v2", "scorer": "v2", "sector_cap": None,
+     "desc": "scorer v2 — cyclical penalty + moat fix + mid-cycle "
+             "valuation (DEV-2296 / card ...-b1266f)"},
+    {"id": "scorer-v2-cap2", "scorer": "v2", "sector_cap": 2,
+     "desc": "scorer v2 + max 2 names per sector"},
+    {"id": "scorer-v1-cap2", "scorer": "v1", "sector_cap": 2,
+     "desc": "live scorer v1 + max 2 names per sector"},
+]
+SECTOR_TTL_DAYS = 370
 
 
 def _load(name: str, path: Path):
@@ -176,6 +205,7 @@ def new_ledger(nav0: float) -> dict:
         "nav_post": None,         # NAV right after last rebalance
         "nav_date": None,
         "bench": {"nav_post": None, "date": None, "names": []},
+        "shadow": {},            # variant_id -> mark-only book state
         "scores": {},             # refresh_date -> {sym: score}
         "periods": [],
         "kill": {"trail_streak": 0, "spearman_streak": 0,
@@ -188,6 +218,9 @@ def new_ledger(nav0: float) -> dict:
             "benchmark": "equal-weight mean of TH scored universe, gross",
             "cost": "0.4% TH round-trip on one-side traded notional",
             "exclusions": "US names; VI/VI-/SMA/ADX Layer-2 trigger",
+            "shadow": "mark-only variant books under ledger['shadow'] "
+                      "(SHADOW_VARIANTS in vi-paper.py); equal-weight, "
+                      "no cash/costs — selection evidence only",
         },
     }
 
@@ -232,8 +265,14 @@ def bench_value(bench: dict, bars_map: dict, asof: str) -> tuple[float | None, i
 
 # ------------------------------------------------------------- scoring ----
 
-def fetch_scores(viscore, thai: list[str], args) -> list[dict]:
-    """Live vi-score.py scoring, TH only. Returns per-name rows."""
+def fetch_scores(viscore, thai: list[str], args,
+                 extra_scorers: tuple = ()) -> list[dict]:
+    """Live vi-score.py scoring, TH only. Returns per-name rows.
+
+    Rows keep the v1 score/gate/iv as the live fields; each scorer in
+    extra_scorers adds row['alt'][scorer] = {score, iv, gate} for the
+    shadow variants (mark-only — live selection never reads 'alt').
+    """
     y = viscore.Yahoo(refresh=args.refresh)
     rows = []
     for i, sym in enumerate(thai):
@@ -251,6 +290,16 @@ def fetch_scores(viscore, thai: list[str], args) -> list[dict]:
         total, comps = viscore.score(m, "TH")
         iv, iv_fcf, iv_earn = viscore.intrinsic_value(m, "TH")
         px = m["price"]
+        alt = {}
+        for sc in extra_scorers:
+            m2 = viscore.compute_metrics(rec, sc)
+            t2, _ = viscore.score(m2, "TH", sc)
+            iv2, _, _ = viscore.intrinsic_value(m2, "TH", sc)
+            alt[sc] = {
+                "score": round(t2, 1), "iv": iv2,
+                "gate": bool(t2 >= GATE_SCORE and iv2
+                             and px <= MOS_RATIO * iv2),
+            }
         rows.append({
             "sym": sym, "region": "TH", "score": round(total, 1),
             "components": {k: round(v, 3) for k, v in comps.items()},
@@ -259,6 +308,7 @@ def fetch_scores(viscore, thai: list[str], args) -> list[dict]:
             "mos_flag": bool(iv and px <= MOS_RATIO * iv),
             "gate": bool(total >= GATE_SCORE
                          and iv and px <= MOS_RATIO * iv),
+            "alt": alt,
         })
         gate = "GATE" if rows[-1]["gate"] else "    "
         print(f"[{i+1}/{len(thai)}] {gate} {sym:10s} "
@@ -306,13 +356,10 @@ def fetch_bars_map(vietc, syms: list[str], refresh: bool) -> dict:
 
 # ------------------------------------------------------------- selection ---
 
-def select_portfolio(rows: list[dict], bars_map: dict):
-    """Apply the card's selection rule. Returns (rule, selected, notes).
-
-    rows must carry score/gate; only names with usable bars are
-    tradable, so the tradable set = scored AND has bars.
-    """
-    tradable = [r for r in rows
+def _select_from_view(view: list[dict], bars_map: dict):
+    """Card's selection rule over a generic {sym,score,gate} view.
+    Returns (rule, selected, notes); selected is score-desc."""
+    tradable = [r for r in view
                 if r.get("score") is not None
                 and _bars_arrays(bars_map.get(r["sym"]))[0]]
     gated = [r for r in tradable if r.get("gate")]
@@ -326,8 +373,143 @@ def select_portfolio(rows: list[dict], bars_map: dict):
     notes.append(
         f"gate produced {len(gated)} name(s) (<{MIN_GATE}) -> widened "
         f"to top quintile: top {len(sel)} of {len(tradable)} scored TH "
-        f"names by vi-score.py score")
+        f"names by score")
     return "top-quintile", sel, notes
+
+
+def select_portfolio(rows: list[dict], bars_map: dict):
+    """Apply the card's selection rule to the live (v1) rows.
+    Returns (rule, selected, notes).
+
+    rows must carry score/gate; only names with usable bars are
+    tradable, so the tradable set = scored AND has bars.
+    """
+    return _select_from_view(rows, bars_map)
+
+
+# ------------------------------------------------------- shadow variants --
+
+def variant_view(variant: dict, rows: list[dict]) -> list[dict]:
+    """Project scored rows into the {sym,score,gate} view a variant's
+    scorer would see. v1 reads the live fields; other scorers read the
+    per-row 'alt' scores computed by fetch_scores."""
+    sc = variant["scorer"]
+    view = []
+    for r in rows:
+        if sc == "v1":
+            view.append({"sym": r["sym"], "score": r.get("score"),
+                         "gate": r.get("gate")})
+        else:
+            a = (r.get("alt") or {}).get(sc) or {}
+            view.append({"sym": r["sym"], "score": a.get("score"),
+                         "gate": a.get("gate")})
+    return view
+
+
+def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
+                  sectors: dict):
+    """Run a shadow variant's selection. Returns
+    (rule, selected_view, notes)."""
+    rule, sel, notes = _select_from_view(variant_view(variant, rows),
+                                         bars_map)
+    cap = variant.get("sector_cap")
+    if cap:
+        counts: dict[str, int] = {}
+        kept, dropped = [], []
+        for r in sel:                      # already score-descending
+            sec = sectors.get(r["sym"])
+            if sec is None:
+                # unknown sector -> unique bucket so the cap never
+                # blocks on missing data
+                sec = f"?{r['sym']}"
+            if counts.get(sec, 0) < cap:
+                kept.append(r)
+                counts[sec] = counts.get(sec, 0) + 1
+            else:
+                dropped.append(r["sym"])
+        sel = kept
+        rule = f"{rule}+sector-cap{cap}"
+        if dropped:
+            notes.append(
+                f"sector cap {cap}: dropped {len(dropped)} name(s) "
+                f"over the per-sector limit: {', '.join(dropped)}")
+    return rule, sel, notes
+
+
+def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
+                  bars_map: dict, today: str) -> dict:
+    """Mark-only shadow book: NAV grows by the equal-weight mean total
+    return of LAST refresh's picks since then (same convention as the
+    benchmark), then the book resets to today's picks at equal weight.
+    No cash, no costs — pure selection evidence."""
+    sh = ledger.setdefault("shadow", {}).setdefault(variant_id, {})
+    nav0 = ledger.get("nav0") or NAV0_DEFAULT
+    prev_nav, prev_date = sh.get("nav"), sh.get("date")
+    prev_names = sh.get("names") or []
+    period_ret = None
+    if prev_nav is not None and prev_date and prev_names:
+        rets = [r for r in (total_return_since(bars_map.get(s),
+                                               prev_date)
+                            for s in prev_names)
+                if r is not None]
+        period_ret = sum(rets) / len(rets) if rets else 0.0
+        nav = prev_nav * (1.0 + period_ret)
+    else:
+        nav = nav0                        # baseline: start at nav0
+    sh.update({"nav0": nav0, "nav": round(nav, 2), "date": today,
+               "names": list(sel_syms)})
+    return {"nav": sh["nav"], "period_ret": period_ret,
+            "cum_ret": (nav / nav0 - 1.0) if nav0 else None,
+            "n_prev": len(prev_names)}
+
+
+def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
+    """sym -> Yahoo quoteType sector, cached ~1y in data/vi-paper/
+    sectors.json (sector is static; only fetched for sector-cap
+    variants)."""
+    cache = DATA_DIR / "sectors.json"
+    data = {}
+    if not refresh and cache.exists():
+        try:
+            data = json.loads(cache.read_text())
+        except (OSError, json.JSONDecodeError):
+            data = {}
+    fmap = dict(data.get("map") or {})
+    stale = True
+    try:
+        fetched = datetime.fromisoformat(data.get("fetched_at") or "")
+        stale = (datetime.now(timezone.utc) - fetched).days \
+            > SECTOR_TTL_DAYS
+    except ValueError:
+        pass
+    if stale:
+        fmap = {}
+    y = viscore.Yahoo(refresh=False)
+    missing = [s for s in syms if s not in fmap]
+    for i, sym in enumerate(missing):
+        sector = None
+        for host in ("query2", "query1"):
+            url = (f"https://{host}.finance.yahoo.com/v10/finance/"
+                   f"quoteSummary/" + urllib.parse.quote(sym, safe="")
+                   + f"?modules=quoteType&crumb={y.crumb}")
+            try:
+                d = y._get(url)
+            except RuntimeError:
+                continue
+            res = ((d.get("quoteSummary") or {}).get("result")
+                   or [None])[0]
+            qt = (res or {}).get("quoteType") or {}
+            sector = qt.get("sector") or qt.get("industry")
+            break
+        fmap[sym] = sector
+        time.sleep(viscore.REQUEST_SLEEP)
+        if (i + 1) % 20 == 0:
+            print(f"  sectors {i+1}/{len(missing)}", flush=True)
+    if missing or stale:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(
+            {"fetched_at": _now(), "map": fmap}, indent=1))
+    return {s: fmap.get(s) for s in syms}
 
 
 # ------------------------------------------------------------- rebalance --
@@ -611,6 +793,24 @@ def build_narrative(period: dict, ledger: dict, rows: list,
             lines.append(f"- **{sym}** — {'; '.join(bits) or 'no data'}"
                          f" -> {verdict}.")
 
+    # ---- shadow vs live (OPS-2304: one-line comparative read) ----
+    sh = p.get("shadow") or {}
+    if sh:
+        lines += ["", "### Shadow books vs live (mark-only)", ""]
+        for vid, sv in sh.items():
+            vl = sv.get("vs_live") or {}
+            if vl.get("same"):
+                diff = "same picks as live"
+            else:
+                diff = ("differs — only-shadow "
+                        + ", ".join(vl.get("only_shadow") or ["none"])
+                        + "; only-live "
+                        + ", ".join(vl.get("only_live") or ["none"]))
+            lines.append(
+                f"- **{vid}**: period {_pct(sv.get('period_ret'))} vs "
+                f"live {_pct(p.get('port_ret'))}; cum "
+                f"{_pct(sv.get('cum_ret'))}; {diff}.")
+
     # ---- what to watch ----
     lines += ["", "### What to watch next quarter", ""]
     qe = _next_quarter_end(today)
@@ -691,6 +891,45 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
             f"{_f(s.get('iv'))} | {_f(s.get('p_iv'), 2)} | "
             f"{_pct(w)} | {_f(s.get('value'))} | "
             f"{_pct(s.get('ret'))} |")
+    shadow = p.get("shadow") or {}
+    if shadow:
+        lines += [
+            "",
+            "## Shadow books — rule variants (mark-only)",
+            "",
+            "Each variant accumulates a hypothetical equal-weight NAV "
+            "in the ledger (`ledger.shadow`) — no cash, no costs. "
+            "Pure selection evidence: a variant beating live for "
+            "3-4 refreshes is an evidence-based promotion candidate.",
+            "",
+        ]
+        for vid, sv in shadow.items():
+            vl = sv.get("vs_live") or {}
+            if vl.get("same"):
+                diff = "identical picks to live"
+            else:
+                diff = ("only-shadow: "
+                        + (", ".join(vl.get("only_shadow") or ["—"]))
+                        + "; only-live: "
+                        + (", ".join(vl.get("only_live") or ["—"])))
+            wtxt = ("—" if sv.get("weight") is None
+                    else f"{sv['weight'] * 100:.1f}%")
+            n_pick = sv.get("n", 0)
+            lines += [
+                f"### {vid} — {sv.get('desc', '')}",
+                "",
+                f"- rule: **{sv.get('rule')}**"
+                + (("; " + "; ".join(sv["notes"]))
+                   if sv.get("notes") else ""),
+                f"- picks (n={n_pick}, equal weight {wtxt}): "
+                + (", ".join(sv.get("names") or ["—"])),
+                f"- shadow NAV {_f(sv.get('nav'))} THB — period "
+                f"{_pct(sv.get('period_ret'))} vs live "
+                f"{_pct(p.get('port_ret'))}; cumulative "
+                f"{_pct(sv.get('cum_ret'))}",
+                f"- selection diff vs live: {diff}",
+                "",
+            ]
     lines += [
         "",
         "## Held positions (all)",
@@ -772,8 +1011,14 @@ def main() -> int:
         thai = thai[: args.limit]
     print(f"TH universe: {len(thai)} names", flush=True)
 
-    rows = fetch_scores(viscore, thai, args)
-    print(f"scored: {len(rows)}", flush=True)
+    # scorers the shadow variants need beyond live v1 (computed once
+    # per name inside fetch_scores, stored under row['alt'])
+    extra_scorers = tuple(sorted(
+        {v["scorer"] for v in SHADOW_VARIANTS} - {"v1"}))
+    rows = fetch_scores(viscore, thai, args, extra_scorers)
+    print(f"scored: {len(rows)}"
+          + (f" (+shadow scorers: {', '.join(extra_scorers)})"
+             if extra_scorers else ""), flush=True)
 
     # bars for scored names + anything still held / benchmarked.
     # Always refetched: adjclose is retroactively re-based on new
@@ -781,6 +1026,9 @@ def main() -> int:
     need = {r["sym"] for r in rows}
     need |= set(ledger.get("positions") or {})
     need |= set((ledger.get("bench") or {}).get("names") or [])
+    # last refresh's shadow picks still need marks for the period return
+    for sh in (ledger.get("shadow") or {}).values():
+        need |= set(sh.get("names") or [])
     bars_map = fetch_bars_map(vietc, sorted(need), True)
     print(f"bars ok: {sum(1 for s in need if _bars_arrays(bars_map.get(s))[0])}"
           f"/{len(need)}", flush=True)
@@ -837,6 +1085,37 @@ def main() -> int:
     ledger["nav_post"] = round(nav_post, 2)
     ledger["nav_date"] = today
     ledger["scores"][today] = {r["sym"]: r["score"] for r in rows}
+
+    # ---- shadow books: what each rule variant WOULD have picked ----
+    # Mark-only — updates ledger['shadow'][id] and period['shadow'];
+    # never touches positions/cash/kill state.
+    sectors = None
+    if any(v.get("sector_cap") for v in SHADOW_VARIANTS):
+        sectors = fetch_sectors(
+            viscore, sorted(r["sym"] for r in rows), args.refresh)
+    live_syms = {s["sym"] for s in selected}
+    shadow_out = {}
+    for v in SHADOW_VARIANTS:
+        s_rule, s_sel, s_notes = shadow_select(
+            v, rows, bars_map, sectors or {})
+        s_syms = [r["sym"] for r in s_sel]
+        mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
+        only_sh = sorted(set(s_syms) - live_syms)
+        only_lv = sorted(live_syms - set(s_syms))
+        shadow_out[v["id"]] = {
+            "desc": v["desc"], "scorer": v["scorer"],
+            "sector_cap": v.get("sector_cap"), "rule": s_rule,
+            "notes": s_notes, "n": len(s_syms),
+            "names": s_syms,
+            "weight": (1.0 / len(s_syms)) if s_syms else None,
+            "nav": mk["nav"], "period_ret": mk["period_ret"],
+            "cum_ret": mk["cum_ret"],
+            "vs_live": {"same": not only_sh and not only_lv,
+                        "only_shadow": only_sh, "only_live": only_lv},
+        }
+        print(f"shadow {v['id']}: rule={s_rule} n={len(s_syms)} "
+              f"nav={mk['nav']:,.0f}", flush=True)
+    period["shadow"] = shadow_out
 
     # ---- kill criteria ----
     kill = ledger["kill"]
@@ -941,6 +1220,12 @@ def cmd_status(ledger: dict, vietc, today: str) -> int:
         print(f"excess since last refresh: "
               f"{(port_now/nav_prev - bench_now/bench_prev)*100:+.2f}pp")
     print(f"kill state: {ledger.get('kill')}")
+    for vid, sh in sorted((ledger.get("shadow") or {}).items()):
+        nav0 = sh.get("nav0") or ledger.get("nav0") or NAV0_DEFAULT
+        print(f"shadow {vid}: nav {sh.get('nav', 0):,.0f} THB "
+              f"({(sh.get('nav', nav0)/nav0-1)*100:+.2f}% cum, "
+              f"asof {sh.get('date','—')}, "
+              f"{len(sh.get('names') or [])} names)")
     return 0
 
 
