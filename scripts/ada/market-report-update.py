@@ -340,13 +340,31 @@ def get_page(lang):
 BLOCK_RE = re.compile(
     re.escape(BLOCK_BEGIN) + r".*?" + re.escape(BLOCK_END), re.S)
 
+# Any <!-- name:sub --> ... <!-- /name:sub --> managed block on the page
+# (market:auto, market:research, market:news, ...). Insertion must never
+# land inside one — a naive "first ## heading" search hits the heading
+# rendered INSIDE a sibling block and corrupts it (card
+# market-news-feeds-collect).
+MANAGED_RE = re.compile(
+    r"<!--\s*([\w-]+:[\w-]+)\s*-->(.*?)<!--\s*/\1\s*-->", re.S)
+
+
+def first_heading_pos(body):
+    """Offset of the first '## ' heading outside every managed block,
+    or -1 when there is none."""
+    spans = [m.span() for m in MANAGED_RE.finditer(body or "")]
+    for m in re.finditer(r"^## ", body or "", re.M):
+        if not any(s <= m.start() < e for s, e in spans):
+            return m.start()
+    return -1
+
 
 def apply_block(body, block):
     if BLOCK_RE.search(body or ""):
         return BLOCK_RE.sub(lambda m: block, body, count=1)
-    m = re.search(r"^## ", body or "", re.M)
-    if m:
-        return body[:m.start()] + block + "\n\n" + body[m.start():]
+    pos = first_heading_pos(body or "")
+    if pos >= 0:
+        return body[:pos] + block + "\n\n" + body[pos:]
     return (body or "").rstrip() + "\n\n" + block + "\n"
 
 
