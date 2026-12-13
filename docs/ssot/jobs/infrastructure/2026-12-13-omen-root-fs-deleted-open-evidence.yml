@@ -1,0 +1,104 @@
+id: 2026-12-13-omen-root-fs-deleted-open-evidence
+title: omen / 72% evidence — lsof +L1 dedup correction; real leak is /var/tmp podman pull-staging (~27G)
+date: 2026-12-13
+card: omen-root-fs-28g-deleted-open-devin-files
+ref: DEV-2266
+runner: con01 dispatch worktree (read-only ssh tony-omen; no mutations)
+status: evidence-complete — /var/tmp cleanup decision raised to Tony via board request
+
+context: >-
+  Card spec asked for evidence: `ssh tony-omen 'lsof +L1'` -> 14.4G
+  deleted-open top-held by devin-des PIDs; `df -h /` = 72%/28G avail;
+  podman graphroot under /home. Durable fix (weekly podman hygiene in
+  disk-remediate.yml) was already landed earlier same day in c128579383a.
+  This session re-verified all numbers live and chased the "10-15G
+  unaccounted in root-only /var" — found it WITHOUT sudo.
+
+verified_spec_evidence:
+
+  df:
+    - "/ = /dev/nvme0n1p6 98G, 70G used, 28G avail, 72%"
+    - "/home = /dev/nvme0n1p3 418G, 273G used, 128G avail, 69% (post manual prune)"
+    - "podman graphroot = /home/tony/.local/share/containers/storage (podman info Store.GraphRoot) — confirmed"
+
+  lsof_deleted_open:
+    raw_sum: "14.4G — but this SUMS SIZE/OFF per-fd; mmap'd executables/libraries are counted once per holder process"
+    dedup_by_dev_inode: "0.94G unique across 98 inodes — the true disk-backed deleted-open total"
+    device_breakdown: "259,5 (=nvme0n1p6, /) 177 fds; 259,3 (=nvme0n1p3, /home) 3 fds; 0,1/0,46 = tmpfs/memfd (RAM, not disk)"
+    correction: >-
+      Card brief hypothesized "8+ stale devin-des PIDs ~0.5G each". Wrong on
+      both counts: (a) the big entries are SHARED INODES — one deleted
+      node_modules.asar (270M, inode 4220076) plus devin-desktop bin (215M),
+      devin bin (257M), language_server (120M) are each held by dozens of
+      processes of a SINGLE live instance; (b) holders are not stale —
+      devin-desktop main PID 636014 started 2026-12-06 17:54 and is the
+      currently-running desktop (plus devin acp agent children 637737/8/42).
+      The deleted files are the PREVIOUS version's inodes: devin-desktop
+      3.17.16-1796795303 was apt-installed TODAY 05:48 while the instance
+      kept running — classic upgrade-under-running-app pattern.
+      Restarting Devin Desktop reclaims <1G on / — cosmetic, and it has
+      live ACP sessions so it is Tony's call, not an automated reap.
+    top_unique_deleted_files:
+      - "270M /usr/share/devin-desktop/resources/app/node_modules.asar (deleted)"
+      - "257M .../extensions/windsurf/devin/bin/devin (deleted)"
+      - "215M /usr/share/devin-desktop/devin-desktop (deleted)"
+      - "120M .../extensions/windsurf/bin/language_server_linux_x64 (deleted)"
+      - "~25M misc .pak/.dat/chrome_crashpad + /tmp/.org.chromium.* shm files"
+
+  var_tmp_leak_found_without_sudo:
+    total: "/var/tmp = 28G (user tony can read it — no root needed)"
+    container_images_storage: >-
+      13 dirs /var/tmp/container_images_storage*, all mtime 2026-12-07
+      07:40–10:33 (~4-5min apart = retried pulls), owner tony, ~2-3G each,
+      ~27G total. Contents: numbered regular files that are gzip'd layer
+      blobs (e.g. file '1' = 2.3G gzip, original ~3.4G). These are PODMAN
+      PULL-STAGING dirs (containers/image big-file tmpdir, default
+      /var/tmp) — podman deletes them on success and
+      /usr/lib/tmpfiles.d/podman.conf has `R! /var/tmp/container_images*`
+      on-boot cleanup, but omen last booted 2026-12-06 14:51 (uptime
+      6d19h) and the pulls were KILLED mid-flight. Origin identified:
+      tei-embed-bge-m3-cuda pulls ghcr.io/huggingface/text-embeddings-
+      inference:turing-1.10.1 — reports/tei-eval-2026-12-07.md documents
+      the pull "repeatedly exceeded systemd's default start timeout... still
+      progressing ~90 min later and was stopped to protect prod". Each
+      aborted pull orphaned one staging dir.
+      Verified orphaned: no process cwd/root under the dirs, lsof shows
+      zero open handles, 6 days old.
+    pytest_of_tony: "3.4G — /var/tmp/pytest-of-tony/pytest-{0,1,6,7,8} ~683M each stale basetemps"
+    other_var: "/var/lib/snapd 4.3G (11 disabled snap revisions), /var/log 3.4G readable part, journal 729M, /var/crash 25M"
+
+  durable_fix_status:
+    landed: >-
+      c128579383a (ancestor of this worktree HEAD) — ansible/playbooks/
+      disk-remediate.yml gains T1 `podman image prune -a -f` gated on
+      pressure+apply, `podman system df` capture, and report-only
+      `podman volume ls` (stopped-quadlet named volumes indistinguishable
+      from orphans). ALSO fixed latent bug: `command -v` under ansible
+      command module exits rc=2 so every tool-gated T1 task silently
+      skipped fleet-wide.
+    gap: >-
+      The hygiene covers graphroot IMAGES on /home — it does NOT sweep
+      /var/tmp pull-staging dirs, pytest basetemps, or report disabled
+      snap revisions on /. The omen / leak is exactly this uncovered
+      class. Follow-up card filed via board-api.
+
+actions_taken:
+  - "read-only evidence collection over ssh; zero mutations on omen"
+  - "findings posted to card comms; cleanup decision raised as board request"
+  - "follow-up card created for disk-remediate /var/tmp+pytest+snap sweep"
+
+recommendation:
+  immediate: >-
+    `rm -rf /var/tmp/container_images_storage*` (~27G) + prune stale
+    /var/tmp/pytest-of-tony/pytest-N (~3.4G, keep pytest-current) —
+    takes / from 72% to ~40%. Safe: orphaned podman staging (auto-cleaned
+    on success/boot anyway), zero open handles, 6 days old.
+    Optional same-pass: `snap list --all` disabled revisions removal +
+    `journalctl --vacuum-size=300M`.
+  durable: >-
+    extend disk-remediate T1 sweeps to /var/tmp container_images_storage*
+    (age-gated), pytest basetemp retention, and disabled-snap report —
+    card filed.
+  not_recommended: >-
+    restarting devin-desktop for disk relief — reclaims <1G and kills live
+    ACP sessions; do it at Tony's leisure if desired.
