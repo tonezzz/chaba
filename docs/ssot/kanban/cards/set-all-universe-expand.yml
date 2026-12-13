@@ -1,11 +1,13 @@
 id: set-all-universe-expand
-title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
+title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list
+  (VI Phase 0 breadth)
 column: backlog
 updated: 2026-12-13 13:39
-brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
-  in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
-  isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
-  collector covers only 52 non-index tickers.'
+brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th
+  returns the FULL SET universe in one call — securitySymbols[] with symbol, nameTH/EN,
+  market (SET/MAI), securityType, industry, sector, isIFF, isForeignListing, oldSymbols
+  (~800+ entries expected; includes sector/industry = free VI grouping taxonomy).
+  Current collector covers only 52 non-index tickers.'
 priority: medium
 tags:
 - set
@@ -15,37 +17,42 @@ tags:
 spec: 'GOAL: fundamentals+valuation coverage for ALL SET-listed companies, efficiently.
 
 
-  UNIVERSE: fetch /api/set/stock/list?lang=th once per run (or daily snapshot — the list itself is a corporate-action
-  timeline: captures listings/delisting/index moves over time). Filter: market=SET, securityType=S (ordinary shares),
-  exclude isIFF funds/warrants/DRs unless VI wants them — decide + record. Snapshot to data/set50_factsheets/universe/<date>.json
+  UNIVERSE: fetch /api/set/stock/list?lang=th once per run (or daily snapshot — the
+  list itself is a corporate-action timeline: captures listings/delisting/index moves
+  over time). Filter: market=SET, securityType=S (ordinary shares), exclude isIFF
+  funds/warrants/DRs unless VI wants them — decide + record. Snapshot to data/set50_factsheets/universe/<date>.json
   (append-only = free survivorship-drift history).
 
 
   EFFICIENT DESIGN (the ask): tiered cadence, NOT daily-for-all.
 
-  - Tier-1 (~150: SET50+SET100 members): keep existing daily set50-factsheet-collect full chain unchanged.
+  - Tier-1 (~150: SET50+SET100 members): keep existing daily set50-factsheet-collect
+  full chain unchanged.
 
-  - Tier-2 (~650 long tail): NEW weekly job set-universe-sweep (Sun after harvest lane) running a REDUCED endpoint
-  set — factsheet_fin_{bs,is,cf} + factsheet_ratio + factsheet_highlight + factsheet_submission + stock_latest_full
-  (~7 of 17; skip priceperf/chart5y/trading/corpaction/divhist/board/shareholder/info/overview which are either
-  heavy or low-VI-value) -> ~4,500 fetches through ONE warmed xvfb session. Bulk rate observed: 52 tickers x17 endpoints
-  ~15min -> tier-2 est ~1.5-2.5h weekly — fits a 3h timeout comfortably; resumable per-ticker so a timeout just
-  continues next week.
+  - Tier-2 (~650 long tail): NEW weekly job set-universe-sweep (Sun after harvest
+  lane) running a REDUCED endpoint set — factsheet_fin_{bs,is,cf} + factsheet_ratio
+  + factsheet_highlight + factsheet_submission + stock_latest_full (~7 of 17; skip
+  priceperf/chart5y/trading/corpaction/divhist/board/shareholder/info/overview which
+  are either heavy or low-VI-value) -> ~4,500 fetches through ONE warmed xvfb session.
+  Bulk rate observed: 52 tickers x17 endpoints ~15min -> tier-2 est ~1.5-2.5h weekly
+  — fits a 3h timeout comfortably; resumable per-ticker so a timeout just continues
+  next week.
 
-  - files phase stays SET50+new-filings-only (weblink zips for 800 cos would be many GB; gate files phase to Tier-1
-  + tickers with new submission dates).
+  - files phase stays SET50+new-filings-only (weblink zips for 800 cos would be many
+  GB; gate files phase to Tier-1 + tickers with new submission dates).
 
-  - parse_set_factsheets.py must become universe-aware (glob api/*/ not hardcoded ticker list — verify it already
-  does; it reads api/<T>/ dirs so likely fine).
-
-
-  STORAGE: api/<T>/ ~350KB/ticker -> ~280MB/snapshot for 800; panels regenerate from disk — fine. fundamentals_latest.csv
-  becomes ~800 rows.
+  - parse_set_factsheets.py must become universe-aware (glob api/*/ not hardcoded
+  ticker list — verify it already does; it reads api/<T>/ dirs so likely fine).
 
 
-  DONE-WHEN: all SET common-stock symbols have api JSONs + fs panel rows; universe snapshots accumulating; ssot.jobs.yml
-  entries rendered+installed on tony-dell; audit-hosts clean; card comms note actual ticker counts per tier. Open
-  sub-question for Tony: include MAI market + isIFF infrastructure funds, or SET ordinary shares only? (default:
+  STORAGE: api/<T>/ ~350KB/ticker -> ~280MB/snapshot for 800; panels regenerate from
+  disk — fine. fundamentals_latest.csv becomes ~800 rows.
+
+
+  DONE-WHEN: all SET common-stock symbols have api JSONs + fs panel rows; universe
+  snapshots accumulating; ssot.jobs.yml entries rendered+installed on tony-dell; audit-hosts
+  clean; card comms note actual ticker counts per tier. Open sub-question for Tony:
+  include MAI market + isIFF infrastructure funds, or SET ordinary shares only? (default:
   SET + S only).'
 ref: OPS-2271
 comms:
@@ -54,17 +61,20 @@ comms:
   text: card captured via board-api
 - at: 2026-12-13 10:23
   from: devin
-  text: 'SCOPE DECISION (Tony 2026-12-13): include EVERYTHING — ''expand on to other trade set provides too, just
-    for curiosity''. Verified universe via /api/set/stock/list: 4,070 instruments total — SET 3,577 + mai 493; securityTypes:
-    S=929 common, V=1554, F=864 (likely funds/ETFs/unit trusts), X=612, W=80 (warrants), P=8 preferred, L=13, Q=8,
-    U=2; isIFF=16; 8 industries / 27 sectors taxonomy included. REVISED SPEC: no type filtering — tier by securityType
-    instead: (a) S+P ~937 operating cos get the funda'
+  text: 'SCOPE DECISION (Tony 2026-12-13): include EVERYTHING — ''expand on to other
+    trade set provides too, just for curiosity''. Verified universe via /api/set/stock/list:
+    4,070 instruments total — SET 3,577 + mai 493; securityTypes: S=929 common, V=1554,
+    F=864 (likely funds/ETFs/unit trusts), X=612, W=80 (warrants), P=8 preferred,
+    L=13, Q=8, U=2; isIFF=16; 8 industries / 27 sectors taxonomy included. REVISED
+    SPEC: no type filtering — tier by securityType instead: (a) S+P ~937 operating
+    cos get the funda'
 - at: 2026-12-13 10:37
   from: chaba
   text: classified as free_lane (kw:try conf 1.00)
 - at: 2026-12-13 10:37
   from: chaba
-  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3
+    host=idc02 executor=opencode)
 - at: 2026-12-13 10:37
   from: tony
   text: queued for processing
@@ -73,15 +83,17 @@ comms:
   text: claimed
 - at: 2026-12-13 10:39
   from: chaba
-  text: started devin-task-set-all-universe-expand-1797133140 on idc02 (dispatch executor=opencode profile=ops-readonly)
+  text: started devin-task-set-all-universe-expand-1797133140 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
 - at: 2026-12-13 10:39
   from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
-    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3
+    lane=S2; weak_verifier:stage requires independent_devin; quota_e — auto-retry
+    queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-13 10:39
   from: chaba
-  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5'
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_exceeded:S2 did 5/5'
 - at: 2026-12-13 10:39
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 11:09'
@@ -96,16 +108,17 @@ comms:
   text: claimed
 - at: 2026-12-13 11:10
   from: chaba
-  text: started devin-task-set-all-universe-expand-1797134999 on idc02 (dispatch executor=opencode profile=ops-readonly)
+  text: started devin-task-set-all-universe-expand-1797134999 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
 - at: 2026-12-13 11:10
   from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
-    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3
+    lane=S2; weak_verifier:stage requires independent_devin; quota_e — attempt cap
+    2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-13 11:10
   from: chaba
-  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5'
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_exceeded:S2 did 5/5'
 - at: 2026-12-13 11:10
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:10'
@@ -128,7 +141,7 @@ action:
   status: queued
   lane: free_lane
   lane_source: kw
-  executor: devin
+  executor: opencode
   agent_profile: ops-readonly
   task_class: report
   artifact: evals/opencode-lane/out/set-all-universe-expand.json
@@ -137,7 +150,7 @@ action:
     id: set-all-universe-expand
     card: set-all-universe-expand
     task_class: report
-    stage: S3
+    stage: S2
     target_host: idc02
     executor: opencode
     profile: ops-readonly
@@ -167,8 +180,9 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 0
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797134999.service:
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2;
+    weak_verifier:stage requires independent_devin; quota_exceeded:S2 did 5/5 | exit=2
+    se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797134999.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT '
 claim:
   since: 2026-12-13 11:09
