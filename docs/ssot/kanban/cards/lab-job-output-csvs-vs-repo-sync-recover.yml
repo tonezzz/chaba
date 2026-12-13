@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
 column: doing
-updated: 2026-12-13 18:49
+updated: 2026-12-13 18:50
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -144,6 +144,16 @@ comms:
 - at: 2026-12-13 18:49
   from: tony-macbook
   text: claimed
+- at: 2026-12-13 18:50
+  from: chaba
+  text: started devin-task-20261213-185005-root-cause-verified-2026-12-13 on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 18:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    "Stale CSV" on tony-dell exec checkout → check `git reflog` for `rescue/*-wip-*`; `git commit -- <pathspec>`
+    is the right scope primitive: it commits only the nam; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked,
+    verified live 2026-12-13 — ; [ops-kanban-commit-guard] [root cause + fix 17:28 +07] Not a lifecycle bounce.
+    S; Dispatch worktree data/ snapshots CAN be stale copies of trac'
 action:
   type: dispatch
   status: running

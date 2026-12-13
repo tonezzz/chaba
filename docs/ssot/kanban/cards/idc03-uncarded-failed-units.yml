@@ -1,7 +1,7 @@
 id: idc03-uncarded-failed-units
 title: 'idc03: 3 failed units with no timer-alert card — ada-jobs-verify, board-janitor, jev-lane-probe'
-column: backlog
-updated: 2026-12-13 18:18
+column: doing
+updated: 2026-12-13 18:50
 brief: Timer-failure sweep 2026-12-13 found 3 failed services on idc03 that have NO timer-alert card (alert registry
   may not cover them). Diagnoses already in hand — triage each.
 priority: medium
@@ -116,14 +116,20 @@ comms:
   from: chaba
   text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
     keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:50
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 18:50
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 18:17
     zero_commit: 2026-12-13 18:17
@@ -133,5 +139,6 @@ action:
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   verified: false
+  runner: tony-macbook
 claim:
-  since: 2026-12-13 18:15
+  since: 2026-12-13 18:50
