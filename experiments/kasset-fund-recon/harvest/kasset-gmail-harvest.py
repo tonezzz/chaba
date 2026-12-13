@@ -109,6 +109,11 @@ def main():
             msgs.append(r)
     msgs.sort(key=lambda r: r.get("date") or "")
     print(f"trade candidates: {len(msgs)}")
+    if not msgs and OUT.exists() and OUT.stat().st_size > 0:
+        print(f"ABORT: 0 candidates but {OUT} has data — "
+              f"gmail index {INDEX} missing/stale; refusing to "
+              "overwrite.", file=sys.stderr)
+        sys.exit(2)
 
     recs, failures = [], []
     for i, m in enumerate(msgs):
@@ -146,9 +151,26 @@ def main():
         if (i + 1) % 20 == 0:
             print(f"  {i+1}/{len(msgs)}...")
 
+    # merge with existing OUT — stale index must never drop rows
+    key = lambda r: (r.get("src_id"), r.get("date"), r.get("fund"),
+                     r.get("type"), r.get("units"), r.get("nav"),
+                     r.get("amount"))
+    old = {}
+    if OUT.exists():
+        for line in OUT.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            old[key(r)] = r
+    for r in recs:
+        old[key(r)] = r
+    merged = sorted(old.values(),
+                    key=lambda r: (r.get("date") or "",
+                                   r.get("fund") or ""))
     OUT.write_text("\n".join(json.dumps(r, ensure_ascii=False)
-                             for r in recs) + "\n")
-    print(f"\nwrote {len(recs)} records -> {OUT}")
+                             for r in merged) + "\n")
+    print(f"\nwrote {len(merged)} records ({len(recs)} new) -> {OUT}")
     print(f"unparsed/failed: {len(failures)}")
     for s, why in failures[:30]:
         print(f"  FAIL {s[:70]} :: {why}")

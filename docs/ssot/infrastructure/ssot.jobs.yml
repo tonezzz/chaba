@@ -6357,15 +6357,19 @@ jobs:
   persistent: true
   timeout: 30m
   exec:
-  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-harvest.py --search >> %h/bank-harvest/kasset-harvest.log 2>&1'
   - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-gmail-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
   - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 kasset-recon.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
   note: 'Weekly KAsset/KBank fund trade-email sweep (experiments/
     kasset-fund-recon). kasset-harvest.py pulls ka.cyberinvest/wealthplus/
-    KPLUS mail via Graph (hotmail-graph.py + hotmail-graph.env); gmail
-    variant pulls the 2011-12 aorandtuk archive via gmail-index.py. Both
-    write ~/bank-harvest/kasset_trades{,_gmail}.jsonl (BANK_HARVEST_DIR
-    override; outputs never land in the repo). Chain ends with
+    KPLUS mail via Graph (hotmail-graph.py + hotmail-graph.env; --search
+    refreshes persistent caches in ~/bank-harvest/kasset-search/ — the
+    ad-hoc /tmp caches are gone); gmail variant pulls the 2011-12
+    aorandtuk archive via gmail-index.py. Both write
+    ~/bank-harvest/kasset_trades{,_gmail}.jsonl and MERGE with existing
+    records (empty-candidate runs abort rather than overwrite).
+    BANK_HARVEST_DIR override; outputs never land in the repo. Chain
+    ends with
     kasset-recon.py -> kasset_ledger.jsonl + kasset_recon_report.txt +
     kasset_summary.json. Durable data snapshot committed under
     experiments/kasset-fund-recon/data/.'

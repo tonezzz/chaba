@@ -356,10 +356,69 @@ def classify(msg):
     return None
 
 
+SEARCH_QUERIES = [
+    "from:kasikornasset.com",
+    "from:wealthplus@kasikornbank.com",
+    "from:kplus@kasikornbank.com",
+    "\"K-Cyber Invest\"",
+    "\"Confirming investment unit transactions\"",
+]
+
+
+def run_searches(env):
+    """Refresh Graph search caches into BANK_HARVEST_DIR/kasset-search/.
+
+    The ad-hoc /tmp/kasset_*.json caches are ephemeral; the weekly job
+    needs persistent, self-refreshing ones.
+    """
+    outdir = HERE / "kasset-search"
+    outdir.mkdir(exist_ok=True)
+    for q in SEARCH_QUERIES:
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", q)[:40]
+        path = ("me/messages?$search=" + urllib.parse.quote(f'"{q}"') +
+                "&$top=100&$select=id,subject,from,receivedDateTime,isRead")
+        try:
+            msgs = hg.graph_list(env, path, 100)
+        except Exception as e:
+            print(f"  search {q!r} failed: {e}", file=sys.stderr)
+            continue
+        (outdir / f"kasset_{slug}.json").write_text(json.dumps(msgs))
+        print(f"  search {q!r}: {len(msgs)} msgs")
+    return outdir
+
+
+def merge_existing(recs):
+    """Union freshly parsed recs with existing OUT — never lose rows
+    when a search returns fewer hits than a previous run."""
+    if not OUT.exists():
+        return recs
+    key = lambda r: (r.get("src_id"), r.get("date"), r.get("fund"),
+                     r.get("type"), r.get("units"), r.get("nav"),
+                     r.get("amount"))
+    old = {}
+    for line in OUT.read_text().splitlines():
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        old[key(r)] = r
+    for r in recs:
+        old[key(r)] = r
+    return sorted(old.values(),
+                  key=lambda r: (r.get("date") or "",
+                                 r.get("fund") or ""))
+
+
 def main():
     env = hg.load_env()
+    search = "--search" in sys.argv
+    if search:
+        sdir = run_searches(env)
+    else:
+        sdir = SEARCH_DIR
     msgs = {}
-    for f in glob.glob(str(SEARCH_DIR / "kasset_*.json")):
+    for f in glob.glob(str(sdir / "kasset_*.json")) + \
+            glob.glob(str(SEARCH_DIR / "kasset_*.json")):
         try:
             for m in json.load(open(f)):
                 msgs[m["id"]] = m
@@ -382,6 +441,11 @@ def main():
             continue
         cands.append(m)
     print(f"candidates: {len(cands)}")
+    if not cands and OUT.exists() and OUT.stat().st_size > 0:
+        print(f"ABORT: 0 candidates but {OUT} has data — "
+              "search caches missing/stale; refusing to overwrite. "
+              "Re-run with --search to refresh.", file=sys.stderr)
+        sys.exit(2)
 
     recs, failures = [], []
     for i, m in enumerate(sorted(cands, key=lambda x: x["receivedDateTime"])):
@@ -426,10 +490,11 @@ def main():
         if (i + 1) % 20 == 0:
             print(f"  {i+1}/{len(cands)}...")
 
-    # dedup: same msg may appear in multiple search result sets — src_id unique already
+    # merge with existing OUT — a partial search must never drop rows
+    merged = merge_existing(recs)
     OUT.write_text("\n".join(json.dumps(r, ensure_ascii=False)
-                             for r in recs) + "\n")
-    print(f"\nwrote {len(recs)} records -> {OUT}")
+                             for r in merged) + "\n")
+    print(f"\nwrote {len(merged)} records ({len(recs)} new) -> {OUT}")
     print(f"unparsed/failed: {len(failures)}")
     for s, why in failures[:30]:
         print(f"  FAIL {s[:60]} :: {why}")
