@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-adobe-stock-reindex-sync
 title: Timer adobe-stock-reindex-sync on tony-dell failing
 column: backlog
-updated: 2026-12-13 18:03
+updated: 2026-12-13 18:04
 priority: high
 tags:
 - timer-alert
@@ -75,6 +75,13 @@ comms:
 - at: 2026-12-13 18:03
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:03'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: ''Disk quota exceeded (os error 122)'' writing /tmp/tmp.*/reindex.json — tony-dell /tmp
+    is tmpfs at 80% (6.0G/7.5G). Top consumers: takeout-x-djhlr8ow 2.1G, chrome-main-cache 889M, pytest-of-tony
+    667M, chaba-sec1936 642M, dispatch-merge-zwf93dr9 503M. Two fixes: (a) free /tmp — stale takeout/pytest/dispatch-merge
+    dirs look safe to reap but verify no active job owns them; (b) job writes reindex.json under ~/var not /tmp.
+    /tmp needs a reaper job or size cap (host-hygiene).'
 action:
   type: dispatch
   status: failed
