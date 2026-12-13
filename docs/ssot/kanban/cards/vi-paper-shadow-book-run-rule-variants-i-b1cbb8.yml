@@ -1,7 +1,7 @@
 id: vi-paper-shadow-book-run-rule-variants-i-b1cbb8
 title: 'vi-paper shadow book: run rule variants in parallel without contaminating live track'
 column: doing
-updated: 2026-12-13 15:03
+updated: 2026-12-13 15:06
 spec: 'Efficiency fix for the ''don''t change rules mid-experiment'' constraint (same reason DEV-2296 is parked).
   Add a SHADOW selection to each vi-paper refresh: alongside the live gate selection, compute what alternative rules
   WOULD have picked — starting with scorer-v2 (cyclical penalty + moat fix, DEV-2296) and optionally a sector-cap
@@ -68,6 +68,13 @@ comms:
 - at: 2026-12-13 15:03
   from: chaba
   text: started devin-task-20261213-150310-efficiency-fix-for-the-don-t-c on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 15:06
+  from: devin
+  text: 'done: vi-paper.py refresh now runs SHADOW_VARIANTS (scorer-v2 [DEV-2296], scorer-v2+sector-cap2, scorer-v1+sector-cap2)
+    alongside the live gate — mark-only equal-weight NAV per variant under ledger.shadow[id], no cash/costs. Period
+    JSON + .md shadow section + narrative shadow-vs-live line + status output. Live v1 scoring path byte-identical
+    (v2 computed separately via compute_metrics(rec,v2)). Sector cap uses cached Yahoo quoteType fetch (~1y TTL,
+    data/vi-paper/sectors.json). Verified: py_compil'
 action:
   type: dispatch
   status: running
