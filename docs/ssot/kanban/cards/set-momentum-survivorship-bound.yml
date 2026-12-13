@@ -1,7 +1,7 @@
 id: set-momentum-survivorship-bound
 title: SET momentum survivorship-bias bound — rerun factor on SET100 universe
 column: doing
-updated: 2026-12-13 10:46
+updated: 2026-12-13 10:50
 brief: 'The +183% momentum-basket backtest (set_factor_paper.py / factor_test.py) ran on today''s SET50 constituents
   — winners that survived are overrepresented, so the result is an upper bound. Bound the bias: rerun the same factor
   on a wider fixed universe (SET100, ~100 names) and report the delta vs the SET50 result. Residual caveat: delisted
@@ -68,6 +68,13 @@ comms:
   from: devin
   text: 'started: SET100 constituents sourced from official SET PDF (media.set.or.th SET50-SET100-H2-2026, 100 names).
     Extending fetch + rerunning momentum basket on tony-dell exec data; live ledgers untouched.'
+- at: 2026-12-13 10:50
+  from: devin
+  text: 'DONE (commit b0ce58a on dispatch branch). SET100 fetched (official SET H2-2026 review PDF, 100 names) to
+    data/set100_stocks on tony-dell via new live/fetch_set100_stocks.py. Same-rules rerun (top10 mom6 monthly, lookahead-fixed
+    set_factor_paper.py, 2016-01-04..2026-12-11): SET50 +183.3%/sharpe0.58 vs SET100 +371.6%/sharpe0.74 — the delta
+    is NOT survivorship inflation, wider universe does better. BUT liquidity floors collapse both: full-hist >=50M
+    THB/day -> +56%/+94%; recent(2024+) floor -> SET5'
 action:
   type: dispatch
   status: running
