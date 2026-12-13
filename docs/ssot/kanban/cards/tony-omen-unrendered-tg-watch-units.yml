@@ -1,8 +1,8 @@
 id: tony-omen-unrendered-tg-watch-units
 title: 'tony_omen: ada-tg-webhook-watch + devin-dispatch-tg-watch declared in ssot.jobs.yml but units never rendered/committed
   (OPS-2068 rebalance gap)'
-column: backlog
-updated: 2026-12-13 12:04
+column: done
+updated: 2026-12-13 13:30
 brief: 'jobs-render-drift FAIL generated-units tony_omen/{ada-tg-webhook-watch,devin-dispatch-tg-watch}.{service,timer}:
   missing committed file. ssot.jobs.yml declares both jobs host: tony_omen (added 2026-12-08 in 496c4d31f4e ''rebalance
   15 units off saturated idc03 -> tony_dell/tony_omen OPS-2068'') but systemd/generated/tony_omen/ was never regenerated+committed,
@@ -29,3 +29,13 @@ comms:
     (2026-10-13) both removed them (loopback-only relay :8911 + idc03 MDDB leader — tony_omen can never deliver);
     stale-branch merges keep re-adding the declarations while generated/tony_omen units stay deleted -> permanent
     jobs-render-drift FAIL + a loaded gun (next render+commi'
+- at: 2026-12-13 13:30
+  from: devin
+  text: 'VERIFIED FIXED (OPS-2274 cleanup): disabled+removed ada-tg-webhook-watch, devin-dispatch-tg-watch, focus-dispatcher-overnight
+    unit files on tony-omen; focus-dispatcher (distinct job) untouched — still declared. Canonical idc03 timers
+    verified active.'
+- at: 2026-12-13 13:30
+  from: tony
+  text: closed by tony
+action:
+  status: done
