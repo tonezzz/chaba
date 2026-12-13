@@ -90,7 +90,7 @@ def cdx_prefix_rows(lang, ticker, refresh=False):
         except Exception:  # noqa: BLE001
             cache = {}
     key = f"pfx/{lang}/{ticker}"
-    if key in cache:
+    if key in cache and cache[key] is not None:
         return cache[key]
     url = (f"set.or.th/{lang}/market/product/stock/quote/{ticker}/")
     api = CDX_API.format(url=urllib.parse.quote(url, safe=""))
