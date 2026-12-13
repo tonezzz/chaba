@@ -1,7 +1,7 @@
 id: news-retention-prune
 title: 'News retention: prune WP news CPT + archive lab sentiment JSONL'
 column: doing
-updated: 2026-12-13 13:22
+updated: 2026-12-13 13:23
 brief: WP news CPT accumulates ~hourly items forever (no prune job); news_headlines_*.jsonl grows monthly forever
   on tony_dell (gitignored, local disk — host has memory-pressure history). Add a scheduled prune/archive policy,
   dry-run first.
@@ -69,6 +69,13 @@ comms:
     — no pressure. Apply path proven end-to-end on synthetic month files: news_headlines_2025-11.jsonl (months_old=13)
     gzipped byte-identical to .jsonl.gz + original removed; 2025-12 (months_old=12) correctly kept; rerun idempotent.
     Live --apply on tony-dell: archived=0 kept='
+- at: 2026-12-13 13:23
+  from: devin
+  text: 'DONE — both policies live as jobs-as-code. Commit 96cb566e676: scripts/ada/news-retention.py (--scope wp|jsonl,
+    dry-run default) + ssot.jobs.yml entries wp-news-retention (idc03, Sun 05:10 weekly --apply) and lab-news-headlines-archive
+    (tony_dell, monthly 1st 09:20 --apply) + rendered units committed. Evidence on card above: WP dry-run 0 eligible
+    at 90d (CPT is ~60d old; 30d sanity run proved 3405-scan/141-digest-exempt/3264-candidate path), live --apply
+    trashed=0 failed=0; JSONL live dir kept c'
 action:
   type: dispatch
   status: running
