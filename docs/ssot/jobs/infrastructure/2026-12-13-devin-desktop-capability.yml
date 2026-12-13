@@ -1,0 +1,70 @@
+id: 2026-12-13-devin-desktop-capability
+title: devin_desktop capability declared in ssot.host-software.yml + kk-macbook key fix
+card: conformance-devin-desktop-capability
+date: 2026-12-13
+runner: devin-dispatch worktree on con01 (SSOT-only; no push/deploy)
+
+context: >-
+  Conformance sweep 2026-12-12 flagged that the devin-desktop .deb on the
+  four ansible `devin_desktop_hosts` (tony-dell, tony-omen, tony-macbook,
+  mn01) was only verified by devin-desktop-update.yml's own asserts,
+  never by the declared-capability audit lane (host-ready-check.py +
+  verify-host-software.yml). Chose option (a): declare the capability.
+
+changes:
+  - "docs/ssot/infrastructure/ssot.host-software.yml: new `devin_desktop`
+    capability — probe `dpkg-query -W -f='${Package} ${Version}'
+    devin-desktop`, bootstrap manual, version REPORTED not gated (same
+    posture as devin_cli). Declared on tony-dell, tony-omen,
+    tony-macbook, mn01 — exactly the devin_desktop_hosts group."
+  - "Same file: hosts key `kk-macbook` renamed to `tony-macbook`. kk-macbook
+    is a dead tailnet identity that resolves nowhere, so the scheduled
+    host-ready-check ssh lane could never probe that host (its 'down'
+    status is not even counted in the fail-set). verify-host-software
+    masked this via sw_key_map; the alerter did not."
+  - "ansible/inventory/group_vars/all/main.yml: sw_key_map tony-macbook
+    now self-maps (loader/template var contract kept defined)."
+  - "scripts/ansible/ssot-inventory-parity.py: devin_desktop_hosts added
+    to the ssot_capability purpose-group check so group<->capability
+    drift is gated going forward (previously only mirrored
+    ubuntu_desktops)."
+
+verified:
+  probe_live: >-
+    Ran the exact probe string over ssh (same call shape as
+    host-ready-check) on all four hosts 2026-12-13: every one returns
+    `devin-desktop 3.17.16-1796795303`, rc=0. tony-macbook resolves and
+    answers; kk-macbook does not resolve (confirmed the rename was
+    required, not cosmetic).
+  probe_syntax: >-
+    Caught and fixed a real bug mid-change: card's suggested
+    `-f=%{Version}` is NOT valid dpkg-query showformat syntax (prints
+    literally); correct is `${Field}`. Also the format must be
+    single-quoted because both runners evaluate the probe through a
+    shell (`ssh host cmd` / `bash -c cmd`) — double quotes let the
+    remote shell expand ${Package} to empty.
+  parity_gate: >-
+    ssot-inventory-parity.py: 41 ok / 2 warn / 2 fail — the 2 FAILs
+    (inv-to-audit + audit-to-inv on the macbook audit-key mismatch) and
+    2 restic_backup warns are PRE-EXISTING on HEAD (verified via stash);
+    the change resolved the opencode/devin_cli purpose-group warns for
+    tony-macbook and added 4 OK findings for devin_desktop_hosts.
+  yaml: "both edited YAML files parse clean (yaml.safe_load)."
+
+followups:
+  - "Pre-existing parity FAILs unrelated to this card: ssot.audit.hosts.yml
+    declares key `macbook` while inventory/ssot_key_map use tony-macbook —
+    worth its own conformance card."
+  - "kk-mac (member iMac) remains in hosts: with ssh disabled — probes
+    return down, which host-ready-check intentionally does not count;
+    informational only."
+lessons:
+  - 'dpkg-query -W -f uses ${Field} not %{Field} — the card''s suggested
+    probe syntax would have printed literally and failed silently.'
+  - 'Capability probes run through TWO shell layers (ssh remote shell,
+    then bash -c in verify playbook) — any ${VAR} in a probe must be
+    single-quoted or it expands to empty on the remote.'
+  - "ssot.host-software.yml hosts: keys double as ssh targets for
+    host-ready-check.py — a key that isn't a resolvable hostname makes
+    the scheduled lane silently skip that host ('down' is not counted
+    in the fail-set)."
