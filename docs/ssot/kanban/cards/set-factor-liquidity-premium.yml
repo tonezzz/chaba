@@ -1,7 +1,7 @@
 id: set-factor-liquidity-premium
 title: SET factor disentangle — is mom6 edge just the liquidity/neglect premium?
 column: doing
-updated: 2026-12-13 12:56
+updated: 2026-12-13 13:00
 brief: 'OPS-2277 found the mom6 basket edge collapses under a liquidity floor (SET50 +183%->+56%, SET100 +372%->+94%)
   — momentum picks lean on thin names (JTS 31.8% of months @ ~5M THB/day). Question: is the factor momentum at all,
   or just an illiquidity/neglect premium? Test turnover (and a size proxy if derivable) as a STANDALONE sorting
@@ -55,6 +55,13 @@ comms:
     (no turnover col -> turnover=volume*close, THB). set50_stocks=51 names, set100_stocks=100 names, benches end
     2026-12-11, no zero/NaN volume. Writing research/liquidity_premium_test.py reusing set_factor_paper.py conventions
     (month-end rebalance, top-10 EW, 0.15% x portfolio turnover, 2016-01-04->2026-12-11).'
+- at: 2026-12-13 13:00
+  from: devin
+  text: 'DONE — verdict: mom6 adds NOTHING beyond turnover sorting; the edge IS the neglect premium. research/liquidity_premium_test.py
+    (set_factor_paper.py engine verbatim — mom6 reproduces +183.3%/+371.6% exactly). 2016-01-04->2026-12-11, top10
+    EW, 0.15% cost. SET50: liq_asc(bottom-10 turnover) +267%/sharpe0.77 > mom6 +183%/0.58 > mom6_illiq +146% > mom6_liq
+    +13%(dead) > liq_desc -3%. SET100: liq_asc +650%/1.11 > mom6_illiq +572%/0.94 > mom6 +372%/0.74 > mom6_liq +1%
+    > liq_desc -6%. Momentum dead insid'
 action:
   type: dispatch
   status: running
