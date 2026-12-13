@@ -100,35 +100,108 @@ def nums_after(cells, start=1):
     return out
 
 
+FOREIGN_CUR = ("เหรียญสหรัฐ", "ดอลลาร์", "USD", "ยูโร", "EUR", "เยน", "JPY",
+               "ปอนด์", "GBP", "สิงคโปร์", "SGD")
+
+
+def unit_mult_text(t):
+    for k, m in sorted(UNIT_MULT.items(), key=lambda x: -len(x[0])):
+        if k in t:
+            return m
+    return 1
+
+
+def currency_groups(rows):
+    """Parse 'หน่วย: ...' label cells in the header zone ->
+    [(label_col, currency, mult)]. A label covers columns from its own
+    index until the next label. currency: THB | FOREIGN."""
+    groups = []
+    for cells in rows[:12]:
+        for j, c in enumerate(cells):
+            if c is None:
+                continue
+            t = str(c)
+            if "หน่วย" not in t:
+                continue
+            cur = "FOREIGN" if any(k in t for k in FOREIGN_CUR) else "THB"
+            groups.append((j, cur, unit_mult_text(t)))
+    groups.sort()
+    return groups
+
+
+def col_currency(col, groups):
+    """Currency+mult of the group owning column `col` (nearest label <= col)."""
+    best = None
+    for j, cur, m in groups:
+        if j <= col:
+            best = (cur, m)
+        else:
+            break
+    return best or ("THB", 1)
+
+
 def pick_col(rows, ncols):
-    """Choose consolidated-current-period column index (0-based)."""
-    # 1) cell containing งบการเงินรวม
+    """Choose (col, mult) for consolidated-current-period THB column."""
+    groups = currency_groups(rows)
+    has_foreign = any(g[1] == "FOREIGN" for g in groups)
+    # foreign-currency-only sheet: skip rather than emit wrong-unit values
+    if groups and has_foreign and not any(g[1] == "THB" for g in groups):
+        return None, None
+
+    def ok_col(j):
+        if has_foreign and groups:
+            cur, _ = col_currency(j, groups)
+            return cur == "THB"
+        return True
+
+    def score_col(j):
+        return j if ok_col(j) else None
+
+    def grp_mult(j):
+        return col_currency(j, groups)[1] if groups else None
+
+    # 1) cell containing a consolidated marker (data cols start >=2;
+    #    col0/1 are label + note-ref)
+    CONS = ("งบการเงินรวม", "ข้อมูลทางการเงินรวม", "การเงินรวมเสมือน",
+            "consolidated")
     for cells in rows[:15]:
         for j, c in enumerate(cells):
-            if c and "งบการเงินรวม" in str(c):
-                return j
-    # 2) first 25xx/26xx year header (int or float cells -> "2568"/"2568.0")
+            if j < 2 or c is None:
+                continue
+            if any(k in str(c) for k in CONS):
+                jj = score_col(j)
+                if jj is not None:
+                    return jj, grp_mult(jj)
+    # 2) first year-header cell on a THB column — the cell must BE a
+    #    year ("2569", "2569.0", "พ.ศ. 2569"), not merely contain one
+    YR = re.compile(r"(?:พ\.?\s*ศ\.?\s*)?(?:25|26)\d\d(?:\.0+)?")
     for cells in rows[:15]:
         for j, c in enumerate(cells):
-            if c is not None:
-                s = str(c).strip()
-                if re.fullmatch(r"(?:25|26)\d\d(?:\.0+)?", s):
-                    return j
-    # 3) leftmost dense numeric column (data cols repeat per row; note-ref
-    #    cols are sparse). Columns ordered current->prior, so leftmost wins.
+            if j < 2 or c is None:
+                continue
+            if YR.fullmatch(str(c).strip()):
+                jj = score_col(j)
+                if jj is not None:
+                    return jj, grp_mult(jj)
+    # 3) leftmost dense numeric column on THB columns
     ncols = max((len(r) for r in rows), default=0)
     counts = [0] * ncols
     for cells in rows[5:80]:
         for j in range(2, min(len(cells), ncols)):
-            if to_num(cells[j]) is not None:
+            if to_num(cells[j]) is not None and ok_col(j):
                 counts[j] += 1
     if counts:
         mx = max(counts)
         if mx > 0:
             for j in range(2, ncols):
                 if counts[j] >= max(3, mx * 0.5):
-                    return j
-    return None
+                    return j, grp_mult(j)
+    # fallback: first numeric col
+    for cells in rows[:30]:
+        for j, n in nums_after(cells, 2):
+            _, m = col_currency(j, groups) if groups else (None, None)
+            return j, m
+    return None, None
 
 
 def value_at(cells, col):
@@ -196,7 +269,9 @@ def parse_period_title(rows):
 
 # ---- metric predicates (label = first cell text, stripped) ----
 def p_revenue(label):
-    return label.startswith("รวมรายได้")
+    l = label.strip()
+    return (l.startswith("รวมรายได้") or l.startswith("รายได้จากการขาย")
+            or l.startswith("รายได้จากสัญญา") or l.startswith("รายได้รวม"))
 
 
 def p_net_profit(label):
@@ -207,8 +282,7 @@ def p_net_profit(label):
     if any(b in l for b in bad):
         return False
     # net income for the period (Thai GAAP headline line)
-    if re.search(r"กำไร(?:\(ขาดทุน\))?สำหรับปี$", l) or \
-       re.search(r"ขาดทุนสำหรับปี$", l):
+    if re.search(r"(?:กำไร(?:\(ขาดทุน\))?|ขาดทุน)สำหรับ(?:ปี|รอบระยะเวลา)$", l):
         return True
     return "สุทธิ" in l and ("กำไร" in l or l.startswith("ขาดทุน"))
 
@@ -286,24 +360,29 @@ def val_for_row(cells, col):
 
 
 def extract_statement(rows, stmt, mult):
-    """Return dict of metric->value; first candidate row yielding a number wins."""
-    col = pick_col(rows, max(len(r) for r in rows) if rows else 0)
+    """Return (metric->value dict, effective_mult). First candidate row
+    yielding a number wins; parent-attributable lines preferred."""
+    col, cmult = pick_col(rows, max(len(r) for r in rows) if rows else 0)
+    if col is None:
+        return {}, None
+    m = cmult if cmult is not None else mult
     out = {}
     for _stmt, field, pred in [m for m in METRICS if m[0] == stmt]:
         cands = find_all_metrics(rows, pred)
-        if field == "equity_parent":
+        if field in ("equity_parent", "net_profit_parent"):
             # parent-attributable first, then total-incl-minority
-            cands.sort(key=lambda c: 0 if ("บริษัทใหญ่" in c[1] or
-                                           "บริษัทมารดา" in c[1]) else 1)
-        elif field == "eps":
+            cands.sort(key=lambda c: 0 if any(k in c[1] for k in
+                           ("บริษัทใหญ่", "บริษัทมารดา", "บริษัทแม่",
+                            "ส่วนของบริษัท")) else 1)
+        if field == "eps":
             # prefer basic EPS over diluted/section headers
             cands.sort(key=lambda c: 0 if "ขั้นพื้นฐาน" in c[1] else 1)
         for _, _lab, cells in cands:
             v = val_for_row(cells, col)
             if v is not None:
-                out[field] = v * (1 if field == "eps" else mult)
+                out[field] = v * (1 if field == "eps" else m)
                 break
-    return out
+    return out, m
 
 
 def sheet_rows_xlsx(xfp):
@@ -419,7 +498,9 @@ def pick_best_sheet(cand, want_period, want_end):
             score += 1
         # prefer consolidated marker presence
         head = " ".join(row_text(c) for c in rows[:15])
-        if "งบการเงินรวม" in head:
+        CONS_MARK = ("งบการเงินรวม", "ข้อมูลทางการเงินรวม",
+                     "การเงินรวมเสมือน", "consolidated")
+        if any(k in head for k in CONS_MARK):
             score += 1
         if score > best_score:
             best, best_score = (sn, rows), score
@@ -459,13 +540,13 @@ def main():
                         period = want_period
                     if want_end:
                         end = want_end
-                    vals = extract_statement(rows, stmt, mult)
+                    vals, eff_mult = extract_statement(rows, stmt, mult)
                     if not vals:
                         continue
                     row = {"ticker": tdir, "kind": "xlsx_fs",
                            "statement": stmt, "period": period,
                            "endDate": end, "sheet": sn,
-                           "source_zip": zf, "units_mult": mult,
+                           "source_zip": zf, "units_mult": eff_mult,
                            "period_src": "api" if want_period else "header"}
                     row.update(vals)
                     pending.append(row)
