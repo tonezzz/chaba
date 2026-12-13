@@ -29,7 +29,11 @@
 #                 progress
 #                 -> commit tracked WIP to rescue/<host>-wip-<epoch>
 #                    (pushed to origin; bundle fallback), back to master,
-#                    then the same ff-only -> safe-pull path
+#                    then the same ff-only -> safe-pull path.
+#                    Paths matching repo_sync_rescue_exclude_paths are
+#                    NOT rescued: they stay dirty in the worktree so
+#                    checkout-master cannot revert appended job output
+#                    (OPS-2329 — experiments/**/data/*.csv lab series).
 #
 # NEVER touched (reported as attention, board-alerted):
 #   stuck      — .git/MERGE_HEAD|rebase-merge|rebase-apply|CHERRY_PICK_HEAD
@@ -100,6 +104,16 @@
     # (clean-behind/wip-behind stay recoverable; the alert catches a
     # recover lane that is failing or not running — OPS-2059)
     repo_sync_stale_behind: 200
+    # Repo-relative pathspecs EXCLUDED from the wip-behind rescue commit
+    # (OPS-2329 / card repo-sync-recover-wip-rescue-reverts-tra-d05a83).
+    # Producer-owned volatile outputs (append-only job data rewritten
+    # daily on exec checkouts) are left dirty in the worktree: the rescue
+    # branch then differs from master only in non-data files, so
+    # `git checkout master` preserves the appends instead of reverting
+    # them to the last committed snapshot. Entries are plain git
+    # pathspecs, wrapped in ':(exclude)' for `git add -u`.
+    repo_sync_rescue_exclude_paths:
+      - "experiments/**/data/**"
 
   tasks:
     - name: Probe checkout state (read-only)
@@ -378,12 +392,34 @@
             TS=$(date +%s)
             BR="rescue/$(hostname)-wip-$TS"
             git -C "$REPO" checkout -q -b "$BR" || { echo '{"class":"'"$CLASS"'","error":"rescue branch failed"}'; exit 1; }
-            git -C "$REPO" add -u
+            # Producer-owned volatile outputs (repo_sync_rescue_exclude_paths,
+            # default experiments/**/data/**) are NOT rescued: they stay
+            # dirty in the worktree so checkout-master cannot revert
+            # appended job data to the last committed snapshot (OPS-2329).
+            # Unstage excluded paths first so pre-staged data cannot slip
+            # into the rescue commit.
+            EXC=()
+            DATA_PAT=()
+            while IFS= read -r p; do
+              [ -n "$p" ] || continue
+              EXC+=(":(exclude)$p")
+              DATA_PAT+=("$p")
+            done < <(python3 -c 'import json,os; [print(p) for p in json.loads(os.environ.get("RESCUE_EXCLUDE_JSON","[]"))]' 2>/dev/null)
+            if [ "${#DATA_PAT[@]}" -gt 0 ]; then
+              git -C "$REPO" reset -q -- "${DATA_PAT[@]}" 2>/dev/null || true
+            fi
+            if [ "${#EXC[@]}" -gt 0 ]; then
+              git -C "$REPO" add -u -- . "${EXC[@]}"
+            else
+              git -C "$REPO" add -u
+            fi
+            COMMITTED=""
             if ! git -C "$REPO" diff --cached --quiet; then
               git -C "$REPO" -c user.name="Ansible RepoSyncRecover" \
                 -c user.email="ansible-recover@chaba.local" \
                 commit --no-verify -q -m "WIP rescue: tracked checkout changes preserved by repo-sync-recover ($TS)" \
                 || { git -C "$REPO" checkout -q master 2>/dev/null; echo '{"class":"'"$CLASS"'","error":"rescue commit failed"}'; exit 1; }
+              COMMITTED=1
               if timeout 60 git -C "$REPO" push -q origin "$BR" 2>/dev/null; then
                 RESULT="$RESULT"' ,"rescue_branch": "'"$BR"'", "rescue_pushed": true'
               else
@@ -394,6 +430,18 @@
               fi
             fi
             git -C "$REPO" checkout -q master || { echo '{"class":"'"$CLASS"'","error":"return to master failed"}'; exit 1; }
+            # Guard: flag excluded-pattern paths that still landed in the
+            # rescue commit (pattern miss) so a data wipe stays visible in
+            # the report; rescue_excluded_dirty counts the excluded paths
+            # left dirty in the worktree — the appends the rescue preserved.
+            if [ -n "$COMMITTED" ] && [ "${#DATA_PAT[@]}" -gt 0 ]; then
+              DIP=$(git -C "$REPO" diff --name-only "${BR}^" "$BR" -- "${DATA_PAT[@]}" | tr '\n' ',' | sed 's/,$//; s/"/\\"/g')
+              [ -n "$DIP" ] && RESULT="$RESULT"' ,"rescue_data_paths": "'"$DIP"'"'
+            fi
+            if [ "${#DATA_PAT[@]}" -gt 0 ]; then
+              EXCL=$(git -C "$REPO" status --porcelain -- "${DATA_PAT[@]}" | wc -l | tr -d ' ')
+              RESULT="$RESULT"' ,"rescue_excluded_dirty": '"$EXCL"
+            fi
           fi
           BEFORE=$(git -C "$REPO" rev-parse --short HEAD)
           # fast path: plain ff-only merge — no locks, no autostash, no
@@ -422,6 +470,8 @@
           RESULT="$RESULT"' ,"action": "skipped-'"$CLASS"'"'
         fi
         echo "$RESULT}"
+      environment:
+        RESCUE_EXCLUDE_JSON: "{{ repo_sync_rescue_exclude_paths | default(['experiments/**/data/**']) | to_json }}"
       args:
         executable: /bin/bash
       register: recover_result
