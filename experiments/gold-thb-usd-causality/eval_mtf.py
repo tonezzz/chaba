@@ -44,6 +44,9 @@ VARIANTS = [
 ]
 
 
+FILL = sys.argv[1] if len(sys.argv) > 1 else "close"  # or "next-open"
+
+
 def main():
     df = pt.load()
     df = df[df.index <= pd.Timestamp(END)]
@@ -54,7 +57,8 @@ def main():
         d = df.join(feats) if kw else df
         led, trades = pt.run(d, START,
                              mtf_gate=kw.get("gate"),
-                             mtf_sell_max=kw.get("sell_max"))
+                             mtf_sell_max=kw.get("sell_max"),
+                             fill=FILL)
         s = pt.summarize(led, trades)
         results[name] = s
         print(f"{name:14s} rt={s['n_roundtrips']:3d} "

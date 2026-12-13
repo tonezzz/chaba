@@ -13,9 +13,20 @@ Volume overlay: GC=F daily volume / 60d rolling median (min_periods=30);
   is unreliable pre-~2023 — sparse tiny values). vol5 = 5d mean ratio.
   Filters: --vol-buy-max X (buy only if vol5<=X), --vol-sell-min Y.
 
+Timing convention: signal computed at close of day d. Default
+fill="close" transacts at that close (entry_thb = px_bg). With
+fill="next-open" the signal pends and fills at the NEXT session's
+open: BUY pays bg_open = xau_open*thb_open*BG_OZ, SELL_GOLD receives
+xau_open USD/oz, CONVERT exchanges at thb_open. The pos column then
+shows the true economic state (still FLAT/LONG overnight after a
+signal). Requires data/xau_usd_ohlc.csv (collect.py SERIES entry);
+opens fall back to same-day close when a bar is missing.
+
 Run:  .venv/bin/python paper_trade.py --from 2026-11-01 --tag oos
       .venv/bin/python paper_trade.py --from 2015-06-01 --tag insample-vol \
           --vol-buy-max 1.0 --vol-sell-min 1.0
+      .venv/bin/python paper_trade.py --from 2015-06-01 --tag insample-no \
+          --fill next-open
 """
 import argparse
 import json
@@ -97,13 +108,29 @@ def load(hyst=HYST_BUF):
     else:
         df["vol5"] = np.nan
     df["thb_state"] = thb_hyst_state(df["thb"], df["med20"], hyst)
+    # next-open fill prices: per-leg opens of the composite instrument.
+    # xau leg needs GC=F OHLC (xau_usd_ohlc.csv); thb leg already OHLC.
+    ohlc = LAB / "xau_usd_ohlc.csv"
+    if ohlc.exists():
+        xau_o = pd.read_csv(ohlc, parse_dates=["date"]
+                            ).set_index("date")["open"].astype(float)
+        df["xau_open"] = xau_o.reindex(df.index, method="ffill") \
+            .fillna(df["xau"])
+        df["thb_open"] = thb["open"].reindex(df.index, method="ffill") \
+            .fillna(df["thb"])
+        df["bg_open"] = df["xau_open"] * df["thb_open"] * BG_OZ
+    else:
+        print("WARN: xau_usd_ohlc.csv missing — --fill next-open disabled",
+              file=sys.stderr)
+        df["xau_open"] = df["thb_open"] = df["bg_open"] = np.nan
     return df.dropna(subset=["r5_xau", "med20"])
 
 
 def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
-        mtf_sell_max=None):
+        mtf_sell_max=None, fill="close"):
     pos = "FLAT"
     entry_thb = sell_xau = sell_date = conv_deadline = None
+    pending = None          # next-open: (kind, signal_date) awaiting fill
     trades = []
     rows = []
 
@@ -116,15 +143,61 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
             return v >= vol_sell_min
         return True
 
+    def fillable(r, col):
+        v = r.get(col)
+        return not (v is None or (isinstance(v, float) and np.isnan(v)))
+
     for d, r in df.iterrows():
         if d < pd.Timestamp(start):
             continue
         px_bg = r["xau_thb_bg"]
         thb = r["thb"]
+        action = ""
+
+        # next-open: yesterday's signal fills at THIS session's open.
+        # pos/mtm then reflect the true economic state all along.
+        if fill == "next-open" and pending is not None:
+            kind, sig_d = pending
+            pending = None
+            if kind == "BUY":
+                pos = "LONG"
+                entry_thb = float(r["bg_open"])
+                action = "BUY"
+                trades.append(dict(
+                    date=str(d.date()), sig_date=str(sig_d.date()),
+                    side="BUY", xau_thb_bg=round(entry_thb, 2),
+                    thb=round(float(r["thb_open"]), 4)))
+            elif kind == "SELL":
+                pos = "USD_LEG"
+                sell_xau = float(r["xau_open"])
+                sell_date = d
+                conv_deadline = d + pd.Timedelta(days=CONV_DAYS)
+                action = "SELL->USD_LEG"
+                trades.append(dict(
+                    date=str(d.date()), sig_date=str(sig_d.date()),
+                    side="SELL_GOLD", xau=round(sell_xau, 2),
+                    thb=round(float(r["thb_open"]), 4),
+                    xau_thb_bg=round(float(r["bg_open"]), 2),
+                    note="convert within 21d"))
+            elif kind == "CONVERT":
+                conv_thb = float(r["thb_open"])
+                proceeds_thb = sell_xau * BG_OZ * conv_thb
+                pnl = proceeds_thb - entry_thb
+                trades.append(dict(
+                    date=str(d.date()), sig_date=str(sig_d.date()),
+                    side="CONVERT", days_held=int((d - sell_date).days),
+                    conv_thb=round(conv_thb, 4),
+                    proceeds_thb=round(proceeds_thb, 2),
+                    entry_thb=round(entry_thb, 2),
+                    pnl_thb=round(pnl, 2),
+                    pnl_pct=round(pnl / entry_thb * 100, 2)))
+                pos = "FLAT"
+                entry_thb = None
+                action = "CONVERT->FLAT"
+
         weak = thb > REGIME_HI
         strong = thb < REGIME_LO
         regime = "weak-baht" if weak else ("strong-baht" if strong else "neutral")
-        action = ""
         v5 = r.get("vol5", np.nan)
         v5 = None if (isinstance(v5, float) and np.isnan(v5)) else float(v5)
 
@@ -136,12 +209,16 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                 ms = 0.0 if (ms is None or (isinstance(ms, float) and np.isnan(ms))) else float(ms)
                 buy_ok = buy_ok and ms >= mtf_gate
             if buy_ok:
-                pos = "LONG"
-                entry_thb = px_bg
-                action = "BUY"
-                trades.append(dict(date=str(d.date()), side="BUY",
-                                   xau_thb_bg=round(px_bg, 2), thb=round(thb, 4),
-                                   vol5=round(v5, 2) if v5 is not None else None))
+                if fill == "next-open":
+                    if fillable(r, "bg_open"):
+                        pending = ("BUY", d)
+                else:
+                    pos = "LONG"
+                    entry_thb = px_bg
+                    action = "BUY"
+                    trades.append(dict(date=str(d.date()), side="BUY",
+                                       xau_thb_bg=round(px_bg, 2), thb=round(thb, 4),
+                                       vol5=round(v5, 2) if v5 is not None else None))
 
         elif pos == "LONG":
             sell_ok = (r["r5_xau"] > SPIKE and r["thb_state"] == "above"
@@ -151,32 +228,40 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                 if not (ms is None or (isinstance(ms, float) and np.isnan(ms))):
                     sell_ok = sell_ok and float(ms) <= mtf_sell_max
             if sell_ok:
-                pos = "USD_LEG"
-                sell_xau = r["xau"]
-                sell_date = d
-                conv_deadline = d + pd.Timedelta(days=CONV_DAYS)
-                action = "SELL->USD_LEG"
-                trades.append(dict(date=str(d.date()), side="SELL_GOLD",
-                                   xau=r["xau"], thb=round(thb, 4),
-                                   xau_thb_bg=round(px_bg, 2),
-                                   vol5=round(v5, 2) if v5 is not None else None,
-                                   note="convert within 21d"))
+                if fill == "next-open":
+                    if fillable(r, "xau_open"):
+                        pending = ("SELL", d)
+                else:
+                    pos = "USD_LEG"
+                    sell_xau = r["xau"]
+                    sell_date = d
+                    conv_deadline = d + pd.Timedelta(days=CONV_DAYS)
+                    action = "SELL->USD_LEG"
+                    trades.append(dict(date=str(d.date()), side="SELL_GOLD",
+                                       xau=r["xau"], thb=round(thb, 4),
+                                       xau_thb_bg=round(px_bg, 2),
+                                       vol5=round(v5, 2) if v5 is not None else None,
+                                       note="convert within 21d"))
 
         elif pos == "USD_LEG":
             if r["thb_state"] == "above" or d >= conv_deadline:
-                proceeds_thb = sell_xau * BG_OZ * thb   # USD proceeds -> THB per BG
-                pnl = proceeds_thb - entry_thb
-                trades.append(dict(
-                    date=str(d.date()), side="CONVERT",
-                    days_held=int((d - sell_date).days),
-                    conv_thb=round(thb, 4),
-                    proceeds_thb=round(proceeds_thb, 2),
-                    entry_thb=round(entry_thb, 2),
-                    pnl_thb=round(pnl, 2),
-                    pnl_pct=round(pnl / entry_thb * 100, 2)))
-                pos = "FLAT"
-                entry_thb = None
-                action = "CONVERT->FLAT"
+                if fill == "next-open":
+                    if fillable(r, "thb_open"):
+                        pending = ("CONVERT", d)
+                else:
+                    proceeds_thb = sell_xau * BG_OZ * thb   # USD proceeds -> THB per BG
+                    pnl = proceeds_thb - entry_thb
+                    trades.append(dict(
+                        date=str(d.date()), side="CONVERT",
+                        days_held=int((d - sell_date).days),
+                        conv_thb=round(thb, 4),
+                        proceeds_thb=round(proceeds_thb, 2),
+                        entry_thb=round(entry_thb, 2),
+                        pnl_thb=round(pnl, 2),
+                        pnl_pct=round(pnl / entry_thb * 100, 2)))
+                    pos = "FLAT"
+                    entry_thb = None
+                    action = "CONVERT->FLAT"
 
         if pos == "LONG":
             mtm = px_bg - entry_thb
@@ -238,6 +323,10 @@ def main():
                     help="FLAT->BUY requires mtf_score >= N (implies --mtf-log)")
     ap.add_argument("--mtf-sell-max", type=float, default=None,
                     help="block SELL_GOLD while mtf_score > N (implies --mtf-log)")
+    ap.add_argument("--fill", choices=["close", "next-open"],
+                    default="close",
+                    help="execution convention: signal-close fill (default) "
+                         "or next-session open (PIT; needs xau_usd_ohlc.csv)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load(hyst=a.hyst)
@@ -247,8 +336,12 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import mtf as mtf_mod
         df = df.join(mtf_mod.mtf_features(df))
+    if a.fill == "next-open" and df["bg_open"].isna().all():
+        sys.exit("ERROR: --fill next-open needs data/xau_usd_ohlc.csv "
+                 "(run collect.py first)")
     led, trades = run(df, a.start, a.vol_buy_max, a.vol_sell_min,
-                      mtf_gate=a.mtf_gate, mtf_sell_max=a.mtf_sell_max)
+                      mtf_gate=a.mtf_gate, mtf_sell_max=a.mtf_sell_max,
+                      fill=a.fill)
     tag = a.tag
     led.to_csv(OUT / f"ledger_{tag}.csv", index=False)
     with open(OUT / f"trades_{tag}.json", "w") as f:
@@ -260,6 +353,7 @@ def main():
     s["hyst_buf"] = a.hyst
     s["mtf_gate"] = a.mtf_gate
     s["mtf_sell_max"] = a.mtf_sell_max
+    s["fill"] = a.fill
     s["end"] = a.end or str(df.index[-1].date())
     with open(OUT / f"summary_{tag}.json", "w") as f:
         json.dump(s, f, indent=2)

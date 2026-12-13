@@ -27,11 +27,20 @@ any backtest number in the trading labs
 - [ ] Default fill convention is **signal-close** (you transact at the
       print that generated the signal) — mildly optimistic, uniform
       across variants so *relative* rankings survive.
-- [ ] For absolute-return claims, re-run with `--fill next-open`
-      (`research/set_backtest.py`): signal at close *i* fills at open
-      *i+1*; entry day earns open→close, exit day earns
-      prevclose→open. Verified by telescoping test (buy open → sell
-      open reproduces exactly).
+- [ ] For absolute-return claims, re-run with `--fill next-open`:
+      - `research/set_backtest.py --fill next-open` — SET indices
+        (signal close *i* → fill open *i+1*; verified by telescoping).
+      - `live/paper_trade.py --fill next-open` — gold lab; needs
+        `data/xau_usd_ohlc.csv` (GC=F OHLC, maintained by collect.py).
+        Deferred-fill state machine: signal pends, fills at next
+        session's open; `pos`/`mtm` show the true economic state.
+      - `research/backtest.py` (gold directional) — close-only, not
+        yet ported.
+- [ ] Measured close-fill optimism (2026-12-13): SET family table —
+      no ranking flips, MAI dual-mom+mtf-g0 sharpe 0.54→0.55 under
+      next-open. Gold lab 2015→2026-10 — realized P&L ~15% hot under
+      close-fill (+47.8k → +40.6k THB baseline); all variant rankings
+      preserved.
 - [ ] Cost per side is applied per transition (currently 0.15% —
       ETF-like friction; revisit if the instrument becomes a
       single-stock or thin ETF).
@@ -54,6 +63,13 @@ any backtest number in the trading labs
 ## 4. Data integrity
 
 - [ ] Prices are split/dividend adjusted as needed for the horizon.
+- [ ] **Frozen bad prints**: append-only collectors freeze first-seen
+      values — `xau_usd.csv` holds ~180 days (2015→2026 eval window)
+      where the close diverges >$50 from GC=F truth (Alpha Vantage
+      stale ticks; verified vs GLGC/GLD on 2026-01-30 crash day).
+      7 coincide with actual gold-strategy signal dates. Cross-check
+      signal series against an OHLC twin before trusting absolute
+      results; carded for rebuild.
 - [ ] Missing bars are halts/hole days, not silently ffilled through —
       check `ffill` limits on thin series.
 - [ ] Fundamentals (if ever used) are as-of: restated values leak the
@@ -76,7 +92,9 @@ any backtest number in the trading labs
 | Harness | PIT status |
 |---|---|
 | `research/set_backtest.py` | causal features ✓, `--fill next-open` ✓, index-level ✓ |
-| `research/backtest.py` (gold) | causal ✓, close-fill only (xau_usd.csv is close-only — next-open needs GC=F open fetch, deferred) |
-| `live/mtf.py` | HTF one-bar lag ✓ |
+| `live/paper_trade.py` + `eval_mtf.py` | causal ✓, `--fill next-open` ✓ (needs xau_usd_ohlc.csv), OOS ledgers live |
+| `research/backtest.py` (gold) | causal ✓, close-fill only — next-open not ported |
 | `live/*_paper_trade.py` | OOS signal ledgers, close marks — ground truth for signals |
-| stock-level work | **blocked on PIT constituents card** |
+| `live/mtf.py` | HTF one-bar lag ✓ |
+| `data/xau_usd.csv` | **~180 frozen bad prints in eval window** — rebuild carded |
+| stock-level work | **blocked on OPS-2289 PIT constituents** |

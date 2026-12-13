@@ -46,6 +46,9 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 #            'inv_close' writes date,close of 1/price (USD->EUR convention)
 SERIES = {
     "xau_usd.csv": ("GC=F", "close", None),
+    # OHLC twin of xau_usd — opens feed --fill next-open backtests
+    # (live/paper_trade.py). Same GC=F source; close col kept in sync.
+    "xau_usd_ohlc.csv": ("GC=F", "ohlc", None),
     "usd_thb.csv": ("THB=X", "ohlc", None),
     "usd_eur.csv": ("EURUSD=X", "inv_close", None),
     "xag_usd.csv": ("SI=F", "close", None),
