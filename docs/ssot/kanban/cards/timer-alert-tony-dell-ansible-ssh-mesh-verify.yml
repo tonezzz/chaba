@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-ansible-ssh-mesh-verify
 title: Timer ansible-ssh-mesh-verify on tony-dell failing
-column: backlog
-updated: 2026-12-10 08:54
+column: done
+updated: 2026-12-13 17:06
 priority: high
 tags:
 - timer-alert
@@ -16,15 +16,24 @@ comms:
   text: card captured via board-api
 - at: 2026-12-10 08:54
   from: devin
-  text: '[still suspicious] Last run (12-10 08:35) of `ansible-ssh-mesh-verify.service` on `tony-dell`
-    result=exit-code — investigate journal: `journalctl --user -u ansible-ssh-mesh-verify.service` on
-    the host. See CMS `timer-timeline-tony-dell`.'
+  text: '[still suspicious] Last run (12-10 08:35) of `ansible-ssh-mesh-verify.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-ssh-mesh-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-10 19:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'The goal is to investigate and resolve the failure of the `ansible-ssh-mesh-verify.service` timer
-  on host `tony-dell`, which exited with an error code on 2026-12-10 at 08:35. Host: tony-dell. Repo:
-  chaba. Constraints: Inspect the systemd journal using `journalctl --user -u ansible-ssh-mesh-verify.service`
-  on `tony-dell` and reference CMS `timer-timeline-tony-dell` to diagnose the root cause. The testable
-  done-condition is that the underlying failure is identified and corrected, and a subsequent manual run
-  or timer check of `ansible-ssh-mesh-verify.service` on `tony-dell` completes with exit status 0.'
+- at: 2026-12-13 17:06
+  from: devin
+  text: 'closed in timer-alert cleanup sweep: live-verify shows the underlying timer now Result=success — the alert
+    condition healed. timer-sentinel live-verifies before any reopen, so this stays closed unless the failure genuinely
+    recurs.'
+- at: 2026-12-13 17:06
+  from: tony
+  text: closed by tony
+spec: 'The goal is to investigate and resolve the failure of the `ansible-ssh-mesh-verify.service` timer on host
+  `tony-dell`, which exited with an error code on 2026-12-10 at 08:35. Host: tony-dell. Repo: chaba. Constraints:
+  Inspect the systemd journal using `journalctl --user -u ansible-ssh-mesh-verify.service` on `tony-dell` and reference
+  CMS `timer-timeline-tony-dell` to diagnose the root cause. The testable done-condition is that the underlying
+  failure is identified and corrected, and a subsequent manual run or timer check of `ansible-ssh-mesh-verify.service`
+  on `tony-dell` completes with exit status 0.'
+action:
+  status: done
