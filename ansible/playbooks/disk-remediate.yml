@@ -9,10 +9,13 @@
 #     nothing is deleted unless `-e disk_remediate_apply=true` is passed;
 #   * only REBUILDABLE / ephemeral Tier-1 candidates are cleaned (uv, pip,
 #     npm/pnpm caches, go-build, apt cache, journal vacuum, old pytest tmp,
-#     unused podman images). Volumes are report-only — a stopped quadlet's
-#     named volume is indistinguishable from an orphan until it restarts
-#     (2026-12-13 omen: tei-hf-cache/ollama-data class of loss).
-#     Never user documents, never personal caches on macOS member devices;
+#     stale podman pull-staging dirs under /var/tmp, unused podman images).
+#     Volumes and disabled snap revisions are report-only — a stopped
+#     quadlet's named volume is indistinguishable from an orphan until it
+#     restarts (2026-12-13 omen: tei-hf-cache/ollama-data class of loss),
+#     and snap revision removal is a package-manager mutation, not cache
+#     cleanup. Never user documents, never personal caches on macOS member
+#     devices;
 #   * pressure-based: when needs_fix is true (>= ceiling or < free floor),
 #     Tier-1 cleanup runs regardless of per-cache caps (caps are report hints).
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
@@ -43,6 +46,11 @@
     disk_root_max_pct_default: 90
     disk_journal_vacuum: 500M
     disk_pytest_tmp_max_age_days: 14
+    disk_pytest_keep_newest: 3        # pytest-of-*/pytest-N basetemps kept per user dir
+    # podman pull-staging dirs (/var/tmp/container_images_storage*) are
+    # deleted by podman on success and by tmpfiles R! on boot — a staging
+    # dir older than this is orphaned by definition (killed pull).
+    disk_podman_pulltmp_max_age_days: 7
     # informational caps (reported); pressure-based cleanup ignores caps
     disk_uv_cap_gib: 8
     disk_pip_cap_mib: 1024
@@ -203,6 +211,53 @@
       failed_when: false
       register: disk_var_du
 
+    # Same class as the probes above: /var/tmp podman pull-staging dirs
+    # orphaned by killed pulls (omen 2026-12-13: 13 dirs ~27G on /) and
+    # disabled snap revisions (omen: 11 revs ~4.3G under /var/lib/snapd).
+    # Both are report-only telemetry here; the staging dirs get an
+    # age-gated T1 delete below.
+    - name: Probe stale podman pull-staging dirs (report-only)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        find /var/tmp -maxdepth 1 -type d \
+          -name 'container_images_storage*' \
+          -mtime +{{ disk_podman_pulltmp_max_age_days }} \
+          -exec du -sk {} + 2>/dev/null \
+          | awk '{n++; s+=$1} END {printf "%d %d", n+0, s+0}'
+      args:
+        executable: /bin/bash
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_pulltmp_probe
+
+    - name: Probe disabled snap revisions (report-only, become)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if ! command -v snap >/dev/null 2>&1; then
+          echo "0 0"
+          exit 0
+        fi
+        count=0
+        total_kib=0
+        while read -r name rev; do
+          [ -n "${name:-}" ] || continue
+          snapfile="/var/lib/snapd/snaps/${name}_${rev}.snap"
+          if [ -f "$snapfile" ]; then
+            size=$(stat -c %s "$snapfile")
+            total_kib=$((total_kib + size / 1024))
+            count=$((count + 1))
+          fi
+        done < <(snap list --all | awk 'NR>1 && $6=="disabled" {print $1, $3}')
+        echo "$count $total_kib"
+      args:
+        executable: /bin/bash
+      become: true
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_snap_disabled
+
     - name: Parse structural probe sizes
       ansible.builtin.set_fact:
         # lsof SIZE/OFF is bytes for regular files; -1 count = lsof absent
@@ -211,6 +266,14 @@
           {{ (((disk_lsof_del.stdout.split()[1] | default('0')) | int)
               / 1048576) | round(1) }}
         disk_var_top: "{{ disk_var_du.stdout_lines | default([]) | join(' ; ') }}"
+        disk_pulltmp_count: "{{ (disk_pulltmp_probe.stdout.split()[0] | default('0')) | int }}"
+        disk_pulltmp_mib: >-
+          {{ (((disk_pulltmp_probe.stdout.split()[1] | default('0')) | int)
+              / 1024) | round(1) }}
+        disk_snap_disabled_count: "{{ (disk_snap_disabled.stdout.split()[0] | default('0')) | int }}"
+        disk_snap_disabled_mib: >-
+          {{ (((disk_snap_disabled.stdout.split()[1] | default('0')) | int)
+              / 1024) | round(1) }}
 
     - name: Compute disk level
       ansible.builtin.set_fact:
@@ -249,6 +312,10 @@
           - >-
             deleted-open: {{ disk_delopen_count }} inodes ~{{ disk_delopen_mib }}MiB
             (lsof +L1 dedup dev:inode; -1 = lsof absent) | /var top: {{ disk_var_top | default('n/a') }}
+          - >-
+            pull-staging: {{ disk_pulltmp_count }} dirs ~{{ disk_pulltmp_mib }}MiB
+            (container_images_storage* older than {{ disk_podman_pulltmp_max_age_days }}d) |
+            disabled snaps: {{ disk_snap_disabled_count }} revs ~{{ disk_snap_disabled_mib }}MiB (report-only)
 
     - name: Write normalized disk status JSON (assessment)
       ansible.builtin.copy:
@@ -377,6 +444,40 @@
         - not ansible_check_mode
       tags: [fix]
 
+    # The task above only removes whole pytest-of-* dirs older than
+    # disk_pytest_tmp_max_age_days. Interrupted runs also orphan the
+    # pytest-N basetemps INSIDE a still-fresh pytest-of-* dir (omen
+    # 2026-12-13: pytest-{0,1,6,7,8} ~683M each). pytest itself keeps
+    # pytest-current + 3 numbered dirs; mirror that retention here.
+    - name: Prune stale pytest basetemps inside pytest-of-* dirs (T1, count-gated)
+      ansible.builtin.shell: |
+        set -eu
+        keep={{ disk_pytest_keep_newest | int }}
+        shopt -s nullglob
+        for base in /var/tmp/pytest-of-*; do
+          [ -d "$base" ] || continue
+          find "$base" -mindepth 1 -maxdepth 1 -type d -name 'pytest-*' \
+            -printf '%T@ %p\n' \
+            | sort -rn \
+            | tail -n +$((keep + 1)) \
+            | cut -d' ' -f2- \
+            | while IFS= read -r d; do
+                echo "$d"
+                rm -rf "$d"
+              done
+        done
+      args:
+        executable: /bin/bash
+      become: true
+      register: disk_pytest_basetemp_clean
+      changed_when: (disk_pytest_basetemp_clean.stdout | trim | length) > 0
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+      tags: [fix]
+
     - name: Vacuum journal (T1, pressure-based)
       ansible.builtin.command: "{{ disk_journal_bin }} --vacuum-size={{ disk_journal_vacuum }}"
       become: true
@@ -400,6 +501,31 @@
         - disk_remediate_apply | bool
         - not ansible_check_mode
         - disk_podman_bin | length > 0
+      tags: [fix]
+
+    # Distinct leak class from graphroot image bloat: containers/image
+    # stages pulls under /var/tmp/container_images_storage* and only
+    # deletes them on success (tmpfiles R! covers /var/tmp on boot, but
+    # omen ran 6d without reboot when 13 killed tei pulls orphaned ~27G).
+    # Age-gate makes an in-flight pull safe — a live staging dir's mtime
+    # is fresh.
+    - name: Remove stale podman pull-staging dirs (T1, ephemeral, age-gated)
+      ansible.builtin.shell: |
+        set -eu
+        find /var/tmp -maxdepth 1 -type d \
+          -name 'container_images_storage*' \
+          -mtime +{{ disk_podman_pulltmp_max_age_days }} \
+          -print -exec rm -rf {} +
+      args:
+        executable: /bin/bash
+      become: true
+      register: disk_pulltmp_clean
+      changed_when: (disk_pulltmp_clean.stdout | trim | length) > 0
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
       tags: [fix]
 
     - name: Report podman volume orphans (T1 report-only — never auto-deleted)
