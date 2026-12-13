@@ -1,7 +1,7 @@
 id: timer-alert-idc03-nlm-queue-watch
 title: Timer nlm-queue-watch on idc03 failing
-column: backlog
-updated: 2026-12-13 17:14
+column: doing
+updated: 2026-12-13 17:15
 priority: high
 tags:
 - timer-alert
@@ -59,6 +59,9 @@ comms:
 - at: 2026-12-13 17:14
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: idc02
+  text: claimed
 spec: 'Investigate the failure of the user systemd timer `nlm-queue-watch.service` on host idc03, which exited with
   a non-zero exit code at 06:22 on 12-10. Repo: chaba (fleet ops, systemd, host services, timer). Constraints: run
   diagnostics via SSH/journalctl on idc03 as specified in the card note and review CMS timer-timeline-idc03 without
@@ -66,9 +69,13 @@ spec: 'Investigate the failure of the user systemd timer `nlm-queue-watch.servic
   failure in the journal logs, document the finding in the card comments, and either resolve the underlying issue
   or provide a clear remediation plan.'
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
   executor: devin
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:15
