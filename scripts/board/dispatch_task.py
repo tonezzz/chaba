@@ -69,6 +69,16 @@ Rails: you are processing kanban card '{id}' (docs/ssot/kanban/cards/{id}.yml).
   'no-op: <reason>' as its own card comms line — merge-sweep's verified
   gate accepts it as the deliverable. A zero-commit finish with no
   marker fails the gate and burns a retry.
+- Job cards (the spec adds/changes docs/ssot/infrastructure/ssot.jobs.yml
+  entries or systemd/ units): 'merged to master' is NOT done — dispatch
+  close-out does not install units. The card's done-when must carry
+  install evidence (auto_done_when: file_exists on the committed
+  systemd/generated/<host>/<id>.timer + service_active:<id>.timer@<ssh-
+  alias>, plus first-run rc=0 or a documented reason it hasn't fired —
+  see docs/ssot/templates/card.yml 'job cards'). If your card lacks
+  those checks, say so in the outcome — kanban-act holds the card in
+  review until the timer is actually active, and jobs-render-drift.py
+  FAILs daily on declared-but-uninstalled units.
 - End your dispatch-outcome doc with a `lessons:` list — 0-5 short
   gotcha lines (one `- ` item each; `lessons: []` if none). The dispatch
   primer harvests them into the next run's KNOWN_PITFALLS block.

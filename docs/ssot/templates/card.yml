@@ -23,6 +23,25 @@ auto_done_when:               # ALL must pass; bounded vocabulary, no shell
 # - git_merged:dispatch/20261008-branch-prefix
 done_note: why these checks count as done   # written into the card on close
 
+# --- job cards (spec touches ssot.jobs.yml / systemd units) ---
+# 'Merged to master' is NOT done for job cards — the rendered units must
+# reach the target host before the card can close (gap 2026-12-13:
+# market-news-refresh + wp-news-retention merged+done while never
+# installed; the CMS block only ran via a manual pass). done-when MUST
+# include install-state evidence:
+#   - file_exists:systemd/generated/<host-key>/<job-id>.timer
+#   - service_active:<job-id>.timer@<ssh-alias>   # is-active=active
+#     (timer waiting) — use the SSH alias (tony_dell -> tony-dell),
+#     not the ssot.jobs.yml host key; is-enabled is gated separately
+#     by jobs-render-drift
+#   - first service run rc=0, or a documented reason it hasn't fired
+#     yet (on_calendar window not elapsed, ConditionPathExists gate,
+#     persistent catchup pending) in the card note/comms
+# kanban-act re-evaluates service_active every pass, so the card holds
+# in review until jobs-units-converge / render-jobs --install lands —
+# that IS the enforcement. jobs-render-drift.py FAILs daily on any
+# declared-but-uninstalled or unarmed timer as the audit backstop.
+
 # --- dispatch (the Start button) ---
 spec: Full self-contained task text — what gets dispatched
 action:
