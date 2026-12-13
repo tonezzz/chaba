@@ -1,0 +1,8 @@
+[Unit]
+Description=My-Portfolio Telegram digest — 07:00 ICT morning summary (job:portfolio-morning-digest, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/portfolio-snapshot && python3 live/portfolio_digest.py >> %h/bank-harvest/my_portfolio.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job portfolio-morning-digest --host tony_dell --unit %n
