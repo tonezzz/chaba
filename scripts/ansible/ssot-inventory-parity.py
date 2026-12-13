@@ -77,7 +77,8 @@ INVENTORY_EXEMPT = {
 PUPROSE_GROUP_CHECKS = {
     "opencode_hosts": {"kind": "sw_capability", "cap": "opencode"},
     "devin_cli_hosts": {"kind": "sw_capability", "cap": "devin_cli"},
-    "devin_desktop_hosts": {"kind": "group_mirror", "group": "ubuntu_desktops"},
+    "devin_desktop_hosts": {"kind": "group_mirror", "group": "ubuntu_desktops",
+                            "cap": "devin_desktop"},
     "openchamber_hosts": {"kind": "audit_service", "service": "openchamber.service"},
     "systemd_governed": {"kind": "ssot_hosts", "file": "ssot.systemd-governance.yml"},
     "sshd_managed": {"kind": "sshd_managed"},
@@ -355,7 +356,7 @@ def check_purpose_groups(repo: Path, groups, host_entries, audit_map,
         return audit_hosts.get(_audit_key(audit_map, h)) or {}
 
     # --- capability groups vs ssot.host-software.yml ---------------------
-    for gname in ("opencode_hosts", "devin_cli_hosts"):
+    for gname in ("opencode_hosts", "devin_cli_hosts", "devin_desktop_hosts"):
         spec = PUPROSE_GROUP_CHECKS[gname]
         cap = spec["cap"]
         members = groups.get(gname, set()) & managed
