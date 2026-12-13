@@ -48,7 +48,12 @@ Endpoints (after prefix strip):
                  replies and identity clients stay uncompressed
   GET  /card/<id>[?fields=|compact=1|comms_tail=<n>] -> {"ok", card} | 404
   POST /action   {id, do, column?, host?, reason?}
-      do: queue|close|hold|retry|claim|move|finish|archive|retire|unarchive
+      do: queue|close|hold|retry|claim|move|finish|session|archive|retire|unarchive
+      session {host, task_id} is the claiming runner's launch report
+      (runner-agent.py): stamps action.task_id + claim.session so
+      session delivery and merge-sweep resolve the run without the
+      comms fallback. Only the claiming host, only while running,
+      idempotent on the same tid.
       retire {reason} moves any non-running card to cards/archive/ without
       claiming unfinished work is done; unarchive returns unfinished work to
       backlog/idle and preserves genuinely completed work as done.
@@ -379,7 +384,7 @@ LOCK_REPO_SENTINEL = Path(str(LOCK) + ".repo")
 PORT = int(os.environ.get("BOARD_API_PORT", "8787"))
 ACTORS = {"devin", "ada", "chaba", "tony"}
 TRANSITIONS = {"queue", "close", "hold", "retry", "claim", "move",
-               "finish", "archive", "retire", "unarchive"}
+               "finish", "session", "archive", "retire", "unarchive"}
 
 
 class AttemptCapError(ValueError):
@@ -1598,7 +1603,11 @@ def hide_dispatch_session(card: dict) -> None:
     (2026-11-16: writers queued minutes). The 'hidden' comms note lands
     in a second locked write via _append_comms_note."""
     cid = str(card.get("id") or "")
-    snap = {"id": cid, "action": dict(_act(card))}
+    # claim + comms ride the snapshot for the same session-id fallback
+    # legs _deliver_to_session uses (board-api-session-delivery-task-id).
+    snap = {"id": cid, "action": dict(_act(card)),
+            "claim": dict(_claim(card)),
+            "comms": card.get("comms") or []}
 
     def work():
         note = _hide_dispatch_session_now(snap)
@@ -1614,8 +1623,21 @@ def _hide_dispatch_session_now(card: dict) -> str:
     report. Never raises."""
     try:
         a = _act(card)
-        tid = a.get("task_id") or ""
-        if not tid:
+        tid = str(a.get("task_id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid):
+            # runner-agent claims never stamped task_id — resolve via
+            # merge-sweep's order (claim.session -> comms -> runner
+            # state.json) so finished sessions still hide; the same
+            # charset gate keeps a corrupt id out of the transcript
+            # path and the ssh unit name
+            # (board-api-session-delivery-task-id); the outer try
+            # already degrades any resolver failure to ""
+            tid = dr.session_task_id(
+                card, str(a.get("runner") or ""), self_host=HOST,
+                accept=lambda t: bool(
+                    re.fullmatch(r"[A-Za-z0-9_-]{1,120}", t)),
+                launched_only=True)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid or ""):
             return ""
         sid = _hide_local_session(tid)
         if sid:
@@ -2502,6 +2524,38 @@ def do_finish(card: dict, body: dict) -> str:
     return "marked failed"
 
 
+def do_session(card: dict, body: dict) -> str:
+    """POST /action do=session {task_id} — the claiming runner reports
+    the session id its launch produced (devin-dispatch tid or a lane
+    <card-id>-<epoch> tid), stamping action.task_id + claim.session in
+    one write (board-api-session-delivery-task-id).
+
+    task_id is board-owned — ACTION_KEYS refuses it at the spawn door
+    and no other verb writes it post-claim, which is why runner-agent
+    claims left every running card unresolvable to _deliver_to_session
+    and merge-sweep's task_id_for. Only the claiming host may attach,
+    only while its claim is live, and only once — a different tid means
+    a second launch raced the first. Idempotent: re-posting the same
+    tid is a no-op so a lost-response retry can't wedge the claim."""
+    a = _ensure_act(card)
+    host = (body.get("host") or "").strip()
+    if not host:
+        raise ValueError("session needs host")
+    if a.get("status") != "running":
+        raise ValueError(f"not running (status={a.get('status', 'idle')})")
+    if a.get("runner") and dr.canon_host(a["runner"]) != dr.canon_host(host):
+        raise ValueError(f"claimed by {a['runner']}")
+    tid = str(body.get("task_id") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid):
+        raise ValueError("task_id must match [A-Za-z0-9_-]{1,120}")
+    cur = str(a.get("task_id") or "").strip()
+    if cur and cur != tid:
+        raise ValueError(f"session already attached ({cur})")
+    a["task_id"] = tid
+    _ensure_claim(card)["session"] = tid
+    return f"session {tid} attached"
+
+
 def _action_fp(card: dict) -> dict:
     """Fingerprint of the fields a do_action verb mutates — the
     verify-or-loud comparison surface. comms/requests/updated are
@@ -2888,6 +2942,23 @@ def _deliver_to_session(card: dict, record: dict) -> str:
     kind = str(record.get("kind") or "answer")
     tid = str(a.get("task_id") or "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid):
+        # runner-agent claims never stamped action.task_id (only the
+        # 'started devin-task-<id>' comm) — recover the session the way
+        # merge-sweep.task_id_for does: claim.session -> 'started
+        # devin-task-<id>' comms -> runner-agent state.json on the
+        # runner host. accept= keeps a corrupt action.task_id from
+        # shadowing a valid later leg; launched_only= keeps a comment
+        # quoting a foreign/dead tid from rerouting the answer into
+        # that taskdir (board-api-session-delivery-task-id).
+        try:
+            tid = dr.session_task_id(
+                card, str(a.get("runner") or ""), self_host=HOST,
+                accept=lambda t: bool(
+                    re.fullmatch(r"[A-Za-z0-9_-]{1,120}", t)),
+                launched_only=True)
+        except Exception:
+            tid = ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid or ""):
         return f"{kind} saved but session delivery skipped (bad task_id)"
     line = json.dumps({"at": datetime.now(timezone.utc).isoformat(),
                        "card": str(card.get("id") or ""), **record},
@@ -2962,7 +3033,12 @@ def queue_delivery(card: dict, record: dict) -> None:
     minutes). The delivery itself is lock-free; only its result note needs
     the lock, appended by _append_comms_note in a second short write."""
     cid = str(card.get("id") or "")
-    snap = {"id": cid, "action": dict(_act(card))}
+    # claim + comms ride the snapshot: the session-id fallback legs
+    # (claim.session -> 'started devin-task-<id>' comms) resolve off
+    # this dict on the worker, after the request lock is gone.
+    snap = {"id": cid, "action": dict(_act(card)),
+            "claim": dict(_claim(card)),
+            "comms": card.get("comms") or []}
     rec = dict(record)
 
     def work():
@@ -8183,7 +8259,7 @@ class H(BaseHTTPRequestHandler):
                         raise ValueError(f"do must be one of {sorted(TRANSITIONS)}")
                     p = card_path(body.get("id", ""))
                     card = load(p)
-                    if verb in ("claim", "move", "finish"):
+                    if verb in ("claim", "move", "finish", "session"):
                         if verb == "claim":
                             try:
                                 msg = do_claim(card, body)
@@ -8196,6 +8272,8 @@ class H(BaseHTTPRequestHandler):
                                 raise
                         elif verb == "move":
                             msg = do_move(card, body, actor(body))
+                        elif verb == "session":
+                            msg = do_session(card, body)
                         else:
                             msg = do_finish(card, body)
                         card["updated"] = now()
@@ -8655,6 +8733,89 @@ def _selftest() -> None:
     # hide path never raises and does not block the caller
     hide_dispatch_session({"id": "zz-test",
                            "action": {"status": "done", "task_id": ""}})
+
+    # session-id fallback (board-api-session-delivery-task-id): a
+    # runner-agent claim never stamped action.task_id — the resolver
+    # walks merge-sweep's order: claim.session -> comms
+    # 'devin-task-<id>' -> runner state.json
+    fbs = tmp / "tasks" / "20990102-000000-fb-sess"
+    fbs.mkdir(parents=True)
+    fcard = {"id": "zz-fb",
+             "action": {"status": "running", "runner": HOST},
+             "claim": {"session": fbs.name}, "comms": []}
+    note = deliver_answer(fcard, "tony", "r1", "via claim.session")
+    assert "delivered" in note, note
+    assert (fbs / "answers.jsonl").is_file()
+    # a corrupt action.task_id must not shadow a valid claim.session
+    fcard2 = {"id": "zz-fb2",
+              "action": {"status": "running", "task_id": "../x",
+                         "runner": HOST},
+              "claim": {"session": fbs.name}, "comms": []}
+    note = deliver_answer(fcard2, "tony", "r1", "corrupt tid ignored")
+    assert "delivered" in note, note
+    # comms leg: the 'started devin-task-<id>' line carries the tid
+    ccard = {"id": "zz-c",
+             "action": {"status": "running", "runner": HOST},
+             "comms": [{"at": "2026-01-01 00:00", "from": "chaba",
+                        "text": "started devin-task-20990102-000000-fb-sess "
+                                "on host (dispatch)"}]}
+    note = deliver_answer(ccard, "tony", "r1", "via comms")
+    assert "delivered" in note, note
+    # a non-launch mention (merge note, quoted tid) must NOT reroute
+    # delivery into that taskdir — launched_only keeps it skipped
+    ncard = {"id": "zz-nonstart",
+             "action": {"status": "running", "runner": HOST},
+             "comms": [{"at": "2026-01-01 00:00", "from": "chaba",
+                        "text": "merged devin-task-20990102-000000-fb-sess "
+                                "notes"}]}
+    n_before = len((fbs / "answers.jsonl").read_text().splitlines())
+    note = deliver_answer(ncard, "tony", "r1", "must not deliver")
+    assert "skipped" in note, note
+    assert len((fbs / "answers.jsonl").read_text().splitlines()) \
+        == n_before
+    # nothing resolvable -> same skipped note as before, never raises
+    note = deliver_answer({"id": "zz-none",
+                           "action": {"status": "running",
+                                      "runner": HOST},
+                           "comms": []}, "tony", "r", "a")
+    assert "skipped" in note, note
+
+    # do=session — the claiming runner's launch report stamps
+    # action.task_id + claim.session atomically (only the claiming
+    # host, only while running, once per tid)
+    scard = {"id": "zz-s", "action": {"status": "running",
+                                      "runner": "con01"},
+             "claim": {}}
+    rejects(lambda: do_session(scard, {"host": "idc03",
+                                       "task_id": "t-1"}),
+            "claimed by")
+    rejects(lambda: do_session({"action": {"status": "queued"}},
+                               {"host": "con01", "task_id": "t-1"}),
+            "not running")
+    rejects(lambda: do_session(scard, {"host": "con01",
+                                       "task_id": "../x"}),
+            "task_id must match")
+    msg = do_session(scard, {"host": "con01", "task_id": "t-1"})
+    assert "t-1" in msg
+    assert scard["action"]["task_id"] == "t-1"
+    assert scard["claim"]["session"] == "t-1"
+    assert do_session(scard, {"host": "con01", "task_id": "t-1"}) \
+        .startswith("session t-1")          # idempotent re-post
+    rejects(lambda: do_session(scard, {"host": "con01",
+                                       "task_id": "t-2"}),
+            "already attached")
+    # queue_delivery snapshot carries claim+comms for the fallback legs
+    qcard2 = {"id": "zz-q2",
+              "action": {"status": "running", "runner": HOST},
+              "claim": {"session": fbs.name}, "comms": []}
+    n = len((fbs / "answers.jsonl").read_text().splitlines())
+    queue_delivery(qcard2, {"from": "tony", "kind": "comment",
+                            "text": "snap fallback"})
+    for _ in range(50):
+        if len((fbs / "answers.jsonl").read_text().splitlines()) > n:
+            break
+        time.sleep(0.1)
+    assert len((fbs / "answers.jsonl").read_text().splitlines()) == n + 1
 
     # /comment dedupe (OPS-1314): a request_id stamps the entry and
     # dedupes forever; same (from, text) inside COMMENT_DEDUP_S dedupes;

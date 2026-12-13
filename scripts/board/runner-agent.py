@@ -5741,6 +5741,19 @@ def claim_pass(st: dict) -> bool:
                             "ok": False, "result": f"start failed: {err}"})
             retry_record_failure(cid, card)
             continue
+        if tid:
+            # board-api-session-delivery-task-id: stamp the session
+            # binding at claim — action.task_id + claim.session are
+            # what _deliver_to_session and merge-sweep.task_id_for
+            # resolve first; without them every mid-flight answer
+            # skipped delivery. Best-effort: the comms/state.json
+            # fallbacks still cover a lost stamp, so a failed POST
+            # never fails an already-launched claim.
+            sresp = api("/action", {"id": cid, "do": "session",
+                                    "host": HOST, "task_id": tid})
+            if sresp.get("error"):
+                print(f"{cid}: session stamp failed: "
+                      f"{sresp['error'][:160]}")
         detail = typ
         if ex_decl:
             # comms carry the executor contract that ran the card

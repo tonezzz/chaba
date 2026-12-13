@@ -29,7 +29,7 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | **`/attach`** | `{id, filename, payload|b64|data, from?}` (alias `/upload`) | file/photo evidence → `docs/ssot/kanban/attachments/<id>/<file>` + comms link |
 | `/request` | `{id, ask, options?, suggested?, to?}` | card `requests[]` |
 | `/respond` | `{id, request_id?, answer|option}` | answer a request/ask — idempotent: re-posting the same answer returns `already answered` (200), a different one needs `reopen:true` |
-| `/action` | `{id, do: queue|close|hold|retry|claim|move|finish}` | card state |
+| `/action` | `{id, do: queue|close|hold|retry|claim|move|finish|session}` | card state |
 | `/pipeline` | `{id, opt_in?|pipeline?|stage+status}` | CI status block |
 | `/patch-relay` | `{id, head, branch?, bundle}` | git bundle spool |
 | **`/lesson`** | `{topic, content, level?, source?, next_review?, status?, no_th?, from?}` | WP `lesson` CPT upsert by slug `lesson-<md5(topic)>` + auto-Thai section |
@@ -184,6 +184,20 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   failures. Ops note: a `503` from `/action` means "mutation may or may
   not have landed — retry"; `queue`/`retry` are idempotent so a retry
   converges (`already queued` verifies trivially).
+- **`/action do=session {host, task_id}`** — the claiming runner's
+  launch report (card `board-api-session-delivery-task-id`,
+  2026-12-13): runner-agent posts it right after `start_task` returns
+  so `action.task_id` + `claim.session` carry the session binding.
+  `task_id` is board-owned — `ACTION_KEYS` refuses it at the spawn
+  door — so this is the only post-claim write for it. Refused (400)
+  unless `action.status=running`, the posting `host` canon-matches
+  `action.runner`, and `task_id` matches `[A-Za-z0-9_-]{1,120}`; a
+  second, different tid is refused (`session already attached`), the
+  same tid re-posts idempotently. Without the stamp,
+  `_deliver_to_session` (/respond + tony/ada /comment) falls back to
+  merge-sweep's resolution order — `claim.session` → newest comms
+  `devin-task-<id>` → runner-agent `state.json` on the runner — via
+  the shared `dispatch_repos.session_task_id`.
 - **`/attach`** — card file/photo evidence
   (`board-attachments-photo-image-evidence`, 2026-11-17). `payload` is
   base64 (a `data:` URI prefix is stripped); `filename` is sanitized to
