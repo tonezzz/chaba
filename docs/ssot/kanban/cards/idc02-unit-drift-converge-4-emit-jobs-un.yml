@@ -1,7 +1,7 @@
 id: idc02-unit-drift-converge-4-emit-jobs-un
 title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
 column: doing
-updated: 2026-12-13 10:52
+updated: 2026-12-13 10:54
 brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
   and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
   on idc02 — full converge would ACTIVATE them (new hourly telemetry emit timers); (2) ~60 unit files mode-drift
@@ -55,6 +55,12 @@ comms:
     cleanly into repo-side (committed generated/ vs ma; ssot.jobs.yml jobs can be declared+generated yet never installed
     on the target h; Installed units are mode 0664 while copy converges to 0644 — expect a one-time m; Duplicate
     systemd units survive job migrations: ssot.jobs.yml'
+- at: 2026-12-13 10:54
+  from: devin
+  text: 'dispatch picked up: ssot.jobs.yml legitimately declares tool-events-emit-{devin,ada-ocb,opencode} on idc02
+    (telemetry schedule card nesttools-telemetry-schedule-emit-devin-00af50); committed manifest matches fresh render
+    (jobs-render-drift repo-only clean for idc02 generated-units). Running --check --diff to confirm live drift,
+    then converge.'
 action:
   type: dispatch
   status: running
