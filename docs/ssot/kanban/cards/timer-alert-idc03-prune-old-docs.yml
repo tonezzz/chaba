@@ -1,7 +1,7 @@
 id: timer-alert-idc03-prune-old-docs
 title: Timer prune-old-docs on idc03 failing
-column: backlog
-updated: 2026-12-13 18:47
+column: doing
+updated: 2026-12-13 18:49
 priority: high
 tags:
 - timer-alert
@@ -217,23 +217,27 @@ comms:
 - at: 2026-12-13 18:47
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 18:49
+  from: idc02
+  text: claimed
 spec: Investigate the failure of `prune-old-docs.service` on host `idc03` by checking the user journal using `journalctl
   --user -u prune-old-docs.service` as referenced in CMS `timer-timeline-idc03`. Fix the underlying issue causing
   the exit-code failure. The done-condition is verified when `systemctl --user status prune-old-docs.service` reports
   a successful execution without errors and a subsequent manual trigger completes with exit code 0.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1 ate-the-failure-of-pru.service: Failed with result ''exit-code''. | devin-task-25691213-171937-investigate-the-failure-of-pru.service:
     Consumed 4min 34.640s CPU time over 57min 22.829s wall clock time, 1.4G memory peak, 617M memory swap peak.'
   last_failure: unit did not exit 0 (exit_code=1) — unmerged partial work isn't auto-merged
   sweep:
     stale_running: 2026-12-13 18:18
   verified: false
+  runner: idc02
 claim:
-  since: 2026-12-13 17:19
+  since: 2026-12-13 18:49
