@@ -1,7 +1,7 @@
 id: backup-resilience-gap-closure
 title: Backup resilience gaps — watchdog mutual-monitor + LAN-host gdrive failover
-column: doing
-updated: 2026-12-13 09:56
+column: review
+updated: 2026-12-13 10:00
 brief: 'Two cons from the 2026-12-13 backup assessment: (1) dead-man watchdog''s alert path dies if tony-dell''s
   job-health-sweep dies — give the watchdog its own liveness signal the idc03 watcher can monitor; (2) tony-dell/sdb
   is LAN hosts'' only write path — add a gdrive failover repo so backups still land when the hub is down.'
@@ -78,14 +78,47 @@ comms:
     FIX 1 decision (excluded_jobs reconciliation): REMOVED backup-heartbeat-watchdog from excluded_jobs and declared
     repo monitor-backup-heartbeat-watchdog (kind monitor, stale_after_h 2h) — the standard ExecStartPost/ExecStopPost
     drop-in now reports watchdog liveness each run, zero script-side POST code, freshness-watch picks it up automatical'
+- at: 2026-12-13 10:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691213-093102-two-fixes-one-card-sam'
+- at: 2026-12-13 10:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 10:00
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 10:00
+  from: chaba
+  text: pushed dispatch/25691213-093102-two-fixes-one-card-same-patter to origin
+- at: 2026-12-13 10:00
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 10:00
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 10:00
+  from: chaba
+  text: auto-merged 0291665f (dispatch/25691213-093102-two-fixes-one-card-same-patter) → origin/master
+- at: 2026-12-13 10:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-093102-two-fixes-one-card-same-patter,
+    branch dispatch/25691213-093102-two-fixes-one-card-same-patter'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691213-093102-two-fixes-one-card-same-patter.service:
+    Consumed 11min 8.336s CPU time over 25min 31.906s wall clock time, 1.1G memory peak, 617.9M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-13 09:30
+review_kind: verify
