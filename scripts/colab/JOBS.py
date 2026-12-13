@@ -68,7 +68,9 @@ if mode == 'cpu-spin':
     _x = 1.0000001
     def _tick():
         global _x
-        for _i in range(20000):
+        # 2k iters/tick: a 20k tick took ~22s on a loaded host, blowing
+        # straight past MAX_S before the loop could re-check the clock.
+        for _i in range(2000):
             _x = (_x * 1.0000001) % 97.0
 
 _n = 0
