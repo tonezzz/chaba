@@ -6991,15 +6991,21 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py
   condition_path: '%h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py'
-  note: 'Lane membership via journalctl --user -u ada-ai-kraut session= ids ->
-    *-<sid>.md under ~/.local/share/ada/transcripts (shared pool, no lane tag
-    in files). Writes private timeline_block post 872 "Timeline — mn-ha",
-    newest-first turns, cap 200, 7d window. Added 2026-10-17. Canonical
-    idc03 (OPS-2274, 2026-12-13): tony_dell copy removed — ada-ai-kraut only
-    runs on idc03 so the dell copy had no lane sessions and would have
-    clobbered post 872. Schedule changed every:15m -> on_calendar *:0/15 —
-    the monotonic OnUnitActiveSec render left the timer elapsed with no
-    next elapse (stuck since 2026-12-08, post 872 stale ~5d).'
+  note: 'Lane membership via MDDB ops-plane sid collections
+    (ada-ha-{recall-summary,actions,events}-michael meta.session_id, :11025)
+    union journald session= bonus -> *-<sid>.md under
+    ~/.local/share/ada/transcripts (shared pool, no lane tag in files).
+    Journal-only attribution was retired 2026-12-13 (OPS-2278): user-journal
+    retention ~2d + sparse session= lines zeroed the map and blanked post
+    872; MDDB map is durable (same model as lane-retention.py). Empty
+    items now skip the WP write instead of clobbering. Writes private
+    timeline_block post 872 "Timeline — mn-ha", newest-first turns, cap 200.
+    Added 2026-10-17. Canonical idc03 (OPS-2274, 2026-12-13): tony_dell copy
+    removed — ada-ai-kraut only runs on idc03 so the dell copy had no lane
+    sessions and would have clobbered post 872. Schedule changed
+    every:15m -> on_calendar *:0/15 — the monotonic OnUnitActiveSec render
+    left the timer elapsed with no next elapse (stuck since 2026-12-08,
+    post 872 stale ~5d).'
 - id: wp-news-situation
   name: News situation sweep + situations index refresh
   host: idc03

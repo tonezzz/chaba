@@ -1,0 +1,75 @@
+title: wp-lane-timeline items=0 — journal-only lane attribution retired for MDDB sid map
+subtitle: mn-ha lane idle since 2026-10-17; journal rotation + sparse session= lines zeroed the sid map and blanked WP post 872
+icon: search
+version: 1
+
+card: wp-lane-timeline-empty-items-session-ids-gone
+date: 2026-12-13
+dispatch: 20261213-131347-verify-journalctl-user-u-ada-a
+ref: OPS-2278
+
+verified: |
+  - journalctl --user -u ada-ai-kraut.service on idc03: 0 'session='
+    matches across ALL retained journal (oldest entry Dec 11 14:04 —
+    user-journal rotation, ~2d effective retention under restart spam;
+    '--since 30d' does not parse on this journalctl, use '30 days ago').
+  - ~/.local/share/ada/transcripts on idc03: 395 files, newest
+    2026-12-10 14:08 — but MDDB attribution shows those belong to the
+    TONY lane (ada-ha-recall-summary-tony), not mn-ha.
+  - Newest michael/mn-ha-attributed transcript: 2026-10-17 — the lane
+    has had no sessions for ~8 weeks. Infra is alive (ada-ai-kraut
+    active, @KrautMNBot relay polling, zero inbound messages Dec 11-13).
+  - Backend session= emission intact: pwa_server.py logs
+    'session=%s client connected' at INFO on every ws connect;
+    realtime_provider/openrouter_provider log session= throughout
+    (idc03 checkout e435195). All mn-ha surfaces (voice :8003,
+    telegram relay -> ws://127.0.0.1:8003/ws, webchat) funnel through
+    ada-ai-kraut.service — the unit mapping was already correct.
+  - call-logs (~/.local/share/ada/call-logs/, journal-independent)
+    also stop at Dec 10 — corroborates genuine idle, not a logging
+    regression. Zero session= across ALL ada units in retention.
+
+decision: |
+  Chose "MDDB sid map" over the card's three candidates:
+  - different unit: NOT needed — verified :8003 is the single funnel
+    for every mn-ha surface.
+  - lane retired: NO — service and relay are up; lane is simply unused.
+  - filename-date fallback: REJECTED — transcript pool is shared across
+    lanes with no lane tag; date-window would import tony/kk sessions
+    into the mn-ha timeline.
+  lane-retention.py already proved the durable attribution model:
+  ops-plane MDDB collections ada-ha-{recall-summary,actions,events}-
+  <instance> meta.session_id (http://100.123.163.11:11025/v1). Ported
+  it into lane-transcript-timeline.py: sids = MDDB union journald;
+  items==0 now skips the WP write instead of blanking post 872.
+
+result: |
+  scripts/ada/lane-transcript-timeline.py updated; dry-run on idc03:
+  72 sids -> 30 transcripts -> 200 items; real run wrote post 872
+  (update=200, modified 2026-12-13T06:19:20+07). Post now shows the
+  lane's real last turns (Oct 17) instead of an empty block. The old
+  deployed copy will keep writing items=0 until this merges and
+  idc03's exec checkout syncs (chaba-repo-sync, ~15min cadence) —
+  expected self-heal, no manual deploy needed.
+  Note: WP REST GET on timeline_block/872 returns 403 for the
+  app-password (write-only scope); producer proof is the POST 200 +
+  advancing modified timestamp, same as every prior job run.
+
+side_observation: |
+  ada-scenario-smoke on idc03 is failing every scenario hourly
+  (education-correction, eye-look-*, fleet_jobs, gesture-*, gs-capture,
+  host-status-kk-mac ... 'fail (2 runs)') — separate issue, likely
+  worth its own card if not already tracked.
+
+verify: |
+  ssh idc03 'journalctl --user -u wp-lane-timeline.service -n 20'
+  -> after sync, 'mn-ha: N items' with N>0 instead of items=0.
+  WP post 872 "Timeline — mn-ha" shows Oct-17 turns until the lane
+  is used again.
+
+lessons:
+  - journalctl '--since 30d' fails to parse on idc03's systemd — use '30 days ago'.
+  - idc03 user-journal retention is ~2d under load; never use journald as the sole session-attribution source — MDDB ops-plane ada-ha-*-<instance> meta.session_id is the durable map (lane-retention.py pattern).
+  - ada transcript pool ~/.local/share/ada/transcripts is shared across ALL lanes with no lane tag — the 2026-12-10 files that looked like 'mn-ha activity' were tony-lane sessions.
+  - mn-ha lane = michael instance: voice :8003 (ada-ai-kraut), @KrautMNBot tg relay, webchat — all ws into ada-ai-kraut.service.
+  - WP timeline_block CPT GET is 403 for the boards app-password; verify writes via POST response modified timestamp.
