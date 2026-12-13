@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
-column: doing
-updated: 2026-12-13 18:50
+column: backlog
+updated: 2026-12-13 18:52
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -258,9 +258,17 @@ comms:
     RETRY PASSES DONE — final state: 51/51 tickers; /home/tony/ansible on idc02 is a git repo with history but ALL
     working files unt; A same-day second `lane_gate.py review` overwrites `<date>-promotion-review.json; Disk-only
     collections skipped `restoreIndexes` entirely (guar'
+- at: 2026-12-13 18:52
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185042-goal-fundamentals-valuation-co.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:52
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185042-goal-fundamentals-valuation-co (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -302,11 +310,12 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-181547-goal-fundamentals-valuation-co.service:
-    Failed with result ''exit-code''. | devin-task-20261213-181547-goal-fundamentals-valuation-co.service: Consumed
-    8.997s CPU time.'
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185042-goal-fundamentals-valuation-co.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185042-goal-fundamentals-valuation-co.service: Consumed
+    9.043s CPU time.'
+  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185042-goal-fundamentals-valuation-co.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185042-goal-fundamentals-valuation-co.service: Consumed
+    9.043s CPU time.'
   sweep:
     stale_running: 2026-12-13 18:18
     zero_commit: 2026-12-13 18:18
