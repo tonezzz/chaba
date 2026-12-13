@@ -1,0 +1,30 @@
+{
+  "experiment": "ncm-tokenizer-utilisation-confirmation",
+  "card": "OPS-1325",
+  "status": "pre-registered, not yet run",
+  "registered": "2026-11-29",
+  "rationale": "The corrected tokenizer passed the previous gate with mean utilisation exactly 0.5000 on only 200 boards. Before any further NCM work, confirm on a much larger, fresh unseen slice and require a margin above the floor.",
+  "hypothesis": "The 0.5000 result was not a small-sample artifact: mean codebook utilisation on 2000 fresh unseen boards will be >= 0.55, not merely the 0.50 floor.",
+  "measurements": {
+    "model": "runs/ncm-v2-fixed/tokenizer.pt (250 updates, k-means init + relative dead-code restart)",
+    "data": "data-v2/sudoku_train.pt indices 4000:6000 (2000 boards); disjoint from both the toy training set [0:3000] and the previous gate slice [3000:3200]",
+    "reference": "official-ncm/tokenizer.pt on the identical slice",
+    "segmentation": "per-level slices from v.vq.levels with v.vq.vqvae_vocab_sizes",
+    "recon": "argmax token accuracy over all 89 positions; Sudoku ids contain no pad tokens"
+  },
+  "gates": {
+    "primary": "mean per-level codebook utilisation >= 0.55 on the 2000-board slice",
+    "secondary": "pad-excluded reconstruction accuracy >= 0.95",
+    "diagnostic_only": "per-level utilisation and entropy, especially levels 0-4; no gate on these, just report",
+    "decision": "Both gates passing justifies proceeding to a coarse-level intervention. A result in [0.50, 0.55) leaves the hypothesis knife-edge and parked. Below 0.50 means the previous gate was a small-sample artifact; retire NCM proper with the existing learning."
+  },
+  "guardrails": {
+    "gpu": false,
+    "paid_spend_usd": 0.0,
+    "network": false
+  },
+  "comparison_points": {
+    "fixed_on_previous_gate": {"utilisation": 0.5, "recon_acc": 1.0},
+    "official_on_previous_gate": {"utilisation": 0.7969, "recon_acc": 1.0}
+  }
+}

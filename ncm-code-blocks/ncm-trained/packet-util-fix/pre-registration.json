@@ -1,0 +1,32 @@
+{
+  "experiment": "ncm-tokenizer-dead-code-fix",
+  "card": "OPS-1325",
+  "status": "pre-registered, not yet run",
+  "registered": "2026-11-27",
+  "rationale": "Official sudoku/easy tokenizer reaches 0.7917 mean codebook utilisation on the same boards with a byte-identical tokenizer config; our 250-update trainer never used kmeans_init_level() or a positive restart_threshold and its log shows zero new codes after step 50. Test whether a corrected recipe fixes the collapse.",
+  "hypothesis": "Codebook collapse is caused by dead EMA codes never recovering under random init and a short CPU budget, not by the multiscale residual VQ-VAE architecture.",
+  "intervention": "Retrain the tokenizer from configs/ncm-v2.yaml with (a) kmeans_init_level applied per level from a sample of encoded latents and/or (b) a per-level relative dead-code restart (revive codes whose EMA cluster size falls below a fixed fraction of the per-level maximum), keeping every other tokenizer hyperparameter unchanged. CPU only, same seed 42, same data, same 250-update budget for a like-for-like comparison; extend updates only if gates are checked at each budget.",
+  "fixed_measurements": {
+    "data": "data-v2/sudoku_train.pt; GATE set = indices 3000:3200 (genuinely unseen: data/sudoku_train.pt equals data-v2[0:3000], so the originally written [200:400] slice is training data for our toy). The [200:400] slice is still reported for comparability with the earlier numbers but is NOT used for the gate decision.",
+    "segmentation": "per-level slices from v.vq.levels with v.vq.vqvae_vocab_sizes",
+    "recon": "argmax token accuracy over all 89 positions; Sudoku ids contain no pad tokens, so this is pad-excluded by construction (unlike the retracted pack metric)",
+    "amendment_date": "2026-11-27",
+    "amendment_reason": "Overlap discovered before the experiment was run; changing to a stricter held-out set, not after seeing results."
+  },
+  "gates": {
+    "primary": "mean per-level codebook utilisation >= 0.50 on the 200 held-out boards",
+    "secondary": "pad-excluded reconstruction accuracy >= 0.95 (explicitly NOT the pad-inflated metric that was retracted earlier)",
+    "decision": "Both gates must pass to justify further NCM work. If either fails, keep OPS-1325 parked until 2026-12-25 and retire the NCM-proper hypothesis with the existing learning; the composition-lane result stands regardless."
+  },
+  "guardrails": {
+    "gpu": false,
+    "paid_spend_usd": 0.0,
+    "network": false,
+    "note": "No frontier-model baseline is part of this experiment; that needs explicit approval and a private key."
+  },
+  "comparison_points": {
+    "official_sudoku_easy": {"utilisation": 0.7917, "recon_acc": 1.0},
+    "our_sudoku_v2": {"utilisation": 0.099, "recon_acc": 0.80506},
+    "our_pack_toy": {"utilisation": 0.0097, "recon_acc": 0.83758}
+  }
+}

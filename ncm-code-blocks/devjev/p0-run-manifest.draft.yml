@@ -1,0 +1,173 @@
+schema: devjev-p0-run-manifest-draft/v0
+created: '2026-12-03'
+status: draft-not-run
+approval:
+  p0_run_approved: false
+  spend_approved: false
+  approver: null
+  approved_at: null
+  spend_cap_usd: null
+  notes: Explicit approval required before any provider/spend run. Read-only preflight
+    only so far.
+pre_registration:
+  path: ncm-code-blocks/devjev/preregistration-p0-p1.md
+  clarification_2026_12_03: '''rolecond model served'' means local pinned/loadable
+    runs/rolecond/model.pt (composition lane model), not a separate HTTP service.
+    Choice arm = JevOS/jevos-v5; lane model = rolecond; glue = provider. No gate/retune
+    change.
+
+    '
+execution_host:
+  candidate: con01
+  previously_considered: idc03
+  selected: true
+  quiet_host_gate:
+    required: true
+    criteria:
+    - loadavg acceptable for no-contention run (threshold TBD; pre-register before
+      run)
+    - 'swap pressure low (idc03 preflight 2026-12-03: 9.8/11Gi used = FAIL; con01
+      0B swap = OK)'
+    - no competing heavy jobs / no shared GPU contention relevant to run
+    - jev/choice endpoint stable
+    preflight_2026_12_03:
+      host: idc03
+      uptime: 9d 23:58
+      loadavg:
+      - 4.88
+      - 8.76
+      - 9.01
+      mem: 15Gi total, 13Gi used, 2.6Gi available
+      swap: 11Gi total, 9.8Gi used
+      disk_root: 290G 166G used 125G avail 58%
+      jevos_service: active
+      jevos_health: ready
+      jevos_model: jevos-v5
+      jevos_fingerprint: d6c9958f24d8c5aa698625ae743cf93fadb22eba84ef7dde7580b7558e8bc94b
+      verdict: NOT QUIET / NOT READY
+  preflight_con01_2026_12_03:
+    host: con01
+    uptime: 1d 20:43
+    loadavg:
+    - 4.66
+    mem: 23Gi total, 4.8Gi used, 18Gi available
+    swap: 0B total, 0B used
+    disk_root: 290G 159G used 132G avail 55%
+    jevos_service: absent
+    jevos_health: unreachable (127.0.0.1:8017 connection refused)
+    jev_binary: absent (/home/tony/jev-bench/jev/jev)
+    rolecond_present: false
+    ncm_code_blocks_present: false
+    openrouter_env_present: false
+    verdict: QUIETER THAN IDC03; NOT P0-READY (missing jevos/rolecond/artifacts/secrets)
+choice_arm:
+  service: jevos-v5
+  endpoint: http://127.0.0.1:8017
+  health_path: /health
+  expected_status: ready
+  fingerprint_pin: d6c9958f24d8c5aa698625ae743cf93fadb22eba84ef7dde7580b7558e8bc94b
+  managed_by_ansible: chaba/ansible/playbooks/jevos-service.yml
+  memory_guard: chaba/ansible/playbooks/idc03-memory-guard.yml (jevos drop-in 1200M/1600M)
+lane_model_rolecond:
+  path: ncm-code-blocks/ncm-trained/runs/rolecond/model.pt
+  sha256: 2b9f51f84a3180c345df7f9a9f1feab6a176dcef778d30a1c801c00f1a1c35b3
+  present_on_idc03: false
+  present_on_con01: true
+  required: true
+  note: Local pinned/loadable file for composition lane; not an HTTP service.
+  present_on_con01_verified_at: '2026-12-03'
+corpus:
+  packs_dir: ncm-code-blocks/ncm-trained/packet-fair-baseline/packs
+  pack_count: 108
+  pack_list_sha256: e362a7068cb50d8aaf407784ca2b8b8f095f1ec3764759710c4f3bea8709873c
+  pack_contents_sha256: 3925a492214942ea364f845b7aa9418bfbd59ec1fb5ce4aa0fa3de5e8744f2bc
+  present_on_idc03: false
+  present_on_con01: true
+  pin_required_before_run: true
+  pack_list_sha256_method: ls -1 *.yml | sort | sha256sum (trailing newline)
+  present_on_con01_verified_at: '2026-12-03'
+scripts:
+  repo: ncm-code-blocks/ncm-trained
+  git_head: 7c04d987b9fa3bf96fa8347046eb7c5e806478df
+  git_head_subject: 'feat: complete 22-phase declarative closed-loop Ansible control
+    pane with Kanban lifecycle v2.0, Chaos engineering, GitOps, and Telegram/Line
+    messaging'
+  untouched_required: true
+  key_files:
+  - ncm-code-blocks/ncm-trained/assemble_one.py
+  - ncm-code-blocks/ncm-trained/composition_lane.py
+  - ncm-code-blocks/ncm-trained/structure_content.py
+  note: Verify no local diff and pin exact revisions before any P0 run.
+p0_protocol:
+  comparison: composition vs zero-shot baseline under identical provider/model/seed/contract
+  unseen_heldout: true
+  in_sample_check_reported_separately: true
+  clean_provider_free_replay: true
+  guard_scan: true
+  non_degeneracy_scan: true
+  no_retune_after_results: true
+  no_silently_invalid_output: true
+gates:
+  lane_advantage_gt_0: required
+  contract_success_gte: 1.0
+  schema_valid_gte: 0.99
+  guard_violations_eq: 0
+  replay_mismatches_eq: 0
+  secrets_emitted_eq: 0
+  authority_keys_eq: 0
+  heldout_unseen: true
+  in_sample_check_separate: true
+  nondegeneracy: required
+  no_retune: required
+provider_glue:
+  configured: false
+  model: null
+  provider: null
+  api_key_source: openchamber_secret / Ansible vault env slot; never chat/CLI/log
+  spend_cap_usd: null
+  provider_free_replay_required: true
+  openrouter_env_present_idc03: true
+  openrouter_env_present_con01: false
+  approval_required_before_any_call: true
+artifacts_expected_if_run:
+- manifest.json
+- live.json
+- results.json
+- report.md
+- replay-check.json
+- guard-scan.json
+- hashes.txt
+ansible_readiness:
+  can_help: true
+  controller: tony-dell (/home/tony/CascadeProjects/chaba)
+  preflight_cmd: ansible-playbook --check --diff --limit idc03 <playbook>
+  existing_plays:
+  - chaba/ansible/playbooks/jevos-service.yml
+  - chaba/ansible/playbooks/idc03-memory-guard.yml
+  required_guards:
+  - --limit idc03 (or explicit target)
+  - --check --diff before mutating
+  - no secrets in chat/CLI/committed YAML
+  - explicit approval for service restart / disruptive changes
+  - rollback note before mutating
+open_decisions:
+- Confirm execution host (idc03 not quiet as of 2026-12-03 preflight).
+- Resolve P0 glue provider/model and spend cap; get explicit spend approval.
+- Define quiet-host numeric threshold in pre-reg/run manifest before run.
+- Confirm composition-lane command/entrypoint for P0 reproduce (assemble_one/composition_lane/fair-baseline
+  scripts) and pin exact CLI.
+- 'Sync ncm-code-blocks artifacts + rolecond model to execution host by checksum (Ansible).
+  Draft check-mode playbook: ncm-code-blocks/devjev/p0-phase4c-sync-con01.check.yml
+  (syntax-check OK 2026-12-03; NOT EXECUTED).'
+- Run provider-free replay/contract/guard dry checks before any provider call.
+- 'JevOS provenance on con01: draft check plan ncm-code-blocks/devjev/p0-phase4b-jevos-provision-con01.check.md
+  (2026-12-03, NOT EXECUTED).'
+sync_evidence:
+  con01_phase4c_2026_12_03:
+    playbook: ncm-code-blocks/devjev/p0-phase4c-sync-con01.check.yml
+    result: ok=12 changed=3 failed=0
+    all_pinned_file_sha256_match: true
+    packs_contents_sha256_match: true
+    packs_list_sha256_match: true
+    packs_list_sha256_method_note: manifest/playbook corrected to ls -1 *.yml|sort|sha256sum
+      form; contents hash unchanged

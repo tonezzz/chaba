@@ -1,0 +1,88 @@
+---
+title: "Education: Closed-Loop Infrastructure Control Pane & Ansible Architecture"
+category: "wiki"
+status: "published"
+author: "Infrastructure Engineering"
+---
+
+# Overview: Closed-Loop Infrastructure Control Pane
+
+## Purpose
+Welcome to the central educational guide for our Ansible-powered Closed-Loop Control Pane. This document serves as the master curriculum for onboarding engineers and operators onto our automated Single Source of Truth (SSOT) infrastructure management workflow.
+
+---
+
+## 1. Core Philosophy: Why Closed-Loop Ansible?
+
+Traditionally, infrastructure configuration management is a one-way street: static scripts push changes to live hosts, leading to configuration drift when manual patches occur, undocumented tweaks accumulate, or cloud resources change out-of-band.
+
+Our **Closed-Loop Control Pane** flips this model:
+1. **SSOT Intent First:** Every service, port, cloud resource, and budget limit is declared as declarative intent in YAML under `docs/ssot/infrastructure/`.
+2. **Real-World Probing:** Ansible inspects live environments (system facts, HTTP health endpoints, Terraform state) rather than blindly applying changes.
+3. **Automated Drift Detection & Convergence:** Differences between intent and reality are computed. In check mode, drift fails the CI build; in convergence mode, native systemd and service modules reconcile live state.
+4. **Auto-Tuning & Reverse Adaptation:** When live baselines evolve, Ansible automatically generates patch proposals and opens GitHub Pull Requests to keep documentation in sync.
+5. **Spend Control & Webhook Alerting:** Daily AI token/spend ledgers are audited against budget policies, and instant notifications are dispatched via Slack/Discord/PagerDuty webhooks.
+
+---
+
+## 2. The 10-Step Execution Engine Breakdown
+
+The master orchestrator playbook (`infra/ansible/playbooks/control-pane-eval.yml`) executes the following 10 steps sequentially:
+
+```
+[1. Validate SSOT] ➔ [2. Real Probing] ➔ [3. Drift Check] ➔ [4. Convergence] ➔ [5. Auto-Tune]
+                                                                                      │
+[10. Webhook Alert] ◄ [9. Spend Audit] ◄ [8. Budget Policy] ◄ [7. Terraform Plan] ◄ [6. Terraform Validate]
+```
+
+1. **SSOT Validation (`validate-ssot.yml`):**
+   * Loads and validates managed services definitions in `services.ssot.yml`.
+2. **Real-World Probing (`probe-real-state.yml`):**
+   * Gathers host facts and probes live HTTP health endpoints (e.g., `/health`).
+3. **Drift Detection (`dry-run-convergence.yml`):**
+   * Computes the diff between SSOT intent and probed real-world status.
+4. **Convergence & Remediation (`apply-and-verify.yml`):**
+   * Reconciles live service states using native Ansible systemd/process modules and verifies recovery.
+5. **Auto-Tuning Proposals (`auto-tune-ssot.yml`):**
+   * Generates timestamped YAML patch proposals under `docs/ssot/infrastructure/proposals/`.
+6. **Terraform Validation (`terraform-validate.yml`):**
+   * Validates cloud IaC directories and configuration intents (`terraform-ssot.yml`).
+7. **Terraform Drift Check (`terraform-drift-check.yml`):**
+   * Runs `terraform plan -detailed-exitcode` to catch uncommitted cloud resource drift.
+8. **Spend Policy Validation (`spend-control-validate.yml`):**
+   * Loads daily budget thresholds from `spend-control-ssot.yml`.
+9. **AI Usage Ledger Audit (`spend-control-audit.yml`):**
+   * Aggregates token and dollar spend logs against maximum allowed daily budgets.
+10. **Webhook Notification Gate (`webhook-notify.yml`):**
+    * Dispatches structured JSON alerts to Slack, Discord, or PagerDuty on critical drift or budget breaches.
+
+---
+
+## 3. Operational Runbook & Quick Reference
+
+### Read-Only CI Evaluation (Dry-Run)
+```bash
+cd infra
+ansible-playbook ansible/playbooks/control-pane-eval.yml --check --diff
+```
+
+### Full Convergence & Auto-Tuning Execution
+```bash
+cd infra
+ansible-playbook ansible/playbooks/control-pane-eval.yml --extra-vars "auto_tune_enabled=true" --diff
+```
+
+### Environment-Specific Execution (Staging vs. Production)
+```bash
+cd infra
+ansible-playbook ansible/playbooks/control-pane-eval.yml --extra-vars "target_env=staging auto_tune_enabled=true" --diff
+```
+
+---
+
+## 4. Governance & CI/CD Integration
+
+* **GitHub Actions Workflow:** `infra/.github/workflows/ssot-control-pane.yml`
+* **Pull Request Protection:** PRs and pushes run strict read-only dry-runs to block unapproved drift before merging.
+* **Scheduled Automation:** Runs every 4 hours, executing full convergence, spend auditing, and automated GitHub PR creation for live infrastructure updates.
+* **Standard Procedure:** Governed under `docs/ssot/infrastructure/ssot.ansible-change-procedure.yml`.

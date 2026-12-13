@@ -1,0 +1,67 @@
+---
+- name: "desktop_idle_blank | Fail fast if role is misconfigured"
+  ansible.builtin.assert:
+    that:
+      - desktop_idle_blank_enabled is defined
+      - desktop_idle_blank_enabled | bool
+      - desktop_idle_blank_timeout_seconds is defined
+      - (desktop_idle_blank_timeout_seconds | int) >= 60
+      - desktop_idle_blank_ac_type in desktop_idle_blank_allowed_types
+      - desktop_idle_blank_battery_type in desktop_idle_blank_allowed_types
+    fail_msg: >-
+      desktop_idle_blank misconfigured: check enabled/timeout (>=60)/types
+      (allowed={{ desktop_idle_blank_allowed_types }}).
+    quiet: true
+
+- name: "desktop_idle_blank | Require Linux target"
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == 'Linux'
+    fail_msg: "desktop_idle_blank currently supports Linux (GNOME) targets only."
+    quiet: true
+
+- name: "desktop_idle_blank | Require ansible_user_uid for user dconf/DBus context"
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['user_uid'] is defined
+    fail_msg: >-
+      ansible_facts.user_uid is required. Ensure playbook sets gather_facts: true
+      (or gather ansible_user_id) before this role.
+    quiet: true
+
+- name: "desktop_idle_blank | Compute user runtime paths"
+  ansible.builtin.set_fact:
+    _dib_xdg_runtime_dir: "/run/user/{{ ansible_facts['user_uid'] }}"
+    _dib_dbus_session_bus_address: "unix:path=/run/user/{{ ansible_facts['user_uid'] }}/bus"
+
+- name: "desktop_idle_blank | Fail loudly if user session bus socket is missing"
+  ansible.builtin.stat:
+    path: "/run/user/{{ ansible_facts['user_uid'] }}/bus"
+  register: _dib_bus_sock
+
+- name: "desktop_idle_blank | Assert session bus exists (logged-in user session required)"
+  ansible.builtin.assert:
+    that:
+      - _dib_bus_sock.stat.exists
+    fail_msg: >-
+      No user session bus at {{ _dib_dbus_session_bus_address }} for uid={{ ansible_facts['user_uid'] }}.
+      Run this playbook in the context of the logged-in desktop user session (or fix DBus session exposure). Failing fast.
+    quiet: true
+
+- name: "desktop_idle_blank | Apply GNOME idle-to-display-off policy (dconf)"
+  community.general.dconf:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+  loop:
+    - key: "/org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-timeout"
+      value: "{{ desktop_idle_blank_timeout_seconds | int }}"
+    - key: "/org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-type"
+      value: "'{{ desktop_idle_blank_ac_type }}'"
+    - key: "/org/gnome/settings-daemon/plugins/power/sleep-inactive-battery-timeout"
+      value: "{{ desktop_idle_blank_timeout_seconds | int }}"
+    - key: "/org/gnome/settings-daemon/plugins/power/sleep-inactive-battery-type"
+      value: "'{{ desktop_idle_blank_battery_type }}'"
+  environment:
+    DBUS_SESSION_BUS_ADDRESS: "{{ _dib_dbus_session_bus_address }}"
+    XDG_RUNTIME_DIR: "{{ _dib_xdg_runtime_dir }}"

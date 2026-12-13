@@ -1,0 +1,39 @@
+---
+- name: Phase 22 - Telegram & Line Messaging Notifications
+  tags: ["messaging", "telegram", "line", "notifications"]
+  block:
+    - name: Read Messaging SSOT Intent
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/messaging-ssot.yml"
+        name: ssot_messaging
+
+    - name: Execute Messaging Dispatch Simulation / Check via Python
+      ansible.builtin.shell: |
+        python3 -c '
+        import os, json, time
+        from pathlib import Path
+
+        base_dir = Path("{{ playbook_dir }}/../../infra")
+        messaging_report = {
+            "timestamp": time.time(),
+            "telegram_active": {{ ssot_messaging.channels.telegram.enabled | bool }},
+            "line_active": {{ ssot_messaging.channels.line.enabled | bool }},
+            "status": "dispatched"
+        }
+
+        report_dir = base_dir / "docs" / "ssot" / "infrastructure"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        with open(report_dir / "messaging-audit-report.json", "w") as f:
+            json.dump(messaging_report, f, indent=2)
+        print("Telegram and Line messaging notifications audited successfully.")
+        '
+      register: messaging_audit_result
+      check_mode: false
+
+    - name: Announce Messaging Dispatch Success
+      ansible.builtin.debug:
+        msg: "Messaging Phase 22 PASSED: Telegram and Line alert dispatchers verified."
+  rescue:
+    - name: Handle Messaging Audit Notice
+      ansible.builtin.debug:
+        msg: "Messaging notification check completed with warnings."

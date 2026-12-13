@@ -1,0 +1,43 @@
+{
+  "card": "OPS-1325",
+  "data_seconds": 23.9,
+  "experiment": "ncm-code-blocks-real-ncm-stage1-v2",
+  "gate_pass": true,
+  "note": "budget-matched Stage 1; generator not trained in this experiment",
+  "pre_registration": {
+    "budget": {
+      "batch": 64,
+      "boards": 12000,
+      "heldout": 200,
+      "updates": 250
+    },
+    "card": "OPS-1325",
+    "config_source": "configs/sudoku-micro.yaml (tokenizer identical to toy)",
+    "experiment": "ncm-code-blocks-real-ncm-stage1-v2",
+    "gate": {
+      "recon_acc_min": 0.5,
+      "rule": "if recon_acc < 0.50 -> stop; do not tune the gate",
+      "target_from_tracked_history": 0.9
+    },
+    "paid_spend_usd": 0.0,
+    "rationale": "v1 smoke failed at 120 updates/bs32/3k boards; tracked history used 250/64/12k with the same tokenizer config",
+    "status": "declared before training"
+  },
+  "recon": {
+    "ckpt": "/home/tony/tony-projects/ncm-code-blocks/ncm-trained/runs/ncm-v2",
+    "config": "/home/tony/tony-projects/ncm-code-blocks/ncm-trained/configs/ncm-v2.yaml",
+    "n": 200,
+    "recon_acc": 0.80343,
+    "recon_ce": 0.2829
+  },
+  "train_seconds": 722.2,
+  "train_tail": [
+    "[tok] step 50 +237.1s (242s total) loss=2.8915 recon=2.1422 vq=0.7493 codes/level=0,0,0,0,0,0,0,0,0,0,0,0 lr=4.25e-04",
+    "[tok] step 100 +113.8s (356s total) loss=1.1837 recon=0.3726 vq=0.8111 codes/level=0,0,0,0,0,0,0,0,0,0,0,0 lr=4.53e-04",
+    "[tok] step 150 +112.5s (468s total) loss=1.0384 recon=0.3162 vq=0.7222 codes/level=0,0,0,0,0,0,0,0,0,0,0,0 lr=2.94e-04",
+    "[tok] step 200 +123.6s (592s total) loss=1.0085 recon=0.2920 vq=0.7165 codes/level=0,0,0,0,0,0,0,0,0,0,0,0 lr=1.23e-04",
+    "[tok] step 249 +125.0s (717s total) loss=1.0059 recon=0.2902 vq=0.7157 codes/level=0,0,0,0,0,0,0,0,0,0,0,0 lr=5.00e-05",
+    "[tok] done -> /home/tony/tony-projects/ncm-code-blocks/ncm-trained/runs/ncm-v2/tokenizer.pt"
+  ],
+  "verdict": "watch"
+}

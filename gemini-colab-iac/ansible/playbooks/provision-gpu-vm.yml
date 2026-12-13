@@ -1,0 +1,126 @@
+---
+# Provision a GCE GPU VM for Gemini fine-tuning / ML workloads.
+# Requires: google.cloud collection, GCP credentials, GPU quota in target zone.
+#
+# Usage:
+#   ansible-playbook playbooks/provision-gpu-vm.yml --check   # dry-run where supported
+#   ansible-playbook playbooks/provision-gpu-vm.yml
+
+- name: Provision GCP GPU VM for Gemini workloads
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../group_vars/all.yml
+
+  module_defaults:
+    group/google.cloud.gcp:
+      project: "{{ gcp_project }}"
+      auth_kind: "{{ gcp_auth_kind }}"
+      service_account_file: "{{ gcp_service_account_file }}"
+      state: present
+
+  tasks:
+    - name: Validate required variables
+      ansible.builtin.assert:
+        that:
+          - gcp_project is defined
+          - gcp_project | length > 0
+          - gcp_zone is defined
+          - vm_name is defined
+        fail_msg: "Set gcp_project, gcp_zone, and vm_name in group_vars/all.yml"
+
+    - name: Create boot disk
+      google.cloud.gcp_compute_disk:
+        name: "{{ vm_name }}-boot"
+        zone: "{{ gcp_zone }}"
+        size_gb: "{{ vm_boot_disk_size_gb }}"
+        type: "{{ vm_boot_disk_type }}"
+        source_image: "projects/{{ vm_image_project }}/global/images/family/{{ vm_image_family }}"
+        labels:
+          managed_by: ansible
+          purpose: gemini-finetune
+      register: boot_disk
+
+    - name: Create GPU VM instance
+      google.cloud.gcp_compute_instance:
+        name: "{{ vm_name }}"
+        zone: "{{ gcp_zone }}"
+        machine_type: "{{ vm_machine_type }}"
+        tags:
+          items: "{{ vm_tags }}"
+        labels:
+          managed_by: ansible
+          purpose: gemini-finetune
+        disks:
+          - auto_delete: true
+            boot: true
+            source: "{{ boot_disk }}"
+        network_interfaces:
+          - network:
+              selfLink: "projects/{{ gcp_project }}/global/networks/{{ vm_network }}"
+            access_configs:
+              - name: External NAT
+                type: ONE_TO_ONE_NAT
+        guest_accelerators:
+          - accelerator_type: "{{ gpu_accelerator_type }}"
+            accelerator_count: "{{ gpu_accelerator_count }}"
+        scheduling:
+          on_host_maintenance: TERMINATE
+          automatic_restart: true
+        metadata:
+          ssh-keys: "{{ ssh_user }}:{{ ssh_public_key }}"
+          install-nvidia-driver: "True"
+        service_accounts:
+          - email: "default"
+            scopes:
+              - https://www.googleapis.com/auth/cloud-platform
+      register: vm_instance
+
+    - name: Allow SSH to tagged VM (default network)
+      google.cloud.gcp_compute_firewall:
+        name: "allow-ssh-gemini-gpu"
+        network:
+          selfLink: "projects/{{ gcp_project }}/global/networks/{{ vm_network }}"
+        allowed:
+          - ip_protocol: tcp
+            ports:
+              - "22"
+        source_ranges:
+          - "0.0.0.0/0"   # Narrow this to your IP/CIDR in production.
+        target_tags:
+          - ssh
+        description: "SSH access for Gemini GPU VMs - managed by Ansible"
+
+    - name: Extract external IP
+      ansible.builtin.set_fact:
+        vm_external_ip: >-
+          {{ vm_instance.networkInterfaces[0].accessConfigs[0].natIP
+             | default('') }}
+
+    - name: Show VM details
+      ansible.builtin.debug:
+        msg:
+          - "VM: {{ vm_name }}"
+          - "Zone: {{ gcp_zone }}"
+          - "External IP: {{ vm_external_ip | default('pending - check console') }}"
+          - "Next: update inventory/gcp.yml and run setup-gemini-env.yml"
+
+    - name: Wait for SSH to become available
+      ansible.builtin.wait_for:
+        host: "{{ vm_external_ip }}"
+        port: 22
+        delay: 10
+        timeout: 300
+      when: vm_external_ip | length > 0
+
+    - name: Add VM to in-memory inventory
+      ansible.builtin.add_host:
+        name: "{{ vm_name }}"
+        groups: gemini_gpu_vms
+        ansible_host: "{{ vm_external_ip }}"
+        ansible_user: "{{ ssh_user }}"
+        ansible_ssh_private_key_file: "{{ ssh_private_key_file }}"
+        ansible_python_interpreter: /usr/bin/python3
+      when: vm_external_ip | length > 0

@@ -1,0 +1,30 @@
+== Context ==
+On 2026-11-27 a Devin Pro account showed 29% daily quota used, 18% weekly, and **$6.97 on-demand spent with $3.55 remaining**. The two cloud handoffs in the period reported no on-demand usage through the API, so the source had to be found elsewhere.
+
+== Finding ==
+The Console usage-history page attributed the entire $6.97 to the **Desktop** product for the current billing cycle — not cloud sessions. Auditing local session databases showed a handful of paid-model sessions (GPT-class and adaptive routing) on two workstations inside the cycle, while the SWE-2 and SWE-2 Flash families were still inside their free promotional windows. Long-context agent turns on paid models are the likely cause: a few sessions are enough to spend several dollars at frontier-model input/output rates.
+
+== Lesson ==
+1. "Quota not exhausted" does not mean "no spend": on-demand balance is a separate budget and can be drawn by a different product (Desktop vs cloud).
+2. The v3 session API does not expose `on_demand_usage` on Pro — it is null even when the Console shows a charge. Treat the Console reading as authoritative and the API field as non-evidence.
+3. Free model labels are time-bounded. SWE-2 Flash is free in Desktop/CLI only until 2026-12-04 18:00 UTC; SWE-2 ends 2026-11-30; SWE-2.1 ends 2026-12-08. After those dates the same behaviour bills.
+4. Guard the right boundary. A runner gate that checks only `out_of_quota` cannot stop on-demand spend. Require an operator-supplied remaining-balance input and refuse to launch below a floor.
+5. Cap per-message exposure in the Console ("maximum on-demand usage per message"), disable auto-reload, and add a billing alert before running more agents.
+
+== Current Free Model Status ==
+- **SWE-2 (Medium/High/Max)**: **expired as of 2026-11-30** (no longer free; using it now bills).
+- **SWE-2 Flash High**: free in Desktop/CLI until **2026-12-04 18:00 UTC**.
+- **SWE-2.1 (all)**: free until **2026-12-08**.
+**Recommendation**: Switch any pinned agents off SWE-2 now; use SWE-2 Flash High through 2026-12-04; migrate to SWE-2.1 after 2026-12-04; re-check before 2026-12-08.
+
+== OpenChamber / OpenCode free models (verified 2026-12-01) ==
+Active, cost $0 in `opencode models`: beam-free, big-pickle, deepseek-v4.1-flash-free, flint-40b-free, hy4-flash-free, iceman-free, mimo-v2.6-flash-free, nemotron-3.5-lightning-free, nemotron-3.5-super-vl-free, seaglass-alpha-free, tidepool-alpha-free. LiteLLM aliases documented free: gemini-3.1-pro-free, gemini-3.5-flash-free, gemini-3.5-flash-lite-free, or-free-nemotron-nano, or-free-gemma31b, or-free-nemotron-35, or-free-nemotron-ultra. Caveat: no expiry metadata present; availability and rate limits are not verifiable from local files (OpenRouter free tier has hit daily 429s).
+
+== Practice ==
+* Keep local agents pinned to a free SWE-2 variant during the promo; avoid GPT/adaptive/ultrafast models in unattended sessions.
+* Audit local session model choices periodically; a paid model appearing is a review signal, not a silent cost.
+* Record each Console reading in a durable ledger with the date, quota percentages, on-demand used and remaining, and a pointer to the captured page.
+* Use a browser-extension capture bot with URL recipes to pull Console usage/history pages into the agent on demand; do not rely on API fields that are not populated for the plan.
+
+== Verification ==
+The corrected capture showed the Desktop attribution, and the local model audit identified the paid sessions. A dry-run guard test with a $3.55 balance correctly refused a cloud launch without creating a session.

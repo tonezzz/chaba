@@ -1,0 +1,37 @@
+{
+  "experiment": "ncm-tokenizer-extended-fixed-recipe",
+  "card": "OPS-1325",
+  "status": "pre-registered, not yet run",
+  "registered": "2026-11-30",
+  "rationale": "The corrected tokenizer recipe (k-means codebook init + relative dead-code restart frac 0.25) reached 0.5260 mean utilisation and 1.000 reconstruction on the fresh 2000-board slice data-v2[4000:6000], missing the confirmed 0.55 gate by 0.024 while reconstruction was intact. An aggressive coarse-level restart raised utilisation but broke reconstruction (0.57016) and was reverted. The least invasive remaining test is more of the same recipe: double the update budget while holding every other hyperparameter, init and restart rule fixed. This is the last principled NCM-proper attempt before the 2026-12-25 review.",
+  "recipe": {
+    "config": "configs/ncm-v2-ext.yaml",
+    "change_from_ncm_v2_yaml": "training.tokenizer.updates 250 -> 500; no other key changed",
+    "init": "kmeans_init_level, 8 batches x 64 samples, 8 iters, unchanged",
+    "restart": "relative dead-code restart frac 0.25, unchanged",
+    "seed": 42,
+    "checkpoint_out": "runs/ncm-v2-ext/tokenizer.pt",
+    "gpu": false,
+    "network": false,
+    "paid_spend_usd": 0.0
+  },
+  "measurement": {
+    "slice": "data-v2[4000:6000] (2000 boards, fresh unseen)",
+    "estimator": "train_tokenizer_fixed.measure, identical to packet-util-confirm and packet-util-coarse",
+    "comparisons": ["extended checkpoint", "existing ncm-v2-fixed 250-update checkpoint", "official HazyResearch tokenizer"]
+  },
+  "gates": {
+    "primary": "extended mean per-level codebook utilisation >= 0.55 on the 2000-board slice",
+    "secondary": "extended pad-excluded reconstruction accuracy >= 0.95 on the same slice",
+    "improvement": "extended utilisation > 0.5260 (the 250-update checkpoint on the same slice)",
+    "control": "the 250-update checkpoint re-measures 0.5260 utilisation and 1.000 reconstruction on the same slice with the same estimator",
+    "guardrails": "0 provider calls, $0 spend, no GPU, config differs from ncm-v2.yaml only in updates"
+  },
+  "decisions": {
+    "all_pass": "the knife-edge is resolved; NCM proper is no longer blocked by the utilisation margin, report to the board for Tony's P3 decision, still no adoption or spend",
+    "primary_fail": "retire NCM proper with the existing learning; keep ncm-v2-fixed as best known tokenizer and the composition lane as the reusable outcome",
+    "secondary_fail": "revert to ncm-v2-fixed as best known tokenizer; longer training harmed reconstruction",
+    "improvement_or_control_fail": "void: no attributable gain or harness mismatch; claim neither way",
+    "any_gpu_or_spend": "abort; not permitted by this registration"
+  }
+}

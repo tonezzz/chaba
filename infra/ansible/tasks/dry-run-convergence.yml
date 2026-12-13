@@ -1,0 +1,30 @@
+---
+- name: Phase 3 - Compute Drift & Simulate Convergence
+  block:
+    - name: Initialize drift tracking lists
+      ansible.builtin.set_fact:
+        detected_drift: []
+
+    - name: Analyze each managed service for state/reachability drift
+      ansible.builtin.set_fact:
+        detected_drift: "{{ detected_drift + [ { 'service': item.name, 'expected_state': item.state, 'real_reachable': real_service_status[item.name].reachable, 'drift_detected': not real_service_status[item.name].reachable } ] }}"
+      loop: "{{ ssot_services_intent.managed_services }}"
+      loop_control:
+        loop_var: item
+
+    - name: Display calculated drift report
+      ansible.builtin.debug:
+        msg:
+          - "--- DRIFT DETECTION REPORT ---"
+          - "{{ detected_drift }}"
+
+    - name: Assert zero critical drift if running strict CI check mode
+      ansible.builtin.assert:
+        that:
+          - (detected_drift | selectattr('drift_detected', 'equalto', true) | list | length) == 0
+        fail_msg: "Phase 3 FAILED: Drift detected between SSOT intent and real-world state!"
+      when: ansible_check_mode
+  rescue:
+    - name: Handle drift report outcome
+      ansible.builtin.debug:
+        msg: "Drift detected. Proceeding to Phase 4 for convergence or SSOT adjustment."

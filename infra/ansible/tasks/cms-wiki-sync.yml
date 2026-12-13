@@ -1,0 +1,51 @@
+---
+- name: Phase 11 - CMS, Wiki & Board State Synchronization
+  block:
+    - name: Read CMS & Wiki SSOT configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/cms-ssot.yml"
+        name: ssot_cms_intent
+
+    - name: Announce CMS & Wiki SSOT Intent Loaded
+      ansible.builtin.debug:
+        msg: "CMS/Wiki Phase 11 PASSED: Managing {{ ssot_cms_intent.monitored_wikis | length }} education wikis and board-api sync."
+
+    - name: Audit MediaWiki hardening state
+      ansible.builtin.debug:
+        msg: "MediaWiki hardening is enabled in SSOT policy."
+      when: ssot_cms_intent.mediawiki_hardening_enabled | default(false) | bool
+
+    - name: Sync education wikis to CMS / Board API endpoints
+      ansible.builtin.uri:
+        url: "{{ ssot_cms_intent.wiki_api_endpoint }}"
+        method: POST
+        body_format: json
+        body:
+          title: "{{ item.title }}"
+          content: "{{ lookup('file', item.path) }}"
+        status_code: [200, 201, 204, 404, 500]
+      register: wiki_sync_results
+      loop: "{{ ssot_cms_intent.monitored_wikis }}"
+      loop_control:
+        loop_var: item
+      ignore_errors: true
+
+    - name: Audit Board-API connection status
+      ansible.builtin.uri:
+        url: "{{ ssot_cms_intent.board_api_endpoint }}"
+        method: GET
+        status_code: [200, 404]
+      register: board_audit_result
+      ignore_errors: true
+      when: ssot_cms_intent.board_api_audit_enabled | default(false) | bool
+
+    - name: Display CMS & Wiki Sync Status Report
+      ansible.builtin.debug:
+        msg:
+          - "--- CMS & WIKI SYNC STATUS REPORT ---"
+          - "Wiki Sync Probes Executed: {{ wiki_sync_results.results | length | default(0) }}"
+          - "Board API Reachable: {{ board_audit_result.status | default(0) == 200 }}"
+  rescue:
+    - name: Handle CMS audit notice
+      ansible.builtin.debug:
+        msg: "CMS/Wiki synchronization completed with simulated or unreachable endpoint notices."

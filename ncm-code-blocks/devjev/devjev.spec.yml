@@ -1,0 +1,144 @@
+# devjev.spec.yml — capability spec for DevJev v0 (DRAFT, honest, versioned)
+#
+# "What current DevJev can do." Generated from *measured evidence* in this
+# workspace, NOT aspiration. DevJev is a concept on measured substrate; **no
+# DevJev unit is trained yet**. `measured:` below distinguishes (a) substrate
+# numbers (existing ncm-code-blocks packets; NOT DevJev-unit accuracy) from
+# (b) DevJev-unit numbers (none yet). See ncm-code-blocks/devjev-concept.md.
+#
+# No adoption, no promotion, no spend implied. Private. No secrets. No
+# authority keys.
+
+schema_version: 1
+devjev_spec_version: "0.1.0"
+unit_registry_ref: devjev-units.yml        # NOT created yet (no units)
+generated_from:
+  - ncm-code-blocks/ncm-trained/packet-composition (composition lane; +0.4167)
+  - ncm-code-blocks/ncm-trained/packet-rolecond (role->detail F1/produce)
+  - ncm-code-blocks/ncm-trained/packet-heldout-gold (0.5385; no promotion)
+  - ncm-code-blocks/README.md + LEARNING.md (NCM proper retired; no adoption)
+  - ncm-code-blocks/devjev-concept.md (concept; hypotheses marked)
+# Date this v0 draft was written; not a measurement date for any unit.
+drafted: "2026-12-01"
+
+identity:
+  name: DevJev
+  kind: JevNest-subnest                     # decided; reversible (concept §3)
+  family: JevTeam                           # decision family (SSOT)
+  parent: DevNest
+  tier: T0                                  # recommended production tier
+  produces_code_by: deterministic-render-of-prepared-blocks + verified params
+  # NOT free-form code writing. "DevJev produces code" at T0 = chooses
+  # prepared blocks + fills typed params; deterministic renderer emits code;
+  # verifier gates before run.
+
+# --- supported task families (one trained unit per family; none yet) --------
+supported_task_families:
+  - id: code-block-assemble
+    title: Assemble one prepared block into a verified artifact
+    unit: null                              # NOT trained yet
+    status: hypothesis                      # P1 candidate (concept §17 step 4)
+    task: "Given a task + a pruned shortlist, choose the next prepared block,
+      fill its typed parameters, render a verified artifact (pack.yml + code),
+      emit verdict; escalate on uncertainty."
+    gold: real pack.yml + role-conditioned detail gold + held-out unseen
+    pre_registered_gates:                   # floors set BEFORE training
+      block_choice_accuracy_min: 0.50       # placeholder floor; pre-register
+      param_fill_f1_min: 0.50               # placeholder floor; pre-register
+      ece_max: 0.10                         # calibration
+      guard_max: 0                          # zero guard violations
+      replay_mismatches_max: 0              # clean replay
+      contract_min: 0.90
+      schema_valid_min: 0.99
+    measured_now: []                        # no DevJev-unit numbers yet
+
+# --- block catalog ---------------------------------------------------------
+block_catalog:
+  source: chaba/scripts/colab/packs + ncm-code-blocks corpus + code-decision
+  version: "unpinned-v0"                    # pin at P1
+  roles: [24 pack roles + L0-L3 structure/content]   # measured NROLE=24, L0-L3
+  shortlist_max: 255                        # measured (code-decision shortlist)
+  block_count: null                         # 71-73 packs read; count at pin
+
+# --- what it CAN do (concept; not yet DevJev-measured) ---------------------
+capabilities:
+  - choose block (choice, calibrated, pruned shortlist <=255)
+  - check edge compatibility (deterministic, not model-scored)
+  - fill typed parameters within schema (kinds, sources, precedence)
+  - render deterministic verified artifact (pack.yml + code; same in==same out)
+  - emit verdict; escalate on low confidence / OOD / degraded
+# NOTE: above capabilities are the T0 design on measured substrate; they are
+# NOT individually DevJev-measured. See `measured.substrate` vs `.devjev_unit`.
+
+# --- what it CANNOT do (honest) --------------------------------------------
+non_capabilities:
+  - free-form code writing (T3) NOT established; NCM proper retired
+  - no OOD choice reliability without deterministic checker / trained unit
+  - no semantic-correctness guarantee; verifier + (human) review required
+  - no execution guarantee; DevNest runs; outputs verified; verdict-on-failure
+  - no inventing blocks; no out-of-spec requirements (escalate / reject)
+  - no secrets; no authority keys; no adoption/promotion implied
+  - no calibration claim without measured ECE on real packets
+  - bounded retry <=2 then escalate; never silently run
+
+# --- parameters ------------------------------------------------------------
+parameters:
+  schema: parameter.schema.json
+  kinds: [structural, resource, path, scalar, enum, string, secret-reference, flag]
+  sources_precedence_high_to_low:
+    [hard-invariant, designer, task-input, devjev-inferred, catalog-default, placeholder]
+  two_phase: structure-first-then-content               # measured +0.096
+  deterministic_compat_edges: true                      # not model-scored
+  secrets: names-only; never values; injected at runtime
+  placeholders_resolved_before_execution: true
+  every_fill_logged: source + confidence; ambiguous -> escalate
+
+# --- guarantees ------------------------------------------------------------
+guarantees:
+  - deterministic render; clean provider-free replay
+  - schema-valid output OR escalation; never silently invalid
+  - zero guard violations measured on eval; NOT a hard proof
+  - secrets never emitted; no authority keys
+  - verifier gate before any run; contract success != executable
+  - verify against real execution before any promotion
+
+# --- measured (honest numbers; source-tagged) ------------------------------
+measured:
+  substrate:                                # existing packets; NOT DevJev-unit
+    - {metric: lane advantage, value: +0.4167, source: packet-composition, note: "median; 36x3; strict contract; replay-clean"}
+    - {metric: contract success, value: 1.000, source: packet-composition, note: "contract != executable"}
+    - {metric: replay mismatches, value: 0, source: packet-composition}
+    - {metric: guard violations, value: 0, source: packet-composition}
+    - {metric: role->detail F1, value: 0.6765, source: packet-rolecond, floor: 0.50}
+    - {metric: produce rate, value: 0.4545, source: packet-rolecond, floor: 0.05}
+    - {metric: structure F1 lift, value: +0.096, source: structure-content, note: "two-phase"}
+    - {metric: heldout-gold lane, value: 0.5385, source: packet-heldout-gold, note: "no promotion"}
+    - {metric: in-sample advantage, value: ~0.10, source: packet-composition, note: "bounded; not promotion"}
+    - {metric: NCM proper, value: retired, source: LEARNING.md, note: "no adoption"}
+  devjev_unit: []                           # no trained DevJev unit yet
+  frontier_comparison:
+    note: "no claim vs frontier without non-degeneracy floor + shuffled control + real execution"
+
+# --- limits ----------------------------------------------------------------
+limits:
+  shortlist_max: 255
+  retry_max: 2
+  confidence_floor: null                    # set at P1/P2 with ECE
+  in_sample_advantage_note: "~0.10 in-sample; bounded, not promotion"
+  no_claim_against_frontier_without_nondegeneracy_floor: true
+
+# --- gates required before any capability is claimed -----------------------
+gates:
+  pre_registered: true
+  no_retune_after_seeing_results: true
+  heldout_unseen_gold: true
+  clean_replay: true
+  zero_guard_violations: true
+  in_sample_check: true
+  shuffled_context_control: true            # vs zero-shot baseline
+  nondegeneracy_floor: true
+  human_review_before_promotion: true
+  third_verifier_change_must_be_pre_registered: true
+
+# requirement validated against this spec; see requirement.schema.json
+requirement_schema: requirement.schema.json

@@ -1,0 +1,65 @@
+name: SSOT Closed-Loop Control Pane CI/CD
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  schedule:
+    - cron: '0 0 * * *' # Daily evaluation
+
+jobs:
+  parallel-audit-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [infrastructure, governance, security, operations]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Ansible & Dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install ansible requests pyyaml
+
+      - name: Run Domain Audit Playbook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd infra
+          ansible-playbook ansible/playbooks/domains/${{ matrix.domain }}.yml --diff
+
+      - name: Enforce Code Quality & Dependency Gate (Governance Domain)
+        if: matrix.domain == 'governance'
+        run: |
+          python3 -c '
+          import json
+          from pathlib import Path
+          report_path = Path("infra/docs/ssot/infrastructure/code-quality-audit-report.json")
+          if report_path.exists():
+              data = json.loads(report_path.read_text())
+              print(f"Code Quality Gate Report: {data}")
+              if data.get("violations_count", 0) > 0 or data.get("status") == "FAILED":
+                  print(f"❌ CODE QUALITY GATE FAILED: {data.get(\"violations_count\")} violations detected.")
+                  exit(1)
+              else:
+                  print("✅ CODE QUALITY GATE PASSED.")
+          else:
+              print("⚠️ Warning: Code quality audit report not found.")
+          '
+
+      - name: Upload Domain Audit Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report-${{ matrix.domain }}
+          path: infra/docs/ssot/infrastructure/*-report.json
+          retention-days: 14
