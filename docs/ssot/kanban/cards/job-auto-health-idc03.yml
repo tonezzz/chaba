@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-13 14:24
+updated: 2026-12-13 15:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2616,5 +2616,37 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-media-inbox-update-kk-rec-e1
+- at: 2026-12-13 15:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: gmail-mail-watch (Gmail unread-mail watch — TG digest on flagged
+    mail + ephemeral archive) — timer-no-next-elapse — journal: 196 attempt(s), 196 success(es), consec-fail=0'
+  req: jhs-idc03-gmail-mail-watch-new-e1
+- at: 2026-12-13 15:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (14 job(s)):
+
+    - chaba-bge-education-shadow: consecutive-failures:4 (consec=4, failing since 2026-12-12)
+
+    - chaba-host-ready-check: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-13)
+
+    - fleet-jobs-report: consecutive-failures:11 (consec=11, failing since 2026-12-12)
+
+    - gmail-mail-watch: timer-no-next-elapse (consec=0, failing since 2026-12-13)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing si'
+  req: jhs-idc03-summary-2026-12-13
+- at: 2026-12-13 15:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-lane-news — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-embed-lane-news-rec-e15
+- at: 2026-12-13 15:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-dispatch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-dispatch-rec-e11
+- at: 2026-12-13 15:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: rika-wx-alert — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-rika-wx-alert-rec-e1
 action:
   status: done
