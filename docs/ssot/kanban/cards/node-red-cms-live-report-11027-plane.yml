@@ -1,7 +1,7 @@
 id: node-red-cms-live-report-11027-plane
 title: Re-import Node-RED cms-live-report flow to MDDB :11027 (stops :11023 ada-cms-pages leak)
-column: doing
-updated: 2026-12-13 13:36
+column: backlog
+updated: 2026-12-13 13:39
 brief: Deployed Node-RED flow still POSTs ada-cms-pages/nodred-live-demo to parked primary :11023 every 5 min; repo
   copy was patched to :11027 on 2026-10-28 but never re-imported. Until re-imported, deleting :11023/ada-cms-pages
   just recreates the wrong-plane trap.
@@ -55,14 +55,27 @@ comms:
     to :11027 — but trap reset: tony-omen Node-RED still POSTs nodred-live-demo to :11023 every 5min, and idc03
     ada-scenario-smoke ExecStopPost cms-audit --publish (MDDB_BASE_URL=:11023) republished a poisoned 0/0 report
     to :11023 at 06:34Z. Fixing omen flow + cms-audit env contract now.'
+- at: 2026-12-13 13:39
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261213-133042-evidence-2026-12-13-11023-ada-.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-133042-evidence-2026-12-13-11023-ada- (rate limit)
+    — idc02 holds new claims ~30m
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=1 RE | devin-task-20261213-133042-evidence-2026-12-13-11023-ada-.service: Failed with result ''exit-code''.
+    | devin-task-20261213-133042-evidence-2026-12-13-11023-ada-.service: Consumed 44.778s CPU time, 368.3M memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 RE | devin-task-20261213-133042-evidence-2026-12-13-11023-ada-.service: Failed with result
+    ''exit-code''. | devin-task-20261213-133042-evidence-2026-12-13-11023-ada-.service: Consumed 44.778s CPU time,
+    368.3M memory peak, 0B memory swap peak.'
 claim:
   since: 2026-12-13 13:29
