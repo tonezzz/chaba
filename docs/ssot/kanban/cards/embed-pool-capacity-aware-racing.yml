@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
 column: backlog
-updated: 2026-12-13 17:10
+updated: 2026-12-13 17:22
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -522,9 +522,12 @@ comms:
 - at: 2026-12-13 17:10
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:10'
+- at: 2026-12-13 17:22
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -565,16 +568,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 19:32
-  result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
-    idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
-    a declared matching subject_host + mcp_debug allowlist'
-  runner: idc02
 claim:
   since: 2026-12-13 17:10
