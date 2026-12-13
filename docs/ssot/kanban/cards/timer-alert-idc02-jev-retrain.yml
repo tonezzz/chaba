@@ -213,6 +213,11 @@ comms:
 - at: 2026-12-13 18:57
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:57'
+- at: 2026-12-13 18:57
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
@@ -262,15 +267,15 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797163007.service:
-    Main process exited, code=exited, status=2/IN'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-13 17:55
-    zero_commit: 2026-12-13 17:55
+    zero_commit: 2026-12-13 18:57
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797163007.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devi'
   runner: idc02
+  verified: false
 claim:
   since: 2026-12-13 18:56
