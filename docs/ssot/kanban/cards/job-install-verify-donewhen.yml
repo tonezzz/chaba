@@ -1,7 +1,7 @@
 id: job-install-verify-donewhen
 title: 'Job cards: done-when must verify timer active + consumer proof, not just merged'
 column: doing
-updated: 2026-12-13 16:43
+updated: 2026-12-13 16:52
 brief: OPS-2272/OPS-2297 closed done while their units sat uninstalled ~5h — 'units rendered' passed review because
   nothing checks 'timer active on host'. Add install-verification to job-card close-out + a fleet audit for declared-but-inactive
   timers.
@@ -80,6 +80,13 @@ comms:
     + dispatch_task.py TASK_RAILS; audit = scripts/ops/jobs-render-drift.py (currently WARNs on missing units, no
     timer state probe). Extending probe to emit is-enabled/is-active per timer and upgrading declared-but-not-installed
     to FAIL.'
+- at: 2026-12-13 16:52
+  from: devin
+  text: 'DONE on dispatch branch (2 commits, not pushed). PROCESS: done-when install contract added to docs/ssot/templates/card.yml
+    (job-cards block), ssot.kanban.yml card_schema.spec, dispatch_task.py TASK_RAILS (both dispatch lanes), devin-error-handling-standard
+    §10 — job cards must carry file_exists:systemd/generated/<host>/<id>.timer + service_active:<id>.timer@<ssh-alias>
+    + first-run rc=0-or-documented-reason; kanban-act holds the card in review until the timer is actually active.
+    AUDIT: jobs-rende'
 action:
   type: dispatch
   status: running
