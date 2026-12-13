@@ -1,7 +1,7 @@
 id: converge-digest-tony-omen
 title: Ansible converge digest — tony-omen drift (--check --diff)
 column: review
-updated: 2026-12-13 07:44
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -105,5 +105,11 @@ comms:
     skipped: module cron not whitelisted in 'Declare surviving crontab entries']\n    would change: Declare surviving
     crontab entries\n      --- before: crontab\n      +++ after: crontab\n      @@ -0,0 +1,2 @@\n      +#Ansible:
     system-maintenance\n      +0 3 * * * /home/tony/CascadeProject"
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: tony-omen-services drift is REAL apply-needed work (not noise): playbook wants to declare
+    crontab system-maintenance entry + write yomi-api/yomi-process secrets env files + restart yomi-api — module-cron
+    whitelist skip. Left for a governed apply (ansible-playbook tony-omen-services.yml --limit tony-omen with apply
+    var); tony-omen-user-services ''no verdict'' error covered by converge-check patch (f5828a3).'
 action:
   status: done
