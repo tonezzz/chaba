@@ -88,10 +88,10 @@ def yahoo_last_ex(symbol, interval="5m", rng="1d"):
         if not res:
             return None, None, None
         r0 = res[0]
-        q = r0["indicators"]["quote"][0]
-        ts, closes = r0.get("timestamp"), q["close"]
-        for i in range(len(ts) - 1, -1, -1) if ts else ():
-            if closes[i] is not None:
+        q = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+        ts, closes = r0.get("timestamp") or [], q.get("close") or []
+        for i in range(len(ts) - 1, -1, -1):
+            if i < len(closes) and closes[i] is not None:
                 dt = datetime.fromtimestamp(ts[i], timezone.utc)
                 return float(closes[i]), dt, True
         # no bars in range: closed market -> last known quote from meta
