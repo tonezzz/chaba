@@ -304,6 +304,21 @@ def evaluate(repos: list[dict], beats: dict,
                 v["reasons"].append(
                     f"stale — last_ok {age_h:.1f}h ago > "
                     f"{limit:g}h limit")
+            # data-freshness gate: beat_at only proves a report arrived.
+            # A producer can report ok on schedule while its artifact
+            # quietly stops updating (dump job exits 0 but writes
+            # nothing new, glob matches a stale path). age_h is the
+            # producer-measured age of the newest artifact — judge it
+            # against the same cadence-aware limit. Skipped when the
+            # producer didn't measure it (restic repos report snapshot
+            # time ≈ run time, so it adds nothing there anyway).
+            data_age = rec.get("age_h")
+            if (not v["reasons"] and data_age is not None
+                    and float(data_age) > limit):
+                v["reasons"].append(
+                    f"data-stale — newest artifact {float(data_age):.1f}h "
+                    f"old > {limit:g}h limit (reports arrive but data "
+                    "is not refreshing)")
         verdicts[rid] = v
     return verdicts
 
