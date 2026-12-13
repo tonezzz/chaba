@@ -1,7 +1,7 @@
 id: ssot-card-schema-producer-fields
 title: Card producers should emit review_kind/auto_done_when + request.suggested (SSOT optimize-gate noise)
 column: doing
-updated: 2026-12-13 11:17
+updated: 2026-12-13 11:22
 brief: 'SSOT CI ''Fail on warnings absent from baseline'' went red 2026-12-12 because new card writes lacked schema
   fields the optimize gate now checks: (1) review-column cards without review_kind or auto_done_when, (2) open requests
   without suggested (the raiser''s recommendation). Baseline-accepted in 7cfdcc69aac, but every future card write
@@ -71,6 +71,10 @@ comms:
     or ★), plus merge-sweep/reconcile/review-digest/lab-review-sweep/approve-ask/runner-agent/board-cli/card-pipeline
     parity. Live-verified via loopback board-api; ssot-optimize-gate clean (95 warnings all baselined, kasset pre-existing
     debt accepted). 3 live cards patched (mddb review_kind=d'
+- at: 2026-12-13 11:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-110058-find-where-review-cards-reques no longer active on tony-macbook
+    but card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -79,5 +83,7 @@ action:
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 11:22
 claim:
   since: 2026-12-13 11:00
