@@ -50,8 +50,13 @@ canaries:
     expect_any: true
 
   - q: "restart devin desktop after a crash"
-    banks: [devin-kb]
-    expect_key: devin-desktop-crash-runbook.md
+    # devin-kb docs are search_mode=keyword meta-only stubs (content lives
+    # in the ~/devin-kb git repo) — stamped 2026-11-25 with Tony's approval
+    # (card mddb-cms-11027-embed-coverage-gap), so they can NEVER
+    # vector-match. The devin session bank carries the same knowledge as
+    # embedded session summaries — that is the recall surface that works.
+    banks: [devin]
+    expect_text: "devin desktop"
 
   - q: "backup operations runbook"
     banks: [chaba-docs]
