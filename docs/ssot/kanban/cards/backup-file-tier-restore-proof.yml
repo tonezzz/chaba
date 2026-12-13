@@ -1,7 +1,7 @@
 id: backup-file-tier-restore-proof
 title: Backup file-tier restore proof + monthly drill cadence
 column: doing
-updated: 2026-12-13 09:30
+updated: 2026-12-13 09:43
 brief: restic-restore-drill proves repo restores but the file-tier gdrive syncs (mddb-backups, secrets, vault) have
   never had a restore verified; also drop drill cadence quarterly->monthly while the DR tier is new.
 priority: medium
@@ -59,6 +59,13 @@ comms:
   from: devin
   text: dispatch started — explored drill + mirror scripts; implementing file-tier leg inside restic-restore-drill.sh
     + monthly cadence in ssot.jobs.yml
+- at: 2026-12-13 09:43
+  from: devin
+  text: 'DONE (commit ebbc1cf2176 on dispatch branch, not pushed). (1) File-tier leg added inside restic-restore-drill.sh:
+    verifies newest gdrive object WITH a source counterpart per mirror SYNC leg — pull-verify md5 <=64MiB, stored-hash
+    md5 <=4GiB, size+mtime above; src-newer=LAG not FAIL; verdict rides same board-api comms post and escalates
+    to FAIL+exit1. Live run vs all 4 legs: mddb-backups PASS md5-ok 1.5G (+1 orphan), secrets+obsidian PASS pull-verified,
+    ansible-vault LAG (vault.yml pending next mi'
 action:
   type: dispatch
   status: running
