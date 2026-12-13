@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
-column: doing
-updated: 2026-12-13 15:27
+column: backlog
+updated: 2026-12-13 15:32
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -187,9 +187,13 @@ comms:
     omen IP (only one that ever succeeded) re-tasked xau->set fetcher to double coverage on eval-critical theme.
     Fetchers on con01/idc02/idc03/omen all resumable w/ heavy backoff. Meanwhile finishing set_backtest verification
     + docs.'
+- at: 2026-12-13 15:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: failed
   task_class: report_triage
   executor: claude
   executor_source: queue
@@ -198,12 +202,11 @@ action:
   result: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit not-found
     reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248 (sleep)
     on client request. | devin-task-20261213-130637-goal-data-backed-answer-to-doe.service'
-  last_failure: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit
-    not-found reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248
-    (sleep) on client request. | devin-task-20261213-130637-goal-data-backed-a'
+  last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   runner: tony-macbook
   sweep:
     stale_running: 2026-12-13 14:32
     dirty: 1
+  verified: false
 claim:
   since: 2026-12-13 14:24
