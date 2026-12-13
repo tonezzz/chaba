@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: doing
-updated: 2026-12-13 17:49
+updated: 2026-12-13 17:56
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -117,6 +117,13 @@ comms:
 - at: 2026-12-13 17:49
   from: chaba
   text: started devin-task-20261213-174926-two-fixes-to-ansible-playbooks on mn01 (dispatch)
+- at: 2026-12-13 17:56
+  from: devin
+  text: 'attempt 2 (tony-macbook): shipped option (a) — mechanism was already in place post-aa54a3b1827 (copy ungated+inert,
+    enable gated, installed-timer probe keeps --check rc=0); updated stale header/probe comments to document the
+    real contract, updated converge-check CONVERGES comment. Fix 2: dropped per-item daemon_reload from enable loop
+    (~160 reloads/run -> 0-1 via the conditional task) AND ungated that reload from jobs_units_apply (file converge,
+    not activation — closes a stale-definition hole wh'
 action:
   type: dispatch
   status: running
