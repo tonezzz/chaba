@@ -1,7 +1,7 @@
 id: ops2274-jobs-dedup-reapply
 title: Re-apply OPS-2274 ssot.jobs.yml dedup — lost in merge 28ca8a43
-column: doing
-updated: 2026-12-13 13:06
+column: done
+updated: 2026-12-13 13:07
 brief: 'OPS-2274''s manifest dedup was correct in commit 96ee4e6a3e5 but merge 28ca8a43 resurrected all 14 duplicate
   host-entries (stale-branch merge, same failure mode the outcome doc documented). Live units are already correct
   — this is repo-side only: origin/master ssot.jobs.yml currently declares tony_dell/tony_omen jobs that no longer
@@ -73,7 +73,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
@@ -82,5 +82,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 13:06
+  verified: true
 claim:
   since: 2026-12-13 12:58
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-125846-re-apply-the-ssot-jobs-yml-por.md
