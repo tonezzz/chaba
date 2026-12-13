@@ -1,7 +1,7 @@
 id: converge-digest-con01
 title: Ansible converge digest — con01 drift (--check --diff)
-column: done
-updated: 2026-12-08 21:10
+column: review
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -52,5 +52,24 @@ comms:
 - at: 2026-12-08 21:10
   from: tony
   text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on con01 — card reopened. con01-jev-services.yml; ollama-models.yml;
+    systemd-governance.yml; jobs-units-converge.yml; fleet-restic.yml; emergency-watchdog.yml; runner-cap.yml; caddy-converge.yml;
+    container-quadlet-converge.yml'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] con01 — 9 playbook(s) would change:\n- con01-jev-services.yml: error
+    — no DRIFT-AUDIT verdict and no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-jev-services.yml
+    --limit con01 -e con01_jev_services_apply=true\n- ollama-models.yml: drift — 1 undeclared extra(s) (strict):
+    qwen3:8b [auto-apply skipped: verdict-only drift, no parsed changes]\n    fix: cd ~/CascadeProjects/chaba &&
+    scripts/ansible-run.sh playbooks/ollama-mode"
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: qwen3:8b declared as known_extra in ssot.ollama-models.yml (f5828a3 — presumed DR/absorber
+    lane; remove if unintended). con01-jev-services ''no verdict'' error covered by converge-check patch.'
 action:
   status: done

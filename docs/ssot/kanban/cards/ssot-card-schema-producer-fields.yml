@@ -1,0 +1,23 @@
+id: ssot-card-schema-producer-fields
+title: Card producers should emit review_kind/auto_done_when + request.suggested (SSOT optimize-gate noise)
+column: backlog
+updated: 2026-12-12 21:04
+brief: 'SSOT CI ''Fail on warnings absent from baseline'' went red 2026-12-12 because new card writes lacked schema
+  fields the optimize gate now checks: (1) review-column cards without review_kind or auto_done_when, (2) open requests
+  without suggested (the raiser''s recommendation). Baseline-accepted in 7cfdcc69aac, but every future card write
+  that omits them re-trips the gate. Fix at the producer: board-api /card + dispatch card templates should default
+  review_kind (e.g. ''verify''|''human'') and require/prompt suggested on requests.'
+priority: low
+tags:
+- ssot
+- kanban
+- ci
+spec: 'Find where review cards + requests are created (board-api card endpoint, dispatch card templates, answer-sweep).
+  Add: review_kind default for column=review cards; suggested field guidance/prompt for requests (options already
+  carry labels — suggested could default to the recommended option). Verify: create a test review card + request
+  via board-api, run node scripts/ssot-optimize.mjs && node scripts/ssot-optimize-gate.mjs, confirm zero new warnings.'
+ref: KNB-2233
+comms:
+- at: 2026-12-12 21:04
+  from: tony
+  text: card captured via board-api

@@ -1,7 +1,7 @@
 id: spike-tela-minimax-h3-ref2va-fl2va-video-54003c
 title: 'Spike: Tela + MiniMax-H3 Ref2VA/FL2VA video gen on the Colab lane (L4 vs T4)'
-column: backlog
-updated: 2026-12-12 19:59
+column: review
+updated: 2026-12-12 22:01
 brief: 'Field report (lesson-f6c75140cab7): Tela single-binary engine runs MiniMax-H3 INT4 in 13.8GB VRAM on Colab
   L4 via Colab CLI, ~10-12s/shot, assets on Drive. Evaluate as a colab pack.'
 priority: low
@@ -96,9 +96,78 @@ comms:
 - at: 2026-12-12 19:59
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.11 > 1.5)'
+- at: 2026-12-12 21:34
+  from: idc02
+  text: claimed
+- at: 2026-12-12 21:35
+  from: chaba
+  text: started devin-task-20261212-213513-evaluate-open-video-generation on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-12 21:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [spike-tela-minimax-h3-ref2va-fl2va-video-54003c] finished (failed): exit=2
+    devi; [spike-tela-minimax-h3-ref2va-fl2va-video-54003c] finished (failed): exit=2 devi; runbook docs/kb/colab-gdrive-cache.md:
+    Colab ↔ Google Drive dataset/artifact cac; `test -d /content` in prep is the cheap way to pin a pack to the
+    Colab lane; fle; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; ssot.devnest-lanes.yml
+    was invalid YAML (unquoted colon in ju'
+- at: 2026-12-12 21:42
+  from: devin
+  text: 'progress: prior failures were executor-envelope infra (opencode S3 lane), not task — rerun as devin executor.
+    Findings so far: Tela real (sfumato-ai/tela, prebuilt fatbin sm_86/89/120 only) — T4=sm_75 CANNOT run it regardless
+    of the 13.8GB<16GB VRAM fit; L4=sm_89 is the minimum Colab GPU. google-colab-cli supports --gpu L4 (entitlement-gated;
+    account is AI Pro ~200CCU). Building verdict doc + staged pack tela-ref2va-swap (needs.gpu_gb:20 refuses T4)
+    + COLAB_GPU_TYPE path in connect script.'
+- at: 2026-12-12 21:48
+  from: devin
+  text: 'raised request verdict-written-t4-cannot-run-tela-sm-75-cd9704: Verdict written: T4 cannot run Tela (sm_75
+    vs required sm_86+); L4 is the minimum. Pack+connect path staged in worktree '
+- at: 2026-12-12 21:48
+  from: devin
+  text: 'VERDICT (commit 73d1e15, worktree dispatch/20261212-213513): GO-on-L4 / NO-GO-on-T4. Tela prebuilt fatbin
+    is sm_86/89/120 only — T4=sm_75 cannot execute it at ANY VRAM, so the 13.8GB borderline framing is moot; L4=sm_89
+    23.7GB is the floor and matches the field report. Deliverables: (1) docs/ssot/jobs/devnest/2026-12-12-tela-minimax-h3-colab-l4-eval.yml
+    full eval; (2) scripts/colab/packs/tela-ref2va-swap/ — needs.gpu_gb:20 so it refuses T4 forever and claims only
+    on L4+, Drive-cache-first ~30GB '
+- at: 2026-12-12 21:50
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-213513-evaluate-open-video-generation no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 21:51
+  from: chaba
+  text: 'merge-sweep: merged d8fd2ea8 (dispatch/20261212-213513-evaluate-open-video-generation from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-213513-evaluate-open-video-generation.md)
+    — held in review (open request(s) [''verdict-written-t4-cannot-run-''] block close)'
+- at: 2026-12-12 21:51
+  from: local
+  text: 'pub milestone: card verified: spike-tela-minimax-h3-ref2va-fl2va-video-54003c on idc03 — merged d8fd2ea8
+    (dispatch/20261212-213513-evaluate-open-video-generation from idc02) -> origin/master — verified — held — merged
+    d8fd2ea8 (dispatch/20261212-213513-evaluate-open-video-generation from idc02) -> origin/master — verified —
+    held in review (open request(s) [''verdict-wri [evt-6aab224979ae343d]'
+- at: 2026-12-12 21:51
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-213513-evaluate-open-video-generation,
+    branch dispatch/20261212-213513-evaluate-open-video-generation on idc02'
+- at: 2026-12-12 21:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-12 21:52
+  from: chaba
+  text: 'session-end checkpoint 88104f1a: 1 leftover file(s) committed'
+- at: 2026-12-12 21:52
+  from: chaba
+  text: banked 13 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 21:52
+  from: chaba
+  text: pushed dispatch/20261212-213513-evaluate-open-video-generation to origin
+- at: 2026-12-12 21:52
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261212-213513-evaluate-open-video-generation - not something
+    we can merge — close will block until merged'
+- at: 2026-12-12 22:01
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''verdict-written-t4-cannot-run-''] block close)'
 action:
   type: dispatch
-  status: queued
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -139,9 +208,26 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=2 devin-task-spike-tela-minimax-h3-ref2va-fl2va-video-54003c-17968.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-spike-tela-minimax-h3-ref2va-fl2va-video-54003c-17968.service:
     Failed with result ''exit-code''.'
+  runner: idc02
+  sweep:
+    stale_running: 2026-12-12 21:50
+    close_held: 2026-12-12 22:01
+  verified: true
 claim:
-  since: 2026-12-10 11:59
+  since: 2026-12-12 21:34
+requests:
+- id: verdict-written-t4-cannot-run-tela-sm-75-cd9704
+  ask: 'Verdict written: T4 cannot run Tela (sm_75 vs required sm_86+); L4 is the minimum. Pack+connect path staged
+    in worktree commit 73d1e15. Next step needs your call — options: (a) verify L4 entitlement then supervised L4
+    spike run (~30GB weights first boot, est ~1-3 CU); (b) park as backlog until L4 lane is wanted; (c) also note:
+    queue-runner.py quota ledger on Drive is still the pre-hardening copy — deploy needs approval.'
+  status: open
+  at: 2026-12-12 21:48
+  from: devin
+  options:
+  - proceed
+  - hold

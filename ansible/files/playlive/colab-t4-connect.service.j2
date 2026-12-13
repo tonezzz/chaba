@@ -15,6 +15,9 @@ Environment="CDP_URL=http://127.0.0.1:9228"
 Environment="STATE_FILE=%h/.local/state/colab-t4-connect.jsonl"
 Environment="MAX_ATTEMPTS=40"
 Environment="RETRY_S=450"
+# L4/A100 spike boots: uncomment + ansible-converge. Default empty = T4
+# (the notebook's configured type). See docs/kb/colab-t4-connect-lane.md.
+#Environment="COLAB_GPU_TYPE=L4"
 ExecStart={{ colab_node_bin }} %h/CascadeProjects/chaba/scripts/colab/colab-t4-connect.mjs
 Restart=on-failure
 RestartSec=300

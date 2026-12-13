@@ -1,7 +1,7 @@
 id: converge-digest-tony-macbook
 title: Ansible converge digest — tony-macbook drift (--check --diff)
-column: done
-updated: 2026-12-08 21:10
+column: review
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -61,5 +61,26 @@ comms:
 - at: 2026-12-08 21:10
   from: tony
   text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on tony-macbook — card reopened. deploy-mcp-scripts.yml; deploy-playlive-browser.yml;
+    systemd-governance.yml; jobs-units-converge.yml; fleet-restic.yml; backup-heartbeat-converge.yml; emergency-watchdog.yml;
+    runner-cap.yml'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] tony-macbook — 8 playbook(s) would change:\n- deploy-mcp-scripts.yml:
+    drift — 5 file(s): allowlist.mcp-debug-readonly.json:missing, allowlist.mcp-health.json:missing, allowlist.playlive-unattended.json:missing,
+    allowlist.yomi.json:content, run-postgres-mcp.sh:content [auto-apply skipped: manual-pattern [secrets env —
+    ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n    would change: Deploy shell wrappers
+    (bash -n validated) [secrets env "
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: all 5 deploy-mcp-scripts items converged — 3 missing allowlists deployed (mcp-debug-readonly,
+    mcp-health, playlive-unattended), stale allowlist.yomi.json (yomi write tools now denied) + run-postgres-mcp.sh
+    (SEC-2125 ro-env preference) redeployed, sha-verified. NOTE: postgres-mcp-ro.env absent on macbook — wrapper
+    falls back to RW with warning; ro env deploy still needed.'
 action:
   status: done

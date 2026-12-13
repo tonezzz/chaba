@@ -3,8 +3,10 @@ set -e
 
 echo "🔄 Syncing MDDB to Google Drive..."
 
-# Variables
-MDBB_DIR="/home/tony/CascadeProjects/chaba-kbman/stacks/web/mddb"
+# Variables — self-locate: the script lives inside the checkout whose
+# mddb tree should be synced (chaba-kbman is retired; was hardcoded
+# 2026-12-13 after backup-configs@omen failed on the missing path).
+MDBB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GDRIVE_REMOTE="gdrive"
 GDRIVE_FOLDER="Tony AI/mddb"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
@@ -32,18 +34,26 @@ docker run --rm \
 echo "☁️  Uploading database to Google Drive..."
 rclone copy "/tmp/mddb-db-$TIMESTAMP.tar.gz" "$GDRIVE_REMOTE:$GDRIVE_FOLDER/"
 
-# Sync vaults directory
-echo "📁 Syncing vaults directory..."
-rclone sync "$MDBB_DIR/vaults" "$GDRIVE_REMOTE:$GDRIVE_FOLDER/vaults" \
-  --exclude ".DS_Store" \
-  --exclude "node_modules/" \
-  --exclude ".git/" \
-  --progress
+# Sync vaults directory (optional — absent on checkouts without one)
+if [ -d "$MDBB_DIR/vaults" ]; then
+  echo "📁 Syncing vaults directory..."
+  rclone sync "$MDBB_DIR/vaults" "$GDRIVE_REMOTE:$GDRIVE_FOLDER/vaults" \
+    --exclude ".DS_Store" \
+    --exclude "node_modules/" \
+    --exclude ".git/" \
+    --progress
+else
+  echo "⏭️  vaults dir absent — skipping"
+fi
 
-# Sync config directory
-echo "⚙️  Syncing config directory..."
-rclone sync "$MDBB_DIR/config" "$GDRIVE_REMOTE:$GDRIVE_FOLDER/config" \
-  --progress
+# Sync config directory (optional — absent on checkouts without one)
+if [ -d "$MDBB_DIR/config" ]; then
+  echo "⚙️  Syncing config directory..."
+  rclone sync "$MDBB_DIR/config" "$GDRIVE_REMOTE:$GDRIVE_FOLDER/config" \
+    --progress
+else
+  echo "⏭️  config dir absent — skipping"
+fi
 
 # Clean up local backup (ignore permission errors)
 rm -f "/tmp/mddb-db-$TIMESTAMP.tar.gz" 2>/dev/null || true

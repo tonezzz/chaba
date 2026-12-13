@@ -1,0 +1,26 @@
+{
+ "unit": "ansible/playbooks/deploy-runner-tools.yml",
+ "slug": "ansible-playbooks-deploy-runner-tools-yml",
+ "audited_at": "2026-12-12T21:15:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Canonical fleet convergence for every pinned runner tool: iterates scripts/devin/runner-tooling.manifest.json tools map, checksum-gated copy to ~/.local/bin, post-copy sha256 assert against the pin, DRIFT-AUDIT verdict line for converge-check.py, serial:1 fleet run.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Single source of truth honored end-to-end: tools map AND sha256 pins come from runner-tooling.manifest.json (verified present) — the same pin ssot.ansible-change-procedure.yml known_ground_truth.runner_agent_pin declares for sync-runner-tools.sh and runner-agent._self_update, so all three converge paths gate on one hash.",
+  "Verify-after-write is structural, not advisory: the assert task re-hashes every installed file and fails the host on any mismatch ('hash drift after deploy') — consumer-proof bar for a mutating converge.",
+  "DRIFT-AUDIT emission is converge-check-compatible: under --check the copy 'changed' flags ARE the drift and the play prints the canonical 'DRIFT-AUDIT playbook=... host=... drift=yes|no' line; playbook is registered in converge-check.py CONVERGES for all 7 fleet hosts (verified lines ~361-373) — declare-verify symmetry holds.",
+  "Fleet-run resilience matches the declared pattern: serial:1 + any_errors_fatal:false + no_block/ignore_errors restart handler so an off-net laptop cannot stall or fail the run; macOS excluded consistently with deploy-runner-agent.",
+  "Idempotent: ansible.builtin.copy is checksum-gated so an in-sync host is a no-op; --check --diff gives the prep/plan preview the workflow requires."
+ ],
+ "drift_or_risk": [
+  "MINOR: not listed in playbook_registry (registry is explicitly non-exhaustive) even though it is a first-class converge door referenced by converge-check — a one-line registry entry would help agent discovery.",
+  "MINOR: the sha256 assert indexes installed_hash.results[tool_idx] assuming loop-result ordering matches dict2items order — stable in practice (same loop, ordered dict), but a future 'when' skip on the hash task would silently misalign indexes; a keyed assert (results | selectattr on item) would be more robust."
+ ],
+ "followups": [],
+ "evidence": "yaml.safe_load parse OK; cross-checked manifest presence, converge-check.py CONVERGES entries for all 7 hosts, known_ground_truth pin semantics, and hosts.yml group exclusions; ansible-playbook unavailable on this host (controller-side run only)."
+}

@@ -114,18 +114,28 @@ def stock_state(t):
     sma = c.rolling(SMA_N).mean()
     r5 = c.pct_change(5)
     r21 = c.pct_change(21)
+    r63 = c.pct_change(63)
     mom6 = c.pct_change(126)
     px, s, r5v = c.iloc[-1], sma.iloc[-1], r5.iloc[-1]
     if np.isnan(s) or np.isnan(r5v):
         return None
     zone = ("BUY_ZONE" if px > s and r5v <= 0
             else "ABOVE" if px > s else "BELOW")
+    # 52w range position + drawdown from the high — the risk block that
+    # says whether a "dip" is a shallow pullback or a blow-off unwind.
+    w = c.tail(252)
+    hi, lo = float(w.max()), float(w.min())
+    pos52 = float((px - lo) / (hi - lo)) if hi > lo else None
+    dd_high = float(px / hi - 1) if hi > 0 else None
     return dict(t=t, px=float(px), sma=float(s),
                 dist_sma=float(px / s - 1), r5=float(r5v),
                 r21=float(r21.iloc[-1]) if not np.isnan(r21.iloc[-1])
                 else None,
+                r63=float(r63.iloc[-1]) if not np.isnan(r63.iloc[-1])
+                else None,
                 mom6=float(mom6.iloc[-1]) if len(c) > 126
                 and not np.isnan(mom6.iloc[-1]) else None,
+                pos52=pos52, dd_high=dd_high,
                 zone=zone, date=str(c.index[-1].date()))
 
 
@@ -157,10 +167,18 @@ def card_text(states, idx):
              f"{'above' if idx['above'] else 'BELOW'} sma200",
              ""]
     lines.append(f"BUY ZONE ({len(bz)}): above sma200 + r5 dip")
+    lines.append("  (rng52 = position in 52w range, ddH = drawdown "
+                 "from 52w high, r63 = ~3m momentum)")
     for s in bz:
         m6 = f"6m {s['mom6']*100:+.0f}%" if s["mom6"] is not None else ""
+        risk = ""
+        if s.get("pos52") is not None:
+            risk = (f"rng{s['pos52']*100:.0f}% "
+                    f"ddH {s['dd_high']*100:+.0f}%")
+        if s.get("r63") is not None:
+            risk += f" r63 {s['r63']*100:+.0f}%"
         lines.append(f"• {s['t']:<7} {s['px']:>8.2f} "
-                     f"r5 {s['r5']*100:+.1f}% {m6}")
+                     f"r5 {s['r5']*100:+.1f}% {m6} {risk}")
     lines.append("")
     lines.append(f"ABOVE sma200 no dip ({len(ab)}): "
                  + ", ".join(sorted(s["t"] for s in ab)) or "-")

@@ -119,7 +119,7 @@
     - not ansible_check_mode
     - nt_sec_stat.stat.exists
     - nt_sec_merge.rc | default(1) == 0
-    - (nt_sec_verdict.in_sync | default(true) | bool) == false
+    - not (nt_sec_verdict.in_sync | default(true) | bool)
     - (nt_sec_verdict.unresolved_placeholders | default([]) | length) == 0
 
 - name: "[{{ nt_entry.id }}] backup live config"
@@ -133,7 +133,7 @@
     - not ansible_check_mode
     - nt_sec_stat.stat.exists
     - nt_sec_merge.rc | default(1) == 0
-    - (nt_sec_verdict.in_sync | default(true) | bool) == false
+    - not (nt_sec_verdict.in_sync | default(true) | bool)
     - (nt_sec_verdict.unresolved_placeholders | default([]) | length) == 0
 
 - name: "[{{ nt_entry.id }}] install merged config"
@@ -145,5 +145,5 @@
     - nesttools_apply_flag | bool
     - not ansible_check_mode
     - nt_sec_merge.rc | default(1) == 0
-    - (nt_sec_verdict.in_sync | default(true) | bool) == false
+    - not (nt_sec_verdict.in_sync | default(true) | bool)
     - (nt_sec_verdict.unresolved_placeholders | default([]) | length) == 0

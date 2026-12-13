@@ -1,0 +1,20 @@
+id: idc02-unit-drift-converge-4-emit-jobs-un
+title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
+column: backlog
+updated: 2026-12-12 21:00
+brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
+  and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
+  on idc02 — full converge would ACTIVATE them (new hourly telemetry emit timers); (2) ~60 unit files mode-drift
+  0660/0664 -> 0644 (cosmetic tightening). Found during dispatch-wt-clean daily install 2026-12-12; only dispatch-wt-clean.*
+  was applied surgically. Decide: run full converge (activates emit jobs — verify they''re meant for idc02 first)
+  or investigate why they w'
+priority: low
+spec: 'Evidence: ansible-run.sh playbooks/jobs-units-converge.yml --limit idc02 --check --diff -e jobs_units_apply=true
+  (2026-12-12 ~21:00 +07). Rendered manifests committed under systemd/generated/idc02/. If emit jobs are legit,
+  converge via scripts/ansible-run.sh playbooks/jobs-units-converge.yml --limit idc02 -e jobs_units_apply=true with
+  card_id; if not, the manifest entries need review (ssot.jobs.yml tool-events-emit-* host assignments).'
+ref: OPS-2232
+comms:
+- at: 2026-12-12 21:00
+  from: tony
+  text: card captured via board-api

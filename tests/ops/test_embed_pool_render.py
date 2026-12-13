@@ -65,7 +65,8 @@ class EmbedPoolRenderTest(unittest.TestCase):
         self.assertIn(
             "Environment=EMBED_POOL_DEFER_UPSTREAMS="
             "http://100.123.163.11:11434,http://100.72.146.39:11434,"
-            "http://127.0.0.1:11447,http://127.0.0.1:11446\n",
+            "http://127.0.0.1:11447,http://127.0.0.1:11446,"
+            "http://100.102.134.91:11440\n",
             plan["content"])
         self.assertIn("EMBED_POOL_TIMEOUT_S=16", plan["content"])
         self.assertIn("EMBED_POOL_DEFER_AFTER_MS=2500", plan["content"])
@@ -79,7 +80,8 @@ class EmbedPoolRenderTest(unittest.TestCase):
         self.assertEqual(
             plan["expected_defer_upstreams"],
             ["http://100.123.163.11:11434", "http://100.72.146.39:11434",
-             "http://127.0.0.1:11447", "http://127.0.0.1:11446"])
+             "http://127.0.0.1:11447", "http://127.0.0.1:11446",
+             "http://100.102.134.91:11440"])
 
     def test_plan_empty_off_shim_host(self):
         self.assertEqual(mod.render_plan(self.doc, "idc02"), {})

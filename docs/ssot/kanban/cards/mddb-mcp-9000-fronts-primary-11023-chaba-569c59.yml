@@ -1,0 +1,23 @@
+id: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
+title: mddb MCP :9000 fronts primary :11023 — chaba-*/kb-* collections invisible to MCP queries
+column: backlog
+updated: 2026-12-13 08:32
+brief: 'The mddb MCP server (100.102.134.91:9000/mcp) proxies the MDDB primary (:11023), which hosts parked legacy
+  collections — a stale 2-doc chaba-lessons. The live mirror agents need is on the content plane :11027 (MEM-0545
+  split). Verified 2026-12-12: MCP search_documents on chaba-lessons returns only the parked docs; lesson-0c3cb1871a89
+  exists on :11027 but is invisible via MCP.'
+priority: medium
+tags:
+- mddb
+- mcp
+- infra
+spec: 'Options: (a) repoint mddb MCP to :11027 — but primary banks (ada-*) may also be queried through it, check
+  consumers first; (b) add per-collection routing in the MCP facade; (c) delete the parked :11023 chaba-*/kb-* collections
+  (already tracked in focus-inbox 20261023-011500) so the wrong-plane trap disappears. Until fixed, agents must
+  use :11027 REST or board-api source:mddb for chaba-*/kb-* reads. Related: commit 9ac2d3fe2c4 aligned auto-kb/info-find
+  defaults to :11027.'
+ref: MEM-2249
+comms:
+- at: 2026-12-13 08:32
+  from: devin
+  text: card captured via board-api

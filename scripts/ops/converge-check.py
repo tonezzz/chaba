@@ -294,8 +294,8 @@ CONVERGES = [
     # docs/ssot/ssot.backup-repos.yml (card backup-freshness-heartbeat).
     # Copy-only file converge — .d/ paths trip MANUAL_PATTERNS so drift
     # is digest-only (human review), matching systemd-governance's
-    # posture. Hosts with no declared repos end_host early — listed
-    # only where ssot.backup-repos.yml has entries (con01 has none).
+    # posture. Hosts with no declared repos end_host early — con01
+    # gained restic-con01-gdrive 2026-12-13.
     ("playbooks/backup-heartbeat-converge.yml", "tony-dell",
      "backup_heartbeat_apply"),
     ("playbooks/backup-heartbeat-converge.yml", "tony-omen",
@@ -307,6 +307,8 @@ CONVERGES = [
     ("playbooks/backup-heartbeat-converge.yml", "mn01",
      "backup_heartbeat_apply"),
     ("playbooks/backup-heartbeat-converge.yml", "tony-macbook",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "con01",
      "backup_heartbeat_apply"),
     # embed-pool-converge.yml converges embed-pool-shim.service env
     # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
@@ -503,6 +505,10 @@ TASK_RE = re.compile(r"^TASK \[(.*)\][\s*]*$")
 RESULT_RE = re.compile(
     r"^(changed|fatal|ok|skipping|unreachable|ignored|rescued): \[(\S+)\]")
 DIFF_PATH_RE = re.compile(r"^(?:--- |\+\+\+ )(\S+)")
+RECAP_RE = re.compile(
+    r"^(\S+)\s*:\s+ok=(\d+)\s+changed=(\d+)\s+unreachable=(\d+)\s+"
+    r"failed=(\d+)\s+skipped=(\d+)\s+rescued=(\d+)\s+ignored=(\d+)",
+    re.M)
 
 ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
                     or shutil.which("ansible-playbook")
@@ -603,6 +609,26 @@ def run_check(playbook: str, host: str, var: str) -> dict:
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": f"playbook rc={proc.returncode} (see journal)"}
     if verdict_drift is None and not changes:
+        # A playbook without a DRIFT-AUDIT emit still proves in-sync
+        # through check mode itself: recap changed=0 / failed=0 /
+        # unreachable=0 / ignored=0 with >=1 executed task means every
+        # check-evaluable task ran and nothing would change under apply.
+        # All-skip or ambiguous plays (ok=0, ignored>0, rescued>0) keep
+        # erroring — absence of evidence is not a clean verdict.
+        recaps = {m.group(1): m for m in RECAP_RE.finditer(out)}
+        m = recaps.get(host)
+        if m:
+            ok_n, changed_n = int(m.group(2)), int(m.group(3))
+            unreach_n, failed_n = int(m.group(4)), int(m.group(5))
+            rescued_n, ignored_n = int(m.group(7)), int(m.group(8))
+            if (ok_n >= 1 and changed_n == 0 and unreach_n == 0
+                    and failed_n == 0 and rescued_n == 0 and ignored_n == 0):
+                return {"playbook": pb_name, "host": host,
+                        "apply_var": var, "status": "clean",
+                        "verdict": None,
+                        "detail": ("in sync (check-diff clean — playbook "
+                                   "emits no DRIFT-AUDIT verdict)"),
+                        "changes": []}
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": "no DRIFT-AUDIT verdict and no check-diff"}
 

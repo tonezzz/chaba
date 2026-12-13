@@ -1,7 +1,7 @@
 id: converge-digest-tony-dell
 title: Ansible converge digest — tony-dell drift (--check --diff)
-column: done
-updated: 2026-12-08 21:10
+column: review
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -60,5 +60,25 @@ comms:
 - at: 2026-12-08 21:10
   from: tony
   text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on tony-dell — card reopened. search-index-converge.yml; ollama-models.yml;
+    systemd-governance.yml; jobs-units-converge.yml; backup-heartbeat-converge.yml; emergency-watchdog.yml; runner-cap.yml;
+    container-quadlet-converge.yml'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] tony-dell — 8 playbook(s) would change:\n- search-index-converge.yml:
+    error — no DRIFT-AUDIT verdict and no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/search-index-converge.yml --limit tony-dell -e search_index_converge_apply=true\n- ollama-models.yml:
+    drift — 1 undeclared extra(s) (strict): bge-m3 [auto-apply skipped: verdict-only drift, no parsed changes]\n
+    \   fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbo"
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: bge-m3 declared as known_extra in ssot.ollama-models.yml (f5828a3 — presumed :11435 embed-proxy
+    fallback; remove if unintended). search-index-converge + tony-dell-base ''no verdict'' errors covered by converge-check
+    patch.'
 action:
   status: done

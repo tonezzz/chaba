@@ -1,0 +1,29 @@
+id: timer-alert-idc03-job-run-distill
+title: Timer job-run-distill on idc03 failing
+column: backlog
+updated: 2026-12-13 06:56
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout — investigate journal:
+  `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: OPS-2244
+comms:
+- at: 2026-12-13 06:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 06:56
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during
+  the last run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd
+  services, and timers is `chaba`. Constraints include running the investigation via SSH on `idc03` using
+  `journalctl --user -u job-run-distill.service` and checking CMS `timer-timeline-idc03` as noted in the
+  card. The verifiable done-condition is a documented diagnosis of the timeout cause attached to the card
+  comms or resolved service state.

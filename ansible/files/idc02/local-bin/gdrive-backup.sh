@@ -41,7 +41,9 @@ for f in "${files[@]}"; do
     exit 1
   fi
 
-  if [ "$DELETE_LOCAL" = true ]; then
+  # case-insensitive: jobs.yml declares DELETE_LOCAL: 'True' — a
+  # case-sensitive compare silently kept every local copy (2026-10-13).
+  if [ "${DELETE_LOCAL,,}" = "true" ]; then
     rm -f "$f"
     echo "verified and removed local $name"
   else

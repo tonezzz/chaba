@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
-column: review
-updated: 2026-12-12 20:40
+column: done
+updated: 2026-12-13 08:30
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -113,6 +113,39 @@ comms:
     unmerged live-probe worktree); pip cache 3.1G, npm _cacache ~5.3G (250M root-owned remainder needs sudo), go-build
     0.35G, podman image+volume prune ~2G. FOLLOW-UP GAP: dispatch close-out worktree GC is not keeping up on idc02
     — 70 worktrees (~34G) accumulated in ~2 days; git-worktre'
+- at: 2026-12-12 20:58
+  from: devin
+  text: 'verify ~21:10 (devin): idc02 / now 75% (74G free, was 97%/12G at card time) — sweep already landed; closing
+    as stale.'
+- at: 2026-12-12 20:58
+  from: devin
+  text: closed by devin
+- at: 2026-12-12 21:00
+  from: devin
+  text: 'Ansible/durability pass on the worktree-GC root cause (2026-12-12 eve):
+
+
+    SHIPPED — merged fast-path in scripts/ops/git-worktree-gc.sh (master 66591ce4ceb): a CLEAN worktree whose HEAD
+    is already an ancestor of the repo default branch is removed regardless of age (WT_GC_MERGED_FP=0 opts out).
+    Dirty worktrees still wait 7d + salvage; squash-merged branches fall through to retention (tip not an ancestor).
+    Verified DRY_RUN on idc02: flagged ada-bridge merged-clean; merged-dirty + unmerged left on re'
+- at: 2026-12-13 08:25
+  from: tony
+  text: 'answered idc02-cleanup-done-97-90-31g-free-remain-7f4456: proceed'
+- at: 2026-12-13 08:25
+  from: tony
+  text: 'answered idc02-archive-retention-policy: ship-through — ★ Ship-through to gdrive — files >14d old upload
+    to gdrive:backups/mddb-idc03, verify-size, delete local (new idc02 leg in gdrive-backup.sh pattern; replaces
+    the now-dead gdrive-backup '
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'mddb-backups-idc03 retention SHIPPED (2026-12-13, Tony approved archive-first design):
+
+
+    - scripts/mddb/mddb-backup-remote-retention.sh -> master 1b0ccbe9e3a. Runs on idc02: keeps newest-3 dated snapshots
+    per bank (mddb/mddb-ops/mddb-cms) hot in ~/mddb-backups-idc03; older dated snapshots rclone-copyto gdrive:chaba-mddb-archive/
+    (cold tier, OUTSIDE the restic-gdrive-mirror leg-C sync path so it is never propagated back) and are deleted
+    locally ONLY after size-verify. *-pre-* upgrade snapshots exc'
 action:
   type: dispatch
   status: done
@@ -135,16 +168,17 @@ requests:
   ask: 'idc02 cleanup done: / 97%->90% (31G free). Remaining whale: ~/mddb-backups-idc03 56G has ZERO retention
     — offload ships ~10-12G/day here, sole deep archive (idc03 restic rebuild-set excludes ~/mddb-backups). Pick
     archive policy:'
-  status: open
+  status: answered
   at: 2026-12-12 20:09
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 - id: idc02-archive-retention-policy
   ask: '~/mddb-backups-idc03 (56G) has zero retention — offload ships ~10-12G/day, sole deep archive (idc03 restic
     excludes ~/mddb-backups). / now 90%/31G free after cleanup. Pick archive policy (details in card comms + docs/ssot/jobs/mddb/2026-12-12-idc02-backup-archive-audit.yml):'
-  status: open
+  status: answered
   at: 2026-12-12 20:10
   from: devin
   options:
@@ -162,4 +196,7 @@ requests:
       at 79%/62G, weeks of runway but rebuilds the same wall)
     action: none
   suggested: ship-through
+  answer: ship-through — ★ Ship-through to gdrive — files >14d old upload to gdrive:backups/mddb-idc03, verify-size,
+    delete local (new idc02 leg in gdrive-backup.sh pattern; replaces the now-dead gdrive-backup job whose SRC dir
+    was deleted today)
 review_kind: verify

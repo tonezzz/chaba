@@ -1,7 +1,7 @@
 id: market-report-research-ingest
 title: Broker research mail → market-report ingest (ttb wealth P.M. Strategy + peers)
 column: review
-updated: 2026-12-12 19:55
+updated: 2026-12-12 20:58
 brief: 'Tony 2026-12-12: checked mailboxes for ''market info from kasikorn bank'' — KBank sends only transactional
   mail (K PLUS, e-statements, Wealth PLUS); KAsset weekly market report (ka.enews@kasikornasset.com) stopped Aug
   2024. The live research stream is ttb wealth research (researchttbw1/2/3@ttbwealth.co.th): daily ''P.M. Strategy''
@@ -157,6 +157,13 @@ comms:
     Research mails resolve per-stock notes via Data/<TICKER><yymmdd>.pdf from subject, Incapsula 503 retry-after
     handled, pdftotext parse -> MDDB ada-market-research per-issue docs + <!-- market:research --> block on market-report
     en+th (disjoint from market:auto; page meta pr'
+- at: 2026-12-12 20:58
+  from: devin
+  text: 'DONE + verified live. PRs #355 (script+timer), #356 (block-date guard + sparse-render crash), #357 (--force
+    semantics) all merged. market-research-ingest.timer armed on tony_dell — next fire Sun 2026-12-13 ~14:47 ICT
+    (14:45 + ≤5min jitter, Persistent catchup). First service fire already ran clean (exit 0, job-emit ok): caught+fixed
+    the block-regression bug where a catch-up run rolled the page back to an older issue — guard now compares the
+    published block date and skips older writes; page verifi'
 action:
   type: dispatch
   status: done

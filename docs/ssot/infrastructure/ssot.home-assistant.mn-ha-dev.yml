@@ -45,10 +45,10 @@ environments:
       server_user_id: 9b6eb3a940c44994834b36a6d64de13a
       server_port: 9585
       bind_host: 0.0.0.0
-      secret_path: /private_B3WMIAChoseTpDS7fwgwRw
+      secret_path: /<PRIVATE_TOKEN>
       webhook_id: mcp_ed77567866f1ebbb6fb091dc816cb550
-      local_url: 'http://127.0.0.1:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}/private_B3WMIAChoseTpDS7fwgwRw'
-      tailnet_url: 'http://${ssot("docs/ssot/infrastructure/ssot.values.yml", "hosts.mn01.name")}:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}/private_B3WMIAChoseTpDS7fwgwRw'
+      local_url: 'http://127.0.0.1:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}/<PRIVATE_TOKEN>'
+      tailnet_url: 'http://${ssot("docs/ssot/infrastructure/ssot.values.yml", "hosts.mn01.name")}:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}/<PRIVATE_TOKEN>'
       note: HA-MCP Server runs inside the dev container, published on mn01 tailnet IP + loopback port 9585 (moved idc03 -> idc02 2026-10-26 -> mn01 2026-11-25). Use the ha_reload_core tool to reload packages/helpers without a full container restart.
     autostart: loginctl enable-linger tony is yes; Quadlet WantedBy=default.target
     status: enabled
@@ -164,7 +164,7 @@ scripts:
 
 custom_components:
   dev_parity:
-    - ha_mcp_tools (port 9585; secret path /private_B3WMIAChoseTpDS7fwgwRw)
+    - ha_mcp_tools (port 9585; secret path /<PRIVATE_TOKEN>)
     - sunsynk-power-flow-card fork deployed to /config/www/ for dev testing
 
 entity_mocks:
@@ -204,7 +204,7 @@ verification:
     - systemctl --user status mn-ha-dev.service
     - 'curl -sf http://127.0.0.1:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mn_ha_dev")}/'
     - 'curl -sf https://${ssot("docs/ssot/infrastructure/ssot.values.yml", "hosts.mn01.tailscale")}:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mn_ha_dev")}/'
-    - 'python3 scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}/private_B3WMIAChoseTpDS7fwgwRw --tool ha_reload_core'
+    - 'python3 scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}/<PRIVATE_TOKEN> --tool ha_reload_core'
     - 'ss -tlnp | grep ${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mn_ha_dev")}'
     - 'ss -tlnp | grep ${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mcp_mn_ha_dev")}'
     - 'tailscale serve status | grep ${ssot("docs/ssot/infrastructure/ssot.values.yml", "ports.ha_mn_ha_dev")}'

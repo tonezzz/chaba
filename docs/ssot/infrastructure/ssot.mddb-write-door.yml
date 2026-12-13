@@ -1,0 +1,183 @@
+title: MDDB Write Door Policy
+subtitle: Per-collection bank write policy enforced server-side by board-api POST /memory — declared here, enforced in scripts/board/board-api.py do_memory()
+icon: database
+version: 1
+last_updated: "2026-12-12"
+card: nesttools-door-mddb-writes (SEC-1911, finding SEC-1901)
+
+doctrine: |
+  docs/kb/agent-tool-federation.md — "policy enforcement stays at the
+  service layer — the registry declares, it does not enforce." Until
+  this door, every agent-lane mddb write went direct to the mddb HTTP
+  API with the backend's API key; per-bank allowed_tools ACLs,
+  instances_readonly mounts and confirm gates were in-lane only
+  (docs/reports/nesttools-write-door-audit-2026-12-06.md).
+
+  POST /memory is the write door: agents never hold mddb write keys for
+  door-managed collections; the service validates bank/collection
+  policy and forwards to the right mddb instance. Reads stay direct —
+  this door governs mutations only.
+
+surfaces:
+  door: "board-api POST /memory on idc03:10000 (REMOTE_WRITE_PATHS, WP_LOCK + remote deadline)"
+  request: |
+    {op: "put"|"delete", key, lang?, collection?, bank?, instance?,
+     contentMd?, meta?, tool?, confirmed?, confirm_token?, from}
+    - bank   = slug in ssot.apps.ada-memory-banks.yml banks: block
+               (registry-governed: writable, allowed_tools,
+               write_policy enforced server-side)
+    - collection = raw mddb collection; reverse-resolved to a registry
+               bank when one claims it, else governed by `collections:`
+               below
+    - instance = required when the bank's mddb_collection contains
+               {instance} (personal-*, note-*, ideas-*)
+    - tool   = calling tool name; for actor=ada it MUST be in the
+               bank's allowed_tools (the in-lane ACL moved
+               server-side). Other actors are operator/service
+               identities — allowed_tools is advisory for them, the
+               writable flag still gates.
+    - confirmed = asserted confirmation for write_policy=confirmed
+               banks. The door records the assertion; the confirm_token
+               itself stays a lane artifact (identity-contract gap —
+               see the audit's two-layer note; a `signed` actor
+               envelope is the real tier fix, card
+               nesttools-lane-identity-contract).
+  ops: |
+    put    -> mddb POST /v1/add    (upsert; same key = revision+1 —
+             the find-then-update contract)
+    delete -> mddb POST /v1/delete (hard delete; prefer put with
+             meta.status=retracted for memory forgets where the lane
+             wants an audit trail)
+
+mddb_banks:
+  leader:
+    env: MDDB_BASE_URL
+    default: "http://100.102.134.91:11023/v1"
+    role: embed leader — ada-ha-bank-*, documents, devin-lesson-bank, residue ops collections
+  ops:
+    env: MDDB_OPS_URL
+    default: "http://100.102.134.91:11026/v1"
+    role: mddb-ops idc03 — host-logs, device-telemetry, host-logs-state, ops-digests
+  ada_ops:
+    env: MDDB_ADA_OPS_URL
+    default: "http://100.123.163.11:11025/v1"
+    role: mddb-ops idc02 — ada-ha-* telemetry split off the leader
+  cms:
+    env: MDDB_CMS_URL
+    default: "http://100.102.134.91:11027/v1"
+    role: cms plane — ada-cms-pages, chaba-lessons
+
+# Registry-bank collections resolve their mddb instance here (glob on
+# the resolved collection name; first match wins; `default` fallback).
+routes:
+  "ada-cms-pages": cms
+  "chaba-lessons": cms
+  default: leader
+
+# Collections NOT claimed by a banks:-registry entry. `door`:
+#   required — agent writes MUST go through /memory; direct mddb writes
+#              are the bypass this card closes (lane migration tracked
+#              on the follow-up cards).
+#   optional — /memory accepts writes for audit, but direct writes are
+#              tolerated (accepted-risk collections).
+#   none     — not an agent write surface; /memory refuses.
+collections:
+  devin-lesson-bank:
+    bank: leader
+    door: required
+    verdict: door-required
+    ops: [put]
+    actors: [devin, chaba, tony]
+    note: >-
+      Cross-repo lesson corpus written by dispatch close-out
+      (dispatch_repos.bank_outcome_lessons) and read by lesson_primer's
+      newest-500 window. Operational ledger — integrity matters, volume
+      low. Writers are service actors, not ada tools.
+  chaba-lessons:
+    bank: cms
+    door: required
+    verdict: door-required
+    ops: [put, delete]
+    note: >-
+      Education mirror of WP lesson CPTs. Canonical writer is
+      board-api /lesson (internal _lesson_mddb_write/_delete — same
+      process, no door hop needed); this entry governs direct agent
+      writes so a lane cannot fork the corpus outside /lesson.
+  device-telemetry:
+    bank: ops
+    door: optional
+    verdict: accepted-risk
+    ops: [put]
+    note: >-
+      Device beacon snapshots (~300 docs/day/device, 7d retention via
+      job:device-telemetry-prune). Machine telemetry, low sensitivity,
+      high volume — a door hop per beacon post buys audit at the cost
+      of a new failure mode on the telemetry path. sys.track_device's
+      mddb leg stays direct; the owner_only gate remains in-lane.
+      Revisit if telemetry ever carries user-content.
+  "ada-ha-events-*":
+    bank: ada_ops
+    door: optional
+    verdict: accepted-risk
+    ops: [put]
+    note: >-
+      Per-instance ops/event telemetry (agent.ops mddb leg, scenario
+      results, memory-scan-refused events). Operational, low
+      sensitivity, retention-bounded (30d). agent.ops stays
+      lane-gated; the mddb leg is accepted-risk per the audit's
+      agent.ops row.
+  "ada-ha-snapshots-*":
+    bank: ada_ops
+    door: none
+    verdict: accepted-risk
+    ops: []
+    note: HA state snapshots written by backend jobs, not agent tools.
+  "ada-ha-recall-summary-*":
+    bank: ada_ops
+    door: none
+    verdict: accepted-risk
+    ops: []
+    note: Recall summaries written by backend jobs, not agent tools.
+  host-logs:
+    bank: ops
+    door: none
+    verdict: accepted-risk
+    ops: []
+    note: journald shipper fleet telemetry (~30k docs/day) — service
+      writers only, never an agent surface.
+  host-logs-state:
+    bank: ops
+    door: none
+    verdict: accepted-risk
+    ops: []
+    note: Same-key state docs, service writers only.
+  ops-digests:
+    bank: ops
+    door: none
+    verdict: accepted-risk
+    ops: []
+    note: Digest trend store — service writers only.
+  # Guest-scope memory writes (ada_remember kind=guest /
+  # guest_remember*) target a guest collection whose exact name is
+  # pinned in ada-voice, not this repo — add a `collections:` entry
+  # (or a banks: registry slug if it becomes curated) when the lane
+  # migrates. Until then guest writes stay on the in-lane ACL.
+
+unlisted_collections: refuse
+  # Any collection not claimed by a banks: registry entry or a
+  # `collections:` rule above is refused by /memory — new mddb
+  # collections must be declared here (or in the banks registry) before
+  # agents may write them through the door.
+
+rows:
+  # SEC-1901 audit rows this policy adjudicates (verdict detail in
+  # docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md):
+  memory.remember: "registry banks + guest collection — door-required"
+  memory.forget: "registry banks — door-required"
+  memory.asset_save: "registry bank doc (meta.image_url) — door-required (staged, not yet deployed)"
+  agent.ops: "ada-ha-events-<instance> — accepted-risk (telemetry)"
+  dev.dispatch: "ada-ha-bank-devin-handoff (registry) + devin-lesson-bank — door-required"
+  docs.archive: "documents collection — door-enforced elsewhere (doc-archive service is the only writer; bank writable=false)"
+  comms.conv_journal: "CMS review surface — door-required; exact collection pinned at lane migration"
+  sys.track_device: "device-telemetry — accepted-risk"
+  mcp.mddb: "provider-plane wildcard — mutations to door-required collections must route via /memory; destructive/admin tools dropped by allowlist tightening (SEC-2125)"

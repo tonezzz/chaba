@@ -67,6 +67,12 @@ pool:
   model_space: bge-m3                          # pool serves bge-m3 1024d only
   timeout_s: 16                                # EMBED_POOL_TIMEOUT_S (OPS-1521)
   defer_after_ms: 2500                         # EMBED_POOL_DEFER_AFTER_MS
+  # Defer-tier upstreams that are NOT fleet ollama hosts — appended after
+  # the overflow hosts in EMBED_POOL_DEFER_UPSTREAMS. embed-nest-bridge
+  # (MEM-0805 lane B, deployed 2026-12-12): ollama-shaped /api/embed door
+  # fronting opportunistic browser/nest workers; 503s fast with no workers.
+  extra_defer_upstreams:
+    - http://100.102.134.91:11440              # idc03 embed-nest-bridge.service
   renderer: scripts/embed-pool-render.py
   converge_playbook: ansible/playbooks/embed-pool-converge.yml
   # Hand-managed drop-ins superseded by the rendered one — the converge

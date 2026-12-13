@@ -132,6 +132,9 @@ hosts:
       - name: llama3.2:3b
         role: spare
         note: pulled, no litellm leg — kept as local spare
+    # observed installed 2026-12-13 converge digest; presumed fallback embed
+    # for the :11435 gemini-ollama-proxy (MDDB provider). Remove if unintended.
+    known_extras: [bge-m3]
 
   kk-mac:
     tailnet_ip: 100.108.217.17
@@ -197,6 +200,9 @@ hosts:
       - name: bge-m3:latest
         role: embed
         note: standby embed capacity; no litellm leg
+    # observed installed 2026-12-13 converge digest; presumed DR/absorber
+    # chat lane while kk-mac qwen3:8b is the primary. Remove if unintended.
+    known_extras: [qwen3:8b]
 
   mn01:
     enabled: false

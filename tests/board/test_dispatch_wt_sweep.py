@@ -100,7 +100,9 @@ class SweepGateTest(unittest.TestCase):
         self._saved_note = self.mod.note_salvage
         self._saved_sh = self.mod.sh
         self.mod.unit_active = lambda tid: False
-        self.mod.note_salvage = lambda cid, text: None
+        self.notes = []
+        self.mod.note_salvage = lambda cid, text: self.notes.append(
+            (cid, text))
         # count origin fetches without breaking the real git calls
         self.fetches = []
         real_sh = self.mod.sh
@@ -177,6 +179,107 @@ class SweepGateTest(unittest.TestCase):
         out = self._sweep()
         self.assertIn("disabled", out)
         self.assertTrue(wt.is_dir())
+
+    # ---- dirty-ended early warning (dispatch-dirty-worktree-guard) ----
+
+    def _ended_meta(self, tid: str, hours_ago: float = 3.0) -> Path:
+        tdir = self.tasks / tid
+        tdir.mkdir(parents=True)
+        ts = time.time() - hours_ago * 3600
+        iso = time.strftime("%Y-%m-%dT%H:%M:%S+00:00",
+                            time.gmtime(ts))
+        (tdir / "meta.json").write_text(json.dumps(
+            {"card": "card-x", "finished_at": iso}))
+        return tdir
+
+    def _dirty_wt(self, tid: str) -> Path:
+        wt = self._mk_wt(tid)
+        (wt / "leftover.txt").write_text("uncommitted\n")
+        return wt
+
+    def test_dirty_ended_warns_and_discloses_drop(self):
+        tid = f"{TID}-dirtyend"
+        wt = self._dirty_wt(tid)
+        self._ended_meta(tid)
+        out = self._sweep()
+        self.assertIn("WARN", out)
+        self.assertIn("uncommitted file(s)", out)
+        self.assertFalse(wt.is_dir(), out)  # past-window reap still runs
+        self.assertTrue(any("dirty-worktree-guard" in t
+                            for _, t in self.notes))
+        self.assertTrue(any("dropped 1 uncommitted" in t
+                            for _, t in self.notes))
+
+    def test_dirty_ended_inside_window_warns_without_reap(self):
+        tid = f"{TID}-dirtyyoung"
+        wt = self._dirty_wt(tid)
+        self._ended_meta(tid)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            # 99d window -> tree survives; the warning still fires
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        out = buf.getvalue()
+        self.assertIn("WARN", out)
+        self.assertTrue(wt.is_dir())
+        self.assertTrue(any("dirty-worktree-guard" in t
+                            for _, t in self.notes))
+
+    def test_warn_marker_dedupes_comm(self):
+        tid = f"{TID}-dirtydedup"
+        self._dirty_wt(tid)
+        tdir = self._ended_meta(tid)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        warns = [t for _, t in self.notes
+                 if "dirty-worktree-guard" in t]
+        self.assertEqual(len(warns), 1, warns)
+        self.assertTrue((tdir / "dirty-warned").is_file())
+
+    def test_dirty_active_unit_no_warn(self):
+        tid = f"{TID}-dirtylive"
+        wt = self._dirty_wt(tid)
+        self._ended_meta(tid)
+        self.mod.unit_active = lambda t: t == tid
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        self.assertNotIn("WARN", buf.getvalue())
+        self.assertFalse(any("dirty-worktree-guard" in t
+                             for _, t in self.notes))
+        self.assertTrue(wt.is_dir())
+
+    def test_dirty_fresh_end_no_warn(self):
+        tid = f"{TID}-dirtyfresh"
+        wt = self._dirty_wt(tid)
+        self._ended_meta(tid, hours_ago=0.1)  # inside 1h grace
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        self.assertNotIn("WARN", buf.getvalue())
+        self.assertTrue(wt.is_dir())
+
+    def test_dirty_no_end_stamp_no_warn(self):
+        tid = f"{TID}-dirtynostamp"
+        wt = self._dirty_wt(tid)
+        tdir = self.tasks / tid
+        tdir.mkdir(parents=True)
+        (tdir / "meta.json").write_text("{}")  # no finished_at/exit_code
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        self.assertNotIn("WARN", buf.getvalue())
+        self.assertTrue(wt.is_dir())
+
+    def test_clean_ended_no_warn(self):
+        tid = f"{TID}-cleanend"
+        wt = self._mk_wt(tid)  # clean tree
+        self._ended_meta(tid)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        self.assertNotIn("WARN", buf.getvalue())
 
 
 class LaunchdActiveTest(unittest.TestCase):

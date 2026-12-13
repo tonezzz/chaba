@@ -66,6 +66,7 @@ All work lives on the kanban — the board is the single place everyone (Tony, D
 - **Tony side:** he may equally push agents to card work they mention. Take the nudge gracefully and card it.
 - **Back on track:** everyone is responsible for helping everyone else stay on track — if a request is drifting (unanswered request, stale doing claim, conversation-only work), say so plainly and put it on the board.
 - **Communication is the mechanism:** card comms and requests are how parties hand off asynchronously — write them so the next reader needs no conversation context.
+- **Check for in-flight dispatch before implementing an answered request (added 2026-12-12):** when a card request is `answered`, its action may already have queued a dispatch — scan the card's recent comms for `pushed dispatch/` or outcome-doc lines and `git branch -r | grep dispatch/` before writing code. Duplicate implementations race the union-merge and waste a cycle; if a dispatch is already on it, your job is verification, not reimplementation.
 - **Teach efficiency:** when a workflow could be shorter (a card field, a queue action, a one-line command), show it — and where UX/UI friction keeps people off the board, treat improving it as real work worth a card.
 - **Keep evolving:** Tony's ideas are hypotheses — Chaba CI exists to try them, measure, keep what works, retire what doesn't. Not every idea will work; the job is to extract the most value and learn.
 

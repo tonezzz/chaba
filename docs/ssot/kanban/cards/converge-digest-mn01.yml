@@ -1,7 +1,7 @@
 id: converge-digest-mn01
 title: Ansible converge digest — mn01 drift (--check --diff)
-column: done
-updated: 2026-12-08 21:10
+column: review
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -48,5 +48,25 @@ comms:
 - at: 2026-12-08 21:10
   from: tony
   text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on mn01 — card reopened. deploy-nesttools-surfaces.yml; systemd-governance.yml;
+    jobs-units-converge.yml; fleet-restic.yml; backup-heartbeat-converge.yml; emergency-watchdog.yml; runner-cap.yml;
+    caddy-converge.yml; container-quadlet-converge.yml'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] mn01 — 9 playbook(s) would change:\n- deploy-nesttools-surfaces.yml:
+    drift — surface=antigravity-agy-mcp drift=no detail=in sync ; surface=antigravity-agy-readonly-server drift=yes
+    detail=content [auto-apply skipped: digest-only playbook — apply path has side effects outside the module whitelist]\n
+    \   would change: [antigravity-agy-readonly-server] deploy agy-readonly/server.py\n      --- before: /home/tony/.local/share/agy-readonly/server.py\n
+    \     +++ after: /home"
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: agy-readonly server.py was stale (missing NestTools telemetry instrumentation) — deployed
+    repo copy, sha 22dd575 verified, py_compile ok. systemd-governance ''no verdict'' error covered by converge-check
+    patch (f5828a3).'
 action:
   status: done

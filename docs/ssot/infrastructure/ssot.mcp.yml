@@ -688,8 +688,10 @@ servers:
       lane gets read-only tools only until a checked mutation path exists.
       Live config routes through mcp-allowlist.py -> mcp-stdio-bridge.py ->
       the streamable-HTTP upstream; allowlist.ha-michael.json
-      (ansible-managed — the endpoint token is already committed in
-      ssot.home-assistant.mcp.yml, so no new secret enters git) admits
+      (ansible-managed — MCP_BRIDGE_URL is "${HA_MCP_MICHAEL_URL}", expanded
+      by mcp-allowlist.py from ~/.config/secrets/ha-mcp-urls.env at runtime;
+      secret rotated + scrubbed 2026-12-12, card
+      nesttools-security-rotate-scrub-ha-mcp-p-223447) admits
       exactly the 32 tools upstream annotates readOnlyHint=true
       (enumerated live 2026-12-09, ha-mcp 9.2.0, 77 tools total).
       ha_call_service, ha_reload_core, ha_restart, ha_config_set_*/

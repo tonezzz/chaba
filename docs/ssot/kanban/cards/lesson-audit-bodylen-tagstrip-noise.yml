@@ -1,0 +1,22 @@
+id: lesson-audit-bodylen-tagstrip-noise
+title: 'lessons-audit body_len: angle-bracket math false-positives the HTML-tag strip'
+column: backlog
+updated: 2026-12-13 07:58
+brief: 'audit_one body_len = len(re.sub(r"<[^>]+>","",content)) treats comparison text (EBITDA<3, close <200w SMA)
+  as HTML tags — false-positive matches can span ~2.5KB of real content, making body_chars/R2:thin unreliable on
+  such lessons (seen on lesson-2113593b0847 2026-12-13: a <200w SMA...> match ran EN->Thai section). Fix: tighten
+  the strip (require tag-like names e.g. </?[a-zA-Z][^>]*> or exclude === ไทย === spans) or measure raw len.'
+priority: low
+program: chaba-ci
+tags:
+- lesson
+- audit
+- bug
+spec: In scripts/lessons-audit.py audit_one, replace the naive <[^>]+> strip with a tag-shaped pattern (e.g. </?[a-zA-Z][a-zA-Z0-9]*(\s[^>]*)?/?>)
+  so math/comparison angle brackets are not eaten. Re-check R2:thin thresholds after the change — some currently-thin
+  lessons may measure longer. Update tests if any cover audit_one.
+ref: AUD-2247
+comms:
+- at: 2026-12-13 07:58
+  from: devin
+  text: carded from lesson-polish-run 2026-12-13 pass

@@ -1,0 +1,153 @@
+id: fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0
+title: 'fs-catalog phase-2: system dirs (/var /opt /etc) + depth-3 .config/.cache whales + data-tier tagging'
+column: done
+updated: 2026-12-13 04:25
+priority: medium
+tags:
+- ansible
+- audit
+- dispatch
+spec: 'FS-CATALOG PHASE-2 — extend home-catalog (AUD-1787, done) beyond /home/tony depth-2. Same collector->playbook->ssot.jobs.yml->reports/
+  pattern; MODIFY scripts/ops/home-catalog.py (or sibling fs-catalog.py if cleaner) rather than a parallel system.
+
+
+  VERIFIED GAPS (2026-12-05 survey):
+
+  - idc03 ~/.config = 90G but depth-2 shows it as ONE blob; actual: .config/containers = 86G of podman quadlet storage
+  (mddb-ops 74G incl. the 62G precompact file pending MEM-1795, mddb 11G, mddb-cms 1.9G). These are DECLARED DATA
+  TIERS, not residue — catalog must tag them never-touch or phase-2 tidy will flag 86G of ''config''.
+
+  - tony-omen /var = 17G: snapd 4.3G, waydroid 3.2G, /var/log 4.2G, /var/tmp 3.4G (persistent tmp!), kdump 449M.
+  /var/tmp 3.4G is suspicious — catalog + age-profile it.
+
+  - idc03 /var/log = 3.8G of 4.4G total /var — journal/logrotate drift check worth a stat.
+
+  - omen /opt = 533M, /etc tiny everywhere (<20M), /root near-empty — catalog confirms rather than assumes.
+
+
+  SCOPE:
+
+  1. System dirs per host: /etc /var /opt /srv /usr/local /root + /home/* (all users) at depth-1, depth-2 for /var/{lib,log,cache,tmp}
+  and /opt.
+
+  2. Depth-3 for the known whales only: ~/.config/{containers,systemd,secrets,dell-lane-configs,mn-ha-dev} and ~/.cache
+  top-10 — NOT full-depth recursion (cost).
+
+  3. Data-tier tagging: classify each top entry against ssot data-tier declarations + known patterns (mddb-backups*,
+  restic*, media-corpus, models/, .config/containers/mddb*, checkouts/) => tier: declared-data|cache|app-data|residue-candidate.
+  The tidy phase keys off this.
+
+  4. Stats: per-host totals + growth tracking — append stats.jsonl like process-catalog so week-over-week deltas
+  surface (omen disk was 83% full; catch the next one early).
+
+
+  CONSTRAINTS: read-only; no deletion; macOS paths differ (skip /var/lib/snapd etc gracefully); report via board-api;
+  job stays weekly alongside home-catalog (same timer OK if collector merges).'
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 13:48
+  verified: true
+comms:
+- at: 2026-12-05 13:19
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 13:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 13:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.58 > 0.7)'
+- at: 2026-12-05 13:20
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.71 > 1.5)'
+- at: 2026-12-05 13:20
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 13:20
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 13:21
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 13:30
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 13:34
+  from: con01
+  text: claimed
+- at: 2026-12-05 13:34
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-05 13:35
+  from: chaba
+  text: started devin-task-20261205-133530-fs-catalog-phase-2-extend-home on con01 (dispatch executor=claude)
+- at: 2026-12-05 13:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller,
+    rea; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [idc02-zram-swap-earlyoom-relief]
+    primer injected 8 lesson(s): [timer-alert-idc0; A quadlet fix can be DOA on a second missing file: envfile-drop
+    patched the quad; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 20:13 +07 (idc02 controller, ; [fleet-health-check-playbook]
+    DONE 2026-12-02 — committed 3e7'
+- at: 2026-12-05 13:36
+  from: devin
+  text: 'started on con01 dispatch worktree: building sibling fs-catalog.py collector + fs-catalog-report.py + playbook
+    (process-catalog pattern), tier tagging, stats.jsonl growth tracking'
+- at: 2026-12-05 13:44
+  from: devin
+  text: DONE (dispatch branch, commit 8a52862b802, not pushed). New sibling fs-catalog.py collector + fs-catalog-report.py
+    + playbooks/fs-catalog.yml + weekly ssot.jobs.yml job (idc02 Sun 07:15) + rendered units. Depth-1 system roots
+    + all /home/*, depth-2 /var/{lib,log,cache,tmp}+/opt, depth-3 config/cache whales from ONE du -d3 pass/home,
+    /var/tmp age histogram, df usage, tier tagging refined controller-side vs SSOT declared paths (86G idc03 containers
+    stays never-touch), stats.jsonl growth deltas. Ve
+- at: 2026-12-05 13:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-133530-fs-catalog-phase-2-extend-home no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 13:50
+  from: chaba
+  text: 'merge-sweep: merged de9927da (dispatch/20261205-133530-fs-catalog-phase-2-extend-home from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-133530-fs-catalog-phase-2-extend-home.md)
+    — auto-closed'
+- at: 2026-12-05 13:50
+  from: local
+  text: 'pub milestone: card verified: fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0 on idc03 — merged de9927da
+    (dispatch/20261205-133530-fs-catalog-phase-2-extend-home from con01) -> origin/master — verified — auto- — merged
+    de9927da (dispatch/20261205-133530-fs-catalog-phase-2-extend-home from con01) -> origin/master — verified —
+    auto-closed [evt-15e53051d816bb7a]'
+- at: 2026-12-05 13:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-133530-fs-catalog-phase-2-extend-home,
+    branch dispatch/20261205-133530-fs-catalog-phase-2-extend-home on con01'
+- at: 2026-12-05 13:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 13:51
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 13:51
+  from: chaba
+  text: pushed dispatch/20261205-133530-fs-catalog-phase-2-extend-home to origin
+- at: 2026-12-05 13:51
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+ref: AUD-1800
+claim:
+  since: 2026-12-05 13:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 13:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-133530-fs-catalog-phase-2-extend-home.md

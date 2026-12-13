@@ -2727,6 +2727,27 @@ jobs:
     remote copy before any local delete, board-api alert on failure.
     Directly increases compaction headroom (backup dir ~24G). First
     run moves ~20G — expect ~30-60min over tailscale.'
+- id: mddb-backup-remote-retention
+  name: mddb-backups-idc03 hot-tier retention (keep 3/bank, archive->gdrive cold)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 12:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 12h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
+  condition_path: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh'
+  note: 'Card idc02-disk-97 (2026-12-13, Tony approved): the offload
+    target had NO retention — 56G and growing ~10G/week was the #1
+    idc02 disk consumer. Keeps newest-3 dated snapshots per bank hot
+    (mddb/mddb-ops/mddb-cms); older dated snapshots are rclone-copied
+    to gdrive:chaba-mddb-archive/ (cold tier, outside the
+    restic-gdrive-mirror leg-C sync path) and size-verified BEFORE
+    local delete — archive failure keeps the local copy. *-pre-*
+    upgrade snapshots excluded (mddb-pre-upgrade-prune lifecycle).
+    Weekly Sun 12:00 after the 10:00 offload; first run archived
+    ~25GiB/9 files. 12h timeout covers WAN upload of the initial
+    backlog; steady-state is ~3 files/week. Dry-run without --apply.'
 - id: mddb-pre-upgrade-prune
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc03
@@ -5628,16 +5649,20 @@ jobs:
   emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
+  timeout: 4h
   exec: '%h/.local/bin/gdrive-backup.sh'
   env:
-    GDRIVE_BACKUP_SRC: /home/tony/.local/share/mddb-backups
+    GDRIVE_BACKUP_SRC: /home/tony/mddb-backups
     GDRIVE_BACKUP_REMOTE: gdrive:backups/mddb
-    GDRIVE_BACKUP_GLOB: mddb*.db
+    GDRIVE_BACKUP_GLOB: mddb*.db.gz
     GDRIVE_BACKUP_KEEP: '2'
     GDRIVE_BACKUP_DELETE_LOCAL: 'True'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Daily mddb dump offload to gdrive;
-    all five GDRIVE_BACKUP_* env vars preserved.
+    all five GDRIVE_BACKUP_* env vars preserved. SRC/GLOB fixed 2026-12-13
+    (backup-auto-freshness catch) — dumps land in ~/mddb-backups as
+    mddb-<bank>-*.db.gz — the old ~/.local/share/mddb-backups + mddb*.db
+    spec matched nothing (silent no-op until the SRC-missing ABORT).
 - id: trip-wiki-refresh
   name: Daily Cape Town trip wiki + calendar refresh (Drive sources -> QC -> upload)
   host: idc02
@@ -6345,6 +6370,44 @@ jobs:
     off-switch file;
     disable by removing this entry or systemctl --user stop
     chaba-bank-statement-harvest.timer.'
+- id: kasset-trade-harvest
+  name: KAsset fund trade-email harvest — Hotmail+Gmail -> trades.jsonl, then recon
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 05:30:00'
+  persistent: true
+  timeout: 30m
+  exec:
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-harvest.py --search >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-gmail-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 kasset-recon.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  note: 'Weekly KAsset/KBank fund trade-email sweep (experiments/
+    kasset-fund-recon). kasset-harvest.py pulls ka.cyberinvest/wealthplus/
+    KPLUS mail via Graph (hotmail-graph.py + hotmail-graph.env; --search
+    refreshes persistent caches in ~/bank-harvest/kasset-search/ — the
+    ad-hoc /tmp caches are gone); gmail variant pulls the 2011-12
+    aorandtuk archive via gmail-index.py. Both write
+    ~/bank-harvest/kasset_trades{,_gmail}.jsonl and MERGE with existing
+    records (empty-candidate runs abort rather than overwrite).
+    BANK_HARVEST_DIR override; outputs never land in the repo. Chain
+    ends with
+    kasset-recon.py -> kasset_ledger.jsonl + kasset_recon_report.txt +
+    kasset_summary.json. Durable data snapshot committed under
+    experiments/kasset-fund-recon/data/.'
+- id: kasset-my-page
+  name: My-Funds-Portfolio wiki page — KAsset recon upsert
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 kasset-recon.py >> %h/bank-harvest/kasset-recon.log 2>&1 && python3 live/my_funds.py >> %h/bank-harvest/my_funds.log 2>&1'
+  note: 'Re-runs kasset-recon.py (cheap, local files only) then re-files
+    Education:My-Funds-Portfolio via board-api /lesson ONLY when rendered
+    content changes (sha1 state in ~/bank-harvest/my_funds_state.json).
+    Era A = statement-anchored K-Cyber 2011-2017; era B = K PLUS monthly
+    positions + bank-verified cash flows 2024-.'
 - id: cot-collector
   name: CFTC COT collector — weekly managed-money positioning -> market_cot
   host: tony_dell

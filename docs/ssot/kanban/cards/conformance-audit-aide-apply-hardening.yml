@@ -1,0 +1,21 @@
+id: conformance-audit-aide-apply-hardening
+title: 'audit-aide-converge.yml: add card_id assert + pre-mutation backup to apply gate'
+column: backlog
+updated: 2026-12-12 21:11
+brief: 'Conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-audit-aide-converge-yml.json (debt):
+  the gated apply lacks the card_id/card_ref assert required by ssot.ansible-change-procedure.yml var_contract.gated_apply,
+  and mutates /etc/aide/aide.conf + /etc/audit/* without a workflow step-6 timestamped backup.'
+priority: low
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- ansible
+spec: 'In ansible/playbooks/audit-aide-converge.yml: (1) add an assert task gated on audit_aide_apply requiring
+  card_id or card_ref (match sibling plays); (2) add a backup task copying /etc/aide/aide.conf and /etc/audit/rules.d/*
+  to a timestamped sibling dir before mutation; (3) re-run --check --diff on mn01,idc02 to confirm report path unchanged.'
+ref: AUD-2234
+comms:
+- at: 2026-12-12 21:11
+  from: devin
+  text: filed by conformance-frontier record (debt verdict on audit-aide-converge.yml)

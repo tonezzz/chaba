@@ -278,6 +278,7 @@ import base64
 import copy
 import fcntl
 import faulthandler
+import fnmatch
 import gzip
 import hashlib
 import hmac
@@ -3906,6 +3907,16 @@ MDDB_PAGES = "ada-cms-pages"
 # it, Education knowledge is thin-and-invisible to every agent.
 MDDB_LESSONS = os.environ.get("BOARD_API_MDDB_LESSONS",
                               "chaba-lessons")
+# /memory write door (card nesttools-door-mddb-writes, SEC-1911):
+# per-collection policy + mddb instance routing live in SSOT; the
+# banks: registry in ssot.apps.ada-memory-banks.yml is the per-bank
+# ACL (writable / write_policy / allowed_tools) enforced server-side.
+MDDB_DOOR_POLICY = Path(os.environ.get(
+    "BOARD_API_MDDB_DOOR_POLICY",
+    str(REPO / "docs/ssot/infrastructure/ssot.mddb-write-door.yml")))
+MEMORY_BANKS_FILE = Path(os.environ.get(
+    "BOARD_API_MEMORY_BANKS",
+    str(REPO / "docs/ssot/apps/ssot.apps.ada-memory-banks.yml")))
 # Agent WP identities for POST /wp-comment (card
 # lesson-comments-dev-board): per-identity app passwords created by
 # scripts/wp-boards/ensure-agent-users.py — the service host holds them,
@@ -3917,7 +3928,8 @@ WP_AGENT_IDENTITIES = {"devin", "ada", "chaba"}
 REMOTE_WRITE_PATHS = {"/lesson", "/job", "/report", "/publish",
                       "/wiki/extension", "/wiki/news-review",
                       "/wiki/news-diagnose", "/wiki/page",
-                      "/opencode-command", "/wp-comment", "/wp"}
+                      "/opencode-command", "/wp-comment", "/wp",
+                      "/memory"}
 WIKI_EXTENSION_ALLOWLIST = {
     "CategoryTree", "Mermaid", "MsUpload", "MultimediaViewer",
     "Cargo", "PageForms", "Lockdown",
@@ -4523,8 +4535,12 @@ def wp_api(route: str, data=None, method: str | None = None,
 
 
 def _mddb_post(path: str, payload: dict, timeout: int = 30):
+    return _mddb_post_at(MDDB, path, payload, timeout)
+
+
+def _mddb_post_at(base: str, path: str, payload: dict, timeout: int = 30):
     req = urllib.request.Request(
-        f"{MDDB}/{path}", data=json.dumps(payload).encode(),
+        f"{base.rstrip('/')}/{path}", data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"})
     try:
         return json.load(urllib.request.urlopen(req, timeout=timeout))
@@ -5909,6 +5925,194 @@ def _read_wp_reports(body: dict, frm: str) -> dict:
             "message": f"get {slug}"}
 
 
+# --- /memory write door (nesttools-door-mddb-writes, SEC-1911) -------------
+# Policy files reload on mtime change so an SSOT edit lands without a
+# service restart; a missing/unreadable file fails CLOSED (no rules ->
+# every write refused).
+_MEMORY_DOOR_CACHE = {}
+MEMORY_OPS = {"put": "add", "delete": "delete"}
+MEMORY_COLLECTION_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}")
+
+
+def _door_yaml_file(path: Path):
+    try:
+        return yaml.load(path.read_text(), Loader=_YAML_LOAD) or {}
+    except FileNotFoundError:
+        return {}
+
+
+def _door_cached(name: str, path: Path):
+    try:
+        mt = path.stat().st_mtime
+    except OSError:
+        mt = 0.0
+    ent = _MEMORY_DOOR_CACHE.get(name)
+    if not ent or ent[0] != mt:
+        ent = (mt, _door_yaml_file(path) if mt else {})
+        _MEMORY_DOOR_CACHE[name] = ent
+    return ent[1]
+
+
+def _door_policy() -> dict:
+    return _door_cached("policy", MDDB_DOOR_POLICY)
+
+
+def _bank_registry() -> dict:
+    return _door_cached("banks", MEMORY_BANKS_FILE)
+
+
+def _collection_bank(banks: dict, collection: str):
+    """Reverse-resolve a raw collection name to its banks:-registry
+    entry. Exact mddb_collection matches win; {instance} patterns are
+    fnmatch globs evaluated in registry order."""
+    exact = [(s, b) for s, b in banks.items()
+             if str(b.get("mddb_collection") or "") == collection]
+    if exact:
+        return exact[0]
+    for slug, b in banks.items():
+        coll = str(b.get("mddb_collection") or "")
+        if "{instance}" in coll:
+            pat = coll.replace("{instance}", "*")
+            if fnmatch.fnmatchcase(collection, pat):
+                return slug, b
+    return None, None
+
+
+def _door_rule(policy: dict, collection: str):
+    cols = policy.get("collections") or {}
+    if collection in cols:
+        return cols[collection]
+    for pat, rule in cols.items():
+        if pat != "default" and fnmatch.fnmatchcase(collection, pat):
+            return rule
+    return None
+
+
+def _mddb_route(policy: dict, collection: str, fallback: str = "leader"):
+    routes = policy.get("routes") or {}
+    for pat, bank in routes.items():
+        if pat != "default" and fnmatch.fnmatchcase(collection, pat):
+            return str(bank)
+    return str(routes.get("default") or fallback)
+
+
+def _mddb_base(bank_name: str, policy: dict) -> str:
+    banks = policy.get("mddb_banks") or {}
+    spec = banks.get(bank_name)
+    if not isinstance(spec, dict):
+        raise ValueError(f"unknown mddb bank route: {bank_name}")
+    return os.environ.get(str(spec.get("env") or ""),
+                          str(spec.get("default") or "")).rstrip("/")
+
+
+def do_memory(body: dict, frm: str) -> dict:
+    """POST /memory — the mddb write door. Two target modes:
+
+    bank=<slug>      — registry-governed (ssot.apps.ada-memory-banks.yml):
+                       writable must be true, write_policy=confirmed
+                       requires a confirmed:true assertion, and for
+                       actor=ada `tool` must be in allowed_tools (the
+                       in-lane ACL moved server-side).
+    collection=<name> — reverse-resolved to a registry bank when one
+                       claims it; otherwise governed by the `collections:`
+                       rules in ssot.mddb-write-door.yml (door:
+                       required|optional; unlisted -> refused).
+
+    The door authenticates transport + validates shape/policy; lane
+    tiers (confirm_token, speaker identity) remain in-lane until the
+    signed actor envelope lands — same two-layer split as every other
+    door."""
+    op = str(body.get("op") or "").strip()
+    if op not in MEMORY_OPS:
+        raise ValueError("op must be put|delete")
+    key = str(body.get("key") or "").strip()
+    if not key or len(key) > 500:
+        raise ValueError("key required (<=500 chars)")
+    lang = str(body.get("lang") or "en").strip()[:10] or "en"
+    collection = str(body.get("collection") or "").strip()
+    bank_slug = str(body.get("bank") or "").strip()
+    tool = str(body.get("tool") or "").strip()[:80]
+    instance = str(body.get("instance") or "").strip()[:40]
+
+    banks = (_bank_registry().get("banks") or {})
+    entry = None
+    if bank_slug:
+        entry = banks.get(bank_slug)
+        if entry is None:
+            raise ValueError(f"unknown memory bank: {bank_slug}")
+        coll = str(entry.get("mddb_collection") or "")
+        if "{instance}" in coll:
+            if not instance:
+                raise ValueError(f"bank {bank_slug} requires instance")
+            coll = coll.replace("{instance}", instance)
+        if collection and collection != coll:
+            raise ValueError("collection does not match bank")
+        collection = coll
+    elif not collection:
+        raise ValueError("bank or collection required")
+    if not MEMORY_COLLECTION_RE.fullmatch(collection):
+        raise ValueError("bad collection name")
+
+    if entry is None:
+        bank_slug, entry = _collection_bank(banks, collection)
+
+    policy = _door_policy()
+    if entry is not None:
+        if entry.get("writable") is not True:
+            raise ValueError(
+                f"{collection} refused: bank {bank_slug} writable=false")
+        if (str(entry.get("write_policy") or "") == "confirmed"
+                and body.get("confirmed") is not True):
+            raise ValueError(
+                f"{collection} refused: write_policy=confirmed requires "
+                "confirmed:true")
+        if frm == "ada":
+            allowed = entry.get("allowed_tools") or []
+            if tool not in allowed:
+                raise ValueError(
+                    f"{collection} refused: tool {tool or '<none>'!r} not "
+                    f"in {bank_slug} allowed_tools")
+        mddb_bank = _mddb_route(policy, collection)
+    else:
+        rule = _door_rule(policy, collection)
+        if rule is None:
+            raise ValueError(f"{collection} is not door-managed")
+        if str(rule.get("door") or "none") not in ("required", "optional"):
+            raise ValueError(
+                f"{collection} writes are not door-managed "
+                f"({rule.get('door') or 'none'})")
+        if op not in (rule.get("ops") or []):
+            raise ValueError(f"op {op} not allowed on {collection}")
+        actors = rule.get("actors") or sorted(ACTORS)
+        if frm not in actors:
+            raise ValueError(f"{frm} may not write {collection}")
+        mddb_bank = str(rule.get("bank")
+                        or _mddb_route(policy, collection))
+
+    payload = {"collection": collection, "key": key, "lang": lang}
+    if op == "put":
+        text = str(body.get("contentMd") or body.get("content") or "")
+        meta = body.get("meta")
+        if not text.strip() and not isinstance(meta, dict):
+            raise ValueError("put needs contentMd or meta")
+        payload["contentMd"] = text
+        if isinstance(meta, dict):
+            payload["meta"] = {
+                str(k): (v if isinstance(v, list) else [v])
+                for k, v in meta.items()}
+
+    base = _mddb_base(mddb_bank, policy)
+    res = _mddb_post_at(base, MEMORY_OPS[op], payload, timeout=60)
+    sys.stderr.write(
+        f"board-api /memory {op} {collection}/{key} bank={bank_slug or '-'} "
+        f"tool={tool or '-'} instance={instance or '-'} via={frm}\n")
+    return {"message": f"{op} {collection}/{key}",
+            "collection": collection, "key": key, "op": op,
+            "bank": bank_slug, "mddb_bank": mddb_bank,
+            "upstream": res if isinstance(res, dict)
+            else {"raw": str(res)[:200]}}
+
+
 def do_report(body: dict, frm: str) -> dict:
     """/report — the report-integration duty as an endpoint. Callers
     search first (query → candidate slugs), then either note-append to an
@@ -6789,6 +6993,8 @@ def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
         return do_wp_comment(body, frm)
     if path == "/wp":
         return do_wp(body, frm)
+    if path == "/memory":
+        return do_memory(body, frm)
     return do_report(body, frm)
 
 

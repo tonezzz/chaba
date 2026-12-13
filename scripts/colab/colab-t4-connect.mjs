@@ -32,6 +32,16 @@
 //   COLAB_AUTO_QUEUE  '1' arms auto-queue; otherwise armed by the Drive
 //                     marker ada-nest/queue/auto-queue.enabled (create or
 //                     delete that file to toggle — no redeploy needed)
+//   COLAB_GPU_TYPE    '' (default) = leave the notebook's configured
+//                     runtime type untouched (today: T4). 'L4' (etc.)
+//                     makes the script open Runtime → Change runtime
+//                     type and pick that accelerator BEFORE connecting,
+//                     once per process. UNTESTED live (added
+//                     2026-12-12 for the tela/L4 spike) — every step is
+//                     logged as a 'gpu-type' state event; a miss falls
+//                     back to whatever type the UI already had, and the
+//                     pack needs.gpu_gb floor + cell-1 GPU check still
+//                     gate what actually runs.
 //   NEST_REMOTE       default gdrive:ada-nest (rclone remote:subdir)
 //   AUTOQUEUE_ACK_S   default 90   (wait for the watcher ack)
 //
@@ -78,6 +88,7 @@ const ALLOC_MAX_S = parseInt(process.env.ALLOC_MAX_S || '1800', 10);
 const CELL1_TIMEOUT_S = parseInt(process.env.CELL1_TIMEOUT_S || '300', 10);
 const AUTOQUEUE_ACK_S = parseInt(process.env.AUTOQUEUE_ACK_S || '90', 10);
 const NEST_REMOTE = process.env.NEST_REMOTE || 'gdrive:ada-nest';
+const GPU_TYPE = process.env.COLAB_GPU_TYPE || '';
 const RCLONE_CANDIDATES = [process.env.RCLONE, 'rclone',
   join(homedir(), '.local/bin/rclone')].filter(Boolean);
 let RCLONE = RCLONE_CANDIDATES[0];
@@ -417,12 +428,96 @@ async function maybeAutoQueue() {
   }
 }
 
+// --- runtime-type selection (COLAB_GPU_TYPE) ------------------------------
+// Best-effort UI automation for Runtime → Change runtime type → pick the
+// requested accelerator, run once before the connect loop. Every branch
+// logs a 'gpu-type' event; ANY failure leaves the notebook's existing
+// runtime type in place — never blocks the connect path. UNTESTED live:
+// Colab's dialog DOM drifts; verify on the first supervised L4 boot.
+async function maybeSetRuntimeType(page) {
+  if (!GPU_TYPE) return;
+  const step = (s, extra = {}) => log('gpu-type', { want: GPU_TYPE, step: s, ...extra });
+  try {
+    const k = await pageState(page);
+    if (/connected|idle|busy/.test(k.kernel)) {
+      step('skip-already-connected', { kernel: k.kernel });
+      return;
+    }
+    const menuBtn = page.locator(
+      'div.goog-menu-button[role="button"]',
+      { hasText: /รันไทม์|Runtime/ }).first();
+    if (!(await menuBtn.count())) { step('no-runtime-menu'); return; }
+    await menuBtn.click({ timeout: 8000 });
+    await sleep(1200);
+    const item = page.locator(
+      '.goog-menuitem:visible, [role="menuitem"]:visible',
+      { hasText: /เปลี่ยนประเภทรันไทม์|Change runtime type/i }).first();
+    if (!(await item.count())) {
+      await page.keyboard.press('Escape');
+      step('menu-item-not-found');
+      return;
+    }
+    await item.click({ timeout: 5000 });
+    await sleep(3000);
+    step('dialog-open');
+
+    // The accelerator control is a dropdown inside the dialog. Try the
+    // labelled trigger first, then any combobox/select in the dialog.
+    const dlg = page.locator(
+      'md-dialog[open], colab-dialog, [role="dialog"]').last();
+    const triggers = [
+      dlg.getByText(/Hardware accelerator|ตัวเร่ง|Accelerator/i).first(),
+      dlg.locator('[role="combobox"], md-select, colab-select, select').first(),
+    ];
+    let opened = false;
+    for (const t of triggers) {
+      try {
+        if (await t.count() && await t.isVisible()) {
+          await t.click({ timeout: 4000 });
+          opened = true;
+          break;
+        }
+      } catch (_) { /* next trigger */ }
+    }
+    if (!opened) { step('no-accelerator-control'); await page.keyboard.press('Escape'); return; }
+    await sleep(1500);
+
+    // Pick the option whose label names the requested GPU (L4, A100, …).
+    const want = new RegExp(`\\b${GPU_TYPE}\\b`, 'i');
+    const opt = page.locator(
+      '.goog-menuitem:visible, [role="option"]:visible, [role="menuitem"]:visible, li:visible',
+      { hasText: want }).first();
+    if (!(await opt.count())) {
+      step('option-not-found');
+      await page.keyboard.press('Escape');
+      return;
+    }
+    await opt.click({ timeout: 5000 });
+    await sleep(1200);
+    step('option-picked');
+
+    const save = dlg.getByText(/บันทึก|Save|Confirm/i).first();
+    if (await save.count()) {
+      await save.click({ timeout: 5000 });
+      await sleep(2000);
+      step('saved');
+    } else {
+      step('no-save-button');
+      await page.keyboard.press('Escape');
+    }
+  } catch (e) {
+    step('error', { error: String(e).slice(0, 200) });
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+}
+
 async function main() {
   writeFileSync(STATE_FILE, '');
-  log('start', { cdp: CDP_URL, notebook: NOTEBOOK_URL.slice(0, 60) });
+  log('start', { cdp: CDP_URL, notebook: NOTEBOOK_URL.slice(0, 60), gpu_type: GPU_TYPE || 'default' });
   const browser = await chromium.connectOverCDP(CDP_URL);
   const ctx = browser.contexts()[0];
   const page = await findColabPage(ctx);
+  await maybeSetRuntimeType(page);
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let st = await pageState(page);

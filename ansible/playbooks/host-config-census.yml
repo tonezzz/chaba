@@ -63,7 +63,7 @@
     - name: Run host-config census collector (privileged — full surface)
       block:
         - name: Collector as root (ufw rules, all crontabs, /root/.ssh)
-          ansible.builtin.shell: >-
+          ansible.builtin.command: >-
             python3 /tmp/host-config-census-{{ inventory_hostname }}.py
             --home {{ census_home }} --user {{ census_user }}
           become: true
@@ -73,7 +73,7 @@
           ignore_unreachable: true
       rescue:
         - name: Collector fallback — unprivileged (partial surface)
-          ansible.builtin.shell: >-
+          ansible.builtin.command: >-
             python3 /tmp/host-config-census-{{ inventory_hostname }}.py
             --home {{ census_home }} --user {{ census_user }}
           become: false

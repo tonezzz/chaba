@@ -1,0 +1,68 @@
+job: nesttools-door-mddb-writes
+title: mddb bank write-door verdicts + board-api /memory door (SEC-1911)
+date: 2026-12-12
+domain: security
+card: nesttools-door-mddb-writes
+summary: >-
+  SEC-1901 follow-up (docs/reports/nesttools-write-door-audit-2026-12-06.md).
+  Chose option (a): implemented POST /memory on board-api — the mddb
+  write door. Registry banks (ssot.apps.ada-memory-banks.yml) are now
+  enforced server-side: writable=false refused, write_policy=confirmed
+  requires a confirmed:true assertion, actor=ada must pass a `tool` in
+  the bank's allowed_tools, {instance} collections require `instance`.
+  Non-registry collections are governed by the new
+  docs/ssot/infrastructure/ssot.mddb-write-door.yml (per-collection
+  door: required|optional|none, op/actor allowlists, mddb instance
+  routing leader/ops/ada_ops/cms); unlisted collections are refused.
+  Verdicts: memory.remember/forget, asset_save, dev.dispatch ledger,
+  comms.conv_journal = door-required; agent.ops events +
+  sys.track_device telemetry = accepted-risk (door optional);
+  docs.archive = door-enforced elsewhere (doc-archive sole writer,
+  bank writable=false); mcp.mddb mutations = door-required via /memory
+  + allowlist tightening (SEC-2125).
+findings:
+  - >-
+    The banks: registry already declared everything the door needs —
+    writable, write_policy, allowed_tools, {instance} expansion — it
+    was just enforced in-lane only. /memory makes it the server-side
+    ACL for actor=ada and the writable gate for all actors.
+  - >-
+    MDDB is four instances, not one: leader :11023 (banks/documents/
+    devin-lesson-bank), ops :11026 (host-logs/device-telemetry),
+    ada_ops :11025 (ada-ha-* telemetry), cms :11027 (ada-cms-pages/
+    chaba-lessons). The door policy carries the collection->instance
+    routing; callers never pick a URL.
+  - >-
+    writable=false registry banks double as single-writer enforcement:
+    documents and ada-cms-pages refuse /memory writes, preserving
+    doc-archive and /report as sole writers — no second write path.
+  - >-
+    Honest limit: lanes have not migrated (ada-voice/devin-dispatch/
+    mcp.mddb live outside this repo), so direct mddb writes still
+    work — mddb authenticates the API key with no per-write agent
+    policy. The door is the enforced path; key scoping is the
+    follow-up that makes it exclusive. Tier enforcement (confirm_token,
+    speaker identity) remains in-lane until the signed actor envelope.
+  - >-
+    Guest-scope memory collection name is pinned in ada-voice source,
+    not this repo — one `collections:` entry needed at lane migration.
+artifacts:
+  - scripts/board/board-api.py (POST /memory, do_memory, _mddb_post_at)
+  - docs/ssot/infrastructure/ssot.mddb-write-door.yml (policy SSOT)
+  - docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md
+  - tests/board/test_board_api_memory.py (17 tests)
+verification: >-
+  pytest tests/board/test_board_api_memory.py — 17 passed; smoke vs
+  real SSOT: devin-handoff->leader, documents/ada-cms-pages refused
+  (writable=false), device-telemetry->ops :11026.
+followups:
+  - >-
+    Lane migration card(s): ada-voice ada_remember/ada_forget/
+    asset_save/conv_journal/track_device/ops and devin-dispatch ledger
+    writers -> /memory; guest collection declaration.
+  - >-
+    SEC-2125 (nesttools-devin-mcp-tighten-allowlists): drop mcp.mddb
+    destructive/admin tools; mutations route via /memory.
+  - >-
+    Post-migration: scope mddb API keys per caller so door-managed
+    collections refuse non-door writes at the mddb layer.

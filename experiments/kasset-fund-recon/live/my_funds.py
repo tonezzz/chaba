@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""My-Funds-Portfolio wiki page updater — KAsset fund reconciliation.
+
+Renders Tony's KAsset/KBank fund history page (Education:My-Funds-Portfolio
+via board-api /lesson upsert) from kasset_summary.json, written by
+kasset-recon.py. Posts ONLY when the rendered content changes — the
+recon is event-driven (new trade emails), so revisions land when the
+underlying data actually moves.
+
+Inputs : $BANK_HARVEST_DIR/kasset_summary.json  (default ~/bank-harvest)
+State  : $BANK_HARVEST_DIR/my_funds_state.json  (last posted sha1)
+
+Cron: every 30m alongside the other bank jobs; self-throttles to no-op
+when the summary is unchanged.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+API = "https://idc03.taila0626a.ts.net:10000/lesson"
+TOPIC = "My-Funds-Portfolio"
+HERE = Path(os.environ.get(
+    "BANK_HARVEST_DIR", Path.home() / "bank-harvest"))
+SUMMARY = HERE / "kasset_summary.json"
+STATE = HERE / "my_funds_state.json"
+
+
+def baht(v):
+    return f"{v:,.0f}" if v == v else "n/a"
+
+
+def render(s):
+    gen = s.get("generated", "?")
+    ea, eb = s.get("era_a", {}), s.get("era_b", {})
+    L = []
+    p = L.append
+    p("KAsset / KBank fund portfolio — reconciled trading history")
+    p(f"_generated {gen} · sources: trade-confirm emails "
+      f"(Hotmail+Gmail), KAsset statement PDFs, KBank statements_")
+    p("")
+    p("== Current positions (K PLUS / Wealth PLUS, 2024-) ==")
+    latest = eb.get("latest") or {}
+    as_of = eb.get("as_of") or "?"
+    p(f"_as of statement {as_of}_")
+    if latest:
+        p("{| class='wikitable'")
+        p("! fund !! units !! NAV !! value (฿) !! cost (฿) !! unrealized (฿)")
+        tot_val = tot_cost = tot_unr = 0.0
+        order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
+        for f in sorted(latest, key=lambda x: (order.index(x)
+                                               if x in order else 99, x)):
+            d = latest[f]
+            tot_val += d["value"]
+            tot_cost += d["cost"]
+            tot_unr += d["unrealized"]
+            p(f"| {f} || {d['units']:,.0f} || {d['nav']:.4f} || "
+              f"{baht(d['value'])} || {baht(d['cost'])} || "
+              f"{d['unrealized']:+,.0f}")
+        p(f"| '''TOTAL''' || || || '''{baht(tot_val)}''' || "
+          f"'''{baht(tot_cost)}''' || '''{tot_unr:+,.0f}'''")
+        p("|}")
+    exited = eb.get("exited") or {}
+    if exited:
+        p("Exited: " + ", ".join(
+            f"{f} (last seen {m})" for f, m in sorted(exited.items())))
+    p("")
+    p("== Settlement lag (KAsset T+n) ==")
+    p("Units and cash settle on different clocks: redemption cash "
+      "pays T+0 (money market) / T+2 (fixed income) / T+5 (Wealth "
+      "PLUS — fund-of-funds, the longest; KAsset moved the WP family "
+      "T+6→T+5 for orders from 1-Oct-2026, announcement 25-Sep-2026) "
+      "while units move around T+1–2. Orders in the last days of a "
+      "month straddle two statements — e.g. the Sep-2025 K-FIXED-A "
+      "redemptions (฿800k ordered Sep-26/29/30) deducted units in the "
+      "Sep snapshot but paid cash in Oct; the 23-Dec-2025 "
+      "K-WPBALANCED redemption (฿214,659) deducted units in Dec, "
+      "paid in Jan. That timing — not missing records — explains the "
+      "recon residuals; every K PLUS order sends an ack email.")
+    p("")
+    p("Cash flows (bank-verified):")
+    p(f"* Subscriptions paid in: ฿{baht(eb.get('subscriptions_paid', 0))}")
+    p(f"* Redemptions received: ฿{baht(eb.get('redemption_proceeds', 0))}")
+    p(f"* Realized P&L — redemptions ~฿{eb.get('redemption_realized', 0):+,.0f}"
+      f" · fund switches ~฿{eb.get('switch_realized', 0):+,.0f}"
+      f" (internal transfers)")
+    p("")
+    p("== Archive — K-Cyber Invest era (2011-2017) ==")
+    p(f"Statement-anchored realized total: "
+      f"**฿{ea.get('total_realized', 0):+,.0f}**"
+      f" (~฿{ea.get('est_portion', 0):+,.0f} estimated on unconfirmed "
+      f"flows at snapshot NAV)")
+    funds = ea.get("funds") or {}
+    if funds:
+        p("{| class='wikitable'")
+        p("! fund !! realized (฿) !! end units !! auto-out (u) !! confs")
+        for f in sorted(funds):
+            d = funds[f]
+            p(f"| {f} || {d['realized']:+,.0f} || {d['end_units']:,.0f} || "
+              f"{d['auto_out_units']:,.0f} || {d['n_confs']}")
+        p("|}")
+    p("")
+    p("_Caveats: era-A est P&L assumes unconfirmed flows cost ≈ avg pool; "
+      "KFI3MAF/KFI6MAQ realized=0 means unknown (positions predate email "
+      "coverage); nonzero end_units = exit never captured. Full detail: "
+      "`~/bank-harvest/kasset_recon_report.txt` on tony-dell._")
+    return "\n".join(L) + "\n"
+
+
+def post(body):
+    payload = {"topic": TOPIC, "level": "working", "source": "chat",
+               "format": "wikitext", "content": body}
+    req = urllib.request.Request(
+        API, data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read() or b"{}")
+    except Exception as e:
+        print(f"post failed: {e}", file=sys.stderr)
+        return {}
+
+
+def main():
+    if not SUMMARY.exists():
+        print(f"SKIP no summary at {SUMMARY} — run kasset-recon.py first")
+        return
+    s = json.loads(SUMMARY.read_text())
+    body = render(s)
+    # hash content minus the volatile _generated timestamp — otherwise
+    # every 30m recon run reposts an identical page
+    h = hashlib.sha1(re.sub(r"_generated [^\n]+", "",
+                            body).encode()).hexdigest()
+    try:
+        last = json.loads(STATE.read_text()).get("sha1")
+    except Exception:
+        last = None
+    if h == last:
+        print(f"states same ({s.get('generated')})")
+        return
+    res = post(body)
+    if res:
+        STATE.write_text(json.dumps({"sha1": h,
+                                     "at": datetime.now().isoformat()}) + "\n")
+        print(f"posted {TOPIC} <- {res}")
+    else:
+        print("post failed — state not updated")
+
+
+if __name__ == "__main__":
+    main()

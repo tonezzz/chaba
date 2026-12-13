@@ -1,0 +1,126 @@
+title: Edge-upstream audit regression — 7 dead upstreams remediated, audit gains expect_down awareness
+subtitle: Card jobrun-regress-audit-edge-upstreams-con01 — the job was healthy; exit=1 was real detections
+icon: radar
+
+date: 2026-12-12
+card: jobrun-regress-audit-edge-upstreams-con01
+domain: infrastructure
+status: done
+verified_live: true
+ref: OPS-2128
+
+context:
+  finding: >-
+    audit-edge-upstreams @ con01 had 83 consecutive rc=1 runs (hourly,
+    since ~2026-12-08). The job itself was fine — exit 1 is its designed
+    signal for dead/degraded upstreams. The latest report showed 7 real
+    dead bindings across 4 hosts, all stale leftovers from migrations
+    and retirements in the preceding two weeks.
+  root_causes:
+    - "tony-omen: stray FOREGROUND `tailscale serve --https=2299
+      http://127.0.0.1:9` process (PID since Dec-08) — a manual serve to
+      the discard port, tailnet-only, never persisted."
+    - "idc02: stale tailscale-serve mount :8448 -> 127.0.0.1:8377 — the
+      jack-enroll/opencode quadlet backend was retired 2026-11-24
+      (Caddyfile.bak-retired-opencode) but the serve mount lived on."
+    - "idc03: stale serve mount /apps/ha/ada-dev -> 127.0.0.1:8005 —
+      ada-dev moved idc03->tony-omen 2026-11-18 (SYS-0151) and the idc03
+      twin was owner-retired 2026-11-27 (OPS-1511); removal was already
+      documented pending in routes.yml."
+    - "idc03: stale serve mount :18443 -> 127.0.0.1:18001 —
+      litellm-spend-hook moved idc03->idc02 2026-12-06 (MEM-1879); the
+      mount kept proxying to a loopback nothing listens on, and the
+      or-panel-api route still targeted it (degraded 502)."
+    - "mn01: vms-snap.service (declared, enabled) dead since Dec-09 —
+      'Dependency failed' during an xmeye-vms restart window; oneshot
+      Requires= never retried while xmeye-vms stayed up."
+    - "idc02 web-srv caddy -> idc03:11440 (embed-nest): the
+      /apps/embed-nest/* route was hand-added 2026-11-24 and registered
+      in ssot.routes.yml 2026-12-10, but the bridge backend was
+      deploy_pending — never installed as a unit."
+    - "idc02 web-srv caddy -> frigate:5000: route declared
+      expect_down:true in ssot.routes.yml (on-demand NVR, stopped by
+      design) — but audit-edge-upstreams.py had no expect_down
+      awareness, so a by-design dead upstream failed the job forever."
+    - "idc02 web-srv caddy -> idc03:11023 (eye-mddb /v1/add): transient
+      ConnectionRefused at audit time; MDDB leader was listening again
+      on recheck — self-resolved."
+
+live_fixes_2026_12_12:
+  - "tony-omen: killed stray foreground serve PID (mount gone from
+    `tailscale serve status`)."
+  - "mn01: `systemctl --user start vms-snap.service` — active, :8377
+    listening on 100.106.196.22."
+  - "idc02: `tailscale serve --https=8448 off` via ansible ad-hoc
+    (become) — mount removed; :443 mount untouched."
+  - "idc02: `tailscale serve --bg --https=18443 http://127.0.0.1:18001`
+    — exposes the idc02 spend-hook (active since 12-06) on tailnet
+    :18443, replacing the dead idc03 mount."
+  - "idc03: removed serve mounts /apps/ha/ada-dev and :18443. NOTE: the
+    `--https=443 /apps/ha/ada-dev off` form removed the WHOLE :443 web
+    config (~4min edge outage on idc03:443, all /apps/ha/* +
+    surf-thailand vhosts 502'd/refused); all six remaining mounts were
+    rebuilt immediately with `tailscale serve --bg --set-path=` and
+    verified 200 end-to-end. Lesson recorded below."
+  - "idc03: installed + enabled embed-nest-bridge.service
+    (NEST_BRIDGE_ADDR=100.102.134.91:11440) — /health 200; lane-B
+    deploy_pending from jobs/nest/2026-11-24 now live."
+  - "idc02: deployed regenerated web-srv Caddyfile (or-panel-api ->
+    https://idc02.taila0626a.ts.net:18443) + `podman exec web caddy
+    reload`; verified /apps/or-panel/api/healthz -> 200 through the
+    full chain."
+
+repo_changes:
+  - "ssot.routes.yml: or-panel-api upstream idc03:18443 -> idc02:18443
+    (post-MEM-1879 home of spend-hook); idc03-serve /apps/ha/ada-dev
+    mount commented out as RETIRED (was 'removal pending')."
+  - "ansible/files/idc02/web-srv/Caddyfile + stacks/web/public/apps/
+    routes.json: regenerated via scripts/render-routes.py --caddy."
+  - "ansible/files/idc03/user-units/embed-nest-bridge.service: new
+    canonical unit (tailnet-IP bind only, per job-doc contract)."
+  - "ssot.embed-pool.yml + scripts/embed-pool-render.py: new
+    pool.extra_defer_upstreams — non-ollama-host defer-tier upstreams;
+    embed-nest-bridge appended to EMBED_POOL_DEFER_UPSTREAMS. Converged
+    live via embed-pool-converge.yml --limit idc03
+    -e embed_pool_apply=true (drop-in rewritten, shim restarted,
+    membership assert passed)."
+  - "ssot.audit.hosts.yml: embed-nest-bridge.service declared
+    expected_state:active on idc03."
+  - "scripts/audit-edge-upstreams.py: expect_down_upstreams() — rows
+    whose upstream matches an expect_down route in ssot.routes.yml are
+    downgraded dead/degraded -> skipped, same semantics check-routes.py
+    already applies one layer up."
+
+verification:
+  command: "python3 scripts/audit-edge-upstreams.py --all (from dispatch worktree, patched script)"
+  result: >-
+    EXIT=0 — 5 hosts: 111 ok, 0 degraded, 0 dead, 2 skipped (frigate
+    expect_down + one container-net skip). or-panel chain verified live:
+    web :8099 /apps/or-panel/api/healthz -> 200; idc02 serve :18443
+    /healthz -> 200; embed-nest-bridge /health -> 200; vms-snap :8377
+    listening; idc03:443 all six mounts 200.
+  residual: >-
+    The con01 job keeps running the pre-patch script until this merges
+    and chaba-repo-sync pulls it — the frigate row would still fail
+    without the expect_down patch, but every other finding is fixed in
+    live state, so at most that one row remains until sync.
+
+lessons:
+  - "`tailscale serve --https=443 <path> off` removes the ENTIRE :443
+    config, not just the path mount — to drop one path mount you must
+    rebuild the port's full mount set (`--bg --set-path=` per mount).
+    Cost: ~4min idc03:443 outage in this session."
+  - "`tailscale serve --https=X <target>` runs FOREGROUND by default
+    (the stray omen :2299 process was exactly this); persistent mounts
+    need `--bg`. That is also why the omen stray existed — someone ran
+    the foreground form and walked away."
+  - "idc02 tailscale serve changes need root: user tony has no
+    NOPASSWD for `tailscale serve`; the governed path is
+    scripts/ansible-run.sh ad <host> -m command (become via vault)."
+  - "embed-pool-shim env is NOT in the base unit — it is rendered from
+    ssot.embed-pool.yml into zzzzzz-embed-pool-ssot.conf by
+    embed-pool-render.py + embed-pool-converge.yml; editing the base
+    unit's Environment= lines is silently shadowed."
+  - "routes.yml expect_down was honored by check-routes.py but not by
+    audit-edge-upstreams.py — declared-down surfaces need the flag
+    honored at EVERY probe layer that reads live config."
