@@ -1,6 +1,6 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
-column: doing
+column: backlog
 updated: 2026-12-13 17:53
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
@@ -48,15 +48,23 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261213-175105-job-run-distill-add-ts-meta-se no longer active on tony-macbook
     but card still says running — sweeping its branch'
+- at: 2026-12-13 17:53
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: devin
   lane_source: kw
-  runner: tony-macbook
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 17:53
+    zero_commit: 2026-12-13 17:53
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
+    hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-13 17:50
