@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: backlog
-updated: 2026-12-13 18:04
+updated: 2026-12-13 18:17
 priority: high
 tags:
 - timer-alert
@@ -93,6 +93,9 @@ comms:
     vs master; repo+branch growth outgrew TimeoutSec. Fix = raise the job timeout or limit scope (dispatch/* + stale
     branches only, skip merged). Same failure on tony-omen (AUD-2245) — fix once in ssot.jobs.yml/script, applies
     fleet-wide.'
+- at: 2026-12-13 18:17
+  from: tony
+  text: retry requested
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -100,7 +103,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -141,16 +144,11 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-13 17:22
-  verified: false
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797159701.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMEN'
-  runner: idc02
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797159701.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer'
 claim:
