@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-ocb-eval-idc02
 title: Job-run regression — ada-ocb-eval on idc02
-column: backlog
-updated: 2026-12-13 12:59
+column: doing
+updated: 2026-12-13 13:00
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -195,9 +195,12 @@ comms:
 - at: 2026-12-13 12:59
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:00
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -238,15 +241,16 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797133073.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-ta'
   sweep:
     stale_running: 2026-12-12 19:32
     zero_commit: 2026-12-12 19:32
+  runner: idc02
 claim:
-  since: 2026-12-13 10:37
+  since: 2026-12-13 13:00
 requests:
 - id: the-card-jobrun-regress-ada-oc-6783be
   ask: The card jobrun-regress-ada-ocb-eval-idc02 failed admission due to policy restrictions (wrong_stage:job=S3
