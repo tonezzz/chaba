@@ -1,6 +1,6 @@
 id: node-red-cms-live-report-11027-plane
 title: Re-import Node-RED cms-live-report flow to MDDB :11027 (stops :11023 ada-cms-pages leak)
-column: backlog
+column: doing
 updated: 2026-12-13 13:29
 brief: Deployed Node-RED flow still POSTs ada-cms-pages/nodred-live-demo to parked primary :11023 every 5 min; repo
   copy was patched to :11027 on 2026-10-28 but never re-imported. Until re-imported, deleting :11023/ada-cms-pages
@@ -33,10 +33,20 @@ comms:
 - at: 2026-12-13 13:29
   from: tony
   text: queued for processing
+- at: 2026-12-13 13:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.24 > 0.7)'
+- at: 2026-12-13 13:29
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 13:29
