@@ -1,0 +1,113 @@
+id: 2026-12-13-backup-file-tier-restore-proof
+title: File-tier restore proof leg in restic-restore-drill + monthly cadence
+card: backup-file-tier-restore-proof
+date: 2026-12-13
+runner: devin-dispatch worktree on tony-macbook (no live install —
+  units land via repo-sync + render-jobs --install post-merge)
+
+context: >-
+  From the 2026-12-13 backup assessment: restic-restore-drill.sh only
+  exercised restic repos — the file tiers synced to gdrive by
+  restic-gdrive-mirror.sh SYNC legs (mddb-backups dumps, secrets,
+  obsidian-vault, ansible-vault inventory) had never had a restore
+  verified; a silently corrupt sync looks green until needed. The
+  drill cadence was also still quarterly while the tier is days old.
+
+file_tier_leg:
+  file: scripts/ops/restic-restore-drill.sh
+  placement: >-
+    Wired INSIDE the existing drill (one drill, one comms post) per
+    card preference — file_tier_check() runs before restic candidate
+    enumeration; its verdict appends " || file-tier <STATUS>: <detail>"
+    to the same board-api /comment post and escalates the headline
+    verdict to FAIL + exit 1 when it fails (even if the restic leg
+    SKIPs). emit_run/heartbeat untouched; drill stays in
+    ssot.backup-repos.yml excluded_jobs.
+  legs: >-
+    Same four legs as the mirror's build_sync_legs(): mddb-backups-idc03
+    (ssh idc02:~/mddb-backups-idc03 -> gdrive:chaba-mddb-backups/),
+    secrets-backup (ssh idc02:~/secrets-backup ->
+    gdrive:chaba-secrets-backup/), obsidian-vault (ssh
+    idc03:~/obsidian-backups -> gdrive:chaba-obsidian-backups/),
+    ansible-vault (local ansible/inventory -> gdrive:chaba-vault/
+    ansible-inventory/). Source: ~/.config/restic-gdrive-mirror.env
+    RESTIC_GDRIVE_SYNC_LEGS when set, else built-in defaults kept in
+    sync with the mirror; RESTIC_DRILL_SYNC_LEGS overrides for tests.
+  verification_tiers: >-
+    Per leg, remote_newest() lists the dst via `rclone lsjson
+    --recursive --hash` and takes the newest objects
+    (RESTIC_DRILL_FILETIER_CANDIDATES, default 8). For the first
+    candidate WITH a producer-side counterpart (src_meta: local stat /
+    ssh stat / rclone lsjson):
+    (a) <= RESTIC_DRILL_FILETIER_STREAM_MAX (64MiB): `rclone cat`
+        stream-pull + md5 vs the object's stored gdrive MD5 — proves
+        bytes are retrievable AND intact = "pull-verified";
+    (b) <= RESTIC_DRILL_FILETIER_HASH_MAX (4GiB): stored gdrive MD5
+        vs source md5sum (local/ssh/rclone) = "md5-ok";
+    (c) larger: size + |mtime delta| <= RESTIC_DRILL_FILETIER_MTIME_TOL
+        (120s) = "size+mtime ok".
+    Source mtime newer than remote by > RESTIC_DRILL_FILETIER_LAG_S
+    (5s) => LAG (nightly mirror owns freshness), not FAIL. All-SKIP
+    legs => file-tier SKIP, never PASS.
+  orphan_semantics: >-
+    ssh legs stage via /dell-backup/gdrive-mirror-staging with plain
+    `rsync -a` (NO --delete, no cleanup) then `rclone sync` staging->dst
+    — files deleted at the producer persist in staging AND gdrive
+    permanently. The drill therefore verifies the newest remote object
+    that still has a source counterpart and counts skipped orphans in
+    the detail ("+N orphan(s) skipped"); K exhausted with only orphans
+    => FAIL. LIVE FINDING 2026-12-13: gdrive:chaba-mddb-backups newest
+    object mddb-20261122-0230.db.gz is exactly such an orphan (deleted
+    at idc02 by mddb-backup-remote-retention, still staged+synced) —
+    the mirror's staging needs --delete or periodic cleanup or the
+    gdrive "hot" tier grows unboundedly and defeats the retention
+    card's bound. Follow-up carded separately.
+  bugs_fixed_in_review: >-
+    (1) while-read stdin-eating: ssh inside src_meta inherited the
+    candidate-listing herestring and slurped remaining lines — fixed
+    with `ssh -n` + `</dev/null` at the call site; (2) remote-check
+    gate hard-required a `gdrive:` remote even for non-gdrive test
+    legs — now per-leg remote membership from `rclone listremotes`.
+  env: >-
+    RESTIC_DRILL_FILETIER=0 disables; RESTIC_DRILL_RCLONE binary
+    override; RESTIC_DRILL_FILETIER_STREAM_MAX/HASH_MAX/LAG_S/
+    MTIME_TOL/CANDIDATES tunables (all documented in the script
+    header).
+
+cadence_monthly:
+  file: docs/ssot/infrastructure/ssot.jobs.yml (job restic-restore-drill)
+  change: >-
+    on_calendar '*-01,04,07,10-01 06:30:00' (quarterly) ->
+    'Sun *-*-01..07 06:30:00' (first Sunday monthly, verified via
+    systemd-analyze calendar); name/note updated — relax back once the
+    tier is proven boring. Rendered artifacts regenerated:
+    systemd/generated/tony_dell/restic-restore-drill.{timer,service},
+    docs/ssot/generated/jobs.{tony_dell,idc02}.yml (catalog re-render
+    also picked up pre-existing drift: mddb-backup-remote-retention,
+    backup-heartbeat-watchdog, portfolio-my-page, set-factsheet-harvest,
+    set50-factsheet-collect — all declared in ssot.jobs.yml, faithful
+    renders), docs/ssot/ssot.backup-repos.yml excluded_jobs comment,
+    docs/kb/restore-runbook.md drill section.
+
+verification: >-
+  bash -n clean; render-jobs.py --check OK (483 jobs, 8 hosts);
+  ssot.jobs.yml + generated catalogs parse. Functional tests against a
+  local rclone backend: pull-verified PASS, size-mismatch FAIL,
+  src-newer LAG, absent-counterpart, all-orphan FAIL, orphan-skip PASS
+  all exercised. REAL RUN 2026-12-13 ~09:41 +07 vs live legs (comms to
+  local sink, restic leg skipped): mddb-backups-idc03 PASS md5-ok
+  mddb-cms-20261211-0233.db.gz (1.5G, +1 orphan); secrets-backup PASS
+  pull-verified secrets-20261213-0301.tar.age (119K); obsidian-vault
+  PASS pull-verified obsidian-vault-20261213-030043.tar.gz (240K);
+  ansible-vault LAG host_vars/tony-dell/vault.yml (src newer — next
+  mirror run lands it). File-tier verdict PASS overall.
+
+followups:
+  - >-
+    Mirror staging orphan accumulation (rsync -a without --delete +
+    no staging cleanup => deleted producer files persist in
+    gdrive:chaba-* forever) — carded for separate fix; the drill
+    tolerates it via orphan-skip but gdrive hot-tier growth is real.
+  - >-
+    ansible-vault LAG is expected while vault.yml churns daily; if it
+    ever reports LAG permanently the mirror leg itself needs a look.

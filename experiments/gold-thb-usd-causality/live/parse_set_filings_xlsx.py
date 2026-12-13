@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Parse FINANCIAL_STATEMENTS.{XLSX,XLS} inside harvested SET filing zips
-into top-line fundamentals rows (pre-2023 annual/quarterly history layer).
+into top-line fundamentals rows (audited-actuals detail layer).
+
+COVERAGE REALITY: the SET API only links the ~5 most recent filings per
+ticker, so this panel spans roughly the same ~3yr window as the API JSONs
+— it is NOT a deep-history source. Multi-year history comes from the
+Wayback backfill lane (card set50-factsheet-wayback-history).
 
 Input : data/set50_factsheets/filings/<T>/*.zip
         data/set50_factsheets/api/<T>/*.json   (for url->period map)

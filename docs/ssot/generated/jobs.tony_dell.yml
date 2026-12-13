@@ -65,6 +65,9 @@ jobs:
     schedule: "*-*-* 09:50:00"
     dispatch: "systemd"
     persistent: true
+  - id: backup-heartbeat-watchdog
+    schedule: "every 30min"
+    dispatch: "systemd"
   - id: bank-inspect
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
@@ -390,6 +393,9 @@ jobs:
   - id: podman-lock-watchdog
     schedule: "every 2min"
     dispatch: "systemd"
+  - id: portfolio-my-page
+    schedule: "every 30m"
+    dispatch: "systemd"
   - id: queue-mgr
     schedule: "every 5m"
     dispatch: "systemd"
@@ -402,7 +408,7 @@ jobs:
     dispatch: "systemd"
     persistent: true
   - id: restic-restore-drill
-    schedule: "*-01,04,07,10-01 06:30:00"
+    schedule: "Sun *-*-01..07 06:30:00"
     dispatch: "systemd"
     persistent: true
   - id: retry-storm-watch
@@ -433,12 +439,20 @@ jobs:
     schedule: "*-*-* 07:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: set-factsheet-harvest
+    schedule: "Sun *-*-* 09:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: set-paper-trade
     schedule: "*-*-* 07:15:00"
     dispatch: "systemd"
     persistent: true
   - id: set-stock-screen
     schedule: "*-*-* 07:20:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: set50-factsheet-collect
+    schedule: "*-*-* 18:30:00"
     dispatch: "systemd"
     persistent: true
   - id: staleness-sentinel
