@@ -1,7 +1,7 @@
 id: recall-canary-chronic-misses-202612
 title: 'recall-canary: 4/12 chronic misses — tune cases or investigate bank drift'
 column: doing
-updated: 2026-12-13 16:48
+updated: 2026-12-13 17:03
 brief: 'Live run 2026-12-13 (idc03, d9540b1bb23): 8/12 pass. Misses: mouse-stuttering-fix (weak 0.45 hit), anker-737-power-bank
   (NO hits — purchase bank), restart-devin-desktop-after-crash (no hits), backup-operations-runbook (hits but expect
   unmatched). All query memory-plane banks on :11023 — routing verified correct post-split; misses are content/threshold
@@ -77,6 +77,13 @@ comms:
     case RETUNED in recall-canary.yml (banks devin-kb->devin, expect_text devin desktop crash) — devin-kb is deliberately
     keyword-only per Tony''s 2026-11-25 decision. mouse case: force-reindex of projects-tony running (pool flapping,
     slow). backup case: doc has stale/missing vector;'
+- at: 2026-12-13 17:03
+  from: devin
+  text: 'DONE — all 4 chronic misses resolved, full canary re-run verifies 12/12 (100%). Root causes were distinct,
+    not threshold drift: (1) mouse-stuttering doc had a dropped embed during today''s degraded pool window — FORCE
+    reindexed ada-ha-bank-projects-tony, now #1 @0.703 (9 chunks still pending, self-heal); (2) anker: 13 meta-only
+    purchase docs had empty contentMd so they could never embed — backfilled criteria (seeder --force) + 11 check
+    docs with faithful meta->contentMd on :11023, bank now 49/49,'
 action:
   type: dispatch
   status: running
