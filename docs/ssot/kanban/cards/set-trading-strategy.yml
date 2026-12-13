@@ -1,7 +1,7 @@
 id: set-trading-strategy
 title: SET index trading strategy — research, backtest, paper-trade
 column: doing
-updated: 2026-12-13 13:02
+updated: 2026-12-13 13:48
 brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
   + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
   gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
@@ -102,3 +102,10 @@ comms:
     flattering this strategy — next-open slightly improves it.
 
     MAI D_dual_mom+mtf-g0: close +48.2%/0.54 -> next-open +49.3%/sharpe '
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'SET factor paper — liquidity-gated OOS ledger wired (card set-factor-paper-liqgate / OPS-2284, dispatch
+    commit 6baf2d951fe pending merge). First-month ledger state: BOTH OOS ledgers (raw mom6 + new oos-liqgate @
+    >=50M THB/day trailing-12m-median-turnover floor, point-in-time at each rebalance) are initialized but EMPTY
+    — stock data ends 2026-12-11 and OOS window starts 2026-12-12, so first rows land with Monday 07:30 job run;
+    portfolio stays flat until first month-end rebalance that is a trading'
