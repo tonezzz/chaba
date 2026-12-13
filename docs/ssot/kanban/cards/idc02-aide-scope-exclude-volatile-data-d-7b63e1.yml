@@ -1,0 +1,25 @@
+id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
+title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
+column: backlog
+updated: 2026-12-13 11:02
+brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
+  + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
+  every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
+  post-AUD-2191 took 8.5h+ at ~108% CPU.'
+priority: low
+tags:
+- aide
+- idc02
+- security
+- infra
+spec: 'Decide + apply aide rescope on idc02 (prod change — needs approval): (a) add last-match-wins exclusion rules
+  in /etc/aide/aide.conf.d/ sorting after 99_aide_root for !/home/tony/.config/containers/, !/home/tony/.local/share/containers/,
+  !/home/tony/mddb-backups*/, !/home/tony/CascadeProjects/dispatch-wt-*/, !/home/tony/web-srv/yt-cache/, or (b)
+  replace catch-all with explicit system-path rules, or (c) reduce Checksums H->SHA256, or (d) move dailyaidecheck.timer
+  to weekly. Also consider COPYNEWDB=ifnochange in /etc/default/aide. Verify with next-day journal runtime; codify
+  via ansible/playbooks/audit-aide-converge.yml. Evidence: docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-dailyaidecheck-scope-audit.yml'
+ref: SEC-2279
+comms:
+- at: 2026-12-13 11:02
+  from: devin
+  text: card captured via board-api
