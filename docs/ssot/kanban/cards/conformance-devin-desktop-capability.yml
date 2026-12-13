@@ -1,7 +1,7 @@
 id: conformance-devin-desktop-capability
 title: Declare devin_desktop capability in ssot.host-software.yml (or document exclusion)
-column: doing
-updated: 2026-12-13 11:02
+column: done
+updated: 2026-12-13 11:03
 spec: 'Found by conformance sweep 2026-12-12 (unit ansible/playbooks/devin-desktop-update.yml, verdict docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-update-yml.json).
   ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software,
   but there is no `devin_desktop` capability — the devin-desktop .deb on the four devin_desktop_hosts (tony-dell,
@@ -77,7 +77,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -86,5 +86,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 11:02
+  verified: true
 claim:
   since: 2026-12-13 10:51
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 11:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-105145-found-by-conformance-sweep-202.md
