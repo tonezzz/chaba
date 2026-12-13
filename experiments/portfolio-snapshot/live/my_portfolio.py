@@ -248,10 +248,10 @@ def render():
         if stale:
             p(f"_per-source statement dates; oldest {stale[0]} — "
               "KTB/Paotang figures are Apr-2026 vintage._")
-        gaps = [g for g in (s.get("cash_gaps") or [])
-                if not g.startswith("collector error")]
-        for g in gaps[:4]:
-            p(f"_⚠ {g}_")
+        gaps = [x for x in (s.get("cash_gaps") or [])
+                if not x.startswith("collector error")]
+        for gap in gaps[:4]:
+            p(f"_⚠ {gap}_")
         if s.get("net_worth_thb") is not None:
             p("")
             p(f"'''NET WORTH''' = investments {baht(tot_val)} + "
