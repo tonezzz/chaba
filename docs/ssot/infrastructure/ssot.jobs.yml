@@ -5764,6 +5764,24 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/gh-runs-watch.py --git
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=10min collapses to rendered 1min.'
+- id: ci-master-transition-watch
+  name: Alert on chaba master CI red/green transitions only
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/ci-master-transition-watch.py
+  note: 'added 2026-12-13 (card ci-alerting-operating-model-red-transiti-511f12,
+    lesson-c9264eea67c2 fix 1). Derives repo state from each workflow''s
+    latest completed master run; alerts via board_notify + board-api /inbox
+    ONLY on red/green flips (one notification each way) — per-push failures
+    stay in the focus inbox via ada-gh-runs-watch. State file
+    ~/.local/state/chaba/ci-master-transition.json; first red observation
+    sends one baseline alert, first green is silent. gh token resolved from
+    ~/.config/secrets/github-mcp*.env like gh-runs-watch.'
 - id: ada-memory-backup
   name: Nightly Ada memory bank MDDB backup
   host: tony_omen
