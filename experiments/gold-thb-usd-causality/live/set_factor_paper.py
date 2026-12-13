@@ -30,23 +30,21 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
-STK = DATA / "set50_stocks"
-OUT = Path.home() / "set-eval" / "paper"
+IDX = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 COST = 0.0015
-INDEX_TICKERS = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 
 
-def load():
+def load(data_dir, stocks_sub, bench_csv):
+    STK = data_dir / stocks_sub
     px = {}
     for f in sorted(STK.glob("*.csv")):
         t = f.stem
-        if t in INDEX_TICKERS:
+        if t in IDX:
             continue
         df = pd.read_csv(f, parse_dates=["date"]).set_index("date")
         px[t] = df["close"].astype(float).sort_index()
     P = pd.DataFrame(px).sort_index()
-    bench = pd.read_csv(DATA / "set50.csv", parse_dates=["date"]
+    bench = pd.read_csv(data_dir / bench_csv, parse_dates=["date"]
                         ).set_index("date")["close"].astype(float) \
         .sort_index()
     cal = bench.index
@@ -116,9 +114,19 @@ def main():
     ap.add_argument("--from", dest="start", default="2026-12-12")
     ap.add_argument("--to", dest="end", default=None)
     ap.add_argument("--tag", default="oos")
+    ap.add_argument("--data", default=str(ROOT / "data"),
+                    help="data dir (default: experiment data/)")
+    ap.add_argument("--stocks", default="set50_stocks",
+                    help="stocks subdir under --data")
+    ap.add_argument("--bench", default="set50.csv",
+                    help="benchmark csv under --data")
+    ap.add_argument("--out", default=str(Path.home() / "set-eval"
+                                          / "paper"),
+                    help="ledger output dir")
     a = ap.parse_args()
+    OUT = Path(a.out)
     OUT.mkdir(parents=True, exist_ok=True)
-    P, bench = load()
+    P, bench = load(Path(a.data), a.stocks, a.bench)
     # warmup: scores need ~1y history before start
     P = P[P.index >= pd.Timestamp(a.start) - pd.DateOffset(years=2)]
     bench = bench[bench.index >= pd.Timestamp(a.start)
@@ -135,7 +143,8 @@ def main():
     yrs = (pd.Timestamp(led["date"].iloc[-1])
            - pd.Timestamp(led["date"].iloc[0])).days / 365.25
     s = {
-        "universe": f"top{a.topn} of 51 SET50 stocks",
+        "universe": f"top{a.topn} of {len(P.columns)} stocks "
+                    f"({a.stocks})",
         "score": a.score, "rebal": "monthly", "cost": COST,
         "window": [led["date"].iloc[0], led["date"].iloc[-1]],
         "total_ret_pct": round((eq - 1) * 100, 2),
