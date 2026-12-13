@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-13 17:51
+updated: 2026-12-13 17:53
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -44,6 +44,10 @@ comms:
 - at: 2026-12-13 17:51
   from: devin
   text: dispatch started on tony-macbook — reading job-emit.py, jobruns.py, job-run-distill.py, ssot.mddb-retention.yml
+- at: 2026-12-13 17:53
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-175105-job-run-distill-add-ts-meta-se no longer active on tony-macbook
+    but card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -52,5 +56,7 @@ action:
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:53
 claim:
   since: 2026-12-13 17:50
