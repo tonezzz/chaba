@@ -6445,9 +6445,14 @@ jobs:
     missing). xau_usd.csv history is Alpha Vantage spot through
     2026-08-25, GC=F futures after — returns-level seam, documented
     in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
-daily gold headlines (Google News RSS -> lexicon; LLM scorer via
-NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
-data/news_sentiment.csv — signal evaluation needs ~30d of history.
+per-asset headlines (Google News RSS -> lexicon; xau/thb/set ->
+data/news_sentiment_{xau,thb,set}.csv, gold mirrored to legacy
+data/news_sentiment.csv for score_window/tech_snapshot) and persists
+scored headlines to data/news_headlines_YYYY-MM.jsonl. LLM scorer
+(NEWS_SENTIMENT_SCORER=llm) now targets the LiteLLM gateway `summary`
+lane — real completion verified 2026-12-13; flip gated to ~30d eval
+(~2027-01-04) to avoid a mid-window scorer seam. Signal evaluation
+needs ~30d of history.
     collect.py also pulls FRED macro (DFII10 real10y, DGS10, DFF, T10YIE
     via fredgraph.csv — requests lib required, stdlib urllib is
     tarpit-dropped). tech_snapshot.py emits data/tech_snapshot.json +
