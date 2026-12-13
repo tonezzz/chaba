@@ -1,7 +1,7 @@
 id: nesttools-ha-mcp-component-unpin-after-core-upgrade
 title: Unpin ha-mcp==9.2.0 + upgrade ha_mcp_tools component after HA core upgrades
 column: review
-updated: 2026-12-13 14:38
+updated: 2026-12-13 17:02
 brief: 'Follow-up from nesttools-security-rotate-scrub-ha-mcp-p-223447 (2026-12-12): all three HA-MCP instances
   now pin options.pip_spec=ha-mcp==9.2.0 because the auto-update to server 9.5.0 broke the handshake — component
   2.0.1 is too old and component 9.5.0 needs newer HA core helpers (homeassistant.helpers.validation_errors) + deps
@@ -203,6 +203,13 @@ comms:
 - at: 2026-12-13 14:38
   from: chaba
   text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:02
+  from: tony
+  text: 'answered ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144: Upgrade michael-ha now (one-step, pending anyway);
+    hold tony-ha for an attended window'
+- at: 2026-12-13 17:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: the-card-requests-unpinning-ha-dc8aa8
   ask: The card requests unpinning ha-mcp==9.2.0 and upgrading the ha_mcp_tools component after Home Assistant core
@@ -222,7 +229,7 @@ requests:
     PROD instances: tony-ha is on 2026.8.3 (4-month jump to 2026.12.2, live house, several custom integrations)
     and michael-ha is on 2026.11.1 (one-step supervisor update to 2026.12.2, already pending, prod twin of mn-ha-dev).
     How should I handle the prod core upgrades?'
-  status: open
+  status: answered
   at: 2026-12-13 14:20
   from: devin
   options:
@@ -230,6 +237,7 @@ requests:
   - Upgrade both prod instances now, unattended
   - Hold both prod upgrades — mn-ha-dev proof + runbook is enough this dispatch
   suggested: Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
+  answer: Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
 action:
   status: done
   type: dispatch
@@ -245,3 +253,4 @@ action:
 claim:
   since: 2026-12-13 14:11
 review_kind: verify
+awaiting_action: true
