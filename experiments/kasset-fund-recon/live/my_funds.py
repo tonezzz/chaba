@@ -16,6 +16,7 @@ when the summary is unchanged.
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.request
 from datetime import datetime
@@ -111,7 +112,10 @@ def main():
         return
     s = json.loads(SUMMARY.read_text())
     body = render(s)
-    h = hashlib.sha1(body.encode()).hexdigest()
+    # hash content minus the volatile _generated timestamp — otherwise
+    # every 30m recon run reposts an identical page
+    h = hashlib.sha1(re.sub(r"_generated [^\n]+", "",
+                            body).encode()).hexdigest()
     try:
         last = json.loads(STATE.read_text()).get("sha1")
     except Exception:
