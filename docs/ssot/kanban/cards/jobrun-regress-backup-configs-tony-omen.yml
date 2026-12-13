@@ -1,7 +1,7 @@
 id: jobrun-regress-backup-configs-tony-omen
 title: Job-run regression — backup-configs on tony_omen
 column: review
-updated: 2026-12-13 06:34
+updated: 2026-12-13 09:22
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -47,5 +47,11 @@ comms:
 
     - rc-streak: 5 consecutive failing runs (latest rc=3, result=exit-code, ts=2026-12-13T03:04:24+07:00)'
   req: jrd-jobrun-regress-backup-configs-tony-omen-e1
+- at: 2026-12-13 09:22
+  from: devin
+  text: 'RECOVERED + dedup''d: job ran success 08:09 today via its Dec-6 systemd timer. Caught my own earlier converge-apply
+    bug — the stale playbook declare block had re-added legacy cron entries for all 4 migrated jobs (backup-configs,
+    system-maintenance, verify-docs-weekly, browsermetrics-cleanup), creating duplicates. Removed all crontab entries
+    + deleted the stale declare block from tony-omen-services.yml, pushed fe4e675.'
 action:
   status: done
