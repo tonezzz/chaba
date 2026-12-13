@@ -36,6 +36,16 @@
     audit_aide_files: "{{ playbook_dir }}/../files/audit"
 
   tasks:
+    - name: Apply gate — card traceability
+      ansible.builtin.assert:
+        that:
+          - (card_id | default('') | string | length > 0) or (card_ref | default('') | string | length > 0)
+        fail_msg: >-
+          audit-aide-converge apply requires -e audit_aide_apply=true and
+          -e card_id=<CARD> (or card_ref) per
+          ssot.ansible-change-procedure.yml gated_apply var_contract.
+      when: audit_aide_apply | bool
+
     - name: Stat live audit rules state (report)
       ansible.builtin.stat:
         path: "{{ item }}"
@@ -69,6 +79,32 @@
     - name: Report aide.conf era
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }}: aide.conf syntax = {{ aide_conf_era.stdout }}"
+
+    - name: Compute pre-mutation backup dir
+      ansible.builtin.set_fact:
+        audit_aide_backup_dir: "/etc/audit-aide-backup-{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      when: audit_aide_apply | bool
+
+    - name: Back up aide.conf and audit rules.d before mutation
+      ansible.builtin.shell: |
+        mkdir -p '{{ audit_aide_backup_dir }}/rules.d'
+        if [ -f /etc/aide/aide.conf ]; then
+          cp -a /etc/aide/aide.conf '{{ audit_aide_backup_dir }}/aide.conf'
+        fi
+        if [ -d /etc/audit/rules.d ]; then
+          cp -a /etc/audit/rules.d/. '{{ audit_aide_backup_dir }}/rules.d/'
+        fi
+      changed_when: true
+      when: audit_aide_apply | bool
+
+    - name: Record backup path (rollback evidence)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: pre-mutation backup at
+          {{ audit_aide_backup_dir }} — rollback: copy aide.conf and
+          rules.d/ contents back over /etc/aide/aide.conf and
+          /etc/audit/rules.d/, then augenrules --load.
+      when: audit_aide_apply | bool
 
     - name: Ensure /etc/audit/rules.d exists
       ansible.builtin.file:
