@@ -1,6 +1,6 @@
 id: idc02-unit-drift-converge-4-emit-jobs-un
 title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
-column: doing
+column: review
 updated: 2026-12-13 12:36
 brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
   and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
@@ -102,9 +102,13 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261213-105228-evidence-ansible-run-sh-playbo no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-13 12:36
+  from: con01
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261213-105228-evidence-ansible-run-sh-playbo/transcript.json
+    | devin-task-20'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: con01
@@ -112,5 +116,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 12:36
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261213-105228-evidence-ansible-run-sh-playbo/transcript.json
+    | devin-task-20261213-105228-evidence-ansible-run-sh-playbo.service: Consumed 10min 52.704s CPU time, 601.8M
+    memory peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-13 10:51
+review_kind: verify
