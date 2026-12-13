@@ -1,7 +1,7 @@
 id: nesttools-ha-mcp-component-unpin-after-core-upgrade
 title: Unpin ha-mcp==9.2.0 + upgrade ha_mcp_tools component after HA core upgrades
 column: doing
-updated: 2026-12-13 14:17
+updated: 2026-12-13 14:20
 brief: 'Follow-up from nesttools-security-rotate-scrub-ha-mcp-p-223447 (2026-12-12): all three HA-MCP instances
   now pin options.pip_spec=ha-mcp==9.2.0 because the auto-update to server 9.5.0 broke the handshake — component
   2.0.1 is too old and component 9.5.0 needs newer HA core helpers (homeassistant.helpers.validation_errors) + deps
@@ -152,6 +152,10 @@ comms:
     + hacs.json); probatio+validation_errors ship in core 2026.12.x (Python 3.14.10 OK). Current cores: tony-ha
     2026.8.3, mn-ha-dev 2026.9.0, michael-ha 2026.11.1 (2026.12.2 update pending). Plan: execute full unpin cycle
     on mn-ha-dev (dev instance) now; raise board request for the two prod core upgrades.'
+- at: 2026-12-13 14:20
+  from: devin
+  text: 'raised request ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144: ha-mcp 9.5.0 needs HA core >=2026.12.1.
+    mn-ha-dev (dev) is being upgraded+unpin-verified now. For the two PROD instances'
 requests:
 - id: the-card-requests-unpinning-ha-dc8aa8
   ask: The card requests unpinning ha-mcp==9.2.0 and upgrading the ha_mcp_tools component after Home Assistant core
@@ -166,6 +170,19 @@ requests:
   from: backlog-spec-enrich
   answer: ★ Keep the card active in the chaba repo to track future HA core upgrades and ha-mcp unpinning procedures
   executed: 2026-12-13 hold
+- id: ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144
+  ask: 'ha-mcp 9.5.0 needs HA core >=2026.12.1. mn-ha-dev (dev) is being upgraded+unpin-verified now. For the two
+    PROD instances: tony-ha is on 2026.8.3 (4-month jump to 2026.12.2, live house, several custom integrations)
+    and michael-ha is on 2026.11.1 (one-step supervisor update to 2026.12.2, already pending, prod twin of mn-ha-dev).
+    How should I handle the prod core upgrades?'
+  status: open
+  at: 2026-12-13 14:20
+  from: devin
+  options:
+  - Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
+  - Upgrade both prod instances now, unattended
+  - Hold both prod upgrades — mn-ha-dev proof + runbook is enough this dispatch
+  suggested: Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
 action:
   status: running
   type: dispatch
