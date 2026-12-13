@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-pytest-suite
 title: Timer chaba-pytest-suite on tony-omen failing
 column: backlog
-updated: 2026-12-06 07:24
+updated: 2026-12-13 17:13
 priority: high
 tags:
 - timer-alert
@@ -550,11 +550,25 @@ comms:
     (AssertionError: patch diverged vs ada-voice checkout). Both drops had MERGED upstream then drifted, so git
     apply -R no longer matched. _drops.check_patch now falls back to content presence (distinctive added lines)
     -> merged. Commit 5b11b8ea017 on chaba master (pushed); verified on tony-omen in ~/.venvs/chaba-pytest: 28 passed.'
+- at: 2026-12-13 17:13
+  from: devin
+  text: 'evidence: pytest suite exit 1 after 30min — real test failures in the suite. NOTE jobrun-regress card also
+    exists; whichever lands first should close the other. queued.'
+- at: 2026-12-13 17:13
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-13 17:13
+  from: tony
+  text: queued for processing
 spec: Investigate the failure of the chaba-pytest-suite.service systemd user timer on the tony-omen host, where
   the last run at 03:57 on 11-21 exited with an error code. Access the host systemd journal using `journalctl --user
   -u chaba-pytest-suite.service` and review the timer-timeline-tony-omen CMS entry to identify the root cause of
   the failure. The done-condition is met once the specific error causing the non-zero exit code is identified, documented
   in the card context, and resolved or reported without requiring further user clarification.
 action:
-  status: done
+  status: queued
+  type: dispatch
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
 claim: {}
