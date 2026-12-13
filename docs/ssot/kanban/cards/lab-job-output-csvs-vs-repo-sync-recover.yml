@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
 column: backlog
-updated: 2026-12-13 17:01
+updated: 2026-12-13 17:49
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -46,3 +46,19 @@ comms:
 - at: 2026-12-13 17:01
   from: devin
   text: card captured via board-api
+- at: 2026-12-13 17:49
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-13 17:49
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 17:49
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}

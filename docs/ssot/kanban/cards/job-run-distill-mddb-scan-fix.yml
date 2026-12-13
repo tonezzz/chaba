@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: backlog
-updated: 2026-12-13 17:25
+updated: 2026-12-13 17:49
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -19,3 +19,18 @@ comms:
 - at: 2026-12-13 17:25
   from: devin
   text: auto-card from timer-alert-idc03-job-run-distill diagnosis
+- at: 2026-12-13 17:49
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-13 17:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: kw
+claim: {}
