@@ -521,15 +521,18 @@ servers:
       mcp-health "MDDB MCP Server" check: GET http://tony-dell:9000/mcp returns 400;
       only POST is valid, so 400 is the healthy HTTP status
 
-      PLANE TRAP (2026-12-13, card mddb-mcp-9000-fronts-primary-11023-chaba-569c59):
+      PLANE TRAP (2026-12-13, card mddb-mcp-9000-fronts-primary-11023-chaba-569c59,
+      RESOLVED same day — MEM-2249 closed as boundary):
       :9000/mcp is the in-process mddbd listener on the PRIMARY (:11023) — it
-      cannot front the :11027 content plane. Parked chaba-*/kb-*/ada-cms-*/
-      documents/infrastructure-ssot/devin-kb copies on :11023 still answer
-      MCP reads with stale subsets (chaba-lessons: 2 docs vs 309 live).
-      Until the parked collections are re-deleted (writers verified
-      repointed 2026-12-13, commit 9ac2d3fe2c4), agents MUST use :11027
-      REST or board-api source:mddb for content-plane collections; :9000
-      MCP is correct for ada-* banks and primary-plane collections only.
+      cannot front the :11027 content plane. The parked chaba-*/kb-*/ada-cms-*/
+      documents/infrastructure-ssot/devin-kb copies on :11023 were DELETED
+      2026-12-13 after migrating 23k+ unique docs to canon planes, so MCP
+      reads now return empty (not stale) for content collections. Agents
+      MUST still use :11027 REST or board-api source:mddb for content-plane
+      collections; :9000 MCP is correct for ada-* banks and primary-plane
+      collections only. All known :11023 writers rerouted (ada-voice
+      a7ac89a, chaba a6e135fc083+11dacdcb148); guard:
+      scripts/audit/mddb-plane-guard.py.
       Audit + options: docs/ssot/jobs/infrastructure/2026-12-13-mddb-mcp-plane-trap-audit.yml
 
       See docs/kb/mddb-claude-bridge.md for Claude-specific configuration details
