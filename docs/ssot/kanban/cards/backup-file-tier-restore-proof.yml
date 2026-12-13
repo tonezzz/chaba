@@ -1,0 +1,35 @@
+id: backup-file-tier-restore-proof
+title: Backup file-tier restore proof + monthly drill cadence
+column: backlog
+updated: 2026-12-13 09:24
+brief: restic-restore-drill proves repo restores but the file-tier gdrive syncs (mddb-backups, secrets, vault) have
+  never had a restore verified; also drop drill cadence quarterly->monthly while the DR tier is new.
+priority: medium
+tags:
+- backup
+spec: 'Two related hardening items from the 2026-12-13 backup assessment:
+
+
+  1. FILE-TIER RESTORE PROOF — scripts/ops/restic-restore-drill.sh only exercises restic repos. The file tiers synced
+  to gdrive (mddb-backups dumps, secrets, vault via restic-gdrive-mirror.sh SYNC legs / gdrive-backup jobs) have
+  never had a restore verified — a silently corrupt sync looks green until needed. Add a file-tier check: for each
+  declared file-tier sync leg in ssot.backup-repos.yml (or ssot.jobs.yml SYNC legs), pull the NEWEST remote object
+  from gdrive via rclone, checksum-compare (or size+mtime sanity) against the local source, report PASS/FAIL via
+  the same card-comms path the drill uses. Wire as an additional leg inside restic-restore-drill.sh (preferred —
+  one drill, one comms post) or a sibling script if cleaner. Cover at minimum: mddb-backups gdrive sync, secrets-backup
+  sync, vault sync — whichever legs exist in the mirror script''s SYNC section.
+
+
+  2. DRILL CADENCE quarterly -> monthly — ssot.jobs.yml restic-restore-drill on_calendar is quarterly; the system
+  is days old. Change to monthly (e.g. 1st Sun) until the tier is proven boring, then it can relax back. Update
+  the job note accordingly.
+
+
+  Constraints: follow existing script style (bash + python3 heredocs, board-api comms via env vars); the drill already
+  proved restic-side restore works — do not regress that path; emit_run/heartbeat rules unchanged (drill is in ssot.backup-repos.yml
+  excluded_jobs — keep it there).'
+ref: OPS-2257
+comms:
+- at: 2026-12-13 09:24
+  from: tony
+  text: card captured via board-api
