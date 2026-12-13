@@ -94,7 +94,18 @@ TS_TYPES = [
     "annualTotalDebt", "annualLongTermDebt", "annualCurrentDebt",
     "annualCashAndCashEquivalents", "annualResearchAndDevelopment",
     "annualSellingGeneralAndAdministrative",
+    "annualGoodwillAndOtherIntangibleAssets", "annualNetPPE",
+    # v2 only: PIT-verified revenue type (backtest TS_TYPES) — v1 keeps
+    # revenue=None because incomeStatementHistory is gutted upstream, so
+    # capex_rev/rd_rev/margin-CV stay at their v1 defaults.
+    "annualOperatingRevenue",
 ]
+
+# scorer v2 tuning (card vi-score-v2-cyclical-penalty-moat-pillar-b1266f):
+# earnings-swing ratio (max/min of positive-NI years) above this marks a
+# name as cyclical -> consistency penalty + mid-cycle valuation normalisation
+CYCLE_SWING_CAP = 3.0     # >3x swing: consistency component hard-capped
+CYCLE_NORM_SWING = 2.0    # >2x swing: valuation uses mid-cycle earnings
 
 QS_MODULES = "summaryDetail,defaultKeyStatistics,financialData"
 
@@ -382,8 +393,28 @@ def _margin_cv(qs: dict, field: str, years: int = 5) -> float | None:
     return statistics.pstdev(marg) / abs(m)
 
 
-def compute_metrics(rec: dict) -> dict:
-    """Pull scoring inputs out of a fundamentals record."""
+def _ratio_cv(ts: dict, num: str, den: str, years: int = 5
+              ) -> float | None:
+    """CV of num/den across the last `years` FYs having both — timeseries
+    counterpart of _margin_cv (which reads the gutted quoteSummary
+    incomeStatementHistory module)."""
+    ns, ds = ts.get(num) or {}, ts.get(den) or {}
+    dates = sorted(set(ns) & set(ds))[-years:]
+    rats = [ns[d] / ds[d] for d in dates if ds[d]]
+    if len(rats) < 3:
+        return None
+    mu = statistics.mean(rats)
+    if mu == 0:
+        return None
+    return statistics.pstdev(rats) / abs(mu)
+
+
+def compute_metrics(rec: dict, scorer: str = "v1") -> dict:
+    """Pull scoring inputs out of a fundamentals record. scorer="v2"
+    additionally resolves revenue from the timeseries endpoint so the
+    moat proxies (capex/rev, rd/rev, margin CVs) have real inputs — v1
+    keeps revenue=None to preserve the live paper-track scores exactly.
+    """
     qs = rec.get("quoteSummary") or {}
     ts = rec.get("timeseries") or {}
     sd = qs.get("summaryDetail") or {}
@@ -410,6 +441,17 @@ def compute_metrics(rec: dict) -> dict:
     m["ni_frac_pos"], m["ni_years"] = _frac_positive(ts, "annualNetIncome")
     m["fcf_frac_pos"], m["fcf_years"] = _frac_positive(ts, "annualFreeCashFlow")
 
+    # earnings swing: max/min over positive-NI years (cyclical detector).
+    # Loss years are already penalised via ni_frac_pos; swing only compares
+    # profitable years so a single near-zero NI doesn't explode the ratio.
+    ni_pos = [v for v in m["ni_history"] if v is not None and v > 0]
+    if len(ni_pos) >= 3:
+        m["ni_swing"] = max(ni_pos) / min(ni_pos)
+        m["ni_pos_median"] = statistics.median(ni_pos)
+    else:
+        m["ni_swing"] = None
+        m["ni_pos_median"] = None
+
     equity = _latest_ann(ts, "annualStockholdersEquity")
     assets = _latest_ann(ts, "annualTotalAssets")
     debt = (_latest_ann(ts, "annualTotalDebt")
@@ -423,6 +465,10 @@ def compute_metrics(rec: dict) -> dict:
     capex = _latest_ann(ts, "annualCapitalExpenditure")
     revenue_rows = _ann_series(ts, "annualTotalRevenue")
     rev = revenue_rows[-1][1] if revenue_rows else None
+    if rev is None and scorer == "v2":
+        # timeseries-verified revenue (annualOperatingRevenue) — v1
+        # deliberately does NOT use this so its scores stay identical
+        rev = _latest_ann(ts, "annualOperatingRevenue")
     if rev is None:
         # fall back to income statement history latest
         hist = _hist_rows(qs, "incomeStatementHistory", "incomeStatementHistory")
@@ -488,9 +534,38 @@ def compute_metrics(rec: dict) -> dict:
     else:
         m["earnings_yield"] = None
 
-    # margin stability (op margin CV over up to 5y)
+    # mid-cycle normalisation (scorer v2): for names whose earnings swing
+    # >CYCLE_NORM_SWING, spot/avg NI flatters the cycle peak — use the
+    # more conservative of 3y-avg and the positive-year median instead.
+    m["ni_norm"] = ni_avg3
+    if (m.get("ni_swing") and m["ni_swing"] > CYCLE_NORM_SWING
+            and m.get("ni_pos_median") is not None):
+        cands = [v for v in (ni_avg3, m["ni_pos_median"])
+                 if v is not None and v > 0]
+        if cands:
+            m["ni_norm"] = min(cands)
+    if shares and m.get("ni_norm") and m["price"]:
+        m["earnings_yield_norm"] = m["ni_norm"] / (shares * m["price"])
+    else:
+        m["earnings_yield_norm"] = None
+
+    # intangible intensity (moat-v2 dossier field)
+    goodwill = _latest_ann(ts, "annualGoodwillAndOtherIntangibleAssets")
+    nppe = _latest_ann(ts, "annualNetPPE")
+    if goodwill is not None and assets and assets > 0:
+        m["intangibles_assets"] = goodwill / assets
+    if nppe is not None and assets and assets > 0:
+        m["nppe_assets"] = nppe / assets
+
+    # margin stability (op margin CV over up to 5y). The quoteSummary
+    # incomeStatementHistory module is gutted upstream -> both are
+    # usually None; the _ts variants below use the timeseries endpoint.
     m["op_margin_cv"] = _margin_cv(qs, "operatingIncome")
     m["gross_margin_cv"] = _margin_cv(qs, "grossProfit")
+    m["op_margin_cv_ts"] = _ratio_cv(ts, "annualOperatingIncome",
+                                     "annualOperatingRevenue")
+    m["gp_margin_cv_ts"] = _ratio_cv(ts, "annualGrossProfit",
+                                     "annualOperatingRevenue")
 
     # asset-light: capex / revenue
     if capex is not None and rev and rev > 0:
@@ -510,8 +585,15 @@ def compute_metrics(rec: dict) -> dict:
 
 # --------------------------------------------------------------- scoring --
 
-def score(m: dict, region: str) -> tuple[float, dict]:
-    """Layer-1 VI business score -> (total 0-100, component breakdown)."""
+def score(m: dict, region: str, scorer: str = "v1"
+          ) -> tuple[float, dict]:
+    """Layer-1 VI business score -> (total 0-100, component breakdown).
+
+    scorer="v1" is the live paper-track scorer (unchanged). scorer="v2"
+    is the parallel-track proposal (card ...-b1266f): cyclical earnings
+    penalty on consistency, discriminating moat proxies, mid-cycle
+    valuation normalisation. See docs/reports/vi-score-v2-*.md.
+    """
     c: dict[str, float] = {}
 
     # profitability quality (w20): ROE>15%, ROIC>10%, margin stability
@@ -526,9 +608,19 @@ def score(m: dict, region: str) -> tuple[float, dict]:
     yrs = m.get("ni_years") or 0
     if yrs >= 3:
         depth = min(yrs / 5.0, 1.0)
-        c["earnings_consistency"] = min(frac * (0.7 + 0.3 * depth), 1.0)
+        cons = min(frac * (0.7 + 0.3 * depth), 1.0)
     else:
-        c["earnings_consistency"] = 0.2  # insufficient history
+        cons = 0.2  # insufficient history
+    if scorer == "v2":
+        # cyclical penalty: snapshot frac_pos flatters names at a good
+        # cycle point (RCL.BK lesson) — scale by inverse earnings swing
+        # and hard-cap names swinging >CYCLE_SWING_CAP.
+        sw = m.get("ni_swing")
+        if sw and sw > 1.0:
+            cons *= min(1.0, CYCLE_SWING_CAP / sw)
+        if sw and sw > CYCLE_SWING_CAP:
+            cons = min(cons, 0.5)
+    c["earnings_consistency"] = cons
 
     # balance sheet (w20): net debt/EBITDA<3, interest coverage>3, FCF+ >=4/5y
     nd = m.get("net_debt_ebitda")
@@ -549,13 +641,31 @@ def score(m: dict, region: str) -> tuple[float, dict]:
 
     # moat proxies (w15): margin stability vs sector (proxy: absolute
     # stability), asset-light, intangibles/R&D
-    moat_s = 0.45 * stab_s
     capex_rev = m.get("capex_rev")
-    moat_s += 0.30 * (1.0 if capex_rev is not None and capex_rev < 0.05
-                      else sat(max(0.0, 0.15 - (capex_rev or 0.99)) / 0.10, 1.0)
-                      if capex_rev is not None else 0.3)
-    moat_s += 0.25 * (1.0 if m.get("has_rd") else 0.4)
-    c["moat_proxies"] = min(moat_s, 1.0)
+    capex_term = (1.0 if capex_rev is not None and capex_rev < 0.05
+                  else sat(max(0.0, 0.15 - (capex_rev or 0.99)) / 0.10, 1.0)
+                  if capex_rev is not None else 0.3)
+    if scorer == "v2":
+        # v1 moat was ~flat (0.33 for nearly every name): stab_s is shared
+        # with profitability and has_rd is binary. v2 uses two margin CVs,
+        # continuous rd_rev intensity, and keeps capex/rev — intangibles/
+        # nppe deliberately excluded: backtest showed both ANTI-predict
+        # 12m returns (intangibles -0.113, nppe -0.099).
+        stabs = []
+        for k_ts, k_qs in (("op_margin_cv_ts", "op_margin_cv"),
+                           ("gp_margin_cv_ts", "gross_margin_cv")):
+            v = m.get(k_ts) if m.get(k_ts) is not None else m.get(k_qs)
+            stabs.append(1.0 / (1.0 + v) if v is not None else 0.3)
+        stab_m = sum(stabs) / len(stabs)
+        rd_rev = m.get("rd_rev")
+        rd_term = (sat(rd_rev, 0.15) if rd_rev is not None
+                   else (0.4 if m.get("has_rd") else 0.2))
+        c["moat_proxies"] = min(0.40 * stab_m + 0.30 * capex_term
+                                + 0.30 * rd_term, 1.0)
+    else:
+        moat_s = 0.45 * stab_s + 0.30 * capex_term
+        moat_s += 0.25 * (1.0 if m.get("has_rd") else 0.4)
+        c["moat_proxies"] = min(moat_s, 1.0)
 
     # owner alignment (w10): insider ownership, dividend consistency,
     # (auditor churn: no free source — neutral partial)
@@ -576,7 +686,10 @@ def score(m: dict, region: str) -> tuple[float, dict]:
     # P/E sanity vs 25x, P/B vs 3x
     req = REQ_YIELD.get(region, 0.08)
     fy = m.get("fcf_yield")
-    ey = m.get("earnings_yield")
+    # v2: cyclical names are valued on mid-cycle earnings (ni_norm), not
+    # spot/3y-avg NI which flatters the cycle peak.
+    ey = (m.get("earnings_yield_norm") if scorer == "v2" else None) \
+        or m.get("earnings_yield")
     yld_s = 0.0
     if fy is not None:
         yld_s = max(sat(fy, req), sat(ey or 0.0, req) * 0.7)
@@ -593,8 +706,10 @@ def score(m: dict, region: str) -> tuple[float, dict]:
     return total, c
 
 
-def intrinsic_value(m: dict, region: str) -> tuple[float | None, float | None, float | None]:
-    """(IV, iv_fcf, iv_earn) per share, or Nones."""
+def intrinsic_value(m: dict, region: str, scorer: str = "v1"
+                    ) -> tuple[float | None, float | None, float | None]:
+    """(IV, iv_fcf, iv_earn) per share, or Nones. scorer="v2" values
+    earnings on mid-cycle-normalised NI (ni_norm) for cyclical names."""
     req = REQ_YIELD.get(region, 0.08)
     px = m.get("price")
     shares = m.get("shares")
@@ -603,8 +718,10 @@ def intrinsic_value(m: dict, region: str) -> tuple[float | None, float | None, f
     iv_fcf = iv_earn = None
     if m.get("oe_per_share"):
         iv_fcf = m["oe_per_share"] / req
-    if m.get("ni_avg3"):
-        iv_earn = (m["ni_avg3"] / shares) / req
+    ni_for_iv = (m.get("ni_norm") if scorer == "v2" else None) \
+        or m.get("ni_avg3")
+    if ni_for_iv:
+        iv_earn = (ni_for_iv / shares) / req
     if iv_fcf and iv_fcf <= 0:
         iv_fcf = None
     if iv_earn and iv_earn <= 0:
@@ -702,6 +819,10 @@ def main() -> int:
     ap.add_argument("--us", type=int, default=len(US_TICKERS))
     ap.add_argument("--no-bars", action="store_true")
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--scorer", choices=("v1", "v2"), default="v1",
+                    help="v1 = live paper-track scorer (default, unchanged); "
+                         "v2 = parallel-track proposal: cyclical penalty + "
+                         "moat fix + mid-cycle valuation")
     ap.add_argument("--json", type=Path, default=None)
     ap.add_argument("--md", type=Path, default=None)
     args = ap.parse_args()
@@ -726,14 +847,14 @@ def main() -> int:
             print(f"[{idx+1}/{len(universe)}] {sym}: FUNDAMENTALS FAIL {e}",
                   file=sys.stderr)
             continue
-        m = compute_metrics(rec)
+        m = compute_metrics(rec, scorer=args.scorer)
         if not m.get("price"):
             # dead symbol / no quoteSummary data
             print(f"[{idx+1}/{len(universe)}] {sym}: no price, skip",
                   file=sys.stderr)
             continue
-        total, comps = score(m, region)
-        iv, iv_fcf, iv_earn = intrinsic_value(m, region)
+        total, comps = score(m, region, args.scorer)
+        iv, iv_fcf, iv_earn = intrinsic_value(m, region, args.scorer)
         px = m["price"]
         m["mos_flag"] = bool(iv and px <= MOS_RATIO * iv)
         m.update({
@@ -761,6 +882,7 @@ def main() -> int:
              if r["score"] >= GATE_SCORE and r["mos_flag"]]
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "scorer": args.scorer,
         "universe": {"th": thai, "us": us},
         "gate": {"min_score": GATE_SCORE, "mos_ratio": MOS_RATIO,
                  "req_yield": REQ_YIELD},
@@ -788,7 +910,9 @@ def _pctf(x):
 def write_markdown(path: Path, payload: dict, gated: list) -> None:
     r = payload["results"]
     lines = [
-        f"# VI-Quant Hybrid — Phase 0 scorecard ({payload['generated_at'][:10]})",
+        f"# VI-Quant Hybrid — Phase 0 scorecard ({payload['generated_at'][:10]})"
+        + (f" — scorer {payload.get('scorer', 'v1')}"
+           if payload.get("scorer") != "v1" else ""),
         "",
         f"Universe: {len(payload['universe']['th'])} liquid SET names "
         f"(siamchart turnover rank) + {len(payload['universe']['us'])} US "
@@ -850,7 +974,8 @@ def write_markdown(path: Path, payload: dict, gated: list) -> None:
             f"- Net debt/EBITDA {_f(g.get('net_debt_ebitda'),1)} | "
             f"interest coverage {_f(g.get('interest_coverage'),1)} | "
             f"FCF+ {_pctf(g.get('fcf_frac_pos'))} of {g.get('fcf_years')}y | "
-            f"NI+ {_pctf(g.get('ni_frac_pos'))} of {g.get('ni_years')}y",
+            f"NI+ {_pctf(g.get('ni_frac_pos'))} of {g.get('ni_years')}y | "
+            f"NI swing {_f(g.get('ni_swing'),1)}x",
             f"- Div yield {_pctf(g.get('dividend_yield'))} (5y avg "
             f"{_pctf(g.get('div5y_avg_yield'))}) | insiders "
             f"{_pctf(g.get('held_insiders'))} | P/E {_f(g.get('trailing_pe'),1)} | "
