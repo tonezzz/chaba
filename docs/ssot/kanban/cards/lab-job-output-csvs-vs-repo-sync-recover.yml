@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
 column: doing
-updated: 2026-12-13 18:10
+updated: 2026-12-13 18:11
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -96,6 +96,9 @@ comms:
     is the right scope primitive: it commits only the nam; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked,
     verified live 2026-12-13 — ; [ops-kanban-commit-guard] [root cause + fix 17:28 +07] Not a lifecycle bounce.
     S; Dispatch worktree data/ snapshots CAN be stale copies of trac'
+- at: 2026-12-13 18:11
+  from: devin
+  text: dispatch started — inspecting repo-sync-recover and choosing the smallest durable B implementation
 action:
   type: dispatch
   status: running
