@@ -1,6 +1,6 @@
 id: vi-paper-shadow-book-run-rule-variants-i-b1cbb8
 title: 'vi-paper shadow book: run rule variants in parallel without contaminating live track'
-column: doing
+column: backlog
 updated: 2026-12-13 15:02
 spec: 'Efficiency fix for the ''don''t change rules mid-experiment'' constraint (same reason DEV-2296 is parked).
   Add a SHADOW selection to each vi-paper refresh: alongside the live gate selection, compute what alternative rules
@@ -57,16 +57,24 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261213-150206-efficiency-fix-for-the-don-t-c no longer active on tony-macbook
     but card still says running — sweeping its branch'
+- at: 2026-12-13 15:02
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: tony-macbook
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-13 15:02
+    zero_commit: 2026-12-13 15:02
+  verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-13 15:01
