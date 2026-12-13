@@ -68,6 +68,11 @@ MIN_GATE = 5
 QUINTILE = 0.20
 COST_RT = 0.004          # mirror vi-paper.py COST_RT (0.4% RT, one-side)
 NAV0 = 1_000_000.0
+# mirrors the weights dict inside vi-score.score() — kept here so
+# --neutral-comp can re-score without editing vi-score.py
+WEIGHTS = {"profitability": 20, "earnings_consistency": 15,
+           "balance_sheet": 20, "moat_proxies": 15,
+           "owner_alignment": 10, "valuation": 20}
 DEFAULT_BACKTEST = ROOT / "docs" / "reports" / "vi-backtest-2026-12-13.json"
 DEFAULT_OWNERS = ROOT / "data" / "vi-paper" / "owner-snapshot.json"
 
@@ -141,12 +146,18 @@ def build_m(o: dict, owners: dict, neutral_owner: bool) -> dict:
     return m
 
 
-def score_obs(o: dict, owners: dict, neutral_owner: bool) -> dict:
-    m = build_m(o, owners, neutral_owner)
+def score_obs(o: dict, owners: dict, opts: dict) -> dict:
+    m = build_m(o, owners, opts["neutral_owner"])
     total, comps = viscore.score(m, "TH", "v1")
+    nc = opts.get("neutral_comp")
+    if nc in comps:
+        # ablate: pretend this component scored a neutral 0.5 —
+        # score' = total + w*(0.5 - c_k), same 0-100 scale
+        total = total + WEIGHTS[nc] * (0.5 - comps[nc])
     iv, iv_fcf, iv_earn = viscore.intrinsic_value(m, "TH", "v1")
     px = m.get("price")
-    gate = bool(total >= GATE_SCORE and iv and px <= MOS_RATIO * iv)
+    gate = bool(total >= opts["gate_score"]
+                and (not opts["mos"] or (iv and px <= MOS_RATIO * iv)))
     return {"sym": o["sym"], "score": total, "iv": iv,
             "iv_fcf": iv_fcf, "iv_earn": iv_earn,
             "mos": (px / iv) if iv else None,
@@ -154,23 +165,34 @@ def score_obs(o: dict, owners: dict, neutral_owner: bool) -> dict:
             "components": comps}
 
 
-def select(scored: list[dict]) -> tuple[str, list[dict]]:
+def select(scored: list[dict], opts: dict) -> tuple[str, list[dict]]:
     """vi-paper._select_from_view equivalent. Every obs row has a price
     at the score date (= 'usable bars' in the live rule); fwd_3=None
     names stay tradable — they'd be held at a stale/0 mark, which is
     the honest proxy for a suspension, NOT a reason to exclude
     (excluding them would be look-ahead)."""
     tradable = scored
+    if opts.get("force_quintile"):
+        k = max(3, math.ceil(QUINTILE * len(tradable)))
+        return "top-quintile", sorted(tradable,
+                                      key=lambda r: -r["score"])[:k]
     gated = [r for r in tradable if r["gate"]]
     if len(gated) >= MIN_GATE:
-        return "gate", sorted(gated, key=lambda r: -r["score"])
-    k = max(3, math.ceil(QUINTILE * len(tradable)))
-    return "top-quintile", sorted(tradable,
-                                  key=lambda r: -r["score"])[:k]
+        sel = sorted(gated, key=lambda r: -r["score"])
+        rule = "gate"
+    else:
+        k = max(3, math.ceil(QUINTILE * len(tradable)))
+        sel = sorted(tradable, key=lambda r: -r["score"])[:k]
+        rule = "top-quintile"
+    cap = opts.get("cap_n")
+    if cap and len(sel) > cap:
+        sel = sel[:cap]
+        rule += f"+cap{cap}"
+    return rule, sel
 
 
 def simulate(by_date: dict[str, list[dict]], owners: dict,
-             neutral_owner: bool, bench: dict[str, float]) -> dict:
+             opts: dict, bench: dict[str, float]) -> dict:
     dates = sorted(by_date)
     cash = NAV0
     pos: dict[str, float] = {}          # sym -> THB value
@@ -193,9 +215,9 @@ def simulate(by_date: dict[str, list[dict]], owners: dict,
                 pos[s] = pos[s] * (1.0 + r)
         nav_pre = cash + sum(pos.values())
         # 2) select at this date
-        scored = [score_obs(o, owners, neutral_owner)
+        scored = [score_obs(o, owners, opts)
                   for o in by_date[d]]
-        rule, sel = select(scored)
+        rule, sel = select(scored, opts)
         selections[d] = {"rule": rule,
                          "names": [r["sym"] for r in sel],
                          "n_scored": len(scored), "n_gated":
@@ -292,7 +314,20 @@ def main() -> int:
     ap.add_argument("--owner-snap", default=str(DEFAULT_OWNERS))
     ap.add_argument("--neutral-owner", action="store_true",
                     help="drop current-snapshot insider pct (ins_s=0.3)")
+    ap.add_argument("--gate-score", type=float, default=GATE_SCORE,
+                    help="absolute-score gate threshold (default 60)")
+    ap.add_argument("--no-mos", action="store_true",
+                    help="ablate the price<=0.77*IV leg of the gate")
+    ap.add_argument("--force-quintile", action="store_true",
+                    help="ablate the gate entirely: always top-quintile")
+    ap.add_argument("--cap-n", type=int, default=0,
+                    help="cap selection to top-N by score (0=off)")
+    ap.add_argument("--neutral-comp", default=None,
+                    choices=sorted(WEIGHTS),
+                    help="ablate a score component to neutral 0.5")
     ap.add_argument("--out-prefix", default="vi-paper-replay")
+    ap.add_argument("--reports-dir", default=str(ROOT / "docs" / "reports"),
+                    help="output dir for json/md (sweeps can use /tmp)")
     ap.add_argument("--json", metavar="PATH")
     args = ap.parse_args()
 
@@ -305,8 +340,14 @@ def main() -> int:
     for o in obs:
         by_date[o["date"]].append(o)
 
+    opts = {"neutral_owner": args.neutral_owner,
+            "gate_score": args.gate_score, "mos": not args.no_mos,
+            "force_quintile": args.force_quintile,
+            "cap_n": args.cap_n or None,
+            "neutral_comp": args.neutral_comp}
+
     bench = bench_series(by_date)
-    sim = simulate(by_date, owners, args.neutral_owner, bench)
+    sim = simulate(by_date, owners, opts, bench)
     stats = perf_stats(sim["periods"], bench)
     sel_rets = [p["sel_fwd_3_mean"] for p in sim["periods"]
                 if p.get("sel_fwd_3_mean") is not None]
@@ -320,13 +361,18 @@ def main() -> int:
         "n": len(sel_rets)}
 
     stamp = datetime.now().strftime("%Y-%m-%d")
-    out_json = ROOT / "docs" / "reports" / f"{args.out_prefix}-{stamp}.json"
-    out_md = ROOT / "docs" / "reports" / f"{args.out_prefix}-{stamp}.md"
+    rdir = Path(args.reports_dir)
+    rdir.mkdir(parents=True, exist_ok=True)
+    out_json = rdir / f"{args.out_prefix}-{stamp}.json"
+    out_md = rdir / f"{args.out_prefix}-{stamp}.md"
     payload = {"generated_at": datetime.now(timezone.utc).isoformat(),
                "source_backtest": str(args.backtest),
-               "neutral_owner": args.neutral_owner,
-               "method": {"gate_score": GATE_SCORE, "mos_ratio": MOS_RATIO,
+               "opts": opts,
+               "method": {"gate_score": opts["gate_score"],
+                          "mos_ratio": MOS_RATIO if opts["mos"] else None,
                           "min_gate": MIN_GATE, "quintile": QUINTILE,
+                          "cap_n": opts["cap_n"],
+                          "neutral_comp": opts["neutral_comp"],
                           "cost_rt": COST_RT, "nav0": NAV0,
                           "return_field": "fwd_3 (adjclose, +3mo)",
                           "scorer": "v1 absolute Phase-0 via vi-score.py"},
@@ -341,6 +387,8 @@ def main() -> int:
         "Phase-0 score>=60 & price<=0.77*IV; all gate-passers when "
         ">=5 else top-quintile; equal-weight; quarterly; 0.4% RT) over "
         "the vi-backtest PIT obs (survivorship-biased universe).",
+        "",
+        f"**Variant opts:** `{json.dumps(opts, sort_keys=True)}`",
         "",
         "## Result",
         "",
@@ -364,16 +412,24 @@ def main() -> int:
         "",
         "## Reading",
         "",
-        "The gate selects 5-10 names in 17 of 18 quarters (one "
-        "top-quintile fallback). Net of 0.4% RT costs the book "
-        "underperforms the equal-weight scored universe — the "
-        "absolute score+MOS gate does not pick winners vs just "
-        "holding the universe on this PIT sample. Costs are small "
-        "(~2.5% cumulative); the gap is selection, not friction. "
-        "Survivorship bias flatters both legs equally, so the "
-        "RELATIVE verdict is the robust part; absolute returns "
-        "are overstated on both sides.",
-        "",
+    ]
+    is_baseline = (opts["gate_score"] == GATE_SCORE and opts["mos"]
+                   and not opts["force_quintile"] and not opts["cap_n"]
+                   and not opts["neutral_comp"]
+                   and not opts["neutral_owner"])
+    if is_baseline:
+        lines += [
+            "The gate selects 5-10 names in 17 of 18 quarters (one "
+            "top-quintile fallback). Net of 0.4% RT costs the book "
+            "underperforms the equal-weight scored universe — the "
+            "absolute score+MOS gate does not pick winners vs just "
+            "holding the universe on this PIT sample. Costs are small "
+            "(~2.5% cumulative); the gap is selection, not friction. "
+            "Survivorship bias flatters both legs equally, so the "
+            "RELATIVE verdict is the robust part; absolute returns "
+            "are overstated on both sides.",
+            ""]
+    lines += [
         "## Per-quarter",
         "",
         "| date | rule | n | NAV | turnover | cost | names |",
