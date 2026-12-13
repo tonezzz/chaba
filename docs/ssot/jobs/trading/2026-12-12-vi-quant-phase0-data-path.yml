@@ -1,0 +1,92 @@
+title: VI-Quant hybrid stock framework — Phase 0 data path + scorecard
+subtitle: Yahoo fundamentals-timeseries as the free .BK+US fundamentals source; vi-score.py Layer-1 report
+icon: chart-line
+version: 1
+
+card: vi-quant-hybrid-stock-framework-phase-0-77135e
+ref: DEV-2230
+date: 2026-12-12
+dispatch: 20261212-204436-context-tony-asked-to-explain-
+
+question: |
+  Tony asked to explain 'VI traders strategy' -> Thai Value Investor
+  Association (board.thaivi.org). Build Phase 0/1: a business-scorecard
+  REPORT (no real money, no recurring job) over ~150 liquid names.
+
+deliverable: |
+  scripts/vi-score.py (stdlib + curl subprocess) ->
+  reports/vi-score-20261212.{md,json}. Layer-1 0-100 business score
+  (profitability 20 / earnings consistency 15 / balance sheet 20 /
+  moat proxies 15 / owner alignment 10 / valuation+MOS 20), gate =
+  score>=60 AND price <= 0.77 * IV. IV = owner earnings/share / 8%
+  (FCF for non-financials, net income for Financial Services).
+
+data_findings: |
+  * Alpha Vantage: no .BK coverage; free tier 25 req/day shared; all
+    fundamentals endpoints premium-gated ($49.99/mo). Not used.
+  * Yahoo quoteSummary balanceSheetHistory / cashflowStatementHistory
+    return skeleton-only rows (endDate+netIncome only) as of
+    2026-12-12 — effectively gated/broken for history.
+  * Yahoo fundamentals-timeseries endpoint
+    (/ws/fundamentals-timeseries/v1/finance/timeseries/{sym}?type=...)
+    WORKS free, no crumb needed, and covers .BK fully (verified PTT.BK,
+    DELTA.BK, CPALL.BK): quarterly+annual totalAssets, totalDebt,
+    stockholdersEquity, cash, interestExpense, netIncome,
+    operatingIncome, grossProfit, costOfRevenue, freeCashFlow,
+    operatingCashFlow, capex, D&A, inventory, AR, AP, netPPE, goodwill,
+    minorityInterest, opex. ~5 points per series (API cap).
+    annualTotalRevenue and EPS/dividend-per-share types NOT exposed;
+    revenue comes from incomeStatementHistory (4 fiscal years).
+  * quoteSummary DOES need crumb+A3 cookie: getcrumb via
+    query2.finance.yahoo.com/v1/test/getcrumb; A3 cookie comes from
+    fc.yahoo.com which 404s but still Set-Cookies (curl -c captures it;
+    urllib also captures it despite HTTPError).
+  * GOTCHA: urllib gets HTTP 429 on query2 even with valid crumb+cookie;
+    curl passes. AND a full Chrome UA string gets 429 while plain
+    'Mozilla/5.0' passes — both verified reproducible 2026-12-12.
+    vi-score.py therefore shells out to curl with UA 'Mozilla/5.0'.
+  * Dividends: chart API events=div (range=6y&interval=1mo) works for
+    .BK and US — used for dividend-consistency owner-alignment input.
+  * financialData/defaultKeyStatistics/summaryDetail/assetProfile/
+    earningsHistory quoteSummary modules all work: currentPrice,
+    margins, ROE/ROA, trailingPE, priceToBook, dividendYield,
+    payoutRatio, heldPercentInsiders (fraction), sharesOutstanding,
+    sector/industry.
+
+scoring_notes: |
+  V0 heuristics, NOT validated: ROE>15%/ROIC>10% clips, margin-stability
+  = 1 - CV/4, ND/EBITDA<3 + interest coverage>5x + FCF+ years,
+  moat = gross-margin level + (sector peer rank stubbed neutral) +
+  asset-light PPE/assets, owner = insider% + dividend consistency +
+  sane payout, valuation = owner-earnings yield vs 8% + P/E sanity.
+  Missing data scores 0 in its component (conservative).
+
+layer4_note: |
+  fundamentals-timeseries returns POINT-IN-TIME history (asOfDate per
+  period) — quarterly+annual back to ~2015 requestable. This is the
+  honest-backtest data path the card asked for (ANALYTICS_SLIDING_WINDOW
+  equivalent); needs an archive/snapshot job to accumulate, since Yahoo
+  only serves ~5 points per series per request.
+
+results_summary: |
+  reports/vi-score-20261212.{md,json}: 148-name universe, 141 scored,
+  20 gate-pass candidates. Gate-pass: TOA.BK, PYPL, INTU, CRM,
+  AMATA.BK, CPN.BK, CMCSA, SYNTEC.BK, PTT.BK, GLOBAL.BK, MINT.BK,
+  QH.BK, T, TOP.BK, CK.BK, BBL.BK, GPSC.BK, CRC.BK, FPT.BK, BJC.BK.
+  Recognizable quality names surface (INTU/CRM/PYPL/CMCSA; Thai:
+  TOA/PTT/CPN/AMATA). High scorers that fail only the MOS gate:
+  ACN 88.5, COM7 86.6, QCOM 85.8, PTTEP 85.7, ADVANC 83.9, HMPRO
+  83.4, NVDA 83.1, NFLX 79.9, PG 79.2. 7 symbols unsupported by
+  Yahoo (INTUCH.BK, AIS.BK, DTAC.BK, BTU.BK, MAKRO.BK, BE.BK,
+  CE.BK) — delisted-or-coverage gap, documented.
+
+open_gaps: |
+  * ~5 fiscal years max per series; '>=4/5y profitable' test runs on
+    what Yahoo returns.
+  * No revenue in timeseries (incomeStatementHistory gives 4y annual).
+  * No EPS history, no auditor data, no insider TRANSACTIONS (only
+    current holdings %).
+  * Sector peer rank for moat is stubbed neutral (needs two-pass
+    scoring to fill sector_medians — plumbing exists).
+  * AV premium $49.99/mo remains the fallback if deeper US history or
+    delisted names are needed — spend is Tony's gate.

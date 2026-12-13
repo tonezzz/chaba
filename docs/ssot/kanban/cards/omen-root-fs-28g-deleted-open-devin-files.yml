@@ -1,0 +1,19 @@
+id: omen-root-fs-28g-deleted-open-devin-files
+title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
+column: backlog
+updated: 2026-12-13 09:52
+brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
+  fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
+  ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
+  /var dirs (du as user can''t read; needs sudo). /home now 69%/128G free after prune. Decide: restart stale devin-des
+  processes on omen (check for active sessions first), sudo du /var for the remainder.'
+priority: medium
+spec: 'Evidence: ssh tony-omen ''lsof +L1'' -> 14.4G deleted-open, top holders devin-des PIDs; df -h / = 72%/28G
+  avail; podman graphroot=/home/tony/.local/share/containers. Related durable fix: weekly podman-hygiene job (image
+  prune T1-safe + volume orphan report) — images already pruned manually today; tei-* quadlets dormant so their
+  images re-pull on re-enable.'
+ref: DEV-2266
+comms:
+- at: 2026-12-13 09:52
+  from: tony
+  text: card captured via board-api

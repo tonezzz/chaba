@@ -282,6 +282,29 @@ def evaluate(repos: list[dict], beats: dict,
              "stale_after_h": limit, "reasons": [],
              "age_h": None, "beat_at": None, "beat_ok": None}
         rec = beats.get(rid)
+        if r.get("standby"):
+            # Failover/standby repo (card backup-resilience-gap-closure):
+            # it only receives snapshots when the producer's primary
+            # repo was unreachable, so silence is the HEALTHY state —
+            # no-heartbeat/stale verdicts would false-alert forever.
+            # A heartbeat means a run bypassed the primary: surface it
+            # as failover-in-use while the beat stays inside
+            # stale_after_h, then let it clear on its own.
+            if isinstance(rec, dict) and rec.get("at"):
+                at = float(rec.get("at") or 0)
+                age_h = max(0.0, (now - at) / 3600.0)
+                v["beat_at"] = at
+                v["beat_ok"] = bool(rec.get("ok"))
+                v["age_h"] = round(age_h, 2)
+                if age_h <= limit:
+                    state = "ok" if rec.get("ok", True) else "FAILED"
+                    v["reasons"].append(
+                        f"failover-in-use — standby repo heartbeat {state} "
+                        f"{age_h:.1f}h ago; a backup run bypassed the "
+                        "primary repo (check producer log for "
+                        "SERVED-BY: fallback)")
+            verdicts[rid] = v
+            continue
         if not isinstance(rec, dict) or not rec.get("at"):
             v["reasons"].append(
                 "no-heartbeat — producer never reported (dead "

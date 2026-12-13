@@ -1,0 +1,27 @@
+id: ada-voice-cms-reports-plane-sweep
+title: 'ada-voice: repoint cms-reports script family to content plane :11027 (MEM-0545 residue)'
+column: backlog
+updated: 2026-12-13 09:57
+brief: 'Follow-up to KNB-2258/MEM-2252. Same bug class in ada-voice scripts: single MDDB_BASE_URL default :11023
+  while touching content-plane collections. Confirmed-stale defaults (verify per-unit env before changing — some
+  may already be env-correct): report-distill.py (ada-cms-pages/reports), tool-usage-report.py (ada-cms-*), report-meta-check.py
+  (ada-cms-*), cms_regen.py (ada-cms-* + ada-ha-bank-devin-handoff — dual-plane), alias_hit_report.py (ada-cms-pages),
+  nest-bench-update.py (ada-cms-* + ada-ha-scenario-reports — dual-plane), scenario-live.py (report writes — check
+  target collection). Pattern'
+priority: medium
+spec: 'For each script: identify collections touched -> route per plane (cms/chaba/kb/ada-cms-* -> MDDB_CMS_URL
+  default :11027; ada-ha-scenario-reports/ada-ha-events-*/yomi-digest -> MDDB_OPS_URL default :11025; ada-ha-bank-*/devin-handoff/jobs
+  -> :11023 memory). Check the systemd unit/timer env for each runner first — fix defaults AND env where wrong.
+  Verify with a dry run per script.'
+ref: ADA-2261
+comms:
+- at: 2026-12-13 09:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 09:57
+  from: devin
+  text: 'EVIDENCE UPDATE (2026-12-13 plane census): live stragglers confirmed on :11023 — ada-cms-pages ''nodred-live-demo''
+    written TODAY, ada-cms-automation ''nest-bench'' Dec-6, kb-operations ''colab-t4-connect-lane.md'' Dec-7. All
+    consistent with this card''s file list (cms_regen/report-distill/nest-bench-update family still default :11023).
+    NOTE: mddb_client.py now defaults MDDB_OPS_URL->:11025 and MDDB_CMS_URL->:11027 (e435195) — backend services
+    self-heal; these SCRIPTS read env/defaults directly and sti'

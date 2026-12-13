@@ -111,6 +111,12 @@ def plan_host(repos: list[dict], host: str) -> dict:
     for r in repos:
         if str(r.get("host")) != host or not r.get("enabled", True):
             continue
+        if r.get("standby"):
+            # standby/failover repos share the producer's unit — a
+            # drop-in would collide on <unit>.service.d/
+            # zz-backup-heartbeat.conf AND post the wrong repo id.
+            # Their heartbeat is script-driven on failover runs only.
+            continue
         unit = str(r["unit"])
         entries.append({
             "repo": str(r["id"]),

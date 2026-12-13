@@ -1,7 +1,7 @@
 id: backup-resilience-gap-closure
 title: Backup resilience gaps — watchdog mutual-monitor + LAN-host gdrive failover
 column: doing
-updated: 2026-12-13 09:36
+updated: 2026-12-13 09:56
 brief: 'Two cons from the 2026-12-13 backup assessment: (1) dead-man watchdog''s alert path dies if tony-dell''s
   job-health-sweep dies — give the watchdog its own liveness signal the idc03 watcher can monitor; (2) tony-dell/sdb
   is LAN hosts'' only write path — add a gdrive failover repo so backups still land when the hub is down.'
@@ -69,6 +69,15 @@ comms:
   text: 'dispatch started — exploring heartbeat/mirror/secrets flow. Early finding: tony-dell is NOT a fleet-restic
     client (it is the sdb target; its own backups are dell-restic-* legs) — LAN fleet hosts are tony-omen/mn01/tony-macbook
     only, so 3 failover repos not 4. Will document in final comms.'
+- at: 2026-12-13 09:56
+  from: devin
+  text: 'DONE — both fixes on dispatch/25691213-093102-two-fixes-one-card-same-patter (commits 7639430689c + outcome
+    doc 6b99dfda83b, rebased on master, not pushed).
+
+
+    FIX 1 decision (excluded_jobs reconciliation): REMOVED backup-heartbeat-watchdog from excluded_jobs and declared
+    repo monitor-backup-heartbeat-watchdog (kind monitor, stale_after_h 2h) — the standard ExecStartPost/ExecStopPost
+    drop-in now reports watchdog liveness each run, zero script-side POST code, freshness-watch picks it up automatical'
 action:
   type: dispatch
   status: running
