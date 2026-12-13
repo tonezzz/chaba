@@ -196,16 +196,17 @@ def render():
         tot_cost += d["cost"]
         p(f"| {f} || {d['units']:,.0f}u || {baht(d['value'])} || "
           f"{baht(d['cost'])} || {d['unrealized']:+,.0f}")
-    for s in s.get("securities") or []:
+    for sec in s.get("securities") or []:
         have = True
         tick = " · ".join(f"{x['ticker']} {x['qty']:,.0f}u"
-                          for x in s.get("positions") or [])
-        tot_val += s.get("value_thb") or 0.0
-        tot_cost += s.get("cost_thb") or 0.0
-        p(f"| {s.get('broker', 'Broker')} (SET){' ⚠' if s.get('as_of') and s['as_of'] < '2026-10-01' else ''} || "
-          f"{tick} || {baht(s.get('value_thb'))} || "
-          f"{baht(s.get('cost_thb'))} || "
-          f"{(s.get('unrealized_thb') or 0):+,.0f}")
+                          for x in sec.get("positions") or [])
+        tot_val += sec.get("value_thb") or 0.0
+        tot_cost += sec.get("cost_thb") or 0.0
+        stale_sec = sec.get("as_of") and sec["as_of"] < "2026-10-01"
+        p(f"| {sec.get('broker', 'Broker')} (SET){' ⚠' if stale_sec else ''} || "
+          f"{tick} || {baht(sec.get('value_thb'))} || "
+          f"{baht(sec.get('cost_thb'))} || "
+          f"{(sec.get('unrealized_thb') or 0):+,.0f}")
     if have:
         p(f"| '''TOTAL investments''' || || '''{baht(tot_val)}''' || "
           f"'''{baht(tot_cost)}''' ||")
