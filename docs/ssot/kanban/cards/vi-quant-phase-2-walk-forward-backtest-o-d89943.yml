@@ -1,0 +1,59 @@
+id: vi-quant-phase-2-walk-forward-backtest-o-d89943
+title: 'vi-quant phase 2: walk-forward backtest of VI business score'
+column: backlog
+updated: 2026-12-13 09:54
+spec: 'GOAL: validate whether the Layer-1 VI business score predicts forward returns — the go/no-go for paper-trading.
+
+
+  CONTEXT: Phase 0 done on DEV-2230 (card vi-quant-hybrid-stock-framework-phase-0-77135e). scripts/vi-score.py on
+  master; two scorecard runs merged — canonical docs/reports/2026-12-12-vi-score-phase0.{md,json} (149 names, 6
+  gated: BBL TOP RCL SPALI SIRI AEONTS) and run-2 docs/reports/2026-12-12-vi-score-phase0-run2.{md,json} (148 names,
+  20 candidates). The 6-vs-20 discrepancy = different gating/data — reconcile or document which is authoritative.
+
+
+  METHOD (point-in-time walk-forward):
+
+  1. Universe: reuse vi-score.py''s ~150-name list (80 liquid SET by turnover + US large caps).
+
+  2. For each name, compute the VI score at each quarter-end (fall back to semi-annual if quarterly too sparse)
+  using ONLY fundamentals whose period-end <= score date — Yahoo fundamentals-timeseries endpoint gives point-in-time
+  quarterly+annual BS/CF/IS for .BK (verified in Phase 0).
+
+  3. Forward returns 3/6/12m from daily prices (candle-backtest fetcher / Yahoo chart API).
+
+  4. Cross-sectional percentile-rank each metric per date -> composite score with spec weights (profitability 20,
+  consistency 15, balance sheet 20, moat 15, owner 10, valuation/MOS 20).
+
+  5. Report per-horizon: Spearman(score, fwd ret), quintile mean/median returns, top-bottom spread, hit-rate vs
+  benchmark.
+
+
+  BENCHMARK: equal-weight universe mean — Yahoo ^SET.BK returns only 1 day (no index history, verified). SET index
+  via SET API only if trivial.
+
+
+  SECONDARY (if time): Layer-2 entry trigger backtest on gated names — VI+ cross above VI- + close>200d SMA + ADX>20-25
+  vs buy-and-hold.
+
+
+  PITFALLS already hit (see DEV-2230 comms + lesson-0240c87356f6): yfinance>=1.8 timestamps are tz-aware (normalize);
+  statement columns sort DESC so latest<=date is iloc[0] after dropna; bs/cf statements have NaN in oldest columns;
+  P/B = mktcap/totalEquity NOT /(equity*shares); current sharesOutstanding distorts historical mktcap.
+
+
+  BIASSES TO DOCUMENT: survivorship (universe = today''s liquid names; delisted losers absent — inflates returns),
+  statement restatements, suspensions/halt gaps, no transaction costs.
+
+
+  PROTOTYPE: /tmp/vi-backtest.py on tony-dell — v0 got Spearman 0.20-0.30, top-bottom quintile +19pp, n=75 (underpowered).
+  Reuse its metric definitions where sensible but rebuild on point-in-time quarterly data.
+
+
+  DELIVERABLE: scripts/vi-backtest.py + docs/reports/<date>-vi-backtest.{md,json}; card comms with explicit verdict
+  — does top quintile beat universe by a meaningful margin with monotonic spread -> GO/NO-GO recommendation for
+  a paper-trade card. No real-money anything.'
+ref: OPS-2268
+comms:
+- at: 2026-12-13 09:54
+  from: tony
+  text: card captured via board-api
