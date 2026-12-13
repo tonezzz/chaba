@@ -1,0 +1,87 @@
+job: news-retention-prune
+title: News retention — WP news CPT trash >90d + lab news_headlines JSONL gzip >12mo
+date: 2026-12-13
+domain: board
+card: news-retention-prune
+ref: OPS-2297
+summary: >-
+  Two unbounded growers got retention policies via one script,
+  scripts/ada/news-retention.py (--scope wp|jsonl, dry-run default,
+  --apply to write). WP scope trashes `news` CPT publish items older
+  than 90d through REST only (wp-boards.env Basic auth, same as
+  news-fetch.py) — reversible status=trash, never delete; digest
+  parents (d-* slugs), sticky posts, and news-situation
+  watching/pinned flags (meta.situation + situation-* tag mirror) are
+  exempt. JSONL scope gzips
+  experiments/gold-thb-usd-causality/data/news_headlines_YYYY-MM.jsonl
+  once the file's month is >12 months old (month-index rule — every
+  record already past the window) with a hard 90d floor for the ~30d
+  eval window + OPS-2290 alignment; byte-identical verify before the
+  .jsonl is removed. Both registered in ssot.jobs.yml and rendered.
+findings:
+  - >-
+    WP REST query convention in this repo: filters ride as real
+    query args (&-joined after the path inside rest_route=), NOT a
+    literal '?'. news-retention.py get_all() paginates per_page=100
+    the same way news-fetch/news-digest/news-situation do.
+  - >-
+    Situation flags live in TWO places by design (card
+    news-situation-summaries): registered meta `situation` =
+    watching|pinned AND the `situation-watching`/`situation-pinned`
+    post_tag mirror (meta keys were unregistered before chaba-boards
+    0.6.0 and REST silently dropped writes). Retention checks both,
+    matching news-situation.effective_state().
+  - >-
+    Digest parents (slug d-*, `digest` tag, `synthesis` category) are
+    exempt by policy, not just by the situation flag: they are the
+    curated summary layer news-digest.py regenerates, and an
+    actively-updated digest created >90d ago would be destroyed by a
+    date-based trash. Their Developments lists embed EXTERNAL article
+    URLs, not child posts, so trashing old child items breaks nothing.
+  - >-
+    Live state at dispatch time (2026-12-13): WP news CPT oldest post
+    2026-10-14 (~60d) — zero items eligible at 90d; first trashes land
+    ~mid-Jan 2027. news_headlines JSONL persistence began 2026-12-13 —
+    only news_headlines_2026-12.jsonl exists on tony-dell; first
+    eligible gzip ~2027-01. Both jobs are forward-looking enforcement,
+    verified end-to-end on live dry-runs + a synthetic apply.
+  - >-
+    tony-dell disk headroom checked before JSONL policy: 64.4GB free
+    on / (72% used) — no pressure; gzip is space-positive anyway.
+jobs:
+  - id: wp-news-retention
+    host: idc03
+    schedule: 'Sun *-*-* 05:10:00 (weekly, Persistent)'
+    exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-retention.py --scope wp --apply
+    units: systemd/generated/idc03/wp-news-retention.{service,timer}
+  - id: lab-news-headlines-archive
+    host: tony_dell
+    schedule: '*-*-01 09:20:00 (monthly, Persistent)'
+    exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-retention.py --scope jsonl --apply
+    units: systemd/generated/tony_dell/lab-news-headlines-archive.{service,timer}
+verification:
+  - >-
+    WP dry-run on idc03 vs boards.surf-thailand.com (wp-boards.env):
+    retention=90d -> 0 publish posts before cutoff, 0 candidates.
+    Sanity run --retention-days 30 -> 3405 scanned, 141 digest-parent
+    exemptions, 3264 candidates in the category x age-bucket matrix.
+  - >-
+    WP --apply on idc03: trashed=0 failed=0 deferred=0 (nothing
+    eligible — correct). Apply path exercised; first real trashes
+    ~mid-Jan 2027.
+  - >-
+    JSONL dry-run + --apply on tony-dell live data dir: 2026-12 file
+    kept (months_old=0). Synthetic month files proved the archive
+    path: 2025-11 (months_old=13) -> byte-identical .jsonl.gz +
+    original removed; 2025-12 (months_old=12) kept; rerun idempotent.
+rollback: >-
+  WP: trashed posts are restorable — WP admin Trash or REST
+  POST /wp/v2/news/<id> {"status":"publish"}; nothing is ever
+  hard-deleted. JSONL: .jsonl.gz decompresses back to the original
+  byte stream (gzip -d); originals are only removed after a
+  byte-identical verify.
+notes: >-
+  No ansible needed (card ANSIBLE-NOTE): WP side is REST-only, job
+  delivery is ssot.jobs.yml + render-jobs.py; units install via the
+  standard jobs-units-converge path post-merge. Card comms carry the
+  dry-run report + apply evidence.

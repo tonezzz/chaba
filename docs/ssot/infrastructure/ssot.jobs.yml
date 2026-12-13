@@ -6991,21 +6991,15 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py
   condition_path: '%h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py'
-  note: 'Lane membership via MDDB ops-plane sid collections
-    (ada-ha-{recall-summary,actions,events}-michael meta.session_id, :11025)
-    union journald session= bonus -> *-<sid>.md under
-    ~/.local/share/ada/transcripts (shared pool, no lane tag in files).
-    Journal-only attribution was retired 2026-12-13 (OPS-2278): user-journal
-    retention ~2d + sparse session= lines zeroed the map and blanked post
-    872; MDDB map is durable (same model as lane-retention.py). Empty
-    items now skip the WP write instead of clobbering. Writes private
-    timeline_block post 872 "Timeline — mn-ha", newest-first turns, cap 200.
-    Added 2026-10-17. Canonical idc03 (OPS-2274, 2026-12-13): tony_dell copy
-    removed — ada-ai-kraut only runs on idc03 so the dell copy had no lane
-    sessions and would have clobbered post 872. Schedule changed
-    every:15m -> on_calendar *:0/15 — the monotonic OnUnitActiveSec render
-    left the timer elapsed with no next elapse (stuck since 2026-12-08,
-    post 872 stale ~5d).'
+  note: 'Lane membership via journalctl --user -u ada-ai-kraut session= ids ->
+    *-<sid>.md under ~/.local/share/ada/transcripts (shared pool, no lane tag
+    in files). Writes private timeline_block post 872 "Timeline — mn-ha",
+    newest-first turns, cap 200, 7d window. Added 2026-10-17. Canonical
+    idc03 (OPS-2274, 2026-12-13): tony_dell copy removed — ada-ai-kraut only
+    runs on idc03 so the dell copy had no lane sessions and would have
+    clobbered post 872. Schedule changed every:15m -> on_calendar *:0/15 —
+    the monotonic OnUnitActiveSec render left the timer elapsed with no
+    next elapse (stuck since 2026-12-08, post 872 stale ~5d).'
 - id: wp-news-situation
   name: News situation sweep + situations index refresh
   host: idc03
@@ -8200,6 +8194,46 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     `touch ~/.config/mail-finance-digest.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
 
 
+- id: lab-news-headlines-archive
+  name: Monthly lab news_headlines JSONL gzip archive (>12mo old)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-01 09:20:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/news-retention.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-retention.py --scope jsonl --apply
+  note: 'card news-retention-prune (OPS-2297) — gzip
+    experiments/gold-thb-usd-causality/data/news_headlines_YYYY-MM.jsonl
+    once the file''s month is >12 months old (month-index rule: every
+    record in the file is already past the window) with a hard
+    --min-age-days 90 floor protecting the ~30d eval window and
+    OPS-2290 alignment. Archives to <name>.jsonl.gz in place after a
+    byte-identical verify; the .jsonl is removed only post-verify.
+    Script default is dry-run; the job runs --apply. First eligible
+    file ~2027-01 (JSONL persistence began 2026-12-13). Added
+    2026-12-13.'
+- id: wp-news-retention
+  name: Weekly WP news retention — trash publish items >90d old
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 05:10:00'
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/news-retention.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-retention.py --scope wp --apply
+  note: 'card news-retention-prune (OPS-2297) — weekly trash of `news`
+    CPT publish items older than 90d (--retention-days to tune). Reversible:
+    status=trash, never delete; restore via WP admin trash or REST
+    status=publish. Exempt: digest parents (slug d-*), sticky posts, and
+    news-situation watching/pinned flags (meta.situation + the
+    situation-watching/situation-pinned tag mirror). Script default is
+    dry-run (category x age-bucket report); the job runs --apply capped
+    at --max-apply=500/run and posts a one-line summary to the card when
+    it trashes >0. First eligible items ~mid-Jan 2027 (news CPT began
+    2026-10-14). Added 2026-12-13.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
