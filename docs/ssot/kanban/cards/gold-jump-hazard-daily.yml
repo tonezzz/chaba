@@ -1,7 +1,7 @@
 id: gold-jump-hazard-daily
 title: 'Gold jump-hazard: upstream --label{up,dn,abs2} + daily scoring step in gold-thb-usd-lab'
 column: doing
-updated: 2026-12-13 16:22
+updated: 2026-12-13 16:31
 brief: 'OPS-2300/OPS-2302 follow-up (Tony 2026-12-13: ''proceed'' on daily accumulation). Two parts: (1) generalize
   research/jump_hazard.py with --label so up/dn/abs2 jump models coexist; (2) wire daily scoring into the gold-thb-usd-lab
   06:30 chain so data/jump_hazard_*.csv accumulates — the ~30-60d live-evidence clock that gates any future alert
@@ -106,6 +106,13 @@ comms:
     written; h5 primary B_credit_fred|lr lift 4.078 matches research baseline; tail days now scored (predict-all
     change). ssot.jobs.yml 06:30 chain updated with 3 label runs. dn+abs2 seed runs in flight (another agent also
     launched them — same scratch script, idempotent). Next: incremental-rerun verification.'
+- at: 2026-12-13 16:31
+  from: devin
+  text: 'DONE (attempt 2). Commit c8d2d122d6a: research/jump_hazard.py --label {up,dn,abs2} (per-label jump_hazard_{label}.csv
+    + report + preds ckpts; incremental ckpt extension; predict-all-test-days so newest bar scores daily; sticky
+    primary) + gold-thb-usd-lab 06:30 chain runs all 3 labels (ssot.jobs.yml + regenerated unit; log ~/gold-eval/jump-hazard.log)
+    + jobs doc docs/ssot/jobs/experiments/2026-12-13-gold-jump-hazard-daily.yml. Verified live on tony-dell: all
+    3 labels bootstrapped, jump_hazard_{up'
 ref: OPS-2309
 claim:
   since: 2026-12-13 16:08
