@@ -69,6 +69,18 @@ def render(s):
         p("Exited: " + ", ".join(
             f"{f} (last seen {m})" for f, m in sorted(exited.items())))
     p("")
+    p("== Switch settlement lag (KAsset T+n) ==")
+    p("A fund switch redeems the source at bid on trade date T and buys "
+      "the target at its offer price T+n — proceeds never touch the bank "
+      "account, and units land n business days later, so a switch near "
+      "month-end splits across two statements (the Sep/Oct-2025 "
+      "K-FIXED-A residual pair is the signature). Lags: K-TREASURY "
+      "T+0 · K-FIXED-A/K-FIXEDPRO T+2 · K-WPBALANCED T+6→T+5 from "
+      "1-Oct-2026 — Wealth PLUS is a fund-of-funds, the longest "
+      "settlement in the family (KAsset announcement 25-Sep-2026). This "
+      "is also why the TREASURY/FIXEDPRO exits show no redemption cash: "
+      "they were switched, not redeemed.")
+    p("")
     p("Cash flows (bank-verified):")
     p(f"* Subscriptions paid in: ฿{baht(eb.get('subscriptions_paid', 0))}")
     p(f"* Redemptions received: ฿{baht(eb.get('redemption_proceeds', 0))}")

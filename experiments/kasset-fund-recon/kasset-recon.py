@@ -28,7 +28,7 @@ import re
 import sqlite3
 import sys
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 REPO_DATA = Path(__file__).resolve().parent / "inputs"
@@ -73,6 +73,43 @@ DESC_FUND = [
     ("เวลธ์พลัส บาลานซ์", "K-WPBALANCED"),
 ]
 FUND_ORDER = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
+
+# KAsset settlement lags (business days after trade date T) — official
+# "Switching Schedule" PDF + fund profiles + announcement of 25-Sep-2026
+# (11 funds incl. the Wealth PLUS family moved redemption settlement
+# T+6 -> T+5 for orders from 1-Oct-2026). For a switch A->B the OUT leg
+# redeems fund_out and the IN leg is struck at fund_in's offer price
+# T+n: units land n business days after the order and can straddle a
+# month-end, splitting one switch across two monthly statements.
+# (Thai holidays not modelled — weekend-only approximation.)
+SETTLE_LAG = {  # business days
+    "K-TREASURY": 0, "K-MONEY": 0, "K-CASH-A": 0, "K-SF-A": 1,
+    "K-SFPLUS-A": 1, "K-CBOND-A": 1, "K-DFIXED": 1,
+    "K-FIXED-A": 2, "K-FIXEDPLUS-A": 2, "K-FIXEDPRO": 2,
+    "K-PLAN1": 1, "K-PLAN2": 1, "K-PLAN3": 1,
+}
+WP_FOF_LAG = 6          # Wealth PLUS FOF family (K-WPLIGHT/BALANCED/
+                        # SPARK/SPEEDUP/ULTIMATE) before the change
+WP_FOF_LAG_NEW = 5      # ... from 2026-10-01 (announcement 25-Sep-2026)
+WP_FOF_CHANGE = "2026-10-01"
+
+
+def settle_lag(f, dstr):
+    """Business-day settlement lag for fund f on order date dstr."""
+    if f.startswith("K-WP"):
+        return WP_FOF_LAG_NEW if dstr >= WP_FOF_CHANGE else WP_FOF_LAG
+    return SETTLE_LAG.get(f, 1)
+
+
+def add_biz_days(dstr, n):
+    """dstr YYYY-MM-DD + n business days (Mon-Fri; holidays ignored)."""
+    d = date.fromisoformat(dstr)
+    step = 1 if n >= 0 else -1
+    for _ in range(abs(n)):
+        d += timedelta(days=step)
+        while d.weekday() >= 5:
+            d += timedelta(days=step)
+    return d.isoformat()
 
 
 def baht(s):
@@ -557,8 +594,13 @@ def era_b_recon(snaps, cashflows, confirms, switches):
         yym = yyyymm(s["date"])
         amt = float(s["amount"])
         fo, fi = norm_fund(s["fund_out"]), norm_fund(s["fund_in"])
+        # T+n settlement: out-leg lands at fund_out's lag, in-leg units
+        # are struck at fund_in's offer price T+n — the in-leg can
+        # settle in a later month than the order (month-end straddle).
         so = snap_at(snaps, fo, yyyymm_prev(yym))
-        si = snap_at(snaps, fi, yym)
+        settle_out = add_biz_days(s["date"], settle_lag(fo, s["date"]))
+        settle_in = add_biz_days(s["date"], settle_lag(fi, s["date"]))
+        si = snap_at(snaps, fi, yyyymm(settle_in))
         nav_o = so["nav"] if so else None
         units_o = amt / nav_o if nav_o else None
         cost_o = so["cost"] if so else None
@@ -570,6 +612,7 @@ def era_b_recon(snaps, cashflows, confirms, switches):
             date=s["date"], fund_out=fo, fund_in=fi, amount=amt,
             units_out=units_o, nav_out=nav_o, cost_out=cost_o,
             realized=realized, units_in=units_i, nav_in=nav_i,
+            settle_out=settle_out, settle_in=settle_in,
             txn_no=s.get("txn_no"), src="kplus-switch-ack"))
 
     # per-fund monthly summary
@@ -600,6 +643,7 @@ def era_b_recon(snaps, cashflows, confirms, switches):
 
 
 def main():
+    HERE.mkdir(parents=True, exist_ok=True)
     if DB.exists():
         con = sqlite3.connect(DB)
         snaps = load_snapshots(con)
@@ -675,6 +719,7 @@ def main():
                 date=s["date"], side="switch", amount=s["amount"],
                 fund_out=s["fund_out"], fund_in=s["fund_in"],
                 units_out=s["units_out"], units_in=s["units_in"],
+                settle_out=s["settle_out"], settle_in=s["settle_in"],
                 realized=s["realized"], txn_no=s.get("txn_no"),
                 src=s["src"]), ensure_ascii=False) + "\n")
 
@@ -776,9 +821,22 @@ def main():
         uo = f"{s['units_out']:>10,.0f}" if s["units_out"] else " " * 10
         ui = f"{s['units_in']:>10,.0f}" if s["units_in"] else " " * 10
         p(f"  {s['date']} {s['fund_out']:15s} -> {s['fund_in']:15s} "
-          f"amt={s['amount']:>12,.2f} u_out~{uo} u_in~{ui} realized={rs}")
+          f"amt={s['amount']:>12,.2f} u_out~{uo} u_in~{ui} realized={rs} "
+          f"settle {s['settle_out']} / {s['settle_in']}")
     p(f"  switch-out realized total ~{tot_sw_real:,.2f} "
       f"(internal transfers — portfolio-neutral apart from fees/tax)")
+    p("")
+    p("-- settlement timing (KAsset T+n policy) --")
+    p("  switch = redeem fund_out at bid on T, buy fund_in at offer")
+    p("  price T+n — units land n business days after the order and can")
+    p("  straddle a month-end, splitting one switch across two monthly")
+    p("  statements. Lags (business days): K-TREASURY/K-MONEY T+0,")
+    p("  K-SF-A/K-SFPLUS-A/K-CBOND/K-DFIXED T+1, K-FIXED-A/K-FIXEDPRO")
+    p("  T+2, Wealth PLUS FOF (K-WP*) T+6 -> T+5 for orders from")
+    p("  2026-10-01 (KAsset announcement 25-Sep-2026). Residual unit")
+    p("  pairs across a month boundary (e.g. K-FIXED-A Sep/Oct-2025)")
+    p("  are the signature of un-emailed K PLUS switches settling late;")
+    p("  exits with no bank cash (TREASURY/FIXEDPRO) were switched.")
     p("")
     p("-- subscription payments (bank-verified) --")
     tot_out = 0.0
