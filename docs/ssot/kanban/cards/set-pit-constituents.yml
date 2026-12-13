@@ -1,7 +1,7 @@
 id: set-pit-constituents
 title: PIT constituent data for stock-level SET backtests
 column: doing
-updated: 2026-12-13 14:09
+updated: 2026-12-13 14:26
 brief: 'Stock-level SET strategies (set_stock_screen/set_stock_paper already exist) need point-in-time SET50 constituent
   history + delisting returns before any backtest — current-constituent universes inflate results by construction
   (survivorship bias). Index-level backtests are immune; this is the prerequisite for stock-level PIT work. Checklist:
@@ -157,6 +157,13 @@ comms:
   text: 'attempt 2 on tony-dell. Found goldmine: set.or.th constituents-list-set50-set100 page embeds full archive
     of semi-annual SET50/SET100 review files H1-2005..H2-2026 (PDF/XLS on media.set.or.th, direct download). Parsing
     those into effective-dated rosters now; MAI needs a separate source.'
+- at: 2026-12-13 14:26
+  from: devin
+  text: 'DONE (attempt 2): SET50/SET100 PIT membership landed. data/set_constituents_pit.csv (8097 rows, index/symbol/valid_from/valid_to/source/published)
+    covers 2005-01-01..2026-12-31 contiguous, built from all 55 official SET review docs (media.set.or.th). Mid-period
+    update/revised docs split intervals at publish date; verified PTTAR-merger, HEMRAJ->THCOM, GLOW-out events.
+    Loader: live/set_constituents.py members_on() + verify 6/6 PASS. MAI documented as composite index (no review
+    docs exist — needs m'
 action:
   type: dispatch
   status: running
