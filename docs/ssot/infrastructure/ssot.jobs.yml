@@ -8110,8 +8110,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     idc02:~/secrets-backup -> gdrive:chaba-secrets-backup/,
     idc03:~/obsidian-backups -> gdrive:chaba-obsidian-backups/,
     local ansible/inventory -> gdrive:chaba-vault/ansible-inventory/
-    (rsync-pull to /dell-backup/gdrive-mirror-staging then
-    rclone sync --checksum). 06:45 clears the fleet backup window
+    (rsync -a --delete pull to /dell-backup/gdrive-mirror-staging
+    then rclone sync --checksum — staging mirrors the producer so
+    upstream deletions propagate to gdrive; card
+    gdrive-mirror-staging-orphan-accumulation). 06:45 clears the fleet backup window
     (latest remote timer con01 04:50 + g2s pull needs their writes
     done); 12h timeout covers first whole-repo WAN upload. Live unit
     is ansible-managed (playbooks/restic-gdrive-mirror.yml +

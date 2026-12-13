@@ -1,0 +1,53 @@
+title: kasset-recon settle hardening — settle-month bucketing + Thai holidays
+subtitle: Dispatch 2026-12-13 (card kasset-recon-settle-hardening / OPS-2253)
+icon: chart
+
+context:
+  card: kasset-recon-settle-hardening
+  ref: OPS-2253
+  file: experiments/kasset-fund-recon/kasset-recon.py
+
+report:
+  status: done
+  completed_at: "2026-12-13"
+  summary: |
+    Two correctness gaps in era_b_recon fixed:
+
+    1. Monthly summary sw_in/sw_out were bucketed by switch ORDER
+       month. Now each leg is bucketed by its own settle month —
+       sw_out at settle_lag(fund_out), sw_in at settle_lag(fund_in),
+       computed once into `settle_dates` and reused by the
+       switch_events loop. A month-end order whose legs land in the
+       next statement month no longer creates phantom resid pairs.
+
+    2. add_biz_days skipped weekends only. Now also skips Thai public
+       holidays via THAI_HOLIDAYS, a static set of 156 dates covering
+       2023-2028 generated from python-holidays TH public calendar
+       (incl. ชดเชย in-lieu Mondays and cabinet special days).
+       Islamic holidays are regional (4 southern provinces) only —
+       not Bangkok settlement days, verified against the holidays
+       library source and BoT holiday references. Extend the table
+       before running on dates past 2028.
+
+    Verified on real data: the 2025-10-06 K-FIXED-A->K-WPBALANCED
+    switch in-leg settle moves 2025-10-14 -> 2025-10-15 because
+    2025-10-13 (King Bhumibol memorial) is a holiday — exactly the
+    class of error the card targeted. None of the 6 recorded switches
+    straddle an order month, so current report numbers are unchanged
+    except settle dates; the Sep/Oct-2025 and Dec/Jan straddle pairs
+    (driven by STM cash legs, not switch legs) are unaffected.
+
+    Full era-B verification (report dates vs KAsset contract notes)
+    needs ~/bank-harvest/pdf-index.db on tony-dell — not present in
+    this worktree; run `BANK_HARVEST_DIR=~/bank-harvest python3
+    experiments/kasset-fund-recon/kasset-recon.py` there to confirm.
+
+verification: |
+  python3 -m py_compile experiments/kasset-fund-recon/kasset-recon.py
+  BANK_HARVEST_DIR=/tmp/kh-test python3 experiments/kasset-fund-recon/kasset-recon.py
+    -> era A runs clean (realized -390,084.61); era B empty without db
+  Synthetic era_b_recon test: 2025-09-30 order settles 2025-10-02/
+    2025-10-08 -> sw legs bucket 202510 not 202509; 2025-09-26 order
+    splits legs across 202509/202510 correctly.
+  add_biz_days: 2026-04-09 +2bd -> 2026-04-16 (skips Songkran
+    13-15 Apr); 2025-12-24 +5bd -> 2026-01-05 (skips NY + 31-Dec).

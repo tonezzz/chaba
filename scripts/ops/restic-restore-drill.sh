@@ -265,11 +265,14 @@ remote_newest() {
   # failure, rc=2 when the dst has no files at all.
   #
   # Why K>1: ssh-type legs stage through
-  # /dell-backup/gdrive-mirror-staging with a plain `rsync -a` (no
-  # --delete) before `rclone sync` — files deleted at the producer
-  # stay in staging and therefore stay in gdrive FOREVER. The newest
-  # remote object can legitimately have no source counterpart; the
-  # drill verifies the newest object that DOES.
+  # /dell-backup/gdrive-mirror-staging before `rclone sync`. Until
+  # 2026-12-13 the staging rsync had no --delete, so files deleted at
+  # the producer stayed in staging and therefore in gdrive FOREVER;
+  # the newest remote object could legitimately have no source
+  # counterpart. rsync -a --delete (card
+  # gdrive-mirror-staging-orphan-accumulation) now purges those on the
+  # next mirror run, but pre-existing orphans can linger until then —
+  # the drill still verifies the newest object that DOES.
   "$RCLONE" lsjson --recursive --hash --contimeout 15s "$1" 2>/dev/null \
     | python3 -c 'import json,sys
 from datetime import datetime
@@ -461,11 +464,12 @@ check_filetier_leg() {
   [ -n "$listing" ] || {
     printf 'FAIL|gdrive dst has no files (%s)' "$dst_root"; return 0; }
 
-  # ssh legs stage through gdrive-mirror-staging with a plain
-  # `rsync -a` (no --delete) before `rclone sync`, so dst legitimately
-  # accumulates orphans — remote objects whose producer-side file was
-  # deleted. Verify the newest object that still has a counterpart;
-  # count the orphans skipped on the way.
+  # ssh legs stage through gdrive-mirror-staging; dst can still hold
+  # orphans whose producer-side file was deleted (pre-2026-12-13
+  # staging rsync had no --delete; the fix purges them on the next
+  # mirror run but this drill must tolerate the window). Verify the
+  # newest object that still has a counterpart; count the orphans
+  # skipped on the way.
   local orphans=0 rel rsize rmtime rmd5
   local smeta src_rc ssize smtime res
   while IFS='|' read -r rel rsize rmtime rmd5; do
