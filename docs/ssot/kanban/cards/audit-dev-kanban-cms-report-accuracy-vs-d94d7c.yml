@@ -1,7 +1,7 @@
 id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
 title: Audit dev-kanban CMS report accuracy vs live board
 column: backlog
-updated: 2026-12-13 17:02
+updated: 2026-12-13 17:04
 priority: medium
 note: Audit discrepancies between dev-kanban page and live Kanban board card states.
 ref: AUD-1544
@@ -1007,6 +1007,16 @@ comms:
 - at: 2026-12-13 17:02
   from: tony
   text: retry requested
+- at: 2026-12-13 17:04
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:04
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:04
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:34'
 spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
   Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
   cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
@@ -1055,7 +1065,7 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 0
+  attempts: 1
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
@@ -1063,5 +1073,8 @@ action:
   sweep:
     stale_running: 2026-12-05 21:14
     zero_commit: 2026-12-12 19:31
+  result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
+    idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
+    a declared matching subject_host + mcp_debug allowlist'
 claim:
-  since: 2026-12-13 16:40
+  since: 2026-12-13 17:04
