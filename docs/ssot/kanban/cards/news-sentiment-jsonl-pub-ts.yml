@@ -1,7 +1,7 @@
 id: news-sentiment-jsonl-pub-ts
 title: 'News sentiment: persist article pub timestamps in JSONL + fix sort granularity'
 column: backlog
-updated: 2026-12-13 13:09
+updated: 2026-12-13 13:10
 brief: news_headlines_*.jsonl drops pubDate (keeps only scoring date) and fetch_headlines sorts by day-truncated
   string. Persist full pub ISO-8601 + sort by real datetime — needed for point-in-time backtest alignment and LLM
   re-scoring audits.
@@ -35,3 +35,15 @@ comms:
 - at: 2026-12-13 13:09
   from: tony
   text: card captured via board-api
+- at: 2026-12-13 13:10
+  from: chaba
+  text: classified as devin (fallback conf 0.05)
+- at: 2026-12-13 13:10
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+claim: {}
