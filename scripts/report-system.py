@@ -403,11 +403,10 @@ def publish_cms_page(md: str, summary: str) -> bool:
     # append-only audit trail across daily refreshes.
     existing = {}
     try:
-        docs = _mddb_post("search", {"collection": "ada-cms-pages",
-                                     "query": CMS_SLUG, "limit": 50})
-        existing = next((d for d in docs
-                         if d.get("key") == CMS_SLUG
-                         and (d.get("lang") or "en") == "en"), {}) or {}
+        # /v1/search ignores 'query' — fetch the known key directly
+        # (card mddb-search-query-param-ignored).
+        existing = _mddb_post("get", {"collection": "ada-cms-pages",
+                                      "key": CMS_SLUG, "lang": "en"}) or {}
     except Exception:
         pass
     meta = {

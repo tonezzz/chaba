@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/deploy-mcp-verify-script.yml",
+  "purpose": "One-shot converge of scripts/verify-all-mcp-servers.py into every existing ~/CascadeProjects/chaba{,-tony-dell} checkout on the fleet via checksum-gated copy with backup.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Checksum-gated copy with backup:true and mode:preserve — idempotent, leaves a timestamped sibling.",
+    "Discovers checkouts via .git stat rather than assuming they exist; per-checkout result report.",
+    "ansible-playbook --syntax-check clean; yaml.safe_load clean; source script exists at scripts/verify-all-mcp-servers.py.",
+    "serial:1 + any_errors_fatal:false — fleet-safe pacing."
+  ],
+  "drift_or_risk": [
+    "Writes directly into LIVE git checkouts, bypassing git/repo-sync entirely. On idc03, chaba-tony-dell is the SERVED writer checkout (single-writer rule, OPS-0725): a copy that differs from HEAD dirties the writer's working tree and can collide with git-safe-pull / kanban-commit. Content is identical only while the controller checkout is fresh — a stale controller would REGRESS the script fleet-wide.",
+    "hosts: all:!disabled is a blanket fleet pattern; the change procedure's target_policy wants an explicit group or --limit. The script is only meaningful on hosts that run chaba checkouts, but the play will 'run' everywhere and stat two hardcoded paths per host.",
+    "checkout_roots hardcodes exactly two dir names — hosts with differently-named exec checkouts (e.g. mn01's ~/CascadeProjects/chaba is covered, but any future role-named checkout is silently skipped).",
+    "No DRIFT-AUDIT verdict line, no converge-check CONVERGES entry, no playbook_registry entry — invisible to the digest loop; drift after a hand-edit is never detected.",
+    "mode: preserve on copy means the destination keeps whatever mode the source had at copy time — fine, but combined with no validate= a broken script could land (low risk, it's a .py run by hand)."
+  ],
+  "verdict": "debt",
+  "followups": [
+    {"kind": "card", "ref": "OPS-2183", "note": "Card filed via board-api (deploy-mcp-verify-script-yml-bypasses-gi-42cbe0) restrict target to an explicit group/limit, prefer git-native delivery (the checkouts self-sync via chaba-repo-sync.timer), or add DRIFT-AUDIT + registry entry if the ansible path is kept."}
+  ],
+  "children": [],
+  "evidence": "read full playbook; yaml.safe_load + ansible-playbook --syntax-check clean; cross-checked ssot.ansible-change-procedure.yml target_policy/playbook_registry/run_ledger and converge-check.py CONVERGES table (no entry); confirmed checkout-role model in AGENTS.md (idc03 chaba-tony-dell = served writer)"
+}

@@ -9,9 +9,13 @@ subtitle: MCP server definitions, tool inventory, and launch configuration
 # - Devin config: ~/.config/devin/mcp_config.json (generated from SSOT)
 # - Windsurf config: ~/.config/windsurf/mcp_config.json (can be generated from SSOT)
 # - Wrapper scripts: Centralized in ~/.config/devin/mcp-scripts/
-# - Filtering: NONE live as of 2026-10-09 audit — the mcp-filter setup
-#   claimed below was never deployed persistently (scripts gone, /tmp
-#   venv wiped). Re-implementation carded: kanban/cards/mcp-tool-filtering.yml
+# - Filtering: mcp-allowlist.py stdio proxy + per-server allowlist.*.json
+#   IS deployed (card mcp-tool-filtering, 2026-11; sources in
+#   ansible/files/mcp-scripts/). The 2026-10-09 "never deployed" note was
+#   stale — corrected 2026-12-09. Filters are lane-local: they shrink the
+#   tool surface but enforce nothing server-side, and dispatch sessions
+#   load the same mcp_config.json (see SEC-1915 provider verdicts in
+#   infrastructure/ssot.tools.yml).
 # - Profile switching: home (tony-omen) vs mobile (dynamic IP)
 
 # Configuration Generation
@@ -29,13 +33,13 @@ subtitle: MCP server definitions, tool inventory, and launch configuration
 # - ✅ Testing completed (GitHub, docs MCP servers verified)
 
 mcp:
-  github: GitHub integration (unfiltered — 48 tools measured 2026-10-09; filtering carded).
+  github: GitHub integration (allowlist-filtered ~22 tools via mcp-allowlist.py; writes by design — SEC-1915 accepted-risk).
   mcp-gpu: Local GPU control (imagen2, llama queue).
   mcp-llama: Local Llama.cpp server.
   mcp-weaviate: Weaviate vector database integration.
-  playlive: Playlive browser automation (consolidated local & remote).
-  postgres: PostgreSQL database operations (unfiltered; filtering carded).
-  yomi: LINE conversation viewer (unfiltered — 41 tools measured 2026-10-09; filtering carded).
+  playlive: Playlive browser automation (consolidated local & remote; allowlist 14 tools — eval/click/fill exposed, SEC-1915).
+  postgres: PostgreSQL database operations (allowlist 6 tools; pg_query is arbitrary SQL — NOT read-only, SEC-1915/SEC-2125).
+  yomi: LINE conversation viewer (allowlist 10 tools incl. send_message — tighten carded SEC-2125).
   alphavantage: Alpha Vantage financial data API.
   docs: Documentation search server (chaba project docs).
   docs-trade: Documentation search server (trade project docs).

@@ -1,0 +1,138 @@
+id: litellm-cache-readout-24h
+title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
+column: done
+updated: 2026-12-08 21:02
+brief: 'Stage-1 prod enable (card litellm-cache-prod-enable, deployed 2026-12-07 ~14:45 +07) put classify+summary
+  into _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred measurement half of that spec: after a
+  real-workload window, read LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local vs tune-TTL vs
+  hold. Job SSOT with the full query plan: docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml'
+priority: medium
+tags:
+- ml
+- infra
+- llm
+spec: "PRECONDITION: read docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml (measure_24_48h
+  section) + docs/ssot/infrastructure/ssot.llm-gateway.yml response_cache.\nWINDOW: start no earlier than 2026-12-08
+  14:00 +07 (24h of real classify/summary traffic post-enable); prefer 48h if traffic is thin.\nWORK: 1. Query LiteLLM_SpendLogs
+  on idc02 (podman exec litellm-db psql -U\n   litellm -d litellm) for cache_hit/cache_key rows in the window.\n
+  \  SpendLogs.model records the DEPLOYMENT model (ollama_chat/x etc),\n   not the alias — correlate classify/summary
+  traffic via request\n   metadata/tags or caller key, not the model column alone.\n2. Metrics: hit rate per alias,
+  router-side latency saved per hit\n   (baseline upstream misses measured 8-26s on local legs vs ~0.001-3s\n   cache
+  path), upstream load reduction. Spend avoided ~ $0 (local\n   legs free) — the win is latency + headroom.\n3.
+  Check for stale/wrong-answer reports in digests/classify output\n   since enable (failure mode = remove classify/summary
+  from\n   _CACHEABLE_MODELS + redeploy — config-only rollback).\n4. DECIDE and record in the job SSOT: (a) expand
+  _CACHEABLE_MODELS to\n   chat-local and/or bench if hit rate justifies and no corruption;\n   (b) tune ttl (currently
+  300s); (c) hold stage-1 as final.\n   chat/tool-call/agent-local/eval-judge/voice-aux are NEVER\n   cacheable
+  without a per-request opt-in design."
+ref: SYS-2044
+comms:
+- at: 2026-12-08 20:23
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-08 20:23
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 20:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.25 > 1.5)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.41 > 0.7)'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:28
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 20:36
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 20:37
+  from: chaba
+  text: started devin-task-20261208-203702-precondition-read-docs-ssot-jo on tony-macbook (dispatch executor=devin)
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): LiteLLM_SpendLogs.model records the deployment model (ollama_chat/x), not
+    the al; [timer-alert-tony-omen-focus-dispatcher-overnight] RESOLVED + VERIFIED 2026-12-0; [timer-alert-tony-omen-focus-dispatcher-overnight]
+    Root cause found + fixed: doc; chat-local (local 7B) cannot serve ~7k-char batch prompts even when the gateway
+    ; [litellm-cache-prod-enable] merge-sweep: no session/worktree found for devin-tas; [litellm-cache-prod-enable]
+    primer injected 8 lesson(s): [lit'
+- at: 2026-12-08 20:37
+  from: devin
+  text: Starting 24-48h LiteLLM cache readout; loaded prod-enable job SSOT + response_cache contract and checking
+    idc02 SpendLogs window.
+- at: 2026-12-08 20:49
+  from: devin
+  text: 'DONE 24-48h readout: classify+summary 315 hits / 512 calls (~62%) since enable, ~56min router-side latency
+    avoided, zero hits on never-cache aliases, no stale/wrong-answer reports. Decision recorded: EXPAND stage-2
+    to chat-local only, HOLD bench (probe-duplicate artifact), NO ttl change (InMemoryCache ttl anomaly — hits seen
+    after >300s gaps). Deliverables: job SSOT readout_24_48h + ssot.llm-gateway response_cache.stage2_decision_2026_12_08;
+    follow-up card litellm-cache-stage2-chat-local (SYS-21'
+- at: 2026-12-08 20:52
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-203702-precondition-read-docs-ssot-jo/transcript.json
+    | devin-task-20261208-203702'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'session-end checkpoint 54685918: 2 leftover file(s) committed'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:52
+  from: chaba
+  text: pushed dispatch/20261208-203702-precondition-read-docs-ssot-jo to origin
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 21:02
+  from: chaba
+  text: 'merge-sweep: merged 08da071b (dispatch/20261208-203702-precondition-read-docs-ssot-jo from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-203702-precondition-read-docs-ssot-jo.md)
+    — auto-closed'
+- at: 2026-12-08 21:02
+  from: local
+  text: 'pub milestone: card verified: litellm-cache-readout-24h on idc03 — merged 08da071b (dispatch/20261208-203702-precondition-read-docs-ssot-jo
+    from tony-macbook) -> origin/master — verified — merged 08da071b (dispatch/20261208-203702-precondition-read-docs-ssot-jo
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-54be8424da943c81]'
+- at: 2026-12-08 21:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-203702-precondition-read-docs-ssot-jo,
+    branch dispatch/20261208-203702-precondition-read-docs-ssot-jo on tony-macbook'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-203702-precondition-read-docs-ssot-jo/transcript.json | devin-task-20261208-203702-precondition-read-docs-ssot-jo.service:
+    Consumed 2min 19.895s CPU time over 12min 34.820s wall clock time, 516.7M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-08 20:36
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-203702-precondition-read-docs-ssot-jo.md

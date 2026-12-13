@@ -1,0 +1,92 @@
+title: tony-omen nvidia rc-state purge — 11 remnants removed via scoped ansible playbook, GPU/ollama verified unaffected
+subtitle: card tony-omen-purge-stale-nvidia-package-rem-250547 (OPS-1885) — dispatch ran on con01, mutated tony-omen over ssh+ansible become (sudo.ws/vault); spec's three 580-era names were already absent
+icon: package
+version: 1
+
+card: tony-omen-purge-stale-nvidia-package-rem-250547
+ref: OPS-1885
+date: 2026-12-10
+dispatch: 20261210-101016-on-tony-omen-dpkg-query-w-f-db
+host: tony-omen (mutated from con01 over tailscale ssh)
+
+spec: |
+  Enumerate `dpkg-query -W -f='${db:Status-Status} ${Package}\n' | grep -i
+  nvidia | grep -v ^installed`, then apt purge the rc entries:
+  libnvidia-compute-580, nvidia-dkms-580, nvidia-kernel-common-580,
+  nvidia-dkms-595-open, linux-modules-nvidia-595-open-7.0.0-{27,28,29,30,31,
+  34,38,42,43}-generic, nvidia-persistenced. Keep installed 595.112.07
+  packages and linux-modules-nvidia-595-open-7.0.0-44-generic. Verify:
+  nvidia-smi clean, ollama /api/ps bge-m3 size_vram>0, no new apt/dpkg
+  errors.
+
+enumeration: |
+  Found 11 rc-state (config-files) nvidia packages, not the 14 the card
+  listed on 2026-12-06: the three 580-era names (libnvidia-compute-580,
+  nvidia-dkms-580, nvidia-kernel-common-580) were already fully absent —
+  purged during the earlier omen-gpu-driver-mismatch work. Remaining set:
+    linux-modules-nvidia-595-open-7.0.0-{27,28,29,30,31,34,38,42,43}-generic
+    nvidia-dkms-595-open   (595.99.02-0ubuntu0.26.04.1)
+    nvidia-persistenced    (620.70.10-1ubuntu1)
+  All match the card's intent; purge list was computed at runtime from
+  db:Status-Status == 'config-files' so installed packages could not be
+  caught by a stale name list.
+
+apply: |
+  New playbook ansible/playbooks/tony-omen-nvidia-rc-purge.yml (hosts pinned
+  to tony-omen, --limit asserted, become via sudo.ws + host vault,
+  nvidia_rc_purge_approved gate + card_id for the ledger's gated-apply
+  board comment, denylist assert on linux-modules-nvidia-595-open-7.0.0-44).
+  Ran from con01 via scripts/ansible-run.sh:
+    --check --diff  -> apt resolved exactly the 11 rc packages, 0 newly
+                       installed, "92 not upgraded" (pre-existing pending
+                       upgrades, untouched)
+    real run        -> changed=1, apt-get --purge remove completed
+                       10:14:54-10:15:23 +07, history.log Purge: line lists
+                       all 11.
+  Post-run dpkg --audit: clean. apt-get check (become): clean.
+
+verify: |
+  - nvidia-smi: GTX 1650, driver 595.112.07, 2332MiB/4096MiB used, 97% util
+    (bench load); /proc/driver/nvidia/version NVRM 595.112.07 — userspace
+    and kernel module still matched.
+  - ollama /api/ps: bge-m3:latest size_vram=664000265 (~0.62GiB, fully
+    VRAM-resident); llama3.2:1b size_vram=1590123560 also resident.
+  - dpkg-query re-enumeration: zero rc-state nvidia packages remain;
+    27 installed nvidia packages intact.
+  - linux-modules-nvidia-595-open-7.0.0-44-generic still installed
+    (7.0.0-44.44+1); linux-modules-nvidia-595-open-7.0.0-48-generic also
+    installed (7.0.0-48.48) so the pending kernel-48 reboot keeps GPU
+    modules. /var/run/reboot-required was already set for
+    linux-image-7.0.0-48-generic/libc6/dbus from the 2026-12-09
+    unattended-upgrade — pre-existing, unrelated to this purge.
+  - apt term.log: only benign "directory /lib/modules/<dead-kver> not empty
+    so not removed" warnings (orphaned depmod dirs — see followups); dracut
+    trigger regenerated initrd.img-7.0.0-48-generic cleanly.
+
+followups: |
+  - OPS-2159 carded (backlog, low): orphaned depmod metadata dirs
+    /lib/modules/7.0.0-{27..43}-generic — no installed package owns them
+    (dpkg -S empty), ~11 modules.* files each, no .ko. Same hygiene class,
+    needs its own scoped removal.
+  - omen still has 92 packages pending upgrade + reboot-required for
+    kernel 7.0.0-48 — owned by the normal unattended-upgrade/reboot flow,
+    not this card.
+
+rollback: |
+  rc-state packages hold config files only; rollback = `apt install <pkg>`
+  to restore conffiles. Nothing running depended on them (no service,
+  no loadable module for dead kernels). Playbook is idempotent — re-run
+  without the approved var for read-only preflight.
+
+lessons_hint: |
+  - ansible `command`/`shell` tasks are SKIPPED under --check unless
+    `check_mode: false` — a --check plan run that relies on registered
+    command output silently sees empty vars. Pin check_mode:false on
+    read-only probe tasks.
+  - tony-omen sudo is passworded but ansible become works from any
+    controller with the vault file: sudo_rs group -> become_exe sudo.ws,
+    ansible_become_password from host_vars/tony-omen/vault.yml.
+  - rc-state purge via `apt` module (state=absent + purge=yes) resolves
+    exactly the config-files packages; the 580-era names in the card were
+    already gone — always re-enumerate before trusting a stale package
+    list.

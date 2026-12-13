@@ -29,9 +29,13 @@ wrappers:
 - name: mcp-debug
   file: ~/.config/devin/mcp-scripts/mcp-debug.sh
   type: stdio
-  target_host: tony_dell
-  description: Local mcp-debug stdio wrapper (legacy, kept for direct use)
-  status: legacy
+  target_host: local
+  description: Local mcp-debug stdio wrapper — the tony-omen variant
+  status: active
+  server: mcp-debug
+  note: Per-host split verified 2026-12-06 (gen-tool-surfaces drift check) —
+    tony-omen mcp_config.json launches this local script; tony-dell uses
+    mcp-debug-ssh.sh. Both bindings are live.
 - name: mcp-focus-ssh
   file: ~/.config/devin/mcp-scripts/mcp-focus-ssh.sh
   type: stdio
@@ -72,6 +76,18 @@ wrappers:
   description: Launches llama.cpp MCP server on tony-omen
   env:
     LLAMA_URL: http://idc03.taila0626a.ts.net:11434
+  status: legacy
+  server: mcp-llama
+  note: Superseded — live tony-omen mcp_config.json runs mcp-llama via
+    mcp-single-instance.sh + repo mcp-servers/mcp-llama/server.py
+    (verified 2026-12-06).
+- name: mcp-llama-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-llama launcher — supervisor wraps repo mcp-servers/mcp-llama/server.py
+  env:
+    LLAMA_URL: http://idc03.taila0626a.ts.net:11434
   status: active
   server: mcp-llama
 - name: mcp-github-proxy
@@ -79,19 +95,22 @@ wrappers:
   type: stdio
   target_host: local
   description: Python stdio proxy for github-mcp-server; sources token from ~/.config/secrets/github-mcp.env and gates the MCP initialize handshake
-  status: active
+  status: legacy
   server: github
+  note: Verified unused on tony-omen and tony-dell mcp_config.json
+    2026-12-06 (gen-tool-surfaces drift check) — omen uses
+    run-github-mcp.sh, dell uses allowlist.github.json.
 - name: run-github-mcp
   file: ~/.config/devin/mcp-scripts/run-github-mcp.sh
   type: stdio
   target_host: local
-  description: Legacy Podman-based launcher for github-mcp-server
+  description: Podman-based launcher for github-mcp-server — live on tony-omen via mcp-single-instance.sh
   env:
     GITHUB_ACCESS_TOKEN: ~/.config/secrets/github-mcp.env
     GITHUB_PERSONAL_ACCESS_TOKEN: ~/.config/secrets/github-mcp.env
-  status: legacy
+  status: active
   server: github
-  note: Superseded by mcp-github-proxy.py; current mcp_config.json uses the proxy.
+  note: tony-omen mcp_config.json verified 2026-12-06.
 - name: run-postgres-mcp
   file: ~/.config/devin/mcp-scripts/run-postgres-mcp.sh
   type: stdio
@@ -139,3 +158,93 @@ wrappers:
   description: NotebookLM bridge; content ssh-execs to mn01 (container only exists there)
   status: active
   server: notebooklm
+- name: allowlist-alphavantage
+  file: ~/.config/devin/mcp-scripts/allowlist.alphavantage.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for alphavantage, consumed by mcp-allowlist.py --allowfile (tony-omen)
+  status: active
+  server: alphavantage
+  note: Added 2026-12-06 (gen-tool-surfaces drift check). File exists on
+    tony-omen but is NOT yet in ansible/files pool — deploy gap.
+- name: allowlist-playlive
+  file: ~/.config/devin/mcp-scripts/allowlist.playlive.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for playlive, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: playlive
+- name: allowlist-github
+  file: ~/.config/devin/mcp-scripts/allowlist.github.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for github on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: github
+  note: tony-dell mcp_config.json verified 2026-12-06.
+- name: run-colab-mcp
+  file: ~/.config/devin/mcp-scripts/run-colab-mcp.sh
+  type: stdio
+  target_host: local
+  description: colab-mcp launcher via mcp-single-instance.sh (tony-omen)
+  status: active
+  server: colab-mcp
+- name: mcp-icloud-ssh
+  file: ~/.config/devin/mcp-scripts/mcp-icloud-ssh.sh
+  type: stdio
+  target_host: local
+  description: iCloud MCP bridge (tony-omen)
+  status: active
+  server: icloud
+- name: mcp-yomi
+  file: ~/.config/devin/mcp-scripts/mcp-yomi.sh
+  type: stdio
+  target_host: local
+  description: Yomi memory MCP launcher via /bin/bash (tony-omen)
+  status: active
+  server: yomi
+- name: mcp-colab-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-colab launcher — supervisor wraps repo mcp-servers/mcp-colab/server.py
+  status: active
+  server: mcp-colab
+- name: mcp-gpu-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-gpu launcher — supervisor wraps repo server.py on tony-omen, mcp-gpu-ssh.sh on tony-dell
+  status: active
+  server: mcp-gpu
+- name: mcp-weaviate-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-weaviate launcher — supervisor wraps repo mcp-servers/mcp-weaviate/server.py
+  status: active
+  server: mcp-weaviate
+- name: allowlist-postgres
+  file: ~/.config/devin/mcp-scripts/allowlist.postgres.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for postgres on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: postgres
+  note: tony-dell mcp_config.json verified 2026-12-06; tony-omen uses run-postgres-mcp.sh.
+- name: allowlist-yomi
+  file: ~/.config/devin/mcp-scripts/allowlist.yomi.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for yomi on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: yomi
+  note: tony-dell mcp_config.json verified 2026-12-06; tony-omen uses mcp-yomi.sh.
+- name: allowlist-mcp-kornia
+  file: ~/.config/devin/mcp-scripts/allowlist.mcp-kornia.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for mcp-kornia on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: mcp-kornia
+  note: tony-dell mcp_config.json verified 2026-12-06; tony-omen runs server.py directly.

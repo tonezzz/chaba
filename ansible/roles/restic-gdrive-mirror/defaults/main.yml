@@ -1,0 +1,26 @@
+---
+# Defaults for the reusable `restic-gdrive-mirror` role.
+# Read-only preflight/report by default; pass `-e restic_gdrive_apply=true`
+# with `--limit tony-dell` to converge script/env/units on the target.
+restic_gdrive_apply: false
+
+# Non-secret knobs templated into ~/.config/restic-gdrive-mirror.env.
+# Repo passwords are NEVER templated — they stay in the per-repo
+# ~/.config/secrets/restic-*.env files the script already knows how to
+# find (same convention as backup-verify / dell-restic-check).
+restic_gdrive_remote: "rclone:gdrive:chaba-restic"
+restic_gdrive_staging: "/dell-backup/gdrive-mirror-staging"
+restic_gdrive_check_dow: 0          # 0 = Sunday — weekly restic check legs
+restic_gdrive_check_subset: "2%"    # bounds weekly gdrive egress
+restic_gdrive_timer_calendar: "*-*-* 06:45:00"
+# Space-separated `name|type|src|dst` legs; empty = script defaults
+# (mddb-backups-idc03 + secrets-backup + obsidian vault + ansible
+# inventory -> gdrive:chaba-*). Set only to override.
+restic_gdrive_sync_legs: ""
+# Space-separated repo-leg overrides; empty = script defaults.
+# s2g: `slug|src_local|envfile` (LAN sdb -> gdrive mirror)
+# g2s: `slug|dst_local|envfile` (remote gdrive primary -> sdb pull)
+restic_gdrive_repos: ""
+restic_gdrive_extra_repos: ""
+restic_gdrive_pull_repos: ""
+restic_gdrive_extra_pull_repos: ""

@@ -1,0 +1,381 @@
+---
+# litellm-idc02-migration.yml — codify the MEM-1879 LiteLLM relocation
+# (idc03 -> idc02, 2026-12-06) and the OPS-1930 upstream rewire.
+#
+# The migration was hand-applied; this playbook is the declared-or-dead
+# contract so the artifacts survive rebuild/drift audits:
+#
+#   idc02   — litellm + litellm-db quadlets, config.yaml,
+#             custom_callbacks.py, litellm-spend-hook.service
+#             (sources: stacks/idc02/litellm/, ansible/files/idc02/)
+#   idc03   — edge forwarders litellm-fwd (consumer :4000 -> idc02),
+#             upstream-fwd-11446/11447/11448 (idc03-localhost upstreams
+#             for the gateway), ada-relay-fwd (:8912 for budget-watch);
+#             retired litellm stack stays disabled as rollback path
+#   tony-dell — ollama-tailnet-fwd (:11446 -> localhost ollama :11434,
+#             replaces the ssh -L tunnel that dell sshd refuses)
+#
+# File convergence only — NO service restarts. Enablement assertions use
+# `systemctl --user enable/disable` (symlink writes, non-disruptive)
+# because the user bus is unreachable over SSH for the systemd module
+# (same reason deploy-litellm-gateway.yml shells out). Forwarder .socket
+# units are enabled; the Accept=no .service counterparts stay disabled by
+# design (socket-activated, would exit without the activation fd).
+#
+# Drift guard: every managed file is slurped repo-vs-live before copy;
+# live-only edits refuse overwrite unless -e litellm_migration_drift_ack=true.
+#
+# Usage:
+#   scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml --check --diff
+#   scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml
+
+- name: Converge LiteLLM-on-idc02 gateway stack
+  hosts: idc02
+  gather_facts: true
+  become: false
+
+  vars:
+    litellm_src_dir: "{{ playbook_dir }}/../../stacks/idc02/litellm"
+    litellm_files_src_dir: "{{ playbook_dir }}/../files/idc02"
+    litellm_conf_dir: "{{ ansible_facts['user_dir'] }}/.config/litellm"
+    litellm_user_unit_dir: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
+    litellm_quadlet_dir: "{{ ansible_facts['user_dir'] }}/.config/containers/systemd"
+    litellm_container_files:
+      - litellm-db.container
+      - litellm.container
+    litellm_conf_files:
+      - config.yaml
+      - custom_callbacks.py
+    litellm_user_units:
+      - litellm-spend-hook.service
+    # Every artifact the play touches — {name, src_dir, dest}; src_dir is
+    # resolved on the controller, dest on the target.
+    litellm_managed_files:
+      - {name: config.yaml, src_dir: stacks, dest: "{{ litellm_conf_dir }}/config.yaml"}
+      - {name: custom_callbacks.py, src_dir: stacks, dest: "{{ litellm_conf_dir }}/custom_callbacks.py"}
+      - {name: litellm-db.container, src_dir: stacks, dest: "{{ litellm_quadlet_dir }}/litellm-db.container"}
+      - {name: litellm.container, src_dir: stacks, dest: "{{ litellm_quadlet_dir }}/litellm.container"}
+      - {name: litellm-spend-hook.service, src_dir: user-units, dest: "{{ litellm_user_unit_dir }}/litellm-spend-hook.service"}
+    litellm_migration_drift_ack: false
+    litellm_health_url: "http://100.123.163.11:4000/health/liveliness"
+
+  tasks:
+    - name: Verify every source artifact exists on the controller
+      ansible.builtin.stat:
+        path: >-
+          {{ (litellm_src_dir if item.src_dir == 'stacks'
+              else litellm_files_src_dir ~ '/user-units') ~ '/' ~ item.name }}
+      loop: "{{ litellm_managed_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: litellm_sources
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Fail on missing source artifacts
+      ansible.builtin.assert:
+        that: litellm_sources.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          Missing source artifact(s) — stacks/idc02/litellm/ or
+          ansible/files/idc02/user-units/: {{
+          litellm_sources.results | rejectattr('stat.exists') | map(attribute='item.name') | list | join(', ') }}
+
+    - name: Create gateway config and unit directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+      loop:
+        - "{{ litellm_conf_dir }}"
+        - "{{ litellm_user_unit_dir }}"
+        - "{{ litellm_quadlet_dir }}"
+
+    - name: Read every installed artifact for drift guard
+      ansible.builtin.slurp:
+        src: "{{ item.dest }}"
+      loop: "{{ litellm_managed_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: litellm_installed_files
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Read every repo artifact for drift guard
+      ansible.builtin.slurp:
+        src: >-
+          {{ (litellm_src_dir if item.src_dir == 'stacks'
+              else litellm_files_src_dir ~ '/user-units') ~ '/' ~ item.name }}
+      loop: "{{ litellm_managed_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: litellm_repo_files
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Identify live-only drift across all managed artifacts
+      ansible.builtin.set_fact:
+        litellm_drifted_files: >-
+          {{ litellm_drifted_files | default([]) + [item.item.name] }}
+      loop: "{{ litellm_installed_files.results }}"
+      when: >-
+        item.content is defined and
+        item.content !=
+        (litellm_repo_files.results
+         | selectattr('item.name', 'equalto', item.item.name)
+         | map(attribute='content') | first | default(''))
+      changed_when: false
+
+    - name: Refuse to overwrite unreconciled live-only edits
+      ansible.builtin.assert:
+        that: (litellm_drifted_files | default([]) | length) == 0 or (litellm_migration_drift_ack | bool)
+        fail_msg: >-
+          Live artifacts differ from repo: {{ litellm_drifted_files | default([]) | join(', ') }}.
+          Reconcile repo-side first, or re-run with
+          -e litellm_migration_drift_ack=true to overwrite deliberately.
+        success_msg: >-
+          {{ 'all managed artifacts in sync' if (litellm_drifted_files | default([]) | length) == 0
+             else 'DRIFT ACKNOWLEDGED — will overwrite: ' ~ (litellm_drifted_files | join(', ')) }}
+
+    - name: Deploy gateway config files (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ litellm_src_dir }}/{{ item }}"
+        dest: "{{ litellm_conf_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ litellm_conf_files }}"
+      loop_control:
+        label: "{{ item }}"
+      register: litellm_config_copy
+      tags: [config]
+
+    - name: Deploy quadlet container units (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ litellm_src_dir }}/{{ item }}"
+        dest: "{{ litellm_quadlet_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ litellm_container_files }}"
+      loop_control:
+        label: "{{ item }}"
+      register: litellm_container_copy
+      tags: [units]
+
+    - name: Deploy user units (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ litellm_files_src_dir }}/user-units/{{ item }}"
+        dest: "{{ litellm_user_unit_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ litellm_user_units }}"
+      loop_control:
+        label: "{{ item }}"
+      register: litellm_unit_copy
+      tags: [units]
+
+    - name: Reload user systemd manager after unit changes
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user daemon-reload"
+        executable: /bin/bash
+      when: >-
+        (litellm_container_copy.results | selectattr('changed') | list | length > 0) or
+        (litellm_unit_copy.results | selectattr('changed') | list | length > 0)
+      changed_when: false
+      tags: [units]
+
+    - name: Ensure litellm stack units are enabled
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user enable {{ item }}"
+        executable: /bin/bash
+      loop:
+        - litellm.service
+        - litellm-db.service
+        - litellm-spend-hook.service
+      loop_control:
+        label: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      tags: [units]
+
+    - name: Probe LiteLLM health on idc02 (real evidence even in --check)
+      ansible.builtin.uri:
+        url: "{{ litellm_health_url }}"
+        method: GET
+        status_code: 200
+        timeout: 8
+      register: litellm_health
+      check_mode: false
+      changed_when: false
+      retries: 10
+      delay: 5
+      until: litellm_health.status == 200
+      tags: [verify]
+
+    - name: Assert gateway is live on idc02
+      ansible.builtin.assert:
+        that: litellm_health.status == 200
+        fail_msg: "LiteLLM not healthy on idc02 — ssh idc02 'journalctl --user -u litellm -n 50'"
+        success_msg: "LiteLLM live at {{ litellm_health_url }}"
+      tags: [verify]
+
+- name: Converge LiteLLM edge forwarders on idc03
+  hosts: idc03
+  gather_facts: true
+  become: false
+
+  vars:
+    fwd_user_unit_dir: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
+    fwd_files_src_dir: "{{ playbook_dir }}/../files/idc03/user-units"
+    fwd_units:
+      - litellm-fwd.socket
+      - litellm-fwd.service
+      - upstream-fwd-11446.socket
+      - upstream-fwd-11446.service
+      - upstream-fwd-11447.socket
+      - upstream-fwd-11447.service
+      - upstream-fwd-11448.socket
+      - upstream-fwd-11448.service
+      - ada-relay-fwd.socket
+      - ada-relay-fwd.service
+    fwd_sockets:
+      - litellm-fwd.socket
+      - upstream-fwd-11446.socket
+      - upstream-fwd-11447.socket
+      - upstream-fwd-11448.socket
+      - ada-relay-fwd.socket
+    retired_litellm_units:
+      - litellm.service
+      - litellm-db.service
+      - litellm-spend-hook.service
+      - litellm-ledger.timer
+      - litellm-restart.timer
+      - litellm-budget-watch.timer
+
+  tasks:
+    - name: Deploy edge forwarder units (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ fwd_files_src_dir }}/{{ item }}"
+        dest: "{{ fwd_user_unit_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ fwd_units }}"
+      loop_control:
+        label: "{{ item }}"
+      register: fwd_unit_copy
+      tags: [units]
+
+    - name: Reload user systemd manager after unit changes
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user daemon-reload"
+        executable: /bin/bash
+      when: fwd_unit_copy.results | selectattr('changed') | list | length > 0
+      changed_when: false
+      tags: [units]
+
+    - name: Ensure forwarder sockets are enabled (survive reboot)
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user enable {{ item }}"
+        executable: /bin/bash
+      loop: "{{ fwd_sockets }}"
+      loop_control:
+        label: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      tags: [units]
+
+    - name: Ensure retired idc03 litellm stack stays disabled (rollback copy only)
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user disable {{ item }}"
+        executable: /bin/bash
+      loop: "{{ retired_litellm_units }}"
+      loop_control:
+        label: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      tags: [units]
+
+    - name: Probe consumer-facing LiteLLM endpoint through idc03 forwarder
+      ansible.builtin.uri:
+        url: "http://100.102.134.91:4000/health/liveliness"
+        method: GET
+        status_code: 200
+        timeout: 8
+      register: fwd_health
+      check_mode: false
+      changed_when: false
+      retries: 10
+      delay: 5
+      until: fwd_health.status == 200
+      tags: [verify]
+
+    - name: Assert consumer path is live through the idc03 forwarder
+      ansible.builtin.assert:
+        that: fwd_health.status == 200
+        fail_msg: "litellm-fwd on idc03 not proxying to idc02 — check upstream-fwd units + idc02 litellm.service"
+        success_msg: "Consumer endpoint 100.102.134.91:4000 live via litellm-fwd -> idc02"
+      tags: [verify]
+
+- name: Converge ollama tailnet forwarder on tony-dell
+  hosts: tony-dell
+  gather_facts: true
+  become: false
+
+  vars:
+    dell_user_unit_dir: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
+    dell_files_src_dir: "{{ playbook_dir }}/../files/tony-dell/user-units"
+    dell_fwd_units:
+      - ollama-tailnet-fwd.socket
+      - ollama-tailnet-fwd.service
+
+  tasks:
+    - name: Deploy ollama-tailnet-fwd units (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ dell_files_src_dir }}/{{ item }}"
+        dest: "{{ dell_user_unit_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ dell_fwd_units }}"
+      loop_control:
+        label: "{{ item }}"
+      register: dell_fwd_copy
+      tags: [units]
+
+    - name: Reload user systemd manager after unit changes
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user daemon-reload"
+        executable: /bin/bash
+      when: dell_fwd_copy.results | selectattr('changed') | list | length > 0
+      changed_when: false
+      tags: [units]
+
+    - name: Ensure ollama-tailnet-fwd socket is enabled
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user enable ollama-tailnet-fwd.socket"
+        executable: /bin/bash
+      changed_when: false
+      failed_when: false
+      tags: [units]
+
+    - name: Probe dell ollama through the tailnet forwarder
+      ansible.builtin.uri:
+        url: "http://100.68.142.13:11446/api/version"
+        method: GET
+        status_code: 200
+        timeout: 8
+      register: dell_ollama_health
+      check_mode: false
+      changed_when: false
+      retries: 6
+      delay: 5
+      until: dell_ollama_health.status == 200
+      tags: [verify]
+
+    - name: Assert dell ollama forwarder is live
+      ansible.builtin.assert:
+        that: dell_ollama_health.status == 200
+        fail_msg: "ollama-tailnet-fwd on tony-dell not proxying :11446 -> :11434"
+        success_msg: "tony-dell ollama reachable at 100.68.142.13:11446 via ollama-tailnet-fwd"
+      tags: [verify]

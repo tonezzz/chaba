@@ -2,8 +2,9 @@
 """bank-harvest — pull bank statement PDFs from Hotmail via Graph -> gdrive.
 
 Reads ~/hotmail-meta.jsonl (sender/subject/date/hasAttach index), fetches
-attachments for statement-grade senders, decrypts PDFs (empty pw then DOB
-DDMMYYYY from ~/.config/secrets/dob.txt), uploads to
+attachments for statement-grade senders, decrypts PDFs (empty pw, then DOB
+DDMMYYYY from ~/.config/secrets/dob.txt, then per-institution e-doc passwords
+from EDOC_PW_FILES — e.g. TNS tns<last4-id>*/ttbw<last4-id>*), uploads to
 gdrive:bank-statements/<domain-folder>/<yyyymm>-<name>.pdf, appends
 manifest.jsonl. Resumable via state.json (done msgids).
 """
@@ -13,6 +14,12 @@ from pathlib import Path
 HOME = Path.home()
 ENV_FILE = HOME / ".config/secrets/hotmail-graph.env"
 DOB_FILE = HOME / ".config/secrets/dob.txt"
+# Extra per-institution e-doc passwords (0600 files, one password each).
+# TNS e-docs: tns<last4-id>* (Thanachart era) / ttbw<last4-id>* (TTB Wealth era).
+EDOC_PW_FILES = [
+    HOME / ".config/secrets/tns-edoc-password.txt",
+    HOME / ".config/secrets/ttbw-edoc-password.txt",
+]
 META = HOME / "hotmail-meta.jsonl"
 WORK = HOME / "bank-harvest"
 MANIFEST = WORK / "manifest.jsonl"
@@ -127,7 +134,13 @@ def decrypt_pdf(data, dob):
         rdr = PdfReader(BytesIO(data))
         if not rdr.is_encrypted:
             return data, "plain"
-        for pw in ("", dob):
+        pws = ["", dob]
+        for pf in EDOC_PW_FILES:
+            try:
+                pws.append(pf.read_text().strip())
+            except OSError:
+                pass
+        for pw in pws:
             try:
                 if rdr.decrypt(pw):
                     out = BytesIO()

@@ -1,0 +1,68 @@
+job: merge-sweep-commit-queue
+title: locked_edit writes commit immediately — merge-sweep gets board-api's commit queue
+date: 2026-12-08
+domain: board
+card: merge-sweep-writes-uncommitted-autostash-eats
+summary: >-
+  merge-sweep's locked_edit card mutations (verified stamp, drain_verified
+  column move, fail_attempt requeue, sweep stamps, comms/request fallbacks,
+  stalled-claim reaper moves) used to leave the card file dirty in the
+  served checkout until kanban-commit's ~15min tick. A git-safe-pull
+  autostash/pop inside that window resolved contested card paths to HEAD
+  and silently dropped the writes — the 2026-12-07 incident lost verified
+  stamps on OPS-1898, MEM-2011, host-config-drift-phase3 and
+  lesson-polish-run. board-api already solves this class with its
+  post-lock commit worker (_queue_commit/_commit_paths + durable outbox);
+  merge-sweep is a batch process with no worker thread, so it now commits
+  each write itself.
+changes:
+  - >-
+    scripts/board/merge-sweep.py — new _commit_card_file(p, cid) called
+    from locked_edit AFTER atomic_dump_card while the /tmp/board-api.lock
+    flock is still held: git add + pathspec-scoped `git commit --no-verify
+    -qm "merge-sweep: <cid>" -- <relpath>` on the checkout containing
+    CARD_DIR. Committing inside the same flock git-safe-pull's pull phase
+    needs makes write+commit atomic against the autostash — stronger than
+    board-api's own post-release worker, whose residual window the
+    OPS-2066 outbox covers. Best-effort: resolves the toplevel via
+    `git rev-parse --show-toplevel` (cached per CARD_DIR), skips when the
+    card dir isn't a worktree or the checkout's <gitdir>/chaba-role is
+    exec|readonly (the --no-verify commit would bypass the pre-commit
+    role guard; main() refuses those checkouts anyway), retries
+    index.lock/mid-rebase failures 3x at MERGE_SWEEP_COMMIT_RETRY_S
+    (0.4s), and never raises — a leftover dirty file is exactly the
+    pre-fix state kanban-commit sweeps. MERGE_SWEEP_COMMIT=0 opts out,
+    mirroring BOARD_API_COMMIT=0.
+  - >-
+    tests/board/test_merge_sweep.py — _git_cards_repo() turns the fixture
+    cards dir into a real git checkout; test_locked_edit_write_lands_commit
+    drives a verified card through sweep_card -> drain_verified and
+    asserts a "merge-sweep: test-card" commit exists in the cards repo,
+    the card file is porcelain-clean, and HEAD's blob carries the drain;
+    test_locked_edit_commit_disabled_by_env asserts MERGE_SWEEP_COMMIT=0
+    leaves the write dirty (old behavior preserved as an escape hatch).
+verified:
+  - >-
+    python3 -m unittest tests.board.test_merge_sweep -> 58 passed
+    (56 baseline + 2 new).
+  - >-
+    python3 -m unittest tests.board.test_worktree_gc
+    tests.board.test_stalled_claim_lifecycle tests.board.test_card_io_atomic
+    -> 70 passed.
+notes:
+  - >-
+    Commits are local to the served checkout — kanban-commit.timer still
+    owns push (its commit stage no-ops when nothing is staged, but any
+    later dirty generated path rides the same push). Durability against
+    autostash is the win: committed work survives every pull path.
+  - >-
+    Every locked_edit write commits, not only touch=True workflow writes —
+    bookkeeping stamps and comms fallbacks are equally autostash bait, and
+    per-write pathspec commits are cheap (~3 git calls) next to a 15-min
+    timer cadence.
+  - >-
+    Chose direct commit over routing mutations through board-api /action:
+    /action verbs (queue/retry/close/hold) can't express verified stamps,
+    auto_close records, or fail_attempt requeue semantics, and merge-sweep
+    already runs on the writer checkout — the served tree IS the commit
+    target.

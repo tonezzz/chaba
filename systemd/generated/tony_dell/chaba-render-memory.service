@@ -5,4 +5,5 @@ Description=Periodic Chaba memory context render (job:chaba-render-memory, rende
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=/usr/bin/env python3 scripts/chaba/render-memory.py --if-stale
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-render-memory --host tony_dell --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba

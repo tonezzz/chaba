@@ -1,0 +1,122 @@
+id: mn01-podman-conmon-k8s-file-logtag-crashloop
+title: 'mn01 rootless podman quadlets crash-loop: conmon k8s-file rejects --log-tag (google-home-mcp, notebooklm-mcp
+  down)'
+column: done
+updated: 2026-12-12 20:08
+priority: high
+tags:
+- mn01
+- podman
+- conmon
+- mcp-fleet
+- sweep-2026-12-12
+spec: 'Found 2026-12-12 while verifying tony-omen DNS fix (card tony-omen-external-dns-outage-nm-eno1-pr-058aa4).
+  On mn01, rootless podman quadlet units google-home-mcp.service and notebooklm-mcp.service are in activating/auto-restart
+  with restart counter ~2500. journalctl --user shows: conmon <id> <error>: k8s-file doesn''t support --log-tag
+  ; podman create/remove churn; Main process exited status=126. Same failure class as archived card gemini-ollama-proxy-conmon-logtag-failure
+  (tony-dell, OPS-1514) — podman 5.7.0 sends --log-tag that conmon 2.1.13 k8s-file log driver rejects. Impact: google-home-lan
+  MCP endpoint http://100.106.196.22:8004/mcp connection-refused for all fleet consumers (omen probe failing); notebooklm-mcp
+  container down so notebooklm MCP lane dead fleet-wide. Likely fix per prior card: drop --log-tag / switch log
+  driver in containers.conf or the quadlet, or pin conmon. Check ~/.config/containers/containers.conf on mn01 and
+  whether other rootless quadlets are silently affected. Verify: systemctl --user status google-home-mcp notebooklm-mcp
+  active; curl http://100.106.196.22:8004/mcp responds; mcp-inventory probe shows google-home-lan + notebooklm ok.'
+ref: OPS-2205
+comms:
+- at: 2026-12-12 17:27
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-12 19:57
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-12 19:57
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 19:57
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-12 19:57
+  from: con01
+  text: claimed
+- at: 2026-12-12 19:58
+  from: chaba
+  text: started devin-task-20261212-195818-found-2026-12-12-while-verifyi on con01 (dispatch executor=devin)
+- at: 2026-12-12 19:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): mn01''s google-home-mcp and notebooklm-mcp quadlets crash-loop on the conmon
+    `k8s; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; conmon 2.1.13 k8s-file
+    rejects --log-tag just like 2.1.10 — the prior fix job''s ; mn01 containers.conf `log_driver=k8s-file`+`log_tag`
+    is incompatible with conmon; conmon 2.1.10 k8s-file rejects --log-tag; podman sends it only when containers.c;
+    conmon 2.1.13 k8s-file rejects --log-tag just like 2.1.10 — '''
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'verified: fix already landed earlier today via mcp-fleet sweep (job doc docs/ssot/jobs/infrastructure/2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets.yml).
+    mn01: all 5 quadlets carry LogDriver=journald, google-home-mcp+notebooklm-mcp active since 17:28, containers
+    up ~3h, POST /mcp 200. No commit needed — global containers.conf footgun tracked separately on card mn01-containers-conf-k8s-file-log-driver-d5ed5d.'
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'no-op: already fixed upstream — commit c0853539a56 (mcp-fleet sweep) added LogDriver=journald to both stacks/mn01
+    quadlets and deployed via container-quadlet-converge. Live verify on mn01: units active since 17:28, NRestarts
+    frozen at 2508, containers up ~3h, http://100.106.196.22:8004/mcp POST 200. All 5 mn01 quadlets audited — none
+    silently affected. Remaining footgun (containers.conf global k8s-file+log_tag) is tracked on card mn01-containers-conf-k8s-file-log-driver-d5ed5d.'
+- at: 2026-12-12 20:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-195818-found-2026-12-12-while-verifyi no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 20:02
+  from: chaba
+  text: 'merge-sweep: merged c164f738 (dispatch/20261212-195818-found-2026-12-12-while-verifyi from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-195818-found-2026-12-12-while-verifyi.md)
+    — auto-closed'
+- at: 2026-12-12 20:03
+  from: local
+  text: 'pub milestone: card verified: mn01-podman-conmon-k8s-file-logtag-crashloop on idc03 — merged c164f738 (dispatch/20261212-195818-found-2026-12-12-while-verifyi
+    from con01) -> origin/master — verified — auto- — merged c164f738 (dispatch/20261212-195818-found-2026-12-12-while-verifyi
+    from con01) -> origin/master — verified — auto-closed [evt-f9509daf9d3be182]'
+- at: 2026-12-12 20:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-195818-found-2026-12-12-while-verifyi,
+    branch dispatch/20261212-195818-found-2026-12-12-while-verifyi on con01'
+- at: 2026-12-12 20:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 20:08
+  from: chaba
+  text: 'session-end checkpoint 6b568144: 1 leftover file(s) committed'
+- at: 2026-12-12 20:08
+  from: chaba
+  text: banked 11 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 20:08
+  from: chaba
+  text: pushed dispatch/20261212-195818-found-2026-12-12-while-verifyi to origin
+- at: 2026-12-12 20:08
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261212-195818-found-2026-12-12-while-verifyi - not something
+    we can merge — close will block until merged'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 20:02
+  verified: true
+claim:
+  since: 2026-12-12 19:57
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 20:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-195818-found-2026-12-12-while-verifyi.md

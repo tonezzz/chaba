@@ -1,0 +1,77 @@
+---
+title: "QuantizedVectorIndex Persistable — .ann checkpoint coverage for flat,quantized banks"
+subtitle: >-
+  Card mddb-make-quantizedvectorindex-persistab-0047f4 (ref MEM-2158),
+  follow-up to the SRCH-023 coverage decision. Implemented upstream-first:
+  tradik/mddb PR #487 open; fork branch persist-quantized pushed to
+  tonezzz/mddb. Live .ann verification deferred to rollout card MEM-2160.
+icon: database-check
+date: 2026-12-10
+card: mddb-make-quantizedvectorindex-persistab-0047f4
+ref: MEM-2158
+status: done-code-complete-awaiting-rollout
+owner: devin
+
+summary: |
+  QuantizedVectorIndex was the only populated index on banks pinned
+  MDDB_VECTOR_ALGORITHMS=flat,quantized (idc03 leader/cms, idc01
+  leader+follower, con01 follower) and is not Persistable upstream, so
+  every boot re-quantized every stored vector of every quantized
+  collection. It now implements vec.Persistable via a new
+  persistKindQuantized=3 checkpoint section.
+
+  Section layout: u64 entry count, then per entry — str doc key, u64
+  fingerprint of the float32 vector, u8 type code (1 int8 / 2 int4, same
+  codes as MarshalQuantizedVector), u32 min, u32 max (float32 bits — the
+  vector's own calibration), u32 dims, u32 data length, data bytes.
+  Payload length is validated against type+dims before allocation;
+  entries are used only when vectorFingerprint(stored float) matches,
+  under the same half-covered staleness threshold as trained sections.
+
+  Supporting changes:
+  - quantizedCollection gained fingerprints map (computed in Add, which
+    already receives the float32 vector) and a mutation stamp backing
+    PersistStamp; Remove/DeleteCollection keep them in sync.
+  - indexChunkWhere consults pending.needs("quantized", ...) so vectors a
+    checkpoint already covers are not re-Added.
+  - loadVectorIndex offers disk-only collections their checkpoint for
+    the first time: restoreIndexes gained a names filter and is called
+    with {"quantized": true} for diskOnly (the only index they
+    populate); non-disk-only path unchanged.
+
+  Restored payloads are byte-identical to what a rebuild would quantize
+  (quantization is a pure function of the vector), so zero recall delta
+  — pure rebuild-skip, as specced. Flat stays non-persistable.
+
+artifacts:
+  upstream_pr: "https://github.com/tradik/mddb/pull/487 (head tonezzz:upstream/quantized-persist @ 60d7d80e, base main)"
+  fork_branch: "tonezzz/mddb persist-quantized @ 906cea45 (base fix/content-md-alias-mem1904 = deploy line)"
+  rollout_card: "mddb-build-rollout-quantized-persist-ima-69424e (MEM-2160)"
+
+verification: |
+  Unit/integration (all green):
+  - internal/vector: TestPersistQuantized{RoundTrip int8+int4,
+    RestoreReportsWhatItMissed, RestoreRefusesAnotherCorpus,
+    IgnoresUnquantizedCollections}; full package suite ok (24s).
+  - mddbd: TestVectorPersistDiskOnlyReadsQuantizedCheckpoint — disk-only
+    collection writes .ann on clean stop, second load logs "vector
+    indexes read from their checkpoint" caughtUp=0, answers identical,
+    float32 index stays empty. Full ./services/mddbd suite ok (203s).
+  - Same patch verified on BOTH bases: fork deploy base f4c064f5 and
+    upstream main (the touched files are identical between them except
+    vector_indexing.go/vector_handlers.go fork deltas, which the hunks
+    do not overlap).
+  Live verification (.ann artifacts + checkpoint-read journal lines on
+  a quantized-pinned bank) is MEM-2160 — needs image build + staged
+  rollout; not dispatched here per no-deploy rails.
+
+notes: |
+  - mn01 has no mddb-fork checkout and its github_deploy key is scoped
+    to chaba (clone OK, push denied). Worked via a clone inside the
+    worktree, then git-bundle -> scp -> fetch/push on tony-dell's
+    ~/CascadeProjects/mddb-fork (objects only, worktree untouched), and
+    gh pr create from tony-dell (gh authed as tonezzz there, not on
+    mn01).
+  - TestEveryConfigKeyIsClassified failed once mid-session — artifact of
+    checking out branches while the source-scanning test ran; passes
+    clean on both branches. Don't switch branches under a running suite.

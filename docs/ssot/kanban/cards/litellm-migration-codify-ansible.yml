@@ -1,0 +1,38 @@
+id: litellm-migration-codify-ansible
+title: Codify litellm-on-idc02 quadlets + idc03 forwarders into ansible/ssot
+column: done
+updated: 2026-12-06 18:19
+priority: low
+spec: 'MEM-1879 migration was hand-applied: litellm.container + litellm-db.container + litellm-spend-hook.service
+  on idc02 (~/.config/containers/systemd + ~/.config/systemd/user), litellm-fwd.socket/service + ada-relay-fwd.socket/service
+  on idc03, spend-hook.py state. Quadlets/forwarders are not in ansible playbooks or ssot.jobs.yml — host hygiene
+  declared-or-dead risk. Codify: idc02 quadlets (new playbook or extend an existing host playbook), idc03 forwarder
+  units (could be ssot.jobs.yml entries or a small playbook), litellm-spend-hook service declaration, and document
+  the rollback path (disable forwarders, enable+start idc03 litellm stack).'
+ref: OPS-1931
+comms:
+- at: 2026-12-06 17:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 18:19
+  from: devin
+  text: 'OPS-1931 DONE — hand-applied litellm migration artifacts codified + converged.
+
+
+    REPO (master 5d1bcdfe90d):
+
+    - stacks/idc02/litellm/ new canonical stack (config.yaml byte-identical to live, quadlets, stack.yml); litellm.container
+    carries MemoryMin=2G/MemoryMax=5G/MemorySwapMax=2G + Restart=always (earlyoom killed uncapped ~4.9G proxy on
+    idc02)
+
+    - stacks/idc03/litellm/stack.yml -> status: rollback (stale config warning, litellm-fwd.socket only live piece)
+
+    - ansible/files: idc02 litellm/litellm-db qu'
+- at: 2026-12-06 18:19
+  from: devin
+  text: closed by devin
+- at: 2026-12-06 18:19
+  from: devin
+  text: closed by devin
+action:
+  status: done

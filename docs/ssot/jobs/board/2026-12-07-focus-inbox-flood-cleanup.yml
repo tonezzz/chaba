@@ -1,0 +1,116 @@
+job: focus-inbox-render-handoff-flood-cleanup
+title: Focus-inbox flood residue — retention sweep + lesson-bank growth fix
+date: 2026-12-07
+domain: board
+card: focus-inbox-render-handoff-flood
+summary: >-
+  Card asked for cleanup options on the 2026-12-07 focus-inbox flood
+  residue and a review of why ada-ha-bank-devin-handoff hit 251k live
+  docs. Chose spec's (b)+(c): keep committed history, cap future
+  accumulation — implemented as a file-level retention sweep riding
+  kanban-commit plus scoped MDDB retention rules, AND found+fixed the
+  actual growth bug: bank_outcome_lessons harvested lessons: lines
+  from EVERY dispatch-outcome*.md in the worktree — dispatch
+  worktrees inherit ~981 committed outcome docs from master, so each
+  close-out re-banked the entire lesson history under a fresh tid
+  (~1.5k docs/close-out, ~99% duplicates). Harvest is now scoped to
+  the session's own outcome docs (untracked files + three-dot diff vs
+  origin/<default>).
+root_causes:
+  - >-
+    File flood (already stopped earlier same day): zombie
+    render-handoff-inbox.py on macbook + dedup bugs; fixes landed on
+    master (9748d7c2518 API-path dedup, 5c751e8b57f lesson-bank doc
+    exclusion). Residue: ~8,980 yml files still tracked.
+  - >-
+    Bank flood: dispatch_repos.bank_outcome_lessons globbed
+    dispatch-outcome*.md across the whole worktree. Every dispatch
+    worktree carries all outcome docs ever merged to master (981
+    files, 527 with lessons: blocks, 1,589 lesson lines total) — each
+    close-out POSTed up to ~1.5k lesson/<tid>/<n> docs. No doc-count
+    retention existed (maxRevisions caps revs/doc only). Result:
+    ada-ha-bank-devin-handoff = 251,450 docs / ~12k/day growth,
+    ~235k of them lesson/ duplicates.
+changes:
+  - >-
+    scripts/board/dispatch_repos.py — new _session_outcome_texts():
+    session-scoped outcome-doc discovery. Live worktree: untracked
+    dispatch-outcome*.md (git status --porcelain) UNION names added/
+    copied/modified by session commits (git diff --name-only
+    --diff-filter=ACMR origin/<default>...HEAD — three-dot so
+    merge-ins don't count). Worktree gone: same diff vs the session
+    branch on repo_root, contents via git show. Fallback to the
+    branch path when the worktree yields nothing. bank_outcome_lessons
+    consumes it and caps harvested lines at 50 (primer reads newest
+    ~500 anyway). Verified: fixture test — 2 historical outcome docs
+    on master + 1 session doc => only the session doc harvested, in
+    untracked/committed/branch-only modes. Existing unittest
+    test_lessons_banked_from_branch_when_worktree_gone passes;
+    merge-gate failures in the suite are pre-existing environmental
+    (no pytest on this host -> fail-closed gate).
+  - >-
+    scripts/board/focus-inbox-sweep.py (NEW) — retention+dedupe for
+    docs/ssot/focus-inbox/. Age sweep: delete top-level *.yml whose
+    filename date > --days (default 30, FOCUS_INBOX_RETENTION_DAYS);
+    non-dated names and handoff-*/TEMPLATE* prefixes never touched.
+    Dedupe sweep: group by filename slug, parse only groups >1,
+    keep newest per identical (focus.label, focus.text) — collapses
+    repost duplicates. Dry-run on this worktree: 657 files >30d
+    would go, 8,324 kept.
+  - >-
+    scripts/board/kanban-commit.sh — runs the age sweep every tick
+    (sub-second, filename-date only) and the dedupe sweep once daily
+    (gitdir date stamp; steady state parses ~0 files). Deletions are
+    staged by the existing `git add docs/ssot/focus-inbox/` loop and
+    ride the normal generated-paths commit. Best-effort (`|| true`).
+  - >-
+    scripts/ada/prune-old-docs.py — scoped bulk rules: entries may
+    now carry key_prefixes (key-namespace allowlist) and meta_any
+    ({meta field: [allowed values]}, absent field fails = keep).
+    sweep_bulk takes a list of rules per (collection, base) — one
+    /v1/export serves all, a doc is expired when ANY rule hits
+    (union). Scoped rules have NO deleteWhere/search fallback (those
+    APIs can't express the scope — an unscoped fallback would delete
+    handoff specs/memory); on /v1/export 404 they print "skipped (no
+    safe fallback)".
+  - >-
+    docs/ssot/infrastructure/ssot.mddb-retention.yml — two sweeps on
+    ada-ha-bank-devin-handoff (banks: [leader], daily 09:30 idc03
+    prune-old-docs job): lesson/+answer/ prefixes >30d (bulk) and
+    job/ prefix >180d gated meta_any status in
+    done|failed|superseded|answered — terminal only; running/
+    awaiting-user docs are live state (Ada devin_pending,
+    devin-dispatch-ledger-repair) and are never swept. spec/,
+    extract-*, devin-handoff/* memory keys untouched.
+verification:
+  - >-
+    python3 -m py_compile clean on all touched scripts; retention
+    YAML parses; entries() emits both new rules correctly.
+  - >-
+    tests.ada.test_lane_retention: 35 tests OK (covers
+    prune-old-docs POLICY).
+  - >-
+    _session_outcome_texts fixture test (tmp bare origin + main +
+    worktree): historical master outcome docs ignored; session doc
+    harvested when untracked, committed, and worktree-gone.
+  - >-
+    focus-inbox-sweep.py --dry-run: age 657 removed / 8,324 kept.
+  - >-
+    NOT run: full /v1/export dry-run of the 251k-doc collection
+    (flaky/slow under load; first real sweep is the daily job's job).
+follow_ups:
+  - >-
+    Existing ~235k lesson/ backlog self-drains: docs cross the 30d
+    window Nov 23 -> early Jan; steady state after the scoping fix is
+    ~1-15 lesson docs + a few job/answer docs per dispatch. A
+    one-time count-cap drain (keep newest N per tid) is possible but
+    unnecessary — noted, not implemented.
+  - >-
+    Focus-inbox file retention now deletes >30d entries daily via
+    kanban-commit on the served checkout — first live run deletes
+    ~657 files; watch the next kanban-commit log.
+  - >-
+    Stuck-running job/ docs are a repair problem, not deletion:
+    scripts/devin/devin-dispatch-ledger-repair.py runbook still
+    pending deployment (docs/ssot/jobs/board/
+    2026-11-26-devin-handoff-ledger-stuck-running.yml).

@@ -1,0 +1,148 @@
+id: nesttools-ha-write-proxy-door-board-api-619318
+title: 'NestTools: HA write-proxy door — board-api /ha or dedicated service holding HA tokens with per-identity
+  entity policy'
+column: done
+updated: 2026-12-09 08:49
+brief: 'Follow-on from nesttools-door-ha-actuation (SEC-1910 verdicts, 2026-12-08): voice-lane HA writes (control_entity,
+  tv_action, speaker.enroll) are accepted-risk under the in-lane acl_decision() boundary; devin mcp.ha_* bypass
+  it entirely. Design the door option (a) from the SEC-1901 audit.'
+priority: medium
+tags:
+- nesttools
+- security
+- ha
+- board-api
+- ada-voice
+spec: 'Finding chain: docs/reports/nesttools-write-door-audit-2026-12-06.md + verdicts recorded in docs/ssot/infrastructure/ssot.tools.yml
+  notes (rows ha.control_entity, media.tv_action, speaker.enroll, mcp.ha_home, mcp.ha_mn_ha_dev, mcp.ha_michael)
+  + trail docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml.
+
+
+  DECISION RECORDED 2026-12-08: voice-lane HA actuation = accepted-risk-with-reason (acl_decision resolver + confirm
+  gates are the declared boundary); devin mcp.ha_michael = restricted-allowlist (see sibling card); devin mcp.ha_home/mcp.ha_mn_ha_dev
+  = accepted-risk-with-reason.
+
+
+  WHY THE DOOR WAS DEFERRED (not rejected): a board-api /ha proxy today can only enforce transport+shape — per-entity/per-speaker
+  policy lives in acl_decision() and cannot cross the wire until the signed actor envelope exists (docs/kb/lane-identity-contract.md,
+  open questions; OPS-1890/1891 consumers). The real prize is TOKEN CUSTODY: today ada-voice backends and devin
+  mcp_config.json hold HA long-lived tokens / token-in-URL endpoints, so any lane compromise = full HA control regardless
+  of in-lane gates. A door holding tokens forces all mutations through one audited, policy-capable point.
+
+
+  DESIGN QUESTIONS TO ANSWER:
+
+  1. Read path: proxy ALL HA traffic (get_home_state etc. are high-frequency voice reads — latency + idc03 dependency)
+  or writes-only (reads keep direct tokens — custody only partial)?
+
+  2. Gate dependency: build now with asserted-actor (audit log + coarse lane rules, policy still in-lane) or wait
+  for signed actor (real per-entity enforcement)? Recommendation: design now, enforce when signed lands — the door
+  is the only place audit of every actuation can live.
+
+  3. Instances: tony-ha (tony-omen:9584 MCP / HA REST), michael-ha (100.80.105.88), mn-ha-dev (mn01:9585) — per-instance
+  token custody and policy scopes.
+
+  4. guest lane: CHABA_ALLOW + deny-patterns must map to door policy or stay in-lane.
+
+
+  DONE WHEN: a decision-ready design (door shape, token custody plan, actor-envelope dependency, migration order
+  for control_entity/tv_action/speaker.enroll + devin mcp.ha_*) is recorded — implementation is a follow-on once
+  the identity contract lands.'
+ref: SEC-1910
+comms:
+- at: 2026-12-08 21:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-09 08:37
+  from: chaba
+  text: classified as paid_frontier (kw:compare conf 1.00)
+- at: 2026-12-09 08:37
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:39
+  from: con01
+  text: claimed
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: started devin-task-20261209-083931-finding-chain-docs-reports-nes on con01 (dispatch)
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-door-wp-cms-writes] primer injected 8 lesson(s): WP writes from
+    ada-v; [nesttools-registry-drift-202612] registry drift remediated: ssot.tools.yml re-i; Write-door audit rows
+    keyed off the ssot.tools.yml `backend:` string can be stal; The card lives in the chaba kanban but the fix target
+    was the ada-voice repo — c; [nesttools-devin-mcp-provider-gates] primer injected 8 lesson(s): kind=provider
+    ; runbook docs/kb/lane-identity-contract.md: Lane identity cont'
+- at: 2026-12-09 08:43
+  from: devin
+  text: 'design pass in progress — evidence gathered: all live voice backends co-locate on idc03 loopback (door
+    adds ~0 latency for tony lanes), HA LLATs cannot be read-scoped (any lane token = full actuation, so writes-only
+    proxy = bypassable door), svc-* non-admin user precedent exists (ha-svc-user.py), per-lane LLATs already minted
+    for ada lanes. Drafting decision-ready design doc now.'
+- at: 2026-12-09 08:45
+  from: devin
+  text: 'DONE — decision-ready design recorded: docs/ssot/jobs/mcp-tools/2026-12-09-nesttools-ha-write-proxy-door-design.yml
+    (dispatch branch, commits e4fa5303f9b + a2bd90edd60). Answers: (1) FULL proxy not writes-only — HA tokens cannot
+    be read-scoped so any retained lane token = full actuation = bypassable door; reads served from door-side 5s
+    state cache. (2) Build now with per-lane door keys (verifiable credential, real lane policy today) + asserted
+    actor for audit; signed actor slots into verifier re'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-083931-finding-chain-docs-reports-nes no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep: merged fc4438a3 (dispatch/20261209-083931-finding-chain-docs-reports-nes from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-083931-finding-chain-docs-reports-nes.md)
+    — auto-closed'
+- at: 2026-12-09 08:46
+  from: local
+  text: 'pub milestone: card verified: nesttools-ha-write-proxy-door-board-api-619318 on idc03 — merged fc4438a3
+    (dispatch/20261209-083931-finding-chain-docs-reports-nes from con01) -> origin/master — verified — auto- — merged
+    fc4438a3 (dispatch/20261209-083931-finding-chain-docs-reports-nes from con01) -> origin/master — verified —
+    auto-closed [evt-7f490d7bfaa84345]'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-083931-finding-chain-docs-reports-nes,
+    branch dispatch/20261209-083931-finding-chain-docs-reports-nes on con01'
+- at: 2026-12-09 08:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 08:49
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 08:49
+  from: chaba
+  text: pushed dispatch/20261209-083931-finding-chain-docs-reports-nes to origin
+- at: 2026-12-09 08:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 08:49
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261209-083931-finding-chain-docs-reports-nes - not something
+    we can merge — close will block until merged'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 08:46
+  verified: true
+claim:
+  since: 2026-12-09 08:39
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 08:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-083931-finding-chain-docs-reports-nes.md

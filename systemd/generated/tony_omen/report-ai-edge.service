@@ -5,4 +5,5 @@ Description=Weekly AI edge feed -> CMS ai-edge-report page (Mon 06:00) (job:repo
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/report-ai-edge.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job report-ai-edge --host tony_omen --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

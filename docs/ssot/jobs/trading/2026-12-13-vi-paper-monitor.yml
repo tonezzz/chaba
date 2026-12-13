@@ -1,0 +1,80 @@
+title: 'vi-paper-monitor — weekly mark-to-market anomaly watch for the TH paper tracker'
+subtitle: ssot.jobs.yml entry + install record for scripts/vi-paper-monitor.py
+icon: clock
+
+decision:
+  summary: >
+    Card vi-paper-off-cycle-monitor-weekly-mark-a-da33ab. The quarterly
+    vi-paper-refresh job leaves up to ~3 months between marks; a fraud,
+    delisting, halt, or blown-earnings event would go unseen until the
+    next refresh. Added job `vi-paper-monitor` to
+    docs/ssot/infrastructure/ssot.jobs.yml plus scripts/
+    vi-paper-monitor.py, rendered units committed under
+    systemd/generated/tony_dell/, installed on tony_dell via
+    render-jobs --host tony_dell --ids vi-paper-monitor --install.
+  behavior: >
+    Weekly Sunday 06:00 Asia/Bangkok (after weekend bars settle,
+    RandomizedDelaySec=5min, Persistent catchup). The script loads
+    vi-paper.py + vi-backtest.py via importlib (the vi-flags-backtest.py
+    pattern) and runs the SAME mark-to-market path as `vi-paper.py
+    status`: fetch_bars_map(refresh=True — adjclose re-bases on new
+    dividends) -> mark_positions -> bench_value. NO scoring, NO trades,
+    NO ledger writes — read-only against
+    docs/reports/vi-paper-ledger.json.
+  alerts: >
+    Alert-only, one deduped board-api /inbox entry per anomaly
+    signature (state ~/var/chaba/vi-paper-monitor-state.json,
+    VI_PAPER_MONITOR_STATE override; re-alert only on signature change
+    or >28d persistence). Fires on: any holding ret <=-15% since entry
+    (blended cost basis); any holding <=-10% since the last weekly
+    mark (total_return_since vs state.asof); any holding stale-flagged
+    by mark_positions (no bars — delisted/halted/data gap); |portfolio
+    excess vs bench| >10pp since last refresh; ledger kill dict changed
+    vs last run (first run alerts only if status != alive). Normal
+    weeks print one journald summary line; emit_run: true writes the
+    job-runs envelope — no report spam, no ledger churn.
+  exits_stay_quarterly: >
+    Deliberate: the monitor surfaces WARNING visibility only. Position
+    exits remain a quarterly-refresh decision (kill criteria live in
+    vi-paper.py) or a manual Tony call — the inbox text says so
+    explicitly.
+  host_choice: >
+    tony_dell exec checkout, identical to vi-paper-refresh: market-data
+    job cluster, residential-IP Yahoo path, and the only checkout
+    where job-side state/scripts are precedented. condition_path on
+    scripts/vi-paper-monitor.py guards the not-yet-merged script — the
+    unit skips cleanly (condition fail is not a job failure, no
+    ExecStopPost emit) until chaba-repo-sync lands the file post-merge.
+  timeout: >
+    15m. Bars-only refetch of positions + ~79 bench names (~85 unique);
+    measured <1min cold on idc02 (79 bars fetches, 6 workers). The 45m
+    refresh timeout exists for fundamentals scoring — not needed here.
+  verification: >
+    scripts/vi-paper-monitor.py --dry-run on idc02 against the committed
+    ledger: fetched 79 symbols, marked port 998,498 THB (+0.00% since
+    2026-12-13 baseline), bench +0.00%, kill=alive, anomalies=0 —
+    correct silent-baseline behavior the day of the baseline refresh.
+    collect_anomalies unit-checked for all four alert classes (deep
+    loss, stale, excess divergence, kill change) — each fires with the
+    expected text. render-jobs --check: OK 476 jobs. tony_dell install
+    verified via rendered unit files + systemctl list-timers.
+  files:
+    - scripts/vi-paper-monitor.py (new — weekly mark + anomaly alerts)
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: vi-paper-monitor)
+    - systemd/generated/tony_dell/vi-paper-monitor.{service,timer}
+    - scripts/vi-paper.py, scripts/vi-backtest.py (unchanged — reused
+      via importlib)
+  caveats: >
+    State file is per-checkout (~/var/chaba/) — if the job ever moves
+    hosts the first run there re-baselines silently (weekly-delta and
+    kill-change checks need one prior state; absolute checks —
+    -15% entry, stale, >10pp excess — fire immediately). A mass-stale
+    week (Yahoo outage) produces ONE inbox line listing all stale
+    names, deduped 28d — noisy once, not weekly. Same-day reruns are
+    harmless (weekly deltas ~0). VI_PAPER_LEDGER env override works
+    via vi-paper.py for scratch verification.
+  note: >
+    No secrets required — public Yahoo/siamchart endpoints only, plus
+    the board-api /inbox POST (tailnet, no auth). emit_run: true wires
+    job-emit.py ExecStopPost (job-runs.jsonl + MDDB job-runs), matching
+    fleet convention.

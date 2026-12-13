@@ -31,7 +31,7 @@ def main():
     ap.add_argument("--level", default="intro",
                     choices=["intro", "working", "deep"])
     ap.add_argument("--source", default="chat",
-                    choices=["chat", "voice", "link"])
+                    choices=["chat", "voice", "link", "mining"])
     ap.add_argument("--content-file", required=True)
     ap.add_argument("--next-review", default="",
                     help="ISO date; default = learned_at + 7d (first spaced review)")

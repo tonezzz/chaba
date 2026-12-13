@@ -1,0 +1,86 @@
+title: Disk-response ansible lane — dig + gated archive-offload + cache-class handlers
+subtitle: OPS-2013 — codifies the 2026-12-06 manual disk-crisis loop into three dispatchable commands
+icon: gauge
+
+card: disk-response-playbooks
+date: 2026-12-06
+dispatch: 20261206-193730-today-s-manual-disk-crisis-loo (con01)
+status: part C landed in worktree — playbooks A+B already merged (PRs #326/#327)
+
+# ------------------------------------------------------------- context
+context: |
+  The manual disk-crisis loop (dig -> classify active/stale -> reclaim or
+  archive -> verify -> card) ran 4x by hand on 2026-12-06 across
+  omen/idc02/con01/dell. Existing ansible covered detect
+  (disk-headroom.yml, disk-trend-watch.py -> disk-auto-* cards) and the
+  safe-cache fix (disk-remediate.yml: uv/pip/journal). This card codifies
+  the three missing pieces so a disk-auto responder runs three commands
+  instead of manual ssh+du sessions.
+
+# ------------------------------------------------------------- shipped
+shipped: |
+  A) ansible/playbooks/disk-dig.yml (PR #326, merged earlier same day):
+     READ-ONLY whale-hunt — df mounts (same SKIP_FS/SKIP_MT filters as
+     disk-headroom) + du -x -d1 top-12 live-annotated via /proc cmdline +
+     nest-worker breakdown + recent-big-files ->
+     reports/ansible-benchmark/disk-dig/<ts>/<host>.json + summary.yml.
+     Verified live on idc02.
+  B) ansible/playbooks/archive-offload.yml (PR #327, merged): the verified
+     frigate/tier2 pattern — rclone copy -> rclone check --one-way MUST be
+     0-diff -> rm -rf prune path. Gates: --limit mandatory,
+     offload_apply=true required (default dry-run), offload_card required
+     for apply, gdrive remote preflight via rclone lsd. offload_prune
+     narrows delete to a subdir (frigate: archive parent, delete
+     storage/ only). Root-owned leftovers report PARTIAL, never silent.
+  C) THIS DISPATCH — disk-remediate.yml cache-class handlers:
+     - Chrome Service Worker CacheStorage sweep (already present from
+       the HA PWA 21G lesson: entries > disk_chrome_cache_age_days=7d
+       deleted only when total > disk_chrome_sw_cap_gib=5GiB; recurring
+       sweep because the cache regrows).
+     - NEW: devin sessions.db VACUUM — wal_checkpoint(TRUNCATE) +
+       VACUUM via python3 sqlite3, wrapped in `timeout 900`. Double gate:
+       `fuser <db>` must show no live holder AND post-cleanup avail must
+       exceed db_size + disk_devin_vacuum_headroom_gib (default 2 GiB —
+       VACUUM needs ~1x db temp space). Probes db+wal+shm bytes.
+     - NEW: root-owned escalation — count was already reported; now
+       `-e disk_escalate_card=<id>` posts a board-api /comment naming
+       the host + count so leftovers are never a silent fail.
+     - disk-trend-watch.py disk-auto card `help` text now spells out the
+       three-command responder loop (dig -> remediate -> offload).
+     - docs/runbooks/disk-pressure-ansible-remediate.md documents the
+       responder loop + the two new handlers.
+
+# ------------------------------------------------------------- gates
+safety: |
+  disk-remediate stays dry-run by default; every mutating task requires
+  disk_remediate_apply=true + disk_needs_fix + --limit (guard task fails
+  fast otherwise). The VACUUM adds two more gates on top: fuser idle and
+  post-cleanup headroom > db + 2 GiB. archive-offload NEVER deletes
+  without a clean `rclone check --one-way` — a dirty check aborts with
+  the remote copy left in place. Root-owned files are never auto-deleted
+  anywhere in the lane; they escalate via board comment.
+
+# ------------------------------------------------------------- verified
+verification: |
+  - ansible-playbook --syntax-check playbooks/disk-remediate.yml: clean.
+  - --check --diff --limit con01 -c local: 17 ok / 10 skipped, no
+    failures; assessment line shows devin-db size + fuser state +
+    root-owned count.
+  - --check --diff --limit con01 -c local -e disk_remediate_apply=true:
+    all fix tasks correctly skipped under check mode; no template errors
+    in apply-path conditionals.
+  - VACUUM snippet smoke-tested against a scratch sqlite3 db: OK.
+  - ssh --limit run from con01 to its own tailnet IP fails publickey —
+    same controller-self issue disk-headroom/disk-dig solve via
+    controller_self detection; run these playbooks from tony-dell (the
+    ansible controller) or use -c local for self-probes.
+
+# ------------------------------------------------------------- followups
+followups: |
+  - disk-auto cards generated before this change carry the old help text;
+    they pick up the new loop on next upsert (help is rewritten every
+    upsert_card call).
+  - sessions.db.* backup files (~5.5G each historically on omen) are NOT
+    auto-deleted — they are archival candidates for archive-offload.yml.
+  - The Chrome SW sweep is recurring by design; if regrowth outpaces the
+    7d/5GiB caps, tighten disk_chrome_cache_age_days or add a hard cap.

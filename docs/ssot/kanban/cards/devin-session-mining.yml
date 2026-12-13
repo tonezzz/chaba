@@ -1,0 +1,224 @@
+id: devin-session-mining
+title: 'Cross-session mining: distill recurring lessons/patterns from session summaries'
+column: done
+updated: 2026-12-09 06:04
+brief: Periodic job that batch-reads devin session summaries since last run and extracts recurring themes (repeated
+  mistakes, procedures that never got a pointer note, repeated asks) into lessons/cards, deduped by topic slug.
+  The per-session finish-and-close sweep only captures what agents remember in the moment; nothing mines the ~1740-file
+  history for cross-session patterns. ssot.repeat-asks.yml only counts what agents bothered to log.
+priority: medium
+spec: 'Source material: ~/.local/share/devin/cli/summaries/history_*.md (post-prune: only young/unaudited files
+  remain locally — the durable corpus is MDDB ada-ha-bank-devin-tony incl. .ovf-N chunks) plus sessions.db for live
+  sessions. Suggest weekly dispatch or systemd job on tony_omen: sample N recent sessions, LLM pass (litellm env
+  pattern like backlog-spec-enrich) extracting candidate lessons -> lesson-add.py upsert by topic slug; recurring
+  process misses -> audit-miss-style cards. Output: chaba-lessons topics + optional ssot.learning.* entries. Guard:
+  dedupe against existing lessons (upsert by slug handles it); never write ada-* banks.'
+ref: DEV-2022
+comms:
+- at: 2026-12-06 19:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (250e368) [2026-12-07T05:00]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (bafa0e1)
+    [2026-12-07T05:00] — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (250e368) [2026-12-07T04:58]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (a69e2bf) [2026-12-07T04:55]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (d838bf2)
+    [2026-12-07T04:53] — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (9748d7c) [2026-12-07T04:45]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (7786d0a) [2026-12-07T04:40]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (db76a11)
+    [2026-12-07T04:39] — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (baf5247) [2026-12-07T04:37]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (6d51c5a) [2026-12-07T04:37]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (2c08b55) [2026-12-07T04:29]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (bd60790) [2026-12-07T04:28]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (d3950ca) [2026-12-07T04:28]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (bd60790)
+    [2026-12-07T04:27] — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (bd60790) [2026-12-07T04:26]
+    — maps to DEV-2022'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (9bc0ba4) [2026-12-07T04:21]
+    — maps to DEV-2022'
+- at: 2026-12-08 22:07
+  from: chaba
+  text: classified as codemod (kw:recurring conf 1.00)
+- at: 2026-12-08 22:07
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.69 > 0.7)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.49 > 1.5)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: '[auto-dispatch] wave 49 (2026-12-08 22:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:33
+  from: mn01
+  text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: started devin-task-20261209-033402-source-material-local-share-de on mn01 (dispatch)
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [session-mining-gateway-blocked-20261207] primer injected 8 lesson(s): Live
+    idc0; `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson; The session-audit marker
+    and summary corpus live on tony-macbook (`~/.local/shar; session ids in sessions.db are friendly names (''chain-fact''),
+    NOT the dispatch t; [gc-decision-1239-remote-branches-on-chab-5b2ba8] primer injected 8 lesson(s): m; [lessons-mddb-mirror-thin]
+    finished (ok): exit=0 /.local/shar'
+- at: 2026-12-09 03:36
+  from: devin
+  text: 'picked up: session-mining.py + weekly idc03 job already exist (report-only). Delta per spec = promote path:
+    recurring lesson findings -> /lesson upsert, process-miss findings -> audit-miss-* cards via board-api. Implementing
+    now.'
+- at: 2026-12-09 03:42
+  from: devin
+  text: 'done (branch dispatch/20261209-033402-source-material-local-share-de, commits 26a8659+b01e8ba). session-mining.py
+    gained --promote: recurring findings (>=2 verified sessions or >=2 batches; caps 3 lessons + 2 cards/run) file
+    /lesson upserts by topic slug (existing topics skipped — curated content never auto-appended) and audit-miss-session-mining-*
+    backlog cards via board-api; source=mining added to LESSON_SOURCES w/ link fallback. Weekly job stays idc03
+    (spec suggested tony_omen — litellm-chaba'
+- at: 2026-12-09 03:43
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261209-033402-source-material-local-share-de/transcript.json
+    | devin-task-20261209-'
+- at: 2026-12-09 03:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 03:43
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 03:43
+  from: chaba
+  text: pushed dispatch/20261209-033402-source-material-local-share-de to origin
+- at: 2026-12-09 03:43
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 03:43
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 03:46
+  from: chaba
+  text: 'merge-sweep: merged 1eddf1e9 (dispatch/20261209-033402-source-material-local-share-de from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-033402-source-material-local-share-de.md)
+    — auto-closed'
+- at: 2026-12-09 03:46
+  from: local
+  text: 'pub milestone: card verified: devin-session-mining on idc03 — merged 1eddf1e9 (dispatch/20261209-033402-source-material-local-share-de
+    from mn01) -> origin/master — verified — auto-c — merged 1eddf1e9 (dispatch/20261209-033402-source-material-local-share-de
+    from mn01) -> origin/master — verified — auto-closed [evt-1df7c8cae9ad000e]'
+- at: 2026-12-09 03:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-033402-source-material-local-share-de,
+    branch dispatch/20261209-033402-source-material-local-share-de on mn01'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (317355d) [2026-12-08T20:52]
+    — maps to DEV-2022'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (1eddf1e) [2026-12-08T20:49]
+    — maps to DEV-2022'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (5292082) [2026-12-08T20:48]
+    — maps to DEV-2022'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (1eddf1e) [2026-12-08T20:47]
+    — maps to DEV-2022'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261209-033402-source-material-local-share-de/transcript.json | devin-task-20261209-033402-source-material-local-share-de.service:
+    Consumed 53.751s CPU time over 8min 40.328s wall clock time, 616.5M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-09 03:33
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 03:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-033402-source-material-local-share-de.md

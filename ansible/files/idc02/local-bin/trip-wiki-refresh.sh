@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # trip-wiki-refresh.sh — regenerate the Cape Town trip wiki + calendars from
-# the Drive _sources and upload only when the QC gate is green.
+# the Drive _sources and upload only when the QC gate is green. Then mirror
+# the AI brief into the trip NotebookLM notebook (best effort, never fatal).
 #
 # Managed by chaba ansible (playbooks/trip-wiki-refresh.yml) and scheduled by
 # the systemd user timer from ssot.jobs.yml job trip-wiki-refresh (idc02).
@@ -59,6 +60,13 @@ fi
 # 4. Regenerate + QC + upload. make_all.sh runs check_outputs.py and exits
 #    non-zero on a QC failure, so nothing is uploaded when artifacts drift.
 bash "$WORK/make_all.sh"
+
+# 5. Mirror the regenerated AI brief into the trip NotebookLM notebook.
+#    Non-fatal by design: the Drive artifacts are the product and the
+#    notebook is a convenience copy (push_notebook.py warns and exits 0 on
+#    API trouble; it skips when the brief hash is unchanged).
+python3 "$WORK/push_notebook.py" --state-dir "$STATE" \
+  || echo "WARN: notebook push failed; Drive artifacts are up to date"
 
 rm -f "$STATE/review-needed"
 echo "trip-wiki-refresh OK $(date -u +%FT%TZ)"

@@ -36,11 +36,12 @@
 set -uo pipefail
 REPO="${KANBAN_REPO:-$HOME/CascadeProjects/chaba-tony-dell}"
 # Kept in sync with git-safe-pull.sh's default GENERATED_RE plus the
-# board statics path: the writer checkout also has non-kanban producers
-# (dev-system assess, host-roles writers) whose files collide on every
-# autostash pop — a narrow kanban-only regex left those "for manual
-# merge" and wedged the tree + spammed the ops-guard card each cycle.
-GENERATED_RE='^(docs/ssot/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/)'
+# writer checkout's own producer paths (board statics, education/lesson
+# report dirs). Narrowed 2026-12-07 (OPS-2018): the ^docs/ssot/ blanket
+# upstream-wins'd hand-edited SSOT source on pull races — silent local
+# loss (data-census manifest, job entries). Producer-owned paths only
+# now; hand-edited files surface as visible conflicts instead.
+GENERATED_RE='^(docs/ssot/generated/|docs/ssot/jobs/|docs/ssot/focus-inbox/|docs/ssot/kanban/cards/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/)'
 # Auto-writer ownership boundary (incidents 4af10b4c5c and 56aac6476c):
 # this sweep owns GENERATED board state only. It must never commit code or
 # the hand-maintained SSOT prose — both used to ride in from a stale writer
@@ -320,6 +321,24 @@ git_lock_retry() {
 # the first `git add` below (whose failure is swallowed by `|| true`) —
 # clear it now so this tick commits normally. Live locks are untouched.
 recover_stale_index_lock || true
+
+# Focus-inbox retention (card focus-inbox-render-handoff-flood,
+# 2026-12-07): inbox entries are transient by design — nothing used to
+# remove them (~9k top-level files in ~10 weeks, incl. ~3.6k repost
+# duplicates from the renderer dedup bug). Age sweep runs every tick
+# (filename-date only, sub-second); the content-dedupe pass runs once a
+# day — it parses only filename-slug groups with >1 member, so steady
+# state costs ~0. Deletions are staged by the `git add` loop below and
+# ride the normal generated-paths commit. Best-effort: a sweep failure
+# must never wedge the board commit.
+python3 scripts/board/focus-inbox-sweep.py \
+    --inbox docs/ssot/focus-inbox >/dev/null 2>&1 || true
+_inbox_dedupe_stamp="$gitdir/focus-inbox-dedupe-$(date +%F)"
+if [ ! -f "$_inbox_dedupe_stamp" ]; then
+    python3 scripts/board/focus-inbox-sweep.py \
+        --inbox docs/ssot/focus-inbox --dedupe >/dev/null 2>&1 \
+        && touch "$_inbox_dedupe_stamp" || true
+fi
 
 for d in docs/ssot/kanban/ docs/ssot/focus-inbox/ stacks/web/public/apps/board/ docs/reports/education-maintenance/ docs/reports/lesson-audit/; do
     [ -d "$d" ] && git_lock_retry git add "$d" ":(exclude)${PROTECTED_PATH}" >/dev/null 2>&1 || true

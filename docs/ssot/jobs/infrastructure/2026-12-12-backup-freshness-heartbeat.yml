@@ -1,0 +1,90 @@
+id: 2026-12-12-backup-freshness-heartbeat
+title: Backup freshness heartbeat — push-model producer heartbeats + idc03 watcher
+card: backup-freshness-heartbeat
+date: 2026-12-12
+runner: devin-dispatch worktree (build-only; no push/deploy)
+
+context: >-
+  Card spec (PUSH MODEL): each backup producer reports success+snapshot-age
+  after each run; one watcher on idc03 alerts on staleness. Anti-SPOF: each
+  host reports its own; idc03 is the only aggregation point and heartbeats
+  queue in board-api state if it is down. Depends on SYS-2208 for gdrive
+  repos to actually exist — infra is built against all declared repos now.
+
+architecture:
+
+  endpoint:
+    file: scripts/board/board-api.py
+    detail: >-
+      POST /backup-heartbeat {repo, ok?, age_h?, host?, unit?, src?} and
+      GET /backup-heartbeat. State lives OFF-repo at
+      ~/.local/state/board-api-backup-hb/heartbeats.json under its own flock
+      /tmp/board-api-backup-hb.lock (same posture as /ready,
+      BOARD_API_READY_STATE precedent) — heartbeat writes never touch the
+      card flock or re-render. repo slug validated ^[a-z0-9][a-z0-9._-]{0,79}$,
+      map capped at 500 repos, `at` is server receipt time, latest wins
+      wholesale per repo.
+
+  declared_set:
+    file: docs/ssot/ssot.backup-repos.yml
+    detail: >-
+      19 declared repos (restic-<host>-<tier> per restic_backup host,
+      mddb-backup-idc02/idc03, mddb-backups-offload-idc02,
+      secrets-backup-idc03, obsidian-vault-backup-idc03, yomi-backup-idc03,
+      gdrive-backup-idc02, ada-memory-backup(-mirror)-tony-omen,
+      ha-config-backup-tony-omen, backup-configs-tony-omen). Excluded
+      non-producer jobs listed in-file (backup-freshness-watch itself,
+      mddb-pre-upgrade-prune, dell-restic-check). Each entry carries unit,
+      host, optional age_glob/restic/fail_job for producer age reporting.
+
+  producer_hook:
+    files:
+      - scripts/backup-heartbeat-render.py
+      - scripts/ops/backup-heartbeat-report.sh
+      - ansible/playbooks/backup-heartbeat-converge.yml
+    detail: >-
+      Rendered per-host systemd user drop-ins
+      ~/.config/systemd/user/<unit>.service.d/zz-backup-heartbeat.conf:
+      ExecStartPost posts a success heartbeat (age via --glob/--restic
+      detection in backup-heartbeat-report.sh), ExecStopPost guarded by
+      $SERVICE_RESULT != success posts the failure leg. Playbook is
+      read-only --check preflight by default; -e backup_heartbeat_apply=true
+      gates apply. fleet-restic already POSTs board-api on failure — the
+      drop-in adds the success+age leg uniformly across all producers.
+
+  watcher:
+    file: scripts/ops/backup-freshness-watch.py
+    job: backup-freshness-watch (ssot.jobs.yml, host idc03, every 30min,
+         timeout 5m; rendered units in systemd/generated/idc03/)
+    detail: >-
+      Reads GET /backup-heartbeat, diffs against ssot.backup-repos.yml.
+      Flags stale (>26h), no-heartbeat (dead producer — distinguishes
+      'never ran' from 'ran and failed'), reported-failure (ok:false), and
+      undeclared-heartbeat-repo (new backup job not in declared set — same
+      loud-fail pattern as job-health-sweep). Alerts via board-api
+      /comment on auto card backup-auto-freshness + /inbox; auto-close when
+      green. Exit 1 when board-api unreachable or repos manifest empty.
+
+  converge_digest:
+    file: scripts/ops/converge-check.py
+    detail: >-
+      6 CONVERGES entries (tony-dell, tony-omen, idc02, idc03, mn01,
+      tony-macbook; con01 excluded — no declared repos). Apply var
+      backup_heartbeat_apply. .d/ paths trip MANUAL_PATTERNS so the pair
+      stays digest-only — drift detected + carded, never auto-applied.
+
+verification:
+  - "python3 -m unittest tests.board.test_board_api_backup_heartbeat — 6 tests OK"
+  - "py_compile all new/changed scripts; bash -n producer helper"
+  - "yaml.safe_load on ssot.backup-repos.yml, ssot.jobs.yml, converge playbook"
+  - "render-jobs.py --check: OK 464 jobs, 8 hosts; render-jobs-catalog.py regenerated"
+  - "backup-heartbeat-render.py output verified for idc03 (6 units)"
+  - "watcher --no-alert against stub board-api: all 19 repos flagged
+     no-heartbeat, stale/reported-failure/undeclared-repo paths exercised;
+     unreachable board-api exits 1"
+
+not_done_live:
+  - "No board-api restart, no unit installs, no ansible apply — dispatch is
+     build-only. First live alert requires the converge playbook apply +
+     board-api deploy of the new endpoint."
+  - "gdrive-backup-idc02 declared but depends on SYS-2208 mirror job landing."

@@ -1,0 +1,135 @@
+id: ansible-mcp-scripts-converge
+title: 'ansible: converge ~/.config/devin/mcp-scripts + helper scripts into repo-managed state'
+column: done
+updated: 2026-12-12 04:25
+priority: medium
+tags:
+- ansible
+- mcp
+- devin
+- drift
+spec: 'GAP (found 2026-12-03): the GitHub MCP fix (GITHUB_TOOLSETS=default,actions + allowlist.github.json +4 tools)
+  was hand-applied to ~/.config/devin/mcp-scripts/ on tony-dell and mirrored to macbook — ZERO drift protection.
+  Host rebuild or sibling-session edit silently loses it; SYS-1718 carded the change but the files themselves are
+  unmanaged.
+
+
+  GOAL: mcp-scripts (run-*.sh wrappers, mcp-allowlist.py, allowlist.*.json, mcp-single-instance.sh) and similar
+  ~/.local/bin helper scripts become ansible-managed per-host files, like the sudoers-* pattern.
+
+
+  SCOPE:
+
+  1. Inventory: what lives in ~/.config/devin/mcp-scripts/ on each host (tony-dell controller, macbook, idc03?)
+  — which files are identical vs host-specific.
+
+  2. Move canonical copies into ansible/files/<host>/mcp-scripts/ (or a shared dir + per-host overrides), deployed
+  by base playbooks with the existing visudo-style validate pattern (bash -n for scripts, json.load for allowlists).
+
+  3. Exclude secrets: allowlists/configs only — token env vars stay in ~/.config/secrets/.
+
+  4. Drift audit: hash-compare live vs repo in converge-check or host-software audit.
+
+
+  DONE WHEN: all mcp-scripts on managed hosts render from repo; a hand-edit is detected as drift; SYS-1718 github-mcp
+  changes survive rebuild.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-04 15:14
+  verified: true
+ref: DEV-1728
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 14:04
+  from: chaba
+  text: classified as devin (fallback conf 0.13)
+- at: 2026-12-04 14:04
+  from: devin
+  text: queued for processing
+- at: 2026-12-04 14:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-04 14:04
+  from: con01
+  text: claimed
+- at: 2026-12-04 14:06
+  from: chaba
+  text: started devin-task-20261204-140620-gap-found-2026-12-03-the-githu on con01 (dispatch)
+- at: 2026-12-04 14:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller,
+    rea; Repo unit files and live `~/.config/systemd/user` units drift independently — `s; [ansible-fleet-service-drift]
+    RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20
+    (idc02 controller): re-; [config-drift-audit] 2026-12-02 drift-audit parser fix (e8ce966e48a): ansible''s ;
+    [gemini-live-cap-rekey] REKEY DONE 2026-12-02 (Devin): new pa'
+- at: 2026-12-04 14:30
+  from: devin
+  text: 'Inventory done: mcp-scripts live on 5 hosts (dell 25 managed files, macbook 24, omen 26, idc03 4, idc02
+    2). Found: repo scripts/mcp-scripts is stale (pre-SYS-1718 run-github-mcp.sh, pre-DevNULL playlive-hosts-loader.py),
+    live-only files (mcp-allowlist.py, allowlists, proxies), per-host path variants (chaba vs chaba-tony-dell),
+    idc03 allowlists are ssh-relay variants missing the 4 new github actions tools, macbook mcp-notebooklm.sh stale,
+    omen allowlist.alphavantage.json embeds a live API key (wi'
+- at: 2026-12-04 14:51
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.39467306774528854 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-04 15:08
+  from: devin
+  text: 'DONE (dispatch branch, 2 commits, not pushed/deployed). ~/.config/devin/mcp-scripts is now ansible-managed:
+    ansible/files/mcp-scripts/ shared pool (28 files, incl. previously-untracked mcp-allowlist.py/proxies/allowlists)
+    + per-host overrides (tony-omen chaba-paths, idc03 ssh-relay allowlists w/ SYS-1718 actions tools). New ansible/playbooks/deploy-mcp-scripts.yml:
+    per-host matrix, sha256 DRIFT-AUDIT verdicts, bash -n/ast.parse/json.load validate, unmanaged|exempt|junk reporting
+    (alphavantage ke'
+- at: 2026-12-04 15:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261204-140620-gap-found-2026-12-03-the-githu no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-04 15:15
+  from: chaba
+  text: 'merge-sweep: merged b85b710c (dispatch/20261204-140620-gap-found-2026-12-03-the-githu from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261204-140620-gap-found-2026-12-03-the-githu.md)
+    — auto-closed'
+- at: 2026-12-04 15:15
+  from: local
+  text: 'pub milestone: card verified: ansible-mcp-scripts-converge on idc03 — merged b85b710c (dispatch/20261204-140620-gap-found-2026-12-03-the-githu
+    from con01) -> origin/master — verified — auto- — merged b85b710c (dispatch/20261204-140620-gap-found-2026-12-03-the-githu
+    from con01) -> origin/master — verified — auto-closed [evt-92e45afb49cd6e28]'
+- at: 2026-12-04 15:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261204-140620-gap-found-2026-12-03-the-githu,
+    branch dispatch/20261204-140620-gap-found-2026-12-03-the-githu on con01'
+- at: 2026-12-04 15:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-04 15:23
+  from: chaba
+  text: banked 1173 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-04 15:23
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261204-140620-gap-found-2026-12-03-the-githu'':
+    No such file or directory'
+- at: 2026-12-04 15:23
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-12-04 15:23
+  from: chaba
+  text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nremote:
+    error: refusing to update checked out branch: refs/heads/master        \nremote: error: By default, updating
+    the current bran — close will block until merged"
+- at: 2026-12-12 04:25
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-04 14:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-04 15:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261204-140620-gap-found-2026-12-03-the-githu.md

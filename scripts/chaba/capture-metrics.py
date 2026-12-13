@@ -24,6 +24,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import os
 import re
 import statistics
 import sys
@@ -53,6 +54,11 @@ POINTER_SINKS = {"ssot", "kb", "oc-note"}
 MISS_INSTRUMENTED_SINCE = "2026-11-23"
 POINTER_LOG = Path.home() / ".local/share/chaba/capture/pointer-incidents.yml"
 INFO_FIND_AUDIT_ROOT = Path.home() / ".cache/devin/info-find"
+# AUD-2023: devin-session-audit coverage ledger, appended by
+# scripts/devin/devin-session-audit-coverage.py --record at audit end.
+DEVIN_AUDIT_LEDGER = Path(os.environ.get(
+    "DEVIN_AUDIT_COVERAGE_LEDGER",
+    str(Path.home() / ".local/share/devin/session-audit-coverage.jsonl")))
 
 
 def is_producer_artifact(source_id: str) -> bool:
@@ -305,6 +311,89 @@ def time_to_find_signal(root: Path = INFO_FIND_AUDIT_ROOT) -> dict[str, Any]:
     return out
 
 
+def devin_audit_coverage_signal(
+        ledger: Path = DEVIN_AUDIT_LEDGER) -> dict[str, Any]:
+    """Devin session-audit coverage triple (AUD-2023).
+
+    Rows are appended by `scripts/devin/devin-session-audit-coverage.py
+    --record` at the end of each devin-session-audit run. Until the first
+    recorded audit the signal is `unmeasurable` — the ledger starting empty
+    is expected, not a gap.
+    """
+    source = str(ledger)
+    if not ledger.exists():
+        return {
+            "status": "unmeasurable",
+            "source": source,
+            "as_of": AS_OF,
+            "proposal": (
+                "Run `python3 scripts/devin/devin-session-audit-coverage.py "
+                "--record --audited <n>` at the end of each "
+                "devin-session-audit pass (SKILL.md step 8)."
+            ),
+            "owner": "devin-session-audit skill",
+        }
+    rows = []
+    try:
+        for line in ledger.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+    except (OSError, ValueError) as exc:
+        return {
+            "status": "unmeasurable",
+            "source": source,
+            "as_of": AS_OF,
+            "proposal": f"ledger unreadable/corrupt: {exc}",
+            "owner": "devin-session-audit skill",
+        }
+    rows = [r for r in rows if isinstance(r, dict)]
+    if not rows:
+        return {
+            "status": "unmeasurable",
+            "source": source,
+            "as_of": AS_OF,
+            "proposal": "ledger exists but has no rows yet",
+            "owner": "devin-session-audit skill",
+        }
+    latest = rows[-1]
+    audited = [r for r in rows
+               if isinstance(r.get("sessions_audited"), int)
+               and r["sessions_audited"] > 0
+               and isinstance(r.get("sessions_with_capture_evidence"), int)]
+    ratios = [r["sessions_with_capture_evidence"] / r["sessions_audited"]
+              for r in audited]
+    return {
+        "status": "measured",
+        "source": source,
+        "as_of": str(latest.get("at") or "")[:10] or AS_OF,
+        "audit_runs": len(rows),
+        "latest": {
+            "at": latest.get("at"),
+            "sessions_in_window": latest.get("sessions_in_window"),
+            "sessions_audited": latest.get("sessions_audited"),
+            "sessions_with_capture_evidence":
+                latest.get("sessions_with_capture_evidence"),
+            "evidence_ratio": latest.get("evidence_ratio"),
+        },
+        "evidence_ratio_min": round(min(ratios), 3) if ratios else None,
+        "evidence_ratio_mean": (
+            round(sum(ratios) / len(ratios), 3) if ratios else None),
+        # top-level mirrors of latest so the summary table can show them
+        "sessions_in_window": latest.get("sessions_in_window"),
+        "sessions_audited": latest.get("sessions_audited"),
+        "sessions_with_capture_evidence":
+            latest.get("sessions_with_capture_evidence"),
+        "evidence_ratio": latest.get("evidence_ratio"),
+        "note": (
+            "evidence_ratio is a floor: the capture-evidence grep is broad "
+            "(lesson|card|ssot|focus-inbox|commit) so ratios near 1.0 are "
+            "expected; sustained drops below ~0.5 mean the finish-and-close "
+            "capture sweep is being skipped (SKILL.md step 8)."
+        ),
+        "refresh": "python3 scripts/devin/devin-session-audit-coverage.py --record",
+    }
+
+
 def matrix_precision(entries: list[dict[str, Any]]) -> dict[str, Any]:
     creates = [e for e in entries if e.get("action") == "create"]
     kanban_creates = [e for e in creates if e.get("proposed_sink") == "kanban"]
@@ -352,6 +441,7 @@ def render(entries: list[dict[str, Any]], ledger: Path) -> str:
         ("Miss rate", miss_signal()),
         ("Stale-pointer incidents", stale_pointer_signal(entries)),
         ("Time-to-find", time_to_find_signal()),
+        ("Devin session-audit coverage", devin_audit_coverage_signal()),
     ]
     out = [
         "# Phase D capture metrics — baseline",
@@ -368,7 +458,11 @@ def render(entries: list[dict[str, Any]], ledger: Path) -> str:
         for key in ("total_asks", "count", "asks_per_week", "misses_per_week",
                     "run_count", "run_median_elapsed_ms", "top_result_pct",
                     "session_count", "session_median_elapsed_ms",
-                    "verified_resolved_pct", "mean_source_hops", "stale_days"):
+                    "verified_resolved_pct", "mean_source_hops", "stale_days",
+                    "audit_runs", "evidence_ratio_min",
+                    "evidence_ratio_mean", "sessions_in_window",
+                    "sessions_audited", "sessions_with_capture_evidence",
+                    "evidence_ratio"):
             if key in s and s[key] is not None:
                 value += f"{key}={s[key]} "
         value = value.strip() or s["status"]

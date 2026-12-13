@@ -1,0 +1,172 @@
+id: 2026-12-07-host-local-job-scripts-converge
+title: ~/.local/bin job-script convergence — inventory, triage, converge, guard (SYS-2046)
+card: host-local-job-scripts-converge
+at: 2026-12-07
+host_checked: mn01 (dispatch worktree); live probes via ssh idc02/idc03/tony-dell/tony-omen/macbook
+kind: manifest-converge + repo-adds (dispatch worktree, not deployed)
+
+summary: >-
+  Card premise partially stale: of 38 ssot.jobs exec lines referencing
+  ~/.local/bin (30 unique scripts across 6 hosts), 25 lines / 15 unique
+  scripts were ALREADY version-controlled via ansible/files/<host>/local-bin/
+  (byte-identical live copies, zero drift) and 10 lines / 10 unique scripts
+  already had canonical copies in scripts/ (9 byte-identical, 2 stale-local
+  vs newer-repo). True unmanaged set was only 5 scripts; all 5 are now in
+  the repo and their exec lines repointed. 22 exec lines changed total.
+  Phase-4 guard already existed (audit-hosts _local_bin_drift +
+  local-bin-census-report classify/referenced_by) — verified it flags
+  exactly the host-local+referenced class and clears everything post-change.
+
+phase1_inventory:
+  note: >-
+    Every ssot.jobs exec (or condition_path) matching %h/.local/bin or
+    /home/tony/.local/bin at HEAD before this change. size=bytes,
+    mtime=mtime on the job host (YYYY-MM-DD, host-local tz).
+  entries:
+    - {job: litellm-liveliness-guard, host: idc03, script: litellm-liveliness-guard.sh, size: 2607, mtime: '2026-12-06'}
+    - {job: devin-cleanup, host: tony_dell, script: devin-cleanup.sh, size: 2197, mtime: '2026-09-11'}
+    - {job: yomi-backup, host: idc03, script: yomi-backup.sh, size: 965, mtime: '2026-10-19'}
+    - {job: mcp-debug-h3-sync, host: tony_dell, script: mcp-debug-h3-sync.sh, size: 2918, mtime: '2026-10-25'}
+    - {job: tony-dell-health-snapshot, host: tony_dell, script: health-snapshot.sh, size: 3798, mtime: '2026-09-22'}
+    - {job: obsidian-vault-backup, host: idc03, script: obsidian-vault-backup.sh, size: 449, mtime: '2026-12-06'}
+    - {job: mddb-backup-offload, host: idc03, script: mddb-backup-offload.sh, size: 6246, mtime: '2026-11-23'}
+    - {job: fleet-restic-backup, host: idc02, script: fleet-restic-backup.sh, size: 5043, mtime: '2026-12-02'}
+    - {job: fleet-restic-backup, host: idc03, script: fleet-restic-backup.sh, size: 5043, mtime: '2026-12-02'}
+    - {job: fleet-restic-backup, host: tony_omen, script: fleet-restic-backup.sh, size: 5043, mtime: '2026-12-02'}
+    - {job: fleet-restic-backup, host: mn01, script: fleet-restic-backup.sh, size: 5043, mtime: '2026-12-02'}
+    - {job: staleness-sentinel, host: tony_dell, script: staleness-sentinel.sh, size: 7276, mtime: '2026-10-08'}
+    - {job: devin-dispatch-watch, host: tony_omen, script: devin-dispatch-watch, size: 18952, mtime: '2026-11-26'}
+    - {job: devin-dispatch-watch, host: mn01, script: devin-dispatch-watch, size: 18952, mtime: '2026-11-26'}
+    - {job: devin-watchdog, host: tony_dell, script: devin-desktop-watchdog.sh, size: 15576, mtime: '2026-11-24'}
+    - {job: devin-watchdog, host: tony_omen, script: devin-desktop-watchdog.sh, size: 15576, mtime: '2026-11-24'}
+    - {job: devin-watchdog, host: macbook, script: devin-desktop-watchdog.sh, size: 15576, mtime: '2026-12-06'}
+    - {job: dell-restic-critical, host: tony_dell, script: dell-restic-backup.sh, size: 1862, mtime: '2026-12-06'}
+    - {job: dell-restic-home, host: tony_dell, script: dell-restic-backup.sh, size: 1862, mtime: '2026-12-06'}
+    - {job: dell-restic-offsite, host: tony_dell, script: dell-restic-offsite-copy.sh, size: 1753, mtime: '2026-11-18'}
+    - {job: open-jev-reclaim, host: tony_omen, script: open-jev-reclaim.sh, size: 602, mtime: '2026-11-26'}
+    - {job: line-chat-timeline, host: idc03, script: line-chat-timeline.py, size: 12260, mtime: '2026-11-25'}
+    - {job: or-key-watch, host: idc03, script: or-key-watch.py, size: 2270, mtime: '2026-12-06'}
+    - {job: rika-hmi-watch, host: idc03, script: rika-hmi-watch.sh, size: 3556, mtime: '2026-10-19'}
+    - {job: rika-wx-alert, host: idc03, script: rika-wx-alert.py, size: 5988, mtime: '2026-11-25'}
+    - {job: wp-heartbeat, host: idc03, script: wp-heartbeat.py, size: 2216, mtime: '2026-10-14'}
+    - {job: gdrive-backup, host: idc02, script: gdrive-backup.sh, size: 1806, mtime: '2026-11-26'}
+    - {job: trip-wiki-refresh, host: idc02, script: trip-wiki-refresh.sh, size: 3224, mtime: '2026-12-07'}
+    - {job: wp-watch, host: idc02, script: wp-watch.py, size: 3402, mtime: '2026-10-15'}
+    - {job: audit-cast, host: tony_omen, script: audit-cast.sh, size: 5207, mtime: '2026-10-04'}
+    - {job: cast-ha-panel, host: tony_omen, script: cast-ha-selected.sh, size: 2697, mtime: '2026-09-24'}
+    - {job: devin-cleanup, host: tony_omen, script: devin-cleanup.sh, size: 2197, mtime: '2026-09-11'}
+    - {job: wake-screens, host: tony_omen, script: wake-screens-on-activity.sh, size: 2104, mtime: '2026-10-06'}
+    - {job: chaba-dell-health-agent, host: tony_dell, script: chaba-dell-health-agent.py, size: 1337, mtime: '2026-08-15'}
+    - {job: cms-h3-publish, host: tony_dell, script: cms-h3-publish.sh, size: 921, mtime: '2026-10-25'}
+    - {job: devin-dispatch-prune, host: tony_dell, script: devin-dispatch-prune, size: 12713, mtime: '2026-11-18'}
+    - {job: tony-dell-mcp-health, host: tony_dell, script: tony-dell-mcp-health.sh, size: 1102, mtime: '2026-10-19'}
+    - {job: tony-dell-monitor, host: tony_dell, script: tony-dell-monitor.sh, size: 9486, mtime: '2026-10-26'}
+
+phase2_triage:
+  ansible_managed_now:
+    note: >-
+      Byte-identical to ansible/files/<host>/local-bin/ on 2026-12-07 —
+      already version-controlled + drift-detected by ansible --check and the
+      weekly local-bin-census. exec stays on ~/.local/bin BY DESIGN: that
+      path is the ansible install target; repointing exec into the repo
+      checkout would create a second, unsynced update path and bypass
+      ansible's mode/ownership management.
+    scripts:
+      - {host: idc03, scripts: [litellm-liveliness-guard.sh, yomi-backup.sh, obsidian-vault-backup.sh, or-key-watch.py, rika-hmi-watch.sh, wp-heartbeat.py]}
+      - {host: idc02, scripts: [gdrive-backup.sh, trip-wiki-refresh.sh, wp-watch.py]}
+      - {host: tony-dell, scripts: [mcp-debug-h3-sync.sh, dell-restic-backup.sh, dell-restic-offsite-copy.sh]}
+      - {host: tony-omen, scripts: [audit-cast.sh, cast-ha-selected.sh, wake-screens-on-activity.sh, open-jev-reclaim.sh]}
+    open_jev_reclaim_note: >-
+      Was previously versioned only as inline `content: |` inside
+      ansible/playbooks/archive/open-jev-guard.yml (classed playbook-ref).
+      Extracted verbatim to ansible/files/tony-omen/local-bin/
+      open-jev-reclaim.sh so it follows the standard local-bin payload
+      convention (now classed ansible-files). Archived playbook left
+      untouched — it is frozen history.
+  repo_backed_identical:
+    note: >-
+      Canonical copy already in scripts/; live ~/.local/bin copy
+      byte-identical on every job host. exec repointed to the repo path;
+      stale local copies left in place until per-host render-jobs --install
+      lands (deleting early would break the still-installed units).
+    map:
+      scripts/ops/fleet-restic-backup.sh: [idc02, idc03, tony_omen, mn01]
+      scripts/ada/line-chat-timeline.py: [idc03]
+      scripts/rika-wx-alert.py: [idc03]
+      scripts/health-snapshot.sh: [tony_dell]
+      scripts/devin/devin-desktop-watchdog.sh: [tony_dell, tony_omen, macbook]
+      scripts/devin/devin-dispatch-watch.sh: [tony_omen, mn01]
+      scripts/devin/devin-dispatch-prune.sh: [tony_dell]
+      scripts/tony-dell-monitor.sh: [tony_dell]
+  repo_backed_stale_local:
+    note: >-
+      Local ~/.local/bin copy OLDER than repo (repo has later fixes).
+      Jobs were silently running the stale copy; repointing exec to the
+      repo path is itself the fix.
+    map:
+      scripts/ops/staleness-sentinel.sh: >-
+        tony_dell local (2026-10-08) predates repo fix 2026-10-10
+        (EVENT_SSH LAN IP -> tailnet tony-dell). tony_omen already ran
+        the repo path.
+      scripts/tony-dell-mcp-health.sh: >-
+        tony_dell local (2026-10-19) predates repo commit 2026-10-16
+        'mcp-health timer flap: capture ssh stderr, sync to live
+        semantics' (POSTGRES_HOST + ssh-stderr capture).
+  truly_unmanaged_moved:
+    - {from: 'idc03:~/.local/bin/mddb-backup-offload.sh', to: 'scripts/mddb/mddb-backup-offload.sh', job: mddb-backup-offload, note: 'env-parameterized offload; exec + condition_path repointed'}
+    - {from: 'tony-dell+tony-omen:~/.local/bin/devin-cleanup.sh', to: 'scripts/devin/devin-cleanup.py', job: devin-cleanup, note: 'python content despite .sh name — renamed .py in repo; exec now /usr/bin/python3 repo path'}
+    - {from: 'tony-dell:~/.local/bin/chaba-dell-health-agent.py', to: 'scripts/host/tony-dell/chaba-dell-health-agent.py', job: chaba-dell-health-agent, note: 'host-specific (hardcodes host tony_dell, calls ~/.local/bin/mcp-debug)'}
+    - {from: 'tony-dell:~/.local/bin/cms-h3-publish.sh', to: 'scripts/host/tony-dell/cms-h3-publish.sh', job: cms-h3-publish, note: 'host-specific (chaba-h3-tony-dell checkout); internal cms-h3-index.py call repointed to repo path'}
+    - {from: 'tony-dell:~/.local/bin/cms-h3-index.py', to: 'scripts/host/tony-dell/cms-h3-index.py', job: '(dependency of cms-h3-publish, not job-referenced)'}
+
+phase3_converge:
+  exec_lines_changed: 22
+  interpreter_prefixes: >-
+    Repo files at mode 100644 get an explicit interpreter prefix
+    (/usr/bin/python3, /usr/bin/bash) matching existing manifest
+    convention; mode-100755 scripts exec the repo path directly.
+    New files carry correct git modes (755 for direct exec).
+  new_files:
+    - scripts/mddb/mddb-backup-offload.sh (100755)
+    - scripts/devin/devin-cleanup.py (100644)
+    - scripts/host/tony-dell/chaba-dell-health-agent.py (100644)
+    - scripts/host/tony-dell/cms-h3-index.py (100644)
+    - scripts/host/tony-dell/cms-h3-publish.sh (100755)
+    - ansible/files/tony-omen/local-bin/open-jev-reclaim.sh (100755)
+  regenerated: >-
+    systemd/generated/* via scripts/render-jobs.py and
+    docs/ssot/generated/jobs.*.yml via scripts/render-jobs-catalog.py.
+    Re-render also picked up PRE-EXISTING manifest->generated drift
+    (merge-sweep TimeoutStartSec 300->1200 from 6b25a32aee7,
+    chaba-repo-sync 900->300, plus never-rendered declared jobs) — same
+    pattern as 2026-12-06-load-gate-sampler-check; generated/ now equals
+    render output as gate.jobs-render requires.
+  deploy_sequence: >-
+    NOT deployed by this dispatch. Post-merge per host:
+    merge -> chaba-repo-sync (hourly) -> render-jobs.py --host <h>
+    --ids <changed> --install (LOCAL-ONLY, run on each host or via the
+    documented /tmp ship+ssh pattern). Until install, live units keep
+    exec'ing the still-present ~/.local/bin copies — no breakage window.
+    Stale ~/.local/bin copies of moved/repointed scripts can be deleted
+    only AFTER the new units are installed everywhere.
+
+phase4_guard:
+  status: already_implemented_verified
+  mechanism: >-
+    scripts/audit-hosts.py _local_bin_drift (runs in the daily
+    audit-hosts --all --cards lane) + weekly local-bin-census job
+    (scripts/ops/local-bin-census{,-report}.py) classify every
+    ~/.local/bin entry managed_by
+    (ansible-files|playbook-ref|repo-sync|tool-installed|host-local)
+    and referenced_by (ssot.jobs exec + generated ExecStart +
+    ssot.services). host-local AND referenced => drift delta / census
+    flag. Simulated against post-change repo: all remaining local-bin
+    job refs classify ansible-files; moved scripts have refs=[] (no
+    local-bin reference left) so stale leftovers are not flagged.
+  residual_local_deps_not_in_scope: >-
+    chaba-dell-health-agent.py still calls ~/.local/bin/mcp-debug —
+    a symlink to ~/mcp-debug/mcp-debug.py (tool-installed style, not
+    job-referenced, not part of this card's exec-line scope). Candidate
+    for a follow-up card if the mcp-debug checkout itself should be
+    repo-canonical.
+

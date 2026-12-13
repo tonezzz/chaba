@@ -1,0 +1,31 @@
+[Unit]
+Description=mddb ops-plane instance (quadlet codified 2026-12-06 OPS-1929; was hand podman-run)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+# was :latest — resolves to 2.15.3 (digest 05169144, same as :2.15.3 tag);
+# pinned 2026-12-06 OPS-1929
+Image=docker.io/tradik/mddb:2.15.3
+ContainerName=mddb-ops
+PublishPort=100.123.163.11:11025:11023
+Volume=/home/tony/.local/share/mddb-ops/data:/app/data:Z,U
+Environment=MDDB_ADDR=:11023
+Environment=MDDB_GRPC_ADDR=:11024
+Environment=MDDB_MCP_ADDR=:9000
+Environment=MDDB_HTTP3_ADDR=:11443
+Environment=MDDB_PATH=/app/data/mddb.db
+Environment=MDDB_MODE=wr
+Environment=MDDB_REPLICATION_ROLE=standalone
+Environment=MDDB_HTTP_ENABLED=true
+Environment=MDDB_GRPC_ENABLED=true
+Environment=MDDB_MCP_ENABLED=true
+Environment=MDDB_HTTP3_ENABLED=false
+Environment=MDDB_MCP_STDIO=false
+
+[Service]
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

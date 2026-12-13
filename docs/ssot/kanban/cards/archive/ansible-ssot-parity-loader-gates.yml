@@ -1,0 +1,152 @@
+id: ansible-ssot-parity-loader-gates
+title: 'Ansible-SSOT efficiency: inventory/SSOT parity gate + shared host-context loader + group-capability verify'
+column: done
+updated: 2026-12-13 04:25
+brief: 'P1-P3 of the 2026-12-05 SSOT/Ansible efficiency policy: parity gate, shared ssot_key_map loader, group<->capability
+  verify. Read-only vs hosts; evidence in docs/ssot/jobs/.'
+priority: medium
+tags:
+- ansible
+- ssot
+- efficiency
+- dispatch
+spec: "Goal: remove the manual-mirror drift class between ansible/inventory/hosts.yml and docs/ssot host declarations,
+  and deduplicate the per-playbook SSOT key mapping. Repo: chaba. Work stays in ansible/ + scripts/ + docs/ssot/jobs
+  evidence. Do NOT edit docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, .agents/skills/, or ansible/README.md
+  (sibling card ansible-ssot-policy-docs owns the policy docs).\n\nContext (verified 2026-12-05): SSOT declared
+  truth lives in docs/ssot/**/*.yml; ansible/inventory/hosts.yml is the hand-maintained transport layer (tailnet
+  IPs, ansible_user, intent groups) and is NOT generated from SSOT. Playbooks bridge them at runtime via lookup('ansible.builtin.file',
+  ...) | from_yaml plus a per-playbook `ssot_key_map`/`sw_key_map` (inventory_hostname -> SSOT host key, e.g. tony-macbook
+  -> macbook). The map is copy-pasted in at least: playbooks/audit-fleet-services.yml, audit-log-shipper.yml, audit-worktrees.yml,
+  converge-ocb-services.yml, verify-host-software.yml (sw_key_map), disk-headroom.yml, and templates/*.j2 — grep
+  `ssot_key_map|sw_key_map` for the full list. Purpose groups in hosts.yml (opencode_hosts, devin_cli_hosts, devin_desktop_hosts,
+  openchamber_hosts, systemd_governed, sshd_managed, ollama_hosts, ollama_managed, restic_backup, wifi_clients,
+  sudo_rs, session_capture, ocb_pane, ubuntu_desktops) hand-mirror declarations in ssot.host-software.yml / ssot.systemd-governance.yml
+  / ssot.sshd-hardening.yml / ssot.ollama-models.yml / ssot.jobs.yml. No parity gate exists between the inventory
+  host set and the SSOT host sets today.\n\nPhase 1 — inventory<->SSOT parity gate (new, read-only):\n- Add a check
+  (prefer scripts/ansible/ssot-inventory-parity.py; or ansible/playbooks/verify-inventory-ssot.yml if ansible facts
+  are needed — follow conventions in scripts/audit-hosts.py and playbooks/verify-host-software.yml) asserting:\n
+  \ a) every non-disabled host in ansible/inventory/hosts.yml resolves to a host block in docs/ssot/infrastructure/ssot.audit.hosts.yml
+  `hosts:` (using the same key mapping the playbooks use) AND to ssot.host-roles.yml where a block exists;\n  b)
+  every host in ssot.audit.hosts.yml `hosts:` that is not retired/offline-only appears in inventory (explicit exemptions
+  allowed but must be listed in the script with a reason);\n  c) every ssot_key_map/sw_key_map value used by playbooks
+  resolves to a real key in its target SSOT file.\n- Per-host verdict output; exit nonzero on drift. If trivially
+  stale comments/values are found, fix them and note it; otherwise report only — do NOT rewrite SSOT expectations.\n-
+  Wire it where it will actually run: check docs/ssot/infrastructure/ssot.jobs.yml and the converge-check/audit
+  schedules for the right declaration; if scheduling is ambiguous, leave it manual and say so in evidence.\n\nPhase
+  2 — shared SSOT host-context loader:\n- Create ansible/playbooks/tasks/ssot-host-context.yml (include_tasks) that
+  loads the needed SSOT file(s) via ansible.builtin.file lookup + from_yaml ONCE and resolves host_ssot_key + host_ssot
+  for inventory_hostname from a single canonical key map.\n- Move the canonical inventory-name->SSOT-key map into
+  inventory/group_vars/all.yml (e.g. `ssot_key_map`). Maps that point at DIFFERENT SSOT files (sw_key_map->ssot.host-software.yml,
+  jobs host ids->ssot.jobs.yml) become named per-file maps in group_vars/all.yml — one canonical place per SSOT
+  file, not one map total.\n- Migrate the playbooks/templates listed above to the shared include/vars; delete their
+  local copies. Templates keep working — pass the canonical map down or update them to use the fact.\n- Verify each
+  migrated READ-ONLY playbook with `ansible-playbook --check --diff --limit <one host>` from the tony-dell controller
+  (the only ansible controller; idc03 has no ansible). 0 failed required. NO mutating runs, no blanket fleet runs.\n\nPhase
+  3 — purpose-group <-> capability verify:\n- Extend the Phase-1 check (or a sibling check) asserting purpose-group
+  membership matches declarations: opencode_hosts/devin_cli_hosts/devin_desktop_hosts/openchamber_hosts vs the matching
+  capabilities in ssot.host-software.yml `hosts.<h>.capabilities`; systemd_governed vs ssot.systemd-governance.yml;
+  sshd_managed vs ssot.sshd-hardening.yml; ollama_hosts/ollama_managed vs ssot.ollama-models.yml; wifi_clients vs
+  host_vars wifi_profiles; restic_backup vs its SSOT declaration. Report-only findings — do NOT auto-edit group
+  membership (groups carry intent comments).\n\nDone when: the parity check exists and exits 0 on current master
+  OR every finding is itemized in the job evidence; all migrated playbooks pass --check --diff --limit on tony-dell;
+  evidence filed at docs/ssot/jobs/infrastructure/<date>-ansible-ssot-parity.yml per ssot.ansible-change-procedure.yml
+  step 9 (commands, outputs, rollback = git revert); repo validation/tests green.\n\nConstraints: read-only against
+  hosts (--check/--diff or probe-only plays); never exercise approval/apply vars; secrets stay in vault/env files;
+  board-api (https://idc03.taila0626a.ts.net:10000) is the only card write door — never edit docs/ssot/kanban/cards/*
+  directly."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 13:48
+  verified: true
+ref: OPS-1803
+comms:
+- at: 2026-12-05 13:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 13:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.31 > 1.5)'
+- at: 2026-12-05 13:29
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 13:30
+  from: chaba
+  text: started devin-task-25691205-133030-goal-remove-the-manual-mirror- on tony-dell (dispatch executor=devin)
+- at: 2026-12-05 13:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; Dispatch host mn01 has no ansible-playbook; tony-dell is the working controller ; Dispatch host mn01 has
+    no ansible-playbook; tony-dell is the working controller ; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27
+    ~15:20 (idc02 controller, rea; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the
+    bo; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc'
+- at: 2026-12-05 13:39
+  from: devin
+  text: 'Exploration done. Plan: (1) scripts/ansible/ssot-inventory-parity.py — inventory<->SSOT host parity + key-map
+    resolution + purpose-group checks, wired into scripts/ops/ansible-audit-board.sh (canonical daily audit lane
+    on idc02); (2) canonical ssot_key_map/sw_key_map moved to inventory/group_vars/all.yml + shared tasks/ssot-host-context.yml
+    include; (3) migrate 6 playbooks, verify --check --diff on tony-dell; (4) evidence job doc.'
+- at: 2026-12-05 13:44
+  from: devin
+  text: 'DONE (commit 2520d39 on dispatch branch, not pushed). Parity gate scripts/ansible/ssot-inventory-parity.py:
+    41 ok / 0 warn / 0 fail, wired phase-0 into scripts/ops/ansible-audit-board.sh (canonical idc02 daily lane).
+    Canonical ssot_key_map+sw_key_map in group_vars/all.yml; shared loader playbooks/tasks/ssot-host-context.yml;
+    all 6 playbooks migrated, --check --diff --limit tony-dell 0 failed (converge-ocb blocked by PRE-EXISTING missing
+    ocb-converge.sh.j2 on master — itemized). Evidence: docs/ss'
+- at: 2026-12-05 13:48
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-133030-goal-remove-the-manual-mirror- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-05 13:48
+  from: chaba
+  text: 'merge-sweep: merged 58b27094 (dispatch/25691205-133030-goal-remove-the-manual-mirror- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-133030-goal-remove-the-manual-mirror-.md)
+    — auto-closed'
+- at: 2026-12-05 13:48
+  from: local
+  text: 'pub milestone: card verified: ansible-ssot-parity-loader-gates on idc03 — merged 58b27094 (dispatch/25691205-133030-goal-remove-the-manual-mirror-
+    from tony-dell) -> origin/master — verified — a — merged 58b27094 (dispatch/25691205-133030-goal-remove-the-manual-mirror-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-bcd9667357bf90ab]'
+- at: 2026-12-05 13:48
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-133030-goal-remove-the-manual-mirror-,
+    branch dispatch/25691205-133030-goal-remove-the-manual-mirror- on tony-dell'
+- at: 2026-12-05 13:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 13:50
+  from: chaba
+  text: banked 45 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 13:50
+  from: chaba
+  text: pushed dispatch/25691205-133030-goal-remove-the-manual-mirror- to origin
+- at: 2026-12-05 13:50
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-12-05 13:51
+  from: chaba
+  text: 'auto-merge not done: no session repo for 25691205-133030-goal-remove-the-manual-mirror- — close will block
+    until merged'
+- at: 2026-12-05 14:46
+  from: devin
+  text: 'Policy decision (2026-12-05, Tony): full inventory generation (render-inventory.py from SSOT) is DECLINED
+    for now — the parity gate covers the drift class; revisit only if host churn makes manual hosts.yml edits frequent.
+    Suggestion #2 of the SSOT/Ansible efficiency review = no-op by decision.'
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-05 13:29
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 13:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-133030-goal-remove-the-manual-mirror-.md

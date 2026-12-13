@@ -31,6 +31,9 @@ secrets_slots:
   format: raw
   consumers:
   - gmail-mail-archive.service
+  - gmail-mail-watch.service
+  - gmail-statement-index.service
+  - gmail-bank-fetch.service
 - name: ada-google-calendar-token.json
   format: raw
   consumers: []
@@ -54,6 +57,11 @@ secrets_slots:
   consumers: []
 - name: github-mcp.env
   consumers: []
+- name: gold-tg-bot.env
+  consumers:
+  - gold-tg-report.service
+  - gold-watch.service
+  - gold-report-watchdog.service
 - name: google_credentials.json
   format: raw
   consumers: []
@@ -104,6 +112,16 @@ secrets_slots:
   consumers: []
 - name: postgres-mcp.env
   consumers: []
+# rclone.conf lives in the rclone tool dir, not secrets_dir — dest key is
+# the secrets role's GAP2 extension (card
+# ansible-coverage-gaps-restic-secrets-jobs). Audit-only for now: the
+# live conf predates the slot; vault seeding of
+# secrets_vault['rclone.conf'] (or src_host fetch on a rebuild) makes it
+# converge-managed.
+- name: rclone.conf
+  format: raw
+  dest: /home/tony/.config/rclone/rclone.conf
+  consumers: []
 - name: report-api.env
   consumers: []
 - name: restic-fleet-idc02.env
@@ -153,6 +171,31 @@ secrets_slots:
 - name: openchamber.env
   consumers:
   - openchamber.service
+- name: litellm-ocb.env
+  consumers:
+  - openchamber.service
+
+- name: authelia.env
+  consumers:
+  - authelia.container
+
+- name: authelia-login.env
+  consumers:
+  - authelia.container
+  - authelia-deploy.yml
+
+- name: ha-michael-dev.env
+  consumers: []
+
+- name: ada-google-photos-token.json
+  format: raw
+  consumers: []
+
+- name: ansible-vault-password
+  format: raw
+  consumers:
+  - ansible-controller
+
 host_role:
   description: Secondary workstation and primary headless browser target
   tags:

@@ -57,8 +57,15 @@ hosts:
       - dev
       - offload
     headless_browser:
-      enabled: false
-      note: Chrome 155 installed; no PlayLive/CDP endpoint provisioned yet (old macOS playlived + tunnel died with the wipe)
+      enabled: true
+      role: fallback
+      playlive_port: 9231
+      playlive_url: http://tony-macbook:9231/sessions
+      note: >-
+        PlayLive lane revived 2026-12-06 via deploy-playlive-browser.yml
+        (playlive_browser inventory group): CDP Chrome :9228 on cloned
+        profile ~/.config/playlive-chrome + local playlived :9231.
+        Prior macOS lane died with the 2026-10-10 wipe; host is Ubuntu now.
     web_preview:
       enabled: false
     mcp_debug_name: macbook
@@ -153,7 +160,7 @@ policies:
 dns_aliases:
   postgre:
     target: 100.68.142.13
-    current_host: tony-dell
+    current_host: idc03   # postgres moved dell->idc03; dnsmasq conf answers 100.102.134.91 (idc03 tailscale IP)
     dns_server: 100.68.142.13:5353
     managed_by: user systemd dnsmasq on tony-dell
     notes:

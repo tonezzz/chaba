@@ -1,0 +1,114 @@
+id: boot-target-display-manager-audit-20261205
+title: Boot-target / display-manager audit contract — closes the tony-omen blind spot
+subtitle: >-
+  ssot.audit.hosts.yml gains per-host expected_boot_target /
+  expected_display_manager fields; both audit engines (audit-hosts.py daily
+  + audit-fleet-services.yml ansible port) probe `systemctl get-default`
+  and `systemctl is-active display-manager.service` and diff them, so a
+  seat host silently falling back to multi-user.target can no longer go
+  unnoticed for weeks.
+icon: shield-check
+card: audit-gap-boot-target-display-manager-dr-2d2274
+ref: AUD-1640
+date: 2026-12-05
+hosts: [tony-dell, tony-omen, macbook, mn01, idc02, idc03, con01]
+repo: chaba
+status: implemented-verified
+owner: devin-dispatch
+
+context:
+  - >
+    FOUND 2026-12-02 (card spec): tony-omen ran multi-user.target — a
+    text screen with gdm inactive — for ~3 weeks. The default.target
+    symlink was dated Oct 23; nothing in ansible/SSOT managed the boot
+    target and no audit covered it: verify-host-software probes
+    binaries, audit-fleet-services checks declared units,
+    site.yml converges packages. A workstation in text mode was
+    invisible to all of them. Fixed manually via ansible
+    (set-default + isolate graphical.target).
+  - >
+    Live state verified over ssh 2026-12-05 before declaring: every seat
+    host (tony-dell, tony-omen, mn01, tony-macbook) runs
+    graphical.target with display-manager.service active (alias -> gdm).
+    idc02/idc03/con01 run graphical.target too but have NO display-manager
+    unit at all (is-enabled: not-found) — headless VPS where the target
+    choice is cosmetic.
+
+what_changed:
+  - >
+    docs/ssot/infrastructure/ssot.audit.hosts.yml — new per-host contract
+    fields, declared on every audited Linux host:
+    expected_boot_target (exact `systemctl get-default` match) and
+    expected_display_manager (`systemctl is-active
+    display-manager.service` match: active|inactive). Seat hosts declare
+    graphical.target + active; declared-headless VPS declare
+    multi-user.target + inactive. kk-mac (macOS), michael-ha (HAOS) and
+    retired idc01 declare nothing — undeclared = unchecked. runner.note
+    field list documents the new keys.
+  - >
+    scripts/audit-hosts.py — linux_services() probes `systemctl
+    get-default` + `systemctl is-active display-manager.service`;
+    diff_against_ssot() emits `boot target drift: expected X, observed Y`
+    / `display-manager.service expected X, observed Y` deltas right
+    after the expected_resources block; save_to_ssot() records both in
+    last_observed.
+  - >
+    ansible/playbooks/audit-fleet-services.yml — same two probes added to
+    the single-round-trip JSON snapshot.
+  - >
+    ansible/playbooks/templates/service-audit-deltas.j2 — mirrored delta
+    logic producing byte-identical strings (parity contract with the
+    Python engine).
+
+verification:
+  - >
+    python3 scripts/audit-hosts.py --host tony-dell --no-ssh — report
+    carries boot_target: graphical.target / display_manager: active, no
+    boot deltas (the 12 unrelated pre-existing deltas match the ansible
+    engine 1:1).
+  - >
+    ansible-playbook playbooks/audit-fleet-services.yml --limit tony-dell
+    — rendered reports/ansible-benchmark/services/tony-dell.yml with a
+    delta list identical to the python report (12 == 12, set-equal).
+  - >
+    Synthetic diff checks: omen-shaped drift (multi-user.target +
+    inactive DM) produces both expected deltas; VPS live state
+    (graphical.target, no DM) produces the declared-headless boot-target
+    delta; clean hosts produce none.
+  - >
+    jinja2 render test of the new template block — delta strings match
+    the Python f-strings exactly, including the 'unknown' fallback for a
+    missing probe key.
+
+known_drift_declared:
+  - >
+    idc02, idc03, con01 currently boot graphical.target (no DM installed —
+    functionally identical to multi-user.target). The contract declares
+    multi-user.target per the card's headless model, so the next audit
+    run flags `boot target drift: expected multi-user.target, observed
+    graphical.target` on each. Converge with `systemctl set-default
+    multi-user.target` (zero behavioural change — no DM unit exists) or
+    amend the declaration if graphical.target is preferred. Tony's call.
+
+reland:
+  - >
+    2026-12-12: original commit 9e177a453d8 was STRANDED — pushed to
+    origin/dispatch/25691205-070759-... but the auto-merge push to master
+    was rejected and merge-sweep lost the session/worktree, so the work
+    never landed. Re-applied via cherry-pick onto current master; the only
+    conflict was scripts/audit-hosts.py where the local-bin census probes
+    (local-bin-census-inventory-local-bin-fle-68ebd7) had landed upstream
+    in the same region — resolved by keeping both probe blocks. Re-verified
+    on mn01 (--no-ssh): boot_target/display_manager recorded, zero boot
+    deltas; synthetic drift checks pass for seat-drift, VPS-declared-
+    headless, clean, and undeclared-host cases.
+
+followups:
+  - >
+    Optional converge half: a boot-target task in the per-host base
+    playbooks (or host_vars-driven site.yml step) would prevent drift
+    rather than detect it — not in this card's scope.
+  - >
+    Non-Linux hosts (kk-mac macOS, michael-ha HAOS) have no systemctl —
+    the fields are simply undeclared there. If a future check needs
+    macOS parity, the launchd/defaults layer is a different probe.

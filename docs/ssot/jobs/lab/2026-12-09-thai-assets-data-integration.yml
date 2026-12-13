@@ -1,0 +1,87 @@
+title: 'Lab: Thai assets data integration (thai-assets-lab-data-integration)'
+subtitle: KAsset fund NAV + SET index collectors promoted to daily job; first causality pass vs gold/USD-THB
+icon: flask
+
+decision:
+  summary: >
+    Promoted the ephemeral ~/gold-eval/fetch_funds.py into the lab as
+    live/fetch_funds.py + live/thai-assets.json (config-driven series
+    list), outputting idempotent upserts into
+    experiments/gold-thb-usd-causality/data/. Declared ssot.jobs.yml
+    job thai-assets-lab (tony_dell, daily 06:50 +5min jitter, after the
+    06:30 gold-thb-usd-lab collect) and installed the rendered timer on
+    tony-dell (next fire 2026-12-09 06:51 +07). Added
+    analyze_thai.py (daily-log-return CCF + bivariate Granger + VAR,
+    same statsmodels machinery as analyze.py) and ran the first pass.
+  data_sources: >
+    kasset — KAsset fund pages embed full daily NAV JSON
+    (DataPerNavTable_DIV); BE-year dates; nav/offer/bid/nav_total_thb
+    (AUM proxy — mutual funds have NO exchange volume; subscription
+    flow is not public daily). Verified K-WPBALANCED 1110 rows
+    2021-08-18->2026-12-04.
+    yahoo — TDEX.BK (ThaiDEX SET50 ETF) OHLCV via chart API, chunked;
+    ^SET.BK/^SET50.BK index feeds confirmed BROKEN (1 row) — do not use.
+    siamchart — NEW source found this session: free no-auth SET EOD
+    zips at siamchart.com/downloads/. set-archive_EOD_LAST.zip = latest
+    trading day (~40KB, daily-job path); set-archive_EOD.zip = current
+    year (~8MB, in-year gap fill); set-archive_EOD_1970-LAST.zip = full
+    history 1975->last-year-end (~102MB, bootstrap only; member names
+    carry dates so pre-`since` members skip decompression).
+    Per-day CSVs hold <TICKER>,<DTYYYYMMDD>,O,H,L,C,<VOL> for every SET
+    security AND index. VERIFIED vs set.or.th 2026-12-09: SET close
+    1467.57 and volume 9960856214 identical to the official quote API
+    payload. Index VOL = SET's share-volume field (set.or.th labels it
+    '000 Shares but the raw ~1e10 value is stored verbatim — do NOT
+    rescale). Turnover VALUE (M.Baht) is NOT in the zips — only
+    available latest-day via the set.or.th SPA (Incapsula-blocked API);
+    residual gap, revisit if needed.
+  bootstrap_state: >
+    Lab data dir on tony-dell now holds: k-fixed-a.csv 6563 rows
+    2000-01-04->2026-12-08, k-wpbalanced.csv 1110 rows ->2026-12-04,
+    tdex-set50.csv 4613 rows 2008->2026-12-08, set.csv 6570 rows
+    2000-01-04->2026-12-08, set50.csv 5812 (from 2001-09), set100.csv
+    5113 (from 2005-10), sethd.csv 3727 (from 2011-08), mai.csv 5907
+    (from 2002-09). One corrupt upstream member skipped with warning:
+    set-history_EOD_2018-09-14.csv (bad deflate block — single-day hole,
+    harmless for returns). Old copies remain at ~/gold-eval/data/.
+  analysis_first_pass: >
+    Panel: 12 series, common-overlap VAR n=776 (2021-08->2026-12,
+    k-wpbalanced-bound); pairwise CCF/Granger use pairwise-complete
+    overlaps (~2200-5800 obs). Findings:
+    - Thai assets LAG global drivers ~1 day (CCF peaks at lag-1):
+      xau~k-fixed-a +0.097@-1 vs +0.089@0, dxy~k-fixed-a -0.131@-1 vs
+      -0.093@0, xau~sethd +0.080@-1 vs +0.038@0; and usd_thb
+      Granger-causes EVERY Thai series at lag1 (p<=0.003:
+      set/set50/set100/sethd/tdex/mai/funds) while xau_usd causes the
+      SET family (p<=0.002 @lag1). US->Asia session timing, expected.
+    - Thai->macro lead: NOT supported. Nothing Thai Granger-causes
+      usd_thb (all p>0.1; set_vol->usd_thb p=0.104 — the card's specific
+      question: SET volume does NOT predict USD/THB). Weak scattered
+      Thai->xau hits only (set p=0.045@lag2, set50 p=0.012@lag4,
+      sethd p=0.0017@lag4, set_vol p=0.011@lag1) — within
+      multiple-testing expectations across ~110 tests/focus, treat as
+      hypothesis not result.
+    - VAR (k_ar=1): usd_thb->xau F=24.87 p~0 (replicates lab finding),
+      dxy->k-fixed-a, set->k-wpbalanced, set50->tdex-set50 (ETF lags
+      index, mechanical), usd_thb->dxy, k-fixed-a->dxy, dxy->mai.
+    - usd_thb~xau same-day CCF -0.237 (baht-gold link), decaying to
+      -0.154 at lag+1.
+    Output: data/thai_assets_results.json (gitignored, regenerable via
+    .venv/bin/python analyze_thai.py --data-dir data).
+  caveats: >
+    Bivariate daily Granger on globally-correlated series: significance
+    != structural causality; ~5 false positives expected per focus at
+    a=0.05. NAV-based fund series are backward-looking by construction
+    (NAV priced off prior global close) — their lag-1 correlations are
+    mechanical, not alpha. SET volume unit is the raw SET field
+    (~1e10); treat as relative series only. k-fixed-a predates the lab
+    aligned range; pairwise overlaps differ per pair — compare n=.
+  followups:
+    - SET turnover VALUE (M.Baht) history — only latest-day via
+      set.or.th SPA (Incapsula); no free historical series found —
+      tradersunion/investing.com both bot-blocked, stooq PoW-walled,
+      SET official = paid (SMART marketplace api-key).
+    - If a longer Thai-equity window matters, bootstrap is already
+      deep (SET from 2000) — wpbalanced (2021) is the binding
+      constraint for the full panel.
+    - Optional: wire analyze_thai.py into the daily job tail.

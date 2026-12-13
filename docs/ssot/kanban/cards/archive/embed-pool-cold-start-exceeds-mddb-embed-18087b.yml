@@ -1,0 +1,156 @@
+id: embed-pool-cold-start-exceeds-mddb-embed-18087b
+title: embed-pool cold-start exceeds mddb embed deadline — recurring embed-probe 400s
+column: done
+updated: 2026-12-12 04:25
+spec: 'mddb-embed-probe on idc03 fails ~198x/7d with HTTP 400 (EOF) because all embed-pool-shim upstreams occasionally
+  exceed mddb''s internal embed deadline: tony-omen bge-m3 cold-load ~14s after 5min keepalive eviction, fleet congestion
+  windows. EMBED_POOL_TIMEOUT_S=16 is deliberate (OPS-1521). Options: (a) keep bge-m3 warm on primary (raise ollama
+  keepalive / pin model), (b) promote a second warm primary into EMBED_POOL_UPSTREAMS, (c) raise mddb embed deadline
+  past cold-load, (d) accept as honest signal and downgrade probe severity. Evidence: embed-probe.state transitions,
+  shim /health last_ms, journal embed_outage emits.'
+ref: MEM-1576
+comms:
+- at: 2026-12-01 13:21
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-01 18:26
+  from: chaba
+  text: classified as codemod (kw:recurring conf 1.00)
+- at: 2026-12-01 18:26
+  from: tony
+  text: queued for processing
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.65 > 0.7)'
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-01 18:26
+  from: tony-dell
+  text: claimed
+- at: 2026-12-01 18:27
+  from: chaba
+  text: started devin-task-25691201-182737-mddb-embed-probe-on-idc03-fail on tony-dell (dispatch)
+- at: 2026-12-01 18:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade;
+    [runner-fleet-health-host-regex-gap] [triage] Live evidence 2026-11-25: health.f; [embed-pool-fleet-nest-workers-behind-one-85d83b]
+    Lane A shipped and live: embed; [spike-migrate-mddb-cms-plane-11027-embed-8f86af] [spike start] idc02 already
+    ru; [timer-alert-tony-dell-bank-inspect] 2026-11-25 14:35 (+07): Bank-inspect reads ; [ada-memory-sync-mddb-readtimeout-fix]
+    primer injected 8 less'
+- at: 2026-12-01 18:28
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-01 18:41
+  from: devin
+  text: 'investigating: traced deadline chain + pulled live evidence from idc03/con01/idc02/omen. Findings shortly.'
+- at: 2026-12-01 18:47
+  from: devin
+  text: 'raised request embed-pool-cold-start-fix-evidence-point-a9b170: embed-pool cold-start fix — evidence points
+    to: keep mddb 15s deadline + set OLLAMA_KEEP_ALIVE=-1 for bge-m3 on con01+id'
+- at: 2026-12-01 18:47
+  from: devin
+  text: 'DONE (analysis + small fixes). Evidence: mddb query-embed deadline is hardcoded 15s in 7 call sites (mddb-fork
+    vector_handlers/hybrid_search/cross_search/mcp_direct_*/memory_rag/vector_projection); probe->:11023->shim:11436->upstreams.
+    195 failed runs in retained journal = sustained multi-hour episodes. Live: con01 cold embed 27.5s, idc02 warm
+    0.75s, omen GPU dead (OPS-1572) running all-CPU. Root mechanic: OLLAMA_KEEP_ALIVE=5m on CPU upstreams -> cold
+    loads >15s. VERDICT: keep 15s deadline (it i'
+- at: 2026-12-01 18:51
+  from: tony-dell
+  text: 'finished (ok): exit=0 ed=2026-08-25T14:04:43.052Z, org.opencontainers.image.licenses=MIT) | devin-task-25691201-182737-mddb-embed-probe'
+- at: 2026-12-01 18:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-01 18:51
+  from: chaba
+  text: 'session-end checkpoint a3d5bcaf: 2 leftover file(s) committed'
+- at: 2026-12-01 18:51
+  from: chaba
+  text: banked 1101 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-01 18:51
+  from: chaba
+  text: pushed dispatch/25691201-182737-mddb-embed-probe-on-idc03-fail to origin
+- at: 2026-12-01 18:51
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-12-01 18:51
+  from: chaba
+  text: auto-merged 06d00085 (dispatch/25691201-182737-mddb-embed-probe-on-idc03-fail) → origin/master
+- at: 2026-12-01 18:51
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691201-182737-mddb-embed-probe-on-idc03-fail,
+    branch dispatch/25691201-182737-mddb-embed-probe-on-idc03-fail'
+- at: 2026-12-01 18:58
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''embed-pool-cold-start-fix-evid''] block close)'
+- at: 2026-12-01 19:06
+  from: tony
+  text: 'answered embed-pool-cold-start-fix-evidence-point-a9b170: proceed'
+- at: 2026-12-01 19:06
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-01 19:13
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-02 17:19
+  from: devin
+  text: probe
+- at: 2026-12-02 17:20
+  from: devin
+  text: 'FIXED 2026-12-02 — root cause was not cold-start but pool capacity: sole primary tony-omen saturates during
+    embed-queue drain storms (load 10-13/12 cores, warm embeds 6-9s, spikes >16s) -> shim 504 -> mddb query embed
+    blows its hardcoded 15s deadline (hybrid_search.go) -> HTTP 400 -> probe flap (~hourly, 1-3 runs each).
+
+
+    Changes deployed:
+
+    1. idc02 ollama: the SYS-1082 clamp (MAX_LOADED_MODELS=1 + KEEP_ALIVE=5m) was thrashing bge-m3 — model set is
+    now embed-only (bge-m3+nomic ~1.5G), bumped to MA'
+- at: 2026-12-04 13:23
+  from: devin
+  text: 'Follow-up 2026-12-04: deferred-only was not enough — probe still flapped 12-03 18:45/19:00 during leader
+    queue drains (depth ~800-1000). Cause: every slow call fanned out to ALL deferred legs, saturating idc02''s
+    2 embed slots -> 16s timeouts -> 504. idc02 promoted to PRIMARY (races omen on every embed, first-2xx-wins +
+    loser abort). Live verified: shim embed 0.25s, probe up, queue draining (depth 123). SSOT updated f078e2e66a7.
+    Remaining risk: sustained inflow > ~2 embeds/s keeps the queue hot; '
+- at: 2026-12-12 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  attempts: 1
+  result: 'exit=0 ed=2026-08-25T14:04:43.052Z, org.opencontainers.image.licenses=MIT) | devin-task-25691201-182737-mddb-embed-probe-on-idc03-fail.service:
+    Consumed 39.878s CPU time over 19min 49.842s wall clock time, 1.1G memory peak, 37.9M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-01 18:58
+claim:
+  since: 2026-12-01 18:26
+requests:
+- id: embed-pool-cold-start-fix-evidence-point-a9b170
+  ask: 'embed-pool cold-start fix — evidence points to: keep mddb 15s deadline + set OLLAMA_KEEP_ALIVE=-1 for bge-m3
+    on con01+idc02 (kills 15-30s cold-loads on fallback tier; warm CPU embed ~0.75s) + OPS-1572 omen reboot. Options:
+    ★ recommended: approve keepalive change on con01/idc02 + proceed OPS-1572 reboot | raise mddb embed deadline
+    (mddb-fork patch x7 sites + image rebuild + redeploy — treats symptom, no new capacity) | probe hysteresis only
+    (signal stays honest; outages are sustained so low value) | other'
+  status: answered
+  at: 2026-12-01 18:47
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-01 19:13
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,153 @@
+id: litellm-leg-probe-flap-20261207
+title: "litellm-gateway-flap-20261207 — per-leg probe + fallback-chain evidence + mining-prompt guidance"
+card: litellm-gateway-flap-20261207
+ref: OPS-2074
+host: tony-macbook (dispatch worktree); probes hit idc03 tailnet fwd -> idc02 litellm
+date: 2026-12-08
+status: done
+
+context: >
+  Card brief (2026-12-07): gateway accepted small calls ~11:5x +07 then degraded —
+  20-token prompts on chat-local/classify/gemini-3.5-flash-lite-free hung >4min,
+  ~30k-char prompts timed out at 300s; litellm container on idc02 restarted
+  ~11:49 (Prisma migrate); session-mining.py failed 3x (6/6 batches). Spec:
+  probe each upstream leg, check idc02 container logs for fallback-chain
+  behavior, consider caller timeout/batch-size guidance for mining-sized prompts.
+
+method: >
+  Direct upstream probes from tony-macbook over tailnet (api_base ports from
+  stacks/idc02/litellm/config.yaml), then gateway probes via
+  http://100.102.134.91:4000/v1/chat/completions with LITELLM_KEY_BENCH /
+  LITELLM_KEY_CHABA (bare model_names; virtual-key allowlists differ per key —
+  see findings). Ground truth from LiteLLM_SpendLogs on idc02 (litellm-db
+  postgres container, psql via podman exec) — model_group = requested alias,
+  model = actual upstream deployment per attempt; fallback attempts log as
+  separate rows under the original group. Journal retention on idc02 only
+  reaches 2026-12-07 16:51 +07 (vacuumed) — the flap window itself is only
+  visible via SpendLogs, not journal.
+
+leg_probe_results_2026-12-08_2045_plus07:
+  "ollama-qwen7b (qwen2.5:7b-instruct @ ollama-tonydell, shim :11451 -> tony-dell:11446)":
+    status: "HEALTHY while dell awake — dies when dell sleeps (by design)"
+    direct: "/api/tags 200 (2.1s), chat 200 in 9.5s OK"
+    gateway: "ollama-qwen7b 200/13.6s, chat-local 200/8.5s (primary leg served)"
+    stats_24h: "1226 ok avg 8.2s / 6 fail avg 219s (long-tail = dell asleep windows)"
+    chat-local_24h: "414 ok avg 15.3s max 118s / 21 fail avg 17ms (shim gate 503s)"
+  "ollama-qwen38b-kkmac (qwen3:8b @ kk-mac, shim :11447)":
+    status: "HEALTHY — best leg in the fleet"
+    direct: "/api/tags 200 (0.35s), chat 200 in 1.4s"
+    gateway: "ollama-qwen38b-kkmac 200/2.3s; summary/classify/bench/agent-local all served by qwen3:8b (classify avg 0.75s, agent-local 29ok/1fail)"
+    shim_health: "eligible, heartbeat 37s, cpu/gpu 45C, admitted 1463 / denied 117341 (owner-first gate denies aggressively when busy/hot — by design)"
+    caveat: "qwen3 is a reasoning model — tiny max_tokens gets eaten by reasoning_content; callers need max_tokens >= ~64-128 for visible output"
+    stats_24h_as_fallback: "64 ok avg 3.4s / 116 fail avg 3.7s — fast gate denies, NOT upstream timeouts"
+  "colab-gemma3 (gemma3:12b @ :11448 -> colab T4 worker)":
+    status: "DEAD — connection refused x3, ephemeral worker gone (expected; chain falls through)"
+    gateway: "standalone probe -> 500 in ~2.5-3s (no fallbacks on the deployment itself); 146/146 failures in 24h, zero successes"
+  "ollama-llama3.2 (llama3.2:3b @ ollama-omen, shim :11452)":
+    status: "DEGRADED — alive but slow/flaky under contention"
+    direct: "/api/tags 200; chat timed out at 90s first try, completed on retry (~50-100s); omen had qwen3:14b resident in VRAM (pulled 19:33 same day, 10.4GB model, partial offload) + temp_c 83C per shim signals"
+    gateway: "ollama-llama3.2 200 but 77.4s for a trivial prompt"
+    stats_24h: "344 ok avg 30.3s MAX 315.1s / 21 fail avg 231s — the standalone deployment has NO timeout: (job-class legs are capped 120s) so doomed calls can hold a slot for 5min; this is the chain TAIL leg so it only matters when everything ahead failed"
+  "cf-qwen38-27b + cf-gpt-oss-120b (Cloudflare Workers AI, CF_API_WORKER_TOKEN)":
+    status: "INTERMITTENT — free neurons (10k/day) rate-limit in bursts"
+    gateway: "cf-gpt-oss-120b 200/1.2s; cf-qwen38-27b 403 for BOTH bench and chaba keys (key_model_access_denied — allowlist gap, NOT leg health; another caller's key got 200s in the same window)"
+    stats_24h: "cf-qwen38-27b 55 ok avg 2.6s / 124 fail avg 16.2s; cf-gpt-oss-120b 25 ok avg 1.7s / 122 fail avg 21.1s — ~30-80% failure, fails take 16-21s (CF retry/internal timeout), succeeds ~0.5-3s"
+  "or-free-* (OPENROUTER_API_KEY, :free models)":
+    status: "DOWN — account-wide :free daily cap free-models-per-day-high-balance (first journal line retained 2026-12-07 16:51 already shows it); resets 00:00Z = 07:00 +07"
+    key_state: "limit $5, remaining $4.91 — credits fine, :free quota is the wall"
+    stats_24h: "or-free-gemma31b 252 fail / 0 ok (upstream model itself may also be gone — every attempt fails ~3s); nemotron-nano 611 ok / 184 fail; nemotron-35 55 ok / 0 logged fail historically but live probes fell back; ultra 40 ok — all currently erroring -> summary escape"
+  "or-* PAID legs (OPENROUTER_BENCH_API_KEY)":
+    status: "DOWN — key exhausted: limit $30, limit_remaining 0, usage $30.00 (verified via OR /api/v1/auth/key 2026-12-08 ~20:40 +07)"
+    kills: "or-gemini-2.5-flash/-lite, or-gemini-3.5-flash/-lite, or-gemini-3.1-pro-preview, or-claude-fable-5.1, or-deepseek-v4-flash, consult-claude — ~4400 Key-limit-exceeded journal lines today; every or-* paid leg fails ~0.4-3.5s then falls back"
+  "gemini paid/free legs":
+    gemini-3.5-flash-lite: "healthy-ish with burst timeouts — during the 2026-12-07 flap window 9783 ok avg 2.3s vs 2622 fail avg 49.7s (upstream timeouts, not gateway faults)"
+    gemini-3.5-flash-lite-free: "serving (2.6s probe today)"
+    gemini-3.5-flash: "failing today incl. -free pool (free-tier daily caps likely)"
+  "idc03-ollama :11450 (nomic-embed gated leg)":
+    status: "DENIED — shim reports eligible=false reason=load_high, idc03 load_per_core 9.52 vs limit 1.5 (chronically saturated host; embed-pool uses the direct :11434 leg instead — see SSOT note)"
+
+fallback_chain_behavior: >-
+  Escape hatches work — or-free-* -> summary -> qwen3:8b@kk-mac served my
+  probes (HTTP 200, ~3-5s total incl. the failed OR attempt ~150-300ms);
+  recursion is pinned correctly (or-free legs carry disable_fallbacks).
+  Failed upstream attempts ARE logged as separate SpendLogs rows under the
+  original model_group with model=<attempted deployment> — that is how
+  per-leg health stays auditable after the fact. colab-gemma3 as a
+  standalone model_name has NO fallbacks -> instant 500 (~2.5s) to caller;
+  inside chains it just falls through. or-gemini-3.1-pro-preview and
+  several real-name deployments have NO fallbacks entry -> hard fail to
+  caller (journal: "no fallback model group was found"). Response cache
+  (stage-1: classify+summary+cache-pilot) serves repeat identical prompts
+  in ~0-300ms (cache_hit=true, InMemoryCache, wiped on restart) — probing
+  with a repeated trivial prompt gets cache hits, NOT upstream truth;
+  vary the prompt or check cache_hit. Router knobs: num_retries=1,
+  allowed_fails=2, cooldown_time=60 — a flapping leg gets ~2 quick retries
+  then 60s cooldown; long upstream timeouts (49.7s avg gemini paid during
+  the flap) stack badly: a caller-side 300s can be consumed by 2-3 leg
+  attempts before reaching the local tail.
+
+flap_window_2026-12-07_analysis: >-
+  Spend-log hourly (UTC; +07 = UTC+7): 03:00(10:00+07) 1608 fail/290 ok;
+  04:00(11:00+07, restart ~04:49) 1028/382; 05:00(12:00+07) 824 fail/9961
+  ok (retry storm landing on healthy legs); 06:00 844/1160; 07:00 728/88;
+  08:00 602/2586. Dominant failure: gemini-3.5-flash-lite ->
+  gemini/gemini-3.5-flash-lite with 2622 fails avg 49.7s (upstream
+  timeouts) plus 513 fails into the cf-gpt-oss-120b fallback avg 12.8s —
+  the paid leg timed out en masse while CF neurons were also exhausted;
+  local legs (qwen7b 134 ok avg 37.8s contended, qwen3 kk-mac gate denies)
+  could not absorb 30k-char mining prompts inside caller timeouts. The
+  litellm OOM-flap is CONFIRMED ongoing: NRestarts=9, journal shows OOM
+  kills 2026-12-07 19:07/19:18/19:29 +07 (~10min apart, peak ~4.3-5G vs
+  MemoryMax=5G), manual/config restarts 17:45/17:55/18:09/20:06, current
+  instance up since 2026-12-08 15:53 +07 (~5h stable at probe time).
+  Each OOM kill drops in-flight requests -> caller timeout -> retry
+  pileup -> more memory pressure. Pre-existing issue already carded
+  separately (litellm-response-cache-pilot outcome).
+
+mining_prompt_smoke_2026-12-08: >-
+  Prompt ~5.6k chars (1772 tok), max_tokens 400, model=summary, CHABA key:
+  HTTP 200 in 13.0s, served by ollama_chat/qwen3:8b (kk-mac) — SpendLogs
+  confirms 11.4s upstream, valid JSON lesson output. Prior session same
+  day: --limit 30 --chars 3000 --batch 2 --model summary --timeout 300
+  completed (~7k-char prompts, 1-3min/batch) while chat-local burned the
+  600s outer timeout with ZERO batches on the same size.
+
+timeout_batch_guidance: >-
+  For mining-sized prompts (~5-30k chars): lane = summary (or classify
+  for smaller) — NEVER chat-local: its primary is qwen2.5:7b@dell CPU
+  ~20tok/s and every leg is capped timeout:120, so a 30k-char prompt
+  cannot finish inside 120s upstream, gets killed, falls through ~9 legs
+  each burning time — guaranteed caller timeout; chat-local is for
+  <=~2k-char EN classify/summarize only. Batch: --chars <=3000 per
+  item-group, --batch 2 (session-mining defaults post-tuning); one call
+  ~= 1.7k prompt tok for 5.6k chars — keep prompts <=~8k chars so
+  qwen3:8b finishes <60s on kk-mac. Timeout: caller >=300s (job-class
+  legs cap upstream at 120s; allow one full leg-timeout + fallback
+  headroom); session-mining.py already has --timeout (default landed
+  upstream d6c9dfaec71). max_tokens >=128-256 on qwen3 reasoning legs
+  (reasoning_content eats small budgets; finish_reason=length with empty
+  content otherwise) — mining extract wants 400+. Expect partial failure:
+  or-free/cf legs are down/flaky TODAY — effective $0 chain is kk-mac
+  qwen3 -> gemini-*-free -> (flaky cf) -> dell qwen7b -> omen llama3.2
+  (slow); weekly cadence absorbs it.
+
+gateway_side_observations_worth_a_card_not_changed_here: >-
+  ollama-llama3.2 standalone deployment lacks timeout: -> 315s tail calls
+  possible; consider timeout:120 parity with job-class legs. bench/chaba
+  virtual-key allowlists do NOT cover cf-qwen38-27b, or-free-gemma31b,
+  or-free-nemotron-nano, ollama-*/colab-gemma3 deployment names (chaba
+  does cover chat-local/agent-local) — probes 403 key_model_access_denied;
+  if intentional, document, else extend allowlists.
+  OPENROUTER_BENCH_API_KEY exhausted ($30/$30) — all paid or-* legs dead
+  until rotate-or-key.sh cycles; OPENROUTER_API_KEY :free daily cap resets
+  07:00 +07. Both are spend-policy states, not bugs. colab-gemma3 could be
+  pruned from chains while the worker is dead (146 wasted ~2.5s fail
+  attempts/24h) — but it is the designed ephemeral tail; low priority.
+
+verification: |
+  Re-run: curl -s http://100.102.134.91:4000/health/liveliness;
+  psql on idc02 litellm-db: select model_group, model, status,
+  count(*), avg(request_duration_ms) from "LiteLLM_SpendLogs"
+  where "startTime" > now() - interval '24 hours' group by 1,2,3;
+  shim health: curl http://100.102.134.91:11451|11447|11452/health;
+  OR keys: GET https://openrouter.ai/api/v1/auth/key per key.

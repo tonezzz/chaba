@@ -77,6 +77,18 @@ for repo in "${targets[@]}"; do
         grep -qxF "$aline" "$gd/info/attributes" 2>/dev/null \
             || echo "$aline" >> "$gd/info/attributes"
     fi
+    # jobs-union merge driver (OPS-1989, 2026-12-06): ssot.jobs.yml is
+    # hand-edited source inside GENERATED_RE — raced appends were
+    # silently upstream-wins'd. Union job entries by (id, host).
+    if [ -f "$top/scripts/merge-jobs-yaml.py" ]; then
+        git -C "$repo" config merge.jobs-union.driver \
+            "python3 $top/scripts/merge-jobs-yaml.py %O %A %B"
+        gd="$(git -C "$repo" rev-parse --absolute-git-dir)"
+        jline='docs/ssot/infrastructure/ssot.jobs.yml merge=jobs-union'
+        mkdir -p "$gd/info"
+        grep -qxF "$jline" "$gd/info/attributes" 2>/dev/null \
+            || echo "$jline" >> "$gd/info/attributes"
+    fi
     role_msg=""
     if [ -n "$role" ]; then
         echo "$role" > "$(git -C "$repo" rev-parse --absolute-git-dir)/chaba-role"

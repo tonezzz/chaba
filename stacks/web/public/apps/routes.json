@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-06 17:03 +07",
+  "generated": "2026-12-12 20:53 +07",
   "schema": 1,
   "edges": {
     "tony-dell-web": {
@@ -17,6 +17,15 @@
         "tailnet",
         "funnel"
       ]
+    },
+    "idc02-web-srv": {
+      "kind": "caddy-container",
+      "listen": "http://:80 in-container; host 127.0.0.1:8099 (caddy-edge :8088 catch-all + tailscale serve)",
+      "serves": [
+        "tailnet",
+        "public"
+      ],
+      "note": "primary /apps origin since OPS-0731 (2026-10-20); emitted by render-routes.py --caddy surface idc02-web-srv"
     },
     "vps-public": {
       "kind": "caddy-edge",
@@ -37,6 +46,7 @@
       "kind": "tailscale-serve",
       "mounts": {
         "/": "http://127.0.0.1:80",
+        ":8443": "http://127.0.0.1:3000",
         ":8446": "http://127.0.0.1:9091"
       }
     },
@@ -46,7 +56,6 @@
         "/": "http://127.0.0.1:8002",
         "/apps/ha/ada-tony": "http://127.0.0.1:8002",
         "/apps/ha/ada-michael": "http://127.0.0.1:8003",
-        "/apps/ha/ada-dev": "http://127.0.0.1:8005",
         "/apps/ha/ada-ha": "http://127.0.0.1:8006",
         "/apps/ha/ada-kk": "http://127.0.0.1:8007",
         "/apps/roster-shim": "http://127.0.0.1:8796"
@@ -193,12 +202,6 @@
       "tailnet": "http://100.123.163.11:3001",
       "note": "migrated 2026-10-19"
     },
-    "trade-api": {
-      "host": "idc03",
-      "listen": "100.102.134.91:9002",
-      "tailnet": "http://100.102.134.91:9002",
-      "note": "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+yomi); tailnet-only bind"
-    },
     "input-bridge": {
       "host": "idc03",
       "listen": "0.0.0.0:3010",
@@ -267,7 +270,7 @@
       "kind": "proxy",
       "path": "/apps/or-panel/api",
       "owner": "chaba",
-      "http": "https://idc03.taila0626a.ts.net:18443/apps/or-panel/api"
+      "http": "https://idc02.taila0626a.ts.net:18443/apps/or-panel/api"
     },
     "or-panel": {
       "kind": "static",
@@ -288,6 +291,12 @@
       "kind": "static",
       "path": "/apps/webgpu-bench",
       "owner": "chaba"
+    },
+    "embed-nest": {
+      "kind": "proxy",
+      "path": "/apps/embed-nest",
+      "owner": "nest",
+      "http": "http://idc03.taila0626a.ts.net:11440/apps/embed-nest"
     },
     "gev-cmd": {
       "kind": "proxy",
@@ -495,18 +504,6 @@
       "path": "/frigate",
       "owner": "frigate",
       "local": true
-    },
-    "trade-api": {
-      "kind": "proxy",
-      "path": "{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}",
-      "owner": "trade",
-      "http": "http://100.102.134.91:9002{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}",
-      "ws": "ws://100.102.134.91:9002{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}/ws"
-    },
-    "trade": {
-      "kind": "static",
-      "path": "/apps/trade",
-      "owner": "trade"
     },
     "node-red": {
       "kind": "proxy",

@@ -1,0 +1,102 @@
+title: con01 tool-surface decision — dispatch runner with zero agent MCP configs
+subtitle: >-
+  AUD-1944 finding 6 / card con01-tool-surface-decision. con01 shows 0 agent
+  config surfaces (no devin mcp_config, no opencode mcp, no windsurf/codeium/agy)
+  yet serves executor=devin dispatches at cap 3. Investigation verdict: the
+  zero-surface state is CONSISTENT with the declared scope model — agent-lane
+  MCP lives only on tony_omen + tony_dell — but con01's runner role grew past
+  the Nov-26 "script+container pilot" declaration without anyone revisiting
+  surfaces, so the minimal-surface question is parked on Tony via board request.
+id: 2026-12-07-con01-tool-surface-decision
+status: done
+owner: devin-dispatch
+project: chaba
+card: con01-tool-surface-decision
+ref: AUD-1944
+
+verified_state:
+  audit_finding: >-
+    ansible/playbooks/nesttools-audit.yml per-host probe (agent_configs block)
+    reported present:false for devin/windsurf/codeium/agy/opencode on con01 —
+    no ~/.config/devin/mcp_config.json, no ~/.config/opencode/opencode.json
+    mcp section, no IDE/CLI MCP stores.
+  con01_runner_role: >-
+    Live dispatch runner, NOT script/container-only as the fleet prose claimed:
+    runner_cap 3 (host_vars runner_max_load_pc 1.6), labels
+    con01,vps,batch,script,container,dispatch,always-on,push:chaba. Card comms
+    prove executor=devin devin-task units ran on con01 2026-12-06
+    (nesttools-policy-conformance-fixtures exit=0; takeout-nest-worker-relocate-eval
+    — claude auto-route declared not servable, fell through to devin).
+  devin_cli_present: >-
+    con01 is in ansible group devin_cli_hosts — devin CLI 3000.16.11 verified
+    2026-12-03 (docs/ssot/jobs/infrastructure/2026-12-03-devin-cli-fleet-update.yml).
+    The "Phase 4 pilot / no devin CLI" fleet-prose clause was stale.
+  agent_lane_scope: >-
+    docs/ssot/infrastructure/ssot.mcp.yml scope_model.agent_lane_hosts =
+    [tony_omen, tony_dell] — the ONLY hosts expected to carry MCP servers.
+    con01 is explicitly named a non-declared host ("carry no fleet verdict").
+    deploy-devin-mcp-config.yml targets only omen+dell; gen-tool-surfaces.py
+    emits devin artifacts only for tony_omen/tony_dell; nesttools-surfaces.yml
+    declares no con01 lane surface; mcp-inventory treats "no-config" as
+    informational, not drift.
+  dispatch_surface_contract: >-
+    ssot.tools.yml vocab.agent_lanes.devnest — executors inherit the EXECUTING
+    host's agent config surface; devnest itself carries no tool rows. Extended
+    2026-12-07 to record the per-host inheritance rule + con01 finding.
+  empirical: >-
+    This dispatch session (mn01, devin executor) reports mcp_list_servers = []
+    and completes card work via built-in tools + repo + direct board-api HTTPS
+    — the "cards carry context" model works without MCP.
+  fleet_prose_drift_fixed: >-
+    ssot.kanban.yml runner_fleet con01 clause corrected: cap 1 -> cap 3 gate 1.6,
+    "(script+container — no devin CLI, Phase 4 pilot)" ->
+    "(dispatch+script+container — devin CLI installed, devin_cli_hosts
+    v3000.16.11, executor=devin dispatches verified 2026-12-06, claude
+    auto-route falls through to devin; job host — no agent MCP surface per
+    ssot.mcp.yml agent_lane_hosts...)". dispatch_repos.fleet_capabilities()
+    verified: con01 types now {dispatch, script, container} matching observed
+    claims (previously {script, container} — dispatch claims were invisible to
+    the unclaimable-warning layer).
+  ada_voice_checkout: >-
+    con01's ~/CascadeProjects/ada-voice is stale (~20 tools.d modules vs ~38
+    live) but is a job dependency — jev-bench exec reads
+    %h/CascadeProjects/ada-voice/tests/bench/jev-bench.py (ssot.jobs.yml). Not
+    synced by chaba-repo-sync (chaba-only). Checkout drift fleet-wide is
+    covered by card nesttools-checkout-drift — no new card needed.
+  opencode_serve: >-
+    con01 runs opencode-serve :4096 (OpenChamber pane surface) with
+    ~/.config/opencode-serve/opencode.json managed by opencode-models-sync —
+    NOT the dispatch executor path; no ~/.config/opencode/opencode.json
+    (opencode_map_absent is expected per the sync job note).
+
+decision_request:
+  raised: 2026-12-07 via board-api /request on con01-tool-surface-decision
+  question: >-
+    keep con01 tool-less (recommended — matches declared agent_lane_hosts
+    scope; cards carry context; public VPS = minimal credential surface) vs
+    wire a minimal read-only MCP set vs defer-until-needed.
+  status: pending Tony answer at dispatch end; answers.jsonl checked before
+    finish.
+
+changes:
+  - docs/ssot/infrastructure/ssot.tools.yml — agent_lanes.devnest note now
+    records per-host surface inheritance + con01 verified state; gaps list
+    gained the non-agent-lane dispatch entry.
+  - docs/ssot/kanban/ssot.kanban.yml — runner_fleet con01 clause corrected
+    (cap/types/devin-CLI drift).
+
+verification:
+  - "python3 yaml.safe_load on both edited files — OK"
+  - "dispatch_repos.fleet_capabilities()['con01'] -> types {dispatch,script,container}"
+  - "card comms evidence: con01 claimed + ran executor=devin 2026-12-06 (2 cards)"
+
+lessons:
+  - ssot.tools.yml agent_lanes entries are YAML PLAIN scalars — space+hash starts
+    a comment and a continuation line starting with '[' parses as a flow
+    sequence; both silently truncate/break the doc (bit me twice this run).
+  - nesttools-audit agent_configs only checks ~/.config/<client>/ files —
+    devin CLI also reads project-scope .devin/mcp_config.json (absent in chaba
+    repo) so the probe is complete for dispatch purposes.
+  - ssot.kanban.yml runner_fleet prose is parsed by dispatch_repos.py —
+    '(type+type)' inside the host clause is a live claim-gate input, not
+    documentation; stale clauses produce false unclaimable warnings.

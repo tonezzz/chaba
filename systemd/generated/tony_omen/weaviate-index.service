@@ -6,6 +6,7 @@ After=network.target
 Type=oneshot
 TimeoutStartSec=10800
 ExecStart=/usr/bin/node /home/tony/CascadeProjects/chaba/scripts/weaviate/auto-index.mjs
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job weaviate-index --host tony_omen --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba
 Environment="NODE_ENV=production"
 Environment="WEAVIATE_URL=http://100.123.163.11:8084"

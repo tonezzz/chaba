@@ -260,6 +260,15 @@ def _heal_reason(cid, sweep, sweep_age_min):
             exit_mono = 0
         if "exit_mono" not in t or exit_mono <= 0:
             return None
+        # 2026-12-09 (card mddb-backup-service-starved-by-90min-cap): a
+        # fleet-wide state event flipped failed units to Result=success /
+        # inactive while PRESERVING ExecMainStatus (e.g. 15=SIGTERM) and
+        # exit timestamps — exit_mono alone could not see it. Require the
+        # recorded main-process exit status to be 0 as well; a killed or
+        # non-zero last exit means the last completed run did NOT succeed,
+        # whatever Result currently claims. Missing/non-"0" = unverifiable.
+        if str(t.get("exit") or "") != "0":
+            return None
         return f"last run result=success at {t.get('last') or '?'}"
     return None
 

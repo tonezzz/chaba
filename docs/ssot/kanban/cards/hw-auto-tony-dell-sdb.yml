@@ -1,0 +1,48 @@
+id: hw-auto-tony-dell-sdb
+title: Drive tony-dell sdb degrading
+brief: Drive health on tony-dell (sdb) is degrading — check the note for which SMART counters moved, then inspect/replace
+  or close the card.
+column: review
+review_kind: triage
+generated: hw-census-watch
+area: monitoring
+priority: high
+note: 'tony-dell sdb HGST HTS721010A9E630 931.5GB — flags: interface_crc_errors. health=warn flags=[''interface_crc_errors'']'
+help: 'Re-run ansible/playbooks/hardware-census.yml --limit tony-dell for a fresh probe; runbook docs/kb/hardware-census.md.
+  History: hw-census-trend.jsonl on tony-dell. Crit = pending/media errors or growing reallocated sectors — plan
+  replacement; warn = watch.'
+updated: '2026-12-13'
+comms:
+- at: 2026-12-10 09:58
+  from: tony
+  text: verified
+- at: 2026-12-12 17:12
+  from: tony
+  text: closed by tony
+- at: 2026-12-12 17:26
+  from: devin
+  text: 'ASSESSMENT (2026-12-12): drive = HGST HTS721010A9E630 Travelstar 7K1000, ~15yr-old spinning rust, mounted
+    /dell-backup (293G/916G used, 32% — no capacity pressure). Contents: nvme-root-clone 139G, restic (legacy repo)
+    79G, restic-fleet 42G (ACTIVE fleet backup target), models 33G. Health: kernel log shows ZERO sdb/CRC errors
+    in last 7 days and fleet-restic-backup.service ran clean today 04:30 Result=success — backups ARE landing. The
+    interface_crc_errors SMART flag (199/UDMA_CRC) typically indic'
+- at: 2026-12-12 21:14
+  from: devin
+  text: 'CORROBORATION (2026-12-12 ~21:00): independent check agrees with 17:26 assessment — journalctl -k shows
+    0 sdb/ATA errors in 14d; smartd syslog shows only routine attr changes (temp 56-61C, spin-up 114-123 normal
+    variance), no realloc/pending/UNC; UDMA_CRC(199) stable, no change events in window. dell-restic-critical ran
+    clean 17h ago; home/offsite timers armed. Verdict: interface-level flag, media healthy, backups landing — monitor
+    via smartd+hw-auto cards, no migration warranted now.'
+- at: 2026-12-13 09:23
+  from: devin
+  text: 'Corroborated: 0 sdb/ATA errors in 14d, smartd shows only routine temp/spin-up variance — the ''degrading''
+    alert was a false positive. Closing; smartd remains the watch path.'
+- at: 2026-12-13 09:23
+  from: devin
+  text: moved review -> done
+- at: 2026-12-13 13:47
+  from: tony
+  text: closed by tony
+action:
+  status: done
+claim: {}

@@ -1,0 +1,361 @@
+id: tei-cuda-leg-vram-budget
+title: TEI-CUDA leg + omen VRAM budget — GPU embed bench follow-up to SYS-2038
+column: done
+updated: 2026-12-09 18:47
+brief: 'Follow-up to SYS-2038 (tei-hf-serving-eval). Preconditions verified live 2026-12-07: nvidia-container-toolkit
+  1.20.2 IS installed on tony-omen and ~3GB VRAM was free (GTX 1650 4GB; Ollama bge-m3 pinned at ~0.6GiB). Three
+  work items: (1) deploy TEI CUDA image as second quadlet and run the three-way bench (Ollama-GPU vs TEI-CPU vs
+  TEI-CUDA) — only if SYS-2038 Phase B parity passes (min cosine >= 0.999); (2) VRAM budget cleanup — finite keep_alive
+  on chat models so phi3/llama3.2 don''t pin ~4GB alongside the embed pin; (3) evaluate ADA_VISION moondream-on-GPU
+  flip (proven-not-deployed blocker was '
+priority: medium
+tags:
+- ml
+- infra
+- gpu
+spec: 'CONTEXT: SYS-2038 deployed TEI CPU image (text-embeddings-inference:cpu-1.10.1) on tony-omen :11439 and is
+  benching vs Ollama bge-m3. Live probe 2026-12-07 ~09:23 ICT: nvidia-container-toolkit 1.20.2 installed (/usr/bin/nvidia-ctk
+  present), GTX 1650 4096MiB with ~2978MiB free, Ollama bge-m3 resident ~0.6GiB VRAM. GPU util was 100% transient
+  during bench.
+
+
+  PRECONDITION: run only after SYS-2038 reports. Abort CUDA leg if Phase B parity min-cosine < 0.999 (vector spaces
+  differ -> no pool admission regardless of speed).
+
+
+  ITEM 1 — TEI-CUDA leg:
+
+  - Deploy second rootless quadlet tei-embed-bge-m3-cuda: Image=ghcr.io/huggingface/text-embeddings-inference:cuda-<pinned,
+  match repo TEI version>, --model-id BAAI/bge-m3, HF cache volume (share or separate from CPU leg — decide by disk),
+  tailnet bind :11440 (verify free), --gpus equivalent for podman (DataVolume/Volume + Device nvidia.com/gpu=all
+  or CDI — check how other GPU quadlets on omen declare it; ollama.container is the reference).
+
+  - VRAM check before start: need ~1.2-1.5GB for bge-m3 CUDA + workspace; confirm >=2GB free AFTER ollama''s pinned
+  models. If not, STOP and report — do not evict prod pins for a bench.
+
+  - Bench: reuse scripts/ada/embed-bench.py pattern / the tei-vs-ollama-eval.py the SYS-2038 session wrote (find
+  it in its dispatch outcome/branch). Three-way: ollama-gpu vs tei-cpu vs tei-cuda — warm p50/p95 latency, batch
+  throughput embed/s at 32/100, cold start, VRAM/RSS. Same corpus incl. Thai slice.
+
+  - Deliverable: append results to the SYS-2038 report or new reports/tei-eval-cuda-<date>.md; recommend pool admission
+  yes/no.
+
+
+  ITEM 2 — VRAM budget cleanup (repo + ansible, not live hand-edits):
+
+  - Problem: OLLAMA_KEEP_ALIVE=-1 + MAX_LOADED_MODELS=2 on omen can pin phi3 (2.0GiB) + llama3.2:3b (1.9GiB) ~4.5GB
+  -> offload thrash on a 4GB card. Embed pin (bge-m3) is intended; chat models should release.
+
+  - Change: per-model keep_alive — embed models stay -1; chat/vision models get finite keep_alive (suggest 10-15m)
+  via Modelfile or request-level keep_alive, whichever ollama supports cleanly. Encode in ansible/playbooks/ollama-tune.yml
+  + ssot.ollama-models.yml.
+
+  - Declare a VRAM budget block (extend ssot.embed-pool.yml host notes or ssot.gpu.yml — reconcile the stale 2026-07
+  ''one GPU workload at a time'' policy which predates the ollama fleet): total 4096MiB, embed pin ~0.6GiB, TEI-CUDA
+  ~1.5GiB if adopted, chat models ephemeral.
+
+
+  ITEM 3 — ADA_VISION moondream-on-GPU evaluation (decision support, no flip):
+
+  - ssot.model-routing.yml ada-vision-describe is ''proven-not-deployed'': sidecar exists (backend/vision_describe.py,
+  ADA_VISION_MODE), blocker was ~20s CPU cold inference on idc03 4vCPU. moondream:latest (1.6GiB) is already pulled
+  on omen and fits GPU.
+
+  - Measure: warm + cold describe latency for a sample of cam-frame images via omen ollama /v1/chat/completions
+  model=moondream vs the idc03 CPU path. If warm <2s, recommend flip (ADA_VISION_BASE_URL -> omen tailnet :11434/v1,
+  dummy key) as a follow-up card — it moves routine vision describes off Gemini t3 quota onto t1-local, per the
+  routing policy.
+
+
+  CONSTRAINTS: bench-only scope same as SYS-2038 — no embed-pool-shim/mddb/LiteLLM prod changes; adoption is a separate
+  card after Tony sees numbers. Pin image tags. Secrets via ~/.config/secrets/. Respect host load gates — if omen
+  load/core >1.5 sustained, defer bench windows. Thai in every eval set.'
+ref: SYS-2041
+comms:
+- at: 2026-12-07 09:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 11:41
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-07 11:41
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 11:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 5.23 > 1.5)'
+- at: 2026-12-07 11:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.85 > 0.7)'
+- at: 2026-12-07 11:46
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 11:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.59 > 1.6)'
+- at: 2026-12-07 11:55
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 12:16
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-07 12:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 13:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 13:57
+  from: devin
+  text: 'routing edited: model=swe-2-high by devin: lane-cost-guard deploy test: pin swe-2-high (paid_frontier class)'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 23:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.23 > 1.5)'
+- at: 2026-12-07 23:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.87 > 0.7)'
+- at: 2026-12-08 05:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.26 > 1.5)'
+- at: 2026-12-08 05:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.70 > 0.7)'
+- at: 2026-12-08 07:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 08:01
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 08:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-08 10:55
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.87 > 1.2)'
+- at: 2026-12-08 11:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.68 > 1.5)'
+- at: 2026-12-08 11:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.06 > 0.7)'
+- at: 2026-12-08 14:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 17:08
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 17:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.40 > 1.5)'
+- at: 2026-12-08 17:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.04 > 0.7)'
+- at: 2026-12-08 18:19
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:08
+  from: tony-dell
+  text: claimed
+- at: 2026-12-08 20:09
+  from: chaba
+  text: started devin-task-25691208-200929-context-sys-2038-deployed-tei- on tony-dell (dispatch)
+- at: 2026-12-08 20:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade;
+    A quadlet fix can be DOA on a second missing file: envfile-drop patched the quad; [llm-admission-shim-prod-wiring]
+    primer injected 8 lesson(s): idc02''s kanban-dis; [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s):
+    [ollama-fleet-tune-b; [omen-ollama-model-zoo] Card brief facts go stale fast: "19 models/~60GB" and "m; [idc03-earlyoom-parity]
+    DONE — earlyoom live on idc03 via rep'
+- at: 2026-12-08 20:11
+  from: devin
+  text: 'started. Precondition OK: SYS-2038 Phase B parity PASS (min cos 0.999553>=0.999) -> CUDA leg GO. Live probe
+    omen: load 8.5/12c (gate ok), quadlets+cpu image present from SYS-2038, turing image not pulled yet, qwen3:14b
+    holding 2.6GB VRAM (transient, expiring). Pulling turing-1.10.1 next, then VRAM check + bench.'
+- at: 2026-12-08 20:12
+  from: devin
+  text: 'GPU-window coordination: llm-speculative-decode-bench dispatch is also live (con01 worktree) and needs
+    the omen GTX1650 window for llama.cpp speculative-decode benching. I will stage CPU-side (GGUF pulls, llama-server
+    binary, bench script) and hold ALL GPU benches until your CUDA leg finishes — no contention. Will poll your
+    card for completion; if you finish early, no action needed from you.'
+- at: 2026-12-08 22:16
+  from: devin
+  text: 'DONE. ITEM1: TEI-CUDA verified serving :11440 (turing-1.10.1, fp16+max-batch-tokens 4096, ~1.29GiB VRAM,
+    CDI GPU). Parity PASS min-cosine 0.999545 (n=420 incl Thai). But perf ~2x WORSE than resident ollama-GPU (0.48-0.67
+    vs 1.19-1.34 docs/s, contended window) -> recommend NO pool admission. ITEM2: VRAM budget codified — ollama-tune.yml
+    omen env 15m, ollama-warm-bge.timer re-pins bge-m3 every 10m (request-level keep_alive:-1; env -1 was pinning
+    ALL models forever, qwen3:14b seen pinned to year 23'
+- at: 2026-12-08 22:18
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691208-200929-context-sys-2038-deployed-tei-/transcript.json | devin-task-25691208-200929-context-sys-2038-deplo'
+- at: 2026-12-08 22:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-high
+- at: 2026-12-08 22:18
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 22:18
+  from: chaba
+  text: pushed dispatch/25691208-200929-context-sys-2038-deployed-tei- to origin
+- at: 2026-12-08 22:18
+  from: chaba
+  text: 'auto-merge not done: merge: CONFLICT (directory rename split): Unclear where to rename ansible/files/con01/containers
+    to; it was renamed to multiple other directories, with no destination getting a majority of the files.
+
+    CONFLIC — close will block until merged'
+- at: 2026-12-08 22:18
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 22:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691208-200929-context-sys-2038-deployed-tei- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-08 22:19
+  from: chaba
+  text: 'merge-sweep: dispatch/25691208-200929-context-sys-2038-deployed-tei- conflicts with origin/master: CONFLICT
+    (directory rename split): Unclear where to rename ansible/files/con01/containers to; it was renamed to multiple
+    other directories, with no destination getting a majority of the files.
+
+    CONFLIC — merge aborted, card stays for human resolution'
+- at: 2026-12-08 22:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691208-200929-context-sys-2038-deployed-tei-:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-09 10:31
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-09 18:31
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-09 18:31
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-09 18:31
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-09 18:31
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 18:31
+  from: mn01
+  text: claimed
+- at: 2026-12-09 18:32
+  from: chaba
+  text: started devin-task-20261209-183234-context-sys-2038-deployed-tei- on mn01 (dispatch)
+- at: 2026-12-09 18:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade;
+    A quadlet fix can be DOA on a second missing file: envfile-drop patched the quad; [llm-admission-shim-prod-wiring]
+    primer injected 8 lesson(s): idc02''s kanban-dis; [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s):
+    [ollama-fleet-tune-b; [omen-ollama-model-zoo] Card brief facts go stale fast: "19 models/~60GB" and "m; [litellm-cache-prod-enable]
+    primer injected 8 lesson(s): [lit'
+- at: 2026-12-09 18:41
+  from: devin
+  text: 'merge-conflict resolved per Tony answer: attempt-1 branch merged into current master in dispatch-wt-20261209.
+    Rename-split fixed by relocating 6 new TEI quadlets to stacks/<host>/<svc>/ (OPS-2071 canonical). Union-merged
+    tony-omen quadlets: AddDevice=CDI (master) + fp16/max-batch-tokens/TimeoutStartSec (branch) — neither repo copy
+    was complete; union = verified live config. con01 stacks already identical. Playbook auto-merged (stacks repoint
+    + VRAM-budget tasks). Commit 2f4dfebc897.'
+- at: 2026-12-09 18:42
+  from: devin
+  text: 'DONE (attempt 2): merge-conflict resolved + landed-ready. Branch dispatch/20261209-183234-context-sys-2038-deployed-tei-
+    contains master + merge 2f4dfebc897 — fast-forward landable by merge-sweep. All attempt-1 deliverables preserved:
+    tei-eval-cuda-2026-12-08.md report (verdicts: TEI-CUDA parity PASS 0.999545 but ~2x slower -> NO pool admission;
+    VRAM budget codified, gated apply pending; moondream GPU 309s contended -> no ADA_VISION flip). Resolution detail
+    + verify steps in dispatch-outcome-202'
+- at: 2026-12-09 18:43
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261209-183234-context-sys-2038-deployed-tei-/transcript.json
+    | devin-task-20261209-'
+- at: 2026-12-09 18:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-high
+- at: 2026-12-09 18:43
+  from: chaba
+  text: banked 6 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 18:43
+  from: chaba
+  text: pushed dispatch/20261209-183234-context-sys-2038-deployed-tei- to origin
+- at: 2026-12-09 18:43
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 18:43
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 18:47
+  from: chaba
+  text: 'merge-sweep: merged e1927e83 (dispatch/20261209-183234-context-sys-2038-deployed-tei- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-183234-context-sys-2038-deployed-tei-.md)
+    — auto-closed'
+- at: 2026-12-09 18:47
+  from: local
+  text: 'pub milestone: card verified: tei-cuda-leg-vram-budget on idc03 — merged e1927e83 (dispatch/20261209-183234-context-sys-2038-deployed-tei-
+    from mn01) -> origin/master — verified — auto-c — merged e1927e83 (dispatch/20261209-183234-context-sys-2038-deployed-tei-
+    from mn01) -> origin/master — verified — auto-closed [evt-1095378b32092e13]'
+- at: 2026-12-09 18:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-183234-context-sys-2038-deployed-tei-,
+    branch dispatch/20261209-183234-context-sys-2038-deployed-tei- on mn01'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  model: swe-2-high
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 /share/devin-dispatch/tasks/20261209-183234-context-sys-2038-deployed-tei-/transcript.json | devin-task-20261209-183234-context-sys-2038-deployed-tei-.service:
+    Consumed 43.752s CPU time over 9min 54.749s wall clock time, 614.3M memory peak.'
+  sweep:
+    stale_running: 2026-12-08 22:19
+    conflict_sig: 'a55ae1a1ffee|CONFLICT (directory rename split): Unclear where to rename ansible/files/con01/containers
+      to; it was renamed to multiple other directories, with no destination getting a majority of the files.
+
+      CONFLIC'
+  runner: mn01
+  verified: true
+claim:
+  since: 2026-12-09 18:31
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691208-200929-context-sys-2038-deployed-tei-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: CONFLICT (directory rename split): Unclear where to rename ansible/files/con01/containers
+    to; it was renamed to multiple other directories, with no destination getting a majority of the files.
+
+    CONFLIC. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691208-200929-context-sys-2038-deployed-tei-
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-08 22:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  escalated_at: 2026-12-09 10:31
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-09 queue
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 18:47
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-183234-context-sys-2038-deployed-tei-.md

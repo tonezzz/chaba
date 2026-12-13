@@ -108,10 +108,17 @@ jobs:
   - id: auto-dispatch
     schedule: "every 15min"
     dispatch: "systemd"
+  - id: autostart-cron-audit
+    schedule: "*-*-* 09:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: backlog-spec-enrich
     schedule: "*-*-* 01,07,13,19:20:00"
     dispatch: "systemd"
     persistent: true
+  - id: backup-freshness-watch
+    schedule: "every 30min"
+    dispatch: "systemd"
   - id: board-invariants
     schedule: "*-*-* 00,04,08,12,16,20:35:00"
     dispatch: "systemd"
@@ -145,6 +152,10 @@ jobs:
     persistent: true
   - id: chaba-education-report
     schedule: "*-*-* 07:50:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-fleet-status
+    schedule: "*-*-* 07:35:00"
     dispatch: "systemd"
     persistent: true
   - id: chaba-host-ready-check
@@ -187,6 +198,10 @@ jobs:
     schedule: "*:0/15"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-repo-sync
+    schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-report-watch
     schedule: "every 30min"
     dispatch: "systemd"
@@ -219,6 +234,10 @@ jobs:
     schedule: "*-*-* *:07/5:00"
     dispatch: "systemd"
     persistent: true
+  - id: deploy-window
+    schedule: "every 30min"
+    dispatch: "systemd"
+    persistent: true
   - id: device-telemetry-prune
     schedule: "*-*-* 04:20:00"
     dispatch: "systemd"
@@ -226,6 +245,10 @@ jobs:
   - id: devin-dispatch-tg-watch
     schedule: "every 5m"
     dispatch: "systemd"
+  - id: devin-session-mining
+    schedule: "Sun *-*-* 13:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: devin-taskdir-prune
     schedule: "*-*-* 04:40:00"
     dispatch: "systemd"
@@ -240,6 +263,10 @@ jobs:
   - id: embed-lane-news
     schedule: "every 1h"
     dispatch: "systemd"
+  - id: embed-upstream-watch
+    schedule: "every 15min"
+    dispatch: "systemd"
+    persistent: true
   - id: findings-sync
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
@@ -259,6 +286,20 @@ jobs:
     schedule: "*-*-* *:47:00"
     dispatch: "systemd"
     persistent: true
+  - id: gmail-mail-archive
+    schedule: "*-*-* 05:15:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: gmail-mail-watch
+    schedule: "every 15m"
+    dispatch: "systemd"
+  - id: gold-ext-watchdog
+    schedule: "every 30m"
+    dispatch: "systemd"
+  - id: hotmail-mail-archive
+    schedule: "*-*-* 04:45:00"
+    dispatch: "systemd"
+    persistent: true
   - id: hotmail-mail-watch
     schedule: "every 15m"
     dispatch: "systemd"
@@ -272,6 +313,10 @@ jobs:
     persistent: true
   - id: job-health-sweep
     schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: job-run-distill
+    schedule: "*-*-* 06:20:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: kanban-dispatch
@@ -295,30 +340,30 @@ jobs:
   - id: line-chat-timeline
     schedule: "every 5min"
     dispatch: "systemd"
-  - id: litellm-budget-watch
-    schedule: "every 1h"
-    dispatch: "systemd"
-    persistent: true
-  - id: litellm-ledger
-    schedule: "*-*-* 07:10:00"
-    dispatch: "systemd"
-    persistent: true
   - id: litellm-liveliness-guard
     schedule: "every 5m"
     dispatch: "systemd"
   - id: litellm-liveliness-watchdog
     schedule: "every 5min"
     dispatch: "systemd"
-  - id: litellm-restart
-    schedule: "Sun *-*-* 06:30:00 Asia/Bangkok"
-    dispatch: "systemd"
-    persistent: true
   - id: log-shipper
     schedule: "*-*-* *:35:00"
     dispatch: "systemd"
     persistent: true
   - id: log-shipper-severe
     schedule: "*-*-* *:42:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mail-ci-cardify
+    schedule: "*-*-* 06:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mail-finance-digest
+    schedule: "Mon *-*-* 07:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: market-news-refresh
+    schedule: "*:10:00"
     dispatch: "systemd"
     persistent: true
   - id: mcp-fleet-report
@@ -338,6 +383,10 @@ jobs:
     persistent: true
   - id: mddb-ops-daily-restart
     schedule: "*-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mddb-pre-upgrade-prune
+    schedule: "*-*-* 05:15:00"
     dispatch: "systemd"
     persistent: true
   - id: mddb-restart
@@ -360,9 +409,21 @@ jobs:
     schedule: "every 15min"
     dispatch: "systemd"
     persistent: true
+  - id: nest-orphan-reaper
+    schedule: "*-*-* *:00,30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: nest-queue-watch
     schedule: "every 15m"
     dispatch: "systemd"
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: nesttools-parity-scorecard
+    schedule: "Mon *-*-* 05:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: netdata-nodes-watch
     schedule: "every 15min"
     dispatch: "systemd"
@@ -407,6 +468,10 @@ jobs:
     schedule: "*-*-* 02:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: podman-census-audit
+    schedule: "*-*-* 09:15:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: prune-old-docs
     schedule: "*-*-* 09:30:00"
     dispatch: "systemd"
@@ -421,6 +486,10 @@ jobs:
     persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
+    dispatch: "systemd"
+    persistent: true
+  - id: review-sweep
+    schedule: "*-*-* 12:00:00"
     dispatch: "systemd"
     persistent: true
   - id: rika-hmi-watch
@@ -449,12 +518,43 @@ jobs:
     schedule: "*-*-* *:11:00"
     dispatch: "systemd"
     persistent: true
+  - id: socket-census-audit
+    schedule: "*-*-* 09:00:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: superseded-branch-audit
+    schedule: "Sun *-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: takeout-nest-pack-worker
+    schedule: "every 1m"
+    dispatch: "systemd"
   - id: timer-catalog-audit
     schedule: "*-*-* 08:10:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
+  - id: tool-events-emit-ada
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-events-emit-ada-ocb
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-events-emit-devin
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-events-emit-opencode
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-surfaces-drift-check
+    schedule: "Sun *-*-* 06:15:00"
+    dispatch: "systemd"
+    persistent: true
   - id: usage-feed-push
     schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
+  - id: verify-closeout
+    schedule: "every 15min"
     dispatch: "systemd"
     persistent: true
   - id: voice-burn-ledger
@@ -478,7 +578,7 @@ jobs:
     dispatch: "systemd"
     persistent: true
   - id: wp-lane-timeline
-    schedule: "every 15m"
+    schedule: "*:0/15"
     dispatch: "systemd"
     persistent: true
   - id: wp-news-digest
@@ -491,6 +591,10 @@ jobs:
     persistent: true
   - id: wp-news-morning-brief
     schedule: "*-*-* 08:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: wp-news-retention
+    schedule: "Sun *-*-* 05:10:00"
     dispatch: "systemd"
     persistent: true
   - id: wp-news-situation

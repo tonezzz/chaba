@@ -65,6 +65,13 @@
             "disk_percent": dfr[4].rstrip("%") if len(dfr) >= 5 else "",
             "oom_user": count(sh("journalctl --user --since '-24 hours ago' --no-pager -o cat 2>/dev/null | grep -ciF 'OOM killer'")),
             "oom_sys": count(sh("journalctl --since '-24 hours ago' --no-pager -o cat 2>/dev/null | grep -ciE 'oom-kill|OOM killer|Out of memory'")),
+            # Boot contract probes — parity with linux_services() in
+            # scripts/audit-hosts.py (card audit-gap-boot-target-display-
+            # manager): get-default catches a seat host silently on
+            # multi-user.target; display-manager.service is the
+            # DM-agnostic alias.
+            "boot_target": sh("systemctl get-default").strip(),
+            "display_manager": sh("systemctl is-active display-manager.service").strip(),
             "uptime": sh("uptime").strip(),
         }
         print(json.dumps(out))

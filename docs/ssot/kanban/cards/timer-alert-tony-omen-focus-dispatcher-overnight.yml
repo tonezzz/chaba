@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-focus-dispatcher-overnight
 title: Timer focus-dispatcher-overnight on tony-omen failing
-column: backlog
-updated: 2026-12-06 08:25
+column: done
+updated: 2026-12-13 03:16
 priority: high
 tags:
 - timer-alert
@@ -1828,19 +1828,143 @@ comms:
   text: 'Root cause 2026-12-06: overnight-focus-review aborts when SSOT validation fails. Two prose job records
     had .yml extensions but were not YAML (2026-12-05-jobs-render-live-unit-drift-remediation, 2026-12-05-timer-catalog-batch-2-followup)
     -> renamed to .md. node scripts/ssot-validate-all.mjs now: all valid. Next run after repo sync should pass.'
+- at: 2026-12-07 13:13
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-07 03:09 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-07 13:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-08 03:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-08 03:13
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-08 03:00) of `focus-dispatcher-overnight.service` on `tony-omen`
+    result=exit-code — investigate journal: `journalctl --user -u focus-dispatcher-overnight.service` on the host.
+    See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-08 03:23
+  from: devin
+  text: '[still suspicious] Last run (12-08 03:00) of `focus-dispatcher-overnight.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u focus-dispatcher-overnight.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-08 17:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.48 > 0.7)'
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.54 > 1.5)'
+- at: 2026-12-08 17:06
+  from: mn01
+  text: claimed
+- at: 2026-12-08 17:07
+  from: chaba
+  text: started devin-task-20261208-170732-investigate-the-recurring-exit on mn01 (dispatch)
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-lessons-due] [reopened — condition recurred] Last
+    run (; [timer-alert-idc03-chaba-lessons-due] [still suspicious] Last run (11-25 09:58) ; [timer-alert-idc03-chaba-lessons-due]
+    [still suspicious] Last run (11-28 07:31) ; [timer-alert-tony-dell-lesson-drift-check] [still suspicious] Last
+    run (11-30 09; [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07 20:31); [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc'
+- at: 2026-12-08 17:09
+  from: devin
+  text: 'Investigating 12-08 03:00 failure: journal shows ssot-validate-all abort on docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+    — YAML syntax error in commits: list items (embedded colon-space inside plain scalar, lines 105-110). Same malformed-job-record
+    pattern as 11-26 and 12-06. Will fix in worktree, deploy to omen, rerun unit to verify.'
+- at: 2026-12-08 17:12
+  from: devin
+  text: 'Root cause found + fixed: docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml had YAML
+    syntax errors — plain-scalar commits:/lessons: items containing colon-space sequences (same class as 11-26 and
+    12-06 recurrences). Converted affected items to >- block scalars; ssot-validate-all now 9331 files / 0 errors.
+    Committed 4a7dfc75d7c on dispatch branch + trail doc. Deployed fix to omen checkout and manually started focus-dispatcher-overnight.service
+    for verification — awaiting resu'
+- at: 2026-12-08 17:18
+  from: devin
+  text: 'RESOLVED + VERIFIED 2026-12-08: 03:00 run aborted at SSOT validation gate — docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+    had YAML syntax errors (plain-scalar commits:/lessons: items containing colon-space). Converted affected items
+    to >- block scalars; local ssot-validate-all = 9331 files / 0 errors. Deployed fix to omen, manually ran focus-dispatcher-overnight.service
+    17:12-17:17 +07: Result=success, ExecMainStatus=0, all 9 pipeline steps rc=0, journal ends [overnight]'
+- at: 2026-12-08 17:19
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-170732-investigate-the-recurring-exit/transcript.json
+    | devin-task-20261208-170732'
+- at: 2026-12-08 17:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 17:19
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 17:19
+  from: chaba
+  text: pushed dispatch/20261208-170732-investigate-the-recurring-exit to origin
+- at: 2026-12-08 17:19
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 17:19
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 17:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-170732-investigate-the-recurring-exit no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-08 17:20
+  from: chaba
+  text: 'merge-sweep: merged 4582acb2 (dispatch/20261208-170732-investigate-the-recurring-exit from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-170732-investigate-the-recurring-exit.md)
+    — auto-closed'
+- at: 2026-12-08 17:20
+  from: local
+  text: 'pub milestone: card verified: timer-alert-tony-omen-focus-dispatcher-overnight on idc03 — merged 4582acb2
+    (dispatch/20261208-170732-investigate-the-recurring-exit from mn01) -> origin/master — verified — auto-c — merged
+    4582acb2 (dispatch/20261208-170732-investigate-the-recurring-exit from mn01) -> origin/master — verified — auto-closed
+    [evt-17b15bd596557c19]'
+- at: 2026-12-08 17:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-170732-investigate-the-recurring-exit,
+    branch dispatch/20261208-170732-investigate-the-recurring-exit on mn01'
+- at: 2026-12-10 03:14
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-10 03:14
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-10 03:03) of `focus-dispatcher-overnight.service` on `tony-omen`
+    result=exit-code — investigate journal: `journalctl --user -u focus-dispatcher-overnight.service` on the host.
+    See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-10 03:24
+  from: devin
+  text: '[still suspicious] Last run (12-10 03:03) of `focus-dispatcher-overnight.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u focus-dispatcher-overnight.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-13 03:16
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-13 03:07 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-13 03:16
+  from: tony
+  text: closed by tony
 action:
   status: done
   type: dispatch
   lane: devin
-  runner: idc02
-  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261109-093347-timer-focus-dispatcher-overnig.service:
-    Failed with result ''exit-code''. | devin-task-20261109-093347-timer-focus-dispatcher-overnig.service: Consumed
-    2.760s CPU time.'
+  result: 'exit=0 /devin-dispatch/tasks/20261208-170732-investigate-the-recurring-exit/transcript.json | devin-task-20261208-170732-investigate-the-recurring-exit.service:
+    Consumed 1min 41.019s CPU time over 10min 53.283s wall clock time, 640.3M memory peak.'
   sweep:
     failed_noted: 2026-11-09 09:49
+    stale_running: 2026-12-08 17:19
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  verified: true
 spec: Investigate the recurring exit-code failure of the focus-dispatcher-overnight.service timer on the tony-omen
   host by reviewing the systemd user journal via journalctl --user -u focus-dispatcher-overnight.service. Identify
   the root cause of the failure and resolve the underlying issue causing the overnight dispatcher to exit with an
   error code. The done-condition is verified when a subsequent run of focus-dispatcher-overnight.service on tony-omen
   completes successfully with an exit code of zero or the timer execution timeline in CMS timer-timeline-tony-omen
   shows a successful run without recurrence.
+claim:
+  since: 2026-12-08 17:06
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 17:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-170732-investigate-the-recurring-exit.md

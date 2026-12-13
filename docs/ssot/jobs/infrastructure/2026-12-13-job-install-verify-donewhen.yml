@@ -1,0 +1,98 @@
+title: Job-card done-when install verification + declared-but-never-installed audit
+subtitle: card job-install-verify-donewhen — market-news-refresh + wp-news-retention merged+done while never installed on idc03
+icon: shield-check
+version: 1
+date: 2026-12-13
+host: idc02
+card: job-install-verify-donewhen
+
+summary: |
+  Gap observed 2026-12-13: ssot.jobs.yml jobs market-news-refresh and
+  wp-news-retention were committed to systemd/generated/idc03/ and both
+  cards closed done/merged, but the units were never installed on the
+  host — the CMS market:news block only existed via a manual run.
+  AGENTS.md sweep duty already says "verify by surface, not by service",
+  but nothing in the dispatch close-out path enforced it for job
+  installs, and the drift lanes only WARNed/filed board deltas.
+
+  Two-part fix landed on the dispatch branch:
+
+  1. PROCESS — done-when templates now carry the install-state contract
+     for any card that adds/changes ssot.jobs.yml entries or systemd
+     units: unit file under ~/.config/systemd/user, timer enabled+active
+     with a next elapse, first service run rc=0 or a documented reason
+     it hasn't fired. 'Merged to master' alone is not done.
+  2. AUDIT — scripts/ops/jobs-render-drift.py (already the scheduled
+     FAIL-level lane inside ansible-audit-board.sh phase-1, daily 06:30
+     on idc02) now probes systemctl --user is-enabled/is-active per
+     rendered timer over the same ssh session and FAILs on:
+     - declared unit file absent on host ('declared but never
+       installed' — previously WARN, deferred to audit-fleet-services
+       which only files a board delta and never fails the unit),
+     - installed .timer not enabled/active (file present, schedule
+       never armed).
+     Unreachable hosts stay WARN (portables/retired tolerance).
+
+changes:
+
+  audit: |
+    scripts/ops/jobs-render-drift.py:
+    - REMOTE_PROBE now emits {"units": {...}, "timers": {name:
+      {enabled, active}}}; _probe_host returns (units, timers, err)
+      and tolerates the legacy plain-units payload.
+    - check_hosts: missing expected unit files WARN -> FAIL
+      ('declared but never installed'); new host-timer-state check
+      FAILs when a present .timer reports is-active != active or an
+      is-enabled state outside enabled*/static/indirect/generated/
+      alias; probe-error degrades to WARN.
+    - Module docstring updated with the new FAIL classes and why the
+      old WARN deferral to audit-fleet-services was insufficient.
+
+  templates: |
+    docs/ssot/templates/card.yml — new 'job cards' block under the
+    close-out contract: done-when MUST include
+    file_exists:systemd/generated/<host-key>/<job-id>.timer +
+    service_active:<job-id>.timer@<ssh-alias> (kanban-act re-evaluates
+    every pass, so the card holds in review until converge lands —
+    that IS the enforcement) + first-run rc=0 or documented reason.
+    Note: use the ssh alias (tony_dell -> tony-dell), not the
+    ssot.jobs.yml host key.
+
+    docs/ssot/kanban/ssot.kanban.yml — card_schema spec field documents
+    the same MUST for job-card specs.
+
+    scripts/board/dispatch_task.py — TASK_RAILS gains a job-cards rail
+    appended to every dispatch prompt (both kanban-dispatch and
+    runner-agent lanes share build_task_text).
+
+    docs/kb/devin-error-handling-standard.md — section 10 'Finished !=
+    verified' records the extra install leg for job cards.
+
+  generated: |
+    docs/ssot/generated/jobs.idc03.yml + jobs.tony_dell.yml regenerated
+    via scripts/render-jobs-catalog.py — the committed catalogs were
+    stale (missing wp-news-retention, lab-news-headlines-archive,
+    vi-paper-monitor, vi-paper-refresh) which was already FAILing the
+    repo lane of jobs-render-drift before this change.
+
+tests: |
+  tests/ops/test_jobs_render_drift.py (new, 4 tests): clean install
+  passes; deliberately-removed .timer file -> FAIL 'never installed';
+  installed-but-disabled/inactive timer -> FAIL host-timer-state;
+  unreachable host -> WARN not FAIL. All pass; tests/ops +
+  tests/board dispatch-rails suites green (61 tests).
+
+verification: |
+  - python3 scripts/ops/jobs-render-drift.py --repo-only -> 0 fail.
+  - Live probe: --hosts idc03 over real ssh — 160 rendered timers on
+    idc03 all enabled+active (jobs-units-converge ran after the gap
+    was observed; market-news-refresh next elapse 17:12 +07,
+    wp-news-retention Sun 05:10 +07). The new state checks exercised
+    end-to-end against live systemd.
+
+followups: |
+  - Cards that add ssot.jobs.yml entries should declare the
+    auto_done_when pair from templates/card.yml — kanban-act then
+    holds them in review until the timer is actually active, closing
+    the merge->install gap at the card layer rather than relying on
+    the daily audit.

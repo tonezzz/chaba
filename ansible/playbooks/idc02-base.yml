@@ -49,6 +49,12 @@
   vars:
     idc02_base_apply: false
     idc02_files: "{{ playbook_dir }}/../files/idc02"
+    # Codified shell rc files (host-config-drift-audit-phase3, 2026-12-06):
+    # name -> mode. Live copies under files/idc02/home-rc/ are verbatim
+    # census captures (reports/host-config-drift/idc02.json); only files
+    # genuinely customized vs /etc/skel are codified.
+    idc02_rc_files:
+      .bashrc: "0644"
     idc02_etc_targets:
       - /etc/systemd/system/zram-swap.service
     idc02_junk_dirs:
@@ -195,6 +201,68 @@
           sudo -n true rc={{ idc02_sudo_nopass.rc | default('?') }}
           (nonzero = password required/NOPASSWD gone, desired; 0 = still active)
 
+    # --- shell rc codify (host-config-drift-audit-phase3) ---------------
+    - name: Stat codified shell-rc files (controller-side)
+      ansible.builtin.stat:
+        path: "{{ idc02_files }}/home-rc/{{ item.key }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      register: idc02_rc_local_stat
+      loop: "{{ idc02_rc_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Resolve expected shell-rc checksums
+      ansible.builtin.set_fact:
+        idc02_rc_expected: >-
+          {%- set ns = namespace(d={}) -%}
+          {%- for r in idc02_rc_local_stat.results -%}
+          {%- set _ = ns.d.update({r.item.key: r.stat.checksum | default('absent')}) -%}
+          {%- endfor -%}
+          {{ ns.d }}
+
+    - name: Stat remote shell rc files (read-only report)
+      ansible.builtin.stat:
+        path: "/home/tony/{{ item.key }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: idc02_rc_stat
+      loop: "{{ idc02_rc_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      check_mode: false
+
+    - name: Resolve shell rc drift list
+      ansible.builtin.set_fact:
+        idc02_rc_drift_files: >-
+          {%- set ns = namespace(list=[]) -%}
+          {%- for r in idc02_rc_stat.results -%}
+          {%- set exp = idc02_rc_expected[r.item.key] | default('absent') -%}
+          {%- if (not r.stat.exists) or (r.stat.checksum != exp) -%}
+          {%- set ns.list = ns.list + [r.item.key] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.list }}
+
+    - name: Report shell rc drift
+      ansible.builtin.debug:
+        msg: >-
+          shell rc: {{ 'in sync' if (idc02_rc_drift_files | length) == 0
+                      else (idc02_rc_drift_files | join(', ')) ~ ' drifted' }}
+
+    - name: Deploy codified shell rc files
+      ansible.builtin.copy:
+        src: "{{ idc02_files }}/home-rc/{{ item.key }}"
+        dest: "/home/tony/{{ item.key }}"
+        owner: tony
+        group: tony
+        mode: "{{ item.value }}"
+      loop: "{{ idc02_rc_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: idc02_base_apply | bool
+
     - name: Resolve /etc drift count
       ansible.builtin.set_fact:
         idc02_etc_missing: >-
@@ -210,6 +278,7 @@
           {{ (idc02_etc_missing | int) > 0
              or (idc02_junk.matched | default(0) | int) > 0
              or (idc02_sudo_nopass.rc | default(1) | int) == 0
+             or (idc02_rc_drift_files | default([]) | length) > 0
              or (' L ' in idc02_passwd_s.stdout) }}
 
     - name: Emit drift-audit verdict
@@ -217,4 +286,4 @@
         msg: >-
           DRIFT-AUDIT playbook=idc02-base.yml host={{ inventory_hostname }}
           drift={{ 'yes' if idc02_drift_yes | bool else 'no' }}
-          detail={{ ((idc02_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (idc02_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (idc02_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in idc02_passwd_s.stdout) else '')) if idc02_drift_yes | bool else 'in sync' }}
+          detail={{ ((idc02_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (idc02_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', ' ~ (idc02_rc_drift_files | default([]) | length) ~ ' shell-rc file(s) drifted' if (idc02_rc_drift_files | default([]) | length) > 0 else '') ~ (', NOPASSWD sudo active' if (idc02_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in idc02_passwd_s.stdout) else '')) if idc02_drift_yes | bool else 'in sync' }}

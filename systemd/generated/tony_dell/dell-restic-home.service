@@ -5,4 +5,5 @@ Description=Dell Restic Home (job:dell-restic-home, rendered from ssot.jobs.yml 
 Type=oneshot
 TimeoutStartSec=7200
 ExecStart=%h/.local/bin/dell-restic-backup.sh home
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dell-restic-home --host tony_dell --unit %n
 EnvironmentFile=-%h/.config/secrets/restic-dell.env

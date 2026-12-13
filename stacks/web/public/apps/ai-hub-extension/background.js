@@ -264,7 +264,12 @@ chrome.cookies.onChanged.addListener((changeInfo) => {
 // Config is hot-loaded from the bridge (~/.local/ai-hub/config.json) on every
 // alarm tick — adding a page or changing the allowlist needs no Chrome reload.
 const DEFAULT_CONFIG = {
-  allow_hosts: ["app.devin.ai", "aistudio.google.com", "console.cloud.google.com"],
+  allow_hosts: [
+    "app.devin.ai",
+    "aistudio.google.com",
+    "console.cloud.google.com",
+    "colab.research.google.com",
+  ],
   render_delay_ms: 8000,
   recipes: [
     {
@@ -424,7 +429,46 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 // --- On-demand command channel -------------------------------------------
 // The bridge holds a small commands.json queue; an alarm polls it once a
 // minute. This lets an agent ask the extension to open a tracked URL and
-// capture it without anyone touching the browser.
+// capture it — or drive the page (eval_js / click / fill / navigate) —
+// without anyone touching the browser.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function hostAllowed(hostname) {
+  return (activeConfig.allow_hosts || []).some(
+    (h) => hostname === h || hostname.endsWith("." + h)
+  );
+}
+
+function urlAllowed(urlStr) {
+  try {
+    return hostAllowed(new URL(urlStr).hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+function parseCommandUrl(url) {
+  let target;
+  try {
+    target = new URL(url);
+  } catch (_) {
+    return { error: "bad url" };
+  }
+  if (!hostAllowed(target.hostname)) {
+    return { error: `host ${target.hostname} not in hot-config allowlist` };
+  }
+  return { target };
+}
+
+function tabMatchesUrl(tabUrl, target) {
+  try {
+    const x = new URL(tabUrl);
+    return x.host === target.host && x.pathname === target.pathname;
+  } catch (_) {
+    return false;
+  }
+}
+
 function waitForComplete(tabId, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -443,27 +487,11 @@ function waitForComplete(tabId, timeoutMs = 30000) {
 }
 
 async function navigateAndCapture(url, slug) {
-  let target;
-  try {
-    target = new URL(url);
-  } catch (_) {
-    return { ok: false, error: "bad url" };
-  }
-  const allowed = (activeConfig.allow_hosts || []).some(
-    (h) => target.hostname === h || target.hostname.endsWith("." + h)
-  );
-  if (!allowed) {
-    return { ok: false, error: `host ${target.hostname} not in hot-config allowlist` };
-  }
+  const p = parseCommandUrl(url);
+  if (p.error) return { ok: false, error: p.error };
+  const target = p.target;
   const all = await chrome.tabs.query({});
-  let tab = all.find((t) => {
-    try {
-      const x = new URL(t.url);
-      return x.host === target.host && x.pathname === target.pathname;
-    } catch (_) {
-      return false;
-    }
-  });
+  let tab = all.find((t) => tabMatchesUrl(t.url, target));
   if (tab) {
     await chrome.tabs.update(tab.id, { url, active: false });
   } else {
@@ -507,6 +535,522 @@ async function navigateAndCapture(url, slug) {
   return out;
 }
 
+// Injected verbatim — must be self-contained (no closure references).
+// spec: {op:"eval"|"click"|"fill", code?, selector?, text?, value?}
+// op "eval" runs spec.code via direct eval, so the deep-DOM helpers below
+// (deepQuery/deepQueryAll/findByText) are in scope for the evaluated code —
+// this covers the playwright evaluate() patterns used on shadow-DOM pages
+// like Colab.
+// World notes: ISOLATED world CSP blocks eval() entirely, MAIN world eval is
+// subject to the page CSP. eval_js therefore runs through the USER_SCRIPT
+// world (chrome.userScripts.execute + configureWorld unsafe-eval) or the
+// MAIN world as fallback — never ISOLATED. click/fill need no eval and stay
+// on ISOLATED, which is exempt from page CSP for ordinary DOM APIs.
+function aiHubPageCommand(spec) {
+  spec = spec || {};
+  var op = spec.op;
+
+  function norm(s) {
+    return String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+  }
+  function skipTag(el) {
+    var t = el.tagName;
+    return t === "SCRIPT" || t === "STYLE" || t === "NOSCRIPT" || t === "TEMPLATE";
+  }
+  // Visit document plus every open shadow root (shadow DOM is not pierced
+  // by querySelector, so each root is queried separately).
+  function eachRoot(visit) {
+    var stack = [document];
+    while (stack.length) {
+      var root = stack.pop();
+      visit(root);
+      var els;
+      try {
+        els = root.querySelectorAll("*");
+      } catch (e) {
+        continue;
+      }
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].shadowRoot) stack.push(els[i].shadowRoot);
+      }
+    }
+  }
+  function deepQueryAll(sel) {
+    var out = [];
+    eachRoot(function (root) {
+      var hits;
+      try {
+        hits = root.querySelectorAll(sel);
+      } catch (e) {
+        throw new Error("bad selector " + JSON.stringify(sel) + ": " + e.message);
+      }
+      for (var i = 0; i < hits.length; i++) out.push(hits[i]);
+    });
+    return out;
+  }
+  function deepQuery(sel) {
+    var all = deepQueryAll(sel);
+    return all.length ? all[0] : null;
+  }
+  function isClickable(el) {
+    try {
+      return el.matches(
+        "a,button,[role='button'],[role='link'],[role='tab'],[role='menuitem']," +
+          "input[type='submit'],input[type='button'],input[type='image'],summary,label,[onclick]"
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+  function isVisible(el) {
+    try {
+      if (typeof el.checkVisibility === "function") {
+        return el.checkVisibility({
+          checkOpacity: false,
+          checkVisibilityCSS: true,
+          contentVisibilityAuto: true,
+        });
+      }
+      return el.getClientRects().length > 0;
+    } catch (e) {
+      return true;
+    }
+  }
+  // Best visible element whose rendered text contains `text` — shortest
+  // match wins (most specific element), clickable elements win ties.
+  function findByText(text) {
+    var needle = norm(text).toLowerCase();
+    if (!needle) return null;
+    var best = null;
+    var bestScore = Infinity;
+    eachRoot(function (root) {
+      var els;
+      try {
+        els = root.querySelectorAll("*");
+      } catch (e) {
+        return;
+      }
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (skipTag(el)) continue;
+        var raw = el.textContent;
+        if (!raw || raw.length > 8000) continue;
+        if (raw.toLowerCase().indexOf(needle) === -1) continue;
+        if (!isVisible(el)) continue;
+        var t;
+        try {
+          t = norm(el.innerText || raw).toLowerCase();
+        } catch (e) {
+          continue;
+        }
+        if (!t || t.indexOf(needle) === -1) continue;
+        var score = t.length - (isClickable(el) ? 0.5 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = el;
+        }
+      }
+    });
+    return best;
+  }
+  function isEditable(el) {
+    if (!el || !el.tagName) return false;
+    var tag = el.tagName;
+    if (tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "INPUT") {
+      var t = (el.type || "text").toLowerCase();
+      return (
+        ["hidden", "checkbox", "radio", "button", "submit", "reset", "file", "image", "range", "color"].indexOf(t) === -1
+      );
+    }
+    return !!el.isContentEditable;
+  }
+  function editableHay(el) {
+    var parts = [];
+    ["placeholder", "aria-label", "name", "id", "title"].forEach(function (a) {
+      var v = el.getAttribute(a);
+      if (v) parts.push(v);
+    });
+    try {
+      if (el.labels) {
+        for (var i = 0; i < el.labels.length; i++) {
+          parts.push(el.labels[i].innerText || el.labels[i].textContent || "");
+        }
+      }
+    } catch (e) {}
+    try {
+      var l = el.closest("label");
+      if (l) parts.push(l.innerText || l.textContent || "");
+    } catch (e) {}
+    return norm(parts.join(" ")).toLowerCase();
+  }
+  // Editable element whose label/placeholder/name matches `text`.
+  function findEditableByText(text) {
+    var needle = norm(text).toLowerCase();
+    if (!needle) return null;
+    var best = null;
+    var bestScore = Infinity;
+    eachRoot(function (root) {
+      var els;
+      try {
+        els = root.querySelectorAll("input,textarea,select,[contenteditable]");
+      } catch (e) {
+        return;
+      }
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (!isEditable(el)) continue;
+        var score = Infinity;
+        var hay = editableHay(el);
+        if (hay.indexOf(needle) !== -1) score = hay.length;
+        if (score === Infinity) {
+          var t = "";
+          try {
+            t = norm(el.innerText || el.textContent).toLowerCase();
+          } catch (e) {}
+          if (t.indexOf(needle) !== -1) score = t.length + 1000;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          best = el;
+        }
+      }
+    });
+    return best;
+  }
+  // Native-setter value write so React/Vue controlled inputs see the change
+  // (same trick as sendPrompt above).
+  function setNativeValue(element, value) {
+    if (element.isContentEditable) {
+      element.focus();
+      document.execCommand("selectAll", false, null);
+      document.execCommand("insertText", false, value);
+      return;
+    }
+    if (element.tagName === "SELECT") {
+      element.value = value;
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    var isTextArea = element.tagName === "TEXTAREA";
+    var proto = isTextArea ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+    var descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+    if (descriptor && descriptor.set) {
+      descriptor.set.call(element, value);
+    } else {
+      element.value = value;
+    }
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  try {
+    if (op === "eval") {
+      if (typeof spec.code !== "string" || !spec.code) {
+        return { ok: false, error: "code required" };
+      }
+      // Direct eval: the helpers above are in scope for spec.code.
+      var v = eval(spec.code);
+      if (typeof v === "function") {
+        try {
+          v = v();
+        } catch (e) {
+          return { ok: false, error: "eval function threw: " + String((e && e.message) || e).slice(0, 300) };
+        }
+      }
+      if (v && typeof v === "object" && typeof v.then === "function") {
+        return { ok: false, error: "async results unsupported — return a sync value" };
+      }
+      if (v && typeof v === "object" && v.nodeType) {
+        v = { __dom_node: v.nodeName, __text: String(v.innerText || v.textContent || "").slice(0, 4000) };
+      }
+      if (v === undefined) v = null;
+      var out;
+      try {
+        var s = JSON.stringify(v, function (k, x) {
+          return typeof x === "string" && x.length > 20000 ? x.slice(0, 20000) + "…[truncated]" : x;
+        });
+        if (s === undefined) out = String(v);
+        else if (s.length > 200000) out = { __truncated: true, chars: s.length, preview: s.slice(0, 190000) };
+        else out = JSON.parse(s);
+      } catch (e) {
+        out = { __unserializable: String((e && e.message) || e) };
+      }
+      return { ok: true, data: out };
+    }
+
+    if (op === "click") {
+      var cel = null;
+      if (spec.selector) cel = deepQuery(spec.selector);
+      else if (spec.text) cel = findByText(spec.text);
+      if (!cel) {
+        return {
+          ok: false,
+          error: spec.selector
+            ? "selector not found: " + spec.selector
+            : "no visible element matching text: " + spec.text,
+        };
+      }
+      try {
+        cel.scrollIntoView({ block: "center", inline: "center" });
+      } catch (e) {}
+      cel.click();
+      return {
+        ok: true,
+        data: { tag: cel.tagName, text: norm(cel.innerText || cel.textContent).slice(0, 200) },
+      };
+    }
+
+    if (op === "fill") {
+      var fel = null;
+      if (spec.selector) {
+        fel = deepQuery(spec.selector);
+        if (fel && !isEditable(fel)) {
+          return { ok: false, error: "selector matched non-editable " + fel.tagName };
+        }
+      } else if (spec.text) {
+        fel = findEditableByText(spec.text);
+        if (!fel) {
+          var cand = findByText(spec.text);
+          if (cand && isEditable(cand)) fel = cand;
+        }
+      }
+      if (!fel) {
+        return {
+          ok: false,
+          error: spec.selector
+            ? "editable element not found for selector: " + spec.selector
+            : "no editable element matching text: " + spec.text,
+        };
+      }
+      if (!isEditable(fel)) return { ok: false, error: "target not editable: " + fel.tagName };
+      try {
+        fel.scrollIntoView({ block: "center" });
+        fel.focus();
+      } catch (e) {}
+      setNativeValue(fel, spec.value == null ? "" : String(spec.value));
+      var after = fel.isContentEditable ? fel.innerText : fel.value;
+      return {
+        ok: true,
+        data: { tag: fel.tagName, value: String(after == null ? "" : after).slice(0, 500) },
+      };
+    }
+
+    return { ok: false, error: "unknown op: " + op };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e).slice(0, 500) };
+  }
+}
+
+// Resolve which tab a page command runs against. Order: explicit tab_id >
+// existing host+path match > newly created tab. The live tab URL is
+// re-checked against allow_hosts before any injection — a tab that
+// navigated off-list between queueing and polling is refused.
+async function commandTab(cmd) {
+  let tab = null;
+  if (cmd.tab_id) {
+    try {
+      tab = await chrome.tabs.get(cmd.tab_id);
+    } catch (_) {
+      return { error: `tab ${cmd.tab_id} not found` };
+    }
+  } else {
+    const p = parseCommandUrl(cmd.url);
+    if (p.error) return p;
+    const all = await chrome.tabs.query({});
+    tab = all.find((t) => tabMatchesUrl(t.url, p.target));
+    const settleMs = Math.max(0, Math.min(cmd.settle_ms != null ? cmd.settle_ms : 1000, 15000));
+    if (!tab) {
+      try {
+        tab = await chrome.tabs.create({ url: cmd.url, active: !!cmd.active });
+      } catch (e) {
+        return { error: String((e && e.message) || e).slice(0, 200) };
+      }
+      await waitForComplete(tab.id).catch(() => {});
+      await sleep(settleMs);
+    } else if (cmd.reload) {
+      try {
+        await chrome.tabs.reload(tab.id);
+      } catch (_) {}
+      await waitForComplete(tab.id).catch(() => {});
+      await sleep(settleMs);
+    }
+  }
+  let live;
+  try {
+    live = await chrome.tabs.get(tab.id);
+  } catch (_) {
+    return { error: "tab closed before command ran" };
+  }
+  if (!urlAllowed(live.url)) {
+    return { error: `tab url not in allowlist: ${String(live.url).slice(0, 120)}` };
+  }
+  if (live.status !== "complete") await waitForComplete(tab.id).catch(() => {});
+  return { tab: live };
+}
+
+async function navigateOnly(cmd) {
+  const p = parseCommandUrl(cmd.url);
+  if (p.error) return { ok: false, error: p.error };
+  if (cmd.tab_id) {
+    try {
+      await chrome.tabs.update(cmd.tab_id, { url: cmd.url, active: !!cmd.active });
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e).slice(0, 200) };
+    }
+    await waitForComplete(cmd.tab_id);
+    const t = await chrome.tabs.get(cmd.tab_id).catch(() => null);
+    return { ok: true, url: t?.url || cmd.url, tabId: cmd.tab_id };
+  }
+  const all = await chrome.tabs.query({});
+  let tab = cmd.new_tab ? null : all.find((t) => tabMatchesUrl(t.url, p.target));
+  if (tab) {
+    await chrome.tabs.update(tab.id, { url: cmd.url, active: !!cmd.active });
+  } else {
+    tab = await chrome.tabs.create({ url: cmd.url, active: !!cmd.active });
+  }
+  await waitForComplete(tab.id);
+  const live = await chrome.tabs.get(tab.id).catch(() => null);
+  return { ok: true, url: live?.url || cmd.url, tabId: tab.id };
+}
+
+async function runPageCommand(cmd) {
+  const spec = { op: cmd.action, selector: cmd.selector || null, text: cmd.text || null };
+  if (!spec.selector && !spec.text) {
+    return { ok: false, error: "selector or text required" };
+  }
+  if (spec.op === "fill") {
+    if (cmd.value === undefined) return { ok: false, error: "value required" };
+    spec.value = cmd.value;
+  }
+  const resolved = await commandTab(cmd);
+  if (resolved.error) return { ok: false, error: resolved.error };
+  const tab = resolved.tab;
+  try {
+    const res = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: aiHubPageCommand,
+      args: [spec],
+    });
+    const out = res?.[0]?.result || {};
+    if (!out.ok) {
+      return { ok: false, error: out.error || "page command failed", url: tab.url, tabId: tab.id };
+    }
+    return { ok: true, url: tab.url, tabId: tab.id, data: out.data === undefined ? null : out.data };
+  } catch (e) {
+    return {
+      ok: false,
+      error: String((e && e.message) || e).slice(0, 300),
+      url: tab.url,
+      tabId: tab.id,
+    };
+  }
+}
+
+// --- eval_js lanes ---------------------------------------------------------
+// ISOLATED world CSP forbids eval() and MAIN world eval follows the page CSP,
+// so arbitrary code goes through chrome.userScripts.execute in the
+// USER_SCRIPT world (exempt from page CSP) when available, with a MAIN-world
+// eval fallback for CSP-lenient pages. USER_SCRIPT does not share page JS
+// globals — cmd.world:"MAIN" forces the MAIN lane for code that needs them.
+let userScriptWorldReady = null;
+function ensureUserScriptWorld() {
+  if (!userScriptWorldReady) {
+    userScriptWorldReady = chrome.userScripts
+      .configureWorld({ csp: "script-src 'unsafe-eval' 'wasm-unsafe-eval'" })
+      .catch((e) => {
+        userScriptWorldReady = null;
+        throw e;
+      });
+  }
+  return userScriptWorldReady;
+}
+
+function userScriptsAvailable() {
+  return !!(chrome.userScripts && typeof chrome.userScripts.execute === "function");
+}
+
+// The injected script reuses aiHubPageCommand verbatim (self-contained) so
+// eval/click/fill share one implementation across injection lanes. Its
+// promise result is awaited by userScripts.execute and returned as `result`.
+async function evalViaUserScripts(tab, spec) {
+  await ensureUserScriptWorld();
+  const wrapped = `(() => {
+    var __aih_fn = ${aiHubPageCommand.toString()};
+    return Promise.resolve(__aih_fn(${JSON.stringify(spec)})).then(
+      function (r) {
+        try { return JSON.parse(JSON.stringify(r)); }
+        catch (e) { return { __unserializable: String(e) }; }
+      },
+      function (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 500) }; }
+    );
+  })()`;
+  const results = await chrome.userScripts.execute({
+    injectImmediately: true,
+    target: { tabId: tab.id },
+    js: [{ code: wrapped }],
+    world: "USER_SCRIPT",
+  });
+  const r = results?.[0] || {};
+  if (r.error !== undefined) throw new Error(String(r.error).slice(0, 300));
+  return r.result || {};
+}
+
+async function evalViaMainWorld(tab, spec) {
+  const res = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    world: "MAIN",
+    func: aiHubPageCommand,
+    args: [spec],
+  });
+  return res?.[0]?.result || {};
+}
+
+async function runEvalJs(cmd) {
+  if (typeof cmd.code !== "string" || !cmd.code) {
+    return { ok: false, error: "code required" };
+  }
+  const resolved = await commandTab(cmd);
+  if (resolved.error) return { ok: false, error: resolved.error };
+  const tab = resolved.tab;
+  const spec = { op: "eval", code: cmd.code };
+  let out = null;
+  let laneError = null;
+  if (cmd.world !== "MAIN" && userScriptsAvailable()) {
+    try {
+      out = await evalViaUserScripts(tab, spec);
+    } catch (e) {
+      laneError = String((e && e.message) || e).slice(0, 200);
+    }
+  }
+  if (!out) {
+    try {
+      out = await evalViaMainWorld(tab, spec);
+    } catch (e) {
+      const err = String((e && e.message) || e).slice(0, 300);
+      return {
+        ok: false,
+        error: laneError ? `${err} (userScripts lane failed: ${laneError})` : err,
+        url: tab.url,
+        tabId: tab.id,
+      };
+    }
+  }
+  if (!out.ok) {
+    return { ok: false, error: out.error || "eval failed", url: tab.url, tabId: tab.id };
+  }
+  return { ok: true, url: tab.url, tabId: tab.id, data: out.data === undefined ? null : out.data };
+}
+
+const COMMAND_ACTIONS = {
+  navigate_capture: (cmd) => navigateAndCapture(cmd.url, cmd.slug),
+  navigate: (cmd) => navigateOnly(cmd),
+  eval_js: (cmd) => runEvalJs(cmd),
+  click: (cmd) => runPageCommand(cmd),
+  fill: (cmd) => runPageCommand(cmd),
+};
+
 let commandBusy = false;
 async function pollCommands() {
   if (commandBusy) return;
@@ -518,14 +1062,17 @@ async function pollCommands() {
     if (!resp.ok) return;
     const data = await resp.json();
     for (const cmd of data.commands || []) {
-      if (cmd.action !== "navigate_capture") continue;
-      // A failing capture must not wedge the queue: ack every command with
+      if (!cmd || !cmd.id) continue;
+      const handler = COMMAND_ACTIONS[cmd.action];
+      // A failing command must not wedge the queue: ack every command with
       // its outcome so one bad page can't block the rest forever.
-      let result = { ok: false, error: "not run" };
-      try {
-        result = await navigateAndCapture(cmd.url, cmd.slug);
-      } catch (e) {
-        result = { ok: false, error: String((e && e.message) || e).slice(0, 200) };
+      let result = { ok: false, error: handler ? "not run" : `unknown action: ${cmd.action}` };
+      if (handler) {
+        try {
+          result = await handler(cmd);
+        } catch (e) {
+          result = { ok: false, error: String((e && e.message) || e).slice(0, 200) };
+        }
       }
       try {
         await fetch(`${base}/commands/ack`, {
@@ -539,6 +1086,8 @@ async function pollCommands() {
             url: result.url || cmd.url || null,
             dump_path: result.dump_path || null,
             receivedAt: result.receivedAt || null,
+            data: result.data !== undefined ? result.data : null,
+            tab_id: result.tabId !== undefined ? result.tabId : null,
           }),
         });
       } catch (_) {

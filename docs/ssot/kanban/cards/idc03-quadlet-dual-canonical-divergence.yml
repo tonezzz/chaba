@@ -1,0 +1,154 @@
+id: idc03-quadlet-dual-canonical-divergence
+title: 'idc03 quadlets: ansible/files vs stacks/ dual canonicals diverged'
+column: done
+updated: 2026-12-09 06:04
+brief: 'Found 2026-12-07 during postgre-DNS fix: TWO sources claim canonical for idc03 quadlets and disagree. ansible/files/idc03/containers/*.container
+  is what playbooks/container-quadlet-converge.yml deploys (manual, NOT in ssot.jobs.yml — never scheduled). stacks/idc03/<svc>/<svc>.container
+  holds the OPS-1935 ''canonicals'' extracted from live. Live on idc03 matches stacks/, NOT ansible/files — so a
+  converge run would flip yomi-api/trade-api to a different config: env path ~/.config/yomi/yomi-api.env (exists,
+  Nov-27) vs live ~/.config/secrets/yomi-api.env (updated today), plus tailscale-serve ExecSta'
+priority: medium
+tags:
+- ops
+ref: OPS-2071
+comms:
+- at: 2026-12-07 19:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:22
+  from: tony
+  text: moved backlog -> doing
+- at: 2026-12-08 20:23
+  from: chaba
+  text: classified as devin (kw:quadlet conf 1.00)
+- at: 2026-12-08 20:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.25 > 1.5)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.41 > 0.7)'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:27
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 20:28
+  from: chaba
+  text: started devin-task-20261208-202833-idc03-quadlets-ansible-files-v on tony-macbook (dispatch)
+- at: 2026-12-08 20:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gemini-live-cap-rekey] REKEY DONE 2026-12-02 (Devin): new paid-project key
+    ente; [jevos-authority-flip-idc03-prep] Phase 0-1 in progress. Found: idc03 jevos.serv; unit artifacts live
+    in four roots: ansible/files/<host>, ansible/systemd+templat; [tony-macbook-restic-full-home] 2026-12-02 DONE
+    + fleet-wide ansible converge. F; ansible.builtin.fileglob matches FILES only (never dirs) and warns ''Unable
+    to fi; [ansible-mcp-scripts-converge] primer injected 8 lesson(s): ['
+- at: 2026-12-08 20:28
+  from: devin
+  text: picked up — mapping the two canonical trees (ansible/files/idc03/containers vs stacks/idc03) and the converge
+    playbook before deciding which side wins
+- at: 2026-12-08 20:40
+  from: devin
+  text: 'DONE (commit 04e0f33 on dispatch branch, not pushed). Verified live on idc03: divergence was BIDIRECTIONAL
+    — ansible/files stale on trade-api+yomi-api (OPS-1929 reconstructions: wrong env path, tailscale hooks, mem
+    limits), stacks/ stale on mddb (missing 2026-12-07 embeddings-off) + mddb-cms (GOMEMLIMIT 2000 vs live 1500).
+    Synced all 5 so ansible==stacks==live; converge now a no-op for idc03. Root cause was invisible to quadlet-catalog-audit
+    (live-vs-canon only, DRIFT never inbox-noted, no repo-'
+- at: 2026-12-08 20:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-202833-idc03-quadlets-ansible-files-v/transcript.json
+    | devin-task-20261208-202833'
+- at: 2026-12-08 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:41
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:41
+  from: chaba
+  text: pushed dispatch/20261208-202833-idc03-quadlets-ansible-files-v to origin
+- at: 2026-12-08 20:41
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:41
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 20:46
+  from: chaba
+  text: 'merge-sweep: merged 4ee6bf00 (dispatch/20261208-202833-idc03-quadlets-ansible-files-v from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-202833-idc03-quadlets-ansible-files-v.md)
+    — auto-closed'
+- at: 2026-12-08 20:47
+  from: local
+  text: 'pub milestone: card verified: idc03-quadlet-dual-canonical-divergence on idc03 — merged 4ee6bf00 (dispatch/20261208-202833-idc03-quadlets-ansible-files-v
+    from tony-macbook) -> origin/master — verified — merged 4ee6bf00 (dispatch/20261208-202833-idc03-quadlets-ansible-files-v
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-bc9722330aca0917]'
+- at: 2026-12-08 20:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202833-idc03-quadlets-ansible-files-v,
+    branch dispatch/20261208-202833-idc03-quadlets-ansible-files-v on tony-macbook'
+- at: 2026-12-08 21:29
+  from: devin
+  text: 'DONE — single canonical shipped fleet-wide. stacks/<host>/<svc>/ is now THE source; ansible/files/*/containers
+    deleted on all 6 hosts (68 files) with a resurrection guard in container-quadlet-converge.yml. Converge playbooks
+    repointed to stacks/ (path bug ../../stacks fixed). Spec-only catalog dirs (chaba-board, cline-kanban, jack-ide,
+    mn-ha-dev, ada-ha, node-red, etc.) excluded per-host — caught before apply: they would have installed quadlets
+    colliding with live systemd units. Verified: conver'
+- at: 2026-12-08 21:29
+  from: devin
+  text: closed by devin
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (fa63c31)
+    [2026-12-08T14:26] — maps to OPS-2071'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (fa63c31) [2026-12-08T14:24]
+    — maps to OPS-2071'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (24e08af) [2026-12-08T14:10]
+    — maps to OPS-2071'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (c73249c) [2026-12-08T14:08]
+    — maps to OPS-2071'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (a7cfb4d)
+    [2026-12-08T14:08] — maps to OPS-2071'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (a7cfb4d) [2026-12-08T14:07]
+    — maps to OPS-2071'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (a7cfb4d) [2026-12-08T14:06]
+    — maps to OPS-2071'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-202833-idc03-quadlets-ansible-files-v/transcript.json | devin-task-20261208-202833-idc03-quadlets-ansible-files-v.service:
+    Consumed 4min 59.982s CPU time over 12min 19.788s wall clock time, 506.5M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-08 20:27
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-202833-idc03-quadlets-ansible-files-v.md

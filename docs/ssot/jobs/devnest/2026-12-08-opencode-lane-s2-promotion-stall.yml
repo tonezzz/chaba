@@ -1,0 +1,80 @@
+title: opencode lane S2 promotion stall — destroyed review evidence +
+  attempt-burning staged claims
+subtitle: idc02 checkout repair, durable independent-review evidence
+  archive, and a no-burn defer for envelopes the lane can't admit yet
+icon: shield
+
+context:
+  card: opencode-lane-s2-stuck-promotion-blocked
+  ref: OPS-2102
+  date: 2026-12-08
+  evidence: "three free_lane cards (agent-meta-tools-collapse,
+    nesttools-dead-tools-pruning, ada-memory-search-mddb-timeout)
+    failed identically on idc02 — admit:false [wrong_stage:job=S3
+    lane=S2, weak_verifier, quota_exceeded:S2 did 5/5], burning
+    retries to fail 2/3 before a manual executor=devin pin."
+  root_causes:
+    - "idc02 ~/CascadeProjects/chaba was 131 commits behind
+      origin/master (chaba-repo-sync had stalled); repaired with
+      scripts/git-safe-pull.sh — 0 tracked modifications, only
+      untracked residue, now 0 behind."
+    - "lane_gate review held 'independent review invalid:
+      FileNotFoundError' — NOT a missing incident_review file. The
+      S2 regrad epoch (qualification_at 2026-11-27T04:48, jobs
+      s2-opsread-regrad-01..05) recorded review_evidence_paths into
+      untracked evals/opencode-lane/runs/ dirs that no longer exist
+      anywhere on idc02. Only earlier failed attempts
+      (…-202057, …-202834) survive and their hashes don't match the
+      finalized evidence. Evidence is unrecoverable."
+    - "a promotion review DID run 2026-11-27 20:47 local and decided
+      promote S2→S3 ('5/5 artifacts landed AND independently
+      verified', state dir s2-20261127/review-S2.json) — the promote
+      command was simply never executed, and promote re-runs review()
+      so it can no longer pass."
+
+design:
+  durable_evidence: "scripts/devnest/opencode_profiles.py
+    finalize_independent_review now calls lane_gate.
+    archive_review_evidence(review_id, files) which copies the five
+    REVIEW_FILES + landed_artifact into
+    $OPENCODE_LANE_STATE/evidence/<review_id>/ — the state dir
+    survives checkouts by design (AUD-0950). lane_gate.
+    resolve_independent_reviews reads each review_evidence_paths
+    entry from the checkout first, falls back to the archive, and
+    still verifies every byte against review_evidence_sha256; a
+    total loss now reports 'review evidence missing: <path>' instead
+    of a bare FileNotFoundError."
+  no_burn_defer: "runner-agent.executor_defer_reason gains
+    _staged_lane_defer(env): for executor=opencode cards whose staged
+    lane_envelope targets this host it calls lane_gate.admit() and
+    defers (board note, card stays queued, NO attempt burned) only on
+    transient lane-capacity reasons — wrong_stage, quota_exceeded,
+    kill_switch. Contract denials (denied_class, wrong_host,
+    weak_verifier, denied_path, provider…) still fail loudly at
+    claim. executor=devin pins are untouched — they never reach the
+    opencode branch."
+  why_not_current_stage: "the card floated staging envelopes at the
+    lane's current_stage instead of S3 — rejected: S2 requires
+    verifier.type=independent_devin (ops-readonly profile is
+    held_out_py → weak_verifier) and its quota is already 5/5 spent.
+    Staging at S2 would deny anyway; S3 is the first stage the staged
+    window can actually serve, so the correct fix is deferring until
+    promotion, not re-staging."
+
+state:
+  lane: "idc02 stage.json current_stage=S2, jobs_completed S2=5/5,
+    review_due 2026-12-15; fresh review 2026-12-08 = HOLD
+    (independent review invalid — epoch evidence destroyed)."
+  board: "request raised to Tony with options: (A) demote→requalify→
+    re-pilot ★, (B) promote --from-review override honoring the
+    committed 2026-11-27 promote decision, (C) hold at S2."
+  commits: "dispatch/20261208-205009-found-2026-12-08-three-free-la —
+    lane_gate.py, opencode_profiles.py, runner-agent.py + tests
+    (286 passed)."
+
+verify: "python3 -m pytest tests/devnest/test_opencode_profiles.py
+  tests/devnest/test_lane_gate.py
+  tests/board/test_executor_contract.py; on idc02 after merge+sync:
+  python3 scripts/devnest/lane_gate.py review (still HOLD until a
+  fresh epoch — expected); new finalized reviews leave
+  ~/.local/state/opencode-lane/evidence/<review_id>/ behind."

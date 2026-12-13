@@ -5,3 +5,4 @@ Description=Incremental kanban dispatch top-up (15 min) (job:auto-dispatch, rend
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/auto_dispatch_batch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job auto-dispatch --host idc03 --unit %n

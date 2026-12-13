@@ -11,6 +11,9 @@
 #   4. memory-report.json carries no render errors and no over-hard profile
 #   5. chaba-render-memory.timer is active
 #   6. the recall ledger (if present) is a readable append-only file
+#   7. collects the recall benchmark artifacts (ablation-latest.*,
+#      fleet-metrics.*) to the controller under
+#      ~/.local/share/chaba/recall/verify-collect/<host>/ (tag: collect)
 #
 # Read-only: nothing is written on any host. Failures are plain asserts, so
 # the ansible-audit-board wrapper marks the unit failed (timer-sentinel
@@ -151,3 +154,54 @@
       ansible.builtin.assert:
         that: (not memory_state.recall_ledger.exists) or (memory_state.recall_ledger.chars > 0)
         fail_msg: "recall ledger exists but is empty on {{ inventory_hostname }}"
+
+    # ---- artifact collection (memory-recall-benchmark spec) ----
+    - name: Collect recall benchmark artifacts (best-effort, small files)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os
+        d = os.path.expanduser("~/.local/share/chaba/recall")
+        out = {}
+        for f in ("ablation-latest.json", "ablation-latest.md",
+                  "judge-latest.json", "judge-latest.md",
+                  "fleet-metrics.json", "fleet-metrics.md"):
+            p = os.path.join(d, f)
+            if os.path.isfile(p):
+                try:
+                    out[f] = open(p, encoding="utf-8",
+                                  errors="replace").read()
+                except OSError:
+                    pass
+        print(json.dumps(out))
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: recall_artifacts_probe
+      changed_when: false
+      failed_when: false
+      tags: [collect]
+
+    - name: Parse collected artifacts
+      ansible.builtin.set_fact:
+        recall_artifacts: >-
+          {{ recall_artifacts_probe.stdout | default('{}', true) | from_json }}
+      tags: [collect]
+
+    - name: Write collected artifacts on the controller
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: >-
+          {{ lookup('ansible.builtin.env', 'HOME') }}/.local/share/chaba/recall/verify-collect/{{ inventory_hostname }}/{{ item.key }}
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+      loop: "{{ recall_artifacts | dict2items }}"
+      when: recall_artifacts | length > 0
+      tags: [collect]
+
+    - name: Report collection result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: collected {{ recall_artifacts | length }}
+          artifact(s){{ '' if recall_artifacts | length else ' (none present — weekly jobs have not run here yet)' }}
+      tags: [collect]

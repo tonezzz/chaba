@@ -8,8 +8,14 @@ dispatch: dispatcher  -> no per-job units; emits chaba-jobs.{timer,service}
 Usage:
   render-jobs.py [--host tony_dell]            # write generated/<host>/
   render-jobs.py --check                       # validate manifest only (CI)
-  render-jobs.py --host idc02 --install        # install units + daemon-reload
-  render-jobs.py --host idc02 --ids a,b --install   # install only those jobs' units
+  render-jobs.py --host idc02 --install        # DEPRECATED — install units
+                                               # + daemon-reload on ONE host;
+                                               # routine installs go through
+                                               # ansible/playbooks/
+                                               # jobs-units-converge.yml
+                                               # (jobs_units group,
+                                               # jobs_units_apply=true)
+  render-jobs.py --host idc02 --ids a,b --install   # same, scoped to jobs
 """
 import argparse
 import json
@@ -82,6 +88,26 @@ def validate(man):
                 )
         if j.get("dispatch") == "systemd" and "on_calendar" not in j and "every" not in j:
             errs.append(f"{jid}: systemd jobs need on_calendar: or every:")
+        if j.get("dispatch") == "systemd":
+            # job-run-metadata-unified-sink contract: every systemd job
+            # must declare emit intent — true wires the ExecStopPost
+            # job-emit hook, false is the explicit opt-out. An absent
+            # key silently bypassed the job-runs/MDDB emit path once
+            # already (2026-12-05 superseded-branch-audit entries).
+            # dispatch:dispatcher jobs are exempt — they run under
+            # job-dispatcher.py, which has no ExecStopPost hook.
+            if "emit_run" not in j:
+                errs.append(
+                    f"{jid}: systemd jobs must declare emit_run "
+                    "(true, or false to opt out of the job-runs emit contract)")
+            elif not isinstance(j["emit_run"], bool):
+                errs.append(f"{jid}: emit_run must be a bool")
+            elif j["emit_run"] is False and j.get("emit_metrics"):
+                # render_service wires ExecStopPost on emit_metrics too —
+                # the job would still emit, so the opt-out is a lie.
+                errs.append(
+                    f"{jid}: emit_run: false contradicts emit_metrics — "
+                    "metrics lift requires the run envelope")
         sli, slb = j.get("start_limit_interval"), j.get("start_limit_burst")
         if (sli is None) != (slb is None):
             errs.append(f"{jid}: start_limit_interval and start_limit_burst must be set together")
@@ -153,6 +179,16 @@ def render_service(j, man):
     # Later ExecStart lines run only if the previous ones succeeded —
     # chain steps in dependency order.
     lines += [f"ExecStart={esc(e)}" for e in job_execs(j)]
+    # job-run emit (job-run-metadata-unified-sink): opt-in per job —
+    # emit_run: true wires the ExecStopPost envelope (rc, duration, unit
+    # result -> job-runs.jsonl + MDDB job-runs); emit_metrics: [...] also
+    # lifts named keys from the job's emit_metrics_from/latest.json.
+    # '-' prefix: emit is best-effort and can never fail the job.
+    if j.get("emit_run") or j.get("emit_metrics"):
+        repo = man["config"]["repo"].get(j.get("host"), "%h/CascadeProjects/chaba")
+        emit = (f"{repo}/scripts/ops/job-emit.py --job {j['id']} "
+                f"--host {j.get('host')} --unit %n")
+        lines.append(f"ExecStopPost=-/usr/bin/python3 {esc(emit)}")
     cwd = j.get("cwd")
     if cwd:
         lines.append(f"WorkingDirectory={cwd}")
@@ -173,6 +209,20 @@ def render_timer(j):
     ]
     if "on_calendar" in j:
         lines.append(f"OnCalendar={j['on_calendar']}")
+        # Herd control (2026-12-08): every calendar job elapses on the same
+        # wall-clock boundary fleet-wide — :00/:15/:30/:45 stacks and the
+        # 06:45 daily-report pileup all land simultaneously, so host load
+        # swings in synchronized bursts. RandomizedDelaySec spreads each
+        # elapse by 0..N. Default 5min for on_calendar jobs (batch
+        # workloads — a few minutes of slip is harmless); jitter: 0 or
+        # false disables, jitter: <dur> overrides. every:-cadence jobs
+        # (OnUnitActiveSec) are untouched — sub-hourly timers don't herd.
+        try:
+            jit_s = dur_s(j.get("jitter", "5min"))
+        except (ValueError, TypeError):
+            jit_s = 0
+        if jit_s > 0:
+            lines.append(f"RandomizedDelaySec={systemd_dur(j.get('jitter', '5min'))}")
     else:
         lines += ["OnBootSec=1min", f"OnUnitActiveSec={systemd_dur(j['every'])}"]
     if j.get("persistent"):
@@ -370,6 +420,11 @@ def main():
         if bad:
             print(f"ERR unknown job ids: {', '.join(bad)}")
             return 2
+
+    if args.install and not args.host:
+        ap.error("--install requires --host <key> — a bare install renders "
+                 "every host's units into the local systemd dir and foreign "
+                 "timers fire (OPS-1938). Use --host <key> --install.")
 
     hosts = [args.host] if args.host else list(man["config"]["repo"])
     rc = 0

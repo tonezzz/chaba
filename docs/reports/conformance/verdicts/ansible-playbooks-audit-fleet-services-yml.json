@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/audit-fleet-services.yml",
+  "slug": "ansible-playbooks-audit-fleet-services-yml",
+  "audited_at": "2026-12-06T21:50:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Read-only Ansible port of scripts/audit-hosts.py --all: batched per-host probe (units, memory, disk, OOM counts) then controller-side delta render vs ssot.audit.hosts.yml merged with ssot.jobs.yml-derived expected_services.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Purely read-only — matches the 'read-only host diagnosis' exclusion; every probe task is changed_when:false/failed_when:false with ignore_unreachable, no mutation path exists.",
+    "Declare-verify symmetry honored: merges render-jobs.py --merge-expected-services output into the audit SSOT before diffing (AUD-1673), so job-rendered units stop false-flagging — exactly the mechanism ssot.ansible-change-procedure.yml step 9 mandates.",
+    "Delta strings deliberately identical to scripts/audit-hosts.py so results diff 1:1 against reports/audit-hosts/; noise regex tables (noise_user_re, hash_unit_re, os_timer_re, fleet_sys_re, failed_noise_re) are copied verbatim with explicit keep-in-sync comments.",
+    "Host selection all:!macos:!disabled respects the macos/disabled exclusions per target_policy; audited_hosts derived from groups, not hardcoded.",
+    "board_notify defaults false; when enabled it uses board-api /card + /comment only with fp= dedupe and a fp=cleared path — consistent with the unified mutation door (no direct card YAML edits).",
+    "Artifacts under reports/ansible-benchmark/services/ (gitignored), per the artifact_contract canonical root."
+  ],
+  "drift_or_risk": [
+    "Accepted debt (documented in-file): the noise/OS-timer regex tables are duplicated from scripts/audit-hosts.py — a real sync hazard, mitigated only by comments; a shared include or generated file would remove it.",
+    "Known limitation recorded in docs/ssot/jobs/infrastructure/2026-11-25-ansible-audit-board-schedule.yml: controller play renders reports for all audited_hosts, so --limit runs can mark unprobed hosts unreachable in reports — schedule full-fleet runs."
+  ],
+  "followups": [],
+  "evidence": "yaml.safe_load parse OK (2 plays); templates/service-audit-deltas.j2, scripts/render-jobs.py, ssot.audit.hosts.yml, inventory ssot_key_map all present; noise-table parity vs scripts/audit-hosts.py spot-checked by reading both."
+}

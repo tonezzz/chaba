@@ -1,0 +1,68 @@
+job: cms-wp-client-door-bypass
+title: ada-voice tools.d WP writers rewired onto board-api /wp door
+date: 2026-12-07
+domain: cms
+card: cms-wp-client-door-bypass
+summary: >-
+  Second half of the write-door fix started by
+  nesttools-door-wp-cms-writes (Drop 25): the ada-voice tools.d
+  writers no longer import backend/wp_client or need wp-boards.env
+  on the backend host — they call board-api POST /wp through the
+  new backend/wp_door.py client. The consolidated surface meant one
+  rewire covered four absorbed tools: wp(action=post|record|
+  place|chat_page) dispatches to wp_post/cpt_post/place_report/
+  wp_chat_page implementation seats, plus ada_render_video's
+  render_job ops log found during the audit.
+changes:
+  - >-
+    ada-voice dispatch/25691207-161845-wp-door @ 7b0d221 (UNMERGED —
+    merge + deploy-ada.sh promotion is the follow-through):
+    backend/wp_door.py added (async httpx client, get/list_posts/
+    tags/create/upsert/update/upload_media/upload_media_path;
+    person= resolves+ensures member tags server-side; pure helpers
+    media_local_path/paragraphs/sniff_media/PEOPLE/PUBLIC_BASE/
+    public_url moved over from wp_client so no write path imports
+    it). tools.d/wp_post.py, wp_chat_page.py, cpt_post.py,
+    place_report.py, ada_render_video.py rewired; tool_runner
+    common.py alias comment updated; tests stub wp_door
+    (test_cpt_post, test_render_video). 2076 tests pass,
+    tool-lint clean.
+  - >-
+    scripts/board/board-api.py (this worktree, committed):
+    render_job added to WP_POST_TYPES allowlist (ada_render_video's
+    ops log post type); LIVE-FOUND BUG FIX — _wp_get/_wp_list
+    double-encoded commas in _fields and tags params (urlencode +
+    wp_api outer quote() -> WP saw literal "id%2Cslug" -> empty
+    rows); comma-values now appended raw to the route, fields
+    validated ^[a-zA-Z0-9_,]{1,400}$ on get+list. Verified locally
+    against real WP via do_wp().
+  - >-
+    docs/kb/board-api-write-door.md — post_type lists updated for
+    render_job.
+  - >-
+    integrations/ada-voice/README.md — Drop 25 status flipped to
+    "writers rewired" + rewire-landed subsection.
+status_per_tool:
+  - "wp(action=post): door — verified live, post id 9703 on idc03 /wp."
+  - "wp(action=record) cpt_post: door — verified live, contact create+upsert id 9704."
+  - "wp(action=chat_page): door — verified via local board-api (render_job branch), page chat/web-tony id 9706 created then updated idempotently."
+  - "wp(action=place) place_report: door — verified via local board-api, place id 9709 published."
+  - "ada_render_video render_job log: door — verified via local board-api with render_job allowlist; LIVE door 400s until this branch merges+deploys."
+  - "wp_read / wp_update / cms_publish_page / cms_edit: unchanged — SEC-2048 (nesttools-ada-voice-wp-door-rewire) owns the remainder incl. env-strip."
+followups:
+  - >-
+    Merge dispatch/25691207-161845-wp-door in tonezzz/ada-voice,
+    deploy via deploy-ada.sh (gates: tool-lint + pytest already
+    green), then board-api render_job allowlist + fields fix needs
+    the normal chaba merge -> idc03 served-checkout promotion
+    before render_job logs and list/get fields= work live.
+  - >-
+    SEC-2048 remainder: wp_update/wp_read/cms builtins rewire +
+    strip WP_APP_PASSWORD/WP_SITE_URL/WP_APP_USER from ada backend
+    env on service hosts (governed deploy step).
+verify: >-
+  ada-voice: .venv/bin/python -m pytest tests/ -x -q -> 2076 passed,
+  5 skipped; scripts/tool-lint.py clean. Live: curl POST /wp op=list
+  pages on idc03 returns populated rows post-fields-fix (local
+  do_wp verified; live door needs the board-api merge). Per-tool
+  run() verified against BOARD_API door — see card comms.

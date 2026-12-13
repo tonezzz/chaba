@@ -1,0 +1,168 @@
+id: timer-alert-idc03-nlm-queue-watch
+title: Timer nlm-queue-watch on idc03 failing
+column: backlog
+updated: 2026-12-13 18:07
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-10 06:22) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate journal: `journalctl
+  --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: OPS-2151
+comms:
+- at: 2026-12-10 06:34
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-10 06:44
+  from: devin
+  text: '[still suspicious] Last run (12-10 06:22) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-10 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-12 06:36
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-12 06:20 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-12 06:36
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 06:36
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 06:36
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 06:21) of `nlm-queue-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 06:46
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:21) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:13
+  from: devin
+  text: 'evidence: exit 2 INVALIDARGUMENT — script arg/config breakage, not a data alert. queued.'
+- at: 2026-12-13 17:13
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-13 17:13
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 17:13
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.63 > 0.7)'
+- at: 2026-12-13 17:13
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.17 > 0.75)'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:15
+  from: chaba
+  text: started devin-task-20261213-171546-investigate-the-failure-of-the on idc02 (dispatch executor=devin)
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
+    20:31); [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc02]
+    [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure
+    on idc02: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo;
+    [job-auto-health-idc02] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-13 17:17
+  from: devin
+  text: 'ROOT CAUSE FOUND: not a watcher bug — true positive. 12-13 06:21 run exited 2/crit because notebooklm-rest
+    on idc02 was dead: SIGTERMed 12-12 12:09:17 during the known idc02 mass user-service stop churn (same incident
+    as mddb-ops/gev-cmd-relay, see docs/ssot/jobs/ops/2026-12-12-idc02-mddb-ops-down-eval-smoke-failures.yml) and
+    stayed down ~21.5h — Restart=on-failure does not fire on clean stop. Container restarted 12-13 09:42; /health
+    + /health/auth ok; manual watcher run now rc=0 (dead_queue 135'
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'dispatch done: RCA documented + committed on dispatch branch (docs/ssot/jobs/ops/2026-12-13-nlm-queue-watch-idc03-notebooklm-rest-outage.yml).
+    Underlying outage already resolved (notebooklm-rest up since 12-13 09:42, watcher rc=0 verified live). Remediation
+    plan on card: Restart=always audit for clean-stopped quadlets + optional sentinel warn/crit distinction — both
+    need approval/separate card.'
+- at: 2026-12-13 17:23
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-171546-investigate-the-failure-of-the no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 17:23
+  from: chaba
+  text: 'merge-sweep: merged 08540ac5 (dispatch/20261213-171546-investigate-the-failure-of-the from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-171546-investigate-the-failure-of-the.md)
+    — auto-closed'
+- at: 2026-12-13 17:23
+  from: local
+  text: 'pub milestone: card verified: timer-alert-idc03-nlm-queue-watch on idc03 — merged 08540ac5 (dispatch/20261213-171546-investigate-the-failure-of-the
+    from idc02) -> origin/master — verified — auto- — merged 08540ac5 (dispatch/20261213-171546-investigate-the-failure-of-the
+    from idc02) -> origin/master — verified — auto-closed [evt-e3de302308a5a432]'
+- at: 2026-12-13 17:24
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-171546-investigate-the-failure-of-the,
+    branch dispatch/20261213-171546-investigate-the-failure-of-the on idc02'
+- at: 2026-12-13 17:27
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:27
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 06:21) of `nlm-queue-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:29
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 17:29
+  from: chaba
+  text: pushed dispatch/20261213-171546-investigate-the-failure-of-the to origin
+- at: 2026-12-13 17:29
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:37
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:21) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:50
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 17:57
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:57
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 06:21) of `nlm-queue-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: rc=1 but journal shows HEALTHY output (''0 consumer failure lines in 24h'', notebooklm_failed_lines:
+    0) — the job exits nonzero either by design when thresholds are met, or a trailing check fails. Read the script''s
+    exit-code logic: alerting correctly on queue depth vs exit-code bug.'
+- at: 2026-12-13 18:07
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:21) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+spec: 'Investigate the failure of the user systemd timer `nlm-queue-watch.service` on host idc03, which exited with
+  a non-zero exit code at 06:22 on 12-10. Repo: chaba (fleet ops, systemd, host services, timer). Constraints: run
+  diagnostics via SSH/journalctl on idc03 as specified in the card note and review CMS timer-timeline-idc03 without
+  modifying production configs unless root cause is clear. Done-condition: identify the root cause of the exit-code
+  failure in the journal logs, document the finding in the card comments, and either resolve the underlying issue
+  or provide a clear remediation plan.'
+action:
+  status: done
+  type: dispatch
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:23
+  verified: true
+claim:
+  since: 2026-12-13 17:15
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:23
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-171546-investigate-the-failure-of-the.md

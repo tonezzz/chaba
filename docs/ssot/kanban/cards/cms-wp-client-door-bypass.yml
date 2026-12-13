@@ -1,0 +1,94 @@
+id: cms-wp-client-door-bypass
+title: Route remaining wp_client writes through board-api /wp door
+column: done
+updated: 2026-12-07 16:57
+priority: medium
+tags:
+- nesttools
+- ada-voice
+- security
+spec: 'From Reports:NestTools-Efficiency (cms/wiki/edu family): wp_post, wp_chat_page, cpt_post in ada-voice tools.d
+  still call wp_client directly, bypassing the board-api content door (POST /wp {op:get|list|tags|create|upsert|update|upload_media}
+  — agent-writable post types, creds stay server-side). Task: in the ada-voice repo, convert those tools to call
+  board-api /wp (same pattern the OPS-1890 thin adapter uses for board.*), keep read paths working, verify each
+  converted tool against the live door on idc03. Done: no tools.d write path holds WP creds or calls wp_client for
+  writes; bench/manual verify per tool; job doc merged.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 16:49
+  verified: true
+comms:
+- at: 2026-12-07 16:17
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-07 16:17
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 16:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 16:17
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.32 > 1.5)'
+- at: 2026-12-07 16:17
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 16:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.18 > 0.7)'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: started devin-task-25691207-161845-from-reports-nesttools-efficie on tony-dell (dispatch executor=devin)
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-door-wp-cms-writes] progress: POST /wp door implemented in board-api
+    ; [nesttools-door-wp-cms-writes] primer injected 8 lesson(s): WP writes from ada-v; runbook docs/kb/board-api-read-door.md:
+    board-api — the read door (card ops-manu; WP writes from ada-voice bypass board-api entirely (wp_client + wp-boards.env
+    on; When board-api is unresponsive, verify lesson writes via direct MediaWiki API (b; `Education:` is Lockdown-private:
+    anonymous `api.php` reads r'
+- at: 2026-12-07 16:19
+  from: devin
+  text: probe
+- at: 2026-12-07 16:48
+  from: devin
+  text: 'DONE (dispatch branches, unmerged): ada-voice dispatch/25691207-161845-wp-door @7b0d221 — new backend/wp_door.py;
+    wp_post/wp_chat_page/cpt_post/place_report/ada_render_video all off wp_client+wp-boards.env onto POST /wp (2076
+    tests, tool-lint clean). chaba branch: board-api render_job allowlist + live-found _fields/tags comma double-encode
+    fix, runbook+job doc+Drop25 status. Live-verified: post 9703, contact 9704, chat/web-tony 9706, place 9709,
+    render_job op ok. Remaining: merge+deploy both bra'
+- at: 2026-12-07 16:49
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-161845-from-reports-nesttools-efficie no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-07 16:51
+  from: chaba
+  text: 'merge-sweep: merged f036bfe6 (dispatch/25691207-161845-from-reports-nesttools-efficie from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691207-161845-from-reports-nesttools-efficie.md)
+    — auto-closed'
+- at: 2026-12-07 16:51
+  from: local
+  text: 'pub milestone: card verified: cms-wp-client-door-bypass on idc03 — merged f036bfe6 (dispatch/25691207-161845-from-reports-nesttools-efficie
+    from tony-dell) -> origin/master — verified — a — merged f036bfe6 (dispatch/25691207-161845-from-reports-nesttools-efficie
+    from tony-dell) -> origin/master — verified — auto-closed [evt-e0e9aa69d2e71182]'
+- at: 2026-12-07 16:51
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-161845-from-reports-nesttools-efficie,
+    branch dispatch/25691207-161845-from-reports-nesttools-efficie on tony-dell'
+- at: 2026-12-07 16:57
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+ref: SEC-2053
+claim:
+  since: 2026-12-07 16:17
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 16:51
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691207-161845-from-reports-nesttools-efficie.md

@@ -4,4 +4,5 @@ Description=Tony Dell 24/7 cross-host monitor (every 2min, observe-only) (job:to
 [Service]
 Type=oneshot
 TimeoutStartSec=60
-ExecStart=/home/tony/.local/bin/tony-dell-monitor.sh
+ExecStart=%h/CascadeProjects/chaba/scripts/tony-dell-monitor.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tony-dell-monitor --host tony_dell --unit %n

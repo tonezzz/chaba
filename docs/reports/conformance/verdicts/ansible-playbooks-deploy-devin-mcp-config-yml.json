@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/deploy-devin-mcp-config.yml",
+  "purpose": "Converge ~/.config/devin/mcp_config.json onto ssot.mcp.yml declarations via generate-mcp-config.py + mcp-config-merge.py secret-preserving merge; audit-only by default, apply gated on -e mcp_config_apply=true; wired into converge-check.py per host.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Registered in playbook_registry (ssot.ansible-change-procedure.yml line ~66) with an accurate description including the audit-only default and agent-lane scope.",
+    "Host scope exactly matches ssot.mcp.yml scope_model.agent_lane_hosts = [tony_omen, tony_dell] — verified against converge-check.py's per-host entries (playbooks/deploy-devin-mcp-config.yml x tony-omen/tony-dell, gate var mcp_config_apply) and the mcp_config_gen_host mapping.",
+    "Model gated-apply citizen: default and --check are audit-only (merge script writes only /tmp on the controller via check_mode:false script task); apply requires mcp_config_apply=true AND not check_mode AND merge rc==0 AND no unresolved placeholders AND actual drift; live file is backed up to ~/.config/devin/mcp-backups/ (0700) before install (0600).",
+    "Secret hygiene is exemplary: live config slurped then staged to the controller via base64 env var specifically so --diff never echoes secret values; <PRIVATE_...> placeholders preserve live secrets, unresolved placeholders block apply rather than writing blanks; live-only servers preserved verbatim (never deletes).",
+    "Emits canonical DRIFT-AUDIT playbook=... host=... drift=yes|no lines for converge-check.py; serial:1 + any_errors_fatal:false so one host's failure doesn't mask the other's verdict.",
+    "Referenced tooling exists and is the declared pipeline: scripts/ops/mcp-config-merge.py and scripts/generate-mcp-config.py both present; merge-host normalization (normalize_host) matches the tony_omen/tony_dell gen-host keys."
+  ],
+  "drift_or_risk": [
+    "mcp_config_gen_host is a hardcoded two-entry dict — if hosts: is ever extended to a third lane the Jinja lookup raises; fails loudly (acceptable) but a comment or derive-from-agent_lane_hosts would be more robust. Minor."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook; verified registry entry text; cross-checked converge-check.py host/gate table and ssot.mcp.yml agent_lane_hosts; confirmed both referenced scripts exist; YAML parse OK"
+}

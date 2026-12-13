@@ -5,3 +5,4 @@ Description=Ada bank-recall drift report (journal scores -> chaba-events on trip
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/recall-drift-report.py --since '7 days ago' --emit
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-memory-drift --host idc03 --unit %n

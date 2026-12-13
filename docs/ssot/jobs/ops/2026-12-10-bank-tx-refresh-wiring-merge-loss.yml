@@ -1,0 +1,64 @@
+title: bank-tx refresh wiring restored after silent merge loss
+subtitle: Card bank-tx-index-structured-transaction-tab-60b800 (OPS-2063) — ssot.jobs.yml exec chain reverted by unrelated merge
+date: 2026-12-10
+card: bank-tx-index-structured-transaction-tab-60b800
+
+summary: |
+  The OPS-2063 deliverables (bank-tx-index.py, bank-tx.py, AGENTS.md
+  quick-ref, txns.db on tony-dell) all landed 2026-12-07 in 39862f2 and
+  verified live. But ~90min later merge 89da67ae118 (Tony's manual merge
+  of dispatch branch a98ec4b445b, repo-sync-recover work based on
+  pre-OPS-2063 master) silently reverted the bank-statement-harvest
+  exec chain in docs/ssot/infrastructure/ssot.jobs.yml — the branch's
+  older copy of that hunk won. The committed
+  systemd/generated/tony_dell/bank-statement-harvest.service was
+  regenerated from the reverted manifest at some point, and the live
+  ~/.config/systemd/user unit on tony-dell matches the reverted form,
+  so the Dec-5+ scheduled runs would NOT have rebuilt pdf-index.db /
+  txns.db. jobs-render-drift could not catch it: committed manifest ==
+  fresh render of the (already-reverted) ssot.jobs.yml — the loss was
+  consistent across both files.
+
+what_changed:
+  ssot_jobs: |
+    docs/ssot/infrastructure/ssot.jobs.yml — bank-statement-harvest
+    exec chain re-extended with `&& python3 .../bank-pdf-index.py &&
+    python3 .../bank-tx-index.py`; note restored (OPS-2063 paragraph).
+    Byte-identical to the 39862f2 version of the hunk.
+  rendered_unit: |
+    systemd/generated/tony_dell/bank-statement-harvest.service —
+    regenerated via `python3 scripts/render-jobs.py --host tony_dell`.
+    ExecStart now ends with bank-pdf-index.py + bank-tx-index.py.
+  live_state: |
+    Live unit on tony-dell (~/.config/systemd/user/
+    bank-statement-harvest.service) still lacks the indexers. It
+    self-heals: after this merges and tony-dell's exec checkout syncs,
+    the daily 07:17 ansible-converge-check runs jobs-units-converge
+    (copy module is whitelisted auto-apply) and installs the corrected
+    manifest. Next scheduled harvest: 2027-01-05 04:00 (+07). txns.db
+    itself is not stale-blocking: built 2026-12-07 17:07 from
+    pdf-index.db (Dec-6) + bank-alerts JSONL (Dec-5), 6,379 rows,
+    posted_date 2013-01-14..2026-11-04.
+
+verification:
+  - "All four known txns return via bank-tx.py on tony-dell: 76,510.19 TIKI 2025-02-05, 26,750 APX 2025-04-29, 8,277 Thanyaphat duty 2025-01-24, 47,000 TIKI boards 2025-02-24 (statement+alert rows each)."
+  - "income --min 20000 --bank kasikorn --since 2025-05 --until 2025-05-31 --source statement returns 28,000 + 30,000 credits."
+  - "python3 scripts/render-jobs.py --check OK (461 jobs); jobs-render-drift.py --repo-only: 1 ok, 0 fail."
+
+root_cause_lesson: |
+  Semantic merge loss: a dispatch branch based on older master touched
+  the same ssot.jobs.yml region; the merge took the branch side for the
+  whole hunk, reverting an unrelated one-line exec-chain extension added
+  ~90min earlier. No textual conflict was raised because the branch
+  version was self-consistent. Detection gap: nothing diffs
+  ssot.jobs.yml exec/note lines against recent history — consider a
+  merge-sweep or CI check that flags exec-line regressions on jobs
+  entries touched by both sides of a merge.
+
+related_gap: |
+  bank-alert-index.py (alert-body -> ~/bank-alerts/*.jsonl) is
+  deliberately manual/pilot per ansible/playbooks/search-index-converge.yml
+  — last data Dec-5. txns.db alert rows therefore lag; statement rows
+  still refresh via the monthly chain. If near-real-time alert coverage
+  is wanted in txns.db, bank-alert-index needs a declared schedule
+  (out of scope here — flagged for a follow-up card if wanted).

@@ -5,3 +5,4 @@ Description=MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868) (j
 Type=oneshot
 TimeoutStartSec=10800
 ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e card_id=mddb-ops-compaction-cadence
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-ops-compact --host tony_dell --unit %n

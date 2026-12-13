@@ -5,3 +5,4 @@ Description=Daily ada-pi standby refresh on mn01 (03:15, 15min before canary) (j
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/usr/bin/bash -c "git -C %h/CascadeProjects/ada-voice diff --quiet && git -C %h/CascadeProjects/ada-voice pull --ff-only origin main"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-standby-sync --host mn01 --unit %n

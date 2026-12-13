@@ -5,4 +5,5 @@ Description=DevNest shared capacity broker (job:devnest-capacity-broker, rendere
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/devnest_capacity_broker.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job devnest-capacity-broker --host tony_dell --unit %n
 Environment="DEVNEST_KK_MAC_ENABLED=true"

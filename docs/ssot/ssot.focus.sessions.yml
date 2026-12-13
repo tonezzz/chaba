@@ -564,6 +564,81 @@ sessions:
     kb_items:
       - "/home/tony/CascadeProjects/chaba-tony-dell/reports/meta.overnight-assessment.yml"
 
+  - date: "2026-12-12"
+    focus: mn-ha Kraut windspeed unit verification + get_rk600_weather wind_kt dispatch/deploy
+    source: "Tony: check mn-ha TG group windspeed unit conversion -> verify Kraut reports kt on mn-ha + michael-ha -> yes use kt, dispatch -> yes pick up deploy verify -> tidy up finish close"
+    plan:
+      - Audit every wind-reporting surface feeding KrautMNBot group -5426710106
+      - Verify windspeed unit conversion live against ground truth
+      - Fix the m/s leak on get_rk600_weather and deploy
+    done:
+      - "Audited all 4 wind paths: weather_station tool (kt), rika-wx-alert (kt, e2>=772=15kt), weather-bakeoff/rain-watch (kts), get_rk600_weather (raw HA sensors = m/s since 2026-11-24 relabel) — 3/4 correct, 1 gap carded KNB-2100"
+      - "Live-verified chain: RikaCloud e2 raw/100=m/s x1.94384=kt; michael-ha Modbus sensor agrees; michael-ha dashboards intentionally stay m/s (Tony 2026-11-24 decision, untouched)"
+      - "Dispatched OPS-2101 (ada-voice, free_lane->devin, idc02): _wind_kt() + _WIND_KT_FACTORS in backend/home_assistant.py, wind_kt in rk600_weather() output, tool_guide kt narration rule, tests — merged bb911d95/87de2b3e, card auto-verified"
+      - "Deployed to idc03 prod via deploy-ada.sh detached (systemd-run): tool-lint clean, pytest 2097 pass, drain clean, all 7 ada services restarted+active @9321d80"
+      - "Consumer-verified: POST :8003/api/tools/call get_rk600_weather returns wind_kt=2.51 with raw 1.29 m/s"
+      - "Closed KNB-2100 superseded; comms on OPS-2101 record deploy+verify"
+    follow_up: []
+    next_action: "none — wind surface fully in kt; watch Kraut narrations for any residual m/s phrasing"
+    decisions:
+      - id: kraut-wind-narrate-kt
+        title: "Kraut narrates windspeed in knots on all mn-ha/michael-ha surfaces; get_rk600_weather emits wind_kt (unit-aware) rather than relabeling raw sensors"
+    kb_items:
+      - "lesson rk600-windspeed-unit-chain"
+      - "lesson deploy-ada-over-ssh-run-detached (lesson-827363ef68f3)"
+      - "card OPS-2101 kraut-weather-emit-wind-kt-on-get-rk600-95ed6e"
+  - focus: iphone-slip-ingest-immich — USB bulk-ingest bridge + closeout
+    source: devin session (continuation of OPS-1786)
+    plan:
+      - Speed up >150G iPhone->Immich sync via USB on tony-macbook
+      - Verify sync completion, tidy, close card
+    done:
+      - "Measured paths: macbook->con01 tailscale ~1.7MB/s ceiling (195ms RTT), macbook->gdrive ~3.5MB/s; Immich app path stalled (iOS suspend)"
+      - "Built bridge: gvfs->rclone->gdrive:iphone-dcim-import->con01 /import mount->Immich external library 'iPhone DCIM import' (15min scan cron, checksum dedup); merged to master"
+      - "Fixed stalls: iPhone recovery mode (Tony), gvfs no-auto-mount-after-boot (iphone-dcim-mount.service keeper + ensure_mount), systemd PATH rclone 127 hot-loop"
+      - "Verified complete: DCIM = ~1.2k files/2.4GiB (the >150G figure was Google Photos/takeout-nest, per Tony); last scan queued 0 imports; card -> done"
+      - "Tidied: con01 empty dir+token, deployed script synced, worktree+branches removed, catalog corrected (staging = permanent library source)"
+    follow_up: []
+    next_action: "none — iphone-dcim-sync.service re-runs each macbook boot for incremental picks; slip-watch timer class/files new slips"
+    decisions:
+      - id: iphone-dcim-via-drive-not-tailnet
+        title: "Bulk iPhone ingest routes USB->macbook->Drive->con01-FUSE->Immich external library, not tailnet/Immich-API — Drive path ~2x faster and rclone-resumable; staging kept permanently (purge would offline library assets)"
+    kb_items:
+      - "card iphone-slip-ingest-immich (OPS-1786)"
+      - "scripts/immich/iphone-dcim-sync.sh + iphone-dcim-mount-keep.sh"
+      - "ansible/files/con01/user-units/immich-import.service + immich-server.service.d/10-import-ordering.conf"
+  - focus: candlestick fact-check -> gold-strategy hub -> review-column triage sweep
+    date: "2026-12-12"
+    source: user request (continue thread)
+    plan:
+      - Backtest Thai candlestick cheat-sheet claims on real data; file the lesson
+      - Centralize gold-strategy knowledge in one recalable hub (en+th)
+      - Triage review column: real items vs auto-alert noise; fix group C
+    done:
+      - "Backtest ~125k stock-days (12 SET + 8 US): patterns show no standalone edge; evening_star only real signal (-0.76%/10d, t=-2.1); bearish signals anti-predictive under bull drift. Filed lesson-552bed5c398b -> mddb chaba-lessons"
+      - "Created gold-strategy knowledge-hub in ada-cms-pages (en + th mirror, verified); pinned refs OPS-2055"
+      - "Found + carded MDDB /v1/search ignores query params (MEM-2117, fixed Dec 9 by dispatch); semantic = POST /v1/vector-search, filterMeta camelCase"
+      - "Runner drift converged: kk-mac clone 14154->0 behind + sync-runner-tools; 11 ~/.local/bin files redeployed on 4 hosts, sha256-verified; kk-mac ssh = kkkakk@ via idc03 only"
+      - "idc03 disk: T1 remediate (+0.2G); root cause = backup vicious cycle (46G bank skipped on headroom); fleet dispatch compacted banks same-day -> 55%/133G free; retention-tighten KEEP_COPIES 2/CAP 40 implemented by dispatch 20261212-192853"
+      - "restic-offsite 38G verified NOT legacy — tony-dell's weekly offsite replica on idc03 (sftp target, on-schedule); correction posted to card"
+      - "OPS-0526 closed (conflict file gone); OPS-2091 closed (TG-topic delivery accepted); OPS-2231 created+fixed+closed (job-emit journal line now prints service_result+rc; ledger was always truthful)"
+    follow_up:
+      - "OPS-2116 inference box purchase — open decision (tier1 used 3090 ~40k recommended; kk-mac ollama lane down, on paid fallbacks)"
+      - "OPS-2072 KAsset+SET/TSD — request answered (chaba repo on tony-dell), awaiting implementation claim"
+      - "disk-auto-idc03-root stays open until tonight's 02:30 mddb-backup verifies all banks land"
+      - "Review column still holds ~12 alert cards: jobrun-regress x7 + job-auto-health x5 (failing jobs per host) — not yet triaged"
+      - "Working tree had a stale-buffer jobs.yml revert (erased compact-lane + oos-mtf-g0 text) — restored to HEAD; watch for it recurring (editor overwrites)"
+    next_action: "OPS-2116 tier answer from Tony is the only real gate; then runner-audit clears + tonight's backup verification"
+    decisions:
+      - id: kk-mac-access-via-idc03-kkkakk
+        title: "kk-mac is probed as kkkakk@ from idc03's ssh config (member device) — not tony@ from dev hosts; runner fixes route ssh idc03 -> ssh kk-mac"
+      - id: restic-offsite-is-dell-replica
+        title: "~/restic-offsite on idc03 = tony-dell's weekly offsite replica (dell-restic-offsite.timer Sun 06:00); never offload — declared in ssot.disaster-recovery.yml"
+    kb_items:
+      - "card OPS-2231 (job-emit journal line), OPS-0526, OPS-2091 closed; MEM-2117 search fix verified"
+      - "cards commented: runner-auto-{kk-mac,tony-dell,tony-omen,mn01,tony-macbook}, disk-auto-idc03-root"
+      - "dispatch-outcome-20261212-192853-goal-execute-the-approved-rete.md (retention-tighten trail)"
+
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml

@@ -32,14 +32,16 @@
         src: ocb-converge.sh.j2
         dest: "{{ ansible_facts.env.HOME }}/.local/bin/ocb-converge.sh"
         mode: "0755"
+      check_mode: false
       vars:
         expected_services: "{{ host_ssot.get('expected_services', []) }}"
         expected_absent: "{{ host_ssot.get('expected_absent', []) }}"
 
     - name: Run convergence script (audit-only unless apply=true)
       ansible.builtin.shell: |
-        APPLY="{{ '1' if (apply_flag | bool) else '0' }}" \
+        APPLY="{{ '0' if ansible_check_mode else ('1' if (apply_flag | bool) else '0') }}" \
           bash "{{ ansible_facts.env.HOME }}/.local/bin/ocb-converge.sh"
+      check_mode: false
       register: converge_out
       changed_when: false
       failed_when: false

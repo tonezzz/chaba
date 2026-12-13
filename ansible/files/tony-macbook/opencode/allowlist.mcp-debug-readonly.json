@@ -1,0 +1,14 @@
+{
+  "comment": "OPS-0902 — OpenCode read-only lane over the mcp-debug server (via mcp-debug-ssh.sh on tony-dell). Allowlist = registered compact debug commands + read-only file/ssot/mddb reads. Everything else (mcp_raw, mcp_put_file, mcp_remediate, mcp_ssot_append, clipboard writes, deploy/write tools) is denied by omission. Rollback: delete the mcp entry in ~/.config/opencode/opencode.json or this file.",
+  "command": ["/bin/bash", "/home/tony/.config/devin/mcp-scripts/mcp-debug-ssh.sh"],
+  "allow": [
+    "mcp_debug",
+    "mcp_health",
+    "mcp_get_file",
+    "mcp_read_ssot",
+    "mcp_search_ssot",
+    "mcp_ssot_query",
+    "mcp_ssot_get",
+    "mcp_mddb_doc"
+  ]
+}

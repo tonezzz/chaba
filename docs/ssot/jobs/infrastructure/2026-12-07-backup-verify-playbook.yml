@@ -1,0 +1,87 @@
+title: ansible/playbooks/backup-verify.yml — read-only fleet restic backup verification
+subtitle: per-host repo discovery + snapshot freshness vs ssot.jobs.yml cadence; benchmark reports under reports/ansible-benchmark/backup-verify/
+icon: shield
+version: 1
+date: 2026-12-07
+card: ansible-backup-verify-playbook
+host: con01 (ran from dispatch worktree; playbooks target all:!macos:!disabled)
+playbook: ansible/playbooks/backup-verify.yml
+
+summary: |
+  New read-only audit playbook answering "are the backups actually
+  fresh?" across the fleet. Per host it discovers restic repos three
+  ways — ~/.config/secrets/restic*.env RESTIC_REPOSITORY values, repo
+  dirs matching ~/.config/restic*, ~/backup*, ~/restic*, /backup*,
+  /dell-backup/restic* (validated by restic layout), and a declared
+  repo registry (backup_verify_declared_repos) mirroring
+  ssot.disaster-recovery.yml + the restic_backup inventory group +
+  ssot.jobs.yml producers. Each repo gets `restic snapshots --latest 1
+  --json` (never writes; sftp repos are checked from the host that owns
+  the producing job, i.e. the writer's own env/ssh path; sftp loopback
+  on tony-dell is rewritten to the local /dell-backup path like
+  scripts/ops/dell-restic-check.sh). Snapshot age is compared to the
+  producer job's cadence parsed from ssot.jobs.yml — stale >2x cadence
+  is a finding. Optional -e backup_verify_deep=true adds bounded
+  `restic check --read-data-subset=5%` per repo (never default).
+  Emits reports/ansible-benchmark/backup-verify/<ts>/<host>.json +
+  summary.yml with per-repo verdict {ok|stale|missing|error}; hosts
+  without repos report `skipped`, unreachable `unreachable`.
+
+verified_run: |
+  2026-12-07 full fleet run from con01 dispatch worktree, all 7 hosts
+  reachable: repo_verdicts ok=12 error=1; host_verdicts
+  ok=5 error=1 skipped=1. Every restic repo verified fresh (all
+  snapshots <9h old vs 24h daily cadence; restic-offsite 30.6h vs 168h
+  weekly). Sole finding: /home/tony/restic-offsite on idc03 reports
+  error "no RESTIC_PASSWORD/RESTIC_PASSWORD_FILE discovered" — by
+  design (repo encrypted, password lives only on tony-dell
+  restic-offsite.env; authoritative check runs there over sftp and is
+  ok). Artifact: reports/ansible-benchmark/backup-verify/20261207-120733/
+  (gitignored). --check --diff verified: probe runs, report writes
+  skipped per audit convention.
+
+decisions:
+  - >-
+    Cadence binding is declared-map-first (producer job in
+    ssot.jobs.yml), then host floor = min cadence among the host's
+    backup|restic|dump jobs, else unbounded. The card's discovery
+    pattern backup|restic|dump|sync is used for the reported
+    `backup_jobs` list only — 'sync' jobs (web-srv-sync 15min,
+    chaba-repo-sync, ops-percussion 1m) are content-syncs, not snapshot
+    producers, and would false-stale every repo.
+  - >-
+    Fleet repos are verified twice by design: on each client via its
+    restic-fleet.env sftp view (proves the writer's env+ssh path) and
+    on tony-dell via local /dell-backup paths (proves repo readability
+    without ssh loopback). Same physical repo, two different failure
+    modes covered.
+  - >-
+    tony-macbook's fleet-restic-backup timer is live
+    (timer-alert-tony-macbook-fleet-restic-backup) but has NO
+    ssot.jobs.yml entry — ssot drift found while building the declared
+    map; cadence_hours: 24 declared directly in the playbook vars
+    pending codification. Worth a follow-up card.
+  - >-
+    idc03's ~/restic-offsite holds no password env on purpose (secret
+    only on tony-dell); it reports verdict=error every run. If the
+    noise is unwanted, options are a declared `verify_via` skip or
+    provisioning a read-only password file on idc03 — left as honest
+    error for now.
+
+lessons:
+  - >-
+    Jinja inline dict literals inside a ternary else-branch broke
+    ansible's templar ("unexpected '}'") — split parse-or-fallback into
+    two set_fact tasks guarded by `when:` instead of one mega-expression.
+  - >-
+    ssh-to-self has no key path on fleet hosts (OPS-0019) — any audit
+    playbook probing `all` needs the controller_self detection +
+    ansible_connection=local pre_task, copied from audit-log-shipper.
+  - >-
+    restic sftp loopback (sftp:tony@<self>:path) should be rewritten to
+    the local path when the dir exists — avoids ssh loopback and matches
+    dell-restic-check.sh precedent.
+  - >-
+    `restic snapshots` over sftp echoes the remote ssh banner
+    ("Authorized access only...") to stderr even on rc=0 — cosmetic
+    noise in snap_stderr, not a failure.

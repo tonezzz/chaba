@@ -309,8 +309,10 @@ def _outcome_file_slug(idx: dict, slug: str):
     return None
 
 
-# devin-task-<id> recovery — mirrors merge-sweep.TASK_ID_RE. Runner-agent
-# claims never stamp action.task_id or claim.session (the git chips went
+# devin-task-<id> recovery — mirrors dispatch_repos.TASK_ID_RE /
+# comms_task_id (canonical home; merge-sweep delegates there). Runner-agent
+# claims never stamped action.task_id or claim.session until
+# board-api-session-delivery-task-id (the git chips went
 # dead when the runner-agent era replaced kanban-dispatch's
 # start_pending), so the task id is recovered from card-local evidence
 # only: comms 'started devin-task-<id>' lines (every lane posts one at

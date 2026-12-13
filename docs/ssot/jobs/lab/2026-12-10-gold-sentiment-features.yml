@@ -1,0 +1,80 @@
+title: 'Lab: gold/THB/USD v2 sentiment features — pipeline integration + first scored run'
+subtitle: sentgate/sentaug/sentsolo variants in score_window.py; 3 covered days so far — eval gate still ~2027-01-04
+icon: flask
+
+decision:
+  summary: >
+    Implemented the sentiment leg of card lab-gold-thb-causality-v2-features
+    in experiments/gold-thb-usd-causality/score_window.py (dispatch
+    2026-12-10, attempt 2 — attempt 1 on con01 exited before commit, its
+    worktree files were lost). Three pre-registered variants alongside
+    the existing threshold/always/cotgate:
+    sentgate (suppress the THB->XAU threshold call when news sentiment
+    strongly opposes it), sentaug (|sentiment|>=floor takes the call,
+    else threshold stands), sentsolo (pure sentiment direction, flat
+    otherwise). Sentiment source is the existing
+    data/news_sentiment.csv (news_sentiment.py lexicon scorer, daily
+    06:30 job); missing/pre-coverage days degrade to the threshold
+    signal, and a sentiment_coverage block in scored_window.json
+    isolates the sentiment-informed subset (covered days, variant vs
+    threshold accuracy on the same days, paired diff-day outcomes).
+    SENT_FLOOR=0.10 is a pre-registered placeholder (env-overridable) —
+    retune only after ~30d of history.
+  first_run_metrics: >
+    Ran .venv/bin/python score_window.py against live tony-dell lab data
+    (returns.csv through 2026-12-09, cot_gc.csv, news_sentiment.csv —
+    5 scored days 2026-12-05..10, of which 3 fall on OOS prediction days
+    2026-12-06..08 after the weekend/holiday gaps). vs the card's 58.2%
+    OOS baseline: threshold 57.98% OOS / 40.0% last-30;
+    sentgate 57.96% OOS (suppressed 1 call), sentaug 57.91% OOS,
+    sentsolo 0/3 on its only covered calls. sentiment_coverage read:
+    on the 3 covered days threshold went 1/2 (50%), sentgate 0/1 (it
+    suppressed the one correct threshold call on 12-06 when sentiment
+    +0.20 opposed a -1 signal into a -1.3% gold day), sentaug 0/3,
+    sentsolo 0/3. n=3 — NO statistical content; the numbers are a
+    pipeline smoke test, not a verdict.
+  education_consolidation: >
+    Cross-linked the legacy Education:Gold-Thb-Usd-Vector-Analysis lesson
+    (trended_graph_knn tuning ladder, predates the 2026-12-05 collector
+    rebuild) to Education:Gold-Lab-THB-Causality-How-To-Read and
+    Education:Gold-Thb-Usd-Strategy-Ideas via a status block prepended to
+    the page; content preserved (it remains the record of that research
+    branch).
+  caveats: >
+    Coverage is the binding constraint: news_sentiment.csv started
+    2026-12-05, needs ~30d (~2027-01-04) before the coverage block has
+    statistical meaning; card lab.review_by is 2027-01-15. SENT_FLOOR
+    0.10 was chosen pre-data (observed |scores| so far 0.07-0.20) and
+    must not be tuned on the first weeks. Sentiment dates are local
+    collection days (06:30 job, trailing ~30h headlines) — point-in-time
+    safe for next-day XAU direction; weekend scores ffill across
+    non-trading days by design.
+  scorer_status_verified_2026-12-10: >
+    NEWS_SENTIMENT_SCORER=llm flip precondition checked live: the gemini
+    proxy http://100.102.134.91:4000 answers GET /v1/models in ~0.15s
+    (200) but POST /v1/chat/completions HANGS — a minimal
+    gemini-3.5-flash-lite call produced no response inside 30s, and
+    news_sentiment.py --dry-run with NEWS_SENTIMENT_SCORER=llm timed out
+    at the 90s urlopen limit. Same symptom as 2026-12-05: proxy port
+    open, model path degraded. DO NOT flip the scorer yet — keep lexicon
+    until a real completion succeeds; also note flipping mid-window
+    creates a scorer seam in news_sentiment.csv (lexicon Dec-5.. vs LLM
+    after), so prefer flipping right after the ~30d eval or accept and
+    record the seam date.
+  verification: >
+    .venv/bin/python score_window.py exits 0 and writes
+    data/predictions.csv (new signal_sentgate/sentaug/sentsolo,
+    sent_score, correct_* columns) + data/scored_window.json (new
+    sentiment block with per-variant coverage stats). tech_snapshot.py
+    only reads threshold_model — unaffected. Daily job
+    gold-thb-usd-lab picks the variants up automatically on merge since
+    score_window.py is already in its exec chain.
+  followups:
+    - Re-score at ~30d coverage (~2027-01-04) and read the
+      sentiment_coverage paired diff-day stats; verdict vs the 58.2%
+      OOS baseline belongs to the card's 2027-01-15 review.
+    - Flip NEWS_SENTIMENT_SCORER=llm only after a real chat completion
+      succeeds against :4000 (models endpoint alone is not proof —
+      verified 2026-12-10 that it 200s while completions hang).
+    - If sentsolo shows standalone edge at 30d, consider a
+      sentiment-primary variant family; if not, retire the leg.

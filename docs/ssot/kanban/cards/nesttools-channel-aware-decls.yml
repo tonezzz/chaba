@@ -1,0 +1,126 @@
+id: nesttools-channel-aware-decls
+title: Channel-aware tool declarations — text lanes stop loading voice-only tools
+column: done
+updated: 2026-12-07 17:50
+priority: medium
+tags:
+- nesttools
+- ada-voice
+- optimization
+spec: 'Tony direction 2026-12-07: don''t load tools when the lane will not use them — webchat/text sessions should
+  not carry voice-only decls. Current state (verified): realtime_provider self.channel marks telegram/line/web text_only
+  but strips only set_facial_expression; ~70+ decls load identically on every channel; registry ssot.tools.yml has
+  NO channel/modality field (agents: only names lanes); gen-tool-surfaces.py emits one ada-voice decl set. Task:
+  (1) add a channels/modalities dimension to registry rows — e.g. channels: [voice] vs [voice,telegram,line,web]
+  or needs_audio: true; classify the obvious voice-only rows first (voice_fx, set_facial_expression, speaker_profiles?,
+  percussion?, realtime-specific decls); (2) extend gen-tool-surfaces.py to emit per-channel decl subsets; (3) realtime_provider
+  filters builtin+tools.d decls by self.channel — keep ADA_INCLUDED_TOOLS/EXCLUDED_TOOLS as override; (4) measure
+  decl-token delta per channel in comms. Done: text channels carry measurably fewer decls, voice unchanged, --check
+  drift gate covers per-channel artifacts.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 17:22
+  result: 'exit=0  org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691207-165837-tony-direction-2026-12-07-don-.service:
+    Consumed 2min 24.065s CPU time over 20min 4.517s wall clock time, 1006.5M memory peak, 640.4M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-07 16:27
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-07 16:27
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 16:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 16:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.53 > 1.5)'
+- at: 2026-12-07 16:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.33 > 0.7)'
+- at: 2026-12-07 16:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 16:48
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 16:48
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 16:57
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 16:58
+  from: chaba
+  text: started devin-task-25691207-165837-tony-direction-2026-12-07-don- on tony-dell (dispatch executor=devin)
+- at: 2026-12-07 16:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): /api/tools on ada-voice = dir(tool_runner) + tools.d registry — it is NOT
+    the mo; When two dispatches backfill the same registry rows under different names, prefe; The parity bypass
+    cards offer two reconciles — "tighten the lane gate OR relabel; [runner-tool-drift-fleet] auto-merge not done:
+    push: Authorized access only. All; "The render_job writer" is NOT in chaba — writers are ada-voice tools; chaba
+    onl; ada-voice realtime_provider builtin decls are dict literals i'
+- at: 2026-12-07 17:05
+  from: devin
+  text: 'scoping done: channels = session channel axis (voice/telegram/line/web, self.channel in realtime_provider).
+    Voice-only classification: avatar.facial_expression + audio.voice_fx are the only decls dead on text lanes —
+    speaker.enroll keeps who=guest path (no audio needed), speaker.profiles/percussion stay (list/remove/alias +
+    external sonify surface work on text). Deliverables: channels: field in ssot.tools.yml, per-channel artifact
+    from gen-tool-surfaces.py, drift gate, token-delta comms; realtim'
+- at: 2026-12-07 17:18
+  from: devin
+  text: 'chaba side done (commit 8e86cd1 on dispatch branch): ssot.tools.yml vocab.channels + audio.voice_fx/avatar.facial_expression
+    marked channels:[voice]; gen-tool-surfaces.py emits ada-voice/channel-decls.yml per-channel subsets + channels:
+    on decl stubs; --check artifact gate covers it. MEASUREMENT (AST-scanned real decl dicts, ~chars/4 tokens):
+    voice 77 decls ~19508 tok; telegram/line/web 75 decls ~19282 tok — delta -2 decls ~226 tok/text session. Voice
+    unchanged. Borderline keeps documented: spea'
+- at: 2026-12-07 17:22
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-165837-tony-direction-2026-12-07-don- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-07 17:25
+  from: tony-dell
+  text: 'finished (ok): exit=0  org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691207-165837-tony-direction-2026-12-0'
+- at: 2026-12-07 17:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 17:25
+  from: chaba
+  text: banked 51 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:25
+  from: chaba
+  text: pushed dispatch/25691207-165837-tony-direction-2026-12-07-don- to origin
+- at: 2026-12-07 17:25
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 17:25
+  from: chaba
+  text: auto-merged 9791c68e (dispatch/25691207-165837-tony-direction-2026-12-07-don-) → origin/master
+- at: 2026-12-07 17:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-165837-tony-direction-2026-12-07-don-,
+    branch dispatch/25691207-165837-tony-direction-2026-12-07-don-'
+- at: 2026-12-07 17:50
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2058
+claim:
+  since: 2026-12-07 16:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 17:50
+  note: verified — evidence checks green, closing itself

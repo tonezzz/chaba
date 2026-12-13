@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-06 06:50
+updated: 2026-12-13 09:23
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -94,5 +94,87 @@ comms:
     --limit idc02 -e idc02_base_apply=true\n- fleet-health.yml @ tony-macbook: drift — failed-units: zram-swap.service;
     zram: expected but no zram device in /proc/swaps\n  fix: no converge playbook — investigate tony-macbook (cd
     ~/CascadeProjects/chaba && scripts/ansible-run.sh play"
+- at: 2026-12-08 06:50
+  from: chaba
+  text: "[config-drift-audit 2026-12-08 06:47] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-macbook: drift — failed-units: apport-autoreport.service\n
+    \ fix: no converge playbook — investigate tony-macbook (cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/fleet-health.yml --limit t"
+- at: 2026-12-08 21:08
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 06:51
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-09 06:51
+  from: chaba
+  text: '[config-drift-audit] drift reappeared — card reopened. con01-base.yml@con01 (0 junk file(s), staticroute
+    cron.d missing/drifted); fleet-health.yml@tony-macbook (failed-units: apport-autoreport.service); fleet-health.yml@tony-omen
+    (failed-units: yomi-process.service); fleet-health.yml@mn01 (failed-units: audit-rules.service, dailyaidecheck.service);
+    fleet-health.yml@idc02 (failed-units: dailyaidecheck.service); fleet-health.yml@con01 (failed-units: sys'
+- at: 2026-12-09 06:51
+  from: chaba
+  text: "[config-drift-audit 2026-12-09 06:48] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-macbook: drift — failed-units: apport-autoreport.service\n
+    \ fix: no converge playbook — investigate tony-macbook (cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/fleet-health.yml --limit t"
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-10 06:53
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-10 06:53
+  from: chaba
+  text: '[config-drift-audit] drift reappeared — card reopened. con01-base.yml@con01 (0 junk file(s), staticroute
+    cron.d missing/drifted); fleet-health.yml@tony-omen (failed-units: chaba-backup-monitor.service, chaba-backup.service,
+    yomi-process.service); fleet-health.yml@mn01 (failed-units: audit-rules.service, dailyaidecheck.service); fleet-health.yml@idc02
+    (failed-units: dailyaidecheck.service; disk-/: 88% > 85%); fleet-health.yml@con01 (failed-units: syste'
+- at: 2026-12-10 06:53
+  from: chaba
+  text: "[config-drift-audit 2026-12-10 06:48] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-omen: drift — failed-units: chaba-backup-monitor.service,
+    chaba-backup.service, yomi-process.service\n  fix: no converge playbook — investigate tony-omen (cd ~/CascadeProjects/chaba
+    && scripts/ansible-ru"
+- at: 2026-12-11 06:56
+  from: chaba
+  text: "[config-drift-audit 2026-12-11 06:51] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-omen: drift — failed-units: chaba-backup-monitor.service,
+    chaba-backup.service, yomi-process.service\n  fix: no converge playbook — investigate tony-omen (cd ~/CascadeProjects/chaba
+    && scripts/ansible-ru"
+- at: 2026-12-12 06:55
+  from: chaba
+  text: "[config-drift-audit 2026-12-12 06:50] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-omen: drift — failed-units: chaba-backup-monitor.service,
+    chaba-backup.service, yomi-process.service\n  fix: no converge playbook — investigate tony-omen (cd ~/CascadeProjects/chaba
+    && scripts/ansible-ru"
+- at: 2026-12-12 17:11
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 06:54
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 06:54
+  from: chaba
+  text: '[config-drift-audit] drift reappeared — card reopened. fleet-health.yml@tony-macbook (failed-units: apport-autoreport.service);
+    fleet-health.yml@con01 (failed-units: systemd-networkd-wait-online.service)'
+- at: 2026-12-13 06:54
+  from: chaba
+  text: "[config-drift-audit 2026-12-13 06:51] drift signature changed:\n- fleet-health.yml @ tony-macbook: drift
+    — failed-units: apport-autoreport.service\n  fix: no converge playbook — investigate tony-macbook (cd ~/CascadeProjects/chaba
+    && scripts/ansible-run.sh playbooks/fleet-health.yml --limit tony-macbook reproduces the check)\n- fleet-health.yml
+    @ con01: drift — failed-units: systemd-networkd-wait-online.service\n  fix: no converge playbook — investigate
+    con01 (cd ~/CascadeProjects/chaba && scripts/a"
+- at: 2026-12-13 09:23
+  from: devin
+  text: 'tony-macbook apport-autoreport.service: confirmed failing — whoopsie-upload-all exits rc=2 (Ubuntu crash-report
+    uploader, triggered by apport-autoreport.timer/path). No chaba playbook owns it. Fix needs sudo on macbook:
+    ''sudo systemctl reset-failed apport-autoreport.service'' (or mask it — it''s a desktop-support unit, not fleet).
+    Not retryable by an unprivileged sweep.'
 action:
   status: done

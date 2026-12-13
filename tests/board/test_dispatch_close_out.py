@@ -321,6 +321,34 @@ class Case(unittest.TestCase):
         notes = dr.close_out_notes(res)
         self.assertTrue(any("push rejected" in n for n in notes), notes)
 
+    def test_push_retries_reuse_test_gate_verdict(self):
+        # dispatch-merge-reconcile (the OPS-2291 strand): the pytest
+        # gate's ~minute window is what kept losing the non-FF race —
+        # every retry used to re-run the whole suite, giving
+        # kanban-commit another gate-length window to move master.
+        # Attempt 1 runs the full gate; retries rebuild via
+        # _merge_and_guard only, so the suite runs ONCE no matter how
+        # many races the push loses.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(2)
+        calls = {"n": 0}
+        real_gate = dr.baseline_aware_test_gate
+
+        def counting(wt, repo_name, base):
+            calls["n"] += 1
+            return real_gate(wt, repo_name, base)
+
+        with patcher, mock.patch.object(
+                dr, "baseline_aware_test_gate", counting):
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"), 3)
+        self.assertEqual(calls["n"], 1)  # gate ran once, retries were cheap
+        self.assertEqual((res.get("tests") or {}).get("merge_retry"), 3)
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        self.assertTrue(self.remote_has("master", "racer1.txt"))
+        self.assertTrue(self.remote_has("master", "racer2.txt"))
+
     # ------------------------------------------- GC'd-after-merge verdict
     # kanban-selftest-71c594 run 9 (2026-12-05): merge-sweep landed the
     # branch and collected worktree+branch BEFORE close-out ran —
@@ -597,10 +625,12 @@ class Case(unittest.TestCase):
             res = dr.close_out(self.card)
 
         self.assertTrue(res["merged"], res)
-        adds = [b for u, b in posts if u.endswith("/add")
+        adds = [b for u, b in posts if u.endswith("/memory")
                 and b.get("collection") == dr.LESSON_BANK]
         self.assertEqual([d["key"] for d in adds],
                          [f"lesson/{TID}/0", f"lesson/{TID}/1"])
+        self.assertEqual(adds[0]["op"], "put")
+        self.assertEqual(adds[0]["from"], "chaba")
         self.assertEqual(adds[0]["contentMd"],
                          "git gotcha one never do x")
         meta = adds[0]["meta"]
@@ -620,7 +650,7 @@ class Case(unittest.TestCase):
         with mock.patch.object(dr.urllib.request, "urlopen",
                                fake_urlopen):
             dr.close_out(self.card)
-        adds2 = [b for u, b in posts if u.endswith("/add")
+        adds2 = [b for u, b in posts if u.endswith("/memory")
                  and b.get("collection") == dr.LESSON_BANK]
         self.assertEqual([d["key"] for d in adds2],
                          [f"lesson/{TID}/0", f"lesson/{TID}/1"])
@@ -1032,6 +1062,74 @@ class Case(unittest.TestCase):
         cmd, py = dr._resolve_gate_cmd("make test", self.wt, "chaba", cfg)
         self.assertEqual((cmd, py), ("make test", ""))
 
+    # ----------------------------------------- uv interpreter fallback
+    # mn01-class runners (38 'pytest unavailable' held merges
+    # 2026-12-01→10, all rescued by merge-sweep): no venv pytest, ambient
+    # python3 without pytest, but uv on PATH. The gate rewrites the
+    # python-led command to `uv run --with pytest` instead of holding
+    # the merge unrunnable.
+
+    def test_uv_gate_cmd_shape(self):
+        """Unit: the rewrite keeps the pytest tail, carries the repo's
+        uv_with deps, and refuses non-python commands / missing uv."""
+        self.assertEqual(dr._uv_gate_cmd("make test", "chaba"), "")
+        with mock.patch.object(dr, "_uv_bin", return_value=""):
+            self.assertEqual(
+                dr._uv_gate_cmd("python3 -m pytest t -q", "chaba"), "")
+        with mock.patch.object(dr, "_uv_bin", return_value="/x/uv"):
+            cmd = dr._uv_gate_cmd("python3 -m pytest tests -x -q",
+                                  "chaba")
+            self.assertTrue(
+                cmd.startswith("/x/uv run --quiet --no-project"), cmd)
+            self.assertIn("--with=pytest", cmd)
+            self.assertIn("--with=pyyaml", cmd)
+            self.assertTrue(cmd.endswith("python -m pytest tests -x -q"),
+                            cmd)
+            # unlisted repo falls back to the default dep set
+            cmd2 = dr._uv_gate_cmd("python3 -m pytest t -q", "other-repo")
+            self.assertIn("--with=pytest", cmd2)
+            self.assertIn("--with=pyyaml", cmd2)
+
+    def test_needs_uv_gate(self):
+        """The niche is exactly: python-led cmd + no resolved interpreter
+        + ambient python3 lacks pytest."""
+        with mock.patch.object(dr, "_has_pytest", return_value=True):
+            self.assertFalse(
+                dr._needs_uv_gate("python3 -m pytest t", ""))
+        with mock.patch.object(dr, "_has_pytest", return_value=False):
+            self.assertTrue(
+                dr._needs_uv_gate("python3 -m pytest t", ""))
+            self.assertFalse(
+                dr._needs_uv_gate("python3 -m pytest t", "/venv/py"))
+            self.assertFalse(dr._needs_uv_gate("make test", ""))
+
+    @unittest.skipUnless(_pytest_on("python3", sys.executable),
+                         "pytest not installed")
+    def test_gate_uv_fallback_unholds_merge(self):
+        """E2e: with no pytest-capable interpreter and a uv binary, the
+        close-out merge gate runs the suite under `uv run` and lands —
+        instead of the OPS-1191 unrunnable hold."""
+        self._pin_repos_conf()
+        # fake uv: skip `run` + option tokens, exec the command after
+        # `python` (here: real pytest via the ambient interpreter)
+        uv = self.tmp / "fakebin" / "uv"
+        uv.parent.mkdir(parents=True, exist_ok=True)
+        uv.write_text("#!/bin/sh\n"
+                      "while [ \"$1\" != python ]; do shift; done\n"
+                      "shift\n"
+                      "exec python3 \"$@\"\n")
+        uv.chmod(0o755)
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        with mock.patch.object(dr, "_has_pytest", return_value=False), \
+                mock.patch.object(dr, "_uv_bin", return_value=str(uv)):
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertTrue(res["tests"]["ok"], res)
+        self.assertIn("uv run", res["tests"]["command"])
+        self.assertIn("--with=pytest", res["tests"]["command"])
+        self.assertEqual(res["tests"]["python"], "uv")
+        self.assertTrue(self.remote_has("master", "feature.py"))
+
     @unittest.skipUnless(
         subprocess.run(["python3", "-c", "import pytest"],
                        capture_output=True).returncode == 0,
@@ -1270,6 +1368,35 @@ class MergeRetryTest(unittest.TestCase):
         self.assertEqual(out, "noop")
         card = yaml.safe_load(path.read_text())
         self.assertIs(card["action"]["verified"], True)
+
+    def test_transient_merge_failure_keeps_merge_pending(self):
+        # dispatch-merge-reconcile: a close_out outcome that is neither
+        # merged nor a checked failure (push race exhausted, fetch
+        # error, session refs gone) may leave the branch unmerged on
+        # origin — the merge_pending marker must SURVIVE phase B so
+        # merge-sweep's origin dispatch/* reconcile and the board's
+        # 'merge not confirmed' check both see it. Previously the flag
+        # was popped unconditionally and the strand was silent.
+        card = self._merge_card(
+            "action: {type: dispatch, status: done, task_id: t-x, "
+            "merge_pending: true, attempts: 1}\n",
+            {"merged": False,
+             "error": "push rejected after 5 attempt(s) — left for "
+                      "merge-sweep: non-fast-forward"})
+        a = card["action"]
+        self.assertTrue(a.get("merge_pending"))
+        self.assertNotEqual(a.get("status"), "queued")
+        self.assertNotEqual(a.get("verified"), False)
+
+    def test_noop_close_out_clears_merge_pending(self):
+        # a noop session produced nothing to merge — the pending
+        # marker has no meaning and must not linger on the card.
+        card = self._merge_card(
+            "action: {type: dispatch, status: done, task_id: t-np, "
+            "merge_pending: true}\n",
+            {"merged": False, "noop": True,
+             "skipped": "not a dispatch session"})
+        self.assertNotIn("merge_pending", card["action"])
 
     def _finish_card(self, state: str, evidence: tuple) -> dict:
         mod = self.mod

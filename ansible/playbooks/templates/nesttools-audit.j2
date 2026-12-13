@@ -1,0 +1,48 @@
+{# nesttools-audit.j2 — per-host NestTools efficiency audit report.
+   Context: target, hostvars, benchmark_report_ts, benchmark_out. #}
+{%- set hv = hostvars[target] -%}
+{%- set snap = hv.nesttools_snapshot | default({}) -%}
+{%- set unreachable = snap.unreachable | default(false) -%}
+{%- set errored = snap.error is defined -%}
+{%- set agent = snap.agent_configs | default({}) -%}
+{%- set lane = snap.ada_voice_checkout | default({}) -%}
+{%- set util = snap.utilization | default({}) -%}
+{%- set back = snap.backends | default({}) -%}
+{%- set srv_total = namespace(n=0) -%}
+{%- for k, v in agent.items() -%}
+{%-   set srv_total.n = srv_total.n + (v.servers | default([]) | length) -%}
+{%- endfor -%}
+{%- set back_fail = namespace(n=[]) -%}
+{%- for k, v in back.items() -%}
+{%-   if (not v.reachable | default(false)) or (v.route_ok is defined and not v.route_ok) -%}{%- set _ = back_fail.n.append(k) -%}{%- endif -%}
+{%- endfor -%}
+{%- if unreachable -%}
+{%-   set summary = 'unreachable' -%}
+{%- elif errored -%}
+{%-   set summary = 'error: ' ~ snap.error -%}
+{%- else -%}
+{%-   set summary = 'ok (mcp_servers=' ~ srv_total.n
+       ~ ', ada_mcp_tools=' ~ (lane.ada_mcp_tools | default('-'))
+       ~ ', backends_down=' ~ (back_fail.n | join('+') if back_fail.n else 'none') ~ ')' -%}
+{%- endif -%}
+host: {{ target }}
+inventory_host: {{ target }}
+run_ts: {{ benchmark_report_ts }}
+probed: {{ snap is mapping and snap | length > 0 }}
+unreachable: {{ unreachable }}
+error: {{ snap.error | default('') | to_json }}
+summary: {{ summary | to_json }}
+chaba_head: {{ snap.chaba_head | default('') | to_json }}
+runtimes:
+{{ snap.runtimes | default({}) | to_nice_yaml | indent(2, true) }}
+agent_configs:
+{{ agent | to_nice_yaml | indent(2, true) }}
+agy:
+{{ snap.agy | default({}) | to_nice_yaml | indent(2, true) }}
+ada_voice_checkout:
+{{ lane | to_nice_yaml | indent(2, true) }}
+voice_ports: {{ snap.voice_ports | default([]) | to_json }}
+utilization:
+{{ util | to_nice_yaml | indent(2, true) }}
+backends:
+{{ back | to_nice_yaml | indent(2, true) }}

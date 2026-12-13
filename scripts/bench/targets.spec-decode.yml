@@ -1,0 +1,39 @@
+# Speculative-decode bench targets — card llm-speculative-decode-bench.
+#
+# Three legs on tony-omen (GTX 1650 4GB), same fixed prompt suite:
+#   base-ollama   ollama llama3.2:3b GPU-resident (llama.cpp runner under
+#                 ollama) — the incumbent local-chat leg, re-measured.
+#   llama-target  llama-server (podman, ggml-org/llama.cpp:server-cuda)
+#                 target-only decode on Llama-3.2-3B-Instruct-Q4_K_M —
+#                 isolates engine diff (ollama vs raw llama.cpp) from the
+#                 speculative gain.
+#   llama-spec    same image/target + --model-draft
+#                 Llama-3.2-1B-Instruct-Q4_K_M (same tokenizer family —
+#                 required for speculative decoding).
+#
+#   python3 scripts/bench/model-speed.py \
+#       --targets scripts/bench/targets.spec-decode.yml --runs 4 \
+#       --label spec --only <substring-of-host_tag>
+#
+# llama-server containers are transient `podman run`s bound to the
+# tailnet IP; mem sampling uses rss_ssh+remote_proc (pgrep sees the
+# rootless container procs) rather than a unit cgroup.
+- host_tag: tony-omen-ollama-base
+  provider: ollama
+  base_url: http://100.75.102.88:11434
+  rss_ssh: tony-omen
+  remote_proc: "llama-server"  # ollama's runner proc name
+  mem_unit: ollama.service
+  model: llama3.2:3b
+- host_tag: tony-omen-llama-target
+  provider: openai
+  base_url: http://100.75.102.88:8011
+  rss_ssh: tony-omen
+  remote_proc: "llama-server"
+  model: llama3.2-3b-targetonly
+- host_tag: tony-omen-llama-spec
+  provider: openai
+  base_url: http://100.75.102.88:8010
+  rss_ssh: tony-omen
+  remote_proc: "llama-server"
+  model: llama3.2-3b-spec-1b-draft

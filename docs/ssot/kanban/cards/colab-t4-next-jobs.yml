@@ -1,0 +1,177 @@
+id: colab-t4-next-jobs
+title: Colab T4 next-job assessment — ASR bench, VLM probe, embed bake-off, lane doctor
+column: done
+updated: 2026-12-08 22:01
+brief: Candidate real jobs for the Colab T4 pack lane, assessed 2026-12-07 against ssot.devnest-lanes.yml task_classes
+  vs existing pack coverage. Lane is live; packs submit via colab_pack_submit (server runs on tony-dell — local_dir
+  must be a dell path).
+priority: medium
+tags:
+- devnest
+- colab
+spec: 'Coverage audit: embeddings/image-gen/i2v/LLM-eval/splat/doc-pipeline all have DONE packs. Gaps vs declared
+  task_classes (''batch/async GPU: bench lanes, embeddings, image gen, ASR, i2v''):
+
+
+  1. Thai ASR bench (STRONGEST — task_classes lists ASR, zero ASR packs exist). Fixtures ready: scripts/voice-bench/fixtures/th-*.wav
+  + en-*.wav (chat/cmd/qry categories). Run faster-whisper large-v3 or parakeet-tdt-0.6b-v2 on T4, score WER vs
+  known transcripts, compare vs Ada''s current ASR path. Directly serves the voice pipeline.
+
+  2. VLM caption probe — Qwen2-VL/LLaVA on Drive image assets for auto-captioning (edu/content pipeline); partial
+  precedent in kk-video image-conditioning-probe.
+
+  3. Embedding bake-off — bge-m3 vs current embed model on the retrieval fixture; feeds embed-pool-capacity-aware-racing.
+
+  4. Thai OCR bench — PaddleOCR/Tesseract on Thai doc fixtures (doc pipeline adjacent; pdf-text-diff precedent).
+
+
+  Lane readiness notes: packs scan ONCE at runner launch (queue-runner.py load_packs) — new submissions run next
+  boot/relaunch, not mid-queue. colab-lane-readiness pack (merged 1fa00790196) is the per-boot probe, queued on
+  Drive. Consider a scripts/colab/colab-lane-doctor.sh automating the runbook prereq checks (units/keyring/CDP)
+  — ansible-converge later.'
+ref: OPS-2034
+comms:
+- at: 2026-12-07 10:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 10:46
+  from: devin
+  text: '2026-12-07 progress: thai-asr-bench BUILT + submitted (merge 6d140c6883e) — faster-whisper large-v3, CER
+    vs manifest ground truth, 10 th + 10 en fixtures, model pre-staged in prep. Found+fixed real bug: mcp-colab
+    pack_submit inputs/ never uploaded (--files-only is lsf-only flag; rclone rejected) — fix merged 9342f58792d,
+    dell picks it up on next repo-sync. Note: runner scans packs/ ONCE at launch — new packs run next boot/relaunch,
+    not mid-queue. Pack staging pattern that worked: scp pack dir to'
+- at: 2026-12-07 14:38
+  from: devin
+  text: 'colab-t4-next-jobs update (2026-12-07 pass 7):
+
+
+    img-gen-bench-t4 — CONFIRMED needs high-RAM runtime. OOM SIGKILL reproduces from local ext4 disk too (~/img-model-t4,
+    33GB model vs 12GB RAM — page cache cannot hold it). Prep now timeout-bounded (2400s) so it fails loudly in
+    prep log instead of wedging run. ACTION: needs a Colab high-RAM runtime variant (13.6GB to ~83GB) or a quantized/smaller
+    image model for std T4. Do NOT keep burning queue passes on std-T4.
+
+
+    doc-v2-rerender-shots — root-caused '
+- at: 2026-12-08 21:23
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-08 21:23
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 21:23
+  from: chaba
+  text: '[auto-dispatch] wave 48 (2026-12-08 21:23): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.64 > 0.7)'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:34
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:40
+  from: mn01
+  text: claimed
+- at: 2026-12-08 21:40
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-08 21:41
+  from: chaba
+  text: started devin-task-20261208-214122-coverage-audit-embeddings-imag on mn01 (dispatch executor=claude)
+- at: 2026-12-08 21:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [colab-t4-next-jobs] 2026-12-07 progress: thai-asr-bench BUILT + submitted
+    (merg; [colab-t4-next-jobs] colab-t4-next-jobs update (2026-12-07 pass 7): img-gen-benc; [takeout-nest-future-import-hardening]
+    Attempt 3 DONE (mn01): cherry-picked 722f; `/home/tony/ada-nest-videos` in card text is stale — real archive
+    is `tony-dell:; chat-local (local 7B) cannot serve ~7k-char batch prompts even when the gateway ; [ansible-disk-headroom-alert]
+    [batch A 19:15 +07] Triage: sti'
+- at: 2026-12-08 21:44
+  from: devin
+  text: 'pass 8 (mn01 dispatch): state check — thai-asr-bench built+submitted (ccdfcb2bf33+fixes), img-gen-bench-t4
+    confirmed needs high-RAM runtime, colab-lane-readiness queued, embed bake-off already carded separately as colab-embed-bakeoff-thai
+    (BEN-2062). Building now: vlm-caption-probe pack (Qwen2.5-VL on doc-pilot NASA assets via fetch), thai-ocr-bench
+    pack (synthetic Thai render + tesseract/easyocr CER), colab-lane-doctor.sh prereq checker. Will commit to worktree;
+    pack submission needs dell rclon'
+- at: 2026-12-08 21:51
+  from: devin
+  text: 'pass 8 DONE (mn01, commit ccdb986ff52): staged vlm-caption-probe (Qwen2.5-VL-7B nf4, EN+TH captions over
+    doc-pilot v3-assets via fetch) + thai-ocr-bench (CPU: 29-entry Sarabun-render corpus, tesseract tha+eng CER,
+    unscored real receipt probe) to gdrive:ada-nest/packs — both verified via rclone lsf + nest-pack-submit validation.
+    Added scripts/colab/colab-lane-doctor.sh (keyring/CDP/units/auto-queue prereq checker, --json/--deep). Embed
+    bake-off confirmed already carded as colab-embed-bakeoff-thai'
+- at: 2026-12-08 21:52
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261208-214122-coverage-audit-embeddings-imag/transcript.json
+    | devin-task-20261208-'
+- at: 2026-12-08 21:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 21:52
+  from: chaba
+  text: 'session-end checkpoint f22f5928: 1 leftover file(s) committed'
+- at: 2026-12-08 21:52
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 21:52
+  from: chaba
+  text: pushed dispatch/20261208-214122-coverage-audit-embeddings-imag to origin
+- at: 2026-12-08 21:52
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 21:52
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 22:01
+  from: chaba
+  text: 'merge-sweep: merged a0a479eb (dispatch/20261208-214122-coverage-audit-embeddings-imag from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-214122-coverage-audit-embeddings-imag.md)
+    — auto-closed'
+- at: 2026-12-08 22:01
+  from: local
+  text: 'pub milestone: card verified: colab-t4-next-jobs on idc03 — merged a0a479eb (dispatch/20261208-214122-coverage-audit-embeddings-imag
+    from mn01) -> origin/master — verified — auto-c — merged a0a479eb (dispatch/20261208-214122-coverage-audit-embeddings-imag
+    from mn01) -> origin/master — verified — auto-closed [evt-6b2a13fb37657b82]'
+- at: 2026-12-08 22:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-214122-coverage-audit-embeddings-imag,
+    branch dispatch/20261208-214122-coverage-audit-embeddings-imag on mn01'
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261208-214122-coverage-audit-embeddings-imag/transcript.json | devin-task-20261208-214122-coverage-audit-embeddings-imag.service:
+    Consumed 30.843s CPU time over 9min 54.930s wall clock time, 566.7M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-08 21:40
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 22:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-214122-coverage-audit-embeddings-imag.md

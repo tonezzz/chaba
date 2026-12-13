@@ -1,7 +1,7 @@
 id: lesson-audit-scheduled
 title: schedule lesson-polish audit as a recurring nest job (self-perpetuating loop)
 column: done
-updated: 2026-12-06 07:55
+updated: 2026-12-13 07:58
 brief: 'The lesson-polish audit is one-shot. Make it recurring: a nest job (e.g. weekly) runs the lesson-polish
   pack, and any new R1/R3/R4 flags get routed to the Fable polish pass automatically — the education system audits
   + fixes itself.'
@@ -585,6 +585,89 @@ comms:
 
 
     Per-lesson actions (both /lesson re-file, additive SSOT/KB pointer appended to EN body, nr=202'
+- at: 2026-12-08 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-08: 276 lessons, 99 flagged (R1:overdue x14, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x3, R5:consider-thai x83); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-08.json'
+- at: 2026-12-08 07:52
+  from: devin
+  text: 'lesson-polish 2026-12-08: 17 R1/R3/R4 flags cleared -> 0 (14x R1 staggered next_review 12-15..21; 3x R3
+    additive SSOT/KB pointers). Remaining: R5 x84 + R2 x5 out of scope. lesson-polish-run'
+- at: 2026-12-09 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-09: 286 lessons, 96 flagged (R1:overdue x9, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch)
+    x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x3, R5:consider-thai x87); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-09.json'
+- at: 2026-12-09 07:46
+  from: devin
+  text: 'lesson-polish 2026-12-09 DONE — before: 286 lessons, 96 flagged, 12 R1/R3/R4 (9x R1:overdue, 3x R3:no-pointer,
+    0x R4). After: 90 flagged, 0 R1/R3/R4.
+
+
+    Actions (all via POST /lesson upsert, format=wikitext):
+
+    - R1 overdue -> identical content re-filed, staggered next_review 2026-12-16..21 (sha1%7): 14b954a10af8->12-16,
+    4fb9d2ceaa33->12-18, 620e9fdf3aff->12-17, 751096f30ede->12-21, a3c239d5b1ed->12-18, b08308a3819d->12-19, ba2db0f8e0a7->12-16,
+    c3cf65922e93->12-16, e1e15af7e11d->12-16. Bodies verifi'
+- at: 2026-12-10 07:42
+  from: chaba
+  text: 'lesson-audit 2026-12-10: 287 lessons, 97 flagged (R1:overdue x8, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch)
+    x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x87); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-10.json'
+- at: 2026-12-10 07:44
+  from: devin
+  text: 'lesson-polish 2026-12-10 DONE: before 287 lessons / 8 R1-R4 flags -> after 287 lessons / 0 R1-R4 flags
+    (remaining: 87x R5 out-of-scope, 5x R2 human-gated). Actions — all 8x R1:overdue re-filed via POST /lesson upsert
+    format=wikitext, bodies byte-identical, learned_at/status/level preserved, staggered next_review=2026-12-19..23
+    (sha1(slug)%7), no_th on all (Thai-bearing skip re-translation; Thai-free lesson-4dd48148b1be keeps exemption):
+    lesson-4dd48148b1be->2026-12-23, lesson-729dc156d0ac->2026-'
+- at: 2026-12-11 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-11: 288 lessons, 116 flagged (R1:overdue x28, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x1, R5:consider-thai x88); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-11.json'
+- at: 2026-12-11 07:49
+  from: devin
+  text: 'lesson-polish 2026-12-11 DONE: before 288 lessons / 116 flagged rows / 29 R1-R4 flags (28x R1:overdue next_review=2026-12-10,
+    1x R3:no-pointer devjev) -> after 288 lessons / 90 flagged rows / 0 R1-R4 (remainder R5 x87 + R2 thin x5, out
+    of scope).
+
+
+    Actions (all via board-api doors):
+
+    - 28x R1:overdue -> /lesson upsert format=wikitext, bodies byte-identical (27/28; lesson-021c1115f64a gained
+    === ไทย === via free TH leg, +1872ch, R5 cleared bonus), staggered next_review 2026-12-18..24 (sha1(slug)%7)'
+- at: 2026-12-12 07:43
+  from: chaba
+  text: 'lesson-audit 2026-12-12: 288 lessons, 111 flagged (R1:overdue x23, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x87); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-12.json'
+- at: 2026-12-12 07:51
+  from: devin
+  text: 'lesson-polish 2026-12-12 DONE: before 288 lessons / 111 flagged rows / 23 R1-R4 flags (23x R1:overdue next_review=2026-12-11,
+    0 R3/R4) -> after 288 lessons / 89 flagged rows / 0 R1-R4 (remainder R5 x86 + R2 thin x5, out of scope).
+
+
+    Actions (all via board-api /lesson door, format=wikitext):
+
+    - 23x R1:overdue -> re-file, bodies byte-identical (22/23; lesson-97fab8cdef0a gained === ไทย === +2207ch, R5
+    cleared bonus), staggered next_review 2026-12-19..25 (sha1(slug)%7), no_th on 21 Thai-bearing, omit'
+- at: 2026-12-13 07:45
+  from: chaba
+  text: 'lesson-audit 2026-12-13: 297 lessons, 110 flagged (R1:overdue x26, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x4, R5:consider-thai x87); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-13.json'
+- at: 2026-12-13 07:58
+  from: devin
+  text: 'lesson-polish 2026-12-13 DONE: before 297 lessons / 110 flagged rows / 30 R1-R4 flags (26x R1:overdue next_review=2026-12-12,
+    4x R3:no-pointer, 0 R4) -> after 297 lessons / 83 flagged rows / 0 R1-R4 (remainder R5 x79 + R2 thin x5, out
+    of scope).
+
+
+    Actions (all via board-api /lesson door, format=wikitext):
+
+    - 26x R1:overdue -> re-file, bodies verbatim, staggered next_review 2026-12-20..26 (sha1(slug)%7); no_th on
+    17 Thai-bearing + 1 exempt; no_th omitted on 9 Thai-free non-exempt -> 8 gained === ไท'
 action:
   type: dispatch
   status: done

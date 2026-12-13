@@ -33,6 +33,18 @@ INSTANCE = os.environ.get("ADA_INSTANCE_ID", "tony")
 # off the leader in the mddb-ops split.
 MDDB_OPS = os.environ.get(
     "MDDB_OPS_URL", "http://100.123.163.11:11025/v1").rstrip("/")
+MDDB_CMS = os.environ.get(
+    "MDDB_CMS_URL", "http://100.102.134.91:11027/v1").rstrip("/")
+_CMS_PREFIXES = ("ada-cms-", "chaba-", "kb-")
+_CMS_EXACT = {"documents", "infrastructure-ssot", "devin-kb"}
+
+
+def _base_for(coll: str) -> str:
+    """Content-plane collections (kb-*/chaba-*/infra-ssot/devin-kb) live
+    on :11027 — querying them on the :11023 memory plane returns empty."""
+    if coll.startswith(_CMS_PREFIXES) or coll in _CMS_EXACT:
+        return MDDB_CMS
+    return MDDB
 OPS_COLLECTION = f"ada-ha-events-{INSTANCE}"
 BANKS_FILE = Path(os.environ.get(
     "ADA_MEMORY_BANKS_FILE", "~/.config/ada/memory-banks.json"
@@ -66,7 +78,8 @@ def vector_search(coll: str, query: str, writable: bool) -> list[dict]:
     if writable:
         payload["filterMeta"] = {"status": ["active"]}
     req = urllib.request.Request(
-        f"{MDDB}/vector-search", data=json.dumps(payload).encode(),
+        f"{_base_for(coll)}/vector-search",
+        data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:

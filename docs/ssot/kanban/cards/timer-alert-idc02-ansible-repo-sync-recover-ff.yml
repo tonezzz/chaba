@@ -1,0 +1,54 @@
+id: timer-alert-idc02-ansible-repo-sync-recover-ff
+title: Timer ansible-repo-sync-recover-ff on idc02 failing
+column: done
+updated: 2026-12-13 07:16
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-10 07:00) of `ansible-repo-sync-recover-ff.service` on `idc02` result=exit-code — investigate
+  journal: `journalctl --user -u ansible-repo-sync-recover-ff.service` on the host. See CMS `timer-timeline-idc02`.'
+ref: OPS-2153
+comms:
+- at: 2026-12-10 07:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-10 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-10 07:34
+  from: devin
+  text: '[still suspicious] Last run (12-10 07:00) of `ansible-repo-sync-recover-ff.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-repo-sync-recover-ff.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-11 07:15
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-11 06:58 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-11 07:15
+  from: tony
+  text: closed by tony
+- at: 2026-12-12 07:16
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-12 07:16
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-12 06:59) of `ansible-repo-sync-recover-ff.service` on `idc02`
+    result=exit-code — investigate journal: `journalctl --user -u ansible-repo-sync-recover-ff.service` on the host.
+    See CMS `timer-timeline-idc02`.'
+- at: 2026-12-12 07:25
+  from: devin
+  text: '[still suspicious] Last run (12-12 06:59) of `ansible-repo-sync-recover-ff.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-repo-sync-recover-ff.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-13 07:16
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-13 07:00 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-13 07:16
+  from: tony
+  text: closed by tony
+spec: 'Investigate and resolve the failure of the systemd timer unit `ansible-repo-sync-recover-ff.service` on host
+  `idc02`, which exited with an error code on 2026-12-10 07:00. Host/repo: host `idc02`, repo `chaba`. Constraints:
+  inspect logs using `journalctl --user -u ansible-repo-sync-recover-ff.service` on `idc02` and consult CMS `timer-timeline-idc02`
+  without guessing unstated paths. Done-condition: the underlying failure is identified, fixed, and the service
+  can run successfully or is acknowledged with a verified root cause.'
+action:
+  status: done

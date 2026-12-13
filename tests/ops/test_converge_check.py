@@ -13,6 +13,8 @@ import importlib.util
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -596,6 +598,132 @@ class DigestOnlySurfaceTests(unittest.TestCase):
         row = mod.fixture_row(case[0][1], case[0][1]["host"], "ts",
                               applied=False)
         self.assertTrue(row["digest_only"])
+
+
+class CloudflareDnsConvergeTests(unittest.TestCase):
+    """OPS-2121: cloudflare-dns-converge.yml is registered report-only —
+    the play emits a DRIFT-AUDIT verdict converge-check parses, but the
+    pair must never auto-apply (apply mutates the live CF zone via API,
+    invisible to --check)."""
+
+    PB = "playbooks/cloudflare-dns-converge.yml"
+
+    def _verdict(self, **kw):
+        v = _drift([])   # verdict-only: no changed tasks under --check
+        v.update({"pb_path": self.PB,
+                  "playbook": "cloudflare-dns-converge.yml",
+                  "apply_var": "cf_dns_apply"})
+        v.update(kw)
+        return v
+
+    def test_pair_registered_digest_only(self):
+        pairs = {(pb, host, var) for pb, host, var in mod.CONVERGES
+                 if pb == self.PB}
+        self.assertEqual(pairs, {(self.PB, "idc03", "cf_dns_apply")})
+        self.assertIn(self.PB, mod.DIGEST_ONLY_PLAYBOOKS)
+
+    def test_both_apply_paths_blocked(self):
+        v = self._verdict()
+        ok, why, _ = mod.classify_apply(v, {})
+        self.assertFalse(ok)
+        self.assertIn("digest-only", why)
+        ok, why = mod.consult_apply_safe(v, {})
+        self.assertFalse(ok)
+        self.assertIn("digest-only", why)
+
+    def test_playbook_emits_parseable_drift_audit(self):
+        if mod.yaml is None:
+            self.skipTest("pyyaml unavailable")
+        try:
+            import jinja2
+        except ImportError:
+            self.skipTest("jinja2 unavailable")
+        doc = mod.yaml.safe_load((REPO / "ansible" / self.PB).read_text())
+        msgs = [str(t.get("ansible.builtin.debug", {}).get("msg", ""))
+                for play in doc for t in play.get("tasks", [])
+                if isinstance(t, dict)]
+        audit = [m for m in msgs if "DRIFT-AUDIT" in m]
+        self.assertEqual(len(audit), 1, "expected exactly one verdict")
+        env = jinja2.Environment()
+        for has_drift, want in ((False, "no"), (True, "yes")):
+            cf_diff = {"to_create": ([{"name": "a.example.com"}]
+                                     if has_drift else []),
+                       "to_update": [], "unmanaged": []}
+            rendered = env.from_string(audit[0]).render(
+                inventory_hostname="idc03", cf_diff=cf_diff,
+                cf_audit_detail="in sync")
+            mm = mod.DRIFT_RE.search(rendered)
+            self.assertIsNotNone(mm, rendered)
+            self.assertEqual(mm.group(3), want, rendered)
+
+    def test_fixture_row_marks_digest_only(self):
+        row = mod.fixture_row(self._verdict(), "idc03", "ts",
+                              applied=False)
+        self.assertTrue(row["digest_only"])
+        self.assertEqual(row["expected"], "escalate")
+
+
+class RunAllChecksTests(unittest.TestCase):
+    """OPS-2186: the --check phase must finish inside the 60m unit
+    timeout as CONVERGES grows. run_all_checks parallelizes the
+    independent ansible --check runs but must preserve declaration
+    order and bound concurrency to CHECK_WORKERS."""
+
+    def _items(self, n):
+        return [(f"playbooks/p{i}.yml", f"h{i}", f"v{i}")
+                for i in range(n)]
+
+    def _fake_run_check(self, tracker):
+        def fake(pb, host, var):
+            with tracker["lock"]:
+                tracker["active"] += 1
+                tracker["peak"] = max(tracker["peak"],
+                                      tracker["active"])
+            time.sleep(0.02)
+            with tracker["lock"]:
+                tracker["active"] -= 1
+            return {"playbook": pb, "host": host, "status": "clean",
+                    "detail": "", "changes": []}
+        return fake
+
+    def _tracker(self):
+        return {"lock": threading.Lock(), "active": 0, "peak": 0}
+
+    def test_parallel_preserves_order_and_bounds_workers(self):
+        items = self._items(8)
+        tracker = self._tracker()
+        with mock.patch.object(mod, "run_check",
+                               side_effect=self._fake_run_check(tracker)), \
+                mock.patch.object(mod, "CHECK_WORKERS", 4):
+            runs = mod.run_all_checks(items)
+        self.assertEqual([r[:3] for r in runs], items)
+        self.assertEqual(len(runs), len(items))
+        self.assertGreater(tracker["peak"], 1)   # actually parallel
+        self.assertLessEqual(tracker["peak"], 4)
+
+    def test_workers_one_is_sequential(self):
+        items = self._items(4)
+        tracker = self._tracker()
+        with mock.patch.object(mod, "run_check",
+                               side_effect=self._fake_run_check(tracker)), \
+                mock.patch.object(mod, "CHECK_WORKERS", 1):
+            runs = mod.run_all_checks(items)
+        self.assertEqual([r[:3] for r in runs], items)
+        self.assertEqual(tracker["peak"], 1)
+
+    def test_check_workers_env_override(self):
+        def load():
+            spec = importlib.util.spec_from_file_location(
+                "converge_check_env", SCRIPT)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            return m
+        with mock.patch.dict(
+                os.environ, {"CONVERGE_CHECK_WORKERS": "7"}):
+            self.assertEqual(load().CHECK_WORKERS, 7)
+        with mock.patch.dict(
+                os.environ, {"CONVERGE_CHECK_WORKERS": "bogus"}):
+            self.assertEqual(load().CHECK_WORKERS, 4)
 
 
 if __name__ == "__main__":

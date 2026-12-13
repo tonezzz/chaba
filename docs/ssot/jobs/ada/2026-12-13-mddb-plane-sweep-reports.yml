@@ -1,0 +1,91 @@
+title: MDDB plane sweep — ada-voice report/bench scripts off :11023 residue
+subtitle: kanban card ada-voice-cms-reports-plane-sweep (MEM-0545 residue) — per-script collection audit, defaults + systemd env fixes, dry-run verified
+icon: database
+
+planning:
+  goal: |
+    After the MEM-0545 MDDB split (memory :11023, ops :11025, CMS
+    :11027), every long-lived script that still defaults MDDB to
+    :11023 writes/reads parked residue. For each script on the card
+    list: identify collections touched, route per plane, check the
+    systemd unit/timer env for each runner, fix defaults AND env,
+    verify with a dry run.
+
+plane_contract: |
+  cms/chaba/kb/ada-cms-*        -> MDDB_CMS_URL default :11027
+  ada-ha-scenario-reports,
+  ada-ha-events-*, yomi-digest  -> MDDB_OPS_URL  default :11025
+  ada-ha-bank-*, devin-handoff,
+  jobs                          -> MDDB_BASE_URL default :11023
+  Canonical prefix sets live in ada-voice backend/mddb_client.py
+  (OPS_COLLECTION_PREFIXES / CMS_COLLECTION_PREFIXES+EXACT) — every
+  hand-rolled router in this sweep mirrors them verbatim.
+
+processing:
+  status: done
+  last_updated: "2026-12-13"
+
+findings: |
+  Collections census (live /v1/search on all three planes):
+  ada-cms-pages + ada-cms-automation on :11027; ada-ha-scenario-reports
+  + bench/orch-* on :11025 (with :11023 residue copies — 11 docs on
+  BOTH, the Dec-6 stragglers); ada-ha-bank-devin-handoff on :11023.
+  `documents` is CMS-plane (:11027) — :11023 returns [].
+
+  Scripts fixed (ada-voice dispatch worktree, branch
+  dispatch/20261213-102750-plane-sweep, commit 06b4894):
+  - report-distill.py / report-meta-check.py / tool-usage-report.py /
+    ada/alias_hit_report.py: --mddb default MDDB_BASE_URL->MDDB_CMS_URL
+  - nest-bench-update.py: was single MDDB_BASE_URL=:11023 for BOTH
+    REPORTS reads and page/registry writes — now _base_for() routes
+    ada-ha-scenario-reports->MDDB_OPS :11025, ada-cms-*->MDDB_CMS :11027
+  - ada/cms_regen.py: --mddb -> CMS plane; NEW --ledger-mddb /
+    ledger_mddb keeps ada-ha-bank-devin-handoff ledger on :11023
+  - scenario-live.py: _mddb_base gained ops plane (cms routing existed
+    since 6c0aba5); post() closures in run_seed/cleanup wired through
+  - ops-health-report.py: post() routes via mddb_client classifiers,
+    per-plane wait_for_routes
+  - tests/bench/voice-bench-models.py: scenario docs -> :11025, CMS
+    page -> :11027; report-opinion-mine.py + voice-bench.py docstrings
+  - backend/doc_archive_client.py: `documents` searches hit :11023
+    residue (verified empty) — default now follows MDDB_CMS_URL :11027
+  - scripts/jev-retrain.sh, scripts/ci-scenarios.sh: ops-plane :11025
+    endpoints/gates (scenario-report.py already defaulted MDDB_OPS_URL)
+
+  Scripts fixed (chaba worktree):
+  - scripts/ada/report-distill.py + scripts/ada/nest-overview.py:
+    _base() gained MDDB_OPS :11025 branch (they already routed cms :11027)
+  - docs/ssot/infrastructure/ssot.jobs.yml: jev-bench + ada-pi-orch-bench
+    --mddb :11023 -> :11025, MDDB_OPS_URL pinned in env
+  - systemd/generated/{con01/jev-bench,tony_omen/ada-pi-orch-bench}.service
+    re-rendered; hand-installed systemd/ada-pi-orch-bench.service updated
+    (tony_omen deployed source of truth per manifest note)
+
+verification: |
+  - 67 unit tests pass (test_cms_regen, test_alias_hit_report,
+    test_tool_usage_report, test_mddb_client, test_doc_archive_tool)
+  - nest-bench-update.py --dry-run rendered the full scoreboard — 10
+    bench/orch-* runs read live from :11025
+  - chaba report-distill.py --dry-run rendered all 33 domain digests
+    (live reads across all three planes)
+  - report-meta-check.py live run scanned 400 ada-cms-pages docs on
+    :11027 (207 pre-existing meta-contract FAILs, unrelated)
+  - cms_regen registry_get/page_get on :11027 returned the live
+    nest-bench automation cfg + page (regen POST itself needs the CMS
+    API on idc03 — unreachable from con01, expected)
+  - doc_archive_client.doc_search returned real hits on :11027
+    (was [] on :11023)
+  - scenario-live _mddb_base unit-verified per collection;
+    ops-health-report ran live end-to-end (published health report,
+    verdict failing on 9 pre-existing flagged probes)
+
+remaining: |
+  - ~50 chaba scripts reference ops collections; only the card-listed
+    runners + nest-overview/report-distill were audited. Other
+    long-lived :11023 defaults may remain — MEM-0545 residue sweep
+    worth a follow-up card if not already tracked.
+  - bench/orch-* docs exist on BOTH :11023 (11, residue) and :11025
+    (11) — :11023 copies are parked duplicates; prune decision is a
+    separate ops call.
+  - Installed units on their hosts pick up the new ExecStart/env on
+    next repo-sync/deploy — no live unit was edited by this dispatch.

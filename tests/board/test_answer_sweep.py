@@ -151,7 +151,10 @@ class Pending(unittest.TestCase):
 
 class TriageCard(unittest.TestCase):
     def test_queue_executes(self):
-        c = card(requests=[req("r1", "queue for dispatch ★")],
+        # spec: present — the consume-gap guard only refuses spec-less
+        # arming while answered-unexecuted asks remain
+        c = card(spec="do the thing",
+                 requests=[req("r1", "queue for dispatch ★")],
                  awaiting_action=True)
         acted, notes = swe.triage_card(c, REF, [5])
         self.assertEqual(acted, ["r1"])
@@ -160,11 +163,23 @@ class TriageCard(unittest.TestCase):
         self.assertEqual(c["requests"][0]["executed"], f"{REF} queue")
         self.assertFalse(swe.card_needs_triage(c))
 
+    def test_queue_defers_on_spec_less_answered_asks(self):
+        # consume-gap backstop: never arm a dispatch while
+        # answered-but-unexecuted asks sit on a spec-less card — the
+        # consume path composes spec: first (main() covers that)
+        c = card(requests=[req("r1", "queue it")])
+        acted, notes = swe.triage_card(c, REF, [5])
+        self.assertEqual(acted, [])
+        self.assertTrue(any("spec:" in n for n in notes), notes)
+        self.assertNotEqual(c["action"].get("status"), "queued")
+        self.assertNotIn("executed", c["requests"][0])
+
     def test_queue_at_attempt_cap_defers(self):
         # do_action queue parity: a capped card refuses — the request
         # stays flagged for a human do=retry instead of re-arming into
         # claim churn
-        c = card(action={"type": "dispatch", "status": "failed",
+        c = card(spec="do the thing",
+                 action={"type": "dispatch", "status": "failed",
                          "attempts": 2},
                  requests=[req("r1", "queue it")])
         acted, notes = swe.triage_card(c, REF, [5])
@@ -177,7 +192,7 @@ class TriageCard(unittest.TestCase):
         # do_action queue parity: a verified card's spent budget
         # belongs to the delivered cycle — re-queue starts fresh
         # instead of parking at cap until a human do=retry
-        c = card(column="done",
+        c = card(spec="do the thing", column="done",
                  action={"type": "dispatch", "status": "done",
                          "attempts": 2, "verified": True},
                  requests=[req("r1", "queue it")])
@@ -189,7 +204,8 @@ class TriageCard(unittest.TestCase):
         self.assertNotIn("verified", a)
 
     def test_queue_under_attempt_cap_executes(self):
-        c = card(action={"type": "dispatch", "status": "failed",
+        c = card(spec="do the thing",
+                 action={"type": "dispatch", "status": "failed",
                          "attempts": 1},
                  requests=[req("r1", "queue it")])
         acted, _ = swe.triage_card(c, REF, [5])
@@ -199,7 +215,7 @@ class TriageCard(unittest.TestCase):
     def test_retry_resets_attempts_and_clears_claim(self):
         # do_action retry parity: fresh budget (attempts=0, not +1) and
         # the dead claim's runner/task_id/session must not survive
-        c = card(column="done",
+        c = card(spec="do the thing", column="done",
                  action={"type": "dispatch", "status": "failed",
                          "attempts": 2, "task_id": "devin-task-dead",
                          "runner": "idc02", "result": "exit=1 boom"},
@@ -409,8 +425,46 @@ class SpecCompose(unittest.TestCase):
         self.assertIn("which pool?", comp["ask"])
         self.assertIn("two-pools — Two pools", comp["ask"])
 
-    def test_main_end_to_end_raises_once(self):
+    def test_main_end_to_end_consumes_then_raises_fallback(self):
+        # consume-gap phase 2: the dead-letter card no longer parks —
+        # main() composes spec: from the answered asks and re-arms it
+        # in the same pass; the phase-1 spec-compose ask is only the
+        # fallback when compose can't run
         c = self.dead()
+        c["id"] = "t-card"
+        c["title"] = "Fix the lane coverage finding"
+        with tempfile.TemporaryDirectory() as td:
+            cdir = Path(td) / "cards"
+            cdir.mkdir()
+            (cdir / "t-card.yml").write_text(yaml.dump(c))
+            old_dir, old_lock = swe.CARD_DIR, swe.LOCK
+            swe.CARD_DIR, swe.LOCK = cdir, Path(td) / "board-api.lock"
+            try:
+                self.assertEqual(swe.main(cards=[dict(c)]), 0)
+                after = yaml.safe_load((cdir / "t-card.yml").read_text())
+            finally:
+                swe.CARD_DIR, swe.LOCK = old_dir, old_lock
+        # spec: auto-composed with the decision material inlined
+        self.assertIn("Fix the lane coverage finding", after["spec"])
+        self.assertIn("two-pools — Two pools", after["spec"])
+        # re-armed through the queue guards — no second human touch
+        self.assertEqual(after["action"]["status"], "queued")
+        # every dead letter consumed; awaiting_action healed
+        self.assertTrue(all(r.get("executed")
+                            for r in after["requests"]))
+        self.assertFalse(after.get("awaiting_action"))
+        # the phase-1 ask was never needed
+        self.assertFalse(any(str(r.get("id") or "")
+                             .startswith("spec-compose-")
+                             for r in after["requests"]))
+
+    def test_main_end_to_end_raises_when_compose_empty(self):
+        # degenerate fallback: nothing to compose (no title-ish fields,
+        # asks with empty answers) -> the phase-1 spec-compose ask still
+        # raises, once, and never arms dispatch
+        c = card(awaiting_action=True,
+                 action={"type": "dispatch", "status": "idle"},
+                 requests=[req("empty-ask", "")])
         c["id"] = "t-card"
         with tempfile.TemporaryDirectory() as td:
             cdir = Path(td) / "cards"
@@ -420,7 +474,6 @@ class SpecCompose(unittest.TestCase):
             swe.CARD_DIR, swe.LOCK = cdir, Path(td) / "board-api.lock"
             try:
                 self.assertEqual(swe.main(cards=[dict(c)]), 0)
-                # second pass — re-raise guard holds through main()
                 after1 = yaml.safe_load((cdir / "t-card.yml").read_text())
                 self.assertEqual(swe.main(cards=[after1]), 0)
                 after = yaml.safe_load(
@@ -431,11 +484,116 @@ class SpecCompose(unittest.TestCase):
                  if str(r.get("id") or "").startswith("spec-compose-")]
         self.assertEqual(len(comps), 1)
         self.assertEqual(comps[0]["status"], "open")
-        # detection + raise only: dispatch was never armed
         self.assertNotEqual(after["action"].get("status"), "queued")
         self.assertTrue(after.get("awaiting_action"))
-        self.assertTrue(any("spec-compose" in str(m.get("text"))
-                            for m in after.get("comms") or []))
+
+
+class ConsumeGap(unittest.TestCase):
+    """answer-sweep-consume-gap phase 2 — decision dead letters are the
+    marching orders: all-asks-resolved + awaiting_action + unarmed
+    dispatch -> compose spec: (when empty) and re-arm, no second human
+    touch. spec-compose 'spec-written' verifies spec: non-empty."""
+
+    def dead(self, **kw):
+        c = card(awaiting_action=True, title="Do the finding",
+                 action={"type": "dispatch", "status": "idle"},
+                 requests=[
+                     req("decide-pool", "two-pools — Two pools: "
+                         "tony-lane vs member/dev")])
+        c.update(kw)
+        return c
+
+    def test_deadletter_ready_states(self):
+        self.assertTrue(swe.deadletter_ready(self.dead()))
+        # spec-ful cards consume too — the answers live on the card
+        self.assertTrue(swe.deadletter_ready(self.dead(spec="s")))
+        for bad in (dict(column="done"), dict(column="lab"),
+                    dict(awaiting_action=None),
+                    dict(action={"type": "manual", "status": "idle"}),
+                    dict(action={"type": "dispatch", "status": "queued"}),
+                    dict(action={"type": "dispatch", "status": "running"})):
+            c = self.dead()
+            for k, v in bad.items():
+                if v is None:
+                    c.pop(k, None)
+                else:
+                    c[k] = v
+            self.assertFalse(swe.deadletter_ready(c), bad)
+        # an open ask means a human still owes an answer — no consume
+        c = self.dead(requests=[
+            req("decide-pool", "two-pools — Two pools"),
+            {"id": "open", "ask": "q", "status": "open"}])
+        self.assertFalse(swe.deadletter_ready(c))
+        # a pending close/hold answer is triage, not marching orders
+        c = self.dead(requests=[
+            req("decide-pool", "two-pools — Two pools"),
+            req("h", "hold it")])
+        self.assertFalse(swe.deadletter_ready(c))
+        # a pending retry answer does NOT block — consume honors it
+        c = self.dead(requests=[
+            req("decide-pool", "two-pools — Two pools"),
+            req("r", "retry")])
+        self.assertTrue(swe.deadletter_ready(c))
+
+    def test_consume_composes_spec_and_queues(self):
+        c = self.dead()
+        notes = swe.consume_deadletters(c, REF, [5])
+        self.assertTrue(c["spec"])
+        self.assertIn("two-pools — Two pools", c["spec"])
+        self.assertEqual(c["action"]["status"], "queued")
+        self.assertEqual(c["requests"][0]["executed"], f"{REF} consume")
+        self.assertTrue(any("consumed 1 dead-letter" in n for n in notes))
+
+    def test_consume_spec_ful_skips_compose(self):
+        c = self.dead(spec="author-written spec")
+        swe.consume_deadletters(c, REF, [5])
+        self.assertEqual(c["spec"], "author-written spec")
+        self.assertEqual(c["action"]["status"], "queued")
+
+    def test_consume_honors_retry_answer(self):
+        c = self.dead(action={"type": "dispatch", "status": "failed",
+                              "attempts": 2},
+                      requests=[req("decide-pool", "two-pools — Two"),
+                                req("r", "retry")])
+        swe.consume_deadletters(c, REF, [5])
+        self.assertEqual(c["action"]["status"], "queued")
+        self.assertEqual(c["action"]["attempts"], 0)
+
+    def test_consume_defers_at_attempt_cap_but_keeps_spec(self):
+        c = self.dead(action={"type": "dispatch", "status": "failed",
+                              "attempts": 2},
+                      requests=[req("decide-pool", "two-pools — Two")])
+        notes = swe.consume_deadletters(c, REF, [5])
+        self.assertEqual(c["action"]["status"], "failed")
+        self.assertTrue(c["spec"])  # compose kept — spec-less stays refused
+        self.assertNotIn("executed", c["requests"][0])
+        self.assertTrue(any("deferred" in n for n in notes))
+
+    def test_compose_spec_excludes_spec_compose_asks(self):
+        c = self.dead(requests=[
+            {"id": "spec-compose-2026-01-01", "ask": "prior raise",
+             "status": "answered", "answer": "spec-written — done",
+             "executed": f"{REF} none"},
+            req("decide-pool", "two-pools — Two pools")])
+        spec = swe.compose_spec(c)
+        self.assertIn("two-pools", spec)
+        self.assertNotIn("spec-compose", spec)
+
+    def test_spec_compose_none_requires_spec(self):
+        # 'spec-written' on an empty spec stays unexecuted — the
+        # 2026-12-12 defect stamped executed:none with spec still empty
+        opts = [dict(o) for o in swe.SPEC_COMPOSE_OPTIONS]
+        r = req("spec-compose-2026-12-12",
+                "spec-written — spec composed into the card spec",
+                options=opts)
+        c = card(spec="", requests=[r])
+        acted, notes = swe.triage_card(c, REF, [5])
+        self.assertNotIn("executed", c["requests"][0])
+        self.assertTrue(any("spec:" in n for n in notes))
+        # with spec: present the same answer resolves normally
+        c = card(spec="written by hand", requests=[dict(r)])
+        acted, _ = swe.triage_card(c, REF, [5])
+        self.assertEqual(c["requests"][0]["executed"], f"{REF} none")
 
 
 if __name__ == "__main__":

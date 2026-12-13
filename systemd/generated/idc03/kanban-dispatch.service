@@ -5,6 +5,7 @@ Description=Kanban action drain (every 2 min) (job:kanban-dispatch, rendered fro
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/kanban-dispatch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job kanban-dispatch --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba-tony-dell
 Environment="JEV_LANE=1"
 Environment="KANBAN_MAX_LOAD_PC=0.7"

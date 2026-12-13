@@ -1,0 +1,54 @@
+---
+# devin-session-prune-now — on-demand Devin sessions.db prune/hide.
+#
+# The declared timers (devin-session-prune Sun, devin-session-hide hourly,
+# rendered from ssot.jobs.yml) cover steady state. This playbook is the
+# on-demand door for when the session list floods or the DB needs a
+# deep clean NOW — runs scripts/devin/session-prune.py directly so
+# --days can be tuned per call (the units pin --days 14).
+#
+# Modes (var prune_mode):
+#   prune — delete dispatch-era sessions older than prune_days + guarded
+#           vacuum (default; the same thing the Sunday timer does)
+#   hide  — only mark FINISHED dispatch sessions hidden=1, no deletes,
+#           no vacuum; instant UI cleanup, safe anytime
+#
+# Examples:
+#   ansible-playbook playbooks/devin-session-prune-now.yml --limit tony-dell
+#   ansible-playbook playbooks/devin-session-prune-now.yml -e prune_mode=hide
+#   ansible-playbook playbooks/devin-session-prune-now.yml -e prune_days=3
+#
+# Guards are unchanged: quick_check gate, needs-input/live-lock/dirty-
+# worktree/unmerged-branch keeps, interactive sessions never touched.
+
+- name: on-demand devin session prune
+  hosts: tony-dell,tony-omen
+  gather_facts: false
+  become: false
+  vars:
+    prune_mode: prune          # prune | hide
+    prune_days: 14
+    prune_repo: /home/tony/CascadeProjects/chaba
+  tasks:
+    - name: Run session-prune.py (mode={{ prune_mode }}, days={{ prune_days }})
+      ansible.builtin.command: >-
+        /usr/bin/python3 {{ prune_repo }}/scripts/devin/session-prune.py
+        {% if prune_mode == 'hide' %}--hide-finished{% else %}--days {{ prune_days }}{% endif %}
+        --json
+      register: prune_result
+      changed_when: true
+
+    - name: Parse result
+      ansible.builtin.set_fact:
+        prune_json: '{{ prune_result.stdout | from_json }}'
+
+    - name: Show prune summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: mode={{ prune_mode }}
+          {% if prune_mode == 'hide' %}
+          hidden={{ prune_json.hidden | length }} skipped={{ prune_json.skipped | length }}
+          {% else %}
+          pruned={{ prune_json.pruned | length }} kept={{ prune_json.kept | length }}
+          vacuum_ran={{ prune_json.vacuum.ran }} checkpoint={{ prune_json.checkpoint | default({}) }}
+          {% endif %}

@@ -1,0 +1,228 @@
+title: Bank Mail Watchlist
+subtitle: Durable sender/query config for the bank-statement mail services (Gmail + Hotmail lanes)
+icon: bank
+version: 1
+
+config:
+  maintainer: tony
+  card: gmail-statement-service
+  ref: OPS-1797
+
+notes: |
+  Durable query config consumed by:
+    - scripts/ops/gmail-statement-index.py  (daily incremental Gmail index ->
+      gdrive:bank-statements/index/gmail-bank.jsonl)
+    - scripts/ops/gmail-bank-fetch.py       (targeted attachment fetch ->
+      gdrive:bank-statements/<folder>/<yyyymm>-<name>.pdf)
+    - scripts/ops/bank-harvest.py           (Hotmail/Graph harvest — its
+      SENDERS/DOMAIN_FOLDER dicts are the hotmail implementation copy of
+      the `hotmail:` lane below; keep them in sync when editing)
+
+  DISCOVERY METHOD (card lesson): English 'statement' keyword searches
+  miss Thai subjects — per-bank sender histogram is the reliable
+  discovery method. Enumerate senders by probing resultSizeEstimate /
+  Graph folder scans per bank domain, then bucket each sender as
+  statement | alert | marketing | other. The index job queries whole
+  domains (over-capture is fine — metadata only); the fetch job filters
+  by bucket.
+
+  GMAIL lane account: tonezzzz@gmail.com (72k msgs). Token slot
+  `ada-gmail-token` (ssot.secrets.yml) at
+  ~/.config/secrets/ada-gmail-token.json — scopes gmail.readonly +
+  gmail.modify + gmail.send; GCP project 517766007004 (gen-lang-client).
+  Baseline index: gdrive:bank-statements/index/gmail-bank.jsonl
+  (3144 rows, scanned 2026-12-05 — covers kasikornbank, kasikornasset,
+  thanachartsec, citi, ktc, ktb, scb, bangkokbank domains).
+
+  HOTMAIL lane account: tonezzz@hotmail.com (77k msgs, Graph API).
+  Bank mail lives HERE primarily — Kasikorn statements are still
+  arriving (k-emailstatement@ live to 2026-11). Full-history harvest
+  ran 2026-12-05/06 (OPS-1797); monthly incremental job
+  `bank-statement-harvest` (ssot.jobs.yml, tony_dell) re-runs
+  hotmail-scan sweep + bank-harvest.py.
+
+gmail:
+  domains:
+    # whole-domain clauses for the daily index query — catches
+    # unclassified/new senders too (index is metadata-only)
+    - kasikornbank.com
+    - kasikornasset.com
+    - thanachartsec.co.th
+    - citi.com
+    - edelivery.citi.com
+    - emailapps.globalcommon.citi.com
+    - ktc.co.th
+    - eservice.ktc.co.th
+    - emarketing.ktc.co.th
+    - ktb.co.th
+    - scb.co.th
+    - bangkokbank.com
+    - krungthai.com
+    - hsbc.com
+    - uob.co.th
+    - lhbank.co.th
+    - gsb.co.th
+    - bay.co.th
+    - tisco.co.th
+    - kkpfg.com
+    - ttb.co.th
+  banks:
+    kasikorn:
+      domains: [kasikornbank.com]
+      folder: kasikorn
+      buckets:
+        statement: [k-emailstatement@kasikornbank.com]
+        alert: [k-cyberbanking@kasikornbank.com]
+        marketing:
+          - k-expert_info@kasikornbank.com
+          - k-special@kasikornbank.com
+          - info_kweplan@kasikornbank.com
+          - k-weplan@kasikornbank.com
+          - k-creditcard@kasikornbank.com
+          - k-mobilebanking@kasikornbank.com
+      notes: >-
+        Gmail e-statements 2008-2012 only (129 msgs, 3 accounts
+        ###-2-01396/08270/76657, monthly) — bank moved statements to
+        app-only (K PLUS) afterwards; transaction alerts (k-cyberbanking@,
+        353 msgs) continue as a per-transfer ledger. PDFs are plain
+        (verified 2009 sample, no password).
+    kasikornasset:
+      domains: [kasikornasset.com]
+      folder: kasikornasset
+      buckets:
+        statement: []
+        alert: [ka.cyberinvest@kasikornasset.com]
+        marketing:
+          - ka.enews@kasikornasset.com
+          - ka.news@kasikornasset.com
+          - ka.enwes@kasikornasset.com
+          - ka_customer@kasikornasset.com
+      notes: >-
+        1050 msgs in baseline index — ~97% ka.enews marketing; no
+        statement-grade sender identified yet.
+    thanachartsec:
+      domains: [thanachartsec.co.th]
+      folder: thanachartsec
+      buckets:
+        statement: []
+        alert: []
+        marketing:
+          - dailyresearch.tns@thanachartsec.co.th
+          - tnsitrade@thanachartsec.co.th
+          - noreply@thanachartsec.co.th
+      notes: >-
+        1016 msgs in baseline — dailyresearch.tns market commentary,
+        not statements.
+    citi:
+      domains: [citi.com, edelivery.citi.com, emailapps.globalcommon.citi.com]
+      folder: citi
+      buckets:
+        statement: [citibankthestm@edelivery.citi.com]
+        alert: [citialerts.thailand@citi.com]
+        marketing:
+          - citibank@emailapps.globalcommon.citi.com
+          - thailandesmail@citi.com
+          - collectioncitibank@citi.com
+          - citiadviseth@citi.com
+      notes: >-
+        eStatements are password-locked PDFs (barcode-card password —
+        Tony 2026-12-05: expired/undecryptable, parked; locked originals
+        preserved in gdrive:bank-statements/citi/ enc=locked).
+    ktc:
+      domains: [ktc.co.th, eservice.ktc.co.th, emarketing.ktc.co.th]
+      folder: ktc
+      buckets:
+        statement: [estatement@eservice.ktc.co.th]
+        alert: []
+        marketing: [enews@emarketing.ktc.co.th]
+      notes: >-
+        27 e-statements in baseline index.
+    ktb:
+      domains: [ktb.co.th]
+      folder: ktb
+      buckets:
+        statement: [personal.banking@ktb.co.th, netbank@ktb.co.th]
+        alert: []
+        marketing: []
+      notes: 13 msgs in baseline index.
+    scb:
+      domains: [scb.co.th]
+      folder: scb
+      buckets:
+        statement: []
+        alert: []
+        marketing: [survey.scbam@scb.co.th]
+      notes: >-
+        Only survey mail in baseline (7 msgs). Pilot estimate probe
+        showed >=201 msgs for scb.co.th — likely under other addresses;
+        needs a sender histogram scan to enumerate.
+    bangkokbank:
+      domains: [bangkokbank.com]
+      folder: bangkokbank
+      buckets:
+        statement: [bizemailadvice@bangkokbank.com]
+        alert: []
+        marketing: []
+      notes: 1 msg in baseline; pilot estimate >=201 — needs histogram.
+    krungthai:
+      domains: [krungthai.com]
+      folder: krungthai
+      buckets: {statement: [], alert: [], marketing: []}
+      notes: >-
+        Pilot estimate >=201 msgs but ZERO rows in baseline index —
+        not yet scanned; run a from:krungthai.com histogram first.
+    hsbc:
+      domains: [hsbc.com]
+      folder: hsbc
+      buckets: {statement: [], alert: [], marketing: []}
+      notes: >-
+        Pilot estimate >=201 msgs but ZERO rows in baseline index —
+        not yet scanned; run a from:hsbc.com histogram first.
+  # probed 2026-12-05, estimate 0 matches in Gmail — kept for
+  # completeness so future mail surfaces in the daily index:
+  zero_probe: [ttb.co.th, uob.co.th, lhbank.co.th, gsb.co.th, bay.co.th,
+               tisco.co.th, kkpfg.com]
+
+hotmail:
+  account: tonezzz@hotmail.com
+  api: Microsoft Graph (scripts/ops/hotmail-scan.py sweep ->
+       ~/hotmail-meta.jsonl; scripts/ops/bank-harvest.py consumes)
+  # Mirror of bank-harvest.py SENDERS + DOMAIN_FOLDER (2026-12-06).
+  # bank-harvest.py is the implementation copy — update both together.
+  senders:
+    - k-emailstatement@kasikornbank.com
+    - k-electronicstatement@kasikornbank.com
+    - k-electronicdocument@kasikornbank.com
+    - k-consolidatedstatement@kasikornbank.com
+    - kplus@kasikornbank.com
+    - k-mobilebanking@kasikornbank.com
+    - wealthplus@kasikornbank.com
+    - kbiz@kasikornbank.com
+    - info@kasikornbank.com
+    - k-cyberservice@kasikornbank.com
+    - no_reply_kpowerpay@kasikornbank.com
+    - citibankthestm@edelivery.citi.com
+    - citiestm@edelivery.citi.com
+    - clickktc@ktc.co.th
+    - kkpdeposit@kkpfg.com
+    - tns.edoc@tks.co.th
+    - ttbwealth.edoc@tks.co.th
+    - noreply@krungthai.com
+    - bizemailadvice@bangkokbank.com
+    - bualuangmbanking@bangkokbank.com
+    - bualuangibanking@bangkokbank.com
+    - internet@thanachartsec.co.th
+  domain_folder:
+    kasikornbank.com: kasikorn
+    edelivery.citi.com: citi
+    ktc.co.th: ktc
+    kkpfg.com: kkp
+    tks.co.th: thanachart-sec
+    krungthai.com: krungthai
+    bangkokbank.com: bangkokbank
+    thanachartsec.co.th: thanachartsec
+  notes: >-
+    PRIMARY lane — bank statements arrive here current (Kasikorn
+    k-emailstatement@ live to 2026-11, 267 PDFs). Bank-PDF password =
+    personal-dob secrets slot (dob.txt convention). Locked PDFs upload
+    enc=locked and BACKFILL=1 re-decrypts after password fixes.

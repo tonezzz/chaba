@@ -1,0 +1,190 @@
+id: xau-usd-bad-prints
+title: xau_usd.csv frozen bad prints — rebuild close column from GC=F
+column: done
+updated: 2026-12-13 13:52
+brief: 'data/xau_usd.csv (the gold strategy''s SIGNAL series) contains ~180 days in the 2015-2026 eval window where
+  close diverges >$50 from GC=F truth — stale Alpha Vantage ticks frozen by collect.py''s append-only merge (''existing
+  rows are frozen''). Verified against GLD on the 2026-01-30 crash day: GC=F OHLC (4745) is correct, xau_usd.csv
+  (5335) is wrong. 7 bad days coincide with actual strategy signal dates; 111 fall inside roundtrip windows (contaminating
+  r5_xau, med20 context, MTF resamples). Found during PIT next-open work 2026-12-13. NOTE: next-open fills now use
+  clean GC=F opens (xau_usd_ohlc.cs'
+priority: medium
+spec: 'Goal: make xau_usd.csv close column match GC=F truth.
+
+
+  Scope:
+
+  1. Quantify exactly: diff xau_usd.csv vs data/xau_usd_ohlc.csv close on all overlap dates; classify divergences
+  (bad tick vs AV-vs-futures basis ~0.3-1% vs roll artifacts).
+
+  2. Rebuild: overwrite divergent historical closes with GC=F values (or rebuild whole file from OHLC close column)
+  — this REVISES frozen history, so keep a backup (data/xau_usd_av_backup.csv) and note the revision in data/SEAM.md.
+
+  3. Re-run eval_mtf.py close + next-open before/after to measure how much the bad prints moved results.
+
+  4. Optional hardening: collect.py merge could sanity-check new appends vs previous close (>15% single-day move
+  = suspect, log warning) — gold did move ~12% on 2026-01-30 so threshold must be generous.
+
+
+  Done when: |xau_usd close - GC=F close| ~0 on all overlap dates, eval re-run documented on mtf-trend-overlay-gold-strategy
+  (OPS-2214), SEAM.md updated.
+
+
+  Related: docs/kb/point-in-time-backtest.md section 4, OPS-2214, OPS-2289'
+ref: OPS-2298
+comms:
+- at: 2026-12-13 13:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 13:25
+  from: devin
+  text: 'DONE 2026-12-13 (master e785efa4242). Rebuilt close column from xau_usd_ohlc.csv: 3831 rows replaced with
+    GC=F close, 1545 AV-only rows kept (GC=F-closed days: US holidays/weekends), 47 GC=F-only dates appended through
+    2026-12-11. File now GC=F-consistent wherever GC=F trades; pre-rebuild recoverable via git history.
+
+
+    Quantification vs spec: |diff|>50 on 187 overlap days (concentrated 2024-2026: 19/79/79 by year — AV degraded
+    recently, not basis: median AV/GC=F = 0.99977). |diff|>20 on 550 days,'
+- at: 2026-12-13 13:26
+  from: tony
+  text: moved backlog -> done
+- at: 2026-12-13 13:30
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-13 13:30
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.17 > 0.7)'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-13 13:34
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 13:34
+  from: chaba
+  text: started devin-task-20261213-133446-goal-make-xau-usd-csv-close-co on tony-macbook (dispatch)
+- at: 2026-12-13 13:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): "job-doc lesson fields are prose paragraphs — split on sentence and GOTCHA:/NOTE;
+    Pack `artifacts:` globs must match a non-empty file for done-marking — always wr; [gold-step-advisor-morning-brief]
+    Session-close gate note (2026-12-12): all deli; [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Step-ladder
+    eval (eval_steps.py; [test-probe-delete-me-9142ad] attempt 3 done: root-caused the merge-sweep test-g; [ylg-gold-wallet-sell-spread-measure]
+    primer injected 8 lesso'
+- at: 2026-12-13 13:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-133446-goal-make-xau-usd-csv-close-co no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 13:37
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 13:38
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 13:38
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 13:38
+  from: con01
+  text: claimed
+- at: 2026-12-13 13:39
+  from: chaba
+  text: started devin-task-20261213-133916-goal-make-xau-usd-csv-close-co on con01 (dispatch)
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): "job-doc lesson fields are prose paragraphs — split on sentence and GOTCHA:/NOTE;
+    Pack `artifacts:` globs must match a non-empty file for done-marking — always wr; [gdrive-dr-backup-tier] FOLLOW-UP
+    FIX (found during idc02-disk card probe ~20:10; [gold-step-advisor-morning-brief] Session-close gate note (2026-12-12):
+    all deli; [lessons-mddb-mirror-thin] DONE (attempt 2, con01): premise was stale — chaba-le; [paper-trade-new-ideas-gold-strategy-oos-c5cc03]
+    Step-ladder '
+- at: 2026-12-13 13:39
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-133446-goal-make-xau-usd-csv-close-co (rate limit)
+    — tony-macbook holds new claims ~30m
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 14:09'
+- at: 2026-12-13 13:43
+  from: devin
+  text: 'attempt-2 gap closure (dispatch/20261213-133916, commit 86847d942be). Verified rebuild on master e785efa4242
+    is exact: |xau_usd close - GC=F close| = 0 on all 3907 overlap dates (2026-01-30 = 4745.100098, GLD-verified).
+    Closed remaining spec gaps: (1) created data/SEAM.md — documents AV-spot->GC=F seam, revision record, divergence
+    stats (187 days >$50 concentrated 2024-26; median AV/GC=F 0.99977 = stale ticks not basis), eval impact, known
+    edges; root .gitignore `data/` had been silently swallow'
+- at: 2026-12-13 13:47
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-133446-goal-make-xau-usd-csv-close-co on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-13 13:50
+  from: con01
+  text: 'finished (ok): exit=0  per dispatch rails. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-133916-goal-make-xau-u'
+- at: 2026-12-13 13:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 13:50
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 13:50
+  from: chaba
+  text: pushed dispatch/20261213-133916-goal-make-xau-usd-csv-close-co to origin
+- at: 2026-12-13 13:50
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-13 13:50
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 13:50
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_order.py::RunnerAgentClaimOrderTest::test_claims_drain_in_priority_order,
+    tests/board/test_claim_order.py::RunnerAgentClaimOrderTest::test_ineligible_cards_keep_gating, tests/board/test_claim_order.py::RunnerAgentClaimOrderTest::test_starving_card_claims_first,
+    tests/board/test_runner_agent_lane.py::ClaimPassClaudeRouteTest::test_declared_lane_skips_claude_route, tests/board/test_runner_agent_lane.py::C'
+- at: 2026-12-13 13:50
+  from: chaba
+  text: auto-merged 96894d10 (dispatch/20261213-133916-goal-make-xau-usd-csv-close-co) → origin/master
+- at: 2026-12-13 13:50
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-133916-goal-make-xau-usd-csv-close-co,
+    branch dispatch/20261213-133916-goal-make-xau-usd-csv-close-co'
+- at: 2026-12-13 13:52
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  status: done
+  type: dispatch
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 13:37
+    zero_commit: 2026-12-13 13:37
+    session_gone: 2026-12-13 13:47
+  verified: true
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
+    hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: con01
+  result: 'exit=0  per dispatch rails. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-133916-goal-make-xau-usd-csv-close-co/transcript.json
+    | devin-task-20261213-133916-goal-make-xau-usd-csv-close-co.service: Consumed 54.228s CPU time.'
+claim:
+  since: 2026-12-13 13:38
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:52
+  note: verified — evidence checks green, closing itself

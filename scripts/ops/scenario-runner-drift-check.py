@@ -63,10 +63,19 @@ LABEL = "Scenario runner drift — idc03"
 TAGS = ["ops", "monitor", "ada-scenario-runner", "drift-check"]
 
 # (installed path relative to ~, repo-relative source path) — the
-# copy-on-install payload install.sh places outside the checkout.
+# copy-on-install payload. Keep in sync with the PAYLOAD manifest in
+# stacks/services/ada-scenario-runner/stage-sync.sh (the auto-stager
+# git-safe-pull runs every tick — OPS-2067): since 2026-12-08 the staged
+# provider gate + chaba_event helper converge with the repo too, so a
+# persistent finding here means stage-sync skipped the file (dirty
+# source, syntax check, stage-sync.disabled hold) or never ran.
 PAYLOAD = [
     (".local/share/ada-scenario-runner/scenario-suite-run.sh",
      "stacks/services/ada-scenario-runner/scenario-suite-run.sh"),
+    (".local/share/ada-scenario-runner/scenario-provider-gate.py",
+     "scripts/ada/scenario-provider-gate.py"),
+    (".local/share/ada-scenario-runner/chaba_event.py",
+     "scripts/ada/chaba_event.py"),
 ]
 
 
@@ -185,11 +194,14 @@ def main() -> int:
         text = (f"Deployed ada-scenario-runner drift on idc03: {detail}. "
                 "The wrapper is copy-on-install by design "
                 "(stacks/services/ada-scenario-runner/install.sh -> "
-                "~/.local/share/ada-scenario-runner/) — repo fixes do "
-                "not reach it until install.sh re-runs. This is the gap "
-                "behind the 2026-11-08 OPS-0581 exit-code incident; fix "
-                "with `cd ~/CascadeProjects/chaba/stacks/services/"
-                "ada-scenario-runner && ./install.sh` on idc03.")
+                "~/.local/share/ada-scenario-runner/) — repo fixes "
+                "auto-stage via chaba-repo-sync's stage-sync.sh tail "
+                "hook (OPS-2067), so persistent drift means the sync is "
+                "skipping this file: dirty source in the checkout, a "
+                "failed syntax check, or a stage-sync.disabled hold. "
+                "Check those, else force it with `install.sh "
+                "--stage-only` on idc03 (the 2026-11-08 OPS-0581 "
+                "incident class).")
         if args.no_alert or file_inbox(text):
             st.setdefault("alerts", {})[key] = now
         print(f"ALERT: {detail}")

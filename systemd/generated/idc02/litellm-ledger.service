@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily LiteLLM spend ledger to CMS (07:10 +07 — off the 05:55 bench chain) (job:litellm-ledger, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target litellm.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 scripts/litellm/daily-ledger.py --publish
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job litellm-ledger --host idc02 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
+EnvironmentFile=%h/.config/secrets/litellm-keys.env

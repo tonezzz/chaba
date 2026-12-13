@@ -1,0 +1,100 @@
+title: Chrome SW CacheStorage cap sweep — scheduled bound for the HA PWA workbox incident
+subtitle: HOM-2012 / card ha-pwa-workbox-cache-cap — 6-hourly GC job on the Chrome-browsing hosts
+icon: gauge
+
+card: ha-pwa-workbox-cache-cap
+date: 2026-12-07
+dispatch: 20261207-120321-found-2026-12-06-during-tony-d (mn01)
+status: shipped in worktree — units render clean; install on hosts pending merge+repo-sync
+
+# ------------------------------------------------------------- context
+context: |
+  2026-12-06 tony-dell disk emergency (98% / 4.9G free): Chrome Default
+  profile Service Worker CacheStorage for origin tony-ha.surf-thailand.com
+  = ~21G in a single workbox file-cache bucket. Manual delete recovered the
+  disk; the cache regrows because the HA frontend's catch-all file-cache
+  route has maxAgeSeconds but NO maxEntries and caches cross-origin
+  responses (verified upstream bug — card
+  ha-frontend-sw-file-cache-crossorigin carries the ready-to-paste GitHub
+  issue; upstream fix is out of our hands).
+
+  disk-remediate.yml already gained a Chrome SW probe+sweep in PR #328 —
+  but it is REACTIVE: it only runs when someone invokes the playbook with
+  -e disk_remediate_apply=true during disk pressure. Nothing bounded the
+  cache between incidents, which is exactly the DONE-WHEN gap on this
+  card ("a sweep job keeps CacheStorage under threshold").
+
+# ------------------------------------------------------------- shipped
+shipped: |
+  scripts/ops/chrome-sw-cache-gc.py — scheduled GC, mirrors
+  nest-worker-gc.py conventions (reports/chrome-sw-cache-gc/{latest.json,
+  stats.jsonl}, reports/ gitignored, --dry-run, env overrides):
+
+  - Discovery is signature-based: any
+    "<browser-config>/<profile>/Service Worker/CacheStorage" under
+    ~/.config AND ~/Library/Application Support — covers google-chrome,
+    chromium, google-chrome-debug, edge, brave, vivaldi and future
+    Chromium variants without a hardcoded browser list; non-browser
+    config dirs never contain the path.
+  - Policy: total <= CHROME_SW_CAP_GIB (default 5, matching
+    disk-remediate's disk_chrome_sw_cap_gib) -> report only. Over cap ->
+    phase 1 deletes files older than CHROME_SW_AGE_DAYS (default 7,
+    matching disk_chrome_cache_age_days), then phase 2 deletes
+    oldest-first until under cap — the age-only sweep cannot bound a
+    cache whose entries are all fresh.
+  - Guards: leveldb index files/dirs ("index", "index-dir") are never
+    deletion candidates (missing blob = cache miss; missing index =
+    corruption); files younger than CHROME_SW_MIN_AGE_H (default 1h) are
+    never deleted; symlinks and paths resolving outside the CacheStorage
+    root are skipped; empty dirs pruned bottom-up after a sweep.
+  - Per-origin-dir byte breakdown lands in latest.json top_origins so the
+    next "which origin is the hog" question is answered by the report,
+    not a manual du.
+
+  ssot.jobs.yml: id chrome-sw-cache-gc on tony_dell + tony_omen —
+  OnCalendar 00,06,12,18:10 Asia/Bangkok (same cadence as
+  nest-worker-gc), persistent, 10m timeout, condition_path on the script
+  so units skip cleanly until repo-sync delivers it. systemd/generated/
+  units rendered for both hosts. Other hosts intentionally not declared:
+  servers don't browse the HA PWA in Chrome and the script no-ops where
+  no CacheStorage exists anyway — extend the manifest if a new desktop
+  appears. macOS member devices stay out per the disk-remediate
+  member-device rule (the script does scan the Library path if ever
+  pointed there).
+
+# ------------------------------------------------------------- safety
+safety: |
+  CacheStorage is rebuildable by definition — worst case of an over-eager
+  delete is a refetch. The job never touches index leveldb state, never
+  follows symlinks, never deletes files <1h old, and leaves a
+  over-cap-residual status (loud in latest.json) rather than thrashing a
+  genuinely hot cache. disk-remediate.yml remains the reactive backstop
+  for hosts without the timer.
+
+# ------------------------------------------------------------- verified
+verification: |
+  - python3 -m py_compile: clean.
+  - Fixture run (/tmp/chrome-fixture, fake google-chrome + chromium
+    profiles): under-cap -> status=under-cap, zero deletes; over-cap ->
+    phase1 removed the two 10d-old files, index-dir leveldb file
+    preserved byte-for-byte; tighter cap -> phase2 oldest-first trimmed
+    to cap; absent roots -> clean no-op exit 0.
+  - render-jobs.py --check: OK 394 jobs, 8 hosts; --ids chrome-sw-cache-gc
+    wrote tony_dell + tony_omen unit pairs only.
+  - PENDING on-host: after merge + chaba-repo-sync on tony_dell, run
+    render-jobs.py --host tony_dell --ids chrome-sw-cache-gc --install
+    (same for tony_omen), then `systemctl --user start
+    chrome-sw-cache-gc.service` once and read
+    reports/chrome-sw-cache-gc/latest.json. Card DONE-WHEN verify = du on
+    the origin CacheStorage dir after ~7d shows bounded regrowth.
+
+# ------------------------------------------------------------- followups
+followups: |
+  - Upstream fix belongs on home-assistant/frontend (card
+    ha-frontend-sw-file-cache-crossorigin has the issue body; needs a lane
+    with GitHub API access or a manual post). When it lands, this job
+    becomes pure belt-and-suspenders — keep it, it costs ~seconds.
+  - If reports show a different origin dominating top_origins, the same
+    script already covers it — no code change needed.
+  - macbook/kk-mac Chrome profiles use ~/Library paths; the script scans
+    them but no job is declared for macOS hosts (member-device rule).

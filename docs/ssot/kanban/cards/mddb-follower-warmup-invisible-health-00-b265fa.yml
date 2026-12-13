@@ -1,7 +1,7 @@
 id: mddb-follower-warmup-invisible-health-00-b265fa
 title: mddb follower warmup invisible — health=000 for ~45min during index rebuild
-column: backlog
-updated: 2026-12-06 17:13
+column: done
+updated: 2026-12-08 20:50
 priority: low
 tags:
 - mddb
@@ -22,3 +22,100 @@ comms:
 - at: 2026-12-06 17:13
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 20:23
+  from: chaba
+  text: classified as free_lane (kw:evaluate conf 1.00)
+- at: 2026-12-08 20:23
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 20:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.53 > 0.7)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:28
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 20:37
+  from: con01
+  text: claimed
+- at: 2026-12-08 20:38
+  from: chaba
+  text: started devin-task-20261208-203803-context-con01-follower-on-2-19 on con01 (dispatch executor=devin)
+- at: 2026-12-08 20:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): [embed-pool-cold-start-exceeds-mddb-embed-18087b] DONE (analysis + small fixes).;
+    Once one health endpoint is fixed, re-run the audit immediately — it often unmas; [timer-alert-idc03-overnight-assessment]
+    RESOLVED 2026-11-26: 5/6 steps ok; heal; "Only en/th supported" was never the MDDB store — verify the store
+    layer first; ; Fork heartbeat bool on proto field 8 collides with upstream `term` — mixed-versi; SRCH-023 checkpoints
+    require a Persistable searcher (hnsw/ivf'
+- at: 2026-12-08 20:41
+  from: devin
+  text: 'eval done in mddb-fork@v2.19.14: early /health 503 warming_up+phase already ships (#329); post-ready vector
+    rebuild leaves /health 200 healthy — real gap is no /ready + flat,quantized allowlist gets zero .ann checkpoint
+    coverage (rebuild every boot). Recommendation + trail: docs/ssot/jobs/mddb/2026-12-08-follower-warmup-health-eval.yml;
+    carding fork patch next.'
+- at: 2026-12-08 20:41
+  from: devin
+  text: 'DONE — recommendation posted. Findings: (1) v2.19.14 already returns 503 warming_up+phase+progress on /health
+    & /v1/health during startup via the early health server (#329) — connection-refused on this build means the
+    probe hit a non-mddb window (quadlet stop/image load/pre-bind); (2) real remaining gap: post-Ready vector rebuild
+    keeps /health at 200 healthy with only informational vectorIndex.progress, and there is no /ready; (3) con01
+    MDDB_VECTOR_ALGORITHMS=flat,quantized has ZERO .ann checkpo'
+- at: 2026-12-08 20:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-203803-context-con01-follower-on-2-19 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-08 20:47
+  from: chaba
+  text: 'merge-sweep: merged 524a63bb (dispatch/20261208-203803-context-con01-follower-on-2-19 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-203803-context-con01-follower-on-2-19.md)
+    — auto-closed'
+- at: 2026-12-08 20:47
+  from: local
+  text: 'pub milestone: card verified: mddb-follower-warmup-invisible-health-00-b265fa on idc03 — merged 524a63bb
+    (dispatch/20261208-203803-context-con01-follower-on-2-19 from con01) -> origin/master — verified — auto- — merged
+    524a63bb (dispatch/20261208-203803-context-con01-follower-on-2-19 from con01) -> origin/master — verified —
+    auto-closed [evt-57a76190efef078c]'
+- at: 2026-12-08 20:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-203803-context-con01-follower-on-2-19,
+    branch dispatch/20261208-203803-context-con01-follower-on-2-19 on con01'
+- at: 2026-12-08 20:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 20:47
+  verified: true
+claim:
+  since: 2026-12-08 20:37
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:47
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-203803-context-con01-follower-on-2-19.md

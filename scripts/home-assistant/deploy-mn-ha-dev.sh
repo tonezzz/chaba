@@ -9,7 +9,10 @@ DEV_CONFIG="${MN_HA_DEV_CONFIG:-$HOME/.config/mn-ha-dev}"
 DEV_SERVICE="${MN_HA_DEV_SERVICE:-mn-ha-dev.service}"
 DEV_PORT="${MN_HA_DEV_PORT:-8124}"
 DEPLOY_DASHBOARDS="${MICHAEL_DEPLOY_DASHBOARDS:-0}"
-MCP_URL="${MN_HA_DEV_MCP_URL:-http://127.0.0.1:9585/private_B3WMIAChoseTpDS7fwgwRw}"
+MCP_URL="${MN_HA_DEV_MCP_URL:-}"
+if [ -z "$MCP_URL" ] && [ -f "$HOME/.config/secrets/ha-mcp-urls.env" ]; then
+  MCP_URL=$(grep -E '^HA_MCP_MN_DEV_URL=' "$HOME/.config/secrets/ha-mcp-urls.env" | head -1 | cut -d= -f2-)
+fi
 
 log() { echo "[deploy-mn-ha-dev] $*"; }
 
@@ -54,7 +57,11 @@ fi
 
 if systemctl --user is-active "$DEV_SERVICE" >/dev/null 2>&1; then
   log "Reloading core config via HA-MCP ($MCP_URL)"
-  python3 "$HA_MCP_CALL" --url "$MCP_URL" --tool ha_reload_core
+  if [ -n "$MCP_URL" ]; then
+    python3 "$HA_MCP_CALL" --url "$MCP_URL" --tool ha_reload_core
+  else
+    python3 "$HA_MCP_CALL" --tool ha_reload_core
+  fi
 else
   log "Service $DEV_SERVICE not active; loading and starting it"
   systemctl --user daemon-reload

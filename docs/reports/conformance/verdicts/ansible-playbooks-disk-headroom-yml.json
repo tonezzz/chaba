@@ -1,0 +1,30 @@
+{
+ "unit": "ansible/playbooks/disk-headroom.yml",
+ "slug": "ansible-playbooks-disk-headroom-yml",
+ "audited_at": "2026-12-12T21:53:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Fleet disk-headroom audit (read-only df probe per host) that evaluates every real mount against disk-trend's flat CRIT_PCT=90, ssot.audit.hosts.yml expected_resources.max_root_disk_percent for /, and the mddb-backup 15 GiB floor — renders per-host verdict reports + normalized status JSON, appends trend samples to the shared disk-trend.jsonl, and posts deduped board-api alerts when board_notify=true.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Threshold parity verified against the sources it claims: crit_pct=90 == DISK_TREND_CRIT_PCT default in scripts/ada/disk-trend-watch.py; min_free_gib=15 == DISK_TREND_MIN_FREE_GIB and stacks/idc03/mddb/mddb-backup.sh MDDB_BACKUP_MIN_FREE_GB=15; root_max read LIVE from docs/ssot/infrastructure/ssot.audit.hosts.yml expected_resources.max_root_disk_percent via the canonical ssot_key_map (group_vars/all.yml — the parity-gated map, not a local redefinition), with disk-headroom.j2 template consuming the same map.",
+  "Trend-feed contract is exact: appended jsonl records carry the same shape disk-trend-watch.py writes (ts/epoch/host/unreachable/mounts/dirs) keyed by the ssot.audit.hosts.yml host name via ssot_key_map.get(item,item), and ONLY for hosts actually probed this run — --limit-skipped and ssh-unreachable hosts write no false 'unreachable' sample; feed gated by disk_trend_feed and DISK_TREND_HISTORY env override identical to the python watcher.",
+  "--check is a genuine dry-run per the procedure: df probe is read-only (check_mode:no + changed_when:false + failed_when:false + ignore_unreachable) so verdicts/diffs are real while file writes (verdict yml, status.json, history append) stay skipped; in-memory template re-render for the alert summary works under --check too.",
+  "Notify path is digest-only and deduped: board_notify defaults false (report-only standalone); scripts/ops/ansible-audit-board.sh — the declared canonical lane — invokes it with -e board_notify=true; alert card creation tolerates 400/'already exists', comment dedupe via fp= fingerprint in card comms, and a fp=cleared comment on resolution — matches the artifact_contract (short summary + fp= + artifact path) in the change-procedure SSOT.",
+  "Fleet targeting correct: hosts:all:!macos:!disabled = every managed Linux host minus macos/disabled groups per inventory; controller-self detection (ansible_host IP/hostname match -> ansible_connection=local) solves the ssh-to-self tailnet problem documented as OPS-0019, with -e self_host override; portable laptops that sleep simply don't answer and are skipped.",
+  "Declared lifecycle honest: the standalone ssot.jobs.yml job ansible-disk-headroom is enabled:false marked RETIRED 2026-12-04 (duplicate of the idc02 ansible-audit-board lane) — SSOT records the retirement rather than pretending a schedule exists; the playbook remains the audit-board Phase-2 member.",
+  "ansible-playbook --syntax-check clean."
+ ],
+ "drift_or_risk": [
+  "MINOR: 'unreachable' alert kind counts any probed-but-mountless host toward a board card even when ssot.audit.hosts.yml marks the host offline_ok (summary text carries '(offline_ok)' but startswith('unreachable') still alerts) — in practice unreachable-ssh hosts never register diskprobe so this only fires on ssh-up/df-fail edge cases; cosmetic over-alert, not a miss.",
+  "MINOR: status.json 'level' thresholds (crit>=95/avail<5, high>=ceil/avail<10, mid>=ceil-5/avail<floor) are a second, slightly different yardstick than the j2 verdict states — intentional normalization layer for consumers, but two threshold dialects in one playbook could confuse; documented in the PY2 block.",
+  "MINOR: ansible-lint yaml[truthy] on check_mode:no + run-once/jinja-spacing style warnings — same intentional idioms as disk-dig; corpus-consistent."
+ ],
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; ansible-lint warnings only; grep-verified CRIT_PCT/MIN_FREE_GIB defaults in scripts/ada/disk-trend-watch.py and MDDB_BACKUP_MIN_FREE_GB in stacks/idc03/mddb/mddb-backup.sh; verified ssot.audit.hosts.yml expected_resources.max_root_disk_percent keys + group_vars/all.yml ssot_key_map (parity-gated per its comment) + templates/disk-headroom.j2 consumption; verified ansible-audit-board.sh PLAYBOOKS list + board_notify=true invocation and the enabled:false RETIRED note on the ssot.jobs.yml ansible-disk-headroom job."
+}

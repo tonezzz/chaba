@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/audit-runner-tools.yml",
+  "slug": "ansible-playbooks-audit-runner-tools-yml",
+  "audited_at": "2026-12-06T22:05:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Fleet drift audit of ~/.local/bin runner-tool snapshots: sha256 of installed copies vs content pins in scripts/devin/runner-tooling.manifest.json, plus an opt-in sync_mode play that converges tools onto the controller's repo copies, plus deduped board-api drift reporting.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Pin source is correct: compares installed sha256 against the controller's runner-tooling.manifest.json content pins — exactly the known_ground_truth.runner_agent_pin contract ('both sync-runner-tools.sh and runner-agent._self_update gate on this sha256'), avoiding false DRIFT from per-host checkout skew.",
+    "Audit play is strictly read-only (changed_when:false, failed_when:false, become:false); unreachable hosts degrade to absent audit.stdout_lines which the notify play handles explicitly.",
+    "sync_mode is opt-in (default false), documented preview-first (--check --diff -e sync_mode=true), and honestly documents that it is a DIFFERENT convergence model than sync-runner-tools.sh (no pin/mtime never-downgrade guards) — no silent second writer.",
+    "dispatch_repos.py is audited but deliberately excluded from sync_tools with the reason recorded (per-host repos.conf tables are legitimate drift) — matches the shell script's report-but-never-overwrite rule.",
+    "kk-mac inclusion in play 1 is deliberate and documented (chaba-only lane); plays 2-3 correctly use all:!disabled:!macos; idc01 excluded via disabled group.",
+    "Registered in playbook_registry as 'read-only companion to sync-runner-tools.sh' — the audit half of a declared pair.",
+    "board_notify opt-in, fp= dedupe + fp=cleared, board-api only — unified mutation door respected."
+  ],
+  "drift_or_risk": [
+    "Minor doc nit: the registry line calls it 'read-only' while the file embeds a gated sync_mode mutation play — the in-file header is accurate, the registry blurb is slightly stale.",
+    "Minor: play 1 has no ignore_unreachable, so an unreachable host marks the task unreachable rather than failed — handled correctly downstream, but a --limit run against a sleeping laptop still produces 'unreachable' task noise in output."
+  ],
+  "followups": [],
+  "evidence": "yaml.safe_load parse OK (3 plays); scripts/devin/runner-tooling.manifest.json present with tools.runner_agent/devin_dispatch/claude_dispatch/devin_dispatch_prune/dispatch_queue/dispatch_repos pins matching the play's tool list; sync_tools src paths verified to exist under ansible/../..; registry entry confirmed in ssot.ansible-change-procedure.yml."
+}

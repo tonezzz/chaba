@@ -1,0 +1,138 @@
+id: conformance-devin-desktop-gpu-off-check-mode
+title: 'conformance: deploy-devin-desktop-gpu-off.yml --check is not read-only (script module writes argv.json)'
+column: done
+updated: 2026-12-12 17:39
+brief: 'Found by conformance-sweep 2026-12-10: the playbook''s documented ''--check --diff'' preflight actually
+  converges — ansible.builtin.script ignores check mode and devin-argv-pin.py has no dry-run/apply switch.'
+priority: low
+tags:
+- ssot
+- conformance
+- ansible
+- debt
+spec: 'Verdict: docs/reports/conformance/verdicts/ansible-playbooks-deploy-devin-desktop-gpu-off-yml.json (debt).
+
+
+  ansible/playbooks/deploy-devin-desktop-gpu-off.yml runs ''ansible.builtin.script: ../files/devin-argv-pin.py''
+  with no check_mode guard. The script module does not support check mode, so the documented preflight (''ansible-playbook
+  --check --diff --limit tony-dell ...'', step 4 of ssot.ansible-change-procedure.yml) still executes the script,
+  which writes ~/.devin/argv.json on the target whenever the pin is missing/drifted — a mutation during what should
+  be a read-only plan.
+
+
+  Repo convention for mutating scripts: explicit ''check_mode: false'' + an apply flag derived from ansible_check_mode
+  (see prune-worktrees.yml PRUNE_APPLY env pattern; deploy-devin-mcp-config.yml''s merge script is safe only because
+  it writes /tmp).
+
+
+  Fix options (pick one): (a) add a --check/--apply mode to ansible/files/devin-argv-pin.py and pass it from the
+  playbook; (b) guard the script task ''when: not ansible_check_mode'' and add a read-only diff/report task for
+  --check; (c) accept and document that --check converges (weakest — breaks the plan-stage contract).
+
+
+  Secondary (same card, optional): hosts: all:!macos:!disabled is broader than Devin Desktop''s GUI footprint (idc02/idc03/con01/tony-macbook
+  would get a stray ~/.devin/argv.json on a forgetful run); consider narrowing to a desktop group or documenting
+  --limit as mandatory.
+
+
+  Verify: run ''ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml --check --diff --limit <host>'' against
+  a drifted argv.json and confirm no write occurs.'
+ref: DEV-2176
+comms:
+- at: 2026-12-10 21:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-12 17:14
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-12 17:14
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.92 > 0.7)'
+- at: 2026-12-12 17:16
+  from: con01
+  text: claimed
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:17
+  from: chaba
+  text: started devin-task-20261212-171702-verdict-docs-reports-conforman on con01 (dispatch)
+- at: 2026-12-12 17:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): `ansible.builtin.script` does not support check mode — a playbook that documents;
+    [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; systemd_service tasks and
+    notified handlers both fail in --check on a host where; [ansible-ssot-parity-loader-gates] primer injected 8
+    lesson(s): [runner-auto-con; [ansible-ssot-policy-docs] primer injected 8 lesson(s): ansible-run.sh ledger is;
+    [ansible-backup-verify-playbook] primer injected 8 lesson(s):'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-12 17:20
+  from: devin
+  text: 'picked fix option (a): --check/--apply modes in devin-argv-pin.py + check_mode:false + ansible_check_mode-derived
+    flag in the playbook; also narrowing hosts: to devin_desktop_hosts (secondary item). Found adjacent bug: missing
+    argv.json made the script print OK without ever writing — rewriting fixes that too. Verifying locally then --check
+    against tony-dell.'
+- at: 2026-12-12 17:25
+  from: devin
+  text: 'DONE (commit fa33d6602c2 on dispatch branch). Option (a): devin-argv-pin.py gained --check/--apply; playbook
+    runs it check_mode:false with flag from ansible_check_mode — --check now truly read-only (WOULD-CHANGE/IN-SYNC).
+    Also narrowed hosts: to devin_desktop_hosts (secondary item). Fixed 2 adjacent script bugs: missing argv.json
+    printed OK without writing; append branch could emit invalid JSON (missing separator comma). Verified: --check
+    --diff all 4 hosts — dell/omen in-sync changed=0 (hash id'
+- at: 2026-12-12 17:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-171702-verdict-docs-reports-conforman no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 17:34
+  from: chaba
+  text: 'merge-sweep: merged e81859cd (dispatch/20261212-171702-verdict-docs-reports-conforman from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-171702-verdict-docs-reports-conforman.md)
+    — auto-closed'
+- at: 2026-12-12 17:34
+  from: local
+  text: 'pub milestone: card verified: conformance-devin-desktop-gpu-off-check-mode on idc03 — merged e81859cd (dispatch/20261212-171702-verdict-docs-reports-conforman
+    from con01) -> origin/master — verified — auto- — merged e81859cd (dispatch/20261212-171702-verdict-docs-reports-conforman
+    from con01) -> origin/master — verified — auto-closed [evt-4a7930fc743181b7]'
+- at: 2026-12-12 17:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-171702-verdict-docs-reports-conforman,
+    branch dispatch/20261212-171702-verdict-docs-reports-conforman on con01'
+- at: 2026-12-12 17:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 17:39
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:39
+  from: chaba
+  text: pushed dispatch/20261212-171702-verdict-docs-reports-conforman to origin
+- at: 2026-12-12 17:39
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 17:33
+  verified: true
+claim:
+  since: 2026-12-12 17:16
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-171702-verdict-docs-reports-conforman.md

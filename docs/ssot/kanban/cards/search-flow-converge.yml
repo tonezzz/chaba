@@ -1,7 +1,7 @@
 id: search-flow-converge
 title: Stable cross-source search flow — index convergence, freshness audit, findings cache
-column: doing
-updated: 2026-12-06 11:27
+column: done
+updated: 2026-12-07 18:37
 brief: 'Make the multi-source find flow stable: converge producer tooling via Ansible, audit index freshness read-only,
   durable findings cache. Ansible converges plumbing; it does not run searches.'
 priority: medium
@@ -86,3 +86,22 @@ comms:
     board, gdrive index, hotmail-meta, pdf-index FTS5, bank-alerts). Every source line carries a freshness annotation
     ((live-api), (checkout), (gdrive-index), (file-jsonl age=Xh), (sqlite-fts age=Xh), (dir-jsonl age=Xh)) so stale
     indexes are visible at read time. Per-source errors degrade to an errored line — never abort; MDDB '
+- at: 2026-12-06 19:17
+  from: devin
+  text: 'Follow-ups landed (commit 3c68e6747db): (1) embed-pool-shim :11436 registered in ssot.search-indexes.yml
+    as audited http_health index — semantic-search lane now visible to Monday''s audit run; deep monitoring already
+    existed (embed-upstream-watch 15min + embed-probe). (2) findings-sync gained --gc-days 90 — local session dirs
+    >90d pruned after each successful sync, gdrive store stays durable; units re-installed live on all 5 hosts.
+    (3) board-cli --priority now validates client-side (choices high/'
+- at: 2026-12-07 18:26
+  from: devin
+  text: 'MONDAY VERIFY PASSED (2026-12-07, re-post — original lost in board-api commit-path failure): findings-sync.timer
+    fired 05:40 exit 0 — gdrive:search-index/findings/tony-dell/ holds 50 synced session files. search-index-audit.timer
+    fired 06:15 — artifact reports/ansible-benchmark/search-index-audit/25691206-231513/summary.yml: 9 ok / 1 drift
+    / 1 declared-unprobed, embed-pool-shim probed ok. The drift was ssot-repo behind_upstream=852 — REAL finding:
+    tony-dell suspended ~18:12→07:31 (repo-sync gap)'
+- at: 2026-12-07 18:37
+  from: devin
+  text: closed by devin
+action:
+  status: done

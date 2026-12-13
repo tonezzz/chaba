@@ -5,3 +5,4 @@ Description=Daily open-jev swap reclaim check (job:open-jev-reclaim, rendered fr
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/home/tony/.local/bin/open-jev-reclaim.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job open-jev-reclaim --host tony_omen --unit %n

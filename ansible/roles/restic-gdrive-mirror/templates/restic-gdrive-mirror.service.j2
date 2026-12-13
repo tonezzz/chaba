@@ -1,0 +1,13 @@
+[Unit]
+Description=Restic gdrive DR mirror + file-tier sync (tony-dell sdb -> gdrive)
+After=default.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/restic-gdrive-mirror.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job restic-gdrive-mirror --host tony_dell --unit %n
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# first mirror uploads whole repos; WAN-bound — no timeout
+TimeoutStartSec=0

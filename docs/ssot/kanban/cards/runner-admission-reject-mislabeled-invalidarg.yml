@@ -1,0 +1,121 @@
+id: runner-admission-reject-mislabeled-invalidarg
+title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
+column: done
+updated: 2026-12-12 17:36
+brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
+  unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
+  rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
+  around 2026-12-10 across multiple cards, all likely admission refusals misreported as infra failures.
+priority: medium
+spec: 'Evidence: idc02 ~/.local/share/devin-dispatch/tasks/paper-trade-new-ideas-gold-strategy-oos-c5cc03-179688/profile-result.json
+  contains admit:false reasons=[wrong_stage:job=S3 lane=S2, weak_verifier:stage requires independent_devin, quota_exceeded:S2
+  did 5/5] but card comms only show exit=2 INVALIDARGUMENT. Fix: when profile-result.json exists with admit:false,
+  the finish/collect path in scripts/board/runner-agent.py should surface the reasons list verbatim in the card
+  comm + result field instead of the exit-code label. Also worth checking: whether stage-mismatched routings (S3
+  job -> S2 lane) should hard-fail at claim time rather than burning a dispatch attempt.'
+ref: OPS-2200
+comms:
+- at: 2026-12-12 15:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:15
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-12 17:15
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: tony-dell
+  text: claimed
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:17
+  from: chaba
+  text: started devin-task-25691212-171707-evidence-idc02-local-share-dev on tony-dell (dispatch executor=devin)
+- at: 2026-12-12 17:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): Drift-defer cards are often already healed by the time a dispatch lands —
+    sha256; [lessons-mddb-mirror-thin] finished (ok): exit=0 /.local/share/devin-dispatch/ta; [llm-local-admission-shim]
+    primer injected 8 lesson(s): idc02''s kanban-dispatch.; [tei-reranker-eval-complete] primer injected 8 lesson(s):
+    idc02''s kanban-dispatc; [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Alert loop explained an; Check
+    `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<e'
+- at: 2026-12-12 17:25
+  from: devin
+  text: 'fix landed in worktree: finish_pass now reads taskdir/profile-result.json — admit:false surfaces reasons
+    verbatim in result+comms instead of exit=2/INVALIDARGUMENT. Claim-time stage-mismatch defer (_staged_lane_defer,
+    wrong_stage/quota_exceeded/kill_switch) already exists since 0daf3756c92 (2026-12-08); evidence failure likely
+    predates it or hit a stale idc02 runner-agent. 141 contract tests pass.'
+- at: 2026-12-12 17:26
+  from: devin
+  text: 'DONE: finish_pass now surfaces profile-result.json admit:false reasons verbatim — prepended to action.result
+    (survives result[:300] cap) + posted as comms, replacing the bare exit=2/INVALIDARGUMENT label. Commits 6a13f0d63a4
+    + d99281851da on dispatch/25691212-171707-evidence-idc02-local-share-dev; runner-tooling manifest pin bumped.
+    Claim-time check: _staged_lane_defer already hard-defers wrong_stage/quota_exceeded/kill_switch at claim since
+    2026-12-08 — evidence failure likely predates it or hi'
+- at: 2026-12-12 17:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691212-171707-evidence-idc02-local-share-dev no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-12 17:35
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691212-171707-evidence-idc02-local-share-dev/transcript.json | devin-task-25691212-171707-evidence-idc02-local'
+- at: 2026-12-12 17:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 17:35
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:35
+  from: chaba
+  text: pushed dispatch/25691212-171707-evidence-idc02-local-share-dev to origin
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691212-171707-evidence-idc02-local-share-dev,
+    branch dispatch/25691212-171707-evidence-idc02-local-share-dev on tony-dell'
+- at: 2026-12-12 17:36
+  from: chaba
+  text: 'merge-sweep: dispatch/25691212-171707-evidence-idc02-local-share-dev already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691212-171707-evidence-idc02-local-share-dev.md) — auto-closed'
+- at: 2026-12-12 17:36
+  from: local
+  text: 'pub milestone: card verified: runner-admission-reject-mislabeled-invalidarg on idc03 — dispatch/25691212-171707-evidence-idc02-local-share-dev
+    already in origin/master — verified — auto-closed — dispatch/25691212-171707-evidence-idc02-local-share-dev
+    already in origin/master — verified — auto-closed [evt-45c4f859e77841aa]'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 17:34
+  result: 'exit=0 /25691212-171707-evidence-idc02-local-share-dev/transcript.json | devin-task-25691212-171707-evidence-idc02-local-share-dev.service:
+    Consumed 7min 7.087s CPU time over 9min 41.344s wall clock time, 1.2G memory peak, 574.3M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-12 17:16
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691212-171707-evidence-idc02-local-share-dev.md

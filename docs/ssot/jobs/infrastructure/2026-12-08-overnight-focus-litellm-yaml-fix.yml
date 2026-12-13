@@ -1,0 +1,82 @@
+# SSOT Job: focus-dispatcher-overnight malformed-job-record YAML fix (dispatch 2026-12-08)
+title: Overnight focus pipeline — repair docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+subtitle: >-
+  plain-scalar commits/lessons items contained colon-space sequences —
+  ssot-validate-all aborts the whole overnight run
+icon: wrench
+
+context:
+  trigger: |
+    timer-alert-tony-omen-focus-dispatcher-overnight reopened 2026-12-08
+    03:13 — focus-dispatcher-overnight.service on tony-omen ended
+    "[overnight] aborting: SSOT validation failed" / Result=exit-code.
+    Journal: ssot-validate-all reported "Total files checked: 9183,
+    Valid files: 9182, Total errors: 1" — the single failure was
+    jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml:
+    "YAML syntax error: while scanning a simple key ... could not find
+    expected ':'" at lines 106-107.
+  host: tony-omen (fixed file scp'd into ~/CascadeProjects/chaba for the
+    verification run — the same content lands permanently when this
+    branch merges; file restored to HEAD afterwards so chaba-repo-sync
+    pulls cleanly).
+  regression_source: |
+    The file landed via c99d45cdbdf (2026-12-07, dispatch
+    25691207-142049-precondition-read-sys-2058-out on con01) and merged
+    through 9369c278032. The commits:/lessons: list items were plain
+    scalars containing ': ' sequences (e.g. `"litellm: enable ..."`,
+    `': '`, `'model: x'`, trailing `steps:`) — YAML reads those as
+    mapping indicators. Third recurrence of this failure class on this
+    timer (11-26 malformed job records, 12-06 .yml-extension prose
+    records, 12-08 this file); each is a different file, same gate.
+  sibling_card: |
+    fix-yaml-syntax-error-in-2026-12-07-lite-bc057e (backlog, OPS-2093)
+    tracks this exact file — this dispatch is its fix.
+
+fixes:
+  - file: docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+    root_cause: |
+      Two blocks used multi-line plain scalars with embedded colon-space
+      sequences: deploy.commits items quoted commit subjects containing
+      'litellm: enable' and lessons items contained literal ': ' examples
+      plus a trailing 'steps:' — all parse as YAML mapping syntax errors.
+    changes:
+      - >-
+        deploy.commits items and all four lessons items converted to >-
+        folded block scalars (literal text, immune to colon-space
+        hazards); prose content unchanged.
+    evidence: |
+      python3 yaml.safe_load passes; node scripts/ssot-validate-all.mjs
+      in this worktree: 9331 files, Total errors: 0 (was 1 error on
+      omen's 9183-file tree — worktree is newer).
+
+verify_gate: |
+  Deployed the repaired file to tony-omen:~/CascadeProjects/chaba and ran
+  `systemctl --user start focus-dispatcher-overnight.service`; confirmed
+  Result=success / ExecMainStatus=0 and journal ends
+  "[overnight] completed". File then restored to HEAD on omen so the
+  hourly chaba-repo-sync picks up the merged fix without local-drift
+  conflicts. Permanent landing is via this branch merge.
+
+followups:
+  - >-
+    Recurring class — any prose-heavy job-trail .yml can break the
+    shared validation gate for every host's overnight run. Consider a
+    CI/pre-push full-tree ssot-validate (not just --staged) or a lint
+    that rejects colon-space inside plain scalars in docs/ssot/jobs/ —
+    the per-file pre-commit check should have caught this; the
+    committing checkout likely lacked hooks (con01 dispatch worktree).
+  - fix-yaml-syntax-error-in-2026-12-07-lite-bc057e can close once this
+    merges.
+
+lessons:
+  - >-
+    Multi-line plain scalars in YAML cannot contain ': ' anywhere —
+    including inside quotes that are themselves literal text. Job-trail
+    prose that quotes commands/errors must use >- or |- block scalars.
+  - >-
+    python3 -c "import yaml; yaml.safe_load(...)" finds parse errors the
+    batched validator reports per-file; iterate locally before deploying
+    to the failing host.
+  - >-
+    ssot-validate-all.mjs caches by sha256 in .cache/ssot-validate.json —
+    a full run revalidates only changed files but still reports totals.

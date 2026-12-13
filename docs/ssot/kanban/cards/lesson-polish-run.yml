@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: review
-updated: 2026-12-06 07:59
+column: done
+updated: 2026-12-13 08:02
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -44,9 +44,12 @@ action:
     session_gone: 2026-11-27 08:10
     stalled_claim: 2026-11-28 18:26
     stalled_claim_escalated: 2026-11-28 20:44
-  result: 'exit=0 share/devin-dispatch/tasks/20261206-074104-recurring-lesson-polish-pass-q/transcript.json | devin-task-20261206-074104-recurring-lesson-polish-pass-q.service:
-    Consumed 13.301s CPU time over 14min 22.259s wall clock time, 532.1M memory peak.'
-  runner: mn01
+    merge_err: 2026-12-07 08:52
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-074618-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261213-074618-recurring-lesson-polish-pass-q.service: Consumed 36.023s CPU time, 327.8M memory
+    peak, 0B memory swap peak.'
+  runner: con01
+  verified: true
 ref: OPS-1477
 comms:
 - at: 2026-11-27 07:41
@@ -898,8 +901,581 @@ comms:
 - at: 2026-12-06 07:59
   from: chaba
   text: 'worktree kept: dirty — 5 uncommitted file(s)'
+- at: 2026-12-07 07:40
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-07 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-07: 6 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-24fc5aef9410` Gold-Technical-Indicators-Field-Guide — `R3:no-pointer`
+
+    - `lesson-9d62a8a70731` merge-sweep-premature-close-gated-cards — `R3:no-pointer`
+
+    - `lesson-a9832f331308` Gold-Lab-THB-Causality-How-To-Read — `R3:no-pointer`
+
+    - `lesson-e05e9a107305` Host standard utilities baseline (Ansible) — `R3:no-pointer`
+
+    - `lesson-e05e9a107305` Host standard utilities baseline (Ansible) — `R3:no-p'
+- at: 2026-12-07 07:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.72 > 1.5)'
+- at: 2026-12-07 07:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.22 > 0.7)'
+- at: 2026-12-07 07:40
+  from: con01
+  text: claimed
+- at: 2026-12-07 07:44
+  from: chaba
+  text: started devin-task-20261207-074314-recurring-lesson-polish-pass-q on con01 (dispatch executor=devin)
+- at: 2026-12-07 07:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-07 07:45
+  from: devin
+  text: 'polish pass started (dispatch 20261207-074314, attempt 2): refreshing flags via op:list content=1; prior-attempt
+    failure was a YAML syntax error in the trail file — will validate before commit this time'
+- at: 2026-12-07 07:53
+  from: devin
+  text: 'polish pass DONE (dispatch 20261207-074314, attempt 2) — write path healthy, 5/5 re-files landed + 1 dup
+    repaired, zero failures.
+
+
+    BEFORE: 265 rows / 79 flagged / 6 polish-flagged rows = 5 unique slugs (all R3:no-pointer, 0 R1/R4; sig 1e1465b6cfcd6a77
+    — same as 07:40 audit).
+
+
+    DUP FOUND+REPAIRED: lesson-e05e9a107305 minted by TWO Education: pages — canonical ''Host Standard Utilities
+    Baseline (Ansible)'' (flattened body) + stray kebab-title page (proper wikitable + stray duplicated {{แม่แบบ:Educati'
+- at: 2026-12-07 08:27
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261207-074314-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-2'
+- at: 2026-12-07 08:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 08:27
+  from: chaba
+  text: banked 76 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 08:27
+  from: chaba
+  text: pushed dispatch/20261207-074314-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-07 08:27
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 08:27
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 08:52
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261207-074314-recurring-lesson-polish-pass-q failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-2ls6jt7l'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-07 12:02
+  from: chaba
+  text: 'merge-sweep: merged d2f7b113 (dispatch/20261207-074314-recurring-lesson-polish-pass-q from con01) -> origin/master
+    — marked verified (exit_code=0; 6 file(s) changed vs base) — auto-closed'
+- at: 2026-12-07 12:02
+  from: local
+  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged d2f7b113 (dispatch/20261207-074314-recurring-lesson-polish-pass-q
+    from con01) -> origin/master — verified — auto- — merged d2f7b113 (dispatch/20261207-074314-recurring-lesson-polish-pass-q
+    from con01) -> origin/master — verified — auto-closed [evt-84fece1f2eac8716]'
+- at: 2026-12-08 07:40
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-08 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-08: 17 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-049482bc8bc7` Fleet MCP inventory SSOT and reports — `R1:overdue`
+
+    - `lesson-06ecd4245705` ada-ocb tools MCP workflow card discovery — `R1:overdue`
+
+    - `lesson-163c276cd838` LLM Providers/Gemini API — `R1:overdue`
+
+    - `lesson-20426bdf933b` LLM Providers/LiteLLM near-cap class-alias 429 — `R1:overdue`
+
+    - `lesson-38e0e5554998` LLM Providers/Groq — `R1:overdue`
+
+    - `lesson-3da75cff08b2` SSOT-aligne'
+- at: 2026-12-08 07:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.60 > 1.5)'
+- at: 2026-12-08 07:40
+  from: mn01
+  text: claimed
+- at: 2026-12-08 07:41
+  from: chaba
+  text: started devin-task-20261208-074102-recurring-lesson-polish-pass-q on mn01 (dispatch executor=devin)
+- at: 2026-12-08 07:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-08 07:41
+  from: devin
+  text: 'polish pass started: refreshing flags via op:list content=1'
+- at: 2026-12-08 07:52
+  from: devin
+  text: 'lesson-polish 2026-12-08 DONE: 17/17 R1/R3/R4 flags cleared (before: 14x R1:overdue next_review=2026-12-07
+    + 3x R3:no-pointer; after: 0 polish flags, sig='''').
+
+
+    Actions:
+
+    - 14x R1:overdue -> /lesson re-file format=wikitext, content byte-identical, next_review staggered 2026-12-15..21
+    via sha1(slug)%7 (anti-mass-alignment, same rule as 12-03). no_th=true on all (13 Thai-bearing skip re-translate;
+    a13d6913fa2f Thai-free exempt stays exempt).
+
+    - 3x R3:no-pointer -> additive SSOT/KB pointer lines appen'
+- at: 2026-12-08 07:54
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261208-074102-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261208-'
+- at: 2026-12-08 07:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 07:54
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 07:54
+  from: chaba
+  text: pushed dispatch/20261208-074102-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-08 07:54
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 07:54
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 08:01
+  from: chaba
+  text: 'merge-sweep: merged ca313d62 (dispatch/20261208-074102-recurring-lesson-polish-pass-q from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-074102-recurring-lesson-polish-pass-q.md)
+    — auto-closed'
+- at: 2026-12-08 08:01
+  from: local
+  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged ca313d62 (dispatch/20261208-074102-recurring-lesson-polish-pass-q
+    from mn01) -> origin/master — verified — auto-c — merged ca313d62 (dispatch/20261208-074102-recurring-lesson-polish-pass-q
+    from mn01) -> origin/master — verified — auto-closed [evt-fe9994308beea909]'
+- at: 2026-12-08 08:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-074102-recurring-lesson-polish-pass-q,
+    branch dispatch/20261208-074102-recurring-lesson-polish-pass-q on mn01'
+- at: 2026-12-09 07:41
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-09 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-09: 12 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-14b954a10af8` mcp-focus-disappeared-empty-yaml — `R1:overdue`
+
+    - `lesson-2a11d7733e0f` owncloud-vs-gdrive-file-plane-assessment — `R3:no-pointer`
+
+    - `lesson-4fb9d2ceaa33` mddb-lab-cpu-spin-vector-trainer-root-cause — `R1:overdue`
+
+    - `lesson-552bed5c398b` candlestick-pattern-backtest-prb-cheatsheet — `R3:no-pointer`
+
+    - `lesson-620e9fdf3aff` ansible-galaxy-collections-for-chaba-efficiency — `R'
+- at: 2026-12-09 07:41
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-09 07:41
+  from: chaba
+  text: started devin-task-20261209-074153-recurring-lesson-polish-pass-q on tony-macbook (dispatch executor=devin)
+- at: 2026-12-09 07:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-09 07:42
+  from: devin
+  text: 'polish pass started: refreshing R1/R3/R4 flags via op:list content=1, then re-filing overdue lessons with
+    fresh next_review'
+- at: 2026-12-09 07:46
+  from: devin
+  text: 'lesson-polish 2026-12-09 DONE — before: 286 lessons, 96 flagged, 12 R1/R3/R4 (9x R1:overdue, 3x R3:no-pointer,
+    0x R4). After: 90 flagged, 0 R1/R3/R4.
+
+
+    Actions (all via POST /lesson upsert, format=wikitext):
+
+    - R1 overdue -> identical content re-filed, staggered next_review 2026-12-16..21 (sha1%7): 14b954a10af8->12-16,
+    4fb9d2ceaa33->12-18, 620e9fdf3aff->12-17, 751096f30ede->12-21, a3c239d5b1ed->12-18, b08308a3819d->12-19, ba2db0f8e0a7->12-16,
+    c3cf65922e93->12-16, e1e15af7e11d->12-16. Bodies verifi'
+- at: 2026-12-09 07:47
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261209-074153-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261209-'
+- at: 2026-12-09 07:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 07:47
+  from: chaba
+  text: 'session-end checkpoint 9ddc4fa6: 3 leftover file(s) committed'
+- at: 2026-12-09 07:47
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 07:47
+  from: chaba
+  text: pushed dispatch/20261209-074153-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-09 07:47
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 07:47
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 07:49
+  from: chaba
+  text: 'merge-sweep: merged 5709f99e (dispatch/20261209-074153-recurring-lesson-polish-pass-q from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-074153-recurring-lesson-polish-pass-q.md)
+    — auto-closed'
+- at: 2026-12-09 07:49
+  from: local
+  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged 5709f99e (dispatch/20261209-074153-recurring-lesson-polish-pass-q
+    from tony-macbook) -> origin/master — verified — merged 5709f99e (dispatch/20261209-074153-recurring-lesson-polish-pass-q
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-c0e3a645f84fd277]'
+- at: 2026-12-09 07:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-074153-recurring-lesson-polish-pass-q,
+    branch dispatch/20261209-074153-recurring-lesson-polish-pass-q on tony-macbook'
+- at: 2026-12-10 07:42
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-10 07:42
+  from: chaba
+  text: 'lesson-audit 2026-12-10: 8 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-4dd48148b1be` missed-job-sweep-and-safe-opencode-ha-tabs — `R1:overdue`
+
+    - `lesson-729dc156d0ac` jev-decision-layer-fleet-assessment — `R1:overdue`
+
+    - `lesson-7eddec51195b` served-writer-pruned-head-recovery — `R1:overdue`
+
+    - `lesson-7fd73f9d7e1f` quadlet-env-hardcoding-and-restart-starts-stopped-unit — `R1:overdue`
+
+    - `lesson-a2b76aec5181` compositional-image-generation-layers-inpainting — `'
+- at: 2026-12-10 07:42
+  from: con01
+  text: claimed
+- at: 2026-12-10 07:42
+  from: chaba
+  text: started devin-task-20261210-074240-recurring-lesson-polish-pass-q on con01 (dispatch executor=devin)
+- at: 2026-12-10 07:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-10 07:43
+  from: devin
+  text: 'polish pass started: fresh op:list content=1 -> 287 lessons, 8 R1/R3/R4 flags (8x R1:overdue next_review=2026-12-09,
+    0 R3/R4). Plan: re-file all 8 via /lesson upsert format=wikitext, staggered next_review 2026-12-17..23 via sha1(slug)%7,
+    no_th on all (Thai-bearing skip re-translation; lesson-4dd48148b1be Thai-free keeps exemption).'
+- at: 2026-12-10 07:44
+  from: devin
+  text: 'lesson-polish 2026-12-10 DONE: before 287 lessons / 8 R1-R4 flags -> after 287 lessons / 0 R1-R4 flags
+    (remaining: 87x R5 out-of-scope, 5x R2 human-gated). Actions — all 8x R1:overdue re-filed via POST /lesson upsert
+    format=wikitext, bodies byte-identical, learned_at/status/level preserved, staggered next_review=2026-12-19..23
+    (sha1(slug)%7), no_th on all (Thai-bearing skip re-translation; Thai-free lesson-4dd48148b1be keeps exemption):
+    lesson-4dd48148b1be->2026-12-23, lesson-729dc156d0ac->2026-'
+- at: 2026-12-10 07:46
+  from: chaba
+  text: 'merge-sweep: merged 441c1842 (dispatch/20261210-074240-recurring-lesson-polish-pass-q from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-074240-recurring-lesson-polish-pass-q.md)
+    — auto-closed'
+- at: 2026-12-10 07:46
+  from: local
+  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged 441c1842 (dispatch/20261210-074240-recurring-lesson-polish-pass-q
+    from con01) -> origin/master — verified — auto- — merged 441c1842 (dispatch/20261210-074240-recurring-lesson-polish-pass-q
+    from con01) -> origin/master — verified — auto-closed [evt-16abab47f72b11cd]'
+- at: 2026-12-10 07:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-074240-recurring-lesson-polish-pass-q,
+    branch dispatch/20261210-074240-recurring-lesson-polish-pass-q on con01'
+- at: 2026-12-10 07:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 07:49
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 07:49
+  from: chaba
+  text: pushed dispatch/20261210-074240-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-10 07:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 07:49
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261210-074240-recurring-lesson-polish-pass-q - not something
+    we can merge — close will block until merged'
+- at: 2026-12-11 07:41
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-11 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-11: 29 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-01ce25840fd0` education-wiki-cutover-runbook — `R1:overdue`
+
+    - `lesson-021c1115f64a` kk-mac-video-readiness-package-inventory — `R1:overdue`
+
+    - `lesson-263eef1b54f3` pattern-match-coding — `R1:overdue`
+
+    - `lesson-299755d6d6fa` ada-nest doc-pilot rough cut v1 retrospective — `R1:overdue`
+
+    - `lesson-34d534c1f525` gemini-developer-capabilities — `R1:overdue`
+
+    - `lesson-51569f4faa8f` Next-Concept'
+- at: 2026-12-11 07:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.08 > 0.7)'
+- at: 2026-12-11 07:41
+  from: mn01
+  text: claimed
+- at: 2026-12-11 07:42
+  from: chaba
+  text: started devin-task-20261211-074202-recurring-lesson-polish-pass-q on mn01 (dispatch executor=devin)
+- at: 2026-12-11 07:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-11 07:42
+  from: devin
+  text: 'polish pass started (dispatch 20261211-074202): refreshing R1/R3/R4 flags via op:list content=1'
+- at: 2026-12-11 07:49
+  from: devin
+  text: 'lesson-polish 2026-12-11 DONE: before 288 lessons / 116 flagged rows / 29 R1-R4 flags (28x R1:overdue next_review=2026-12-10,
+    1x R3:no-pointer devjev) -> after 288 lessons / 90 flagged rows / 0 R1-R4 (remainder R5 x87 + R2 thin x5, out
+    of scope).
+
+
+    Actions (all via board-api doors):
+
+    - 28x R1:overdue -> /lesson upsert format=wikitext, bodies byte-identical (27/28; lesson-021c1115f64a gained
+    === ไทย === via free TH leg, +1872ch, R5 cleared bonus), staggered next_review 2026-12-18..24 (sha1(slug)%7)'
+- at: 2026-12-11 07:50
+  from: chaba
+  text: 'merge-sweep: merged e0ae17ee (dispatch/20261211-074202-recurring-lesson-polish-pass-q from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261211-074202-recurring-lesson-polish-pass-q.md)
+    — auto-closed'
+- at: 2026-12-11 07:50
+  from: local
+  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged e0ae17ee (dispatch/20261211-074202-recurring-lesson-polish-pass-q
+    from mn01) -> origin/master — verified — auto-c — merged e0ae17ee (dispatch/20261211-074202-recurring-lesson-polish-pass-q
+    from mn01) -> origin/master — verified — auto-closed [evt-fcc2b18c45365398]'
+- at: 2026-12-11 07:51
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261211-074202-recurring-lesson-polish-pass-q,
+    branch dispatch/20261211-074202-recurring-lesson-polish-pass-q on mn01'
+- at: 2026-12-11 07:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-11 07:52
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-11 07:52
+  from: chaba
+  text: pushed dispatch/20261211-074202-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-11 07:52
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261211-074202-recurring-lesson-polish-pass-q - not something
+    we can merge — close will block until merged'
+- at: 2026-12-12 07:43
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-12 07:43
+  from: chaba
+  text: 'lesson-audit 2026-12-12: 23 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-03b1c122702c` ai-lane-delegation — `R1:overdue`
+
+    - `lesson-1dfbf4eb9840` Gemini API key inventory — per-lane keys, tiers and billing map — `R1:overdue`
+
+    - `lesson-1e9122cc4679` devnest-nlm-batch-lane — `R1:overdue`
+
+    - `lesson-32518e35af20` gold-thb-usd-vector-analysis — `R1:overdue`
+
+    - `lesson-384a0f4fe5f6` AI video quality architecture: story, assets, controls, scenes, and QC — `R1:overdue`'
+- at: 2026-12-12 07:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.70 > 0.7)'
+- at: 2026-12-12 07:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.20 > 1.5)'
+- at: 2026-12-12 07:43
+  from: tony-dell
+  text: claimed
+- at: 2026-12-12 07:44
+  from: chaba
+  text: started devin-task-25691212-074404-recurring-lesson-polish-pass-q on tony-dell (dispatch executor=devin)
+- at: 2026-12-12 07:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-12 07:45
+  from: devin
+  text: 'polish pass started (dispatch 20261212-074404): fresh op:list content=1 -> 288 lessons, 23 R1/R3/R4 flags
+    (23x R1:overdue next_review=2026-12-11, 0 R3/R4). Plan: re-file all 23 via /lesson upsert format=wikitext, staggered
+    next_review 2026-12-19..25 (sha1%7), no_th on Thai-bearing (2 Thai-free non-exempt omit no_th so TH leg can
+    run). Dup-hazard scan clean (0 wiki_title mismatches).'
+- at: 2026-12-12 07:51
+  from: devin
+  text: 'lesson-polish 2026-12-12 DONE: before 288 lessons / 111 flagged rows / 23 R1-R4 flags (23x R1:overdue next_review=2026-12-11,
+    0 R3/R4) -> after 288 lessons / 89 flagged rows / 0 R1-R4 (remainder R5 x86 + R2 thin x5, out of scope).
+
+
+    Actions (all via board-api /lesson door, format=wikitext):
+
+    - 23x R1:overdue -> re-file, bodies byte-identical (22/23; lesson-97fab8cdef0a gained === ไทย === +2207ch, R5
+    cleared bonus), staggered next_review 2026-12-19..25 (sha1(slug)%7), no_th on 21 Thai-bearing, omit'
+- at: 2026-12-12 07:54
+  from: tony-dell
+  text: 'finished (ok): exit=0 :04:43.052Z, org.opencontainers.image.licenses=MIT, org.opencontainers.image.version=1.11.0)
+    | devin-task-2569121'
+- at: 2026-12-12 07:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 07:54
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 07:54
+  from: chaba
+  text: pushed dispatch/25691212-074404-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-12 07:54
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-12 07:55
+  from: chaba
+  text: auto-merged b41c6989 (dispatch/25691212-074404-recurring-lesson-polish-pass-q) → origin/master
+- at: 2026-12-12 07:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691212-074404-recurring-lesson-polish-pass-q,
+    branch dispatch/25691212-074404-recurring-lesson-polish-pass-q'
+- at: 2026-12-12 08:01
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-13 07:45
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-13 07:45
+  from: chaba
+  text: 'lesson-audit 2026-12-13: 30 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-05458fe8e5d3` ai-product-photo-github-repos-2026 — `R1:overdue`
+
+    - `lesson-0bc71d5320bf` cutting Devin spend — lanes and the rainy-day gap — `R1:overdue`
+
+    - `lesson-15b65c7e302b` openchamber-setup-tony-dell — `R1:overdue`
+
+    - `lesson-1c13e399462b` thai-gold-baht-weight-965-pricing — `R1:overdue`
+
+    - `lesson-2113593b0847` vi-quant-hybrid-framework — `R3:no-pointer`
+
+    - `lesson-2b34e6957aa1` vorte'
+- at: 2026-12-13 07:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-13 07:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.36 > 0.75)'
+- at: 2026-12-13 07:45
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-13 07:45
+  from: con01
+  text: claimed
+- at: 2026-12-13 07:46
+  from: chaba
+  text: started devin-task-20261213-074618-recurring-lesson-polish-pass-q on con01 (dispatch executor=devin)
+- at: 2026-12-13 07:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-13 07:46
+  from: devin
+  text: 'polish pass started (dispatch 20261213-074618): refreshing flags via op:list content=1, then R1/R3/R4-only
+    actions per standing spec'
+- at: 2026-12-13 07:58
+  from: devin
+  text: 'lesson-polish 2026-12-13 DONE: before 297 lessons / 110 flagged rows / 30 R1-R4 flags (26x R1:overdue next_review=2026-12-12,
+    4x R3:no-pointer, 0 R4) -> after 297 lessons / 83 flagged rows / 0 R1-R4 (remainder R5 x79 + R2 thin x5, out
+    of scope).
+
+
+    Actions (all via board-api /lesson door, format=wikitext):
+
+    - 26x R1:overdue -> re-file, bodies verbatim, staggered next_review 2026-12-20..26 (sha1(slug)%7); no_th on
+    17 Thai-bearing + 1 exempt; no_th omitted on 9 Thai-free non-exempt -> 8 gained === ไท'
+- at: 2026-12-13 08:01
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-074618-recurring-lesson-polish-pass-q/transcript.json
+    | devin-t'
+- at: 2026-12-13 08:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 08:01
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 08:01
+  from: chaba
+  text: pushed dispatch/20261213-074618-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-13 08:01
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py
+    tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py
+    tests/board/test_board_api_liveness.py tests/b
+- at: 2026-12-13 08:01
+  from: chaba
+  text: auto-merged b149f1c1 (dispatch/20261213-074618-recurring-lesson-polish-pass-q) → origin/master
+- at: 2026-12-13 08:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-074618-recurring-lesson-polish-pass-q,
+    branch dispatch/20261213-074618-recurring-lesson-polish-pass-q'
+- at: 2026-12-13 08:02
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 claim:
-  since: 2026-12-06 07:40
+  since: 2026-12-13 07:45
 review_kind: verify
 note: '[verify 2026-11-27] Polish logs had landed in MDDB but audit reports conflicted; re-ran audit (0 R1/R3/R4),
   regenerated reports + lesson-polish-after-2026-11-27.json (edd946f654), posted before/after to both cards.'
@@ -938,5 +1514,5 @@ requests:
   executed: 2026-11-30 none
 auto_close:
   by: merge-sweep
-  at: 2026-12-05 08:34
+  at: 2026-12-13 08:02
   note: verified — evidence checks green, closing itself

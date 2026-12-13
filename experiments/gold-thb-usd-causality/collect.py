@@ -28,13 +28,14 @@ Usage:
     python3 collect.py            # update all series
     python3 collect.py --dry-run  # print what would be appended
 """
+import bisect
 import csv
 import json
 import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -46,14 +47,25 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 #            'inv_close' writes date,close of 1/price (USD->EUR convention)
 SERIES = {
     "xau_usd.csv": ("GC=F", "close", None),
+    # OHLC twin of xau_usd — opens feed --fill next-open backtests
+    # (live/paper_trade.py). Same GC=F source; close col kept in sync.
+    "xau_usd_ohlc.csv": ("GC=F", "ohlc", None),
     "usd_thb.csv": ("THB=X", "ohlc", None),
     "usd_eur.csv": ("EURUSD=X", "inv_close", None),
     "xag_usd.csv": ("SI=F", "close", None),
     "wti.csv": ("CL=F", "close", None),
     "brent.csv": ("BZ=F", "close", None),
+    "gld.csv": ("GLD", "close", None),       # SPDR gold ETF — flow proxy
+    "dxy.csv": ("DX-Y.NYB", "close", None),  # ICE dollar index
+    "vix.csv": ("^VIX", "close", None),      # equity risk sentiment
+    "zq.csv": ("ZQ=F", "close", None),       # fed funds futures -> policy path
+    "gdx.csv": ("GDX", "close", None),       # gold miners ETF -> leverage gauge
+    "spx.csv": ("^GSPC", "close", None),     # S&P 500 -> risk benchmark
+    "hg.csv": ("HG=F", "close", None),       # copper -> growth proxy
 }
 
 BOOTSTRAP_DAYS = 365 * 12  # ~12y for new files (covers 2014+ aligned range)
+GAP_DAYS = 10              # calendar-day hole inside a series -> backfill
 
 # file -> FRED series id (fredgraph.csv, no key required)
 FRED_SERIES = {
@@ -61,6 +73,10 @@ FRED_SERIES = {
     "nominal10y.csv": "DGS10",
     "fedfunds.csv": "DFF",
     "breakeven10y.csv": "T10YIE",
+    "fed_balance.csv": "WALCL",             # Fed balance sheet (weekly)
+    "dgs2.csv": "DGS2",                      # 2y nominal -> 2s10s curve
+    "dfii5.csv": "DFII5",                    # 5y TIPS real yield
+    "t5yie.csv": "T5YIE",                    # 5y breakeven inflation
 }
 
 
@@ -151,19 +167,23 @@ def merge_fred(fname, dry=False):
     header, existing = load_csv(path)
     last = max(existing) if existing else None
     bars = fetch_fred(sid)
-    if last is not None:
-        bars = {d: v for d, v in bars.items() if d > last}
-    added = 0
+    # merge the full fetched history, not just >last: fredgraph returns
+    # everything anyway, and this self-heals internal holes + revisions
     rows = dict(existing)
+    added = revised = 0
     for d in sorted(bars):
-        rows[d] = [f"{bars[d]:.4f}".rstrip("0").rstrip(".")]
-        added += 1
+        val = [f"{bars[d]:.4f}".rstrip("0").rstrip(".")]
+        if d not in rows:
+            added += 1
+        elif rows[d] != val:
+            revised += 1
+        rows[d] = val
     status = "DRY " if dry else ""
     print(f"{status}{fname}: FRED {sid} last={last} fetched={len(bars)} "
-          f"added={added} total={len(rows)}")
-    if not dry and added:
+          f"added={added} revised={revised} total={len(rows)}")
+    if not dry and (added or revised):
         write_csv(path, header or ["date", "close"], rows)
-    return added
+    return added + revised
 
 
 def load_csv(path):
@@ -183,17 +203,50 @@ def write_csv(path, header, rows):
             w.writerow([d] + rows[d])
 
 
-def merge_series(fname, dry=False):
+XAU_PAIR = ("xau_usd.csv", "xau_usd_ohlc.csv")
+XAU_RET_LIMIT = 0.15   # gold never legitimately moves >15%/day
+                       # (worst real day ~12%, 2026-01-30)
+
+
+def first_gap_start(existing):
+    """Earliest date preceding an internal hole > GAP_DAYS, else None."""
+    ds = sorted(existing)
+    for a, b in zip(ds, ds[1:]):
+        da = date.fromisoformat(a)
+        db = date.fromisoformat(b)
+        if (db - da).days > GAP_DAYS:
+            return a
+    return None
+
+
+def merge_series(fname, dry=False, bars=None):
     symbol, kind, _ = SERIES[fname]
     path = DATA / fname
     header, existing = load_csv(path)
     last = max(existing) if existing else None
 
-    if last is None:
-        bars = fetch_bars(symbol, since="2014-01-01")  # match aligned range
-    else:
-        bars = fetch_bars(symbol, days=40)  # catch-up window
-    added = 0
+    if bars is None:
+        if last is None:
+            bars = fetch_bars(symbol, since="2014-01-01")
+        else:
+            # widen the tail window when stale so multi-week outages
+            # self-heal
+            stale = (date.today() - date.fromisoformat(last)).days
+            days = max(40, stale + 15)
+            bars = fetch_bars(symbol, days=days)
+
+    # internal holes: one deep fetch from the earliest gap start covers
+    # every later gap too (merge below dedupes by date)
+    gap_start = first_gap_start(existing) if existing else None
+    if gap_start:
+        try:
+            deep = fetch_bars(symbol, since=gap_start)
+            bars.update({d: b for d, b in deep.items() if d not in bars})
+            print(f"  {fname}: gap backfill since {gap_start} "
+                  f"(+{len(deep)} bars fetched)")
+        except Exception as e:
+            print(f"ERROR {fname} gap backfill: {e}", file=sys.stderr)
+
     if kind == "close":
         want_header = ["date", "close"]
         convert = lambda b: [f"{b['c']:.6f}".rstrip("0").rstrip(".")]
@@ -207,11 +260,53 @@ def merge_series(fname, dry=False):
 
     header = header or want_header
     rows = dict(existing)
+    added = 0
     for d, b in bars.items():
-        if last and d <= last:
-            continue
+        if d in rows:
+            continue            # existing rows are frozen (point-in-time)
         rows[d] = convert(b)
         added += 1
+
+    # Bad-print guards (OPS-2298 warn / OPS-2336 reject):
+    #  - xau pair: |close/prev-1| > 15% is impossible for gold
+    #    (worst real day ~12%, 2026-01-30) -> drop the row. Frozen
+    #    rows are permanent, so warn-only is too late for these.
+    #    The two xau files share ONE GC=F fetch (see main()), so a
+    #    one-sided glitch can't diverge them.
+    #  - other series: warn-only >15% — VIX/GDX/oil move that much
+    #    legitimately, so rejection would lose real data.
+    if added:
+        dates = sorted(rows)
+        closes = {}
+        for d in dates:
+            try:
+                closes[d] = float(rows[d][-1])
+            except (TypeError, ValueError):
+                pass
+        for d in sorted(x for x in bars if x not in existing):
+            i = bisect.bisect_left(dates, d) - 1
+            while i >= 0 and dates[i] not in closes:
+                i -= 1
+            if i < 0 or d not in closes:
+                continue
+            prev, cur = closes[dates[i]], closes[d]
+            if not prev:
+                continue
+            jump = cur / prev - 1
+            if fname in XAU_PAIR and abs(jump) > XAU_RET_LIMIT:
+                del rows[d]
+                closes.pop(d, None)  # don't let the bad tick poison
+                                    # the next day's prev-close check
+                added -= 1
+                print(f"  REJECT {fname}: {d} close {cur} is "
+                      f"{jump * 100:+.1f}% vs {dates[i]} {prev} — "
+                      f"impossible for gold, not appended",
+                      file=sys.stderr)
+            elif abs(jump) > 0.15:
+                print(f"  WARN {fname}: {d} close {cur} is "
+                      f"{jump * 100:+.1f}% vs {dates[i]} {prev} — "
+                      f"suspect tick, verify source",
+                      file=sys.stderr)
 
     status = "DRY " if dry else ""
     print(f"{status}{fname}: {symbol} last={last} fetched={len(bars)} "
@@ -221,13 +316,38 @@ def merge_series(fname, dry=False):
     return added
 
 
+def _xau_shared_bars():
+    """One GC=F fetch shared by xau_usd.csv + xau_usd_ohlc.csv.
+
+    Both files previously fetched GC=F independently — a transient
+    glitch in one response could write divergent closes for the same
+    date (OPS-2336). Sharing one fetch makes divergence impossible;
+    the window covers whichever file is staler.
+    """
+    lasts = []
+    for fname in XAU_PAIR:
+        _, ex = load_csv(DATA / fname)
+        lasts.append(max(ex) if ex else None)
+    if any(l is None for l in lasts):
+        return fetch_bars("GC=F", since="2014-01-01")
+    stale = max((date.today() - date.fromisoformat(l)).days
+                for l in lasts)
+    return fetch_bars("GC=F", days=max(40, stale + 15))
+
+
 def main():
     dry = "--dry-run" in sys.argv
     DATA.mkdir(exist_ok=True)
     total = 0
+    xau_bars = None
     for fname in SERIES:
         try:
-            total += merge_series(fname, dry=dry)
+            if fname in XAU_PAIR:
+                if xau_bars is None:
+                    xau_bars = _xau_shared_bars()
+                total += merge_series(fname, dry=dry, bars=xau_bars)
+            else:
+                total += merge_series(fname, dry=dry)
         except Exception as e:
             print(f"ERROR {fname}: {e}", file=sys.stderr)
     for fname in FRED_SERIES:

@@ -1,0 +1,78 @@
+id: kasset-timer-watchdog
+title: 'kasset/portfolio timers: dead-man watchdog coverage'
+column: review
+updated: 2026-12-13 10:33
+priority: medium
+tags:
+- kasset,ops,watchdog
+spec: 'Gold pipeline has gold_ext_watchdog/gold_report_watchdog pattern (live/ scripts checking state freshness).
+  KAsset side has none: if tony-dell dies or timers stall, kasset_summary.json -> My-Funds-Portfolio and My-Portfolio
+  pages go silently stale. Extend the watchdog (or a sibling check on idc03) to alert when ~/bank-harvest/kasset_summary.json,
+  my_funds_state.json, my_portfolio_state.json, or gold-eval state files exceed their expected cadence (kasset-trade-harvest
+  weekly Sun 05:30, my-page jobs 30m). Done: stale-state produces a visible alert, not silence.'
+ref: OPS-2254
+comms:
+- at: 2026-12-13 09:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:26
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-13 10:26
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 10:27
+  from: idc03
+  text: claimed
+- at: 2026-12-13 10:27
+  from: chaba
+  text: '[auto-dispatch] wave 53 (2026-12-13 10:27): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: run ended with no exit record (not surveyed) — the verified gate decides from the deliverable
+- at: 2026-12-13 10:27
+  from: chaba
+  text: run finished (unknown) → review
+- at: 2026-12-13 10:27
+  from: chaba
+  text: started devin-task-kasset-timer-watchdog-1797132438 on idc03 (dispatch executor=kk_mac_local)
+- at: 2026-12-13 10:27
+  from: local
+  text: 'pub milestone: card finish: kasset-timer-watchdog on idc03 — finished (unknown) → review — finished (unknown)
+    → review [evt-352c4a23f75298a2]'
+- at: 2026-12-13 10:28
+  from: chaba
+  text: kk_mac_local artifact landed evals/kk-mac-lane/out/kasset-timer-watchdog.json — verifier pass (eval_tokens=959)
+- at: 2026-12-13 10:28
+  from: chaba
+  text: ran under executor=kk_mac_local provider=ollama model=qwen3:8b
+- at: 2026-12-13 10:28
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-13 10:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-kasset-timer-watchdog-1797132438,
+    branch dispatch/kasset-timer-watchdog-1797132438'
+- at: 2026-12-13 10:33
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-kasset-timer-watchdog-1797132438 on idc03 — if the
+    work was never pushed it may be gone'
+- at: 2026-12-13 10:33
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
+    owns the close decision'
+action:
+  type: dispatch
+  status: done
+  task_class: summary
+  executor: kk_mac_local
+  runner: idc03
+  repo: chaba
+  attempts: 1
+  result: ' finished (unknown) — see `devin-dispatch logs `'
+  sweep:
+    session_gone: 2026-12-13 10:33
+claim:
+  since: 2026-12-13 10:27
+review_kind: verify

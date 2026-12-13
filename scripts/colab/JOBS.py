@@ -68,7 +68,9 @@ if mode == 'cpu-spin':
     _x = 1.0000001
     def _tick():
         global _x
-        for _i in range(20000):
+        # 2k iters/tick: a 20k tick took ~22s on a loaded host, blowing
+        # straight past MAX_S before the loop could re-check the clock.
+        for _i in range(2000):
             _x = (_x * 1.0000001) % 97.0
 
 _n = 0
@@ -261,6 +263,7 @@ JOBS = [
     {"name": "t4-session-warmup", "scope": "env",
      "artifacts": ["queue/warmup/{boot_id}.json"],
      "timeout_s": 330,
+     "gpu_gb": 1,           # quota hint only — not a fit check
      "run": _WARMUP_RUN},
 
     # ---- 2. restore HF hub cache from Drive (big CPU-bound extract) -------
@@ -305,7 +308,12 @@ JOBS = [
     # ---- 3. shared deps — packs may still declare their own prep ----------
     {"name": "deps", "scope": "env",
      "prep": "apt-get install -y -qq zstd >/dev/null 2>&1 || true;"
-             " pip install -q pyyaml huggingface-hub",
+             # huggingface-hub pinned >=1.26: Colab's diffusers imports
+             # resolve_revision — a hub 1.26+ API absent from 0.x AND
+             # early 1.x (Colab ships the latter). The earlier <1.0 pin
+             # was the wrong direction; corrected 2026-12-07 after
+             # doc-v2-rerender-shots failed 3 passes on it.
+             " pip install -q pyyaml 'huggingface-hub>=1.26,<2'",
      "run": "import yaml,huggingface_hub;"
             "print('deps ok: pyyaml',yaml.__version__)"},
 
@@ -324,6 +332,7 @@ JOBS = [
      "artifacts": ["queue/assessments/devnest-heldout-{boot_id}.json",
                    "queue/assessments/devnest-heldout-{boot_id}.md"],
      "timeout_s": 1200,
+     "gpu_gb": 4,           # quota hint only — TFLOPs/H2D battery on GPU
      "run": _HELDOUT_RUN},
 
     # ---- 6. repack hub cache for the next runtime (verify-before-mark) --

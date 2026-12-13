@@ -180,8 +180,61 @@ class TimerProblems(unittest.TestCase):
             (d / "demo.timer").write_text("[Timer]\n")
 
             def fake_ctl(*args):
-                return 0, "enabled" if args[0] == "is-enabled" \
-                    else "active"
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime="
+                               "Sun 2026-12-06 20:32:00 +07\n"
+                               "NextElapseUSecMonotonic=infinity\n")
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, _ = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+
+    def test_active_but_elapsed_timer_flagged(self):
+        # 2026-12-06 idc02 wedge: 'active (elapsed)' + Trigger: n/a —
+        # is-active passes, no next elapse means it never fires again.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text("[Timer]\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime=\n"
+                               "NextElapseUSecMonotonic=infinity\n")
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, info = mod.timer_problems("demo")
+        self.assertIn("timer-no-next-elapse", probs)
+        self.assertEqual(info["timer_next_elapse"], "none")
+
+    def test_active_timer_with_elapse_clean(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text("[Timer]\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime="
+                               "Sun 2026-12-06 20:32:00 +07\n"
+                               "NextElapseUSecMonotonic=infinity\n")
+                return 0, ""
 
             with patch.object(mod, "UNIT_DIR", d), \
                     patch.object(mod, "systemctl_user", fake_ctl):

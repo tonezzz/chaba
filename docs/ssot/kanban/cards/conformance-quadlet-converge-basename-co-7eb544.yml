@@ -1,0 +1,120 @@
+id: conformance-quadlet-converge-basename-co-7eb544
+title: 'conformance: quadlet converge basename collision on idc03 (chaba-postgres/chaba-redis flat vs dir copies)'
+column: done
+updated: 2026-12-10 10:19
+priority: medium
+tags:
+- conformance
+- ansible
+- quadlets
+spec: 'container-quadlet-converge.yml fileglobs stacks/<host> depth<=2 and flattens to basename dest — stacks/idc03/chaba-postgres.container
+  and stacks/idc03/chaba-postgres/chaba-postgres.container (same for chaba-redis) collide on ~/.config/containers/systemd/<name>.container;
+  copy-loop order picks the winner and a future functional edit to one copy can be silently shadowed (today diff
+  is comment-only). Fix: keep the <svc>/ dir canonical and delete the flat duplicates, or make the playbook/audit
+  fail on basename collisions. Evidence: docs/reports/conformance/verdicts/ansible-playbooks-container-quadlet-converge-yml.json'
+ref: OPS-2145
+comms:
+- at: 2026-12-09 21:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-10 10:07
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-10 10:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-10 10:07
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.75 > 0.7)'
+- at: 2026-12-10 10:08
+  from: con01
+  text: claimed
+- at: 2026-12-10 10:08
+  from: chaba
+  text: '[auto-dispatch] wave 50 (2026-12-10 10:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:09
+  from: chaba
+  text: started devin-task-20261210-100857-container-quadlet-converge-yml on con01 (dispatch executor=devin)
+- at: 2026-12-10 10:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): stacks/<host>/ holds both flat *.container files and <svc>/ dirs; the quadlet
+    co; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; [conformance-cloudflare-dns-converge-drift-detection]
+    primer injected 8 lesson(s; Ansible-regenerated quadlets can drop `EnvironmentFile=` silently — diff the gen;
+    DRIFT-AUDIT field order is a contract: playbook=/host=/drift=/detail= must stay ; Podman quadlet `print`/`list`
+    only resolve quadlets already i'
+- at: 2026-12-10 10:11
+  from: devin
+  text: 'progress: flat stacks/idc03/{chaba-postgres,chaba-redis}.container duplicates deleted (<svc>/ dirs kept
+    canonical; postgres comment-only diff merged into canonical). Playbook now asserts unique basenames across deployable
+    quadlets; quadlet-catalog-audit.py gained a BASENAME-COLLISION repo check wired into the deduped inbox signature.
+    Verified: ansible --syntax-check OK; localhost test play shows deploy=20 uniq=20 pass and fails on a planted
+    dup.'
+- at: 2026-12-10 10:11
+  from: devin
+  text: 'done: committed f8a9b3fd500 on dispatch/20261210-100857-container-quadlet-converge-yml (not pushed). Flat
+    stacks/idc03/{chaba-postgres,chaba-redis}.container deleted — <svc>/ dirs canonical; postgres comment-only diff
+    merged into canonical. Playbook asserts unique basenames over deployable quadlets (verified pass + planted-collision
+    fail via localhost test play). quadlet-catalog-audit.py now reports BASENAME-COLLISION repo-side, wired into
+    deduped inbox signature. Outcome doc: dispatch-outcome-2'
+- at: 2026-12-10 10:16
+  from: con01
+  text: 'finished (ok): exit=0 d card comms posted. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261210-100857-container-quadl'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 10:16
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:16
+  from: chaba
+  text: pushed dispatch/20261210-100857-container-quadlet-converge-yml to origin
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out,
+    tests/board/test_lane_envelope_staging.py::QueueEnvelopeStagingTest::test_staged_card_claims_on_capable_host'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: auto-merged 749cfb69 (dispatch/20261210-100857-container-quadlet-converge-yml) → origin/master
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-100857-container-quadlet-converge-yml,
+    branch dispatch/20261210-100857-container-quadlet-converge-yml'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-100857-container-quadlet-converge-yml no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261210-100857-container-quadlet-converge-yml on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-10 10:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 d card comms posted. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261210-100857-container-quadlet-converge-yml/transcript.json
+    | devin-task-20261210-100857-container-quadlet-converge-yml.service: Consumed 14.535s CPU time.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-10 10:16
+    session_gone: 2026-12-10 10:16
+claim:
+  since: 2026-12-10 10:08
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:19
+  note: verified — evidence checks green, closing itself

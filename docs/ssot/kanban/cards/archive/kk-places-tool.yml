@@ -1,0 +1,388 @@
+id: kk-places-tool
+title: kk-places tool — Google Places lookup for lane members
+column: done
+updated: 2026-12-09 04:24
+ref: OPS-0506
+comms:
+- at: 2026-10-12 13:59
+  from: devin
+  text: card captured via board-api
+- at: 2026-10-12 14:02
+  from: devin
+  text: Tested both Gemini keys against places.googleapis.com/v1/places:searchText — 401 API-keys-not-supported
+    on both. AI Studio keys are scoped to Generative Language; Places (New) needs a Maps Platform API key created
+    in GCP console + Places API enabled on the project. No existing key works — the request stands (5 min in console,
+    stays free under 10k/SKU cap).
+- at: 2026-10-13 15:40
+  from: devin
+  text: 'Partially superseded by place_report (KNB-0574, shipped e24b14d): maps-link -> resolved place -> public
+    CMS page -> LINE reply. Places API would still add ratings/hours/open-now — keep this card only if that enrichment
+    is wanted; the ask-once-get-page flow already works.'
+- at: 2026-10-26 13:20
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+- at: 2026-10-26 15:17
+  from: tony
+  text: 'answered the-basic-maps-link-to-public-17f71d: use my google api key for now, verify if it includes maps
+    api.'
+- at: 2026-10-26 15:17
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-14 14:14
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:14
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:25
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:43
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:45
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 19:02
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:26
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:16
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:19
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:09
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:11
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:03
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:05
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:47
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-22 07:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
+- at: 2026-11-23 14:07
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:20
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:11
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:24
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:33
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:41
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:43
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:10
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:51
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:50
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:59
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:02
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:06
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:28
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:40
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:53
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:57
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:57
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:58
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:01
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:05
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:35
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:52
+  from: chaba
+  text: 'TRIAGE 2026-11-26 batch 2: DECISION NEEDED: split needed - chaba tool implementation is dispatchable, but
+    the spec also bundles runner-agent scp deployment to four hosts (human/ops). Confirm split before arming.'
+- at: 2026-11-26 20:59
+  from: chaba
+  text: 'HUMAN CALL 2026-11-26: DECISION 2026-11-26 Tony: split. Implement the kk-places tool in the chaba repository
+    only - Google Places lookups for l'
+- at: 2026-11-26 21:00
+  from: tony
+  text: queued for processing
+- at: 2026-11-26 21:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.37 > 0.7)'
+- at: 2026-11-26 21:00
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-26 21:01
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 21:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 21:03
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 21:03
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 21:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-11-26 22:22
+  from: mn01
+  text: claimed
+- at: 2026-11-26 22:22
+  from: chaba
+  text: started devin-task-20261126-222251-decision-2026-11-26-tony-split on mn01 (dispatch)
+- at: 2026-11-26 22:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-pin-contract-merge-gate] 2026-11-25 14:10 (+07): gate gap recurred
+    — com; `test_render_jobs.py::GeneratedTree` pins systemd/generated/ == render(manifest); mn01 lacks pytest entirely
+    — dispatch merges originating there fail-closed at th; [adobe-stock-illustration-pivot-test] primer injected
+    8 lesson(s): /home/tony/an; [camwall-retire-to-wiki] primer injected 8 lesson(s): no chaba-audit.service/cha;
+    [camwall-retire-to-wiki] primer injected 8 lesson(s): no chab'
+- at: 2026-11-26 22:32
+  from: devin
+  text: 'dispatch started on mn01 worktree — staging ada-voice drop: tools.d/kk_places.py (Places API New lookup
+    + place-<slug> dossier save-back per docs/kb/lane-place-reports.md), manifest+tool_guide fragments, smoke scenario,
+    count_cap patch, persons.kk/kk-cms-only/kk-parity includes, ssot.tools row, no-network drop test. No host deploy/scp
+    per split decision.'
+- at: 2026-11-26 22:53
+  from: devin
+  text: 'DONE (chaba-repo half of the split). Registered tool: kk_places — ada-voice drop 23 staged under integrations/ada-voice/
+    (tools.d module + manifest + tool_guide fragments + smoke scenario + count_cap 113->114 patch), persons.kk/kk-cms-only/kk-parity
+    includes, ssot.tools places.lookup row, README drop section, job trail docs/ssot/jobs/ada/2026-11-26-kk-places-tool.yml.
+    Google Places API (New) searchText/details -> structured facts + place-<slug> dossier save-back (private default,
+    public confirm-'
+- at: 2026-11-26 22:55
+  from: chaba
+  text: 'merge-sweep: devin-task-20261126-222251-decision-2026-11-26-tony-split no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-26 22:55
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261126-222251-decision-2026-11-26-tony-split on mn01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-26 23:16
+  from: mn01
+  text: 'finished (ok): exit=0 65e4112`+ are on the dispatch branch, unpushed, and the card has the final comms
+    entry. | devin-task-20261126-222'
+- at: 2026-11-26 23:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-26 23:16
+  from: chaba
+  text: 'session-end checkpoint b912e8cd: 1 leftover file(s) committed'
+- at: 2026-11-26 23:16
+  from: chaba
+  text: banked 825 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-26 23:16
+  from: chaba
+  text: pushed dispatch/20261126-222251-decision-2026-11-26-tony-split to origin
+- at: 2026-11-26 23:16
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 7a87e8efc8)
+
+    Updating files:  35% (6075/17208)
+
+    Updating files:  36% (6195/17208)
+
+    Updating files:  37% (6367/17208)
+
+    Updating files:  38% (6540/17208)
+
+    Updating files:  3 — close will block until merged'
+- at: 2026-11-26 23:16
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-26 23:27
+  from: tony
+  text: '[verify 2026-11-26] VERIFIED — chaba-repo half re-landed on origin/master as 137884b843 (implementation)
+    + 48f040bfa7 (outcome). Dispatch branch b912e8cdc3 had never auto-merged (worktree add failure); cherry-picked
+    only the drop and outcome commits, skipping the two stale ssot.dev-system.assessment.yml checkpoint commits.
+    Registered tool: kk_places — staged under integrations/ada-voice/ (tools.d module, manifest + tool_guide fragments,
+    smoke scenario, count_cap patch), with persons.kk/kk-cms-on'
+- at: 2026-11-26 23:27
+  from: tony
+  text: closed by tony
+- at: 2026-11-30 21:14
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261126-222251-decision-2026-11-26-tony-split
+    head b912e8cd → origin refs/heads/wip/dispatch/20261126-222251-decision-2026-11-26-tony-split'
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (8d in done, board over card cap)
+requests:
+- id: the-basic-maps-link-to-public-17f71d
+  ask: The basic maps-link to public CMS page to LINE reply flow has already shipped via KNB-0574, and the original
+    Google Places lookup task requires a newly created Maps Platform API key with the Places API enabled in the
+    GCP console. We need to decide whether to invest the effort to add Places API enrichment (ratings, hours, open-now)
+    or leave the working flow as-is.
+  options:
+  - ★ Create a Maps Platform API key in the GCP console, enable the Places API, and implement the ratings/hours/open-now
+    enrichment in chaba
+  - Postpone this card indefinitely since the current place_report flow (KNB-0574) already meets the core requirement
+    without Places API enrichment
+  - Close this card as obsolete given that the core ask is partially superseded by e24b14d
+  status: answered
+  at: 2026-10-26 13:20
+  from: backlog-spec-enrich
+  answer: use my google api key for now, verify if it includes maps api.
+spec: 'DECISION 2026-11-26 Tony: split. Implement the kk-places tool in the chaba repository only - Google Places
+  lookups for lane members following the existing tool contract pattern, with manifest and tool_guide entries and
+  a no-network adapter test. Do NOT scp runner-agent.py to any host; host deployment stays a human/Ansible action.
+  Done: tool-lint clean, chaba gate green, outcome names the registered tool.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  attempts: 1
+  repo: chaba
+  runner: mn01
+  sweep:
+    stale_running: 2026-11-26 22:55
+    dirty: 1
+  result: 'exit=0 65e4112`+ are on the dispatch branch, unpushed, and the card has the final comms entry. | devin-task-20261126-222251-decision-2026-11-26-tony-split.service:
+    Consumed 2min 4.623s CPU time over 30min 25.489s wall clock time, 1.2G memory peak.'
+claim:
+  since: 2026-11-26 22:22
+review_kind: verify

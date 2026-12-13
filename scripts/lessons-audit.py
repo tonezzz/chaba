@@ -77,6 +77,14 @@ WORKERS = max(1, int(os.environ.get("LESSON_AUDIT_WORKERS", "8")))
 QUEUE_ENABLED = os.environ.get("LESSON_POLISH_QUEUE", "1") != "0"
 LOOPBACK_API = "http://127.0.0.1:8787"
 
+# body_len markup strip: tag-shaped only (<h3>, </p>, <a href="..">,
+# comments). A bare <[^>]+> eats comparison/math text (EBITDA<3,
+# <200w SMA, <= 14) and JSX component names (<Alert.Title>) — the
+# latter are lesson content in panelui-*/media lessons, so the tag
+# name stays [a-zA-Z][a-zA-Z0-9]* with no '.'/'-' and they count.
+TAG_STRIP = re.compile(r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?/?>",
+                       re.S)
+
 # Standing spec — written once at card creation; on_exists:'queue'
 # re-arms never rewrite it, so it must stay self-contained. The
 # per-run flagged list travels in card comms + the audit JSON instead.
@@ -187,7 +195,7 @@ def audit_one(slug, topic, level, nxt, content):
         flags.append("R1:no-next-review")
     elif nxt < TODAY:
         flags.append("R1:overdue")
-    body_len = len(re.sub(r"<[^>]+>", "", content or "").strip())
+    body_len = len(TAG_STRIP.sub("", content or "").strip())
     if body_len < 500:
         flags.append(f"R2:thin({body_len}ch)")
     if re.search(r"verdict|decision|winner|recommend", content or "", re.I) and \

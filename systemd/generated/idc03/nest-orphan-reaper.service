@@ -1,0 +1,10 @@
+[Unit]
+Description=nest-worker orphan pack-runner reaper — SIGTERM procs reparented off live claims (job:nest-orphan-reaper, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job nest-orphan-reaper --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

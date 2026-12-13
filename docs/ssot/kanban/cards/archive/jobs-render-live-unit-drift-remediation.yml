@@ -1,0 +1,159 @@
+id: jobs-render-live-unit-drift-remediation
+title: Remediate live installed-unit drift found by jobs-render-drift gate (15 FAILs)
+column: done
+updated: 2026-12-13 04:25
+spec: 'First run of scripts/ops/jobs-render-drift.py (wired phase-1 of ansible-audit-board.sh by card jobs-render-drift-gate-wiring)
+  found real drift between ssot.jobs.yml renders and installed ~/.config/systemd/user units. Until remediated the
+  daily audit lane fails at phase-1.
+
+
+  FAILs (verify with: python3 scripts/ops/jobs-render-drift.py):
+
+  - idc03: orphan chaba-jobs.service + chaba-jobs.timer — dispatcher fully migrated (zero dispatch:dispatcher jobs
+  in manifest); delete unit files + daemon-reload.
+
+  - tony_omen: orphan devin-cli-summaries-prune.{service,timer} and flood-alert.{service,timer} — jobs removed/disabled
+  but unit files remain; delete + daemon-reload.
+
+  - tony_omen: devin-summaries-sync.service ExecStart drift — installed has extra --max-writes 5 --write-delay 2
+  vs manifest; re-install rendered unit (or update manifest if the args are intended).
+
+  - tony_omen + mn01 + macbook: devin-taskdir-prune.service carries ConditionPathExists=%h/CascadeProjects/chaba/scripts/devin/taskdir-prune.py
+  that the manifest does not declare (idc03/tony_dell installs do NOT have it — inconsistent); either add condition_path:
+  to the three manifest entries or re-install rendered units.
+
+  - tony_omen + tony_dell: opencode-models-verify.service Description uses ASCII hyphen where renderer emits em-dash
+  — cosmetic but stale install; re-install rendered unit.
+
+
+  Remediation = render-jobs.py --host <h> --install (or targeted rm for orphans) per host — host mutations, needs
+  the normal apply gates. Evidence: docs/ssot/jobs/infrastructure/2026-12-05-jobs-render-drift-gate.yml'
+ref: MED-1816
+comms:
+- at: 2026-12-05 14:53
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 15:48
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-05 15:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 15:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.35 > 0.7)'
+- at: 2026-12-05 15:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.50 > 1.5)'
+- at: 2026-12-05 15:50
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 15:50
+  from: chaba
+  text: started devin-task-25691205-155047-first-run-of-scripts-ops-jobs- on tony-dell (dispatch)
+- at: 2026-12-05 15:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatcher migration is complete: zero `dispatch: dispatcher` jobs remain,
+    so ch; Live systemd units drift from stacks/ unit files — idc03 ada-embed-bench.service; Units migrated idc03→tony-omen
+    2026-11-18 lost ALL drop-ins (stagger + gates) — ; idc02''s kanban-dispatch.service was a linked unit running
+    a stale scripts/-only ; Rendered units (ssot.jobs.yml -> systemd user) need BOTH the SSOT job removed an; [job-auto-health-idc03]
+    nlm-queue-watch resolved — was a decl'
+- at: 2026-12-05 15:51
+  from: devin
+  text: dispatch started — verifying drift state, then remediating per-host via render-jobs --install + targeted
+    orphan removal
+- at: 2026-12-05 15:51
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 16:03
+  from: devin
+  text: 'raised request opencode-models-verify-timers-the-job-ap-d2a932: opencode-models-verify timers: the job
+    (approved card opencode-models-verify, spec = hourly probe on all 5 hosts) was ne'
+- at: 2026-12-05 16:03
+  from: devin
+  text: 'progress: manifest codified (condition_path x5 taskdir-prune, summaries-sync throttle args) + catalogs
+    re-rendered + committed (d46c56fc1b4). Host mutations done: idc03 chaba-jobs orphans removed; omen cli-summaries-prune+flood-alert
+    orphans removed (prune timer was ACTIVE — disabled first; its script is untracked on omen checkout, flagged);
+    selective installs on idc03/omen/dell/con01. CORRECTION to my request: opencode-models-verify.timer was NOT
+    absent-and-dead on dell/omen/con01 — ghost timer'
+- at: 2026-12-05 16:04
+  from: devin
+  text: 'DONE pending one decision. Drift 27 FAIL -> 2 FAIL (jobs-render-drift.py re-run). Commits on dispatch branch:
+    d46c56fc1b4 (manifest codify + re-render) + 5761752e6e3 (job doc). All card-listed FAILs remediated: idc03 chaba-jobs
+    orphans deleted; omen summaries-prune+flood-alert orphans deleted (prune timer was ACTIVE — disabled first;
+    NOTE its script scripts/devin/cli-summaries-prune.py is untracked-only on omen, never committed — needs a codify
+    card if wanted); summaries-sync throttle + taskdir-'
+- at: 2026-12-05 16:11
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691205-155047-first-run-of-scripts-ops-jobs-/transcript.json | devin-task-25691205-155047-first-run-of-scripts'
+- at: 2026-12-05 16:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 16:11
+  from: chaba
+  text: banked 11 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:11
+  from: chaba
+  text: pushed dispatch/25691205-155047-first-run-of-scripts-ops-jobs- to origin
+- at: 2026-12-05 16:11
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 16:11
+  from: chaba
+  text: auto-merged c77c1c23 (dispatch/25691205-155047-first-run-of-scripts-ops-jobs-) → origin/master
+- at: 2026-12-05 16:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-155047-first-run-of-scripts-ops-jobs-,
+    branch dispatch/25691205-155047-first-run-of-scripts-ops-jobs-'
+- at: 2026-12-05 16:16
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''opencode-models-verify-timers-''] block close)'
+- at: 2026-12-05 19:23
+  from: tony
+  text: 'answered opencode-models-verify-timers-the-job-ap-d2a932: proceed'
+- at: 2026-12-05 19:23
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-05 19:30
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  attempts: 1
+  result: 'exit=0 /25691205-155047-first-run-of-scripts-ops-jobs-/transcript.json | devin-task-25691205-155047-first-run-of-scripts-ops-jobs-.service:
+    Consumed 2min 29.655s CPU time over 13min 50.527s wall clock time, 1G memory peak, 383.5M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-05 16:16
+claim:
+  since: 2026-12-05 15:50
+requests:
+- id: opencode-models-verify-timers-the-job-ap-d2a932
+  ask: 'opencode-models-verify timers: the job (approved card opencode-models-verify, spec = hourly probe on all
+    5 hosts) was never actually scheduled anywhere — .timer files were absent on tony-dell/tony-omen/con01 (I installed
+    them via render-jobs --ids during this remediation) and carry an unparseable OnCalendar on idc02/idc03 (dead
+    since deploy ~07:42; manifest already fixed to *-*-* *:MM:00). Revive idc02+idc03 timers too (render-jobs --ids
+    opencode-models-verify --install), or leave them dead pending review of the auto-toggle behavior?'
+  status: answered
+  at: 2026-12-05 16:03
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 19:30
+  note: verified — evidence checks green, closing itself

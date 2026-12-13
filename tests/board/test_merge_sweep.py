@@ -511,6 +511,58 @@ class Case(unittest.TestCase):
         # drained — the next pass is a pure skip
         self.assertFalse(ms.sweep_card(self.read_card(), {}, dry=False))
 
+    def _git_cards_repo(self):
+        """Turn the fixture cards dir into a real git checkout so the
+        locked_edit commit queue (_commit_card_file) has a repo to land
+        in — the merge-sweep-writes-uncommitted-autostash-eats fix."""
+        repo = self.tmp / "cards-repo"
+        r = subprocess.run(["git", "init", "-q", "-b", "master",
+                            str(repo)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        commit(repo, "README.md", "cards\n", "init")
+        ms._commit_ctx_cache.clear()
+        return repo
+
+    def test_locked_edit_write_lands_commit(self):
+        # the autostash-eats-verified-stamps fix: a workflow write must
+        # not sit dirty until kanban-commit's ~15min tick — locked_edit
+        # commits the card file itself, inside the board flock.
+        repo = self._git_cards_repo()
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba", "verified": True})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertEqual(c["column"], "done")
+        rel = "docs/ssot/kanban/cards/test-card.yml"
+        # the write is committed synchronously — no kanban-commit wait
+        log = git(repo, "log", "--format=%s", "-5")
+        self.assertTrue(
+            any("merge-sweep: test-card" in ln
+                for ln in log.stdout.splitlines()), log.stdout)
+        st = git(repo, "status", "--porcelain", "--", rel)
+        self.assertEqual(st.stdout.strip(), "")
+        # and the committed blob carries the drain (column -> done)
+        show = git(repo, "show", f"HEAD:{rel}")
+        self.assertIn("column: done", show.stdout)
+
+    def test_locked_edit_commit_disabled_by_env(self):
+        # MERGE_SWEEP_COMMIT=0 restores the old dirty-until-sweep model
+        repo = self._git_cards_repo()
+        os.environ["MERGE_SWEEP_COMMIT"] = "0"
+        try:
+            card = self.write_card(
+                action={"type": "dispatch", "status": "done",
+                        "task_id": TID, "repo": "chaba",
+                        "verified": True})
+            self.assertTrue(ms.sweep_card(card, {}, dry=False))
+            self.assertEqual(self.read_card()["column"], "done")
+            st = git(repo, "status", "--porcelain", "--",
+                     "docs/ssot/kanban/cards/test-card.yml")
+            self.assertTrue(st.stdout.strip())   # left dirty, as before
+        finally:
+            os.environ.pop("MERGE_SWEEP_COMMIT", None)
+
     def test_verified_stale_running_drains(self):
         # the observed stuck state: merged+verified but status still
         # 'running' and column 'doing' — the already-merged path runs
@@ -787,6 +839,74 @@ class Case(unittest.TestCase):
         c = self.read_card()
         self.assertEqual(c["action"].get("repo"), "chaba")
         self.assertIs(c["action"].get("verified"), True)
+
+    def test_gone_session_lands_via_origin_branch_synth(self):
+        # OPS-2291/dispatch-merge-reconcile: the runner pushed
+        # dispatch/<tid>, auto-merge lost the non-FF race, then the
+        # worktree+meta were GC'd — the old sweep reported 'no
+        # session/worktree found ... may be gone' while the branch sat
+        # pushed-but-unmerged on origin. resolve_repo now synthesizes
+        # the probe from the origin ref and the normal merge lane
+        # lands it.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        gone = {"meta": {}, "task_dir": False,
+                "branch": f"dispatch/{TID}", "runner": "",
+                "worktree": "", "wt_exists": False, "repo_name": "",
+                "repo_root": "", "exit_code": None, "unit": {},
+                "journal_result": ""}
+        card = self.write_card()
+        # repos() -> {} keeps _merge_candidates to SERVED only — the
+        # builtin entries would ls-remote real checkouts (network)
+        with mock.patch.object(ms, "session_probe", return_value=gone), \
+                mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card()
+        self.assertIs(c["action"].get("verified"), True)
+
+    def test_stranded_branch_scan_lands_comms_mapped_card(self):
+        # the reconcile pass: session identity is gone entirely (no
+        # task_id on the card) but comms still name the pushed branch
+        # — sweep_stranded_branches finds the unmerged origin ref and
+        # lands it through the same _merge_head lane.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(
+            cid="stranded-scan",
+            action={"type": "dispatch", "status": "done",
+                    "repo": "chaba"},
+            comms=[{"at": "2026-12-13 10:00", "from": "devin",
+                    "text": f"pushed dispatch/{TID} to origin — "
+                            "work complete"}])
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card("stranded-scan")
+        self.assertIs(c["action"].get("verified"), True)
+
+    def test_stranded_branch_scan_ignores_unmapped_branch(self):
+        # an origin dispatch/* ref that maps to no in-scope card is
+        # left alone — the scan never guesses a landing card.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(
+            cid="other-card",
+            action={"type": "dispatch", "status": "done",
+                    "repo": "chaba"},
+            comms=[{"at": "2026-12-13 10:00", "from": "devin",
+                    "text": "finished — nothing to merge"}])
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertFalse(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertFalse(self.remote_has("master", "feature.py"))
 
     def test_branch_repo_ambiguity_holds_for_human(self):
         # two known repos' origins carry the same branch ref — the
@@ -1095,6 +1215,46 @@ class Case(unittest.TestCase):
                     {"at": "2026-01-02 00:00", "from": "nowhere",
                      "text": "started devin-task-20990102-000000-new-attempt "
                              "on nowhere"}]}
+        self.assertEqual(ms.task_id_for(card, "nowhere"),
+                         "20990102-000000-new-attempt")
+
+    def test_task_id_extends_comms_truncated_tid(self):
+        # finish/sweep comms are text-capped — the newest devin-task
+        # mention can be a strict prefix of the same run's full id on
+        # its 'started' line (OPS-1898: sweep probed '...nesttoo' while
+        # '...nesttools-parit' sat merged on master)
+        card = {"id": "trunc-card", "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "runner": "nowhere"},
+                "comms": [
+                    {"at": "2026-01-01 00:00", "from": "nowhere",
+                     "text": "started devin-task-25691206-191622-"
+                             "source-reports-nesttools-parit on nowhere"},
+                    {"at": "2026-01-01 00:10", "from": "nowhere",
+                     "text": "finished (ok): exit=0 t/transcript.json | "
+                             "devin-task-25691206-191622-source-reports-"
+                             "nesttoo"}]}
+        self.assertEqual(
+            ms.task_id_for(card, "nowhere"),
+            "25691206-191622-source-reports-nesttools-parit")
+
+    def test_task_id_truncated_tid_does_not_cross_attempts(self):
+        # a truncated newest mention must extend only within its own
+        # run — an older attempt's id differs at the timestamp and can
+        # never prefix-match
+        card = {"id": "trunc-card2", "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "runner": "nowhere"},
+                "comms": [
+                    {"at": "2026-01-01 00:00", "from": "nowhere",
+                     "text": "started devin-task-20990101-000000-"
+                             "old-attempt-long-slug on nowhere"},
+                    {"at": "2026-01-02 00:00", "from": "nowhere",
+                     "text": "started devin-task-20990102-000000-"
+                             "new-attempt on nowhere"},
+                    {"at": "2026-01-02 00:10", "from": "nowhere",
+                     "text": "finished (ok): exit=0 | devin-task-"
+                             "20990102-000000-new-att"}]}
         self.assertEqual(ms.task_id_for(card, "nowhere"),
                          "20990102-000000-new-attempt")
 

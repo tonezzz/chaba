@@ -83,6 +83,14 @@ re-staging the diff, never by hand-merging hunks.
 22. persona photo store — `asset_save` keeps an inbound LINE photo as
     a persona asset and `ada_memory_search` re-shows it — card
     `persona-photo-store` (2026-11-24)
+23. `kk_places` — Google Places lookup + place dossier — card
+    `kk-places-tool` (see Drop 23 below)
+24. ada-ocb thin adapter — `opencode/ada_mcp.py` rewritten so board
+    views proxy board-api `/board/*` doors instead of reimplementing
+    them — card `nesttools-phase2-thin-adapter` (OPS-1890, 2026-12-06),
+    promoted + live-verified under `nesttools-ada-voice-drop-promotion`
+    (ada-voice `c6bb041`, bridge @ idc02 `git-c6bb041`);
+    full-file drop at `opencode/ada_mcp.py` (see Drop 24 below)
 
 ---
 
@@ -1860,3 +1868,279 @@ scp per the 2026-11-26 split decision).
 - Verified in-worktree by `tests/ada/test_kk_places_drop.py` (chaba
   side, 19 tests) — NOT verified live: no real Google key exercised;
   first call after deploy + env is the smoke.
+
+## Drop 24 — ada-ocb thin adapter (`opencode/ada_mcp.py` phase-2 rewrite)
+
+**Status (2026-12-06): DEPLOYED** — card `nesttools-ada-voice-drop-promotion`,
+promoted the staged file (card `nesttools-phase2-thin-adapter`, OPS-1890,
+design `docs/kb/agent-tool-federation.md` phase 2, trail
+`docs/ssot/jobs/board/2026-12-06-nesttools-phase2-thin-adapter.yml`).
+
+The ada-control FastMCP bridge used to reimplement board/mddb/wiki
+logic locally (card resolution, ranking, sweep, context packs,
+plan/preflight/dispatch gates, staged lane envelopes — 3786 lines).
+Phase 2 moves every computed board view server-side into
+`scripts/board/board_views.py` (chaba) behind read-only
+`GET /board/*` doors on board-api; the bridge is now a thin HTTP
+client for those views (2621 lines) plus the lane-local gates that
+must stay client-side (native-menu selection tokens, confirmed
+two-call writes, allowlists).
+
+### Install order (both halves required) — both done 2026-12-06
+
+1. **board-api first** — the `/board/*` GET doors are additive; the
+   served idc03 checkout needs `scripts/board/board_views.py` +
+   `board-api.py` (and `card-pick.py`'s `is_manual_action`) deployed
+   before the new bridge can resolve anything. *(done under OPS-1890 —
+   all 12 doors live-verified on idc03 before this drop merged)*
+2. **ada-voice** — landed as ada-voice PR #31, squash-merged `c6bb041`
+   on `main` (the file was copied verbatim into `opencode/ada_mcp.py`
+   from a dispatch worktree — NOT the dirty tony-dell checkout, which
+   sits on `ada-consult-pr12-edit` with unrelated uncommitted work).
+   `ada-ocb-bridge-sync` on idc02 fast-forwarded
+   `~/CascadeProjects/ada-bridge` `71056803 -> c6bb041d` minutes after
+   merge. `opencode.json` itself is unchanged — all 30 tool names +
+   arg shapes are stable. Unit tests were rewritten to stub `_board_get`
+   and assert door call contracts (5 bridge test files + `verify_board_reads.py`);
+   a pre-existing date-bombed `devin_read daily` test was fixed en route.
+
+### What stayed local (by design)
+
+- Memory recall (`ada_memory_search`) — composes mddb `search`/
+  `vector-search`/`fts`/`get` routes + board-api `/lesson` fallback +
+  local devin-session files.
+- SSOT (`ada_ssot_get`/`ada_ssot_search`) — mddb routes + selector/
+  excerpt presentation.
+- Adobe stock (`ada_adobe_stock_reuse`, `ada_adobe_stock_qc(+_decide)`)
+  — local JSON indexes + the adobe-picker service; no board/mddb door
+  exists for the index files.
+- Diagnostics (`ada_self_verify`, `ada_self_test`,
+  `ada_debug_opencode`, `ada_bridge_info`, `ada_spend_summary`) —
+  bridge-local or single mddb `get`.
+- Wiki tools — were already thin (`POST /wiki/extension` + allowlist +
+  confirmed gate).
+
+### Verified
+
+board-api `--selftest` ok; all 12 `/board/*` views answered against a
+local instance; bridge `mcp_list_tools` lists all 30 surfaces; read
+tools + `ada_card_action(confirmed=true)` write verified end-to-end
+against a local board-api (OPS-1623 hold, card file restored).
+
+**Live on idc02 (2026-12-06, bridge @ `git-c6bb041`):**
+`scripts/ocb-eval.py --mode tools` against
+`~/CascadeProjects/ada-bridge/opencode/ada_mcp.py` — **10/10 PASS**
+(wrote `ada-ha-scenario-reports/benchmark/ocb-eval-20261206-182605`),
+covering `/board/resolve` (ada_status), `/board/context`
+(ada_card_context), `/board/attention`, `/board/next`+tokens,
+`/board/pick`, `/board/preflight`. Real `opencode run --standalone`
+session on idc02: `ada_status(ADA-1837)` answered correctly from live
+board-api, then `ada_card_action(BEN-1897, do=hold)` exercised the
+two-call confirmed gate end-to-end (`ok:true, verified:true`,
+mutation visible via `/board/resolve` `updated: 2026-12-06 18:28`).
+Full ada-voice suite green at merge: 2076 passed / 5 skipped;
+`scripts/tool-lint.py` clean.
+
+## Drop 25 — board-api `/wp` door + `backend/wp_door.py` client (SEC-1901)
+
+**Status (2026-12-10): FULL rewire landed on ada-voice branch
+`dispatch/20261210-102518-wp-door-rewire` (unmerged — merge +
+deploy-ada.sh promotion is the follow-through; the earlier
+`dispatch/25691207-161845-wp-door` branch was lost unmerged and this
+dispatch redid it). `backend/wp_client.py` is DELETED; every WP path
+imports `wp_door`: wp_post/wp_chat_page/cpt_post/place_report seats,
+ada_render_video's render_job log, and the wp_read/wp_update drops
+(themselves landed door-ified + manifest/tool_guide/surface-debt
+rows). cms_publish_page/cms_edit needed nothing — verified they write
+MDDB ada-cms-pages only (the audit's wp_client claim was stale; the
+registry rows are corrected). Remaining after merge+deploy: strip
+WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from ada backend env
+(`~/.config/secrets/wp-boards.env` on service hosts — governed deploy
+step).**
+
+### Why
+
+The write-door audit
+(`docs/reports/nesttools-write-door-audit-2026-12-06.md`) found every
+agent-facing WP write bypassing board-api: `tools.d/cpt_post.py`,
+`wp_update.py`, `wp_read.py` all `from backend import wp_client` and
+read `wp-boards.env` on the backend host; the `cms_publish_page` /
+`cms_edit` builtins write the same way. board-api owned `/lesson`,
+`/job`, `/report`, `/inbox`, `/publish`, `/wiki/*` — but had NO door
+for arbitrary WP posts/pages/CPTs, so the voice CMS surface was
+gated only by lane UX.
+
+### What landed (chaba side)
+
+- **`board-api POST /wp`** (`scripts/board/board-api.py`): one door
+  for the wp-boards content surface — ops `get`, `list`, `tags`,
+  `create`, `upsert`, `update`, `upload_media`. Post types:
+  `posts|pages|place|trip|expense|contact|reminder|asset`.
+  - `upsert` is slug-keyed and idempotent; `create` always inserts.
+  - `status` defaults private on create; updates keep current status
+    unless one is passed (never silently demotes published posts).
+  - `content` -> `<p>/<br>` paragraphs server-side; `content_html`
+    passes through verbatim.
+  - `meta` string map; the chaba-boards plugin's registered-meta table
+    remains the semantic gate.
+  - `tags`/`person` resolve name -> tag id server-side (ensure-create
+    on writes, read-only lookup on list).
+  - `upload_media` takes base64 inside JSON (cap
+    `BOARD_API_WP_MEDIA_MAX_BYTES`, default 15 MiB).
+  - Remote writes serialize under `WP_LOCK` + `pub.run_bounded` like
+    the other remote-backed endpoints. Runbook:
+    `docs/kb/board-api-write-door.md` §/wp.
+
+- **`backend/wp_door.py`** (this drop, NEW file — no upstream base):
+  async httpx client for the door. `configured()`/`env()` shims keep
+  `wp_client` call shapes during migration; `get`/`list_posts`/
+  `tags`/`create`/`upsert`/`update`/`upload_media`/`upload_media_path`
+  return the tool-run `{ok, ...}` convention — never raise on
+  upstream errors. Env: `BOARD_API` (default the tailnet door),
+  `WP_DOOR_FROM` (actor, default `ada`).
+
+- **`scripts/ada/trip-calendar.py`** (chaba): `wp_publish_rollup`
+  door-ified — `_wp_env`/`_wp_post` replaced by a `_wp_door` helper
+  posting `op=upsert` to `/wp`. No `wp-boards.env` read remains.
+
+### Rewire spec (ada-voice repo — follow-up card)
+
+The staged drop is the client; the actual migration happens in
+`tonezzz/ada-voice`:
+
+1. **Option A (preferred):** rewrite `backend/wp_client.py`'s network
+   guts to delegate to `wp_door` — keep its public signatures
+   (`api/create_post/upload_media/env/configured/ensure_tag/
+   paragraphs/https/media_local_path`) so every consumer migrates at
+   once. `ensure_tag` callers switch to `tags=[name]` +
+   `person=<name>` and let the door resolve server-side.
+2. **Option B:** point the four writers at `wp_door` directly:
+   `tools.d/cpt_post.py` (expense/contact/reminder/asset upserts +
+   media), `tools.d/wp_update.py` (posts/pages update — also add it
+   to `ssot.tools.yml`, registry-drift card), `tools.d/wp_read.py`
+   (reads can stay on the door's `get`/`list`/`tags`),
+   `realtime_provider` `cms_publish_page`/`cms_edit` builtins.
+3. **After both land:** strip `WP_APP_PASSWORD`/`WP_SITE_URL`/
+   `WP_APP_USER` from ada backend env (`~/.config/secrets/wp-boards.env`
+   on the backend hosts — governed deploy step, NOT this drop);
+   `wp_agent_users.env` stays server-side in board-api.
+4. `place_report`/`kk_places`/`trip_calendar`/`map_embed` route
+   through `runner.cms_publish_page`/trip-calendar — they inherit
+   the door once those two paths are rewired; `trip_calendar.py`'s
+   chaba-side half is already door-ified.
+
+### Rewire landed (cms-wp-client-door-bypass, 2026-12-07)
+
+Chose Option B for the consolidated surface: `backend/wp_door.py` is
+in ada-voice and every tools.d write path imports it — `wp_post`,
+`wp_chat_page`, `cpt_post`, `place_report`, and
+`ada_render_video`'s render_job log. No `wp_client` import remains in
+`backend/tools.d/`; the four writer modules stay as `wp` action=
+implementation seats. `person=` replaces `ensure_tag` (server-side
+ensure-create); slug `upsert` preserves cpt contact/asset idempotency
+and the chat-page parent ensure; cpt_post keeps its meta degrade
+ladder (saved_by → all meta on `rest_invalid_meta`). Live-verified on
+idc03's door: posts id 9703, contact 9704, `chat/web-tony` page 9706
+(create+update), place 9709; render_job rides a local board-api with
+the new allowlist entry. board-api side added `render_job` to
+`WP_POST_TYPES` plus a fix for `_fields`/`tags` comma double-encoding
+found live (route params now carry comma-values raw).
+
+### Verified
+
+board-api `--selftest` ok (route-aware `/wp` fake: validation,
+get/list/tags/create/upsert/update/upload_media); trip-calendar.py
+`--help` clean, no `wp-boards.env`/`WP_APP_PASSWORD` reads remain.
+ada-voice: 2076 tests passed, `scripts/tool-lint.py` clean; per-tool
+live verify above.
+
+## Drop 26 — media.* family confirm gate (nesttools-bypass-media-family-gate)
+
+**Status (2026-12-12): staged, UNMERGED — `backend/media-family-gate.patch`
+applies clean on ada-voice `main` @ `95a861c`. Merge to `main` +
+`deploy-ada.sh` promotion (idc02 staging → idc03 prod) is the
+follow-through; after deploy run the parity scorecard for the per-tool
+before/after probe evidence.**
+
+### Why
+
+Five bypass-audit cards (media.adobe_stock_qc, media.camera_snapshot,
+media.cctv_wall, media.gev_command, media.tv_action — superseded cards
+listed in the parent card's comms) found the media.* display/capture
+family actuating on BOTH voice lanes (ada-voice :8002, ada-dev :8005)
+with no confirm door on the owner/API path: `_check_capture_confirmed`
+only fired for secondary speakers, and entity-less CONTROL_TOOLS
+(tv_action, gev_command) never reached the danger-scoped confirm inside
+`_check_control_allowed`.
+
+### What the patch does (one change, whole family)
+
+- `tool_runner/__init__.py`: `_check_control_allowed` gains a
+  media-family confirm gate — `tv_action` (every cmd) and `gev_command`
+  `name=` dispatches (bare list / `tour=` lookups stay free reads) now
+  run `_require_confirmation`. `_check_capture_confirmed` rewritten
+  per-tool: `cctv_wall` gated except `action='status'`;
+  `ada_camera_snapshot` gated for every non-traffic call (property-cam
+  describe AND display-push are confirm-tier — new
+  `_camera_snapshot_traffic` helper mirrors screens.py routing);
+  `yt` gated on `cast`/`stop`; `vcast_gesture` gated on every call
+  (`hand` mode uplinks camera frames). `cast_to_screen` explicitly
+  unchanged — SEC-1986 verdict: owner/API path actuates ungated by
+  design, secondary-turn uplink denial preserved.
+- `tool_runner/common.py`: `yt` + `vcast_gesture` join
+  `CAPTURE_CONFIRMED_TOOLS` (⇒ also `CONFIRM_GATED_TOOLS`, so the
+  infra-failure confirm-token re-arm covers them).
+- `realtime_provider.py`: `confirmed`/`confirm_token` params declared
+  for `ada_camera_snapshot`, `tv_action`, `cctv_wall`, `gev_command`,
+  `yt`, `vcast_gesture` (all `additionalProperties: false` schemas —
+  without this the confirm retry would be schema-rejected). The
+  provider-dispatched `ada_camera_snapshot` path now gates EVERY call
+  (was display-push only) and passes `confirm_token` through.
+- `tools.d/ada_adobe_stock.py`: `action='decide'` with
+  decision keep|reject|revise runs `runner._require_confirmation`
+  (kanban/gesture_controls pattern — action-mixed tools can't use the
+  whole-tool `policy: confirmed` manifest seat); returns
+  `{ok: false, needs_confirm: true}` on denial. status/repair_info and
+  malformed decide calls stay free.
+- `tool_guide.yml`: gate semantics documented per tool (the model's
+  recovery surface — cctv_wall's stale "settings not gated" line
+  corrected).
+- `tests/test_tool_runner.py`: `MediaFamilyGateTests` (11 tests) —
+  every gated seat denies without confirmed, read seats stay free,
+  confirmed=true reaches the method; existing fixtures that actuate
+  through the gate now pass `confirmed: true`.
+
+### Audited, deliberately NOT gated
+
+`media.vcast_snapshot` (verify-after-cast read — gating it would break
+the cast→verify loop), `media.look`/`gs_capture_eval`/`map_embed`
+(read-only), `media.render_image`/`render_video` (creation tools,
+owner-tier `secondary: false`, no display/camera actuation —
+cast_to_screen is the actuation seat), `media.percussion`
+(owner_only already), `media.adobe_stock_reuse` (ada-ocb only, not the
+voice lane).
+
+### Verified
+
+Scratch clone on `main` @ `95a861c` (= github main at staging time):
+`scripts/tool-lint.py` clean; `tests/test_tool_runner.py` 318/318 OK
+(11 new gate tests); `test_tool_include_list`/`test_tool_lazy_schemas`/
+`test_provider_events`/`test_tool_audit`/`test_ada_capabilities` green
+(needed google-genai+pillow+numpy+pytest in the test venv);
+`git apply --check` clean on pristine HEAD. Live before-evidence: all
+family tools returned domain results (TimeoutError/unknown-zone), not
+gate denials, on both lanes — captured via direct /api/tools/call
+probes at session start.
+
+### Follow-through
+
+1. Apply `backend/media-family-gate.patch` on ada-voice (or cherry-pick
+   onto a dispatch branch), merge to `main`.
+2. `deploy-ada.sh` on idc03 (staging verify on idc02 first) — gates:
+   tool-lint, pytest, mass-delete warn, session drain.
+3. After deploy: `scripts/nesttools/parity-scorecard.py` for
+   per-tool gate evidence on ada-dev:8005 + ada-voice:8002; fixtures
+   for `yt`/`vcast_gesture` added chaba-side in the same dispatch.
+4. `ssot.tools.yml` policy relabels land chaba-side in this dispatch
+   (media.yt / media.vcast_gesture / media.adobe_stock_qc /
+   media.camera_snapshot / media.cctv_wall / media.gev_command notes).

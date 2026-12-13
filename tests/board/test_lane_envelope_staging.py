@@ -160,6 +160,12 @@ class QueueEnvelopeStagingTest(_ApiCase):
                  ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
         saved_fn = {k: getattr(mod, k) for k in
                     ("opencode_bin", "push_capable", "shutil_which")}
+        # _staged_lane_defer probes the LIVE lane_gate.admit — stage
+        # state on the test host (S0 vs the envelope's S3) made this
+        # fail 'wrong_stage' depending on where it ran. The test's
+        # contract is "a capable host claims", so admit is stubbed.
+        lg = getattr(mod.oc_profiles_module(), "lane_gate", None)
+        admit0 = getattr(lg, "admit", None) if lg is not None else None
         try:
             mod.DISPATCH = str(SCRIPT)
             mod.push_capable = lambda repo: True
@@ -167,6 +173,9 @@ class QueueEnvelopeStagingTest(_ApiCase):
             mod.LABELS = set()
             mod.OPENCODE_LANES = True
             mod.opencode_bin = lambda: "/x/opencode"
+            if lg is not None:
+                lg.admit = lambda env, **kw: {"admit": True,
+                                              "reasons": []}
             card = _card(action={"type": "dispatch", "lane": "free_lane"})
             self.queue(card)
             mod.HOST = "idc02"
@@ -179,6 +188,8 @@ class QueueEnvelopeStagingTest(_ApiCase):
         finally:
             for k, v in {**saved, **saved_fn}.items():
                 setattr(mod, k, v)
+            if lg is not None and admit0 is not None:
+                lg.admit = admit0
 
 
 class QueueEnvelopeEscapeTest(_ApiCase):
@@ -237,6 +248,44 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         self.assertEqual(a.get("executor"), "devin")
         self.assertTrue(any("fell back to executor=devin" in c["text"]
                             for c in card["comms"]))
+
+    def test_code_change_card_gets_no_envelope(self):
+        """classifier-staging-impossible-envelopes (OPS-2338): a
+        branch/code-class card must NEVER carry action.lane_envelope —
+        the lane caps at read_only/report below S5 and branch-code is
+        status:disabled, so the envelope would be impossible at any
+        stage. Phrased to dodge KK_MAC_MUTATING_RE ('edit'/'change'
+        near a code surface is the work-type gate's job)."""
+        card = _card(
+            title="OPS-9999 classifier staging follow-up",
+            spec=("edit scripts/board/dispatch_repos.py so the lane "
+                  "envelope plan rejects branch-code intent; the "
+                  "change is confined to that module"),
+            action={"type": "dispatch", "lane": "free_lane"})
+        res = self.queue(card)
+        self.assertTrue(res.startswith("queued"), res)
+        a = card["action"]
+        self.assertNotIn("lane_envelope", a)
+        self.assertEqual(a.get("executor"), "devin")
+        self.assertTrue(any("code-intent" in c["text"]
+                            for c in card["comms"]))
+
+    def test_read_only_card_naming_code_paths_still_stages(self):
+        """The work-type gate must not over-fire: a read-only
+        investigation that REFERENCES code paths ('read scripts/x.py
+        and report') is exactly what the lane exists for — it keeps
+        its envelope."""
+        card = _card(
+            title="runner-agent claim-order investigation",
+            spec=("read scripts/board/runner-agent.py and "
+                  "scripts/board/dispatch_repos.py, then write the "
+                  "weekly report on claim ordering"),
+            action={"type": "dispatch", "lane": "free_lane"})
+        res = self.queue(card)
+        self.assertTrue(res.startswith("queued"), res)
+        a = card["action"]
+        self.assertIsInstance(a.get("lane_envelope"), dict)
+        self.assertEqual(a.get("executor"), "opencode")
 
     def test_paid_frontier_lane_not_staged(self):
         """paid_frontier has no LANE_PROFILES mapping — no profile
@@ -378,6 +427,53 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         self.assertEqual(plan["envelope"]["model"],
                          "litellm/gemini-3.5-flash")
         self.assertEqual(plan["envelope"]["provider"], "litellm")
+
+
+class LaneCodeIntentTest(unittest.TestCase):
+    """dr.lane_code_intent — the work-type gate behind the 'code-intent'
+    plan refusal (classifier-staging-impossible-envelopes)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dr = _load("dispatch_repos")
+
+    def test_code_surface_verbs_flagged(self):
+        for text in (
+                "edit scripts/board/dispatch_repos.py",
+                "update board-api so queueing refuses bad envelopes",
+                "change the staging logic in board_views.py",
+                "revise the classifier's lane keywords",
+                "create a new playbook under ansible/",
+                "the branch-code profile stays disabled"):
+            self.assertTrue(self.dr.lane_code_intent(text), text)
+
+    def test_report_class_text_passes(self):
+        for text in (
+                "collect the host facts and write the report",
+                "read scripts/board/runner-agent.py logs and write "
+                "the weekly report",
+                "update the report wording",
+                "evaluate the classifier's accuracy and write "
+                "evals/opencode-lane/out/x.json",
+                "read-only investigation — no restarts, no service "
+                "changes, no sysctl writes",
+                "no production agent changes. record the eval in "
+                "docs/ssot/jobs/x.yml",
+                "playbook/role vs ansible change procedure + host "
+                "roles/software ssot",
+                "don't update the classifier"):
+            self.assertFalse(self.dr.lane_code_intent(text), text)
+
+    def test_code_intent_reason_reaches_fallback(self):
+        """The new refusal slug flows through lane_envelope_fallback
+        like every other staging-guard reason — free_lane + no lane
+        evidence pins executor=devin."""
+        card = _card(title="OPS-9999 classifier follow-up",
+                     spec="edit scripts/board/dispatch_repos.py",
+                     action={"type": "dispatch", "lane": "free_lane"})
+        fb = self.dr.lane_envelope_fallback(card, "free_lane", REPO)
+        self.assertEqual(fb, {"executor": "devin",
+                              "reason": "code-intent"})
 
 
 class LaneEnvelopeFallbackTest(unittest.TestCase):

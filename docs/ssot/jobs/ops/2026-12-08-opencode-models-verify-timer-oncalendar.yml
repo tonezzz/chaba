@@ -1,0 +1,61 @@
+title: opencode-models-verify timer bad OnCalendar — SSOT already fixed, live units needed daemon-reload + restart
+subtitle: Card opencode-models-verify-timer-bad-oncalendar-a1f3c9 — stale in-memory timer state, not a render bug
+date: 2026-12-08
+card: opencode-models-verify-timer-bad-oncalendar-a1f3c9
+
+summary: |
+  Found 2026-12-07 during takeout-nest converge verification on idc03:
+  `systemd-analyze --user verify` reported
+  opencode-models-verify.timer OnCalendar `*:*:28:00` unparseable and the
+  rendered unit silently inert. Investigation shows the SSOT bug was
+  ALREADY fixed before this card ran: commit 973ac02a459 (2026-12-05,
+  timer-catalog batch-2 follow-up) rewrote all five
+  opencode-models-verify on_calendar values from `*:*:MM:00` to
+  `*-*-* *:MM:00`, and `scripts/render-jobs.py --check` passes (435 jobs).
+  All 171 distinct on_calendar values in ssot.jobs.yml validate clean
+  under `systemd-analyze calendar`.
+
+  The live failure was stale systemd user-manager state, not bad files:
+  the corrected unit files were on disk, but managers still held the old
+  bad calendar in memory (`Trigger: n/a`, journal "bad unit file
+  setting", list-timers NEXT=`-`). A plain `daemon-reload && restart`
+  did NOT always clear it — the reliable sequence observed was
+  `stop` -> `daemon-reload` -> `start` (and on tony-omen one extra
+  `restart` after reload was needed).
+
+remediation: |
+  opencode-models-verify.timer (the card's target):
+    - idc03: stop + daemon-reload + start -> NEXT 21:29, fired 20:29:15,
+      service Result=success.
+    - tony-dell: same -> NEXT 21:27 (was also stuck).
+    - idc02, con01, tony-omen: already healthy, no action.
+
+  Collateral sweep — same stale-state signature (active timer,
+  OnCalendar present, NextElapseUSecRealtime empty) found and fixed:
+    - idc03: jev-lane-probe.timer, job-health-sweep.timer
+    - idc02: log-shipper.timer
+    - tony-omen: devin-dispatch-watch.timer
+  Verified healthy/no action: con01 (clean scan), tony-omen
+  telemetry-ha-push (self-re-armed), tony-dell chaba-repo-sync
+  (monotonic OnUnitActiveSec trigger, not calendar-bound).
+
+verification: |
+  Per host: `systemctl --user list-timers <unit>.timer` shows a real
+  NEXT; `systemctl --user show <unit>.timer -p NextElapseUSecRealtime`
+  non-empty; `systemd-analyze --user verify` clean.
+  Fleet scan used: for every active .timer, flag when
+  NextElapseUSecRealtime is empty AND the unit file contains OnCalendar=
+  (`systemctl --user cat` grep) — catches exactly this failure mode.
+
+lessons: |
+  - A fixed OnCalendar in ssot.jobs.yml/generated units does NOT mean
+    the live timer fires: systemd keeps the old spec in memory until
+    daemon-reload + stop/start. `list-timers` NEXT=`-` or
+    NextElapseUSecRealtime empty on an active timer is the tell.
+  - `daemon-reload && restart` in one shot can leave next_elapse stale;
+    `stop; daemon-reload; start` (occasionally a second restart) is the
+    reliable sequence. Observed on systemd 249 (idc03) and 259 (omen).
+  - Batch re-renders (timer-catalog batch-2, deploy-window
+    render-jobs --install) leave EVERY touched timer susceptible to
+    this stale-state wedge — sweep all active calendar timers after a
+    fleet re-render, not just the one that was reported.

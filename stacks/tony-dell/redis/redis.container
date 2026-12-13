@@ -1,0 +1,20 @@
+[Unit]
+Description=Redis 7.4 cache instance (127.0.0.1:6379 — loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/redis:7.4-alpine
+ContainerName=redis
+Environment=TZ=Asia/Bangkok
+# Fresh named volume — the old anonymous volume was empty (DBSIZE=0,
+# no AOF, 4KB) at migration time 2026-12-06; nothing to carry over.
+Volume=redis-data:/data:Z
+PublishPort=127.0.0.1:6379:6379
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

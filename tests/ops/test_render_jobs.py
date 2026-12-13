@@ -173,7 +173,7 @@ class PodmanPreclean(unittest.TestCase):
 class ContractGuards(unittest.TestCase):
     def test_critical_true_still_rejected_on_systemd_jobs(self):
         man = {"config": {"repo": {"idc03": "%h/x"}},
-               "jobs": [base_job(critical=True)]}
+               "jobs": [base_job(critical=True, emit_run=True)]}
         self.assertTrue(any("critical" in e for e in mod.validate(man)))
 
     def test_dispatcher_contract_still_renders_tick_units(self):
@@ -267,14 +267,14 @@ class InstallPath(unittest.TestCase):
                        "generated_dir": "gen",
                        "dispatcher_tick": "1min"},
             "jobs": [
-                base_job("sel", host="h1"),
-                base_job("other", host="h1"),
+                base_job("sel", host="h1", emit_run=True),
+                base_job("other", host="h1", emit_run=True),
                 # a dispatcher job on h1 renders chaba-jobs.* in the
                 # unfiltered path — the unit a scoped install must spare.
                 {"id": "dsp", "name": "dsp", "host": "h1",
                  "dispatch": "dispatcher", "every": "5m",
                  "exec": "/bin/true"},
-                base_job("remote", host="h2"),
+                base_job("remote", host="h2", emit_run=True),
             ],
         }))
         return p
@@ -458,6 +458,67 @@ class ExpectedServices(unittest.TestCase):
                                                    "chaba-jobs.service"}
             if not want <= names:
                 missing.append(j["id"])
+        self.assertEqual(missing, [])
+
+
+class EmitRunGate(unittest.TestCase):
+    """jobs-emit-run-coverage-gate (2026-12-09): every dispatch:systemd
+    job must declare emit_run — true wires the job-runs ExecStopPost
+    hook, false is the explicit opt-out. An absent key silently
+    bypassed the job-run-metadata-unified-sink contract once already
+    (the 2026-12-05 superseded-branch-audit entries)."""
+
+    def errs(self, job):
+        man = {"config": {"repo": {"idc03": "%h/x"},
+                          "dispatcher_tick": "1min"},
+               "jobs": [job]}
+        return mod.validate(man)
+
+    def test_systemd_job_without_emit_run_fails(self):
+        errs = self.errs(base_job("noemit"))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_emit_run_true_is_clean(self):
+        self.assertEqual(self.errs(base_job("ok", emit_run=True)), [])
+
+    def test_emit_run_false_opts_out_cleanly(self):
+        self.assertEqual(self.errs(base_job("optout", emit_run=False)), [])
+
+    def test_emit_run_must_be_bool(self):
+        errs = self.errs(base_job("str", emit_run="yes"))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_emit_metrics_does_not_excuse_missing_emit_run(self):
+        # emit_metrics implies emission but the gate requires the
+        # explicit declaration either way.
+        errs = self.errs(base_job("met", emit_metrics=["x"]))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_emit_run_false_contradicts_emit_metrics(self):
+        # render_service wires ExecStopPost on emit_metrics too — the
+        # job would still emit, so the opt-out would be a lie.
+        errs = self.errs(base_job("con", emit_run=False,
+                                  emit_metrics=["x"]))
+        self.assertTrue(any("emit_run" in e and "emit_metrics" in e
+                            for e in errs), errs)
+
+    def test_disabled_systemd_job_still_declares(self):
+        errs = self.errs(base_job("parked", enabled=False))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_dispatcher_jobs_are_exempt(self):
+        # dispatcher jobs run under job-dispatcher.py — no rendered
+        # unit, no ExecStopPost hook, emit_run does not apply.
+        man = {"config": {"repo": {"idc03": "%h/x"},
+                          "dispatcher_tick": "1min"},
+               "jobs": [{"id": "d", "name": "d", "host": "idc03",
+                         "dispatch": "dispatcher", "every": "5m",
+                         "exec": "/bin/true"}]}
+        self.assertFalse(any("emit_run" in e for e in mod.validate(man)))
+
+    def test_real_manifest_declares_emit_run_on_every_systemd_job(self):
+        missing = [j["id"] for j in manifest()["jobs"]
+                   if j.get("dispatch") == "systemd" and "emit_run" not in j]
         self.assertEqual(missing, [])
 
 

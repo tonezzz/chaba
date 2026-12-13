@@ -1,0 +1,102 @@
+title: idc02 disk 97% audit — mddb backup retention vs idc03 source of truth
+subtitle: 2026-12-12 host-status check — ~76G of mddb backup copies on idc02;
+  offload archive has zero retention; orphaned backup dirs reclaimed to gdrive
+icon: database
+
+card: idc02-disk-97-12g-free-backup-container-a7a6d2
+date: 2026-12-12
+dispatch: 20261212-195755-2026-12-12-host-status-check-i (tony-macbook)
+status: cleanup applied + verified on idc02; archive-retention decision
+  raised to Tony (request idc02-archive-retention-policy)
+
+# ------------------------------------------------------------- context
+context: |
+  Card spec: idc02 / at 279G/290G (97%, 12G free). ~76G of /home/tony is
+  mddb backup copies; check retention vs idc03 source of truth.
+  Also noted: dailyaidecheck.service failed — confirmed expected, the
+  daily check exits 1 while aideinit (--init full re-baseline) is still
+  running on this HDD host (aide process up ~8h at ~125% CPU).
+
+  Backup topology verified live:
+  - idc03 ~/mddb-backups (13G): newest-1/instance only. mddb-backup.sh
+    now KEEP_COPIES=2 CAP_GB=40 (retention-tighten deployed 19:30 same
+    day, card disk-auto-idc03-root); offload prunes local to KEEP_LOCAL=1.
+    NOTE: newest local dumps are Dec 9-11 — idc03's Dec-12 backup run
+    failed under disk pressure, so the local chain is already stale.
+  - idc02 ~/mddb-backups-idc03 (56G, 21 files Nov-22 -> Dec-12): the
+    offload destination. mddb-backup-offload.sh (idc03,
+    scripts/mddb/mddb-backup-offload.sh) rsyncs eligible dumps here,
+    verifies remote size, then prunes ONLY the idc03-local copy. There
+    is NO remote-side retention — this dir is a write-only archive.
+  - idc02 ~/mddb-backups (14G): idc02's OWN nightly backups of local
+    mddb-ops:11025 + mddb-embed:11028 via mddb-backup.timer 03:33 ->
+    ~/mddb-backup.sh; retention `find -mtime +2` (~3 days). Policy-ok.
+  - idc02 ~/.local/share/mddb-backups (6.3G): ORPHANED. Two uncompressed
+    .db dumps (Nov-20, Nov-24) left over from the pre-~/mddb-backups
+    era. gdrive-backup.service targets this dir with KEEP=2 — the two
+    files ARE the newest-2 forever (nothing writes there since ~Nov-25),
+    so the job has been a no-op daily and they would never reach gdrive.
+    gdrive:backups/mddb newest object is mddb-20261119 — these two were
+    the only copies of those snapshots.
+  - idc02 ~/.config/containers/mddb/data/mddb.db (5.2G): ORPHANED leader
+    DB, uid 100999, last write Nov-30 11:01 — the pre-idc03-migration
+    leader data dir; no `mddb` container or unit references it
+    (stacks/idc02/mddb-backup/README.md flagged it 2026-12-06).
+  - idc03 fleet-restic-backup covers only the rebuild set
+    (~/.config/secrets|systemd|containers|devin, ~/.local/bin, ~/bin,
+    ~/.ssh) — ~/mddb-backups is NOT in it, so restic does NOT preserve
+    the dump history. idc02's mddb-backups-idc03 is the SOLE deep
+    archive of verified .db.gz dumps since ~Nov-22.
+
+# ------------------------------------------------------------- what changed
+change: |
+  On idc02 (all reversible, verified before delete):
+  1. podman rmi of 11 unused images (build bases, stale mddb tags
+     2.18.10-merge/2.19.14-merge/2.19.8/latest, weaviate:latest,
+     ollama, planka, notebooklm-rest kept — locally built):
+     images 13.47G -> 6.76G (-6.7G).
+  2. Deleted ~/mddb-backups/mddb-embed-20261209-0330.db.gz (3.3G) —
+     beyond the script's own mtime+2 retention.
+  3. Uploaded the two orphaned .local/share/mddb-backups/*.db (6.4G)
+     to gdrive:backups/mddb/ via rclone copyto (the dir the retired
+     gdrive-backup leg was built for), then deleted local copies.
+  4. Archived orphaned leader mddb.db: podman unshare cat | gzip -1 ->
+     mddb-orphan-idc02-leader-20261130.db.gz -> rclone copyto to
+     gdrive:backups/mddb/ -> delete data dir (kept vaults/).
+  Net: / 279G->260G used, 31G free (was 11G; 97%->90%).
+  Post-checks: mddb-ops :11025 + mddb-embed :11028 /v1/health both
+  "healthy"; podman system df images 6.76G. gdrive objects verified
+  by rclone lsjson size-match before every local delete.
+
+# ------------------------------------------------------------- retention finding
+finding: |
+  ~/mddb-backups-idc03 growth: ~5-13G/day when idc03 backups succeed
+  (Dec-6 ~15G incl pre-upgrade set, Dec-8 12.7G, Dec-9 11.6G). Offload
+  timer next fires Sun 2026-12-13 10:03; MIN_FREE_GB=20 guard will
+  SKIP the send while idc02 <20G free — after this cleanup ~32G free
+  gives ~2-3 days runway at ~10-12G/day steady-state before the guard
+  trips and idc03 dumps pile up locally again (idc03 recovered to
+  79%/62G free only because offload drained it).
+
+  Options raised on the card (request):
+  a) ship-through-to-gdrive (recommended): add an idc02-side leg in the
+     gdrive-backup.sh pattern — upload files older than N days from
+     ~/mddb-backups-idc03 to gdrive:backups/mddb-idc03/, verify size,
+     delete local. Keeps ~2 weeks hot on idc02, full history in gdrive
+     (already holds ~100G+ of mddb dumps). Precedent: identical
+     verify-then-delete flow already runs daily for the old dir.
+  b) size/count cap on the archive — simplest, loses unique history.
+  c) status quo — offload self-skips at the 20G floor; defers the wall
+     to idc03's own disk.
+
+  Suspect artifact: mddb-backups-idc03/mddb-20261122-0230.db.gz is a
+  valid gzip but only 658MB uncompressed — far too small for the
+  leader bank (~12G); likely a truncated/failed dump that offload
+  shipped anyway (rsync checks size-match only, not content). Kept
+  (107MB) but should not count as restore coverage.
+
+# ------------------------------------------------------------- verification
+verify: |
+  df -h / on idc02 before/after; rclone lsl gdrive:backups/mddb for the
+  three uploaded objects (size-match vs local); podman system df;
+  journalctl --user -u mddb-backup.service (last run clean 03:59).

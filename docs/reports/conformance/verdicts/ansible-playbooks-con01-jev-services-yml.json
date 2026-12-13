@@ -1,0 +1,26 @@
+{
+ "unit": "ansible/playbooks/con01-jev-services.yml",
+ "purpose": "Converge the open-jev.service user unit on con01 (gemma-3-4b-it /v1/systemone :8777, relocated idc02->con01 2026-12-05): copy unit file + daemon-reload + enable only — never restarts a running service. Read-only report by default.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Copy-only + daemon-reload + enable model — never restarts; safe for the DR-absorber host",
+  "Scope guard asserts con01 + apply requires --limit (ansible_limit) + con01_jev_services_apply=true, matching sibling idc02-jev-services.yml shape",
+  "Registered in converge-check.py CONVERGES for con01 with matching apply var; header notes check-mode-safe read-only default",
+  "Declared-state symmetry satisfied: ssot.audit.hosts.yml con01 block declares open-jev.service (expected_state active, critical false) and names this playbook as its converge owner — the change-procedure's declare-verify symmetry rule",
+  "Unit source exists: ansible/files/con01/user-units/open-jev.service; jev_unit_enable list matches jev_unit_files",
+  "yaml.safe_load OK; tags (units/enable/report) give clean partial runs"
+ ],
+ "drift_or_risk": [
+  "Playbook owns only the unit file — checkout + ~8G model weights are provisioned out-of-band (rsync), so a fresh con01 rebuild needs the manual step; documented in header, acceptable but worth noting for DR runbooks"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "yaml.safe_load OK; ls-verified ansible/files/con01/user-units/open-jev.service; cross-checked converge-check.py CONVERGES entry, ssot.audit.hosts.yml open-jev.service declaration + playbook pointer, inventory con01 group",
+ "at": "2026-12-08T22:50:00+07:00",
+ "actor": "devin"
+}

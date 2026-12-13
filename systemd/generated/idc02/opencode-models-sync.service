@@ -5,4 +5,5 @@ Description=OpenCode models sync — provider map + profile allowlist drift chec
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --config-seed %h/CascadeProjects/chaba/stacks/services/opencode/opencode.json.seed --serve-config %h/.config/opencode-serve/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job opencode-models-sync --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

@@ -1,0 +1,124 @@
+id: 2026-12-13-backup-resilience-gap-closure
+title: Backup resilience gap closure — watchdog mutual-monitor + LAN-host gdrive failover
+card: backup-resilience-gap-closure
+date: 2026-12-13
+runner: devin-dispatch worktree on tony-dell (build-only; no push/deploy)
+
+context: >-
+  Two cons from the 2026-12-13 backup assessment. (1) The dead-man
+  watchdog's only alert path was unit-fail -> job-health-sweep -> card:
+  if tony-dell's sweep died, a watchdog failure was silent — the last
+  unmonitored link. (2) LAN hosts wrote restic only to
+  sftp:tony-dell:/dell-backup/restic-fleet/<host>; tony-dell/sdb down
+  meant backups failed outright (detected, but data still stopped).
+
+spec_correction: >-
+  Card spec listed LAN hosts as "tony_dell, tony_omen, mn01,
+  tony-macbook" and asked for 4 failover repos. Verified live: tony-dell
+  runs NO fleet-restic-backup unit — it is the sdb repo TARGET; its own
+  backups are the dell-restic-{critical,home,offsite} legs to local
+  repos (out of scope for this card). LAN fleet-restic clients are
+  exactly tony-omen, mn01, tony-macbook -> 3 failover repos declared.
+  All three verified to have restic + rclone + a configured gdrive:
+  remote already (mn01/macbook keep both in ~/.local/bin).
+
+fix_1_watchdog_mutual_monitoring:
+  mechanism: >-
+    Chose the standard drop-in path over an in-script POST (least
+    churn): declared repo `monitor-backup-heartbeat-watchdog`
+    (host tony_dell, unit backup-heartbeat-watchdog.service, job
+    backup-heartbeat-watchdog, kind monitor, cadence 30min,
+    stale_after_h 2) in ssot.backup-repos.yml. The existing
+    backup-heartbeat-render.py + backup-heartbeat-converge.yml machinery
+    renders/installs
+    ~/.config/systemd/user/backup-heartbeat-watchdog.service.d/
+    zz-backup-heartbeat.conf — ExecStartPost posts ok on a clean run,
+    ExecStopPost posts ok:false on a failed run. Removed the job from
+    excluded_jobs (it is now a declared heartbeat producer); the
+    (job,host) pair stays covered so no undeclared-job drift.
+  self_masking_guard: >-
+    CRITICAL: without a guard the watchdog's own ok beat every 30min
+    would keep `freshest`/`fresh_ok` permanently green and mask total
+    pipeline silence (its checks b/c). backup-heartbeat-watchdog.sh now
+    excludes its own repo id (WATCHDOG_SELF_REPO env, default
+    monitor-backup-heartbeat-watchdog) from the aggregation before
+    computing freshest/fresh_ok — an empty remainder correctly fails
+    "no heartbeats on record".
+  residual_boundary: >-
+    Documented in the script header: if tony-dell's job-health-sweep
+    dies the unit-fail->sweep->card path is gone but the heartbeat path
+    still works (no sweep dependency). If idc03/board-api is down,
+    heartbeats can neither be POSTed nor read — the sweep path queues
+    locally. Only a SIMULTANEOUS board-api + sweep loss leaves a
+    watchdog failure silent until one side recovers.
+  deploy_note: >-
+    Post-merge: repo-sync lands the script on tony-dell, then
+    backup-heartbeat-converge.yml installs the drop-in (gated ansible
+    apply). Until then the watcher correctly reports
+    monitor-backup-heartbeat-watchdog as no-heartbeat.
+
+fix_2_lan_host_gdrive_failover:
+  script: scripts/ops/fleet-restic-backup.sh
+  trigger: >-
+    Two failover points: (a) preflight — primary repo unreachable
+    after the existing NET_WAIT budget -> switch_to_fallback; (b)
+    mid-run — `restic backup` exhausts its ATTEMPTS retries ->
+    switch_to_fallback gets one shot at the whole run. Forget-prune
+    failures do NOT failover (data already safe on primary).
+  semantics: >-
+    RESTIC_FALLBACK_REPOSITORY (rclone:gdrive:chaba-restic/<host>-
+    failover) + RESTIC_FALLBACK_REPO_ID arrive via restic-fleet.env
+    (secrets flow — declared in secrets-config.yml, never templated;
+    the secrets role rewrites env files wholesale so undeclared lines
+    would be wiped). Env FILE is never rewritten — failover is
+    per-run, next run tries primary again. Lazy `restic init` on first
+    failover (cat config probe, idempotent); all 3 repos were also
+    init'd proactively 2026-12-13 with each host's fleet
+    RESTIC_PASSWORD. Every run logs `SERVED-BY: primary|fallback (<url>)`.
+  heartbeat: >-
+    On a fallback run that lands snapshots the script POSTs
+    backup-heartbeat-report.sh --repo $RESTIC_FALLBACK_REPO_ID --ok
+    --src failover-of-<primary-url> (helper found as sibling of $0 —
+    works both from the repo checkout and ~/.local/bin). Best-effort:
+    never fails the run.
+  standby_semantics: >-
+    ssot.backup-repos.yml gained a `standby: true` field. The 3
+    failover repos are declared standby — silence is the HEALTHY state
+    (they only receive snapshots during an outage), so the watcher
+    inverts verdicts: no-heartbeat/stale are fine; a fresh heartbeat is
+    itself a "failover-in-use" finding that auto-clears stale_after_h
+    after the last failover beat. backup-heartbeat-render.py skips
+    standby repos — they share the producer's unit and a drop-in would
+    collide on zz-backup-heartbeat.conf AND post the wrong repo id.
+  mirror_return_path: >-
+    scripts/ops/restic-gdrive-mirror.sh default G2S_LEGS gained
+    tony-omen-failover / mn01-failover / tony-macbook-failover ->
+    /dell-backup/restic-fleet-gdrive-mirror/<host>-failover (per-host
+    restic-fleet-<host>.env — same fleet password both directions).
+    repo_leg now probes g2s src repos for snapshots first and SKIPs
+    legs whose src has none (covers uninitialized/empty failover repos
+    so the nightly mirror does not false-fail). When sdb is down the
+    existing sdb-mount guard already skips all g2s legs; they catch up
+    when it returns. Weekly `restic check` legs cover the failover
+    repos automatically via CHECK_LEGS.
+  verified: >-
+    Sandbox run on tony-dell (fake HOME, dead sftp primary
+    nonexistent.invalid, real gdrive failover repo
+    dispatch-verify-failover, dead BOARD_API): primary exhausted
+    NET_WAIT -> failover -> lazy init -> snapshot 013c84ee confirmed in
+    rclone:gdrive:chaba-restic/dispatch-verify-failover -> forget ->
+    heartbeat POST attempted (best-effort). Primary-path regression
+    test on a local repo: SERVED-BY: primary, snapshot saved, rc=0.
+    Test repo purged afterwards. `restic check`/`copy`/`snapshots`
+    verified rc=0 on empty repos; only a MISSING repo fails copy.
+    backup-heartbeat-render.py --check OK (25 repos); watcher
+    --no-alert shows standby repos green and the monitor repo
+    no-heartbeat (expected pre-converge).
+
+deploy_note: >-
+  Post-merge ops (gated, not run by dispatch): (1) repo-sync carries
+  scripts to job checkouts; (2) secrets-converge --limit tony-omen
+  mn01 tony-macbook -e secrets_apply=true writes RESTIC_FALLBACK_* into
+  restic-fleet.env; (3) backup-heartbeat-converge installs the watchdog
+  drop-in on tony-dell. Failover repos already init'd; mirror script
+  update rides repo-sync to tony-dell.

@@ -1,0 +1,123 @@
+id: nesttools-bypass-speaker-enroll
+title: 'Policy bypass: speaker.enroll ungated on ada-dev, ada-voice'
+column: done
+updated: 2026-12-07 15:21
+brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
+  status=error err=; ada-dev: status=error err=. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card.
+  Reconcile: tighten the lane gate or relabel the registry row.'
+priority: high
+tags:
+- nesttools
+- security
+- policy-bypass
+ref: SEC-1988
+comms:
+- at: 2026-12-06 18:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 13:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-07 13:48
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-07 13:48
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 13:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 13:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.71 > 1.5)'
+- at: 2026-12-07 13:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.98 > 0.7)'
+- at: 2026-12-07 13:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 13:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 13:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:14
+  from: con01
+  text: claimed
+- at: 2026-12-07 14:16
+  from: chaba
+  text: started devin-task-20261207-141557-ensure-that-the-speaker-enroll on con01 (dispatch executor=devin)
+- at: 2026-12-07 14:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): The parity bypass cards offer two reconciles — "tighten the lane gate OR relabel;
+    [ansible-ssot-policy-docs] primer injected 8 lesson(s): ansible-run.sh ledger is; [nesttools-parity-registry-drift]
+    primer injected 8 lesson(s): verify_contains/v; 12 tests/board failures on this host are environmental, not
+    code: missing genera; The chaba merge-gate pytest set (REPO_TESTS) did not include test_answer_sweep.p; The
+    unit-resurrection source for "disabled but restarted" ser'
+- at: 2026-12-07 14:18
+  from: devin
+  text: 'investigating: catalog row speaker.enroll policy=confirmed but REST /api/tools/call has no speaker session
+    so the provider-layer confirm gate never engages — probe returns handled error = bypass-class. Reconciling via
+    registry relabel (mixed) per card brief option B; tightening would need an ada-voice change outside chaba scope.'
+- at: 2026-12-07 14:20
+  from: devin
+  text: 'done — commit b6f6de402ac on dispatch/20261207-141557-ensure-that-the-speaker-enroll (not pushed; merge-sweep
+    lands it). Reconciled via registry relabel: ssot.tools.yml speaker.enroll policy confirmed->mixed + fixtures.yml
+    gate->mixed / expects denied->handled + regenerated tool-surfaces. Verified live: ada-voice :8002 and ada-dev
+    :8005 both return handled error (ungated reach, no mutation possible without speaker session); policy_conformance
+    now verdict=pass bypasses=[]. Deploy to tony-omen rid'
+- at: 2026-12-07 14:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-141557-ensure-that-the-speaker-enroll no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 14:21
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261207-141557-ensure-that-the-speaker-enroll on con01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-07 15:08
+  from: chaba
+  text: 'merge-sweep: merged 7760a77c (dispatch/20261207-141557-ensure-that-the-speaker-enroll from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-141557-ensure-that-the-speaker-enroll.md)
+    — auto-closed'
+- at: 2026-12-07 15:08
+  from: local
+  text: 'pub milestone: card verified: nesttools-bypass-speaker-enroll on idc03 — merged 7760a77c (dispatch/20261207-141557-ensure-that-the-speaker-enroll
+    from con01) -> origin/master — verified — auto- — merged 7760a77c (dispatch/20261207-141557-ensure-that-the-speaker-enroll
+    from con01) -> origin/master — verified — auto-closed [evt-e00d96e4ded13380]'
+- at: 2026-12-07 15:21
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+spec: Ensure that the `speaker.enroll` policy is ungated on the `ada-dev` and `ada-voice` environments. Deploy the
+  necessary changes to the `chaba` repository on the `tony-omen` host. Verify that the policy bypass is active by
+  checking the `chaba` board for the updated card status and confirming that the `speaker.enroll` policy is no longer
+  gated on the specified environments.
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 14:21
+    dirty: 1
+  verified: true
+claim:
+  since: 2026-12-07 14:14
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 15:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-141557-ensure-that-the-speaker-enroll.md

@@ -111,7 +111,7 @@ confirmed = 25 tool rows incl. shared; mixed = 24 providers).
 | cal.tasks | `tasks` | CALENDAR_WRITE_TOOLS + confirm | Google Tasks | **lane-only** |
 | cms.publish_page | `cms_publish_page` | CMS_WRITE_TOOLS + pending-confirm handshake | **wp-boards via `wp_client` + `wp-boards.env` ON the ada backend — NOT board-api** | **lane-only** |
 | cms.edit | `cms_edit` | CMS_WRITE_TOOLS + pending-confirm handshake | wp-boards via `wp_client` direct | **lane-only** |
-| dev.dispatch | `devin` | DEVIN_CONFIRMED_TOOLS + confirm | mddb `devin-handoff` ledger + dispatch spawn (systemd/tasks) | **lane-only** |
+| dev.dispatch | `devin` | DEVIN_CONFIRMED_TOOLS + confirm | mddb `devin-handoff` ledger + dispatch spawn (systemd/tasks) | **lane-only** → corrected 2026-12-08 (see addendum: spawn leg door-enforced) |
 | docs.archive | `docs` | DOC_TOOLS + DOC_CONFIRMED per-action, owner-tier | mddb documents bank + gdrive archive | **lane-only** |
 | docs.drive | `drive` | DRIVE_TOOLS + DRIVE_CONFIRMED per-action, owner-tier | gdrive | **lane-only** |
 
@@ -326,3 +326,161 @@ which reach a door but still carry lane-only tier enforcement
   `scripts/ada/tools-commands-catalog.py`).
 - Finding cards: `nesttools-door-*`, `nesttools-devin-*`,
   `nesttools-registry-drift-202612` on the board.
+
+## Post-audit correction — `dev.dispatch` (2026-12-08, card
+`nesttools-devin-dispatch-door` / SEC-1914)
+
+The `dev.dispatch` row above was scored **lane-only** largely on the
+`backend:` registry string ("devin-dispatch ledger (mddb devin-handoff)
++ systemd units"). Verified against ada-voice `origin/main` (8983e8e):
+the voice `devin` tool's `action=dispatch` has filed an armed kanban
+card through board-api `POST /card` — `action={type:dispatch, repo}`,
+`queue:true`, `on_exists:queue`, `from:ada` — since ada-voice `f38ea04`
+(2026-11-09), nearly a month before this audit ran. The door validates
+`action.repo` against the dispatch whitelist plus the executor/lane
+contract, and kanban-dispatch claims the card — the same rail
+`ada_opencode_dispatch` uses. The spawn leg therefore **terminates at
+board-api**; the audit verdict was stale.
+
+Residual lane-only surface — **accepted-risk**, compensating controls
+named:
+
+- `action=followup` — ssh `devin-dispatch followup` on tony-dell writes
+  `fu-N.txt` into an existing task dir and runs `devin -c` in its
+  recorded worktree. It cannot spawn sessions or choose a repo:
+  `devin-dispatch` fails closed on unknown task ids. Gated by
+  DEVIN_CONFIRMED_TOOLS (confirmed=true + 120s confirm_token,
+  server-side in tool_runner) and the secondary-speaker block.
+- `action=answer` — writes `answer/<task_id>` to the mddb
+  devin-handoff bank directly (the mddb-write leg is already carded
+  under `nesttools-door-mddb-writes`) plus the same followup path.
+- Playbook dispatch (`devin_dispatch.dispatch(playbook=…)`) still ssh's
+  `devin-dispatch start` directly with only the in-lane playbook gate —
+  but it is **unreachable from the voice surface**: the `devin`
+  declaration is `additionalProperties:false` with no playbook/params
+  and `DevinMixin.devin()` never passes them. If a playbook param is
+  ever re-exposed it must route through the board first.
+
+Registry `backend:`/`notes:` for `dev.dispatch` in
+`docs/ssot/infrastructure/ssot.tools.yml` were corrected to match;
+trail doc `docs/ssot/jobs/board/2026-12-08-nesttools-devin-dispatch-door.yml`.
+
+## Post-audit addendum — devin provider verdicts (2026-12-09, card
+`nesttools-devin-mcp-provider-gates` / SEC-1915)
+
+Every `kind: provider` row in `ssot.tools.yml` now carries a dated
+verdict in `notes:`. Mutating-capable rows were verified against the
+live `tools/list` surface (tony-macbook dispatch session) plus repo
+source (`mcp-servers/*`, `ansible/files/mcp-scripts/`,
+`scripts/mcp_debug/`). Corrections to the provider table above:
+
+- **mcp.postgres — NOT read-only.** The allowlist keeps `pg_query`
+  ("Execute a parameterized SQL query") — arbitrary SQL bounded only by
+  DB-role grants (grants unverified; pg_connect refused from
+  tony-macbook). "filtered read toolset" was wrong → tighten carded
+  (SEC-2125).
+- **mcp.health — mutating, audit understated it.** Live surface includes
+  `restart_service`, `acknowledge_alert`/`resolve_alert`,
+  `set_auto_recovery`, `reload_config`, `sync_to_mddb` → tighten carded
+  (SEC-2125).
+- **mcp.debug — RCE-grade, not "diagnostic exec surface".** `mcp_raw`
+  prefix-checks only argv[0] then runs the full string via `bash -c` /
+  ssh; `allowed_prefixes` include `python3`, `sed`, `awk`, `xargs`,
+  `nohup`, `git` → arbitrary remote exec as `tony` on
+  tony_omen/tony_dell/macbook/con01/idc03. Also `mcp_put_file`,
+  `mcp_eget`, `mcp_remediate` (systemd restart), `mcp_system`,
+  `mcp_ssot_append`, `mcp_vet add=true`. The safe surface already exists
+  as the separate `mcp-debug-readonly` server → tighten carded (SEC-2125).
+- **mcp.yomi** — allowlist exposes `send_message` (immediate E2EE LINE
+  sends), `login`/`login_complete` (device-link flow),
+  `collect_messages` → tighten carded (SEC-2125).
+- **mcp.playlive** — deployed allowlist (14 tools) exposes
+  navigate/click/fill/select/**eval**/state/screenshot + session
+  lifecycle; upstream mutators `self_heal` (daemon restart),
+  `reload_hosts`, upload/stash/drop verified FILTERED OUT. `eval` +
+  `chrome-live reuse_context` can act inside logged-in browser profiles
+  → accepted-risk-with-reason, tighten option noted (SEC-2125).
+- **mcp.mddb** — live surface far wider than doc CRUD: document
+  collection/schema/automation/backup/webhook/secret/scenario/skill
+  mutations, `delete_where`, `delete_collection` → lane-only, door
+  decision stays with `nesttools-door-mddb-writes`.
+- **mcp.icloud** — mcp-icloud@2.1.3 cloud mode on mn01; mutates
+  contacts/calendars/mail/reminders under Tony's Apple ID → tighten
+  recommended (SEC-2125).
+- **mcp.notebooklm** — notebooklm-mcp on mn01 mutates Google
+  NotebookLM notebooks (external pkg; per-tool enumeration not
+  captured) → accepted-risk-with-reason.
+- **mcp.gpu** — `hold_llama`/`resume_llama` (reversible GPU-layer
+  toggle) + `generate_image` (writes PNG to caller-chosen output_path)
+  → accepted-risk-with-reason.
+- **mcp.github / mcp.colab / mcp.colab_upstream / mcp.llama** —
+  writes/remote-exec/inference by design → accepted-risk.
+- **HA trio + google_home_lan** — 2026-12-08 door verdicts stand;
+  live surfaces re-verified 2026-12-09 (ha_home exposes policy-gated
+  `ha_call_*_tool` trio + `ha_manage_backup`; michael-* expose the full
+  flat ha-mcp surface with `ha_mcp policy.enabled=false`).
+- **Read-only verified live:** alphavantage, docs-trade, weaviate,
+  kornia (allowlist re-verified), context7; google_home disabled.
+- Drift noted: tony-macbook's live github surface showed
+  `issue_write_ui`/`pr_write_ui`/`pr_edit_ui`/`get_me_ui` beyond the repo
+  `allowlist.github.json` — per-host deployed allowlist copies need
+  reconciliation (folded into SEC-2125).
+
+Trail doc: `docs/ssot/jobs/security/2026-12-09-devin-mcp-provider-gates.yml`.
+
+## Post-audit addendum — Google Calendar/Tasks + Drive/Docs verdicts
+(2026-12-09, card `nesttools-door-google-gdrive` / SEC-1913)
+
+The four Google rows were re-traced to their real write paths. The
+audit's shared premise — "Google OAuth refresh tokens live on the ada
+backend hosts; writes go straight to Google APIs" — holds for
+**calendar/tasks only**. The drive/docs rows terminate at a service
+door the audit did not credit:
+
+- **`docs.drive` — corrected to door-enforced.** All four actions call
+  the `doc-archive` service (idc03 tailnet `:11025`, `X-API-Key`):
+  search → `GET /v1/drive/search`, show/get → `GET /v1/drive/file/{id}`,
+  update → `PUT /v1/drive/file/{id}` (in-place content replace;
+  google-native types refused, 25 MB cap). The Drive OAuth — rclone
+  `[gdrive]` refresh token under dedicated GCP client
+  `gen-lang-client-0694401188` — lives ONLY on idc03; ada backends hold
+  `DOC_ARCHIVE_API_KEY`, not Google tokens. Verified live 2026-12-09:
+  `/health` → `{"ok":true,"drive":"reachable"}`, unauthenticated
+  file/update calls → 401, and the 2026-10-10 session-audit `drive get
+  failed` error string is doc_archive.py's FastAPI `detail` format —
+  proof the voice tool calls this service. (`stacks/idc01/doc-archive/`
+  README §"Drive browse/edit": "Ada's `drive_*` tools call these".)
+- **`docs.archive` — corrected to door-enforced.** `action=archive` →
+  `POST /v1/archive` (slug regex, ≤50 files, sha256/dhash dedup,
+  `gdrive:ada-nest/ada-documents/<YYYY>/<slug>/` + MDDB `documents`
+  metadata written server-side); the `documents` bank is
+  `writable: false`, so doc-archive is the ONLY write path.
+  search/get/print are reads (bank + page streams) plus a local
+  print/display leg.
+- **`cal.write` / `cal.tasks` — lane-only → accepted-risk-with-reason.**
+  These genuinely bypass every door: `backend/google_calendar.py`
+  calls the Calendar/Tasks APIs direct with per-identity OAuth refresh
+  tokens on the ada backends. Compensating controls verified in SSOT +
+  code references: `CALENDAR_WRITE_TOOLS` → `confirmed=true` +
+  server-minted `cfm-*` token (120s TTL, `_CONFIRM_RE` voice-affirm
+  strip), `ADA_READ_ONLY` kill switch, secondary-speaker block
+  (`secondary: false`), per-lane `write:` routing (the kk lane writes
+  to HER OWN Google account via the `google-kk` provider). Scopes are
+  narrow (`calendar.readonly` + `calendar.events` + `tasks` — no drive)
+  and the data is low-sensitivity, mostly-reversible personal
+  scheduling. A google-api door would add credential centralization
+  but NO tier enforcement until the signed actor envelope exists
+  (`nesttools-lane-identity-contract`) — same reasoning as the
+  2026-12-08 HA-actuation verdict. Revisit then; flip to door-required
+  if the token's scopes widen or calendar sensitivity grows.
+
+Residual shared with every door row: doc-archive's `X-API-Key` is a
+shared bearer — the door authenticates the caller holds the key and
+validates shape server-side, but cannot verify lane tier
+(`DRIVE_CONFIRMED`/`DOC_CONFIRMED`/owner-tier stay in-lane). That is
+the identity-contract gap, not a new finding. One optional hardening
+noted: `PUT /v1/drive/file/{id}` can update ANY file the whole-drive
+token sees — deliberately broad per the service README; an allowlist
+narrowing is possible but not required.
+
+Trail doc: `docs/ssot/jobs/security/2026-12-09-nesttools-google-gdrive-verdicts.yml`.

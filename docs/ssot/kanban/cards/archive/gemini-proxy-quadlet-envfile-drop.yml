@@ -1,0 +1,129 @@
+id: gemini-proxy-quadlet-envfile-drop
+title: gemini-ollama-proxy quadlet lost EnvironmentFile=mddb-gemini.env — restart = total embed outage
+column: done
+updated: 2026-12-08 04:22
+priority: high
+tags:
+- mddb
+- embedding
+- infra
+- drift
+spec: The ansible-regenerated quadlet on idc03 (~/.config/containers/systemd/gemini-ollama-proxy.container, generated
+  2026-11-26T02:17Z, managed-by=ansible, source repo github.com/tony/chaba-ansible) has no EnvironmentFile= line.
+  The quadlet the running container was built from carried EnvironmentFile=/home/tony/.config/secrets/mddb-gemini.env,
+  which supplies GEMINI_API_KEY, GEMINI_API_KEY_PAID, GEMINI_FREE_KEYS_01..10, EMBED_GATEWAY_BASE/MODEL, LITELLM_KEY,
+  GEMINI_PROXY_HOST. The proxy never reads GEMINI_API_KEY_FILE. On the next gemini-ollama-proxy.service restart
+  the container starts with zero provider keys -> "no embedding provider configured" -> all mddb embeds fail. Fix
+  the quadlet template in chaba-ansible to restore the EnvironmentFile (or equivalent env passthrough), regenerate,
+  daemon-reload — do NOT restart the unit until env delivery is verified (podman inspect Config.Env or a dry-run
+  quadlet diff). Found during gemini-proxy-live-repo-divergence (2026-11-26); see docs/ssot/jobs/mddb/2026-11-26-gemini-proxy-variant-reconcile.yml
+  restart_hazard section.
+ref: MEM-1469
+comms:
+- at: 2026-11-27 00:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-27 00:16
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-11-27 00:16
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 00:16
+  from: chaba
+  text: '[auto-dispatch] wave 24 (2026-11-27 00:16): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 00:16
+  from: con01
+  text: claimed
+- at: 2026-11-27 00:20
+  from: chaba
+  text: started devin-task-20261127-001822-the-ansible-regenerated-quadle on con01 (dispatch)
+- at: 2026-11-27 00:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''`
+    supplies; [con01-ada-lane-warm-standby] WARM STANDBY STAGED on con01 (2026-11-26, dedicate; [mddb-embed-free-first]
+    DONE (ab8533ba5e): gemini-ollama-proxy now honors OPENRO; [publish-promote-knowledge-capture-ssot-w-d34a39]
+    Phase B+ ansible session-captu; [timer-alert-tony-dell-bank-inspect] 2026-11-25 14:35 (+07): Bank-inspect reads
+    ; [yomi-update-active-update-all-fail-every-8afee2] investigati'
+- at: 2026-11-27 01:08
+  from: devin
+  text: 'progress: located generator — ~/tony-projects/ansible-chaba on idc02 (NOT a git repo; github.com/tony/chaba-ansible
+    404s). Template roles/quadlet-services/templates/quadlet-container.j2 already supports env_file; host_vars lacked
+    it. Patched inventory/host_vars/{idc03,tony-dell}.yml (+env_file mddb-gemini.env, +GEMINI_PROXY_HOST=127.0.0.1),
+    rendered single quadlet to /tmp, diff = +2 lines only, installed on idc03+tony-dell, daemon-reload done. Unit
+    now carries EnvironmentFile + --env-file in Exe'
+- at: 2026-11-27 01:09
+  from: devin
+  text: 'DONE. Fixed at source: ansible-chaba host_vars on idc02 gained env_file=mddb-gemini.env + GEMINI_PROXY_HOST
+    for gemini-ollama-proxy (idc03 + tony-dell); rendered via the role template to /tmp (diff = +2 lines), installed
+    both hosts, daemon-reload — unit NOT restarted, running container untouched (StartedAt 2026-11-25). Verified:
+    generated .service carries EnvironmentFile + --env-file; secrets file keys match running Config.Env. Trail:
+    docs/ssot/jobs/mddb/2026-11-27-gemini-proxy-quadlet-envfile-r'
+- at: 2026-11-27 01:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-001822-the-ansible-regenerated-quadle no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 01:14
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261127-001822-the-ansible-regenerated-quadle on con01 still dirty —
+    2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-27 01:23
+  from: con01
+  text: 'finished (ok): exit=0 e — idc03''s mddb would boot an empty DB on restart — and ansible-chaba itself needs
+    version control. | devin-task'
+- at: 2026-11-27 01:23
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-27 01:23
+  from: chaba
+  text: 'session-end checkpoint 722dd183: 2 leftover file(s) committed'
+- at: 2026-11-27 01:23
+  from: chaba
+  text: banked 786 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 01:23
+  from: chaba
+  text: pushed dispatch/20261127-001822-the-ansible-regenerated-quadle to origin
+- at: 2026-11-27 01:23
+  from: chaba
+  text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nremote:
+    error: refusing to update checked out branch: refs/heads/master        \nremote: error: By default, updating
+    the current bran — close will block until merged"
+- at: 2026-11-27 01:23
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-001822-the-ansible-regenerated-quadle,
+    branch dispatch/20261127-001822-the-ansible-regenerated-quadle'
+- at: 2026-11-27 01:24
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261127-001822-the-ansible-regenerated-quadle on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-11-27 09:30
+  from: tony
+  text: '[verify 2026-11-27] Resolved: quadlet has EnvironmentFile=/home/tony/.config/secrets/mddb-gemini.env, podman
+    Config.Env confirms free keys + gateway vars, container healthy, /health ok. No restart performed.'
+- at: 2026-11-27 09:31
+  from: tony
+  text: closed by tony
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (10d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 01:14
+    dirty: 2
+    session_gone: 2026-11-27 01:24
+  result: 'exit=0 e — idc03''s mddb would boot an empty DB on restart — and ansible-chaba itself needs version control.
+    | devin-task-20261127-001822-the-ansible-regenerated-quadle.service: Consumed 2min 50.344s CPU time, 2.3G memory
+    peak, 0B memory swap peak.'
+claim:
+  since: 2026-11-27 00:16
+review_kind: verify
+note: '[verify 2026-11-27] CLOSED as resolved. idc03''s current gemini-ollama-proxy.container carries EnvironmentFile=/home/tony/.config/secrets/mddb-gemini.env;
+  that file supplies GEMINI_FREE_KEYS_01..10, EMBED_GATEWAY_BASE/MODEL and LITELLM_KEY, and podman inspect confirms
+  those keys in the running container''s Config.Env (Up 38h, healthy; /health returns ok). Source fix was recorded
+  as done at ansible-chaba host_vars on idc02; no restart performed.'

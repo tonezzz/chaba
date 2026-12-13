@@ -5,7 +5,7 @@ and the docs/ssot host declarations (card ansible-ssot-parity-loader-gates).
 ansible/inventory/hosts.yml is the hand-maintained transport layer
 (tailnet IPs, ansible_user, intent groups); docs/ssot/**/*.yml is the
 declared truth. Playbooks bridge them at runtime through the canonical
-inventory->SSOT key maps in ansible/inventory/group_vars/all.yml
+inventory->SSOT key maps in ansible/inventory/group_vars/all/main.yml
 (`ssot_key_map` -> ssot.audit.hosts.yml, `sw_key_map` ->
 ssot.host-software.yml). Until this gate existed nothing asserted the
 two sides agree — purpose groups (opencode_hosts, systemd_governed, ...)
@@ -77,7 +77,8 @@ INVENTORY_EXEMPT = {
 PUPROSE_GROUP_CHECKS = {
     "opencode_hosts": {"kind": "sw_capability", "cap": "opencode"},
     "devin_cli_hosts": {"kind": "sw_capability", "cap": "devin_cli"},
-    "devin_desktop_hosts": {"kind": "group_mirror", "group": "ubuntu_desktops"},
+    "devin_desktop_hosts": {"kind": "group_mirror", "group": "ubuntu_desktops",
+                            "cap": "devin_desktop"},
     "openchamber_hosts": {"kind": "audit_service", "service": "openchamber.service"},
     "systemd_governed": {"kind": "ssot_hosts", "file": "ssot.systemd-governance.yml"},
     "sshd_managed": {"kind": "sshd_managed"},
@@ -355,7 +356,7 @@ def check_purpose_groups(repo: Path, groups, host_entries, audit_map,
         return audit_hosts.get(_audit_key(audit_map, h)) or {}
 
     # --- capability groups vs ssot.host-software.yml ---------------------
-    for gname in ("opencode_hosts", "devin_cli_hosts"):
+    for gname in ("opencode_hosts", "devin_cli_hosts", "devin_desktop_hosts"):
         spec = PUPROSE_GROUP_CHECKS[gname]
         cap = spec["cap"]
         members = groups.get(gname, set()) & managed

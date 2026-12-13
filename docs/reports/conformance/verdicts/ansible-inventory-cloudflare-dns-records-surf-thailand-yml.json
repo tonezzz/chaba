@@ -1,0 +1,22 @@
+{
+  "unit": "ansible/inventory/cloudflare/dns-records.surf-thailand.yml",
+  "purpose": "Desired-state DNS records for the surf-thailand.com Cloudflare zone; consumed by playbooks/cloudflare-dns-converge.yml.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Consumed by a registered playbook: cloudflare-dns-converge.yml is in ssot.ansible-change-procedure.yml playbook_registry — report-only by default, gated apply (-e cf_dns_apply=true -e card_id=<id>), deletes never performed.",
+    "Header documents the desired-state (not live-dump) semantics and the never-auto-delete rule; cross-refs ssot.routes.yml and cf-dns-upsert.sh.",
+    "YAML parses cleanly; 27 records seeded from live pull 2026-12-04; A-record IPs match live fleet public addresses (idc02 45.136.236.190, idc03 edge 157.85.102.125, idc01 157.85.110.99 flagged RETIREMENT CANDIDATE consistent with idc01 disabled status).",
+    "Proxied records correctly use ttl:1 (CF requirement); retirement candidates are annotated rather than silently kept."
+  ],
+  "drift_or_risk": [
+    "michael-ha.surf-thailand.com kept as CNAME with 'retirement candidate' note — documented, acceptable; idc01 A record likewise annotated pending decommission."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "python3 yaml.safe_load parse OK; verified consumer playbook exists + registered in playbook_registry; spot-checked A-record IPs against fleet docs/ssot references"
+}

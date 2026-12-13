@@ -16,6 +16,10 @@ SSOT_DIRS = [REPO / "docs" / "ssot"]
 # Git revision selectors are not documentation paths.
 NON_FILE_REF_KEYS = {"base_ref"}
 
+# List-item selector in a ref path, e.g. indexes[id=mddb] selects the
+# entry of the `indexes` list whose `id` field equals `mddb`.
+SELECTOR_RE = re.compile(r"^([^\[\]]+)\[([^\[\]=]+)=([^\[\]]+)\]$")
+
 
 def is_ref_key(key):
     if not isinstance(key, str):
@@ -40,9 +44,23 @@ def all_ssot_files():
 
 def get_path(obj, parts):
     for p in parts:
-        if not isinstance(obj, dict):
-            return None
-        obj = obj.get(p)
+        m = SELECTOR_RE.match(p)
+        if m:
+            name, key, value = m.groups()
+            if not isinstance(obj, dict):
+                return None
+            obj = obj.get(name)
+            if not isinstance(obj, list):
+                return None
+            obj = next(
+                (i for i in obj
+                 if isinstance(i, dict) and str(i.get(key)) == value),
+                None,
+            )
+        else:
+            if not isinstance(obj, dict):
+                return None
+            obj = obj.get(p)
         if obj is None:
             return None
     return obj

@@ -147,14 +147,22 @@ class JobLifecycleTest(unittest.TestCase):
                             for v in doc["meta"].values()))
         self.assertIn("Needs input: Pick a host", doc["contentMd"])
 
-    def test_ledger_write_posts_add(self):
+    def test_ledger_write_posts_memory_door(self):
+        # SEC-2236: ledger writes go through board-api /memory, not
+        # direct mddb /add — the devin-handoff bank is door-managed.
         with mock.patch.object(self.m.urllib.request, "urlopen",
                                return_value=_Resp()) as up:
             ok = self._real_ledger("card-1", "running")
         self.assertTrue(ok)
         req = up.call_args.args[0]
-        self.assertEqual(req.full_url, "http://mddb.test/v1/add")
-        self.assertEqual(json.loads(req.data)["key"], "job/card-1")
+        self.assertEqual(req.full_url, self.m.API + "/memory")
+        body = json.loads(req.data)
+        self.assertEqual(body["op"], "put")
+        self.assertEqual(body["collection"],
+                         "ada-ha-bank-devin-handoff")
+        self.assertEqual(body["key"], "job/card-1")
+        self.assertTrue(body["confirmed"])
+        self.assertEqual(body["from"], "chaba")
 
     def test_ledger_disabled_is_a_noop(self):
         self.m.JOB_LIFECYCLE_ON = False
@@ -431,7 +439,7 @@ class JobLifecycleTest(unittest.TestCase):
              mock.patch.object(self.m, "finish_nlm_lane",
                                return_value=(True, [])), \
              mock.patch.object(self.m, "close_out_merge",
-                               return_value=(True, [])):
+                               return_value=(True, [], False)):
             self.m.finish_pass({"card-1": ent})
         self.assertIn(("card-1", "done"), [w[0] for w in self.writes])
         self.assertTrue([p for p, _ in self.posts if p == "/action"])

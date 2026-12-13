@@ -1,0 +1,8 @@
+[Unit]
+Description=SET paper-trade ledgers — daily OOS refresh (MAI dual-momentum) (job:set-paper-trade, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-paper-trade --host tony_dell --unit %n

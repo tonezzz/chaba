@@ -1,0 +1,31 @@
+{
+ "unit": "ansible/playbooks/caddy-converge.yml",
+ "purpose": "Converge fleet Caddyfiles to canonical repo sources (ansible/files/<host>/caddy/Caddyfile for idc02/idc03/con01, rendered stacks/web/Caddyfile for tony-omen docker web, stacks/mn01/Caddyfile.mn01 for mn01 user unit), codify the caddy-mn01 user unit, validate inside the serving runtime before graceful reload, and sweep stray Caddyfile backups.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Explicit host list (idc02,idc03,con01,tony-omen,mn01) satisfies target_policy; tony-dell exclusion is documented with verified justification (served-checkout git governance)",
+  "Validate-before-reload contract: a Caddyfile failing `caddy validate` is never reloaded — drift stays visible to converge-check instead of taking edge routing down",
+  "copy tasks use backup:true plus a dated backup-dir sweep for stray *.bak/~ files (host-hygiene rollback posture)",
+  "Registered in scripts/ops/converge-check.py CONVERGES for all 5 hosts AND listed in DIGEST_ONLY_PLAYBOOKS with a correct rationale (reload side effects invisible to --check) — detection without unattended apply",
+  "mn01 unit codification is careful: converge unit file always, migration tasks only when unit inactive, bare-caddy kill guarded by /proc cgroup systemd check, linger enabled",
+  "All canonical src files verified present in tree (ansible/files/{idc02,idc03,con01}/caddy/Caddyfile, files/idc02/web-srv/Caddyfile, files/mn01/systemd/caddy-mn01.service, stacks/web/Caddyfile, stacks/mn01/Caddyfile.mn01)",
+  "Header documents ansible-run.sh door usage per the run_ledger mandate"
+ ],
+ "drift_or_risk": [
+  "Not in playbook_registry of ssot.ansible-change-procedure.yml — discovery is via converge-check.py instead; registry is curated-not-exhaustive so this is a minor gap, not a violation",
+  "Extra-target validate/reload loops iterate caddy_extra_targets[inventory_hostname] and validate every extra file even when only one changed (caddy_extra_changed is host-aggregate) — harmless extra validates, reload fires per item only when changed flag set... reload task loops all items when caddy_extra_changed is true, so an unchanged sibling Caddyfile also gets a graceful reload; low impact since reload is graceful"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [
+  "ansible/files/mn01/systemd/caddy-mn01.service",
+  "ansible/files/idc02/web-srv/Caddyfile"
+ ],
+ "evidence": "yaml.safe_load OK; all src/dest referenced files ls-verified; cross-checked converge-check.py CONVERGES + DIGEST_ONLY_PLAYBOOKS registration and comments; read against all three rubric files",
+ "at": "2026-12-08T22:35:00+07:00",
+ "actor": "devin"
+}

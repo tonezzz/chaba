@@ -92,7 +92,11 @@ BANK_COLLS = {
     "cms": "ada-cms-pages",
     "developer": "ada-ha-bank-developer-tony",
     "devin": "ada-ha-bank-devin-tony",
-    "devin-handoff": "ada-ha-bank-devin-handoff",
+    # devin-handoff removed 2026-12-09 (card ada-memory-search-mddb-timeout):
+    # the collection hit ~252k docs (~99% kind=lesson/job ledger residue
+    # from the bank_outcome_lessons flood) — paging it hourly via
+    # /v1/search starved mddb's search slots and timed out
+    # ada_memory_search. Re-add after the ledger purge shrinks it.
     "devin-kb": "devin-kb",
     "documents": "documents",
     "general": "ada-ha-bank-general",

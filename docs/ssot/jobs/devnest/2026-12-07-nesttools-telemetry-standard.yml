@@ -1,0 +1,76 @@
+title: NestTools tool-call telemetry standard — v1 devin lane live
+subtitle: canonical per-call tool_call events -> per-host JSONL sink;
+  parity-scorecard utilization reads measured events instead of
+  grepping lane-private logs
+icon: activity
+
+context:
+  card: nesttools-telemetry-standard
+  ref: OPS-2007 (feeds OPS-1925 dead-tools pruning)
+  spec: "per-call {lane, tool, ts, latency_ms, ok, error_type} emitted
+    by each lane to a shared sink; reference impls nyx-builds/mcp-audit,
+    threadwire/mcp-telemetry (OTel GenAI spans, secret scrubbing),
+    autotel. Done: spec doc + one lane emitting + census reads it."
+  prior_state: "utilization census in parity-scorecard.py greps
+    lane-private logs (ada call-logs function_call/function_result,
+    ada-control calls.jsonl, devin sessions.db tool_call_state) —
+    different schema per lane, no latency, inconsistent ok/error."
+
+deliverables:
+  spec: "docs/kb/nesttools-tool-call-telemetry-standard.md — event
+    schema v1 (v,event,event_id,lane,host,session,tool,ts,
+    latency_ms,ok,error_type), sink contract, per-lane emitter table,
+    consumer + alert-rule notes. Secret-scrubbing rule: names+status
+    only, never args/results/payloads."
+  emitter: "scripts/nesttools/tool-events.py emit-devin — exports
+    sessions.db tool_call_state (+sessions.last_activity_at) as
+    canonical events; idempotent on event_id; ok/error_type derived
+    from ACP update status + terminal_exit.exit_code
+    (nonzero_exit/failed_status/interrupted/unknown)."
+  census: "scripts/nesttools/tool-events.py census --days N --hosts …
+    — aggregates the sink into per-lane/tool calls/ok/fails/
+    error_types/latency avg+p95/error_rate — the OPS-1925 input."
+  consumer: "parity-scorecard.py utilization — new
+    util_devin_standard() reads ~/var/chaba/reports/tool-calls.jsonl
+    on every DEVIN_HOST over SSH; when events exist the devin lane's
+    by_tool/failures come from measured events (sessions.db census
+    kept as fallback + noted)."
+
+sink:
+  path: "~/var/chaba/reports/tool-calls.jsonl per host
+    (CHABA_TOOL_CALLS_LOG overrides) — same append-only JSONL contract
+    as timeline.jsonl/job-runs.jsonl (scripts/lib/report.py)."
+  v2_options: "MDDB collection chaba-tool-calls or board-api batch
+    ingest — sanctioned by card, not built in v1."
+
+verified:
+  - "emit-devin on con01: 8614 events emitted to the sink (dedupe on
+    re-run)."
+  - "tool-events.py census --days 14 --hosts con01: per-tool
+    calls/ok/fails/error_types/error_rate — e.g. exec 6131 calls,
+    4.4% error rate (nonzero_exit 266)."
+  - "parity-scorecard.py utilization --lanes devin: standard block
+    reports 8614 events (con01 only; other devin hosts emit 0 until
+    their emitters run), by_tool now sourced from events."
+
+known_gaps:
+  - "ts is session last_activity_at, not per-call — sessions.db has
+    no per-call clock; latency_ms is null for devin. Documented floor."
+  - "MCP provider calls still ride mcp_call_tool meta-tool — not
+    separately metered (pre-existing gap, unchanged)."
+  - "emit-devin is manual per host — needs a timer/cron per devin
+    host to stay fresh; ada-voice/ada-ocb/agy emitters not built."
+  - "con01 sink holds full history backfill; window filtering happens
+    at census time."
+
+followups:
+  - "schedule emit-devin on each devin host (devin hosts:
+    con01,tony_omen,tony_dell,idc02,idc03,mn01,tony-macbook) —
+    carded separately."
+  - "ada-voice/ada-dev emitter: call-logs function_call/
+    function_result pairs already carry name+ok — add ts/latency_ms
+    at write time in ada-voice repo."
+  - "ada-ocb emitter from calls.jsonl on ocb hosts; agy/opencode have
+    no call log yet."
+  - "OPS-1925 dead-tools report consumes census output; alert rules
+    (error-rate >0.2 & calls>=10) per mcp-audit convention."

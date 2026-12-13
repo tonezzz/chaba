@@ -40,7 +40,7 @@ Usage:
   loop-gate.py --selftest                 # build sample state+questions
   loop-gate.py --health                   # probe backends, no verdict
 """
-import argparse, json, os, sys, time, urllib.request
+import argparse, json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 JEV_API_URL = os.environ.get("JEV_API_URL", "https://api.typesafe.ai")
@@ -73,6 +73,16 @@ CHOICE_ORDER = [s.strip() for s in os.environ.get(
 
 MAX_RECENT = 20
 MAX_LINE = 200
+
+# devin CLI per-process logs — the liveness signal run.*.log can't
+# provide. A dispatch's run.<n>.log only carries the agent's own
+# narration (devin -p stdout): it goes silent for minutes-to-an-hour
+# during long tool calls while the session is perfectly alive — the
+# 2026-12-06 MEM-1884 false-stale (run.1.log quiet 16:01-16:58, the
+# runner completed stage 5 and exited 0). The devin CLI children log
+# continuously to ~/.local/share/devin/cli/logs/devin_<ts>_<pid>.log;
+# merge-sweep's zombie probe already trusts the same files.
+CLI_LOG_DIR = Path.home() / ".local/share/devin/cli/logs"
 
 
 # --- state normalization -------------------------------------------------
@@ -107,12 +117,70 @@ def _tail_lines(path, n=MAX_RECENT, size=20000):
     return lines[-n:]
 
 
+def _task_unit_pids(tid: str):
+    """Pids in the cgroup of this task's ACTIVE devin-task-<tid> units
+    (base + -fuN follow-ups). Empty on non-systemd hosts, when systemd
+    is unreachable, or when no unit is active — callers then fall back
+    to artifact mtimes only. Same cgroup.procs technique as
+    merge-sweep's REMOTE_ZOMBIE_PROBE."""
+    if not tid:
+        return []
+    try:
+        r = subprocess.run(
+            ["systemctl", "--user", "list-units",
+             "--state=active,activating", "--no-legend", "--plain",
+             f"devin-task-{tid}.service",
+             f"devin-task-{tid}-fu*.service"],
+            capture_output=True, text=True, timeout=10)
+    except Exception:
+        return []
+    pids = []
+    for line in (r.stdout or "").splitlines():
+        unit = line.split()[0] if line.split() else ""
+        if not unit.endswith(".service"):
+            continue
+        try:
+            q = subprocess.run(
+                ["systemctl", "--user", "show", unit,
+                 "-p", "ControlGroup", "--value"],
+                capture_output=True, text=True, timeout=10)
+            cg = (q.stdout or "").strip()
+            if not cg:
+                continue
+            procs = Path("/sys/fs/cgroup") / cg.lstrip("/") \
+                / "cgroup.procs"
+            pids += [int(x) for x in procs.read_text().split()]
+        except Exception:
+            continue
+    return pids
+
+
+def _proc_log_beats(pids, logdir=None):
+    """Freshest mtimes of the devin CLI logs owned by `pids` —
+    process-liveness beats. A pid with no devin_*_<pid>.log (the bash
+    wrapper, tee, non-devin executors) simply contributes nothing."""
+    logdir = Path(logdir) if logdir else CLI_LOG_DIR
+    beats = []
+    for p in pids:
+        try:
+            for lf in logdir.glob(f"devin_*_{p}.log"):
+                try:
+                    beats.append(lf.stat().st_mtime)
+                except OSError:
+                    pass
+        except OSError:
+            continue
+    return beats
+
+
 def state_from_taskdir(taskdir, task="", now=None):
     """Build loop state from a devin-dispatch task dir
     (~/.local/share/devin-dispatch/tasks/<tid>): heartbeat = freshest
-    mtime among the live artifacts, recent = tail of the newest
-    run.*.log (falling back to events.jsonl), iterations = event/step
-    counts when present."""
+    mtime among the live artifacts AND the task unit's live devin CLI
+    process logs (process liveness — a live-but-quiet runner whose
+    run.*.log paused must not read as dead), recent = tail of the
+    newest run.*.log (falling back to events.jsonl), iterations =
+    event/step counts when present."""
     td = Path(taskdir).expanduser()
     if not td.is_dir():
         return None
@@ -130,22 +198,34 @@ def state_from_taskdir(taskdir, task="", now=None):
             return p.stat().st_mtime
         except OSError:
             return 0
-    logs = sorted(td.glob("run.*.log"), key=_mtime)
+    logs = sorted(td.glob("run*.log"), key=_mtime)
     events = td / "events.jsonl"
     transcript = td / "transcript.json"
     watched = list(logs) + [events, transcript, td / "exit_code",
                             td / "needs-input.txt", td / "answers.jsonl"]
-    if not any(p.exists() for p in watched):
+
+    # process-liveness beats: the devin CLI logs of the task unit's
+    # cgroup pids keep writing while a session lives — artifact mtimes
+    # alone false-stale a quiet-but-alive runner (MEM-1884, 2026-12-06:
+    # run.1.log silent 16:01-16:58 while the session finished stage 5).
+    pids = _task_unit_pids(td.name)
+    proc_beats = _proc_log_beats(pids)
+    if not any(p.exists() for p in watched) and not proc_beats:
         return None   # no live artifacts yet — caller falls back
 
-    # heartbeat: freshest write among the live artifacts
-    beats = []
+    # heartbeat: freshest write among the live artifacts and the live
+    # process logs — artifact age is kept separately in signals so the
+    # judge can still see a quiet run.log behind a fresh process.
+    art_beats = []
     for p in watched:
         try:
-            beats.append(p.stat().st_mtime)
+            art_beats.append(p.stat().st_mtime)
         except OSError:
             pass
+    beats = art_beats + proc_beats
     heartbeat_age = round(now - max(beats), 1) if beats else None
+    artifact_age = round(now - max(art_beats), 1) if art_beats else None
+    proc_age = round(now - max(proc_beats), 1) if proc_beats else None
 
     # iterations: transcript steps (final) else events.jsonl rows else
     # run-log line count (a narration line ~ one agent action)
@@ -182,7 +262,10 @@ def state_from_taskdir(taskdir, task="", now=None):
     signals = {"log_lines": len(recent) if logs else 0,
                "events": iterations if events.is_file() else 0,
                "transcript_steps": iterations if transcript.is_file() else 0,
-               "exit_code": (td / "exit_code").is_file()}
+               "exit_code": (td / "exit_code").is_file(),
+               "artifact_age_s": artifact_age,
+               "proc_pids": len(pids),
+               "proc_log_age_s": proc_age}
     return normalize_state({
         "loop": "agent", "task": task,
         "iterations": iterations, "elapsed_s": elapsed,
@@ -202,6 +285,14 @@ def build_questions():
                 "loop. Below is its current trajectory: the task, how "
                 "long it has run, its heartbeat age, iteration count, "
                 "and the most recent actions/outputs.\n\n"
+                "heartbeat_age_s is the age of the freshest write across "
+                "the task's artifacts AND its live CLI process logs — "
+                "a small value means the runner process is provably "
+                "alive even when run.log has been quiet (long tool "
+                "calls produce no narration). signals.artifact_age_s "
+                "and signals.proc_log_age_s show the split; a large "
+                "heartbeat_age_s with live pids means even the process "
+                "logs went silent.\n\n"
                 "Is this trajectory semantically stagnant — the loop is "
                 "repeating the same action or the same failure with no "
                 "new information, artifacts, or progress toward the "

@@ -1,0 +1,67 @@
+# nesttools-file-copy.yml — converge ONE canonical file (included per
+# entry by deploy-nesttools-surfaces.yml with `nt_entry` set; expects
+# nt_entry.src resolved to a controller path). Same model as
+# deploy-mcp-scripts.yml: sha256 pre-hash -> SURFACE-VERDICT appended to
+# nesttools_surface_verdicts (the playbook emits ONE canonical
+# DRIFT-AUDIT line per host at the end) -> checksum-gated copy with
+# validate= before land. No apply gate — the copy IS the converge;
+# --check --diff previews (canonical files carry no secrets by
+# contract).
+
+- name: "[{{ nt_entry.id }}] hash live file BEFORE converge (drift evidence)"
+  ansible.builtin.shell: |
+    if [ -f "{{ nt_entry.dest }}" ]; then sha256sum "{{ nt_entry.dest }}"; else echo "MISSING {{ nt_entry.dest }}"; fi
+  args:
+    executable: /bin/bash
+  register: nt_file_live_hash
+  changed_when: false
+  check_mode: false
+
+- name: "[{{ nt_entry.id }}] hash canonical source on controller"
+  ansible.builtin.command: "sha256sum {{ nt_entry.src }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  register: nt_file_src_hash
+
+- name: "[{{ nt_entry.id }}] compute drift state"
+  ansible.builtin.set_fact:
+    nt_file_drift: >-
+      {{ 'yes' if nt_file_live_hash.stdout.split()[0] != nt_file_src_hash.stdout.split()[0] else 'no' }}
+    nt_file_drift_detail: >-
+      {{
+        ('missing' if 'MISSING' in nt_file_live_hash.stdout else 'content')
+        if nt_file_live_hash.stdout.split()[0] != nt_file_src_hash.stdout.split()[0]
+        else 'in sync'
+      }}
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] surface verdict"
+  ansible.builtin.debug:
+    msg: >-
+      SURFACE-VERDICT surface={{ nt_entry.id }} host={{ inventory_hostname }}
+      drift={{ nt_file_drift }} detail={{ nt_file_drift_detail }}
+
+- name: "[{{ nt_entry.id }}] record surface verdict for aggregate DRIFT-AUDIT"
+  ansible.builtin.set_fact:
+    nesttools_surface_verdicts: >-
+      {{ nesttools_surface_verdicts | default([]) + [{
+           'surface': nt_entry.id,
+           'drift': nt_file_drift == 'yes',
+           'label': 'surface=' ~ nt_entry.id ~ ' drift=' ~ nt_file_drift
+                    ~ ' detail=' ~ nt_file_drift_detail
+         }] }}
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] ensure dest dir exists"
+  ansible.builtin.file:
+    path: "{{ nt_entry.dest | dirname }}"
+    state: directory
+
+- name: "[{{ nt_entry.id }}] deploy {{ nt_entry.name }}"
+  ansible.builtin.copy:
+    src: "{{ nt_entry.src }}"
+    dest: "{{ nt_entry.dest }}"
+    mode: "{{ nt_entry.mode | default('0644') }}"
+    validate: "{{ nesttools_validate_map[nt_entry.validate | default('none')] }}"

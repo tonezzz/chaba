@@ -61,9 +61,19 @@ def pool_members(doc: dict):
     return primaries, overflows
 
 
+def extra_defer_upstreams(doc: dict) -> list:
+    """Non-host defer-tier upstreams (pool.extra_defer_upstreams) —
+    e.g. the embed-nest-bridge, an ollama-shaped door that is not a
+    fleet ollama host. Appended after the overflow hosts."""
+    pool = doc.get("pool") or {}
+    return [str(u).rstrip("/")
+            for u in (pool.get("extra_defer_upstreams") or [])]
+
+
 def render_content(doc: dict) -> str:
     pool = doc.get("pool") or {}
     primaries, overflows = pool_members(doc)
+    overflows = overflows + extra_defer_upstreams(doc)
     body = HEADER + "[Service]\n"
     body += f"Environment=EMBED_POOL_UPSTREAMS={','.join(primaries)}\n"
     body += f"Environment=EMBED_POOL_DEFER_UPSTREAMS={','.join(overflows)}\n"
@@ -71,6 +81,22 @@ def render_content(doc: dict) -> str:
         body += f"Environment=EMBED_POOL_TIMEOUT_S={pool['timeout_s']}\n"
     if pool.get("defer_after_ms") is not None:
         body += f"Environment=EMBED_POOL_DEFER_AFTER_MS={pool['defer_after_ms']}\n"
+    cap = pool.get("capacity") or {}
+    if cap:
+        # Phase 2 capacity weighting — only emitted when the manifest
+        # declares the capacity plane; absent = shim runs unweighted.
+        env = {
+            "EMBED_POOL_CAPACITY_URL": cap.get("mddb_url"),
+            "EMBED_POOL_CAPACITY_COLLECTION": cap.get("collection"),
+            "EMBED_POOL_CAPACITY_TTL_S": cap.get("ttl_s"),
+            "EMBED_POOL_CAPACITY_STALE_S": cap.get("stale_s"),
+            "EMBED_POOL_CAPACITY_DEFER_MS": cap.get("defer_ms"),
+            "EMBED_POOL_SAT_LOAD_CORE": cap.get("sat_load_core"),
+            "EMBED_POOL_SAT_QUEUE_DEPTH": cap.get("sat_queue_depth"),
+        }
+        for k, v in env.items():
+            if v is not None:
+                body += f"Environment={k}={v}\n"
     return body
 
 
@@ -88,6 +114,7 @@ def render_plan(doc: dict, ansible_host: str) -> dict:
     dropin = shim.get("dropin", "zzzzzz-embed-pool-ssot.conf")
     legacy_dir = Path(d)
     primaries, overflows = pool_members(doc)
+    overflows = overflows + extra_defer_upstreams(doc)
     return {
         "scope": scope,
         "unit": unit,
@@ -151,6 +178,12 @@ def validate(doc: dict) -> list:
             seen_urls[url] = name
             if not url.startswith("http://") and not url.startswith("https://"):
                 errs.append(f"{name}: upstream {url!r} not http(s)")
+    for url in extra_defer_upstreams(doc):
+        if not url.startswith("http://") and not url.startswith("https://"):
+            errs.append(f"pool.extra_defer_upstreams: {url!r} not http(s)")
+        elif url in seen_urls:
+            errs.append(f"pool.extra_defer_upstreams: {url} duplicates "
+                        f"host upstream {seen_urls[url]}")
     return errs
 
 

@@ -89,6 +89,16 @@ def _is_config_type(path):
     return any(marker in path for marker in CONFIG_TYPE_MARKERS)
 
 
+# docs/ssot/generated/ holds build outputs (e.g. gen-tool-surfaces.py
+# artifacts, OPS-1891) — generated files carry a do-not-edit header,
+# not the title/sections contract of canonical SSOT documents.
+GENERATED_ARTIFACT_MARKERS = ("docs/ssot/generated/",)
+
+
+def _is_generated_artifact(path):
+    return any(marker in path for marker in GENERATED_ARTIFACT_MARKERS)
+
+
 def _count_lines(content):
     return content.count('\\n') + 1 if content else 0
 
@@ -156,7 +166,8 @@ def validate_one(file_path):
             'items': 0,
         }
 
-        is_config_type = _is_config_type(file_path)
+        is_config_type = (_is_config_type(file_path)
+                           or _is_generated_artifact(file_path))
         if not is_config_type and 'title' not in data:
             errors.append('Missing required field: title')
 

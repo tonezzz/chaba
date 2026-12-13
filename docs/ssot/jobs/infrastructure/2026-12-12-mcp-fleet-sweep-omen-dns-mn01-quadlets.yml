@@ -1,0 +1,83 @@
+id: 2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets
+title: mcp-fleet open-findings sweep — omen DNS recovery verify, mn01 quadlet log-driver fix, devin lane coverage
+date: 2026-12-12
+card: mcp-fleet-open-findings-omen-probe-fails-55fbd5
+ref: OPS-2196
+runner: tony-macbook dispatch worktree
+
+context: >-
+  Daily mcp-fleet-report (2026-12-11 19:36) left 3 open findings. This session
+  re-probed live state on tony_omen/tony_dell/mn01 and fixed root causes
+  in-repo; live repairs applied directly where noted.
+
+findings:
+
+  mcp-tony-omen-live-probe-fail:
+    verdict: root-caused, fixes landed — clears on next fleet report
+    evidence:
+      - "7/22 fails split 3 ways: (a) external-DNS outage OPS-2188 — omen NM eno1
+         had no DNS; resolved before this session (getent/curl github,pypi,
+         alphavantage,context7 all 200 from omen)"
+      - "(b) google-home-lan + notebooklm — mn01 quadlets missing
+         LogDriver=journald while containers.conf sets log_driver=k8s-file +
+         log_tag; conmon 2.1.13 rejects '--log-tag' for k8s-file
+         ('k8s-file doesn't support --log-tag'), units crash-looping since
+         ~2026-12-07/09 (restart counter ~2500). google-home-mcp :8004 was
+         connection-refused; notebooklm-mcp container absent."
+      - "(c) colab-mcp — independent bug predating DNS outage (already failing
+         2026-12-08 card): generated mcp_config.json passed bare
+         'run-colab-mcp.sh' to mcp-single-instance.sh; exec fails rc=127
+         when mcp-scripts dir is not on PATH. generate-mcp-config.py's
+         wrapper_path() returned the raw name when the file was absent on
+         the GENERATING host."
+    actions:
+      - "stacks/mn01/{google-home-mcp,notebooklm-mcp}/*.container: added
+         LogDriver=journald (same override the 3 healthy mn01 quadlets
+         already carry); deployed via container-quadlet-converge.yml
+         --limit mn01 — both units active, :8004 listening, notebooklm
+         exec + google-home-lan probe OK"
+      - "scripts/generate-mcp-config.py: .sh single-instance wrappers now
+         always emit absolute $HOME/.config/devin/mcp-scripts/<name> path
+         (deploy-target filename), independent of generator-host fs state"
+      - "omen live mcp_config.json colab-mcp args hand-fixed to absolute
+         path (matches what corrected generator emits; verified colab-mcp
+         probe OK, 1 tool open_colab_browser_connection)"
+      - "re-probe on omen post-fix: alphavantage/context7/docs-trade/github
+         (DNS), colab-mcp, google-home-lan, notebooklm all OK — 22/22"
+
+  mcp-tony-dell-live-probe-fail:
+    verdict: same mn01 root cause, NOT an expired Google session — fixed
+    evidence:
+      - "dell notebooklm = mcp-notebooklm-ssh.sh -> ssh mn01 podman exec
+         notebooklm-mcp; container was crash-looping (above). Post-fix
+         re-probe on tony_dell: notebooklm OK, 49 tools."
+
+  mcp-devin-lane-coverage:
+    verdict: declaration-vs-observation mismatch fixed in ssot.tools.yml
+    evidence:
+      - "lane coverage unions enabled keys over agent_lane_hosts
+         (tony_omen+tony_dell) only; macbook is hand-managed/outside fleet
+         observation. Compound surfaces 'mn-ha-dev+michael-dev' and
+         'colab-mcp+colab' are AND-ed by _row_verdict, so the macbook-only
+         aliases (michael-dev, colab) could never be observed -> permanent
+         missing. mn-ha-dev/colab-mcp keys ARE present on omen+dell."
+      - "surfaces.devin reduced to canonical agent-lane keys (mn-ha-dev,
+         colab-mcp); aliases remain documented in row notes (they were
+         already notes-documented 2026-12-06). gen-tool-surfaces.py
+         lane_surface() uses names[0] — generated output unchanged."
+      - "verified: lane_coverage() on this worktree -> devin 22/22 = 100%,
+         zero findings"
+
+leftovers:
+  - "mn01 containers.conf global log_driver=k8s-file + log_tag is a
+     footgun for any future quadlet that forgets LogDriver=journald —
+     consider flipping the global default to journald or dropping log_tag
+     (conmon 2.1.13 incompatibility). Not changed here: global engine
+     config affects all containers; needs its own card/decision."
+  - "google-home-mcp probe returns ok with tool_count=0 — server accepts
+     initialize/tools-list but lists no tools; worth a look if cast
+     control is actually needed (pre-existing, unrelated to outage)."
+  - "omen still runs its own google-home-mcp container (Up 6d) alongside
+     the mn01 :8004 backend — possible duplicate; out of scope."
+  - "colab-mcp live surface is only open_colab_browser_connection (1
+     tool) — upstream may gate the rest behind auth; not a regression."

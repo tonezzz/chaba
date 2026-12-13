@@ -1,0 +1,126 @@
+id: nesttools-checkout-drift
+title: NestTools canonical checkout drift — ada-voice surfaces vary 20-41 modules fleet-wide
+column: done
+updated: 2026-12-07 18:37
+priority: medium
+spec: 'nesttools-audit 20261206T112310Z: tools.d modules idc03/idc02/mn01=41, tony-omen=40, tony-dell=32, con01/tony-macbook=20;
+  ada_mcp.py tools dell=26 vs 30 elsewhere. OPS-1891 generators MUST pin to canonical checkout (idc03) not assume
+  uniformity. Reconcile stale exec clones (con01, tony-macbook, tony-dell ada-voice checkout) or document why they
+  lag. Done: drift table + fix or documented exception per host.'
+note: 'AUD-1944 finding #1.'
+ref: OPS-2003
+comms:
+- at: 2026-12-06 18:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 16:17
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-07 16:17
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 16:17
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.32 > 1.5)'
+- at: 2026-12-07 16:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.18 > 0.7)'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 16:20
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 16:25
+  from: con01
+  text: claimed
+- at: 2026-12-07 16:29
+  from: chaba
+  text: started devin-task-20261207-162839-nesttools-audit-20261206t11231 on con01 (dispatch)
+- at: 2026-12-07 16:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller,
+    rea; [runner-fleet-health-host-regex-gap] [triage] Live evidence 2026-11-25: health.f; Check `sha256sum` of
+    BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip; mn01 has no ansible-core and no vault password
+    file; live playbook verification ; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller,
+    read; idc03 writer-host jobs intentionally exec from ~/CascadeProje'
+- at: 2026-12-07 16:31
+  from: devin
+  text: dispatch started on con01 — probing ada-voice checkouts fleet-wide (tools.d count, ada_mcp @mcp.tool count,
+    git state)
+- at: 2026-12-07 16:48
+  from: devin
+  text: 'DONE. Drift table + verdicts in docs/ssot/jobs/mcp-tools/2026-12-07-nesttools-checkout-drift.yml (commit
+    1029808b). FIXED: con01/tony-macbook/tony-omen/idc02 ff-pulled to c6bb041 — all now 41 tools.d / 30 ada_mcp
+    (was 20-41 / 0-30). DOCUMENTED: idc03 deploy-managed (deploy-ada.sh owns); tony-dell edit point parked on ada-consult-pr12-edit
+    + local main diverged from GitHub — follow-up card ADA-2060 filed. GENERATOR: gen-tool-surfaces.py --check now
+    pins canonical idc03 via --ada-voice-host (defau'
+- at: 2026-12-07 17:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-162839-nesttools-audit-20261206t11231 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 17:38
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261207-162839-nesttools-audit-20261206t11231/transcript.json
+    | devin-task-2'
+- at: 2026-12-07 17:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 17:38
+  from: chaba
+  text: banked 10 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:38
+  from: chaba
+  text: pushed dispatch/20261207-162839-nesttools-audit-20261206t11231 to origin
+- at: 2026-12-07 17:38
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 17:38
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 17:50
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261207-162839-nesttools-audit-20261206t11231 on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-07 18:06
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261207-162839-nesttools-audit-20261206t11231 failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-e3eeokf5'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-07 18:37
+  from: chaba
+  text: 'merge-sweep: merged 67ffefb3 (dispatch/20261207-162839-nesttools-audit-20261206t11231 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-162839-nesttools-audit-20261206t11231.md)
+    — auto-closed'
+- at: 2026-12-07 18:37
+  from: local
+  text: 'pub milestone: card verified: nesttools-checkout-drift on idc03 — merged 67ffefb3 (dispatch/20261207-162839-nesttools-audit-20261206t11231
+    from con01) -> origin/master — verified — auto- — merged 67ffefb3 (dispatch/20261207-162839-nesttools-audit-20261206t11231
+    from con01) -> origin/master — verified — auto-closed [evt-a2fdd4fc1106299a]'
+- at: 2026-12-07 18:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-162839-nesttools-audit-20261206t11231,
+    branch dispatch/20261207-162839-nesttools-audit-20261206t11231 on con01'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 17:03
+    session_gone: 2026-12-07 17:50
+    merge_err: 2026-12-07 18:06
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261207-162839-nesttools-audit-20261206t11231/transcript.json
+    | devin-task-20261207-162839-nesttools-audit-20261206t11231.service: Consumed 4min 56.050s CPU time, 494.8M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-07 16:25
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 18:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-162839-nesttools-audit-20261206t11231.md

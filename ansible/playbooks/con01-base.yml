@@ -92,10 +92,24 @@
       ansible.builtin.debug:
         msg: "{{ con01_junk.files | map(attribute='path') | list }}"
 
-    - name: Stat codified staticroute cron.d target
+    # Expected checksum comes from a controller-side stat, not
+    # lookup('file')|hash(): the file lookup rstrips trailing whitespace
+    # by default, so its hash never matches stat.checksum (raw bytes) —
+    # permanent false drift. Same pattern as the *-base.yml rc blocks.
+    - name: Stat codified staticroute source (controller-side)
+      ansible.builtin.stat:
+        path: "{{ con01_files }}/cron.d-staticroute"
+        get_checksum: true
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      register: con01_staticroute_src_stat
+      check_mode: false
+
+    - name: Stat live staticroute cron.d target
       ansible.builtin.stat:
         path: /etc/cron.d/staticroute
-        checksum_algorithm: sha1
+        get_checksum: true
+        checksum_algorithm: sha256
       register: con01_staticroute_stat
       check_mode: false
 
@@ -105,7 +119,7 @@
           /etc/cron.d/staticroute ->
           {{ 'MISSING' if not con01_staticroute_stat.stat.exists
              else ('in-sync' if (con01_staticroute_stat.stat.checksum | default(''))
-                    == (lookup('file', con01_files ~ '/cron.d-staticroute') | hash('sha1'))
+                    == (con01_staticroute_src_stat.stat.checksum | default(''))
                     else 'DRIFT (content differs from codified)') }}
 
     - name: Deploy staticroute cron.d (eth0 connected-route workaround)
@@ -181,11 +195,11 @@
              or (' L ' in con01_passwd_s.stdout)
              or (not con01_staticroute_stat.stat.exists)
              or ((con01_staticroute_stat.stat.checksum | default(''))
-                 != (lookup('file', con01_files ~ '/cron.d-staticroute') | hash('sha1'))) }}
+                 != (con01_staticroute_src_stat.stat.checksum | default(''))) }}
 
     - name: Emit drift-audit verdict
       ansible.builtin.debug:
         msg: >-
           DRIFT-AUDIT playbook=con01-base.yml host={{ inventory_hostname }}
           drift={{ 'yes' if con01_drift_yes | bool else 'no' }}
-          detail={{ ((con01_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (con01_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in con01_passwd_s.stdout) else '') ~ (', staticroute cron.d missing/drifted' if ((not con01_staticroute_stat.stat.exists) or ((con01_staticroute_stat.stat.checksum | default('')) != (lookup('file', con01_files ~ '/cron.d-staticroute') | hash('sha1')))) else '')) if con01_drift_yes | bool else 'in sync' }}
+          detail={{ ((con01_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (con01_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in con01_passwd_s.stdout) else '') ~ (', staticroute cron.d missing/drifted' if ((not con01_staticroute_stat.stat.exists) or ((con01_staticroute_stat.stat.checksum | default('')) != (con01_staticroute_src_stat.stat.checksum | default('')))) else '')) if con01_drift_yes | bool else 'in sync' }}

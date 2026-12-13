@@ -105,9 +105,9 @@
     - name: Profile - device-telemetry-prune MDDB health
       ansible.builtin.shell: |
         set -uo pipefail
-        curl -sS -m 10 http://127.0.0.1:11023/healthz || true
+        curl -sS -m 10 http://127.0.0.1:11026/healthz || true
         echo "---"
-        curl -sS -m 15 -X POST http://127.0.0.1:11023/v1/search \
+        curl -sS -m 15 -X POST http://127.0.0.1:11026/v1/search \
           -H 'Content-Type: application/json' \
           -d '{"collection":"device-telemetry","query":"","limit":1}' | head -c 200
       args:
@@ -203,7 +203,7 @@
               'id':'mddb_health',
               'ok': (profile_mddb.rc | default(1) | int) == 0 and ('---' in (profile_mddb.stdout | default(''))),
               'detail': (profile_mddb.stdout_lines | default(['']) | last | default(''))[:200],
-              'evidence': 'curl /healthz and /v1/search on 127.0.0.1:11023'
+              'evidence': 'curl /healthz and /v1/search on 127.0.0.1:11026 (logs plane — device-telemetry)'
             }] if (profile_mddb is defined and not profile_mddb.skipped|default(false)) else []) +
             ([{
               'id':'backup_mount_log',

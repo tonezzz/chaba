@@ -135,6 +135,11 @@ def main(cards=None) -> int:
                         "outcome — promote, retire, or extend?"),
                 "status": "open",
                 "options": OPTIONS,
+                # every answered lab-review to date picked extend — the
+                # non-destructive defer; record it so the request
+                # doesn't trip the ssot-optimize suggested nudge
+                # (ssot-card-schema-producer-fields)
+                "suggested": "extend",
             })
             changed = True
         comms = card.setdefault("comms", [])

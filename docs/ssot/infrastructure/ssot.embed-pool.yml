@@ -67,6 +67,29 @@ pool:
   model_space: bge-m3                          # pool serves bge-m3 1024d only
   timeout_s: 16                                # EMBED_POOL_TIMEOUT_S (OPS-1521)
   defer_after_ms: 2500                         # EMBED_POOL_DEFER_AFTER_MS
+  # Defer-tier upstreams that are NOT fleet ollama hosts — appended after
+  # the overflow hosts in EMBED_POOL_DEFER_UPSTREAMS. embed-nest-bridge
+  # (MEM-0805 lane B, deployed 2026-12-12): ollama-shaped /api/embed door
+  # fronting opportunistic browser/nest workers; 503s fast with no workers.
+  extra_defer_upstreams:
+    - http://100.102.134.91:11440              # idc03 embed-nest-bridge.service
+  # Phase 2 (card embed-pool-capacity-aware-racing): per-host capacity
+  # producers publish {embed_ready, load_per_core, queue_depth} to the
+  # MDDB `capacity.collection` keyed by the hosts: name; the shim
+  # refetches every ttl_s and joins saturated/not-ready upstreams
+  # defer_ms late instead of at t=0 (dead-cooldown stays the hard
+  # floor). Records older than stale_s are treated as unknown — a dead
+  # producer degrades to first-200-wins, never a blind spot.
+  capacity:
+    producer: scripts/embed/embed-pool-capacity-producer.py
+    collection: embed-pool-capacity
+    mddb_url: http://100.102.134.91:11023/v1   # mddb leader :11023 /v1
+    publish_every: 2min                        # ssot.jobs.yml cadence
+    ttl_s: 30                                   # shim refetch interval
+    stale_s: 600                                # ~5 missed publishes
+    defer_ms: 4000                              # late-join for saturated
+    sat_load_core: 2.0                          # 5m loadavg / cores
+    sat_queue_depth: 8                          # in-flight conns to :11434
   renderer: scripts/embed-pool-render.py
   converge_playbook: ansible/playbooks/embed-pool-converge.yml
   # Hand-managed drop-ins superseded by the rendered one — the converge
@@ -89,7 +112,11 @@ hosts:
     note: >-
       Fastest racer (~0.3s warm). GPU offload limited to <=4B models —
       bge-m3 (~1.2G) fits. Box is CPU-loaded; capacity producer (phase 2)
-      will let the shim back off when saturated.
+      will let the shim back off when saturated. Residency (2026-12-08,
+      card tei-cuda-leg-vram-budget): bge-m3 is pinned via request-level
+      keep_alive:-1 re-armed every 10m by ollama-warm-bge.timer — the env
+      OLLAMA_KEEP_ALIVE went finite (15m) because -1 pinned chat/vision
+      models too and starved the 4GB card; VRAM budget in ssot.gpu.yml.
 
   idc02:
     tailnet_ip: 100.123.163.11
@@ -128,12 +155,17 @@ hosts:
     models: [bge-m3:latest]
     gpu: true                    # Apple Silicon (M4 Max) — ollama/Metal
     role: overflow
-    enabled: false
+    enabled: true
     disabled_reason: >-
-      Host offline (member device sleeps; last pool contact dead-cooldown
-      2026-12). Removed from rendered upstreams 2026-12-06 — was 1878
-      consecutive failures as 127.0.0.1:11447. Re-enable when kk-mac is
-      back: flip enabled, converge, verify /health shows it racing.
+      Re-enabled 2026-12-08 — host back (KKs-Mac-Studio, 14 cores,
+      load_1m 3.09, temp_cooling false, ollama_ok true via admission
+      shim /health). Kill-switch file /run/user/1000/kkmac-admission-
+      shim.deny (dated 2026-11-30, empty) removed on idc03; embed probe
+      through :11447 returned 200 in ~2.9s. Was offline Dec-2026 —
+      1878 consecutive failures before removal from rendered upstreams
+      2026-12-06. Stays role:overflow (wins only when primaries stall)
+      + routed through the admission shim so hot/stale states fail
+      fast instead of hanging the pool.
     note: >-
       bge-m3 pulled (card kk-mac-embed-lane-verify). Admission shim
       503s instantly when the host is hot/stale — that is the point of
@@ -156,15 +188,23 @@ hosts:
   tony-dell:
     tailnet_ip: 100.68.142.13
     port: 11434
-    models: [nomic-embed-text:latest]   # no bge-m3 pulled — wrong vector space
-    gpu: false
+    upstream: http://127.0.0.1:11446  # idc03 ssh -L tunnel -> dell ollama;
+                                       # direct tailnet bind unreachable
+                                       # (ollama listens loopback-only)
+    models: [bge-m3:latest, nomic-embed-text:latest]
+    gpu: false                   # i7-6700 8-thread CPU
     role: overflow
-    enabled: false
-    disabled_reason: >-
-      Not pool-eligible: serves nomic-embed-text (768d) only, ollama binds
-      loopback 127.0.0.1:11434 (tailnet path is the :11446 ssh tunnel).
-      Would need bge-m3 pulled + a tailnet bind before joining.
-    note: Embedding backend for idc03 LiteLLM via tonydell-ollama-tunnel.
+    enabled: true                # re-enabled 2026-12-07: bge-m3 pulled,
+                                 # tunnel path verified (Host must stay
+                                 # 127.0.0.1 — tailscale-IP Host gets 403)
+    note: >-
+      Third overflow tier, added after the 2026-12-07 embed storm left
+      idc02 as sole working upstream (~12s/embed, 837 wins). Warm embed
+      ~0.1s / cold ~10-26s on i7-6700. Failure mode is safe: tunnel death
+      = conn refused = shim dead-marks and moves on. Dell is also a
+      dispatch host — overflow joins only after defer_after_ms, absorbing
+      drain load when primaries stall. Embedding backend for idc03
+      LiteLLM via tonydell-ollama-tunnel.
 
   macbook:
     tailnet_ip: 100.77.76.112

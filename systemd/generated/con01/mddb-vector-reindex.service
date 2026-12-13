@@ -7,6 +7,7 @@ StartLimitBurst=3
 Type=oneshot
 TimeoutStartSec=2700
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/vector-reindex.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-vector-reindex --host con01 --unit %n
 Environment="MDDB_BASE_URL=http://100.102.134.91:11023"
 Environment="MDDB_REINDEX_HEALTH_WAIT=1200"
 Environment="MDDB_REINDEX_TIMEOUT=1800"

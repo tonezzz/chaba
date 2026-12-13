@@ -1,7 +1,7 @@
 id: mddb-pre-upgrade-backup-retention-prune-b161dd
 title: mddb pre-upgrade backup retention — prune *-pre-* snapshots after soak
-column: doing
-updated: 2026-12-06 17:17
+column: done
+updated: 2026-12-06 17:36
 priority: medium
 tags:
 - mddb
@@ -48,13 +48,52 @@ comms:
     (~/mddb-ops-drain-out-*) keep running for a day+ an; idc02''s kanban-dispatch.service was a linked unit running
     a stale scripts/-only ; [host-config-drift-audit-phase3] CENSUS COMPLETE + CODEDIFY VERIFIED. Codified s; [mddb-idc03-oom-coldstart-publisher-window]
     MEM-1507 RESOLVED'
+- at: 2026-12-06 17:26
+  from: devin
+  text: 'DONE (commit 492f396d62e on dispatch branch). Rule declared: ssot.mddb-retention.yml backup_files.pre_upgrade
+    — *-pre-* snapshot deletable only when not-newest-per-bank AND all version-matched rollout cards done AND 7d
+    soak since later of file mtime/card updated; unresolved=>keep. Enforcer: scripts/mddb/pre-upgrade-backup-prune.py
+    (dry-run default, --apply, --notify) + daily timers idc03 05:15 / idc02 05:10 in ssot.jobs.yml, units rendered+committed.
+    Verified: 14 unit tests pass; LIVE dry-run id'
+- at: 2026-12-06 17:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-171729-context-mem-1884-rollout-pulle no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 17:34
+  from: chaba
+  text: 'merge-sweep: merged 44450d7f (dispatch/20261206-171729-context-mem-1884-rollout-pulle from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-171729-context-mem-1884-rollout-pulle.md)
+    — auto-closed'
+- at: 2026-12-06 17:34
+  from: local
+  text: 'pub milestone: card verified: mddb-pre-upgrade-backup-retention-prune-b161dd on idc03 — merged 44450d7f
+    (dispatch/20261206-171729-context-mem-1884-rollout-pulle from mn01) -> origin/master — verified — auto-c — merged
+    44450d7f (dispatch/20261206-171729-context-mem-1884-rollout-pulle from mn01) -> origin/master — verified — auto-closed
+    [evt-3b6f44e4ec1c21c4]'
+- at: 2026-12-06 17:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-171729-context-mem-1884-rollout-pulle,
+    branch dispatch/20261206-171729-context-mem-1884-rollout-pulle on mn01'
+- at: 2026-12-06 17:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:36
+  from: chaba
+  text: banked 1271 outcome lesson(s) → devin-handoff bank
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: mn01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 17:33
+  verified: true
 claim:
   since: 2026-12-06 17:16
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-171729-context-mem-1884-rollout-pulle.md

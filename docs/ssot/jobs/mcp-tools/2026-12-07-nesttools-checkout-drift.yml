@@ -1,0 +1,186 @@
+title: NestTools checkout drift — ada-voice clone reconciliation + canonical pin
+subtitle: "kanban card nesttools-checkout-drift (ref OPS-2003, finding
+  AUD-1944 #1) — tools.d module counts varied 20-41/host fleet-wide;
+  reconciled stale exec clones and pinned OPS-1891 drift gate to the
+  canonical idc03 checkout"
+icon: git-compare
+
+planning:
+  goal: |
+    nesttools-audit 20261206T112310Z showed ~/CascadeProjects/ada-voice
+    tools.d *.py counts of 41 (idc03/idc02/mn01), 40 (tony-omen), 32
+    (tony-dell), 20 (con01/tony-macbook), and ada_mcp.py @mcp.tool counts
+    of 30 everywhere except tony-dell=26. Reconcile stale exec clones or
+    document why they lag; OPS-1891 generators must pin to the canonical
+    checkout (idc03) rather than assume uniformity.
+
+processing:
+  status: done
+  last_updated: "2026-12-07"
+  runner: con01 (devin-dispatch)
+
+drift_table:
+  note: tools.d = count of backend/tools.d/*.py; ada_mcp = grep -c
+    '@mcp.tool' opencode/ada_mcp.py. "before" = nesttools-audit
+    20261206T112310Z + fresh probe; "after" = post-reconcile probe.
+  truth_anchor: "GitHub origin/main = c6bb041 (2026-12-06, phase-2 thin
+    adapter #31) — verified via fetch on tony-dell/mn01/idc02/con01"
+  hosts:
+    - host: idc03
+      role: production voice checkout (deploy-only, deploy-ada.sh)
+      tools_d: {before: 41, after: 41}
+      ada_mcp_tools: {before: 30, after: 30}
+      git: "main @005e05d, clean; origin = ssh://tony-dell/... (edit-point
+        repo, NOT github) — 0 ahead / 3 behind tony-dell local main"
+      verdict: documented-exception — deploy-managed; lag is deploy
+        cadence plus the tony-dell-main divergence (finding F1). Never
+        git-pull directly; deploy-ada.sh owns ff+gates+restart.
+    - host: idc02
+      role: staging checkout (keep clean, ff-only per ada-voice AGENTS.md)
+      tools_d: {before: 41, after: 41}
+      ada_mcp_tools: {before: 30, after: 30}
+      git: "5d27592 (-7) -> c6bb041 = origin/main; dirty tracked files
+        restored"
+      verdict: >-
+        fixed — ff-pulled. The 3 dirty tracked files were redundant:
+        tests/eval_ocb/cases.yml worktree == origin/main content;
+        backend/tools.d/kanban.py + tests/test_kanban.py
+        byte-identical to pushed branch
+        origin/fix/ada-1756-queue-phantom-comm (ADA-1756, card still
+        backlog — fix not yet merged to main). Untracked leftovers kept:
+        .adobe-stock/, docs/ada-card-runner/,
+        docs/kb/ada-tools-commands.md + scripts/gen_ada_tools_catalog.py
+        (local-only generated catalog, absent upstream), ocb-smoke.py.bak-*.
+    - host: mn01
+      role: exec + ada standby
+      tools_d: {before: 41, after: 41}
+      ada_mcp_tools: {before: 30, after: 30}
+      git: "c6bb041 = origin/main, clean"
+      verdict: clean — ada-standby-sync job (daily 03:15 ff-only pull)
+        already keeps it current. This is the model the other exec
+        clones lacked.
+    - host: tony-omen
+      role: dev instance (:8005)
+      tools_d: {before: 40, after: 41}
+      ada_mcp_tools: {before: 30, after: 30}
+      git: "1c9e208 (stale origin ref, fetched 2026-12-02) -> c6bb041;
+        was clean"
+      verdict: fixed — fetch + ff-only. Prior drift card
+        ada-voice-checkout-drift-on-tony-omen-st-60fe6d (done 2026-12-05)
+        reconciled it then; upstream advanced again 2026-12-06.
+    - host: tony-dell
+      role: EDIT POINT (commit+push here per ada-voice AGENTS.md)
+      tools_d: {before: 32, after: 32}
+      ada_mcp_tools: {before: 26, after: 26}
+      git: "main checkout parked on branch ada-consult-pr12-edit @d073d8d
+        (2026-11-17, +5 unpushed commits, -140 vs origin/main), dirty=2
+        (opencode/ada_mcp.py +~900 lines WIP, test file)"
+      verdict: documented-exception — not an exec clone; the edit point
+        sits on a ~3-week-old feature branch whose remote ref is gone
+        and whose feature (ada_consult) already exists upstream
+        (backend/tools.d/ada_consult.py on origin/main). Reconciling
+        means deciding the fate of 5 unpushed commits + ~900 lines of
+        uncommitted ada_mcp.py WIP — edit-point owner call, not a
+        dispatch call. See finding F2.
+    - host: con01
+      role: exec/dispatch clone
+      tools_d: {before: 20, after: 41}
+      ada_mcp_tools: {before: 0, after: 30}
+      git: "65a7464 (2026-10-22, -180) -> c6bb041; 3 dirty files
+        resolved"
+      verdict: >-
+        fixed — ff-pulled. Dirty files were all superseded by upstream:
+        jev-bench.py + orch-bench.py worktree == origin/main;
+        ops-health-report.py local variant older than upstream's
+        MDDB_BASE_URL/urllib.error evolution. Patch snapshot:
+        /tmp/ada-voice-drift-snapshot-20261207/con01-local-edits.patch
+        (ephemeral — content superseded, nothing unique lost).
+        Worktree ada-voice-wt-smoke-fixes left untouched (dispatch scope).
+    - host: tony-macbook
+      role: exec/dispatch clone
+      tools_d: {before: 20, after: 41}
+      ada_mcp_tools: {before: 0, after: 30}
+      git: "59562cf (2026-10-23, -195) -> c6bb041; untracked-only dirt
+        (experiments/, openbench judge files, 1 stash)"
+      verdict: fixed — ff-pulled. Untracked files don't block ff and
+        were left in place.
+
+generator_pin:
+  change: |
+    scripts/gen-tool-surfaces.py --check no longer trusts the runner's
+    local ~/CascadeProjects/ada-voice. New --ada-voice-host <ssh-host>
+    reads the four live surfaces (tools.d/manifest.yml,
+    realtime_provider.py, opencode/opencode.json, opencode/ada_mcp.py)
+    over BatchMode ssh; --check defaults it to idc03 (canonical
+    production checkout). --ada-voice-repo still forces a local
+    checkout; --opencode-json/--ada-mcp remain explicit overrides.
+    Also added --surface {all,ada-voice,ada-ocb,devin} and --outdir
+    alias so the declared ansible generator_args
+    ("--surface ada-voice --host {host} --outdir {outdir}") actually
+    parse — previously the contract args did not exist.
+  verified: |
+    python3 scripts/gen-tool-surfaces.py --check  (from con01, pinned
+    idc03 via ssh): 0 failures, 3 warnings — ada-voice.manifest 37 live
+    vs 39 generated, decls 38=38, opencode ada-control match,
+    ada_mcp bridge 30=30, mcp-wrappers 14 expected/15 bound,
+    declared_not_live asset_save+kk_places (staged drops, by design),
+    no --mcp-config (per-host check, run with the flag). Identical
+    verdicts via --ada-voice-repo on the now-current con01 checkout.
+    --surface ada-voice --outdir emits exactly the 2 lane artifacts.
+    Committed artifacts under docs/ssot/generated/tool-surfaces/ still
+    equal fresh generation (artifact-freshness check inside --check).
+  remaining_gap: |
+    ansible/playbooks/vars/nesttools-surfaces.yml kind:generated rows
+    for idc03/tony-omen still can't flip live: the generator emits the
+    lane FRAGMENT ada-voice/tools.d.manifest.yml, while files[] expects
+    a full backend/tools.d/manifest.yml at dest — the fragment must be
+    merged under `tools:` (json-section-merge mechanic or upstream
+    commit), and dest lives inside a git checkout that fights
+    `git pull --ff-only`. Caveat updated in the vars file; delivery
+    contract still an owner decision (was already flagged for OPS-1891).
+
+findings:
+  - id: F1-tony-dell-main-diverged-from-github
+    state: open — needs owner decision
+    detail: |
+      tony-dell's local `main` (the repo idc03 pulls from via
+      ssh://tony-dell/...) diverged from GitHub origin/main:
+      +1 unpushed merge 9b5d44c (fe35b863 ocb-eval fixture docs) and
+      -4 commits incl. c6bb041 (phase-2 thin adapter, PR#31 squash)
+      plus 3 dispatch merges. Tree diff main vs origin/main: 12 files,
+      +992/-1965 — the same logical work landed via different
+      histories, so idc03's next deploy-ada.sh ff would install the
+      local-main variant, NOT GitHub main. Reconcile = merge
+      origin/main into tony-dell main (or accept local-main-as-truth
+      and push) — edit-point owner call; push was out of dispatch
+      scope. Until resolved, "origin/main" means two different things
+      on the two remotes.
+  - id: F2-exec-clones-have-no-sync-job
+    state: noted
+    detail: |
+      Only mn01 has a recurring ada-voice ff-sync (ada-standby-sync,
+      daily 03:15). con01/tony-macbook/tony-omen/idc02 drifted 3-7
+      weeks (20-40 vs 41 modules) with no alarm until the manual
+      nesttools-audit. Options: extend the standby-sync pattern to
+      exec clones, or add a tools.d-count drift check to an existing
+      scheduled audit. Recurrence is likely — clones only refresh on
+      demand.
+  - id: F3-ada-voice-checkout-on-feature-branch-is-invisible-to-audit
+    state: noted
+    detail: |
+      The nesttools-audit probe counts whatever branch the edit point
+      has checked out — tony-dell's 32/26 reflects
+      ada-consult-pr12-edit, not main. Audit consumers should treat
+      per-host numbers as checkout-state, not release-state; the
+      canonical comparison is origin/main (41/30 everywhere now).
+
+verification: |
+  Post-reconcile probe (all hosts): con01/idc02/mn01/tony-omen/
+  tony-macbook = c6bb041 (GitHub origin/main), tools.d 41, ada_mcp 30.
+  idc03 = 005e05d deploy-managed (documented). tony-dell = feature
+  branch (documented). gen-tool-surfaces.py --check pinned to idc03:
+  0 failures. Re-run anytime:
+    python3 scripts/gen-tool-surfaces.py --check
+    ssh <host> 'cd ~/CascadeProjects/ada-voice && git rev-parse
+      --short HEAD && ls backend/tools.d/*.py | wc -l &&
+      grep -c @mcp.tool opencode/ada_mcp.py'

@@ -5,3 +5,4 @@ Description=CMS -> www static publish (every 15min) (job:cms-publish-site, rende
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/cms-publish-site.py --all
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job cms-publish-site --host idc02 --unit %n

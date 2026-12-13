@@ -1,0 +1,111 @@
+title: fleet-status memory section — fleet health rollup into devin context.md
+subtitle: card chaba-memory-fleet-status-section / MEM-2011 (2026-12-07) — bounded worst-first fleet health block in the devin memory profile, fed by a daily producer on each render host
+icon: timer
+
+decision:
+  summary: >
+    Rendered context.md (L0 auto-injected memory) had no fleet/infra
+    health section — agents started every session blind to open drift,
+    dead lanes, and failing audits and had to know to query. Added a
+    bounded `fleet-status` section to the devin profile of
+    docs/ssot/chaba/ssot.chaba.memory.yml (priority 50, soft 2400 /
+    hard 3200 chars ≈ 600 tokens, hide_empty, rolling-log source
+    ~/.local/share/chaba/fleet-status.md, max_entries 2,
+    entry_match "^## Fleet status", entry_max_chars 3600). Guest
+    profile excluded — no fleet detail for guests. The section sits
+    between `sessions` and `focus` in both `sections` and
+    `overflow_order` (dropped before focus, after sessions).
+
+    Backing it is scripts/chaba/fleet-status.py, a new producer that
+    renders ONE `## Fleet status` entry from latest-known-good state
+    files — never live probes:
+      * job-health-sweep  ~/.local/state/job-health-sweep.json on
+        con01 idc02 idc03 mn01 tony_dell (per ssot.jobs.yml sweep
+        entries) — counts failing verdicts fleet-wide, lists the
+        worst 5 by consecutive-failures, capped.
+      * config-drift-audit ~/.local/state/config-drift-audit.json +
+        newest reports/ansible-benchmark/nesttools-audit/<ts>/
+        summary.yml — both local to tony_dell only.
+      * mcp-fleet         reports/mcp-fleet/meta.yml +
+        MCP-FLEET-REPORT.md findings — idc03 exec checkout only.
+    Remote reads go through scripts/lib/ssh_route.py (direct tailnet
+    route first, operator ssh config fallback). A missing or
+    unreachable source degrades to a one-line note; exit 1 only when
+    EVERY source group is dark or the output file cannot be written.
+
+    Wired as job `chaba-fleet-status` in ssot.jobs.yml on the three
+    chaba-render-memory hosts (tony_dell, tony_omen, idc03),
+    systemd dispatch, `*-*-* 07:35:00`, persistent, timeout 10m —
+    daily, ahead of/at the 15-min render cadence so each host's own
+    context.md picks the fresh file up on its next render. Each host
+    renders its own local copy of fleet-status.md (sources are
+    shared fleet state; the file is per-host but content-equivalent
+    modulo reachability).
+  changes:
+    - id: memory-section
+      detail: >
+        docs/ssot/chaba/ssot.chaba.memory.yml — `fleet-status`
+        section block (priority 50, rolling-log source as above),
+        added to devin `sections` + `overflow_order`. Guest profile
+        untouched.
+    - id: producer-script
+      detail: >
+        scripts/chaba/fleet-status.py (new, 405 lines) — collectors
+        per source group, worst-first ordering (failing jobs >
+        drift > mcp findings > nesttools), per-source char caps so
+        one loud source cannot starve the others, one-line notes for
+        dark sources, `## Fleet status — <ts>` entry header with
+        `entry_match: "^## Fleet status"` for the rolling-log reader.
+    - id: jobs
+      detail: >
+        ssot.jobs.yml +3 entries (tony_dell / tony_omen / idc03),
+        daily 07:35 systemd timers, cwd %h/CascadeProjects/chaba,
+        exec `%h/CascadeProjects/chaba/scripts/chaba/fleet-status.py`.
+        docs/ssot/generated/jobs.{tony_dell,tony_omen,idc03}.yml
+        hand-inserted at sorted position (verified byte-identical to
+        render-jobs-catalog.py output for these entries — the full
+        regen would have pulled unrelated manifest drift). Rendered
+        units committed: systemd/generated/{tony_dell,tony_omen,
+        idc03}/chaba-fleet-status.{service,timer}.
+        INSTALL NOTE: units are declared+rendered only — install on
+        hosts via render-jobs.py --host <h> --ids chaba-fleet-status
+        --install (dispatch does not deploy).
+  verified:
+    - >-
+      Producer run on con01: wrote
+      ~/.local/share/chaba/fleet-status.md (1723 chars) — all four
+      source groups collected over ssh (50 failing job verdicts,
+      7 drifted/error pairs, mcp-fleet delta with 2 open findings,
+      nesttools summary). Live fleet state confirmed the need: ~44–50
+      failing verdicts fleet-wide at run time.
+    - >-
+      render-memory.py test render to /tmp dir: devin context.md
+      shows `## fleet-status` with the live snapshot (memory-report
+      chars=1724, truncated=0); context-guest.md contains zero
+      fleet-status matches — exclusion verified.
+    - >-
+      render-jobs.py --check: OK 388 jobs, 8 hosts.
+      render-memory.py --check: clean. Generated jobs.*.yml entries
+      diff-verified against render-jobs-catalog.py --out output.
+  followups:
+    - >-
+      Post-merge install on the three hosts:
+      `render-jobs.py --host {tony_dell,tony_omen,idc03} --ids
+      chaba-fleet-status --install` — until then fleet-status.md
+      exists on con01 only (from manual run) and context.md renders
+      the section empty there (hide_empty).
+    - >-
+      Seed fleet-status.md once on tony_dell/tony_omen/idc03 (run the
+      script manually post-merge or let the first 07:35 timer fire)
+      so the section is populated before the next render sweep.
+    - >-
+      idc02's context.md is a stale manual render (not a
+      chaba-render-memory host) — noted, out of scope.
+lessons_hint: >
+  `git checkout -- .` style cleanup loops revert untracked-aware edits
+  too — after a broad revert, re-verify every touched file before
+  assuming work survived (this session lost the producer script and
+  all manifest/job edits to exactly that). docs/ssot/generated/
+  jobs.*.yml can be hand-patched at sorted position and verified
+  against `render-jobs-catalog.py --out <tmpdir>` instead of running
+  the full regen, which would pull unrelated upstream manifest drift.

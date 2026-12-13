@@ -1,0 +1,67 @@
+id: 2026-12-07-llm-admission-prod-wiring
+title: llm-admission-shim prod wiring — LiteLLM local ollama legs gated (card llm-admission-shim-prod-wiring)
+host: idc02   # litellm.service (quadlet); shim lives on idc03
+card: llm-admission-shim-prod-wiring
+ref: SYS-2056 build card = llm-local-admission-shim
+changed:
+  - stacks/idc02/litellm/config.yaml   # == live ~/.config/litellm/config.yaml on idc02 (md5-verified each step)
+  - docs/ssot/infrastructure/ssot.llm-admission.yml   # consumer map + exception note
+  - docs/ssot/infrastructure/ssot.llm-gateway.yml     # providers section rewrite
+live_edits:
+  - "idc02 ~/.config/litellm/config.yaml api_base repoints + systemctl --user restart litellm.service (x3: pilot ~13:58, remaining ~15:55, nomic revert ~16:11 +07)"
+  - "timestamped backups on idc02: config.yaml.pre-admission-wiring-*, .pre-admission-wiring2-*, .pre-nomic-idc03-revert-*"
+final_state: >-
+  GATED (api_base -> shim listener on idc03 tailnet 100.102.134.91):
+    :11451 tony-dell-ollama — chat-local primary, ollama-qwen7b fallback
+      leg (8 chains), ollama-nomic-embed deployment 2
+    :11452 omen-ollama — ollama-llama3.2, ollama-moondream, cache-pilot
+  DIRECT (unchanged):
+    ollama-nomic-embed deployment 1 -> http://100.102.134.91:11434
+      (EXCEPTION — see below)
+    all kk-mac legs -> :11447 (own kkmac-admission-shim, not double-gated)
+    colab-gemma3 -> :11448 (ephemeral; shim colab-ollama declared-disabled)
+    :11450 idc03-ollama listener stays bound, NO LiteLLM consumer
+verified: >-
+  Pilot (tony-dell group) soaked ~2h 13:58-15:55 +07: 1066 requests proxied,
+  zero upstream_errors in final 80min, real load_high deny at 14:27
+  (lpc 1.86, mem 1039MB) shed ~32 requests then recovered — chains fell
+  through correctly. chat-local EN 200 (28.7s) + TH 200 (88.7s),
+  ollama-qwen7b 200, streaming SSE verified end-to-end, force-deny ->
+  chat-local fell back to 200 via ollama-llama3.2 (denied+38), embed
+  failover dell-deny -> idc03 deployment 200 x3, recovery clean.
+  Post-full-cutover: ollama-llama3.2 200 via :11452, embeds 200 x3.
+exception_idc03_nomic: >-
+  ollama-nomic-embed deployment 1 was wired to :11450 then REVERTED to
+  direct :11434 (~16:11 +07). idc03 is chronically load1/core >1.5 so the
+  gate denies ~always; LiteLLM does NOT fail over same-model_name
+  deployments within a request for /v1/embeddings — the denied leg's
+  503 reached callers (2x503 then 200 after 60s cooldown). embed-lane.py
+  pins the model and fails hard -> intermittent client 503s for zero shed
+  benefit. Revisit if LiteLLM gains intra-group embedding failover, or if
+  idc03 load drops under the 1.5/core ceiling durably.
+incidents_during_window: >-
+  litellm.service wedged ~16:04 (cgroup MemoryMax=5G hit, swap-thrash,
+  port unbound, CancelledError storm) on idc02 load ~13/4c — pre-existing
+  OOM-flap class (see litellm-response-cache-pilot SSOT note), NOT caused
+  by the rewiring; recovered on restart 16:06. idc02 remains chronically
+  oversubscribed — worth a capacity card if not already covered.
+rollback: >-
+  Per leg-group: set api_base back to direct upstream in live idc02
+  config + stacks/idc02/litellm/config.yaml, restart litellm.service.
+  Direct URLs: dell http://100.68.142.13:11446, omen
+  http://100.75.102.88:11434, idc03 http://100.102.134.91:11434.
+  Full: config.yaml.pre-admission-wiring-20261207-135407 on idc02 is the
+  pre-change byte copy. Emergency: disable llm-admission-shim.service on
+  idc03 (all gated legs then 503 upstream_unreachable — prefer config
+  rollback).
+followups: >-
+  - Tune max_load_per_core per host from netdata history (1.5 is the
+    incident ceiling; omen ran ~5.6/core on 2026-12-07, dell spiked 1.86)
+  - idc02 capacity: load ~11-13/4c during this window; litellm OOM-flap
+    recurs — check whether a card already covers it
+  - LiteLLM same-name deployment failover for embeddings: upstream
+    issue/limitation — if fixed, idc03 nomic leg can re-gate
+  - deny-state ssh probes cost ~0.4-0.6s on cache miss (SYS-2056 note);
+    consider longer deny TTL if probe rate matters under sustained saturation
+  - verify-litellm-gateway.yml still targets the idc03 rollback stack —
+    consider an idc02 variant asserting repo==live on the LIVE config

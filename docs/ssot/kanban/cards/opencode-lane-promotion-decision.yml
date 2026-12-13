@@ -1,0 +1,30 @@
+id: opencode-lane-promotion-decision
+title: 'DECISION: opencode lane promotion path — invest in S2->S3 or accept devin as the only code executor'
+column: backlog
+updated: 2026-12-13 17:29
+priority: high
+tags:
+- decision
+- opencode-lane
+- strategy
+spec: 'This is a Tony decision card — produce the analysis, then ask. Options to develop: (A) Invest in promotion:
+  repair/regenerate the missing S2 evidence, run the 5-job S2 pilot properly (costs ~5 independent_devin verification
+  sessions), supervise the safety posture (the Oct rollback was real: mutating commands escaped), target S3 for
+  read-only production and eventually evaluate S4/S5 for writes. Effort: multi-session, human-gated. (B) Accept
+  devin as the code executor and optimize instead: better queue-time specs (answer-sweep-consume-gap KNB-2223 already
+  carded), session-volume discipline, family-scoped brake already shipped — cost stays but waste drops. (C) Hybrid:
+  promote only to S3 for free read-only/report work (audits, digests, probes — a real fraction of the board) while
+  code stays devin permanently. The analysis should quantify: what fraction of the last 30 days of devin sessions
+  were read-only/report-shaped vs branch-code-shaped (dispatch ledger has executor+class data), i.e. how much spend
+  option C actually saves. DELIVERABLE: a decision-ready comment on this card with per-option cost/evidence, then
+  a requests: block for Tony.'
+note: 'Structural cost driver discovered in KNB-2301 investigation (2026-12-13): there is NO free lane for code
+  changes. opencode lane caps at read_only/report at S3; branch_code requires S5 and is deliberately disabled (unattended:false,
+  independent review gate). S2 verification itself requires a per-job independent_devin session, so even the pilot
+  stage is not free. Result: every code fix fleet-wide burns devin allowance — 2026-12-13 example: 30 sessions /
+  ~107M tokens in one day, tripping the provid'
+ref: OPS-2339
+comms:
+- at: 2026-12-13 17:29
+  from: devin
+  text: card captured via board-api

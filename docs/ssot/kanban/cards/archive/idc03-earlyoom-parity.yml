@@ -1,0 +1,137 @@
+id: idc03-earlyoom-parity
+title: Install/configure earlyoom on idc03 (parity with idc02/tony-dell)
+column: done
+updated: 2026-12-13 04:25
+brief: idc03 has no earlyoom — kernel OOM-killer only, while idc02 and tony-dell run it. After MEM-1763 swap bounds,
+  add the userspace pressure valve for parity.
+priority: medium
+tags:
+- memory
+- idc03
+- infra
+- earlyoom
+spec: 'Context: SYS-1749 memory dig found earlyoom INACTIVE on idc03 (idc02 + tony-dell have it). idc03 saw 19-20
+  kernel OOM kills on 2026-12-04 during CPU saturation; OOMScoreAdjust steers victims correctly but there''s no
+  userspace earlyoom safety net. MEM-1763 added MemorySwapMax bounds (litellm 3072M etc.) — watch item: litellm
+  cgroup may OOM under legit load.
+
+
+  TASK: install + configure earlyoom on idc03 matching fleet parity. FIRST check existing playbooks — ansible-first:
+  look for earlyoom-avoid-*.yml / host-provision playbooks that already manage earlyoom on idc02/tony-dell and reuse/extend
+  rather than ad-hoc install (host-hygiene rules: declared units, repo+restart changes, stated rollback). Prefer
+  an ansible playbook change over hand-install.
+
+
+  VERIFY: systemctl status earlyoom active; journal shows it armed; SIGTERM-before-SIGKILL behavior defaults sane
+  for a host where mddb carries OOMScoreAdjust=-500 (protected) and jev/litellm are sacrificial — confirm earlyoom''s
+  victim selection doesn''t fight the cgroup design (it should prefer the same sacrificial services; adjust -m/-s
+  prefs only if needed, document choice).
+
+
+  DONE WHEN: earlyoom active on idc03 via repo-declared config (playbook or unit file committed), prefs documented
+  in card comment, PR merged if playbook changed.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  runner: mn01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 10:15
+  result: 'exit=0 /share/devin-dispatch/tasks/20261205-100129-context-sys-1749-memory-dig-fo/transcript.json | devin-task-20261205-100129-context-sys-1749-memory-dig-fo.service:
+    Consumed 20.269s CPU time over 8min 31.738s wall clock time, 457.4M memory peak.'
+  verified: true
+ref: OPS-1782
+comms:
+- at: 2026-12-05 09:49
+  from: tony
+  text: carded from Devin session — Tony approved dispatch (structural batch)
+- at: 2026-12-05 09:49
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 09:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.23 > 0.7)'
+- at: 2026-12-05 09:50
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 09:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-05 09:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.51 > 1.5)'
+- at: 2026-12-05 10:00
+  from: mn01
+  text: claimed
+- at: 2026-12-05 10:01
+  from: chaba
+  text: started devin-task-20261205-100129-context-sys-1749-memory-dig-fo on mn01 (dispatch executor=devin)
+- at: 2026-12-05 10:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [tony-dell-memory-pressure-swap-exhaustion] primer injected 8 lesson(s): [fleet-;
+    [unattended-pilot-health-probe] first live gate run: claimed on idc03 12:45 once; systemd oneshot services don''t
+    re-run ExecStart on a playbook converge when alre; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20
+    (idc02 controller, read; [fleet-health-check-playbook] DONE 2026-12-02 — committed 3e7bd7817ff on master.; [runner-auto-con01]
+    ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:5'
+- at: 2026-12-05 10:05
+  from: devin
+  text: 'picked up on mn01 dispatch. No install playbook existed (earlyoom was hand-installed fleet-wide; only --avoid
+    arg playbooks exist). Writing ansible/playbooks/earlyoom-deploy.yml modeled on zram-swap-deploy.yml — gated,
+    default hosts=idc03, fleet args -r 3600, refuses to strip idc02/tony-dell exemptions. Victim selection needs
+    no --prefer: idc03-memory-guard OOMScoreAdjust already makes litellm/jevos/runner-agent (+500) the top badness
+    and mddb* (-400/-500) protected — earlyoom reads oom_score so'
+- at: 2026-12-05 10:09
+  from: devin
+  text: 'DONE — earlyoom live on idc03 via repo-declared config. New ansible/playbooks/earlyoom-deploy.yml (gated,
+    hosts=idc03 default, fleet args -r 3600, guard refuses to strip idc02/tony-dell --avoid exemptions). Ran from
+    tony-dell controller: --check --diff clean (changed=2), real run ok=15 changed=3 failed=0, re-check idempotent
+    changed=0. Verified: systemctl active+enabled, argv `/usr/bin/earlyoom -r 3600`, journal armed (mem avail 21.43%/swap
+    10.25% report). Prefs documented: NO --prefer/--avoid —'
+- at: 2026-12-05 10:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-100129-context-sys-1749-memory-dig-fo no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 10:15
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261205-100129-context-sys-1749-memory-dig-fo/transcript.json
+    | devin-task-20261205-'
+- at: 2026-12-05 10:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 10:15
+  from: chaba
+  text: banked 27 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 10:15
+  from: chaba
+  text: pushed dispatch/20261205-100129-context-sys-1749-memory-dig-fo to origin
+- at: 2026-12-05 10:15
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-05 10:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 10:15
+  from: chaba
+  text: 'merge-sweep: merged 5a9e72c6 (dispatch/20261205-100129-context-sys-1749-memory-dig-fo from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-100129-context-sys-1749-memory-dig-fo.md)
+    — auto-closed'
+- at: 2026-12-05 10:15
+  from: local
+  text: 'pub milestone: card verified: idc03-earlyoom-parity on idc03 — merged 5a9e72c6 (dispatch/20261205-100129-context-sys-1749-memory-dig-fo
+    from mn01) -> origin/master — verified — auto-c — merged 5a9e72c6 (dispatch/20261205-100129-context-sys-1749-memory-dig-fo
+    from mn01) -> origin/master — verified — auto-closed [evt-da542727fa1bd404]'
+- at: 2026-12-05 10:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-100129-context-sys-1749-memory-dig-fo,
+    branch dispatch/20261205-100129-context-sys-1749-memory-dig-fo on mn01'
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-05 10:00
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 10:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-100129-context-sys-1749-memory-dig-fo.md

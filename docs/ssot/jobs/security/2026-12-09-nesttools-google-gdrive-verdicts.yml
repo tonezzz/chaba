@@ -1,0 +1,102 @@
+job: nesttools-door-google-gdrive
+title: Google Calendar/Tasks + Drive/Docs write-door verdicts — 2 door-enforced (audit corrected), 2 accepted-risk (SEC-1913)
+date: 2026-12-09
+domain: security
+card: nesttools-door-google-gdrive
+summary: >-
+  SEC-1901 follow-up (docs/reports/nesttools-write-door-audit-2026-12-06.md).
+  Re-traced the four Google rows to their real write paths. The audit's
+  premise — OAuth on ada backends, writes straight to Google APIs — holds
+  for calendar/tasks only. docs.drive and docs.archive actually
+  terminate at the doc-archive service door on idc03 (tailnet :11025,
+  X-API-Key), which holds the Drive OAuth itself; both corrected to
+  door-enforced. cal.write/cal.tasks are genuinely lane-only and verdict
+  accepted-risk-with-reason (narrow scopes, per-identity tokens, strong
+  in-lane confirm gates, low-sensitivity data; a door adds no tier
+  enforcement until the signed actor envelope lands). Verified live
+  2026-12-09 from tony-dell.
+findings:
+  - >-
+    docs.drive — door-enforced (was scored lane-only). All actions call
+    doc-archive: search→GET /v1/drive/search, show/get→GET
+    /v1/drive/file/{id}, update→PUT /v1/drive/file/{id} (in-place
+    content replace; google-native refused, 25MB cap). Drive OAuth
+    (rclone [gdrive] refresh token, dedicated GCP client
+    gen-lang-client-0694401188) lives ONLY on idc03 — ada backends hold
+    DOC_ARCHIVE_API_KEY. Live proof: /health {ok,drive:reachable};
+    unauthenticated file/update → 401; the 2026-10-10 session-audit
+    'drive get failed: HTTP 404 {"detail":...}' string exists only in
+    doc_archive.py (FastAPI detail format).
+  - >-
+    docs.archive — door-enforced (was scored lane-only). action=archive
+    → POST /v1/archive (slug regex, ≤50 files, sha256/dhash dedup,
+    gdrive:ada-nest/ada-documents/<YYYY>/<slug>/ + MDDB documents
+    metadata server-side); the documents bank is writable:false so
+    doc-archive is the ONLY write path. search/get/print are reads +
+    local print leg. Live proof: unauthenticated POST /v1/archive → 401.
+  - >-
+    cal.write — lane-only → accepted-risk-with-reason. Direct Google
+    Calendar API via backend/google_calendar.py; per-identity OAuth
+    refresh tokens on ada backends, scopes calendar.readonly +
+    calendar.events + tasks (NO drive scope). Gates: confirmed=true +
+    server-minted cfm-* token (120s TTL, _CONFIRM_RE voice-affirm
+    strip), ADA_READ_ONLY, secondary-speaker block, per-lane write:
+    routing (kk lane → HER account via google-kk provider). Delete is
+    the highest-impact action; data is low-sensitivity personal
+    scheduling.
+  - >-
+    cal.tasks — lane-only → accepted-risk-with-reason. Same gate family
+    and write path (Google Tasks API direct); add/done/move on Tony's
+    own task list — lowest-sensitivity row; action=list is a read
+    carve-out.
+  - >-
+    Shared residual (all door rows, not new): doc-archive X-API-Key is
+    a shared bearer — authenticates key-possession + validates shape
+    server-side but cannot verify lane tier; DRIVE_CONFIRMED/DOC_CONFIRMED
+    /owner-tier stay in-lane until the signed actor envelope
+    (nesttools-lane-identity-contract). Optional hardening noted: PUT
+    /v1/drive/file/{id} updates ANY file the whole-drive token sees —
+    deliberately broad per README; allowlist narrowing possible.
+changes:
+  - >-
+    docs/ssot/infrastructure/ssot.tools.yml — dated SEC-1913 verdicts on
+    all 4 rows (cal.write, cal.tasks accepted-risk-with-reason;
+    docs.drive, docs.archive door-enforced with audit-correction note).
+  - >-
+    docs/reports/nesttools-write-door-audit-2026-12-06.md — dated
+    post-audit addendum correcting the two drive/docs rows and recording
+    the cal.* accepted-risk reasoning.
+status_per_row:
+  - "cal.write: lane-only — accepted-risk-with-reason (revisit on signed actor envelope)"
+  - "cal.tasks: lane-only — accepted-risk-with-reason (same)"
+  - "docs.drive: door-enforced via doc-archive :11025 (audit corrected)"
+  - "docs.archive: door-enforced via doc-archive :11025 (audit corrected)"
+followups:
+  - >-
+    No new card filed — the systemic tier-enforcement gap is already
+    carded as nesttools-lane-identity-contract; a google-api door for
+    calendar/tasks becomes meaningful only after signed actor assertions
+    exist, at which point this verdict should be revisited (flip
+    conditions: token scope widening, calendar sensitivity growth, or
+    member-lane write expansion beyond google-kk).
+verify: >-
+  python3 -c "import yaml; d=yaml.safe_load(open('docs/ssot/infrastructure/ssot.tools.yml')); rows={t['name']:t for t in d['tools']}; print([n for n in ('cal.write','cal.tasks','docs.drive','docs.archive') if 'SEC-1913' not in str(rows[n].get('notes',''))])"
+  → []. Live door: curl -s http://idc03.taila0626a.ts.net:11025/health
+  → {"ok":true,"drive":"reachable"}; unauthenticated POST /v1/archive,
+  GET /v1/drive/file/x, PUT /v1/drive/file/x all → 401 (verified
+  2026-12-09 from tony-dell).
+lessons:
+  - >-
+    Write-door audits must trace the tool's HTTP client, not just the
+    registry backend: string — the 'drive get failed' FastAPI detail in
+    a session-audit report was the fingerprint that docs.drive calls
+    doc-archive, not Google APIs direct.
+  - >-
+    doc-archive (stacks/idc01/doc-archive, deployed idc03:11025) is the
+    Drive door: it holds the only Drive OAuth and exposes archive +
+    drive browse/edit behind X-API-Key — credential custody already
+    matches the unified-door goal for the gdrive leg.
+  - >-
+    Per-identity OAuth (calendar token per lane, kk→her own account)
+    changes the risk math vs a shared service account — verdicts should
+    weigh WHO the token can impersonate, not just where it lives.

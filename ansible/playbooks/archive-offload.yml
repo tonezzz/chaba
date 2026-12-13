@@ -1,0 +1,263 @@
+---
+# archive-offload.yml — verified archive-then-delete for disk whales.
+#
+# Codifies the manual pattern run twice on 2026-12-06: frigate
+# recordings omen->gdrive (8.6G, rclone check 0-diff) and idc02
+# mddb-backups-tier2->gdrive (25G). OPS-2013 part B.
+#
+# Flow per targeted host:
+#   1. preflight  — rclone binary, remote reachable, src exists+nonempty;
+#                   --limit is mandatory for every run
+#   2. copy       — rclone copy <src> -> <remote>:<dst> (async, resumable)
+#   3. verify     — rclone check --one-way MUST report 0 differences
+#                   before any delete; a failed/dirty check aborts with
+#                   the remote copy left in place
+#   4. delete     — rm -rf <offload_prune> (defaults to src; set it to
+#                   archive a parent but delete only a subdir, e.g.
+#                   src=frigate/ prune=frigate/storage). Post-delete
+#                   remainder is measured — root-owned leftovers
+#                   surface as PARTIAL, never silent success.
+#   5. evidence   — per-host JSON artifact + board-api /comment on
+#                   offload_card when provided.
+#
+# Usage (from ansible/, controller tony-dell):
+#   # dry-run — reports what WOULD happen, mutates nothing:
+#   ansible-run.sh playbooks/archive-offload.yml --limit idc02 \
+#     -e offload_src=/home/tony/big-dir \
+#     -e offload_dst=gdrive:Chaba-Archive/big-dir-20261206
+#
+#   # real run — copy + verify + delete:
+#   ansible-run.sh playbooks/archive-offload.yml --limit idc02 \
+#     -e offload_apply=true -e offload_card=OPS-XXXX \
+#     -e offload_src=/home/tony/big-dir \
+#     -e offload_dst=gdrive:Chaba-Archive/big-dir-20261206
+#
+# NEVER run without --limit. NEVER delete without a clean rclone check.
+# The remote copy is the rollback: restore = rclone copy back.
+
+- name: Verified archive-offload (copy -> check -> delete)
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    offload_apply: false
+    offload_dst_remote: "{{ (offload_dst | default('') | split(':'))[0] }}:"
+    offload_prune: ""
+    offload_transfers: 8
+    offload_async_timeout: 7200
+    offload_check_async: 1800
+    offload_card: ""
+    offload_min_size_mb: 100
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
+
+  tasks:
+    - name: Guard — offload requires --limit and explicit src/dst
+      ansible.builtin.assert:
+        that:
+          - (ansible_limit | default('') | length > 0)
+          - (offload_src | default('') | length > 0)
+          - (offload_dst | default('') | length > 0)
+        fail_msg: >-
+          archive-offload requires --limit <host> plus
+          -e offload_src=<abs path> -e offload_dst=<remote>:<path>.
+          Add -e offload_apply=true to actually copy+delete.
+
+    - name: Guard — apply runs must name a card for the evidence trail
+      ansible.builtin.assert:
+        that:
+          - (offload_card | length > 0)
+        fail_msg: >-
+          offload_apply=true requires -e offload_card=<id> — the card
+          is the audit trail for a destructive op.
+      when: offload_apply | bool
+
+    - name: Freeze offload timestamp + report dir (now() re-evaluates per task)
+      ansible.builtin.set_fact:
+        offload_ts: "{{ now().strftime('%Y%m%d-%H%M%S') }}"
+        offload_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/archive-offload/{{ now().strftime('%Y%m%d-%H%M%S') }}"
+
+    - name: Preflight — rclone binary
+      ansible.builtin.shell: |
+        for b in rclone "$HOME/.local/bin/rclone"; do
+          [ -x "$b" ] && { echo "RCLONE=$b"; exit 0; }
+        done
+        exit 1
+      register: rclone_bin
+      changed_when: false
+      failed_when: false
+
+    - name: Parse rclone path
+      ansible.builtin.set_fact:
+        rclone_path: "{{ (rclone_bin.stdout | trim).split('=')[1] | default('') }}"
+      when: rclone_bin.rc == 0
+
+    - name: Fail when rclone is absent
+      ansible.builtin.fail:
+        msg: "rclone not found on {{ inventory_hostname }} — install or sync it first"
+      when: rclone_bin.rc != 0
+
+    - name: Preflight — src exists, is a dir, meets min size
+      ansible.builtin.shell: |
+        set -e
+        [ -d "{{ offload_src }}" ] || { echo "SRC-MISSING"; exit 2; }
+        sz=$(du -sm "{{ offload_src }}" 2>/dev/null | cut -f1)
+        echo "SRC_SIZE_MB=${sz:-0}"
+        [ "${sz:-0}" -ge {{ offload_min_size_mb }} ] || { echo "SRC-TOO-SMALL"; exit 3; }
+      register: src_probe
+      changed_when: false
+
+    - name: Fail on bad src
+      ansible.builtin.fail:
+        msg: "{{ offload_src }} missing/too small on {{ inventory_hostname }} ({{ src_probe.stdout }})"
+      when: src_probe.rc != 0
+
+    - name: Preflight — remote reachable (read-only lsd)
+      ansible.builtin.command: >
+        {{ rclone_path }} lsd {{ offload_dst_remote }}
+        --contimeout 15s --timeout 30s
+      register: remote_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Report dry-run assessment
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: src={{ offload_src }}
+          dst={{ offload_dst }}
+          prune={{ offload_prune | default(offload_src, true) }}
+          src_mb={{ src_probe.stdout | regex_search('SRC_SIZE_MB=\d+') }}
+          remote={{ 'reachable' if remote_probe.rc == 0 else 'UNREACHABLE rc=' ~ remote_probe.rc }}
+          apply={{ offload_apply }}
+      when: not (offload_apply | bool)
+
+    # ---------- apply path ----------
+
+    - name: Abort when remote unreachable
+      ansible.builtin.fail:
+        msg: "remote {{ offload_dst_remote }} unreachable from {{ inventory_hostname }}"
+      when:
+        - offload_apply | bool
+        - remote_probe.rc != 0
+
+    - name: rclone copy src -> remote (async, resumable)
+      ansible.builtin.command: >
+        {{ rclone_path }} copy "{{ offload_src }}"
+        "{{ offload_dst }}"
+        --transfers {{ offload_transfers }} --checkers {{ offload_transfers }}
+        --stats-one-line --stats 60s
+        --log-file /tmp/archive-offload-{{ inventory_hostname }}-{{ offload_ts }}.log
+        --log-level INFO
+      async: "{{ offload_async_timeout }}"
+      poll: 60
+      register: copy_job
+      when: offload_apply | bool
+
+    - name: rclone check src vs remote (MUST be 0 differences)
+      ansible.builtin.command: >
+        {{ rclone_path }} check "{{ offload_src }}"
+        "{{ offload_dst }}" --one-way
+        --log-file /tmp/archive-offload-check-{{ inventory_hostname }}-{{ offload_ts }}.log
+        --log-level INFO
+      async: "{{ offload_check_async }}"
+      poll: 30
+      register: check_job
+      when: offload_apply | bool
+
+    - name: Parse check result — differences abort the delete
+      ansible.builtin.set_fact:
+        check_clean: >-
+          {{ check_job.rc == 0
+             and 'differences found' not in (check_job.stdout ~ check_job.stderr) }}
+      when: offload_apply | bool
+
+    - name: Abort delete when check is not clean
+      ansible.builtin.fail:
+        msg: >-
+          rclone check NOT clean on {{ inventory_hostname }} — remote copy
+          at {{ offload_dst }} left in place for
+          inspection; NOTHING deleted. Log: /tmp/archive-offload-check-*.log
+      when:
+        - offload_apply | bool
+        - not check_clean | bool
+
+    - name: Delete prune path (defaults to src)
+      ansible.builtin.shell: |
+        target="{{ offload_prune | default(offload_src, true) }}"
+        [ -d "$target" ] || { echo "PRUNE-ABSENT"; exit 0; }
+        rm -rf "$target"
+        if [ -d "$target" ]; then
+          remain=$(du -sm "$target" 2>/dev/null | cut -f1)
+          echo "PARTIAL remain_mb=${remain:-?} (root-owned or busy files)"
+        else
+          echo "DELETED"
+        fi
+      register: delete_result
+      changed_when: false
+      when: offload_apply | bool
+
+    - name: Post-delete df snapshot
+      ansible.builtin.command: df -h /
+      register: df_after
+      changed_when: false
+      when: offload_apply | bool
+
+    - name: Collect offload evidence
+      ansible.builtin.set_fact:
+        offload_evidence:
+          host: "{{ inventory_hostname }}"
+          ts: "{{ offload_ts }}"
+          src: "{{ offload_src }}"
+          dst: "{{ offload_dst }}"
+          prune: "{{ offload_prune | default(offload_src, true) }}"
+          apply: "{{ offload_apply | bool }}"
+          src_size: "{{ src_probe.stdout | regex_search('SRC_SIZE_MB=\\d+') }}"
+          check_clean: "{{ check_clean | default('n/a') }}"
+          delete: "{{ delete_result.stdout | default('dry-run') }}"
+          df_after: "{{ df_after.stdout_lines[-1] | default('') }}"
+
+    # ---------- controller-side evidence ----------
+
+    - name: Ensure offload report dir exists
+      ansible.builtin.file:
+        path: "{{ offload_out }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host offload evidence JSON
+      ansible.builtin.copy:
+        content: "{{ hostvars[item].offload_evidence | to_nice_json }}"
+        dest: "{{ offload_out }}/{{ item }}.json"
+        mode: "0644"
+      loop: "{{ ansible_play_hosts }}"
+      loop_control:
+        loop_var: item
+        label: "{{ item }}"
+      when: hostvars[item].offload_evidence is defined
+      delegate_to: localhost
+      run_once: true
+
+    - name: Board-api evidence comment
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/comment"
+        method: POST
+        body_format: json
+        body:
+          id: "{{ offload_card }}"
+          from: "{{ board_from }}"
+          text: >-
+            archive-offload [{{ inventory_hostname }}]:
+            {{ offload_src }} -> {{ offload_dst }}
+            check_clean={{ check_clean | default('n/a') }}
+            delete={{ delete_result.stdout | default('dry-run') }}
+            artifact=reports/ansible-benchmark/archive-offload/
+        status_code: 200
+      delegate_to: localhost
+      run_once: true
+      when:
+        - offload_apply | bool
+        - offload_card | length > 0
+      failed_when: false

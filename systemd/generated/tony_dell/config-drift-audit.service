@@ -5,4 +5,5 @@ Description=Ansible host-config drift audit (report-mode playbook sweep -> board
 Type=oneshot
 TimeoutStartSec=1200
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/config-drift-audit.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job config-drift-audit --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

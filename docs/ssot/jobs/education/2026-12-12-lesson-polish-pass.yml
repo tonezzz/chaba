@@ -1,0 +1,95 @@
+title: lesson-polish pass 2026-12-12 — 23 overdue re-files, weekly cohort staggered
+subtitle: standing lesson-polish-run dispatch; all flags were the 12-11 audit
+  cohort coming due; 0 R3/R4 this run
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-12
+dispatch: 20261212-074404-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-12 07:40 run reported 23 R1/R3/R4 flags)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (288 lessons, wiki-primary
+  store) and applied scripts/lessons-audit.py audit_one — 23 polish-flagged
+  rows, ALL 23x R1:overdue with next_review=2026-12-11 (the 12-04 cohort
+  surfacing one day late). 0 R3:no-pointer, 0 R4:orphan, 0
+  level-invalid/no-next-review. R2 thin x5 and R5 consider-thai x87 left
+  untouched per scope.
+
+  All 23 overdue lessons re-filed through POST /lesson with
+  format=wikitext, next_review STAGGERED 2026-12-19..2026-12-25 via
+  sha1(slug)%7 off today+7 — the anti-mass-alignment rule from
+  12-03/12-08/12-10/12-11. level/source/status/learned_at preserved by the
+  door; only meta.updated bumped to 2026-12-12.
+
+  no_th handling: True on 21 Thai-bearing lessons (skip re-translate,
+  byte-identical bodies; meta.no_th only persists on Thai-free writes so
+  no wrongful exemption is minted). OMITTED on the 2 Thai-free non-exempt
+  lessons so the door's free LiteLLM leg could still run —
+  lesson-97fab8cdef0a translated clean (=== ไทย === appended, +2207ch,
+  R5 cleared as a bonus, count 87->86); lesson-af5f57a1b73b degraded
+  soft (th=false), stays Thai-free non-exempt — same outcome as the
+  12-08/12-10/12-11 passes.
+
+  Source fix: lesson-d8b6938588d3 (ada-ocb-skills) carried
+  meta.source='session-history' — not in door LESSON_SOURCES
+  {chat,voice,link,mining}; mapped to 'mining' (first-class valid
+  provenance, honest match for session-history origin). Prior passes
+  mapped to 'chat'; 'mining' is the better label now that the door
+  accepts it.
+
+  Dup-hazard pre-scan: all 288 op:list rows' wiki_title compared against
+  pub.lesson_wiki_title(topic) — 0 mismatches, 0 dup slugs (the devjev
+  hazard class from 12-11 did not recur). Every re-file returned
+  action='updated' — no 'created' alarms.
+
+per_lesson_actions:
+  - |
+    23x R1:overdue -> /lesson re-file {topic, content verbatim wikitext,
+    level/source/status preserved, format=wikitext, staggered
+    next_review=today+7+sha1(slug)%7, no_th per Thai/exempt rule}:
+    lesson-6c1f4ec69aa2 (12-19), lesson-32518e35af20 (12-20),
+    lesson-384a0f4fe5f6 (12-20), lesson-549066365c71 (12-20),
+    lesson-7a6008c91bfd (12-20), lesson-1dfbf4eb9840 (12-21),
+    lesson-3b536d0c6b2f (12-21), lesson-3e15fbbc07e6 (12-21),
+    lesson-4a24ca35ef25 (12-21), lesson-976578540001 (12-21),
+    lesson-e1eabf680d4b (12-21), lesson-97fab8cdef0a (12-21, TH leg ran
+    -> === ไทย === appended), lesson-99edeab4a986 (12-22),
+    lesson-395598f2d76d (12-23), lesson-d8b6938588d3 (12-23, src
+    session-history->mining), lesson-7988868998ad (12-24),
+    lesson-b45ff3156418 (12-24), lesson-dc8a11cfd301 (12-24),
+    lesson-af5f57a1b73b (12-24, TH degraded -> stays Thai-free),
+    lesson-03b1c122702c (12-25), lesson-1e9122cc4679 (12-25),
+    lesson-b9ece3f3e140 (12-25), lesson-bf6ce090216d (12-25).
+    22/23 bodies byte-identical; 97fab8cdef0a +Thai section only.
+
+verification: |
+  Fresh op:list content=1 after all writes (288 lessons, 0 dup slugs):
+  0 R1/R3/R4 polish flags; 89 flagged rows = R5 x86 + R2 thin x5 (both
+  out of scope; R5 87->86 because 97fab8cdef0a gained its Thai section).
+  Per-slug diff vs pre-pass snapshot: 22x content byte-identical with
+  only next_review/meta.updated changed; 97fab8cdef0a content = before
+  + === ไทย === tail; level/status/learned_at unchanged on all 23.
+  lesson-d8b6938588d3 meta.no_th dropped True->False — unavoidable door
+  semantics (no_th persists only when a write lands Thai-free; this
+  lesson is Thai-bearing so the exemption cannot carry). Harmless: the
+  lesson still has Thai chars -> no R5 flag; a future no_th-less re-file
+  would translate and likely complete its missing === ไทย === section.
+  All 23 /lesson writes returned action='updated' with wiki+mddb
+  delivered. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-12.json.
+  Runner: .dispatch-scratch/lesson-polish-20261212.py,
+  responses in .dispatch-scratch/run-results-20261212.json.
+
+notes: |
+  Recurring pattern holds: each daily audit flags exactly the cohort
+  whose staggered next_review came due (~7d after the prior pass), so
+  flag counts oscillate 8->29->23 with the calendar, not regression.
+  The sha1(slug)%7 stagger keeps weekly cohorts from re-aligning.
+  Watch item: meta.source values outside door LESSON_SOURCES
+  ('session-history' x2 remaining — lesson-32f5e96c3d89 next_review
+  2026-12-20 will hit this on its polish pass; 'trip-planning' x6 all
+  next_review 2026-12-20 — same). When those come due the same
+  invalid-source mapping will be needed; 'trip-planning' has no clean
+  valid-source match (link is closest).

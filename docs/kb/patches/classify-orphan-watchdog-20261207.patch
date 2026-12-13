@@ -1,0 +1,184 @@
+--- a/tools/classify.py
++++ b/tools/classify.py
+@@ -15,7 +15,7 @@
+ Canonical home: repo tools/classify.py — the pack fleet fetches the
+ copy at gdrive:takeout-nest/tools/classify.py (keep them in sync).
+ """
+-import argparse, base64, json, os, re, shutil, signal, subprocess
++import argparse, base64, ctypes, json, os, re, shutil, signal, subprocess
+ import sys, tempfile, time, urllib.request, urllib.error
+ 
+ 
+@@ -30,6 +30,22 @@
+ signal.signal(signal.SIGTERM, _sigterm)
+ signal.signal(signal.SIGINT, _sigterm)
+ 
++# Orphan watchdog (OPS-2077 / nest-worker-pack-timeout-leaks-classify):
++# a pack timeout used to kill only the `sh -c` wrapper — this process was
++# reparented to systemd --user and kept spending vision-API calls against
++# a deleted workdir for up to 27h. Two nets: PR_SET_PDEATHSIG (kernel
++# SIGTERM the instant the parent dies — covers the blocking rclone /
++# urlopen phases where no Python check runs) and a ppid check in the work
++# loop (covers everything else, incl. non-Linux where prctl is absent).
++# _sigterm above turns the TERM into SystemExit so the finally still
++# rmtrees the per-run scratch.
++_ORIG_PPID = os.getppid()
++try:
++    ctypes.CDLL('libc.so.6', use_errno=True).prctl(
++        1, signal.SIGTERM, 0, 0, 0)          # PR_SET_PDEATHSIG
++except Exception:
++    pass                                   # ppid check still applies
++
+ IMG_EXT = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.gif', '.bmp'}
+ MIME = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+         '.webp': 'image/webp', '.heic': 'image/heic', '.heif': 'image/heif',
+@@ -69,6 +85,24 @@
+     return r
+ 
+ 
++def rc_stream(args, timeout=7200):
++    """rclone with inherited stdout/stderr — --stats lines reach the
++    journal instead of being captured and dropped. Used for the big
++    album copy so a multi-hour download shows progress (OPS-2077: 3.5h
++    of silence made stall-vs-slow undiagnosable). Any exception (incl.
++    the orphan SystemExit) kills the rclone child — no grandchild leak."""
++    p = subprocess.Popen([RCLONE] + args)
++    try:
++        rc = p.wait(timeout=timeout)
++    except BaseException:
++        p.kill()
++        p.wait()
++        raise
++    if rc != 0:
++        raise RuntimeError(f'rclone {args[0]} rc={rc}')
++    return rc
++
++
+ def rcat(path, text):
+     r = subprocess.run([RCLONE, 'rcat', path], input=text,
+                        capture_output=True, text=True, timeout=120)
+@@ -120,11 +154,15 @@
+             return json.loads(m.group(0)), None
+         except urllib.error.HTTPError as e:
+             if e.code == 429 and attempt < 2:
++                say(f'  {os.path.basename(path)}: HTTP 429 — '
++                    f'retry {attempt + 2}/3 in {15 * (attempt + 1)}s')
+                 time.sleep(15 * (attempt + 1))
+                 continue
+             return None, f'http {e.code}: {e.read()[:200]!r}'
+         except Exception as e:
+             if attempt < 2:
++                say(f'  {os.path.basename(path)}: {str(e)[:120]} — '
++                    f'retry {attempt + 2}/3 in 5s')
+                 time.sleep(5)
+                 continue
+             return None, str(e)[:200]
+@@ -175,8 +213,9 @@
+ 
+     try:
+         say(f'{args.dir}: downloading album')
+-        rc(['copy', f'{args.store}/extracted/photos/{args.dir}', local,
+-            '--stats-one-line', '--stats', '30s'], timeout=7200)
++        rc_stream(['copy', f'{args.store}/extracted/photos/{args.dir}',
++                   local, '--stats-one-line', '--stats', '30s'],
++                  timeout=7200)
+         allfiles = []
+         for root, _dirs, files in os.walk(local):
+             for fn in files:
+@@ -209,39 +248,55 @@
+                 if os.path.relpath(fp, local).replace(os.sep, '/')
+                 not in prior]
+         stats['todo'] = len(todo)
++        last_hb = time.time()
+         for i, fp in enumerate(todo):
++            if os.getppid() != _ORIG_PPID:
++                say(f'{args.dir}: ORPHANED (ppid {_ORIG_PPID} -> '
++                    f'{os.getppid()}) — exiting')
++                return 3
+             rel = os.path.relpath(fp, local)
+             ext = os.path.splitext(fp)[1].lower()
+             if ext not in IMG_EXT:
+                 stats['skipped_ext'] += 1
+-                continue
+-            stats['images'] += 1
+-            verdict, err = classify_image(fp, env, model)
+-            if verdict is None:
+-                stats['errors'] += 1
+-                if len(stats['error_samples']) < 10:
+-                    stats['error_samples'].append(f'{rel}: {err}')
+-                continue
+-            stats['classified'] += 1
+-            conf = float(verdict.get('confidence') or 0)
+-            is_hit = bool(verdict.get('is_slip')) and conf >= args.hit_conf
+-            if is_hit:
+-                stats['hits'] += 1
+-                # copy hit into staging hits tree
+-                hdir = os.path.join(work, 'hits', os.path.dirname(rel))
+-                os.makedirs(hdir, exist_ok=True)
+-                shutil.copy2(fp, os.path.join(hdir, os.path.basename(rel)))
+-            rows.append({'p': rel.replace(os.sep, '/'),
+-                         's': bool(verdict.get('is_slip')),
+-                         'k': verdict.get('kind'),
+-                         'b': verdict.get('bank_or_shop'),
+-                         'a': verdict.get('amount'),
+-                         'd': verdict.get('slip_date'),
+-                         'c': conf,
+-                         'r': (verdict.get('reason') or '')[:120]})
+-            if (i + 1) % 25 == 0:
+-                say(f'{args.dir}: {i+1}/{len(todo)} new '
+-                    f'({stats["hits"]} hits)')
++            else:
++                stats['images'] += 1
++                verdict, err = classify_image(fp, env, model)
++                if verdict is None:
++                    stats['errors'] += 1
++                    if len(stats['error_samples']) < 10:
++                        stats['error_samples'].append(f'{rel}: {err}')
++                else:
++                    stats['classified'] += 1
++                    conf = float(verdict.get('confidence') or 0)
++                    is_hit = (bool(verdict.get('is_slip'))
++                              and conf >= args.hit_conf)
++                    if is_hit:
++                        stats['hits'] += 1
++                        # copy hit into staging hits tree
++                        hdir = os.path.join(work, 'hits',
++                                            os.path.dirname(rel))
++                        os.makedirs(hdir, exist_ok=True)
++                        shutil.copy2(fp, os.path.join(
++                            hdir, os.path.basename(rel)))
++                    rows.append({'p': rel.replace(os.sep, '/'),
++                                 's': bool(verdict.get('is_slip')),
++                                 'k': verdict.get('kind'),
++                                 'b': verdict.get('bank_or_shop'),
++                                 'a': verdict.get('amount'),
++                                 'd': verdict.get('slip_date'),
++                                 'c': conf,
++                                 'r': (verdict.get('reason') or '')[:120]})
++            now = time.time()
++            # heartbeat every 50 files OR every 2min — whichever first —
++            # so a multi-hour album never goes silent (OPS-2077)
++            if (i + 1) % 50 == 0 or now - last_hb >= 120:
++                last_hb = now
++                el = int(now - t0)
++                rate = stats['images'] / el if el else 0.0
++                say(f'{args.dir}: {i + 1}/{len(todo)} files '
++                    f'({stats["images"]} img {stats["classified"]} ok '
++                    f'{stats["hits"]} hits {stats["errors"]} err '
++                    f'{rate:.2f} img/s {el}s elapsed)')
+ 
+         # upload index shard
+         ipath = os.path.join(work, f'{slug}.jsonl')
+@@ -251,9 +306,9 @@
+         rc(['copyto', ipath,
+             f'{args.store}/classified/index/{slug}.jsonl'], timeout=600)
+         if stats['hits']:
+-            rc(['copy', os.path.join(work, 'hits'),
+-                f'{args.store}/classified/hits/{slug}'],
+-               timeout=3600)
++            rc_stream(['copy', os.path.join(work, 'hits'),
++                       f'{args.store}/classified/hits/{slug}'],
++                      timeout=3600)
+ 
+         stats['finished'] = datetime_now()
+         stats['duration_s'] = round(time.time() - t0)

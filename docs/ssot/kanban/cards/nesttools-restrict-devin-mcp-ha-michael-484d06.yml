@@ -1,0 +1,317 @@
+id: nesttools-restrict-devin-mcp-ha-michael-484d06
+title: 'NestTools: restrict devin mcp.ha_michael (michael-ha prod) to read-only tools until a checked mutation path
+  exists'
+column: done
+updated: 2026-12-10 15:17
+brief: 'Verdict recorded 2026-12-08 on nesttools-door-ha-actuation: devin-lane mcp.ha_michael exposes full entity/service
+  control (ha_mcp_tools ha_call_service verified live) over HTTP with token-in-URL and no per-tool policy — on a
+  THIRD-PARTY household (Michael production HA). Restrict the devin surface to read tools; mutations need a checked
+  path.'
+priority: medium
+tags:
+- nesttools
+- security
+- ha
+- devin
+- mcp
+spec: 'Context: docs/reports/nesttools-write-door-audit-2026-12-06.md; verdict trail docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml;
+  registry row mcp.ha_michael in docs/ssot/infrastructure/ssot.tools.yml (backend http://100.80.105.88:9584/<token>,
+  ha_mcp_tools custom component).
+
+
+  WHY ONLY michael-ha: mcp.ha_home (tony-ha) and mcp.ha_mn_ha_dev are TONY own infrastructure — accepted-risk-with-reason
+  (operator lane; token already readable on host; dev instance low blast radius). michael-ha is someone else production
+  home — automated actuation there is a real-world side effect on a non-Tony household, and dev work should target
+  mn-ha-dev anyway.
+
+
+  DONE WHEN: devin-lane calls to michael-ha MCP mutating tools (ha_call_service, ha_reload_core, anything write/delete/service)
+  are blocked or gated, while read tools (ha_get_state, ha_search, ha_get_device, ha_get_history, ha_get_overview,
+  ha_call_read_tool class) still work. Implementation options: (a) HTTP variant of ansible/files/mcp-scripts/mcp-allowlist.py
+  filtering tools/list + tools/call for streamable-http MCP (precedent: OpenClaw home-assistant MCP on tony_omen
+  already uses toolFilter include=read-only set — see ssot.services.yml openclaw-gateway mcp_servers.home-assistant);
+  (b) ha_mcp_tools-side per-token tool scoping if the custom component supports it; (c) remove michael-ha from dispatch-session
+  mcp_config and keep it interactive-only. Pick at implementation; (a) is preferred — reversible, per-host, matches
+  mcp-tool-filtering card pattern.'
+ref: SEC-1910
+comms:
+- at: 2026-12-08 21:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-09 08:37
+  from: chaba
+  text: classified as devin (fallback conf 0.36)
+- at: 2026-12-09 08:37
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 08:39
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-09 08:45
+  from: chaba
+  text: runner tony-macbook unreachable 3 passes — requeued
+- at: 2026-12-09 08:45
+  from: local
+  text: 'pub alert: card stalled: nesttools-restrict-devin-mcp-ha-michael-484d06 on idc03 — runner tony-macbook
+    unreachable — requeued — runner tony-macbook unreachable — requeued [evt-20ca8a6ef588098a]'
+- at: 2026-12-09 08:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 08:45
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 08:48
+  from: mn01
+  text: claimed
+- at: 2026-12-09 08:49
+  from: chaba
+  text: started devin-task-20261209-084931-context-docs-reports-nesttools on mn01 (dispatch)
+- at: 2026-12-09 08:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): OpenClaw on tony_omen already runs the HA MCP with toolFilter=read-only set
+    — a ; [ansible-ssot-policy-docs] primer injected 8 lesson(s): ansible-run.sh ledger is; Write-door audit rows
+    keyed off the ssot.tools.yml `backend:` string can be stal; [nesttools-antigravity-decide] Option A progress:
+    3 read-only MCP servers live o; devin lane probes tony-macbook too — macbook-only mcp_config keys (michael-dev,
+    ; [nesttools-devin-mcp-provider-gates] primer injected 8 lesson'
+- at: 2026-12-09 08:56
+  from: devin
+  text: 'progress: option (a) implemented — mcp-stdio-bridge.py promoted to shared pool (+SSE parsing fix), allowlist.ha-michael.json
+    created (32 readOnlyHint tools), ssot.mcp.yml michael-ha rewired to allowlist form, deploy matrix updated. Verified
+    live end-to-end: tools/list=32 read tools, ha_call_service/ha_reload_core rejected -32601, ha_get_state passes.
+    Awaiting converge on omen/dell; macbook hand-managed config needs manual wiring.'
+- at: 2026-12-09 08:57
+  from: devin
+  text: 'done (option a). Branch dispatch/20261209-084931 committed d9394434997: michael-ha now generates as mcp-allowlist.py
+    + allowlist.ha-michael.json -> mcp-stdio-bridge.py -> upstream; allow set = 32 readOnlyHint=true tools (live
+    census, ha-mcp 9.2.0). Verified live: tools/list=32, ha_call_service/ha_reload_core rejected -32601, ha_get_state
+    ok. Bonus fix: bridge SSE parser splitlines() bug broke tools/list on U+2028 in JSON — fixed + bridge promoted
+    to shared pool. Trail: docs/ssot/jobs/mcp-tools/2'
+- at: 2026-12-09 08:57
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261209-084931-context-docs-reports-nesttools/transcript.json
+    | devin-task-20261209-'
+- at: 2026-12-09 08:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 08:57
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 08:57
+  from: chaba
+  text: pushed dispatch/20261209-084931-context-docs-reports-nesttools to origin
+- at: 2026-12-09 08:57
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 08:57
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 09:02
+  from: chaba
+  text: 'merge-sweep: dispatch/20261209-084931-context-docs-reports-nesttools conflicts with origin/master: ansible/playbooks/deploy-mcp-scripts.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-09 09:02
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261209-084931-context-docs-reports-nesttools:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-09 17:34
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261209-084931-context-docs-reports-nesttools on
+    mn01 — if the work was never pushed it may be gone'
+- at: 2026-12-09 18:31
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-09 18:31
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-09 18:31
+  from: chaba
+  text: 'answer-sweep: ''queue'' deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-09 18:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-084931-context-docs-reports-nesttools failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/20261209-084931-context-docs-reports-nesttools by
+    hand.'
+- at: 2026-12-10 10:00
+  from: tony
+  text: retry requested
+- at: 2026-12-10 10:00
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.78 > 1.5)'
+- at: 2026-12-10 10:00
+  from: mn01
+  text: claimed
+- at: 2026-12-10 10:01
+  from: chaba
+  text: started devin-task-20261210-100100-context-docs-reports-nesttools on mn01 (dispatch)
+- at: 2026-12-10 10:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-restrict-devin-mcp-ha-michael-484d06] primer injected 8 lesson(s):
+    Op; OpenClaw on tony_omen already runs the HA MCP with toolFilter=read-only set — a ; [ansible-ssot-policy-docs]
+    primer injected 8 lesson(s): ansible-run.sh ledger is; Write-door audit rows keyed off the ssot.tools.yml `backend:`
+    string can be stal; [nesttools-antigravity-decide] Option A progress: 3 read-only MCP servers live o; devin
+    lane probes tony-macbook too — macbook-only mcp_config '
+- at: 2026-12-10 10:05
+  from: devin
+  text: 'retry done — conflict resolved + landed on dispatch/20261210-100100 (merge 37e61799da7 + docs 3c7e9892f04).
+    Union-resolved deploy-mcp-scripts.yml matrix (master allowlists + ha-michael kept); merge-tree vs origin/master
+    clean. Re-verified: generator emits allowlist form for michael-ha on omen+dell, bridge/allowlist byte-identical
+    to the live-verified 2026-12-09 build, SSOT validation green. Enforcement still lands via converge-check auto-apply
+    after repo-sync; macbook hand-edit remains a documen'
+- at: 2026-12-10 10:06
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261210-100100-context-docs-reports-nesttools/transcript.json
+    | devin-task-20261210-'
+- at: 2026-12-10 10:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 10:06
+  from: chaba
+  text: banked 2 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:06
+  from: chaba
+  text: pushed dispatch/20261210-100100-context-docs-reports-nesttools to origin
+- at: 2026-12-10 10:06
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-10 10:06
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-10 10:17
+  from: chaba
+  text: 'merge-sweep: merged 088ccede (dispatch/20261210-100100-context-docs-reports-nesttools from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-100100-context-docs-reports-nesttools.md)
+    — auto-closed'
+- at: 2026-12-10 10:17
+  from: local
+  text: 'pub milestone: card verified: nesttools-restrict-devin-mcp-ha-michael-484d06 on idc03 — merged 088ccede
+    (dispatch/20261210-100100-context-docs-reports-nesttools from mn01) -> origin/master — verified — auto-c — merged
+    088ccede (dispatch/20261210-100100-context-docs-reports-nesttools from mn01) -> origin/master — verified — auto-closed
+    [evt-1caef40780f3321f]'
+- at: 2026-12-10 10:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-100100-context-docs-reports-nesttools,
+    branch dispatch/20261210-100100-context-docs-reports-nesttools on mn01'
+- at: 2026-12-10 15:03
+  from: chaba
+  text: classified as devin (fallback conf 0.36)
+- at: 2026-12-10 15:03
+  from: tony
+  text: queued for processing
+- at: 2026-12-10 15:03
+  from: devin
+  text: 'Triage (2026-12-10, owner requested retry): re-armed dispatch via /action do=retry (attempt cap was reached).
+    Security-sensitive: restrict devin mcp.ha_michael (3rd-party Michael HA) to read-only until checked mutation
+    path exists.'
+- at: 2026-12-10 15:03
+  from: mn01
+  text: claimed
+- at: 2026-12-10 15:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-100100-context-docs-reports-nesttools no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-10 15:04
+  from: chaba
+  text: started devin-task-20261210-150417-context-docs-reports-nesttools on mn01 (dispatch)
+- at: 2026-12-10 15:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-restrict-devin-mcp-ha-michael-484d06] primer injected 8 lesson(s):
+    Op; [nesttools-restrict-devin-mcp-ha-michael-484d06] primer injected 8 lesson(s): [n; OpenClaw on tony_omen
+    already runs the HA MCP with toolFilter=read-only set — a ; [ansible-ssot-policy-docs] primer injected 8 lesson(s):
+    ansible-run.sh ledger is; Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be stal;
+    [nesttools-antigravity-decide] Option A progress: 3 read-only'
+- at: 2026-12-10 15:07
+  from: devin
+  text: 'attempt 3: code is merged (088ccede) but enforcement never landed — verified live: tony-omen + tony-dell
+    mcp_config.json still bare-url michael-ha, allowlist.ha-michael.json + mcp-stdio-bridge.py absent from both
+    mcp-scripts dirs. Root cause: ansible-converge-check timed out at 1h this morning (last_run still 2026-12-08,
+    next run ~16h) and predated the merge anyway. Applying the documented converge path manually now: deploy-mcp-scripts
+    + deploy-devin-mcp-config -e mcp_config_apply=true from tony'
+- at: 2026-12-10 15:14
+  from: devin
+  text: 'DONE — enforcement now live on both agent_lane_hosts. Merge 088ccede had landed but converge-check timed
+    out (1h limit, killed 08:19, predated merge; next run ~16h) so omen+dell still ran bare-url michael-ha. Applied
+    documented converge path manually from tony-dell controller: deploy-mcp-scripts (allowlist.ha-michael.json +
+    SSE-fixed mcp-stdio-bridge.py, sha-verified) + deploy-devin-mcp-config -e mcp_config_apply=true (michael-ha
+    url->allowlist command/args, backup taken, no other drift). Verifi'
+- at: 2026-12-10 15:16
+  from: chaba
+  text: 'merge-sweep: merged a87d744c (dispatch/20261210-150417-context-docs-reports-nesttools from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-150417-context-docs-reports-nesttools.md)
+    — auto-closed'
+- at: 2026-12-10 15:16
+  from: local
+  text: 'pub milestone: card verified: nesttools-restrict-devin-mcp-ha-michael-484d06 on idc03 — merged a87d744c
+    (dispatch/20261210-150417-context-docs-reports-nesttools from mn01) -> origin/master — verified — auto-c — merged
+    a87d744c (dispatch/20261210-150417-context-docs-reports-nesttools from mn01) -> origin/master — verified — auto-closed
+    [evt-02f70e01a3e4ca55]'
+- at: 2026-12-10 15:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-150417-context-docs-reports-nesttools,
+    branch dispatch/20261210-150417-context-docs-reports-nesttools on mn01'
+- at: 2026-12-10 15:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 15:17
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 15:17
+  from: chaba
+  text: pushed dispatch/20261210-150417-context-docs-reports-nesttools to origin
+- at: 2026-12-10 15:17
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261210-150417-context-docs-reports-nesttools - not something
+    we can merge — close will block until merged'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  sweep:
+    conflict_sig: 00adaf473198|ansible/playbooks/deploy-mcp-scripts.yml
+    session_gone: 2026-12-09 17:34
+    failed_noted: 2026-12-09 18:34
+    stale_running: 2026-12-10 15:04
+  last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
+  result: 'exit=0 /share/devin-dispatch/tasks/20261210-100100-context-docs-reports-nesttools/transcript.json | devin-task-20261210-100100-context-docs-reports-nesttools.service:
+    Consumed 34.241s CPU time over 4min 25.568s wall clock time, 541.7M memory peak.'
+  runner: mn01
+  verified: true
+claim:
+  since: 2026-12-10 15:03
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261209-084931-context-docs-reports-nesttools: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: ansible/playbooks/deploy-mcp-scripts.yml. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261209-084931-context-docs-reports-nesttools
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-09 09:02
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-10 queue (already running)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 15:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261210-150417-context-docs-reports-nesttools.md

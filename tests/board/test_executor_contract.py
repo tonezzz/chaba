@@ -211,6 +211,66 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
                   lane_envelope={"id": "env-1"})
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
+    def test_staged_envelope_wrong_stage_defers_without_attempt(self):
+        """Lane below the staged window (S2 lane vs S3 envelope) must
+        defer at claim — the 2026-12-08 idc02 burn: every claim launched
+        a unit whose admit() denied wrong_stage until fail 3/3."""
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "wrong_stage:job=S3 lane=S2", "quota_exceeded:S2 did 5/5"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            r = self.mod.executor_defer_reason(c)
+        self.assertIn("wrong_stage", r)
+        self.assertIn("no attempt burned", r)
+        self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_staged_envelope_quota_defers(self):
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "quota_exceeded:S3 did 20/20"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            r = self.mod.executor_defer_reason(c)
+        self.assertIn("quota_exceeded", r)
+
+    def test_staged_envelope_contract_denial_still_claims(self):
+        """Non-transient admit reasons (denied_class etc.) are real
+        misconfigurations — no defer, the claim fails loudly."""
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "denied_class:deploy"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+
+    def test_staged_envelope_foreign_host_no_defer(self):
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        with mock.patch.object(self.mod, "oc_profiles_module") as m:
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+            m.assert_not_called()
+
+    def test_staged_envelope_admitted_no_defer(self):
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": True, "reasons": []}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+
     def test_free_lane_card_without_envelope_held(self):
         """The exact ada-card-runner case: classifier-stamped free_lane
         routes to ops-readonly on this host — held at claim, not
@@ -298,6 +358,69 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         c = _card(executor="opencode", profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
         self.assertEqual(self.mod.claimable(c), "dispatch")
+
+
+# ------------------------------------------- admission-reject surfacing
+
+class ProfileAdmitRejectTest(unittest.TestCase):
+    """OPS-2200: a staged-profile unit refused by lane_gate.admit()
+    exits 2 and collect() only sees systemd's
+    'status=2/INVALIDARGUMENT'. finish_pass must surface the durable
+    profile-result.json reasons verbatim in the finish result + comms
+    instead of the bare exit-code label."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def _taskdir(self, td: Path, tid: str, payload) -> Path:
+        tdir = Path(td) / ".local/share/devin-dispatch/tasks" / tid
+        tdir.mkdir(parents=True)
+        if payload is not None:
+            (tdir / "profile-result.json").write_text(
+                payload if isinstance(payload, str)
+                else json.dumps(payload))
+        return tdir
+
+    def test_admit_false_reasons_surfaced_verbatim(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-x", {
+                "admit": False,
+                "reasons": ["wrong_stage:job=S3 lane=S2",
+                            "weak_verifier:stage requires "
+                            "independent_devin",
+                            "quota_exceeded:S2 did 5/5"]})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                out = self.mod._profile_admit_reject("tid-x")
+        self.assertIn("wrong_stage:job=S3 lane=S2", out)
+        self.assertIn("weak_verifier:stage requires independent_devin",
+                      out)
+        self.assertIn("quota_exceeded:S2 did 5/5", out)
+
+    def test_admit_true_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-y", {"admit": True, "reasons": []})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(self.mod._profile_admit_reject("tid-y"),
+                                 "")
+
+    def test_missing_or_malformed_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(
+                    self.mod._profile_admit_reject("no-such-tid"), "")
+            self._taskdir(td, "tid-bad", "{not json")
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(
+                    self.mod._profile_admit_reject("tid-bad"), "")
+                self.assertEqual(self.mod._profile_admit_reject(""), "")
+
+    def test_admit_false_without_reasons_still_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-z", {"admit": False})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                out = self.mod._profile_admit_reject("tid-z")
+        self.assertIn("admission refused", out)
 
 
 # ------------------------------------------------------------- routing

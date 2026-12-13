@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 
@@ -690,6 +691,39 @@ def test_non_project_send_to_general_unchanged(monkeypatch, tmp_path):
     assert res["message_thread_id"] is None
     assert res["mirrored_general"] is False
     assert sent == [{"chat": CHAT, "text": "plain notice", "thread": None}]
+
+
+def _http400(body: bytes):
+    return HTTPError("https://api.telegram.org/x", 400, "Bad Request",
+                     {}, io.BytesIO(body))
+
+
+def test_edit_send_treats_not_modified_as_ok(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+
+    def fake_api(method, params=None):
+        assert method == "editMessageText"
+        raise _http400(b'{"ok":false,"description":"Bad Request: '
+                       b'message is not modified"}')
+    monkeypatch.setattr(relay, "_api", fake_api)
+    res = relay.route_send({"chat_id": CHAT, "text": "same card",
+                            "message_thread_id": 9,
+                            "edit_message_id": 55})
+    assert res["ok"] is True and res["unchanged"] is True
+    assert res["message_id"] == 55
+
+
+def test_edit_send_reraises_other_http_errors(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+
+    def fake_api(method, params=None):
+        raise _http400(b'{"ok":false,"description":"Bad Request: '
+                       b'message to edit not found"}')
+    monkeypatch.setattr(relay, "_api", fake_api)
+    with pytest.raises(HTTPError):
+        relay.route_send({"chat_id": CHAT, "text": "card",
+                          "message_thread_id": 9,
+                          "edit_message_id": 55})
 
 
 # --- persistence + rollback -------------------------------------------------

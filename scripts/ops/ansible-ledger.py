@@ -218,7 +218,50 @@ def cmd_record(args: argparse.Namespace) -> int:
         fcntl.flock(f, fcntl.LOCK_EX)
         f.write(line)
         fcntl.flock(f, fcntl.LOCK_UN)
+    _job_emit(rec)
     return 0
+
+
+def _job_emit(rec: dict) -> None:
+    """Unified run-metadata bridge (job-run-metadata-unified-sink): every
+    ansible-run.sh invocation also lands in the shared job-runs series
+    (%h/var/chaba/reports/job-runs.jsonl + MDDB job-runs) so ansible runs
+    are queryable next to ssot.jobs runs. Best-effort — a missing or
+    failing job-emit never breaks the ledger record."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "job_emit", Path(__file__).resolve().parent / "job-emit.py")
+        je = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(je)
+        playbook = rec.get("playbook") or rec.get("bin") or "unknown"
+        env = {
+            "kind": "ansible-run",
+            "job_id": f"ansible:{playbook}",
+            "host": rec.get("host"),
+            "unit": None,
+            "ts_start": None,
+            "ts_end": rec.get("ts"),
+            "duration_s": rec.get("dur_s"),
+            "rc": rec.get("rc"),
+            "service_result": ("apply" if rec.get("apply")
+                               else "check" if rec.get("check")
+                               else "run"),
+            "exit_code": None, "exit_status": None,
+            "invocation_id": None,
+            "metrics": {
+                "playbook": rec.get("playbook"),
+                "mode": rec.get("mode"),
+                "limit": rec.get("limit"),
+                "check": rec.get("check"),
+                "apply": rec.get("apply"),
+                "card_id": rec.get("card_id"),
+                "git_rev": rec.get("git_rev"),
+            },
+        }
+        je.emit(env)
+    except Exception:
+        pass
 
 
 def cmd_tail(args: argparse.Namespace) -> int:

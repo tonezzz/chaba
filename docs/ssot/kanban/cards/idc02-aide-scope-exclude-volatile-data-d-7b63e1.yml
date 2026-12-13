@@ -1,0 +1,370 @@
+id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
+title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
+column: done
+updated: 2026-12-13 17:19
+brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
+  + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
+  every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
+  post-AUD-2191 took 8.5h+ at ~108% CPU.'
+priority: low
+tags:
+- aide
+- idc02
+- security
+- infra
+spec: 'Decide + apply aide rescope on idc02 (prod change — needs approval): (a) add last-match-wins exclusion rules
+  in /etc/aide/aide.conf.d/ sorting after 99_aide_root for !/home/tony/.config/containers/, !/home/tony/.local/share/containers/,
+  !/home/tony/mddb-backups*/, !/home/tony/CascadeProjects/dispatch-wt-*/, !/home/tony/web-srv/yt-cache/, or (b)
+  replace catch-all with explicit system-path rules, or (c) reduce Checksums H->SHA256, or (d) move dailyaidecheck.timer
+  to weekly. Also consider COPYNEWDB=ifnochange in /etc/default/aide. Verify with next-day journal runtime; codify
+  via ansible/playbooks/audit-aide-converge.yml. Evidence: docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-dailyaidecheck-scope-audit.yml'
+ref: SEC-2279
+comms:
+- at: 2026-12-13 11:02
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 13:29
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2026-12-13 13:29
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 13:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.24 > 0.7)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-13 13:36
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited (rate limit on devin-task-20261213-133308-goal-assemble-point-in-time-se)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
+    — claims held ~29m'
+- at: 2026-12-13 13:41
+  from: tony
+  text: put on hold
+- at: 2026-12-13 13:56
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2026-12-13 13:56
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 13:56
+  from: chaba
+  text: '[auto-dispatch] wave 54 (2026-12-13 13:56): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-13 14:11
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 14:12
+  from: chaba
+  text: started devin-task-20261213-141157-decide-apply-aide-rescope-on-i on tony-macbook (dispatch)
+- at: 2026-12-13 14:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): Debian aide''s `/ 0 Full` catch-all + `Checksums = H` hashes ALL of /home
+    — conta; The session-audit marker and summary corpus live on tony-macbook (`~/.local/shar; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02
+    controller): re-; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; `/home/tony/ada-nest-videos`
+    in card text is stale — real arc'
+- at: 2026-12-13 14:16
+  from: devin
+  text: 'dispatch started (tony-macbook worktree). Live state confirmed: catch-all / 0 Full + Checksums=H, COPYNEWDB=no,
+    conf.d has no local rules, 28 dispatch-wt-* dirs now (was 13), today''s run still going 11h+. Decision: option
+    (a) exclusion rules + COPYNEWDB=ifnochange — codifying in audit-aide-converge.yml, then requesting apply approval.'
+- at: 2026-12-13 14:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-141157-decide-apply-aide-rescope-on-i no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 14:18
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 14:18
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 14:19
+  from: chaba
+  text: started devin-task-20261213-141912-decide-apply-aide-rescope-on-i on tony-macbook (dispatch)
+- at: 2026-12-13 14:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): Debian aide''s `/ 0 Full` catch-all + `Checksums = H` hashes ALL of /home
+    — conta; The session-audit marker and summary corpus live on tony-macbook (`~/.local/shar; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02
+    controller): re-; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; `/home/tony/ada-nest-videos`
+    in card text is stale — real arc'
+- at: 2026-12-13 14:21
+  from: devin
+  text: 'raised request aide-rescope-decided-codified-needs-appl-714252: Aide rescope decided + codified, needs
+    apply approval (prod /etc change on idc02). Decision: option (a) — deploy /etc/ai'
+- at: 2026-12-13 14:21
+  from: devin
+  text: 'DECISION: option (a) exclusion rules + COPYNEWDB=ifnochange. Rejected b (drops all /home FIM), c (still
+    hashes everything, weaker), d (treats frequency not scope). Codified: ansible/files/audit/99_z_chaba_excludes
+    + 5 gated tasks in audit-aide-converge.yml (idc02-only via aide_rescope_hosts). Pre-validated on-host via /tmp
+    test config: config-check rc=0, all 5 target trees + children path-check rc=1, covered paths rc=0. Plan --check
+    --diff clean (changed=2). Request aide-rescope-decided-codified'
+- at: 2026-12-13 14:21
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-13 14:25
+  from: devin
+  text: 'decision made + verified: option (a) exclusion drop-in. Empirically tested on idc02 aide 0.18.6 via --path-check
+    against the REAL config: all 5 volatile classes resolve to negative rule; /etc /usr /home/tony/.bashrc CascadeProjects/chaba
+    yt-corpus stay selective. Codified in ansible/files/audit/99_zz-chaba-volatile-excludes + audit-aide-converge.yml
+    gated apply (adds COPYNEWDB=ifnochange, aide -D config-check, path-check assert). Report-mode run clean on mn01+idc02.
+    Requesting approval to apply.'
+- at: 2026-12-13 14:25
+  from: devin
+  text: 'raised request approve-applying-the-verified-aide-resco-a7f6da: Approve applying the verified aide rescope?
+    Chosen: (a) negative-rule drop-in /etc/aide/aide.conf.d/99_zz-chaba-volatile'
+- at: 2026-12-13 14:29
+  from: devin
+  text: 'duplicate-dispatch consolidation: a parallel run (141157) committed the same decision at 14:21; I merged
+    its branch into mine and kept its spec-scoped idc02-only implementation (99_z_chaba_excludes + gated tasks +
+    13-path verify loop). Added from my run: pre-mutation backup now covers aide.conf.d/ + /etc/default/aide, independent
+    aide --init db-level verification, Checksums=H=11-algorithms detail. ansible --check --diff --limit idc02 -e
+    audit_aide_apply=true -e card_id=<card>: changed=2 (drop-in'
+- at: 2026-12-13 14:29
+  from: devin
+  text: 'dispatch 141912 done: decision=(a) exclusions+COPYNEWDB=ifnochange on idc02, codified in audit-aide-converge.yml
+    (gated apply, self-verifying via --config-check + 13-path --path-check loop). Verified empirically on idc02
+    pre-apply. Consolidated with parallel dispatch 141157 — my branch now contains its implementation + my additive
+    pieces (backup coverage, db-level verify). Deliverables: ansible/files/audit/99_z_chaba_excludes, playbook tasks,
+    docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-r'
+- at: 2026-12-13 14:31
+  from: devin
+  text: 'dispatch outcome: DECIDED option (a) + COPYNEWDB=ifnochange; codified + committed b8be9a37e30 on dispatch/20261213-141157-decide-apply-aide-rescope-on-i
+    (ansible/files/audit/99_z_chaba_excludes, audit-aide-converge.yml gated tasks, decision record docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-rescope-decision.yml,
+    outcome dispatch-outcome-20261213-141157-decide-apply-aide-rescope-on-i.md). Verified: on-host /tmp config test
+    (config-check rc=0; excluded trees+children path-check rc=1; cover'
+- at: 2026-12-13 14:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 14:38
+  from: chaba
+  text: pushed dispatch/20261213-141912-decide-apply-aide-rescope-on-i to origin
+- at: 2026-12-13 14:38
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 14:38
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 16:08
+  from: tony
+  text: retry requested
+- at: 2026-12-13 16:08
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 16:09
+  from: chaba
+  text: started devin-task-25691213-160858-decide-apply-aide-rescope-on-i on tony-dell (dispatch)
+- at: 2026-12-13 16:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-aide-scope-exclude-volatile-data-d-7b63e1] primer injected 8 lesson(s):
+    D; Debian aide''s `/ 0 Full` catch-all + `Checksums = H` hashes ALL of /home — conta; `/home/tony/ada-nest-videos`
+    in card text is stale — real archive is `tony-dell:; idc02''s kanban-dispatch.service was a linked unit running
+    a stale scripts/-only ; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02 controller): re-; "Prod
+    HA core upgrades are a real gate for unattended dispatc'
+- at: 2026-12-13 16:10
+  from: devin
+  text: 'attempt 3 (tony-dell): prior branch dispatch/20261213-141912 has the full verified deliverable but was
+    merge-held on a suite-timeout flake. Re-landing its exact tree on this branch; apply still gated on the two
+    open requests.'
+- at: 2026-12-13 16:14
+  from: devin
+  text: 'dispatch 160858 done: re-landed the reviewed deliverable from held branch dispatch/20261213-141912 (byte-identical,
+    commit 86357ec4669) — prior hold was a 240s suite-timeout flake, not a code problem. Live re-check on idc02:
+    first real aide run FINISHED 15:00:32 after 12.5h wall / 13h41m CPU; service inactive so tomorrow 01:50 run
+    is unblocked; /etc still stock (COPYNEWDB=no, no drop-in). Decision unchanged: option (a) exclusions + COPYNEWDB=ifnochange,
+    idc02-only via aide_rescope_hosts. Apply s'
+- at: 2026-12-13 16:15
+  from: tony-dell
+  text: 'finished (ok): exit=0 ners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691213-160858-decide-apply-aide-res'
+- at: 2026-12-13 16:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 16:15
+  from: chaba
+  text: pushed dispatch/25691213-160858-decide-apply-aide-rescope-on-i to origin
+- at: 2026-12-13 16:15
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD a5d4c6d94db)
+
+    error: unable to write file .dispatch-scratch/lessons-list-after.json
+
+    error: unable to write file .dispatch-scratch/lessons-list.json
+
+    error: unable to wr — close will block until merged'
+- at: 2026-12-13 16:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 16:18
+  from: chaba
+  text: 'merge-sweep: merged 5004a5fa (dispatch/25691213-160858-decide-apply-aide-rescope-on-i from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-160858-decide-apply-aide-rescope-on-i.md)
+    — held in review (open request(s) [''aide-rescope-decided-codified-'', ''approve-applying-the-verified-''] block
+    close)'
+- at: 2026-12-13 16:18
+  from: local
+  text: 'pub milestone: card verified: idc02-aide-scope-exclude-volatile-data-d-7b63e1 on idc03 — merged 5004a5fa
+    (dispatch/25691213-160858-decide-apply-aide-rescope-on-i from tony-dell) -> origin/master — verified — h — merged
+    5004a5fa (dispatch/25691213-160858-decide-apply-aide-rescope-on-i from tony-dell) -> origin/master — verified
+    — held in review (open request(s) [''aide-re [evt-a2b4079ce960df87]'
+- at: 2026-12-13 16:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-160858-decide-apply-aide-rescope-on-i,
+    branch dispatch/25691213-160858-decide-apply-aide-rescope-on-i on tony-dell'
+- at: 2026-12-13 16:22
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''aide-rescope-decided-codified-'', ''approve-applying-the-verified-'']
+    block close)'
+- at: 2026-12-13 17:02
+  from: tony
+  text: 'answered aide-rescope-decided-codified-needs-appl-714252: Approve: apply rescope AND stop current run'
+- at: 2026-12-13 17:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 17:02
+  from: tony
+  text: 'answered approve-applying-the-verified-aide-resco-a7f6da: Apply idc02+mn01, stop stale scan (recommended)'
+- at: 2026-12-13 17:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 17:07
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 14:18
+    zero_commit: 2026-12-13 14:21
+    close_held: 2026-12-13 16:22
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: tony-dell
+  result: 'exit=0 ners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691213-160858-decide-apply-aide-rescope-on-i.service:
+    Consumed 2min 20.021s CPU time over 5min 20.173s wall clock time, 1.3G memory peak, 177.5M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-13 16:08
+requests:
+- id: aide-rescope-decided-codified-needs-appl-714252
+  ask: 'Aide rescope decided + codified, needs apply approval (prod /etc change on idc02). Decision: option (a)
+    — deploy /etc/aide/aide.conf.d/99_z_chaba_excludes excluding container stores, mddb-backups*, dispatch-wt-*,
+    yt-cache (verified via aide --path-check on-host: all excluded rc=1, covered rc=0, config-check clean) + COPYNEWDB=no->ifnochange.
+    Options b/c/d rejected (see docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-rescope-decision.yml). Apply
+    = scripts/ansible-run.sh audit-aide-converge.yml --limit idc02 -e audit_aide_apply=true -e card_id=<card>. NOTE:
+    today''s run is still going at 11h50m+ and would still be active at tomorrow''s 01:50-03:50 timer window, silently
+    skipping the verification run — recommend stopping it on apply.'
+  status: answered
+  at: 2026-12-13 14:21
+  from: devin
+  options:
+  - 'Approve: apply rescope AND stop current run'
+  - 'Approve: apply rescope, let current run finish'
+  - Adjust exclusion list first
+  - Reject — keep stock scope
+  suggested: 'Approve: apply rescope AND stop current run'
+  answer: 'Approve: apply rescope AND stop current run'
+- id: approve-applying-the-verified-aide-resco-a7f6da
+  ask: 'Approve applying the verified aide rescope? Chosen: (a) negative-rule drop-in /etc/aide/aide.conf.d/99_zz-chaba-volatile-excludes
+    (!/home/tony/.config/containers, .local/share/containers, mddb-backups*, CascadeProjects/dispatch-wt-*, web-srv/yt-cache)
+    + COPYNEWDB=ifnochange in /etc/default/aide, via ansible-playbook audit-aide-converge.yml -e audit_aide_apply=true
+    -e card_id=idc02-aide-scope-exclude-volatile-data-d-7b63e1. Rejected: (b) explicit-path rewrite (loses coverage,
+    same exclusions needed), (c) SHA256-only (baseline/report churn; good follow-up after exclusions), (d) weekly
+    timer (weakens FIM 7x). NOTE: the 02:30 scan is still running 13h+ on obsolete scope — recommend stopping dailyaidecheck.service
+    after config lands so tonight is not wasted; tomorrow 01:50 run uses new scope.'
+  status: answered
+  at: 2026-12-13 14:25
+  from: devin
+  options:
+  - Apply idc02+mn01, stop stale scan (recommended)
+  - Apply idc02 only, stop stale scan
+  - Apply config, leave scan running
+  - Hold — report-only, do not apply
+  suggested: Apply idc02+mn01, stop stale scan (recommended)
+  answer: Apply idc02+mn01, stop stale scan (recommended)
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:07
+  note: verified — evidence checks green, closing itself

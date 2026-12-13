@@ -154,3 +154,76 @@ def _builtin_declarations():
     assert {"get_home_state", "kanban"} <= builtin
     assert {"ada_remember", "get_home_state", "home_status"} <= guest
     assert tools_d == {"kanban", "voice_fx"}
+
+
+# --- live-call probe (nesttools-mcp-health-verdict) -------------------------
+
+def _live(servers, **kw):
+    base = {"ran": True, "skipped": None, "ok": None, "ok_count": 0,
+            "total": len(servers), "disabled": [], "servers": servers,
+            "error": None}
+    base.update(kw)
+    return base
+
+
+def test_probe_failures_only_in_scope_expected_declared():
+    declared = {"github": {"status": "operational"},
+                "old": {"status": "retired-2026-10-01"}}
+    expected = {"operational"}
+    live = _live({"github": {"ok": False, "error": "timeout"},
+                  "old": {"ok": False},
+                  "undeclared": {"ok": False}})
+    assert mcp.probe_failures(live, declared, expected) == ["github"]
+
+
+def test_probe_failures_empty_when_skipped_or_errored():
+    declared = {"github": {"status": "operational"}}
+    expected = {"operational"}
+    assert mcp.probe_failures(
+        _live({}, skipped="no chaba checkout"), declared, expected) == []
+    assert mcp.probe_failures(
+        {"ran": False, "error": "timeout"}, declared, expected) == []
+    assert mcp.probe_failures(None, declared, expected) == []
+
+
+def test_live_probe_findings_stable_id_and_error_kind():
+    fleet = dict(FLEET)
+    declared = {"github": {"status": "operational"}}
+    live = _live({"github": {"ok": False, "error": "no initialize response"}})
+    findings = mcp.live_probe_findings(fleet, "tony_dell", live,
+                                       declared, {"operational"},
+                                       "2026-12-07")
+    assert len(findings) == 1
+    f = findings[0]
+    assert f["kind"] == "live-probe-fail" and f["severity"] == "warn"
+    assert f["id"] == "mcp-tony-dell-live-probe-fail"
+    assert f["servers"] == ["github"]
+    assert f["triage"]["state"] == "open"
+    # same host+kind -> same finding id on the next run
+    again = mcp.live_probe_findings(fleet, "tony_dell", live, declared,
+                                    {"operational"}, "2026-12-08")
+    assert again[0]["id"] == f["id"]
+
+
+def test_live_probe_findings_error_and_clean_runs():
+    fleet = dict(FLEET)
+    declared = {"github": {"status": "operational"}}
+    err = mcp.live_probe_findings(fleet, "idc02",
+                                  {"ran": False, "error": "boom"},
+                                  declared, {"operational"}, "2026-12-07")
+    assert [f["kind"] for f in err] == ["live-probe-error"]
+    clean = mcp.live_probe_findings(
+        fleet, "idc02", _live({"github": {"ok": True, "tool_count": 9}}),
+        declared, {"operational"}, "2026-12-07")
+    assert clean == []
+    skipped = mcp.live_probe_findings(
+        fleet, "idc02", _live({}, skipped="no MCP config on this host"),
+        declared, {"operational"}, "2026-12-07")
+    assert skipped == []
+
+
+def test_parse_probe_json_tolerates_stray_lines():
+    assert mcp._parse_probe_json("") is None
+    assert mcp._parse_probe_json("not json") is None
+    assert mcp._parse_probe_json(
+        'noise\n{"ok": true, "servers": {}}\n') == {"ok": True, "servers": {}}

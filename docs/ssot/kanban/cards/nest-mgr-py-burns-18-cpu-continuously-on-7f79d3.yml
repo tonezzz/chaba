@@ -1,0 +1,102 @@
+id: nest-mgr-py-burns-18-cpu-continuously-on-7f79d3
+title: nest-mgr.py burns ~18% CPU continuously on idc03 — 60s tick loop doing heavy per-tick work
+column: done
+updated: 2026-12-08 20:37
+priority: medium
+tags:
+- nest-mgr
+- cpu
+- idc03
+- efficiency
+spec: 'Found 2026-12-07 during idc03 dig: nest-mgr.service (~/.local/share/nest/nest-mgr.py --loop, observer-governor
+  + CMS publisher) holds ~17.9% CPU continuously = ~4.3 CPU-hours/day on a 4-core box already at load ~10-12. Cumulative
+  CPUUsageNSec ~183k sec over ~12 days confirms it is constant, not bursty. TICK_S=60, PUBLISH_S=900 — per-tick
+  work (node probing/state scan?) is too expensive for the cadence. PROFILE FIRST: py-spy or cProfile one tick,
+  find the hot path (likely /proc scan, docker/podman inspect per node, or CMS render), then either cheapen the
+  tick, raise TICK_S, or move work to publish cadence. idc03 is the CPU-tightest host — this is free headroom.'
+ref: OPS-2094
+comms:
+- at: 2026-12-08 16:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:21
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-08 20:21
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:22
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.38 > 0.7)'
+- at: 2026-12-08 20:22
+  from: con01
+  text: claimed
+- at: 2026-12-08 20:23
+  from: chaba
+  text: started devin-task-20261208-202247-found-2026-12-07-during-idc03- on con01 (dispatch)
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): [session-mining-gateway-blocked-20261207] primer injected 8 lesson(s): Live
+    idc0; `~/var/chaba/reports/timeline.jsonl` is the *reports* timeline (ok/delta/status ; dispatch_job.yml load/mem
+    eligibility gates can mask runtime verification on bus; idc03 deploy-ada.sh fetches `origin` = tony-dell''s
+    LOCAL checkout path, not GitH; [lesson-audit-scheduled] LIVE (2026-10-25): chaba-lessons-audit.timer installed+;
+    [litellm-weekly-restart-cadence-to-reset-97c28b] DONE (attemp'
+- at: 2026-12-08 20:23
+  from: devin
+  text: 'profiling on idc03: live nest-mgr.py md5-matches repo copy; py-spy cant attach (ptrace_scope=1, no sudo)
+    so profiling a child --once --dry-run under cProfile/py-spy instead'
+- at: 2026-12-08 20:30
+  from: devin
+  text: 'DONE + deployed on idc03. Profile: card_claims() yaml-parsed all 620 cards every 60s tick = ~92% of tick
+    CPU (0 files even contain nest_node); discover_units spawned ~22 systemctl show/tick. Fix in stacks/services/nest-mgr/nest-mgr.py:
+    per-file (mtime,size) claims cache + nest_node substring pre-filter, and batched systemctl --user show into
+    one dbus call w/ per-unit fallback. Verified live: tick 10.70s->0.46s user CPU; service 17.9%->0.69% of a core
+    over 130s (~4.2 CPU-h/day freed). Service res'
+- at: 2026-12-08 20:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-202247-found-2026-12-07-during-idc03- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-08 20:32
+  from: chaba
+  text: 'merge-sweep: merged e837697b (dispatch/20261208-202247-found-2026-12-07-during-idc03- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-202247-found-2026-12-07-during-idc03-.md)
+    — auto-closed'
+- at: 2026-12-08 20:32
+  from: local
+  text: 'pub milestone: card verified: nest-mgr-py-burns-18-cpu-continuously-on-7f79d3 on idc03 — merged e837697b
+    (dispatch/20261208-202247-found-2026-12-07-during-idc03- from con01) -> origin/master — verified — auto- — merged
+    e837697b (dispatch/20261208-202247-found-2026-12-07-during-idc03- from con01) -> origin/master — verified —
+    auto-closed [evt-9ddf7f93752866e1]'
+- at: 2026-12-08 20:33
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202247-found-2026-12-07-during-idc03-,
+    branch dispatch/20261208-202247-found-2026-12-07-during-idc03- on con01'
+- at: 2026-12-08 20:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:37
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:37
+  from: chaba
+  text: pushed dispatch/20261208-202247-found-2026-12-07-during-idc03- to origin
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 20:32
+  verified: true
+claim:
+  since: 2026-12-08 20:22
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-202247-found-2026-12-07-during-idc03-.md

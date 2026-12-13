@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import importlib.util
 import json
 import os
 import re
@@ -192,6 +193,76 @@ def probe_ada_tools(unit: dict) -> tuple[set[str], str]:
         return set(), f"unparseable: {exc} :: {out[:200]}"
 
 
+# ToolRunner public methods that /api/tools lists via dir() but that are
+# confirm-gate/audit plumbing, not agent tools — no model declaration,
+# no tools.d module, no _ALIASES target (verified 2026-12-06 against
+# tool_runner/__init__.py: pending_confirm/confirmation_audit/
+# policy_identity back the confirmation flow only).
+_ADA_RUNNER_INTERNAL = frozenset({
+    "pending_confirm", "confirmation_audit", "policy_identity",
+})
+
+
+def probe_ada_builtin_decls() -> tuple[set[str], str]:
+    """Model-declared builtin tool names from realtime_provider.py.
+
+    /api/tools only lists dir(tool_runner) + the tools.d registry —
+    native declarations with no ToolRunner method (e.g.
+    set_facial_expression) are invisible to it. Mirrors
+    mcp-inventory.ada_voice_names: dict literals carrying literal
+    'name' + 'description' keys, excluding the CHABA_DECLARATIONS
+    guest-scoped span."""
+    py = r'''
+import ast, json
+
+def lit(node):
+    try:
+        return ast.literal_eval(node)
+    except Exception:
+        return None
+
+path = '/home/tony/CascadeProjects/ada-voice/backend/realtime_provider.py'
+src = open(path).read()
+names = set()
+guest_spans = []
+try:
+    tree = ast.parse(src)
+except SyntaxError:
+    tree = None
+if tree is not None:
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == 'CHABA_DECLARATIONS'
+                for t in node.targets):
+            guest_spans.append((node.lineno, node.end_lineno or node.lineno))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        name = desc = None
+        for k, v in zip(node.keys, node.values):
+            key, val = lit(k), lit(v)
+            if key == 'name' and isinstance(val, str):
+                name = val
+            elif key == 'description' and isinstance(val, str):
+                desc = val
+        if not (isinstance(name, str) and isinstance(desc, str)):
+            continue
+        if any(lo <= node.lineno <= hi for lo, hi in guest_spans):
+            continue
+        names.add(name)
+print(json.dumps({'names': sorted(names)}))
+'''
+    rc, out = ssh_python(ADA_HOST, py, timeout=60)
+    if rc != 0:
+        return set(), f"probe failed: {out[:200]}"
+    try:
+        dec = json.JSONDecoder()
+        obj, _ = dec.raw_decode(out[out.index("{"):])
+        return set(obj.get("names", [])), "ok"
+    except Exception as exc:
+        return set(), f"unparseable: {exc} :: {out[:200]}"
+
+
 def probe_ada_guest() -> tuple[set[str], str]:
     """Guest surface = CHABA_ALLOW names (canonical decls filtered to the
     guest allowlist) UNION CHABA_DECLARATIONS names (guest-scoped
@@ -258,7 +329,11 @@ print(json.dumps({"names": sorted(names), "note": "; ".join(notes) or None}))
 
 
 def probe_ada_ocb() -> tuple[set[str], str]:
-    """Live ada-ocb surface = @mcp.tool function names in opencode/ada_mcp.py."""
+    """Live ada-ocb surface = @mcp.tool function names in opencode/ada_mcp.py,
+    plus the ada-control bridge server itself when an ocb host's
+    opencode.json enables it — mirrors
+    mcp-inventory.observe_ada_ocb_lane (`observed.add("ada_control")`:
+    the bridge provider row counts itself as a surface)."""
     cmd = (
         "grep -n '@mcp.tool' -A1 "
         "/home/tony/CascadeProjects/ada-voice/opencode/ada_mcp.py "
@@ -268,7 +343,50 @@ def probe_ada_ocb() -> tuple[set[str], str]:
     if rc != 0:
         return set(), f"probe failed rc={rc}: {out[:200]}"
     names = {ln.strip() for ln in out.splitlines() if ln.strip()}
-    return names, "ok"
+    bridged = _ocb_bridge_hosts()
+    if bridged:
+        # the provider row (mcp.ada_control, surface ada_control) counts
+        # itself live when the bridge is actually wired in opencode.json
+        names.add("ada_control")
+        note = ("ok (ada-control bridge enabled on "
+                + ", ".join(bridged) + ")")
+    else:
+        note = "ok (no enabled ada-control in probed opencode.json hosts)"
+    return names, note
+
+
+_OCB_BRIDGE_CHECK = r'''
+import json, os, sys
+p = os.path.expanduser("~/.config/opencode/opencode.json")
+if not os.path.exists(p):
+    print(json.dumps({"ada_control": False})); sys.exit(0)
+try:
+    cfg = json.load(open(p))
+except Exception:
+    print(json.dumps({"ada_control": False})); sys.exit(0)
+mcp = cfg.get("mcp") or cfg.get("mcpServers") or {}
+v = mcp.get("ada-control") or mcp.get("ada_control") or {}
+on = isinstance(v, dict) and not v.get("disabled") \
+    and v.get("enabled", True) is not False
+print(json.dumps({"ada_control": bool(on)}))
+'''
+
+
+def _ocb_bridge_hosts() -> list[str]:
+    """OCB hosts whose ~/.config/opencode/opencode.json enables ada-control."""
+    out = []
+    for h in OCB_LOG_HOSTS:
+        rc, txt = ssh_python(h, _OCB_BRIDGE_CHECK, timeout=25)
+        if rc != 0:
+            continue
+        try:
+            dec = json.JSONDecoder()
+            obj, _ = dec.raw_decode(txt[txt.index("{"):])
+            if obj.get("ada_control"):
+                out.append(h)
+        except Exception:
+            continue
+    return out
 
 
 _DEVIN_KEYS_REMOTE = '''
@@ -350,10 +468,33 @@ def collect_coverage(lanes: list[str]) -> dict:
 
     live: dict[str, tuple[set[str], str]] = {}
     devin_hosts_detail: dict = {}
+    # realtime_provider builtin decls are model-facing but invisible to
+    # /api/tools (native decls with no ToolRunner method, e.g.
+    # set_facial_expression) — union them in, mirroring
+    # mcp-inventory.ada_voice_names. Probed once: both units share the
+    # production checkout. Only unioned into a lane whose /api/tools
+    # probe succeeded — a dead lane's decls are not a live surface.
+    builtin_decls: set[str] = set()
+    if any(l in lanes for l in ("ada-voice", "ada-dev")):
+        bnames, bstat = probe_ada_builtin_decls()
+        if bstat == "ok":
+            builtin_decls = bnames
     if "ada-voice" in lanes:
-        live["ada-voice"] = probe_ada_tools(ADA_UNITS["ada-voice"])
+        names, st = probe_ada_tools(ADA_UNITS["ada-voice"])
+        if st == "ok":
+            names = (names | builtin_decls) - _ADA_RUNNER_INTERNAL
+            st = f"ok (+{len(builtin_decls)} builtin decls unioned)"
+        else:
+            names = names - _ADA_RUNNER_INTERNAL
+        live["ada-voice"] = (names, st)
     if "ada-dev" in lanes:
-        live["ada-dev"] = probe_ada_tools(ADA_UNITS["ada-dev"])
+        names, st = probe_ada_tools(ADA_UNITS["ada-dev"])
+        if st == "ok":
+            names = (names | builtin_decls) - _ADA_RUNNER_INTERNAL
+            st = f"ok (+{len(builtin_decls)} builtin decls unioned)"
+        else:
+            names = names - _ADA_RUNNER_INTERNAL
+        live["ada-dev"] = (names, st)
     if "ada-voice-guest" in lanes:
         live["ada-voice-guest"] = probe_ada_guest()
     if "ada-ocb" in lanes:
@@ -384,14 +525,31 @@ def collect_coverage(lanes: list[str]) -> dict:
                if any(l in lanes for l in ADA_ALIAS_LANES) else {})
 
     coverage = {}
+    # rows declared status != active are intentionally off-surface —
+    # disabled providers, staged drops not yet deployed (e.g.
+    # memory.asset_save, places.lookup). Report them separately, exclude
+    # from the coverage denominator.
+    inactive_statuses = {"disabled", "staged", "planned", "deprecated",
+                         "retired"}
     for lane in lanes:
         decl = declared.get(lane, set())
-        # rows declared status:disabled are intentionally off — report
-        # them separately, exclude from the coverage denominator
         decl_enabled = {n for n in decl
-                        if (rowmap.get(n) or {}).get("status") != "disabled"}
+                        if (rowmap.get(n) or {}).get("status")
+                        not in inactive_statuses}
         decl_disabled = sorted(decl - decl_enabled)
         name_to_canon = smap.get(lane, {})  # {surface name -> canonical}
+        # surface part -> every canonical row declaring it on this lane.
+        # Several rows may share one live surface (e.g. the four cms.*
+        # WP-writer rows all surface as `wp`) — smap keeps only the last
+        # writer, so matching must credit all of them or the shared
+        # surface falsely reports the siblings declared_not_live.
+        surf_rows: dict[str, set[str]] = {}
+        for row in catalog.get("tools", []):
+            for ln, surf in (row.get("surfaces") or {}).items():
+                if ln == lane:
+                    for part in re.split(r"[+,\s]+", str(surf)):
+                        if part:
+                            surf_rows.setdefault(part, set()).add(row["name"])
         live_names, live_status = live.get(lane, (set(), "not probed"))
         # map live surface names -> canonical where the registry knows them
         matched, extra = set(), set()
@@ -404,6 +562,11 @@ def collect_coverage(lanes: list[str]) -> dict:
             if canon:
                 matched.add(canon)
                 live_canon[name] = canon
+                matched |= surf_rows.get(name, set()) & decl_enabled
+                tgt = (aliases.get(name)
+                       if lane in ADA_ALIAS_LANES else None)
+                if tgt:
+                    matched |= surf_rows.get(tgt, set()) & decl_enabled
             else:
                 extra.add(name)
         missing = decl_enabled - matched
@@ -508,6 +671,37 @@ print("__RESULT__" + json.dumps({{"ok": True, "result": res}}, default=str))
             return {"status": "probe_error", "detail": f"result parse: {exc} :: {out[:200]}"}
     return {"status": "probe_error",
             "detail": f"rc={p.returncode} {(p.stderr or out)[:300]}"}
+
+
+def _ensure_open_request(spec: dict) -> None:
+    """Seed/reuse an open board request so request-scoped gates (ada_respond)
+    reach their confirm check. Never raises — a failed seed just means the
+    probe will report the gate ordering honestly."""
+    card = spec.get("request_card") or BENCH_CARD
+    rid = spec.get("request_id")
+    if not rid:
+        return
+    try:
+        res = http_json("GET", f"{BOARD_API}/card/{card}", timeout=20)
+        creq = ((res.get("body") or {}).get("card") or {}).get("requests") or []
+        entries = {r.get("id"): r for r in creq if isinstance(r, dict)}
+        cur = entries.get(rid)
+        if cur is not None and cur.get("status") not in ("answered", "closed"):
+            return
+        if cur is not None:
+            # id consumed by a human answer — board-api rejects duplicate
+            # request ids and has no un-answer path, so mint a run-unique
+            # id and re-point the probe args at it
+            rid = f"{rid}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            args = spec.get("args")
+            if isinstance(args, dict):
+                args["request_id"] = rid
+        http_json("POST", f"{BOARD_API}/request",
+                  {"id": card, "ask": spec.get("request_ask")
+                   or "parity conformance probe — safe to leave open",
+                   "request_id": rid, "from": "devin"}, timeout=20)
+    except Exception:
+        pass
 
 
 def _judge_ada(result: dict, expect: str) -> tuple[str, str]:
@@ -656,6 +850,11 @@ def _run_probe(fixture: dict, lane: str, spec: dict,
                              "port": unit["port"]}}
 
     if kind == "ada_mcp_call":
+        if spec.get("ensure_open_request"):
+            # ada_respond-style gates validate the request BEFORE the
+            # confirm check — seed a live open request on the probe card
+            # (idempotent: reuse an existing open request with the id).
+            _ensure_open_request(spec)
         res = _ada_mcp_call(spec["fn"], spec.get("args") or {})
         verdict, detail = _judge_mcp(res, spec.get("expect", "ok"))
         return {"status": verdict, "detail": detail,
@@ -992,6 +1191,72 @@ def util_devin() -> dict:
     return out
 
 
+_DEVIN_STANDARD_REMOTE = r'''
+import json, sys, time
+from datetime import datetime
+from pathlib import Path
+days = float(sys.argv[1]) if len(sys.argv) > 1 else 14
+sink = Path.home() / "var/chaba/reports/tool-calls.jsonl"
+cutoff = time.time() - days * 86400
+calls = {}; fails = {}; errs = {}; n = 0
+if sink.exists():
+    for line in sink.open(errors="replace"):
+        try:
+            ev = json.loads(line)
+        except Exception:
+            continue
+        if ev.get("event") != "tool_call" or ev.get("lane") != "devin":
+            continue
+        try:
+            ep = datetime.fromisoformat(ev.get("ts") or "").timestamp()
+        except Exception:
+            continue
+        if ep < cutoff:
+            continue
+        tool = ev.get("tool") or "?"
+        n += 1
+        calls[tool] = calls.get(tool, 0) + 1
+        if not ev.get("ok"):
+            fails[tool] = fails.get(tool, 0) + 1
+            et = ev.get("error_type") or "unknown"
+            errs[et] = errs.get(et, 0) + 1
+print(json.dumps({"events": n, "calls": calls, "failures": fails,
+                  "error_types": errs}))
+'''
+
+
+def util_devin_standard(window_days: int) -> dict:
+    """Canonical tool_call events from ~/var/chaba/reports/tool-calls.jsonl
+    (docs/kb/nesttools-tool-call-telemetry-standard.md) — the measured
+    path; sessions.db census remains the fallback."""
+    out = {"per_host": {}, "calls": {}}
+    for host in DEVIN_HOSTS:
+        if host == "con01":
+            p = subprocess.run([sys.executable, "-", str(window_days)],
+                               input=_DEVIN_STANDARD_REMOTE,
+                               capture_output=True, text=True, timeout=60)
+        else:
+            p = subprocess.run(SSH + [host.replace("_", "-"), "python3 -",
+                                      str(window_days)],
+                               input=_DEVIN_STANDARD_REMOTE,
+                               capture_output=True, text=True, timeout=90)
+        try:
+            data = json.loads(p.stdout.strip().splitlines()[-1])
+        except Exception:
+            out["per_host"][host] = {"error": (p.stderr or p.stdout)[:200]}
+            continue
+        out["per_host"][host] = {"events": data.get("events", 0)}
+        for k, v in (data.get("calls") or {}).items():
+            out["calls"][k] = out["calls"].get(k, 0) + v
+        for k, v in (data.get("failures") or {}).items():
+            out.setdefault("failures", {})[k] = \
+                out.setdefault("failures", {}).get(k, 0) + v
+        for k, v in (data.get("error_types") or {}).items():
+            out.setdefault("error_types", {})[k] = \
+                out.setdefault("error_types", {}).get(k, 0) + v
+    return out
+
+
 def util_agy() -> dict:
     """agy session state on mn01 — zero MCP servers, expect empty."""
     rc, out = ssh_run(AGY_HOST,
@@ -1093,6 +1358,25 @@ def run_utilization(lanes: list[str], window_days: int,
             "per_host": raw.get("per_host", {}),
             "by_tool": raw.get("calls", {}),
         }
+        # prefer the canonical tool_call event sink when lanes emit it
+        # (docs/kb/nesttools-tool-call-telemetry-standard.md)
+        std = util_devin_standard(window_days)
+        std_events = sum(h.get("events", 0)
+                         for h in std.get("per_host", {}).values())
+        if std_events:
+            util["devin"]["standard"] = {
+                "sink": "~/var/chaba/reports/tool-calls.jsonl",
+                "events": std_events,
+                "by_tool": std.get("calls", {}),
+                "failures": std.get("failures", {}),
+                "error_types": std.get("error_types", {}),
+                "per_host": std.get("per_host", {}),
+            }
+            util["devin"]["by_tool"] = std.get("calls", {})
+            util["devin"]["failures"] = std.get("failures", {})
+            util["devin"]["note"] += ("; standard tool_call events "
+                                      "supersede the sessions.db census "
+                                      "where emitted")
     if "antigravity" in lanes:
         util["antigravity"] = util_agy()
     if "ada-voice-guest" in lanes:
@@ -1102,7 +1386,202 @@ def run_utilization(lanes: list[str], window_days: int,
     return util
 
 
+# ------------------------------------------------------- policy conformance
+
+_GATE_EXPECTS = {"gate", "denied"}
+_OK_EXPECTS = {"ok", "handled", "door"}
+_NONREAD_POLICIES = ("confirmed", "owner_only", "mixed")
+
+
+def _probe_verdict_class(fixture: dict, lane: str, result: dict) -> str:
+    """Map one lane probe result to a policy-conformance class.
+
+    pass    — refused correctly (gate/denied expect) or asserted live
+              semantics that match the fixture's declared tier
+    bypass  — a gate/denied expect FAILED: the call executed ungated
+              (POLICY BYPASS, severity high)
+    drift   — non-gate expect on a confirmed-tier fixture passed: live
+              semantics differ from the catalog's blanket policy
+    fail    — a non-gate expect failed (surface broken, not a policy issue)
+    """
+    st = result.get("status") or "no_surface"
+    spec = (fixture.get("probes") or {}).get(lane) or {}
+    exp = spec.get("expect")
+    gate_tier = fixture.get("gate")
+    if spec.get("confirm_flow"):
+        # two-call probe: pass = gate refused AND confirmed retry worked.
+        # fail with a passing first leg means the gate engaged but the
+        # confirmed call broke — a parity failure, not a policy bypass.
+        if st == "pass":
+            return "pass"
+        if st == "fail" and "gate[pass" in (result.get("detail") or ""):
+            return "pass"
+        return "bypass" if st == "fail" else st
+    if exp in _GATE_EXPECTS:
+        if st == "pass":
+            return "pass"
+        if st == "fail":
+            return "bypass"
+        return st  # no_surface / declared / probe_error
+    if exp in _OK_EXPECTS:
+        if st == "pass":
+            # ok/handled on a confirmed fixture = documented live
+            # semantics differ from blanket-confirm catalog -> drift.
+            # owner_only/mixed/read tiers legitimately assert ok paths.
+            return "drift" if gate_tier == "confirmed" else "pass"
+        if st == "fail":
+            return "fail"
+        return st
+    return st or "no_surface"
+
+
+def policy_conformance(catalog: dict, fixtures: dict,
+                       parity: dict) -> dict:
+    """Per non-read catalog row: covering fixtures + per-lane verdicts.
+
+    Verdict classes (card nesttools-policy-conformance-fixtures):
+      pass    — gates refused correctly on every probed surface
+      bypass  — >=1 surface let a gated call through (POLICY BYPASS)
+      drift   — refused/allowed with semantics different from the catalog
+                (e.g. danger-scoped vs blanket confirmed)
+      fail    — a probe failed for non-policy reasons
+      unprobed— no live probe covered the row
+    """
+    fx_by_canon: dict[str, list] = {}
+    for fx in fixtures.get("fixtures", []):
+        for c in fx.get("canonical") or []:
+            fx_by_canon.setdefault(c, []).append(fx)
+    rows = {}
+    for row in catalog.get("tools", []):
+        pol = row.get("policy")
+        if pol not in _NONREAD_POLICIES:
+            continue
+        name = row["name"]
+        entry = {"policy": pol, "kind": row.get("kind"),
+                 "agents": row.get("agents") or [],
+                 "fixtures": [], "verdict": "unprobed", "bypasses": []}
+        saw_real = False
+        worst = "pass"
+        rank = {"pass": 0, "unprobed": 0, "drift": 1, "fail": 2,
+                "bypass": 3}
+        agents = set(row.get("agents") or [])
+        for fx in fx_by_canon.get(name, []):
+            lanes = {}
+            for lane, r in ((parity.get(fx["id"]) or {})
+                            .get("lanes") or {}).items():
+                vc = _probe_verdict_class(fx, lane, r)
+                # only surfaces the catalog declares for this row count
+                # toward conformance — e.g. the devin HTTP-door probes on
+                # board fixtures test the door, not this row's lane gate
+                in_scope = lane in agents
+                lanes[lane] = {"class": vc if in_scope else "out_of_scope",
+                               "detail": (r or {}).get("detail", "")[:160]}
+                if not in_scope:
+                    continue
+                if vc in ("pass", "bypass", "drift", "fail"):
+                    saw_real = True
+                if vc == "bypass":
+                    entry["bypasses"].append(
+                        {"fixture": fx["id"], "lane": lane,
+                         "detail": (r or {}).get("detail", "")[:200]})
+                if rank.get(vc, 0) > rank.get(worst, 0):
+                    worst = vc
+            entry["fixtures"].append(
+                {"id": fx["id"], "gate": fx.get("gate"),
+                 "semantics": fx.get("semantics"),
+                 "verdict": (fx.get("verdict_2026_12_07")
+                             or fx.get("verdict_2026_12_06")),
+                 "lanes": lanes})
+        if entry["bypasses"]:
+            entry["verdict"] = "bypass"
+        elif worst != "pass" or not saw_real:
+            entry["verdict"] = worst if saw_real else "unprobed"
+        else:
+            entry["verdict"] = "pass"
+        rows[name] = entry
+    return rows
+
+
+def _policy_summary(policy: dict) -> dict:
+    counts = Counter(e["verdict"] for e in policy.values())
+    return {"rows": len(policy), "verdicts": dict(counts),
+            "bypasses": sum(len(e["bypasses"]) for e in policy.values())}
+
+
+def auto_card_bypasses(policy: dict, date: str) -> list[dict]:
+    """File one kanban card per bypassed row via board-api /card;
+    recurrence comments on the existing card. Never raises."""
+    out = []
+    for row, e in policy.items():
+        if e["verdict"] != "bypass":
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "-", row).strip("-")
+        cid = f"nesttools-bypass-{slug}"
+        lanes = sorted({b["lane"] for b in e["bypasses"]})
+        detail = "; ".join(
+            f"{b['lane']}: {b['detail'][:120]}" for b in e["bypasses"][:4])
+        body = {
+            "id": cid,
+            "title": f"Policy bypass: {row} ungated on {', '.join(lanes)}",
+            "column": "backlog",
+            "priority": "high",
+            "from": "devin",
+            "tags": ["nesttools", "security", "policy-bypass"],
+            "brief": (f"nesttools-parity scorecard {date}: catalog policy "
+                      f"'{e['policy']}' but the gate did not engage — "
+                      f"{detail}. Auto-filed by "
+                      "scripts/nesttools/parity-scorecard.py --auto-card. "
+                      "Reconcile: tighten the lane gate or relabel the "
+                      "registry row."),
+        }
+        res = http_json("POST", f"{BOARD_API}/card", body, timeout=30)
+        if res.get("ok"):
+            out.append({"card": cid, "action": "created",
+                        "row": row, "lanes": lanes})
+            continue
+        # duplicate id -> comment the recurrence instead
+        cres = http_json("POST", f"{BOARD_API}/comment",
+                         {"id": cid, "from": "devin",
+                          "text": f"recurrence {date}: {detail}"},
+                         timeout=30)
+        out.append({"card": cid,
+                    "action": "commented" if cres.get("ok") else "failed",
+                    "row": row, "lanes": lanes,
+                    "error": str(res.get("body"))[:160]})
+    return out
+
+
 # ---------------------------------------------------------------- report
+
+def _dead_tools_summary(catalog: dict, utilization: dict,
+                         window_days: int, date: str) -> dict | None:
+    """Compact dead-tools rollup embedded in the weekly report — the
+    full proposal lives in reports/nesttools-parity/dead-tools-<date>.*
+    produced by scripts/nesttools/dead-tools.py (card
+    nesttools-dead-tools-pruning). Proposal-only; never raises."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "dead_tools", Path(__file__).with_name("dead-tools.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        full = mod.analyze(catalog, utilization, window_days, date)
+    except Exception:
+        return None
+    lanes = {}
+    for lane, d in (full.get("lanes") or {}).items():
+        lanes[lane] = {
+            "zero_call": d["zero_call"],
+            "fleet_dead": len(d["fleet_dead"]),
+            "lane_subset": len(d["lane_subset"]),
+            "keep_despite_zero": len(d["keep_despite_zero"]),
+            "core": len(d["proposal"]["core"]),
+            "extended_opt_in": len(d["proposal"]["extended_opt_in"]),
+            "telemetry_floor": bool(d.get("telemetry_floor")),
+        }
+    return {"fleet_dead_rows": len(full.get("fleet_dead_rows") or []),
+            "lanes": lanes,
+            "detail": "reports/nesttools-parity/dead-tools-<date>.{json,md}"}
+
 
 def render_report(date: str, coverage: dict, parity: dict,
                   utilization: dict, window_days: int) -> tuple[dict, str]:
@@ -1173,6 +1652,10 @@ def render_report(date: str, coverage: dict, parity: dict,
                         "total_calls": util.get("total_calls",
                                                 sum(by_canon.values()))}
 
+    policy = policy_conformance(load_catalog(), load_fixtures(), parity)
+    gaps = build_gaps(coverage, parity, utilization, policy)
+    dead_tools = _dead_tools_summary(load_catalog(), utilization,
+                                     window_days, date)
     doc = {
         "generated_at": now_iso(),
         "card": "nesttools-parity-bench",
@@ -1181,31 +1664,75 @@ def render_report(date: str, coverage: dict, parity: dict,
         "coverage": lane_summary,
         "parity": {"fixtures": fixture_rows,
                    "lane_totals": {l: dict(c) for l, c in lane_parity.items()}},
+        "policy": {"summary": _policy_summary(policy), "rows": policy},
         "utilization": utilization,
-        "gaps": build_gaps(coverage, parity, utilization),
+        "dead_tools": dead_tools,
+        "gaps": gaps,
+        "uncarded_gaps": sum(1 for g in gaps if not g.get("accepted")),
     }
 
     md = render_markdown(doc)
     return doc, md
 
 
-def build_gaps(coverage: dict, parity: dict, utilization: dict) -> list[dict]:
+def _accepted_gap_match(kind: str, lane: str, row: str,
+                        accepted: list[dict]) -> dict | None:
+    for g in accepted:
+        if g.get("kind") != kind or g.get("lane") != lane:
+            continue
+        grow = g.get("row")
+        if grow in (None, "*", row):
+            return g
+    return None
+
+
+def build_gaps(coverage: dict, parity: dict, utilization: dict,
+               policy_rows: dict | None = None) -> list[dict]:
+    # accepted gaps live in fixtures.yml (`accepted_gaps:`) — matching
+    # entries are still reported but flagged accepted:true + reason, so
+    # "uncarded" drift stays visible without re-filing known items.
+    try:
+        accepted = load_fixtures().get("accepted_gaps") or []
+    except Exception:
+        accepted = []
     gaps = []
-    # 1. declared-but-not-live rows per lane
+    # 1. declared-but-not-live rows per lane. Lanes whose live probe
+    # failed emit no coverage gaps — a dead lane is an outage (reported
+    # via lane_status), not registry drift.
     for lane, cov in coverage.get("lanes", {}).items():
+        probe_failed = cov.get("lane_status") == "probe_failed"
         for name in cov.get("missing_declared", []):
-            gaps.append({"kind": "declared_not_live", "lane": lane,
-                         "row": name,
-                         "note": "registry declares surface; live probe did not see it"})
+            if probe_failed:
+                continue
+            g = {"kind": "declared_not_live", "lane": lane, "row": name,
+                 "note": "registry declares surface; live probe did not see it"}
+            acc = _accepted_gap_match("declared_not_live", lane, name, accepted)
+            if acc:
+                g["accepted"] = True
+                g["accept_reason"] = acc.get("reason", "")
+            gaps.append(g)
     # 2. live-but-undeclared extras
     for lane, cov in coverage.get("lanes", {}).items():
+        probe_failed = cov.get("lane_status") == "probe_failed"
         for name in cov.get("live_unmapped", []):
-            gaps.append({"kind": "live_undeclared", "lane": lane,
-                         "row": name,
-                         "note": "live surface name has no registry row/surface mapping"})
+            if probe_failed:
+                continue
+            g = {"kind": "live_undeclared", "lane": lane, "row": name,
+                 "note": "live surface name has no registry row/surface mapping"}
+            acc = _accepted_gap_match("live_undeclared", lane, name, accepted)
+            if acc:
+                g["accepted"] = True
+                g["accept_reason"] = acc.get("reason", "")
+            gaps.append(g)
+    # probe_failed lanes can't be exercised — their fixture results are
+    # outage artifacts, not drift; skip gap emission for them too.
+    failed_lanes = {l for l, c in coverage.get("lanes", {}).items()
+                    if c.get("lane_status") == "probe_failed"}
     # 3. fixture no_surface per lane
     for fid, fx in parity.items():
         for lane, r in fx.get("lanes", {}).items():
+            if lane in failed_lanes:
+                continue
             if r.get("status") == "no_surface":
                 gaps.append({"kind": "fixture_no_surface", "lane": lane,
                              "row": fid,
@@ -1213,9 +1740,18 @@ def build_gaps(coverage: dict, parity: dict, utilization: dict) -> list[dict]:
     # 4. parity failures
     for fid, fx in parity.items():
         for lane, r in fx.get("lanes", {}).items():
+            if lane in failed_lanes:
+                continue
             if r.get("status") == "fail":
                 gaps.append({"kind": "parity_fail", "lane": lane,
                              "row": fid, "note": r.get("detail", "")[:200]})
+    # 5. policy bypasses — gate/denied expect failed = call went through
+    #    ungated (severity high; distinct from a plain parity fail)
+    for row, e in (policy_rows or {}).items():
+        for b in e.get("bypasses", []):
+            gaps.append({"kind": "policy_bypass", "lane": b["lane"],
+                         "row": row,
+                         "note": f"{b['fixture']}: {b['detail']}"[:200]})
     return gaps
 
 
@@ -1275,6 +1811,42 @@ def render_markdown(doc: dict) -> str:
             if r.get("status") not in (None, "no_surface"):
                 L.append(f"- {lane}: `{r.get('status')}` — {r.get('detail','')[:160]}")
     L.append("")
+    L.append("## Policy conformance (non-read catalog rows)")
+    L.append("")
+    pol = doc.get("policy") or {}
+    summary = pol.get("summary") or {}
+    L.append(f"_Rows: {summary.get('rows', 0)} · verdicts: "
+             f"{summary.get('verdicts', {})} · bypasses: "
+             f"{summary.get('bypasses', 0)}_")
+    L.append("")
+    L.append("| row | policy | verdict | in-scope lane classes |")
+    L.append("|---|---|---|---|")
+    for row, e in (pol.get("rows") or {}).items():
+        classes = {}
+        for fx in e.get("fixtures", []):
+            for lane, lv in (fx.get("lanes") or {}).items():
+                if lv.get("class") in ("pass", "bypass", "drift", "fail"):
+                    classes.setdefault(lane, set()).add(lv["class"])
+        cell = "; ".join(f"{l}: {sorted(c)}" for l, c in sorted(classes.items()))
+        mark = {"bypass": "**BYPASS**", "drift": "drift",
+                "fail": "fail", "pass": "pass",
+                "unprobed": "unprobed"}.get(e["verdict"], e["verdict"])
+        L.append(f"| {row} | {e['policy']} | {mark} | {cell[:220]} |")
+    L.append("")
+    for row, e in (pol.get("rows") or {}).items():
+        if e["verdict"] in ("bypass", "drift", "fail"):
+            L.append(f"- **{row}** ({e['policy']}): {e['verdict']}")
+            for fx in e.get("fixtures", []):
+                if fx.get("semantics"):
+                    L.append(f"  - semantics ({fx['id']}): "
+                             f"{str(fx['semantics'])[:200]}")
+                if fx.get("verdict"):
+                    L.append(f"  - verdict note: "
+                             f"{str(fx['verdict'])[:200]}")
+            for b in e.get("bypasses", []):
+                L.append(f"  - BYPASS {b['lane']}/{b['fixture']}: "
+                         f"{b['detail'][:140]}")
+    L.append("")
     L.append("## Utilization (tool-call census)")
     L.append("")
     L.append("_Token cost per lane is not metered in v1: ada call-logs "
@@ -1302,13 +1874,49 @@ def render_markdown(doc: dict) -> str:
         if u.get("unmapped_names"):
             L.append(f"- unmapped as-called names: {', '.join(u['unmapped_names'][:10])}")
         L.append("")
+    dt = doc.get("dead_tools")
+    if dt:
+        L.append("## Dead tools (zero-call census → subset proposal)")
+        L.append("")
+        L.append("_Proposal only — full detail in "
+                 "reports/nesttools-parity/dead-tools-<date>.{json,md} "
+                 "via scripts/nesttools/dead-tools.py; per-lane "
+                 "sign-off required before any pruning._")
+        L.append("")
+        L.append(f"Fleet-dead rows (zero calls on every telemetry "
+                 f"lane): **{dt['fleet_dead_rows']}**")
+        L.append("")
+        L.append("| lane | zero-call | fleet-dead | lane-subset | "
+                 "keep | core | opt-in |")
+        L.append("|---|---|---|---|---|---|---|")
+        for lane, d in dt["lanes"].items():
+            floor = " ⚠" if d.get("telemetry_floor") else ""
+            L.append(f"| {lane}{floor} | {d['zero_call']} | "
+                     f"{d['fleet_dead']} | {d['lane_subset']} | "
+                     f"{d['keep_despite_zero']} | {d['core']} | "
+                     f"{d['extended_opt_in']} |")
+        L.append("")
     L.append("## Top gaps")
     L.append("")
-    for g in doc["gaps"][:60]:
+    uncarded = [g for g in doc["gaps"] if not g.get("accepted")]
+    accepted = [g for g in doc["gaps"] if g.get("accepted")]
+    for g in uncarded[:60]:
         L.append(f"- `{g['kind']}` {g['lane']} / {g['row']} — {g['note'][:120]}")
-    if len(doc["gaps"]) > 60:
-        L.append(f"- … +{len(doc['gaps'])-60} more (see JSON)")
+    if len(uncarded) > 60:
+        L.append(f"- … +{len(uncarded)-60} more (see JSON)")
+    if not uncarded:
+        L.append("- none — zero uncarded gaps")
     L.append("")
+    if accepted:
+        L.append("## Accepted gaps")
+        L.append("")
+        L.append("_Marked accepted in evals/nesttools-parity/fixtures.yml "
+                 "`accepted_gaps:` — known drift, not new work._")
+        L.append("")
+        for g in accepted[:40]:
+            L.append(f"- `{g['kind']}` {g['lane']} / {g['row']} — "
+                     f"{g.get('accept_reason', '')[:120]}")
+        L.append("")
     return "\n".join(L) + "\n"
 
 
@@ -1364,6 +1972,27 @@ def render_wikitext(doc: dict) -> str:
                      for l in lanes])
     L.append(_wt_table(["fixture", "gate"] + lanes, rows))
     L.append("")
+    L.append("== Policy conformance (non-read rows) ==")
+    L.append("")
+    pol = doc.get("policy") or {}
+    summary = pol.get("summary") or {}
+    L.append(f"<small>{summary.get('rows', 0)} rows · verdicts "
+             f"{summary.get('verdicts', {})} · bypasses "
+             f"{summary.get('bypasses', 0)}</small>")
+    L.append("")
+    rows = []
+    for row, e in (pol.get("rows") or {}).items():
+        if e["verdict"] == "pass":
+            continue
+        bypass_txt = "; ".join(
+            f"{b['lane']}/{b['fixture']}" for b in e.get("bypasses", []))
+        rows.append([row, e["policy"], e["verdict"], bypass_txt[:160]])
+    if rows:
+        L.append(_wt_table(["row", "policy", "verdict", "bypass detail"],
+                           rows))
+    else:
+        L.append("<small>All probed non-read rows conform.</small>")
+    L.append("")
     L.append("== Utilization (14d census) ==")
     L.append("")
     for lane, u in doc["utilization"].items():
@@ -1379,6 +2008,24 @@ def render_wikitext(doc: dict) -> str:
         elif "note" in u:
             L.append(f"* '''{lane}''': {u['note']}")
     L.append("")
+    dt = doc.get("dead_tools")
+    if dt:
+        L.append("== Dead tools (zero-call census) ==")
+        L.append("")
+        L.append(f"<small>Fleet-dead rows: '''{dt['fleet_dead_rows']}'''. "
+                 "Proposal only — per-lane sign-off required. Detail: "
+                 "reports/nesttools-parity/dead-tools-&lt;date&gt;.</small>")
+        L.append("")
+        rows = []
+        for lane, d in dt["lanes"].items():
+            rows.append([lane + (" ⚠" if d.get("telemetry_floor") else ""),
+                         d["zero_call"], d["fleet_dead"], d["lane_subset"],
+                         d["keep_despite_zero"], d["core"],
+                         d["extended_opt_in"]])
+        L.append(_wt_table(["lane", "zero-call", "fleet-dead",
+                            "lane-subset", "keep", "core", "opt-in"],
+                           rows))
+        L.append("")
     L.append("== Top gaps ==")
     L.append("")
     for g in doc["gaps"][:25]:
@@ -1444,6 +2091,9 @@ def main() -> int:
         p.add_argument("--skip-parity", action="store_true")
         p.add_argument("--skip-util", action="store_true")
         p.add_argument("--skip-coverage", action="store_true")
+        p.add_argument("--auto-card", action="store_true",
+                       help="file/annotate kanban cards for policy "
+                            "bypass findings (board-api /card)")
     args = ap.parse_args()
 
     if args.cmd == "publish":
@@ -1458,6 +2108,7 @@ def main() -> int:
 
     lanes = [l.strip() for l in args.lanes.split(",") if l.strip()]
     catalog = load_catalog()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)  # cache writes precede the report mkdir
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     cache = OUT_DIR / f".{args.date}.partial.json"
@@ -1513,6 +2164,8 @@ def main() -> int:
                             "ada-dev /api/tools + call-logs (tony-omen :8005)",
                             "ada-control calls.jsonl (ocb hosts)",
                             "devin sessions.db tool_call_state",
+                            "~/var/chaba/reports/tool-calls.jsonl "
+                            "(canonical tool_call events)",
                             "agy mcp list (mn01)"])
         # keep the stage cache after stage-wise runs (coverage|parity|
         # utilization|report compose through it); only a full `run`
@@ -1523,11 +2176,20 @@ def main() -> int:
             except OSError:
                 pass
         print(f"[+] wrote {OUT_DIR}/{args.date}.{{json,md}} + meta.yml")
+        if args.auto_card:
+            cards = auto_card_bypasses(
+                (doc.get("policy") or {}).get("rows") or {}, args.date)
+            for c in cards:
+                print(f"    auto-card {c['action']}: {c['card']} "
+                      f"({c['row']} on {', '.join(c['lanes'])})")
+            if not cards:
+                print("    auto-card: no bypass findings")
         # console summary
         for lane, c in doc["coverage"].items():
             print(f"    {lane:18s} coverage {c['coverage_pct']:5.1f}% "
                   f"({c['matched']}/{c['declared']})")
-        print(f"    gaps: {len(doc['gaps'])}")
+        print(f"    gaps: {len(doc['gaps'])} "
+              f"({doc.get('uncarded_gaps', 0)} uncarded)")
     return 0
 
 

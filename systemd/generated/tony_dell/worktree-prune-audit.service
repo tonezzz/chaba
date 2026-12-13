@@ -6,4 +6,5 @@ ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/prune-worktrees.y
 Type=oneshot
 TimeoutStartSec=1200
 ExecStart=/usr/bin/ansible-playbook --check --diff playbooks/prune-worktrees.yml
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job worktree-prune-audit --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba/ansible

@@ -572,6 +572,37 @@ class NoiseTest(PubTestBase):
         self.assertIn("Category:News/Geography/Thailand", edit["text"])
         self.assertTrue(calls[-1][1])
 
+    def test_mediawiki_sink_desk_category_follows_meta_desk(self):
+        calls = []
+
+        def fake_api(params, post=False):
+            calls.append((dict(params), post))
+            if params.get("type") == "login":
+                return {"query": {"tokens": {"logintoken": "login-token"}}}
+            if params.get("action") == "login":
+                return {"login": {"result": "Success", "lgusername": "Ada"}}
+            if params.get("meta") == "tokens":
+                return {"query": {"tokens": {"csrftoken": "csrf-token"}}}
+            return {"edit": {"result": "Success", "pageid": 7,
+                              "newrevid": 8}}
+
+        sink = pub.MediaWikiSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=fake_api)
+        e = pub.validate_event(ev(
+            kind="news", title="Market digest", body="Items.",
+            evidence=["https://example/source"], confidence="verified",
+            visibility="public", meta={
+                "wiki_title": "News/Desks/Markets/2026-12-13",
+                "summary": "Daily market news digest.",
+                "desk": "Markets", "topic": "markets",
+            }))
+        sink.publish(e)
+        text = calls[-1][0]["text"]
+        self.assertIn("Category:News/Desks/Markets", text)
+        self.assertIn("|desk=Markets", text)
+        self.assertNotIn("News/Desks/DevNest", text)
+
     def test_mediawiki_sink_is_public_only(self):
         sink = pub.MediaWikiSink(
             "https://wiki.example/api.php", "ada", "secret",
@@ -797,6 +828,71 @@ class WikiLessonSinkTest(PubTestBase):
         self._sink_with_page(calls, self._OLD_PAGE).publish(e)
         self.assertFalse(self._queries(calls))
         self.assertIn("|learned_at=2026-11-07", calls[-1][0]["text"])
+
+    def test_on_delivered_gets_merged_meta(self):
+        # card lessons-mddb-mirror-thin: /publish lesson events routed to
+        # wiki-education must still reach the chaba-lessons mirror; the
+        # hook sees the post-merge event so sparse re-files keep the
+        # preserved provenance the wiki page stored.
+        calls = []
+        seen = []
+
+        def fake_api(params, post=False):
+            calls.append((dict(params), post))
+            if params.get("type") == "login":
+                return {"query": {"tokens": {"logintoken": "lt"}}}
+            if params.get("action") == "login":
+                return {"login": {"result": "Success"}}
+            if params.get("meta") == "tokens":
+                return {"query": {"tokens": {"csrftoken": "ct"}}}
+            if params.get("prop") == "revisions":
+                return {"query": {"pages": {"1": {
+                    "title": "Education:Cloud Object Storage",
+                    "revisions": [{"slots": {
+                        "main": {"*": self._OLD_PAGE}}}]}}}}
+            return {"edit": {"result": "Success", "pageid": 9,
+                             "newrevid": 10}}
+
+        sink = pub.WikiLessonSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=fake_api,
+            on_delivered=lambda ev: seen.append(ev) or
+            {"status": "delivered", "key": "lesson-x"})
+        e = self._ev()
+        for k in ("learned_at", "next_review", "status", "level"):
+            e["meta"].pop(k, None)
+        r = sink.publish(e)
+        self.assertEqual(r["mddb"]["status"], "delivered")
+        self.assertEqual(len(seen), 1)
+        # merged meta — learned_at/next_review/status came from the page
+        self.assertEqual(seen[0]["meta"]["learned_at"], "2026-01-01")
+        self.assertEqual(seen[0]["meta"]["next_review"], "2026-02-01")
+        self.assertEqual(seen[0]["meta"]["status"], "learned")
+
+    def test_on_delivered_failure_is_receipt_not_exception(self):
+        calls = []
+
+        def fake_api(params, post=False):
+            calls.append((dict(params), post))
+            if params.get("type") == "login":
+                return {"query": {"tokens": {"logintoken": "lt"}}}
+            if params.get("action") == "login":
+                return {"login": {"result": "Success"}}
+            if params.get("meta") == "tokens":
+                return {"query": {"tokens": {"csrftoken": "ct"}}}
+            return {"edit": {"result": "Success", "pageid": 9,
+                             "newrevid": 10}}
+
+        def boom(ev):
+            raise RuntimeError("mddb down")
+
+        sink = pub.WikiLessonSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=fake_api, on_delivered=boom)
+        r = sink.publish(self._ev())
+        self.assertEqual(r["pageid"], 9)          # wiki write unaffected
+        self.assertEqual(r["mddb"]["status"], "failed")
+        self.assertIn("mddb down", r["mddb"]["reason"])
 
     def test_missing_page_no_merge(self):
         calls = []

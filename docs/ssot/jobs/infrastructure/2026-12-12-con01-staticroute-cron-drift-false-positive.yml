@@ -1,0 +1,62 @@
+title: con01 staticroute cron.d drift — false positive in con01-base.yml audit
+subtitle: card con01-staticroute-cron-d-drift-codified-9c2e54 / OPS-2194
+date: 2026-12-12
+host: con01
+status: done-verified
+refs:
+  - con01-staticroute-cron-d-drift-codified-9c2e54
+  - OPS-2194
+  - legacy-cron-jobs-audit (codified 2026-12-06)
+  - docs/ssot/jobs/infrastructure/2026-12-06-host-config-drift-audit.yml
+
+summary: >
+  config-drift-audit flagged "staticroute cron.d missing/drifted" on
+  con01 every day since 2026-12-06. Two stacked causes:
+
+  1. REAL drift (fixed earlier same day): live /etc/cron.d/staticroute
+     was the hand-installed version — CRLF endings, `&>/dev/null`
+     bashism under SHELL=/bin/sh, no wait-for-route guard. A prior
+     dispatch applied ansible/files/con01/cron.d-staticroute via ansible
+     copy at 11:53; verified byte-identical (sha1
+     6f8a1995f2c76e5a8af070f85c32c4f89f4ec26f, .bak kept).
+
+  2. FALSE drift (this fix): con01-base.yml compared the live file's
+     stat.checksum (raw bytes, sha1) against
+     `lookup('file', ...) | hash('sha1')`. The ansible `file` lookup
+     rstrips trailing whitespace BY DEFAULT (documented option,
+     plugins/lookup/file.py `rstrip: true`), so the hashed content never
+     equals the raw-byte checksum for any file ending in newline —
+     permanent drift=yes regardless of content. This is the same
+     gotcha already fixed in the *-base.yml shell-rc blocks
+     (2026-12-06-host-config-drift-audit.yml) and worked around in
+     audit-log-shipper.yml (`rstrip=False`).
+
+fix: >
+  ansible/playbooks/con01-base.yml now stats the codified source
+  controller-side (`delegate_to: localhost`, `get_checksum`,
+  `checksum_algorithm: sha256`) into `con01_staticroute_src_stat` and
+  compares stat.checksum vs stat.checksum on both the report line, the
+  `con01_drift_yes` fact, and the DRIFT-AUDIT detail — identical to the
+  idc03/tony-dell/mn01 rc-file pattern. Live-file stat moved to sha256
+  for symmetry.
+
+verification: >
+  Ran from this worktree ON con01 (the audit target host itself) via
+  `scripts/ansible-run.sh playbooks/con01-base.yml --limit con01 -c
+  local` — con01 cannot SSH to itself (publickey), so `-c local` was
+  used; all audit tasks are read-only/local-safe and the apply-gated
+  tasks stay skipped (con01_base_apply=false). Before fix:
+  `drift=yes detail=0 junk file(s), staticroute cron.d missing/drifted`
+  despite identical sha1/md5. After fix:
+  `drift=no detail=in sync`, "/etc/cron.d/staticroute -> in-sync",
+  0 junk files, `sudo -n true` rc=1, `passwd -S` = `tony P` (unlocked).
+  The scheduled config-drift-audit on tony-dell picks this up on next
+  repo-sync after merge; next scheduled run ~06:50 should go clean.
+
+notes: >
+  - con01's tony account password is now UNLOCKED (`passwd -S` = P) —
+    the playbook header comment claiming it is locked is stale; the
+    sudoers-90-tony apply gate would now pass if ever enabled.
+  - Dispatch host note: this session ran on con01 itself; ansible
+    exists at ~/.local/bin (core 2.21.7) but self-SSH is denied, so
+    `-c local` was required for the verification run.

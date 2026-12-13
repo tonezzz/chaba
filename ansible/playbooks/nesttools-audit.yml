@@ -1,0 +1,350 @@
+---
+# nesttools-audit.yml — per-host NestTools efficiency data collection
+# (read-only). Card nesttools-efficiency-audit (AUD-1944).
+#
+# Gathers the signals NO existing collector owns, per host:
+#   * which agent client configs exist (devin/windsurf/codeium/opencode/agy)
+#     — server NAMES only, never config bodies (they can carry tokens);
+#   * lane-surface facts: ada-voice checkout tools.d module count +
+#     realtime_provider size, opencode/ada_mcp.py @mcp.tool count,
+#     listening voice ports;
+#   * utilization signals (cheap fs stats, not the full census —
+#     parity-scorecard.py owns the census): ada call-logs dir stats,
+#     ada-control calls.jsonl, devin sessions.db — presence/size/age;
+#   * tool-backend reachability from the host's network position:
+#     board-api /board/next, mddb :11023/health, HA base.
+#
+# Complements, never duplicates:
+#   * scripts/mcp-inventory.py      — declared-vs-observed MCP surface (L1/L2)
+#                                    + live-call probe; THE scheduled
+#                                    MCP-health verdict (mcp-fleet,
+#                                    card nesttools-mcp-health-verdict)
+#   * audit-mcp-verify.yml          — same live probe, MANUAL/ad-hoc only
+#                                    since 2026-12-07 (not scheduled)
+#   * audit-runner-tools.yml        — runner-agent tool pin drift
+#   * nesttools/parity-scorecard.py — weekly lane coverage/parity/utilization
+#
+# Artifacts (controller): reports/ansible-benchmark/nesttools/<ts>/<host>.yml
+# + summary.yml — the canonical <playbook>/<ts>/ layout from
+# ssot.ansible-change-procedure.yml. Two-play layout (probe play, then
+# localhost render play) pins one run timestamp — same pattern as
+# ada-ocb-preflight.yml.
+#
+# Usage (from ansible/ on the controller):
+#   scripts/ansible-run.sh playbooks/nesttools-audit.yml
+#   scripts/ansible-run.sh playbooks/nesttools-audit.yml --limit idc03
+#   ansible-playbook --check --diff playbooks/nesttools-audit.yml   # probe-safe
+
+- name: NestTools per-host probes (read-only)
+  hosts: all:!disabled
+  gather_facts: false
+  become: false
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+
+  tasks:
+    - name: Gather NestTools host signals (read-only)
+      ansible.builtin.shell: |
+        set -u
+        python3 <<'PYEOF'
+        import json, os, glob, subprocess, time, urllib.request, ssl
+
+        HOME = os.path.expanduser("~")
+        out = {"host": os.uname().nodename}
+
+        def sh(cmd, timeout=8):
+            try:
+                p = subprocess.run(cmd, shell=True, capture_output=True,
+                                   text=True, timeout=timeout)
+                return p.returncode, (p.stdout or "") + (p.stderr or "")
+            except Exception as exc:
+                return 124, str(exc)
+
+        def jload(path):
+            try:
+                with open(path) as fh:
+                    return json.load(fh)
+            except Exception:
+                return None
+
+        def server_names(cfg, *keys):
+            """Extract server-name lists from an MCP-ish config dict.
+            Names only — values may carry tokens and never leave host."""
+            if not isinstance(cfg, dict):
+                return {"present": False}
+            for key in keys:
+                servers = cfg.get(key)
+                if isinstance(servers, dict):
+                    names, disabled = [], []
+                    for k, v in servers.items():
+                        if isinstance(v, dict) and v.get("disabled"):
+                            disabled.append(k)
+                        else:
+                            names.append(k)
+                    return {"present": True, "servers": sorted(names),
+                            "disabled": sorted(disabled)}
+            return {"present": True, "servers": [], "disabled": [],
+                    "note": "no recognized server map"}
+
+        # --- agent client config surfaces (names only) ---
+        surfaces = {}
+        for label, rel in [
+            ("devin", ".config/devin/mcp_config.json"),
+            ("windsurf", ".config/windsurf/mcp_config.json"),
+            ("codeium", ".config/codeium/mcp_config.json"),
+            ("agy", ".gemini/config/mcp_config.json"),
+        ]:
+            p = os.path.join(HOME, rel)
+            surfaces[label] = (server_names(jload(p), "mcpServers", "servers")
+                               if os.path.exists(p)
+                               else {"present": False})
+        oc = os.path.join(HOME, ".config/opencode/opencode.json")
+        if os.path.exists(oc):
+            cfg = jload(oc) or {}
+            mcp = cfg.get("mcp") if isinstance(cfg.get("mcp"), dict) else {}
+            names = sorted(mcp.keys())
+            surfaces["opencode"] = {
+                "present": True, "servers": names,
+                "ada_control_bridge": "ada-control" in names or
+                    "ada_control" in names}
+        else:
+            surfaces["opencode"] = {"present": False}
+        out["agent_configs"] = surfaces
+
+        # --- agy runtime (mn01 only host with it today) ---
+        # command -v misses installs outside non-interactive PATH
+        # (~/.local/bin, ~/.gemini/bin) — probe those explicitly.
+        agy_bin = None
+        rc, txt = sh("command -v agy", timeout=5)
+        if rc == 0:
+            agy_bin = txt.strip().splitlines()[0]
+        else:
+            for cand in (".local/bin/agy", ".gemini/bin/agy",
+                         ".local/share/agy/bin/agy"):
+                p = os.path.join(HOME, cand)
+                if os.path.exists(p) and os.access(p, os.X_OK):
+                    agy_bin = p
+                    break
+        agy = {"installed": agy_bin is not None, "path": agy_bin}
+        if agy_bin:
+            rc2, v = sh(f"{agy_bin} --version 2>&1 | head -1", timeout=10)
+            agy["version"] = v.strip()[:80] if rc2 == 0 else "unknown"
+            rc3, lst = sh(f"{agy_bin} mcp list 2>&1 | head -40", timeout=15)
+            agy["mcp_list_rc"] = rc3
+            agy["mcp_list"] = lst.strip()[:600]
+        out["agy"] = agy
+
+        # --- runtimes present ---
+        runtimes = {}
+        for tool in ("devin", "opencode", "claude", "agy"):
+            rc, _ = sh(f"command -v {tool}", timeout=5)
+            runtimes[tool] = rc == 0
+        out["runtimes"] = runtimes
+
+        # --- ada-voice lane surfaces (canonical checkout) ---
+        av = os.path.join(HOME, "CascadeProjects/ada-voice")
+        lane = {"checkout": os.path.isdir(av)}
+        if lane["checkout"]:
+            td = os.path.join(av, "backend/tools.d")
+            lane["tools_d_modules"] = len(
+                glob.glob(os.path.join(td, "*.py"))) if os.path.isdir(td) else 0
+            rp = os.path.join(av, "backend/realtime_provider.py")
+            if os.path.exists(rp):
+                lane["realtime_provider_bytes"] = os.path.getsize(rp)
+            ocf = os.path.join(av, "opencode/ada_mcp.py")
+            if os.path.exists(ocf):
+                rc, cnt = sh(
+                    f"grep -c '@mcp.tool' {ocf} || true", timeout=8)
+                lane["ada_mcp_tools"] = cnt.strip()
+        out["ada_voice_checkout"] = lane
+
+        # --- listening voice ports (8002 ada-voice, 8005 ada-dev) ---
+        rc, ss = sh("ss -tln 2>/dev/null | awk '{print $4}'", timeout=6)
+        listening = set()
+        for ln in ss.splitlines():
+            if ln.rstrip().endswith(":8002") or ln.rstrip().endswith(":8005"):
+                listening.add(ln.strip().rsplit(":", 1)[-1])
+        out["voice_ports"] = sorted(listening)
+
+        # --- chaba checkout identity ---
+        chaba = os.path.join(HOME, "CascadeProjects/chaba")
+        if os.path.isdir(os.path.join(chaba, ".git")):
+            rc, head = sh(f"git -C {chaba} rev-parse --short HEAD", timeout=8)
+            out["chaba_head"] = head.strip() if rc == 0 else "unknown"
+        else:
+            out["chaba_head"] = None
+
+        # --- utilization signals: presence/size/recency only ---
+        def fstat(path):
+            try:
+                st = os.stat(path)
+                return {"exists": True, "bytes": st.st_size,
+                        "age_hours": round((time.time() - st.st_mtime) / 3600, 1)}
+            except OSError:
+                return {"exists": False}
+
+        util = {}
+        logs = os.path.join(HOME, ".local/share/ada/call-logs")
+        if os.path.isdir(logs):
+            files = glob.glob(os.path.join(logs, "*.jsonl"))
+            newest = max((os.path.getmtime(f) for f in files), default=0)
+            util["ada_call_logs"] = {
+                "exists": True, "files": len(files),
+                "bytes": sum(os.path.getsize(f) for f in files),
+                "newest_age_hours": round((time.time() - newest) / 3600, 1)
+                if newest else None}
+        else:
+            util["ada_call_logs"] = {"exists": False}
+        for label, rel in [
+            ("ada_control_calls", ".local/share/ada-control/calls.jsonl"),
+            ("ada_control_calls_nested",
+             ".local/share/ada-code/home/.local/share/ada-control/calls.jsonl"),
+            ("devin_sessions_db",
+             ".local/share/devin/cli/sessions.db"),
+        ]:
+            util[label] = fstat(os.path.join(HOME, rel))
+        out["utilization"] = util
+
+        # --- tool-backend reachability from this host ---
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        # reachable = any HTTP response (service up); route_ok = expected
+        # status (route semantics). /board/next computes next-card state and
+        # can exceed 8s under board-api load — reachability is the signal,
+        # the status code is recorded for the assessment.
+        backends = {}
+        for label, url, expect in [
+            ("board_api", "https://idc03.taila0626a.ts.net:10000/board/next", 200),
+            ("mddb", "http://100.102.134.91:11023/health", 200),
+            ("ha_tony", "https://tony-omen.taila0626a.ts.net:8123/", None),
+        ]:
+            try:
+                req = urllib.request.Request(url, method="GET")
+                with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+                    code = r.status
+            except urllib.error.HTTPError as e:
+                code = e.code
+            except Exception as e:
+                backends[label] = {"reachable": False,
+                                   "error": str(e)[:120]}
+                continue
+            backends[label] = {
+                "reachable": True, "http": code,
+                "route_ok": (code == expect) if expect is not None
+                            else (code < 500)}
+        out["backends"] = backends
+
+        print("NESTTOOLS_JSON_BEGIN")
+        print(json.dumps(out))
+        print("NESTTOOLS_JSON_END")
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: nesttools_probe
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      check_mode: no
+
+    - name: Parse NestTools snapshot
+      ansible.builtin.set_fact:
+        nesttools_snapshot: >-
+          {{ (nesttools_probe.stdout
+              | regex_findall('(?s)NESTTOOLS_JSON_BEGIN\s*(\{.*?\})\s*NESTTOOLS_JSON_END')
+              | first | from_json)
+             if (nesttools_probe.stdout | default('') is search('NESTTOOLS_JSON_BEGIN'))
+             else {
+               'host': inventory_hostname,
+               'error': ('probe rc=' ~ (nesttools_probe.rc | default('?') | string)
+                         ~ ' ' ~ (nesttools_probe.stderr | default('') | trim)[:200]
+                         ~ (nesttools_probe.stdout | default('') | trim)[:200])
+             } }}
+      when: nesttools_probe is defined and not (nesttools_probe.unreachable | default(false))
+      ignore_unreachable: true
+
+    - name: Mark unreachable hosts
+      ansible.builtin.set_fact:
+        nesttools_snapshot: >-
+          {{ {'host': inventory_hostname, 'unreachable': true,
+              'error': (nesttools_probe.msg | default('unreachable'))} }}
+      when: nesttools_probe is defined and (nesttools_probe.unreachable | default(false))
+      ignore_unreachable: true
+
+- name: Render NestTools audit reports (controller-side)
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    benchmark_report_playbook: nesttools-audit
+    benchmark_report_ts_default: "{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
+    benchmark_report_dir: "{{ playbook_dir }}/../../reports/ansible-benchmark/{{ benchmark_report_playbook }}/{{ benchmark_report_ts | default(benchmark_report_ts_default) }}"
+    benchmark_hosts: >-
+      {{ groups['all']
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+
+  tasks:
+    - name: Pin benchmark report timestamp
+      ansible.builtin.set_fact:
+        benchmark_report_ts: "{{ benchmark_report_ts | default(benchmark_report_ts_default) }}"
+      run_once: true
+
+    - name: Resolve benchmark output dir
+      ansible.builtin.set_fact:
+        benchmark_out: "{{ benchmark_report_dir }}"
+
+    - name: Ensure NestTools benchmark dir exists
+      ansible.builtin.file:
+        path: "{{ benchmark_out }}"
+        state: directory
+        mode: "0755"
+
+    - name: Render per-host NestTools audit reports
+      ansible.builtin.template:
+        src: nesttools-audit.j2
+        dest: "{{ benchmark_out }}/{{ target }}.yml"
+        mode: "0644"
+      loop: "{{ benchmark_hosts }}"
+      loop_control:
+        loop_var: target
+        label: "{{ target }}"
+      when: hostvars[target].nesttools_snapshot is defined
+
+    - name: Compute NestTools audit summary
+      ansible.builtin.set_fact:
+        nesttools_probed_hosts: >-
+          {{ benchmark_hosts
+             | select('in', hostvars | dict2items
+                      | selectattr('value.nesttools_snapshot', 'defined')
+                      | map(attribute='key') | list)
+             | sort | list }}
+        nesttools_failed_hosts: >-
+          {{ hostvars | dict2items
+             | selectattr('key', 'in', benchmark_hosts)
+             | selectattr('value.nesttools_snapshot.unreachable', 'defined')
+             | map(attribute='key') | sort | list }}
+        nesttools_error_hosts: >-
+          {{ hostvars | dict2items
+             | selectattr('key', 'in', benchmark_hosts)
+             | selectattr('value.nesttools_snapshot.error', 'defined')
+             | selectattr('value.nesttools_snapshot.unreachable', 'undefined')
+             | map(attribute='key') | sort | list }}
+
+    - name: Write NestTools run summary
+      ansible.builtin.template:
+        src: nesttools-audit-summary.j2
+        dest: "{{ benchmark_out }}/summary.yml"
+        mode: "0644"
+
+    - name: Show NestTools audit summary
+      ansible.builtin.debug:
+        msg: >-
+          nesttools-audit {{ benchmark_report_ts }}:
+          probed={{ nesttools_probed_hosts | length }}
+          unreachable={{ nesttools_failed_hosts | join(',') | default('none', true) }}
+          errors={{ nesttools_error_hosts | join(',') | default('none', true) }}
+          artifacts={{ benchmark_out }}

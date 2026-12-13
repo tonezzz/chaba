@@ -5,4 +5,5 @@ Description=Hourly frozen served-checkout mirror sync (job:chaba-served-mirror-s
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-served-mirror-sync --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba-tony-dell

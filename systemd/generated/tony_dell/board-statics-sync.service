@@ -6,3 +6,4 @@ Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/rsync -a --delete -e "ssh -F /dev/null -i %h/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new" tony@100.102.134.91:%h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/board/ %h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/board/
 ExecStart=/usr/bin/rsync -a --delete -e "ssh -F /dev/null -i %h/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new" tony@100.102.134.91:%h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/board2/ %h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/board2/
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job board-statics-sync --host tony_dell --unit %n

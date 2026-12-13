@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-smoke
 title: Timer ada-ocb-smoke on idc02 failing
 column: done
-updated: 2026-12-05 12:17
+updated: 2026-12-12 19:46
 priority: high
 tags:
 - timer-alert
@@ -811,28 +811,127 @@ comms:
 - at: 2026-12-05 12:17
   from: tony
   text: closed by tony
+- at: 2026-12-07 17:23
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 17:23
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 17:00) of `ada-ocb-smoke.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ada-ocb-smoke.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-07 17:33
+  from: devin
+  text: '[still suspicious] Last run (12-07 17:00) of `ada-ocb-smoke.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u ada-ocb-smoke.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-08 17:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.48 > 0.7)'
+- at: 2026-12-08 17:06
+  from: tony-dell
+  text: claimed
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 17:07
+  from: chaba
+  text: started devin-task-25691208-170719-investigate-the-failure-of-ada on tony-dell (dispatch executor=devin)
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-lessons-due] [reopened — condition recurred] Last
+    run (; [timer-alert-idc03-chaba-lessons-due] [still suspicious] Last run (11-25 09:58) ; [timer-alert-idc03-chaba-lessons-due]
+    [still suspicious] Last run (11-28 07:31) ; [timer-alert-tony-dell-lesson-drift-check] [still suspicious] Last
+    run (11-30 09; [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07 20:31); Check `sha256sum`
+    of BOTH `~/.local/bin/runner-agent` and `<e'
+- at: 2026-12-08 17:07
+  from: devin
+  text: Investigating ada-ocb-smoke.service failure on idc02; will pull journal and redeploy runner-agent from chaba.
+- at: 2026-12-08 17:11
+  from: devin
+  text: 'DONE — root cause: c6bb041 phase-2 thin adapter (OPS-1890) deleted private _pick_cards; smoke still called
+    it -> AttributeError every hourly run since 2026-12-07 17:00 (25 fails). Fix d2d0f4b on dispatch branch: pick
+    check now calls registered ada_card_pick tool; preflight clears PENDING_NEXT_SELECTIONS (pick menu correctly
+    gates non-menu cards). Hotfixed idc02 checkout (self-cleans on merge). Verified: systemctl --user start ada-ocb-smoke.service
+    -> Result=success, 6/6 PASS, benchmark ocb-smoke'
+- at: 2026-12-08 17:16
+  from: chaba
+  text: 'merge-sweep: merged 32a14d1b (dispatch/25691208-170719-investigate-the-failure-of-ada from tony-dell) ->
+    origin/main — marked verified (exit_code=0; outcome doc dispatch-outcome-25691208-170719-investigate-the-failure-of-ada.md)
+    — auto-closed'
+- at: 2026-12-08 17:16
+  from: local
+  text: 'pub milestone: card verified: timer-alert-idc02-ada-ocb-smoke on idc03 — merged 32a14d1b (dispatch/25691208-170719-investigate-the-failure-of-ada
+    from tony-dell) -> origin/main — verified — aut — merged 32a14d1b (dispatch/25691208-170719-investigate-the-failure-of-ada
+    from tony-dell) -> origin/main — verified — auto-closed [evt-ab3f25d469de1f02]'
+- at: 2026-12-08 17:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691208-170719-investigate-the-failure-of-ada,
+    branch dispatch/25691208-170719-investigate-the-failure-of-ada on tony-dell'
+- at: 2026-12-08 17:16
+  from: tony-dell
+  text: 'finished (ok): exit=0 h/tasks/25691208-170719-investigate-the-failure-of-ada/transcript.json | devin-task-25691208-170719-investigate-t'
+- at: 2026-12-08 17:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 17:16
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 17:16
+  from: chaba
+  text: pushed dispatch/25691208-170719-investigate-the-failure-of-ada to origin
+- at: 2026-12-08 17:16
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 253.6s)
+- at: 2026-12-08 17:16
+  from: chaba
+  text: auto-merged d5c8fa6a (dispatch/25691208-170719-investigate-the-failure-of-ada) → origin/main
+- at: 2026-12-08 17:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-08 17:10 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-08 17:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-12 13:16
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-12 13:16
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-12 13:00) of `ada-ocb-smoke.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ada-ocb-smoke.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-12 13:26
+  from: devin
+  text: '[still suspicious] Last run (12-12 13:00) of `ada-ocb-smoke.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u ada-ocb-smoke.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-12 19:46
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-12 19:29 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-12 19:46
+  from: tony
+  text: closed by tony
 action:
   status: done
   type: dispatch
   repo: ada-voice
   executor: devin
   lane: paid_frontier
-  attempts: 2
+  attempts: 1
   sweep:
     stale_running: 2026-11-27 08:55
     verified_unmerged: 2026-12-04 19:29
-  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261204-191648-investigate-the-failure-of-ada/transcript.json
-    | devin-task-20261204-191648-investigate-the-failure-of-ada.service: Consumed 22.917s CPU time, 790.5M memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 h/tasks/25691208-170719-investigate-the-failure-of-ada/transcript.json | devin-task-25691208-170719-investigate-the-failure-of-ada.service:
+    Consumed 38.002s CPU time over 3min 58.810s wall clock time, 1G memory peak, 91.7M memory swap peak.'
+  runner: tony-dell
   verified: true
-  runner: idc02
 spec: Investigate the failure of `ada-ocb-smoke.service` on host idc02 by checking the user journal via `journalctl
   --user -u ada-ocb-smoke.service`, and redeploy the runner-agent from the chaba repository to idc02 by copying
   scripts/board/runner-agent.py to ~/.local/bin/runner-agent. The target host is idc02 and the relevant repository
   is chaba. The done-condition is verified when the runner-agent is updated on idc02 and the service failure root
   cause is investigated and resolved.
 claim:
-  since: 2026-12-04 19:16
+  since: 2026-12-08 17:06
 review_kind: verify
 auto_close:
   by: merge-sweep

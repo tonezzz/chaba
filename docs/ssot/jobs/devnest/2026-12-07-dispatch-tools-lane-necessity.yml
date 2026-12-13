@@ -1,0 +1,51 @@
+id: devnest-dispatch-tools-lane-necessity-audit
+title: dev.*/devnest.* lane-necessity audit — verdicts and rationale
+date: 2026-12-07
+card: devnest-dispatch-tools-lane-necessity
+source_report: Reports:NestTools-Efficiency (wiki, 2026-12-06; card
+  nesttools-efficiency-audit)
+status: done
+summary: >-
+  Audited all 12 dev.*/devnest.* rows in docs/ssot/infrastructure/ssot.tools.yml
+  per lane. The report's claim that voice dispatch tools "duplicate what devin
+  runners do natively" did not hold up: every voice dispatch path is a thin
+  adapter onto the same board-api doors the runner lanes use, and the decls
+  are the only human-facing (voice) initiation surface — runners execute but
+  cannot replace them.
+verdicts:
+  keep-on-voice:
+  - dev.opencode          # voice preflight/status/receipts; only voice->opencode door; 93 idc03 call-log files
+  - dev.opencode_dispatch # confirmed approval-receipt queue -> board-api /card; 7 files
+  - dev.dispatch          # devin dispatch/followup/answer; devin_dispatch.py -> POST /card action=dispatch; 130 files
+  - dev.read              # devin_read ledger reads pairing dev.dispatch; 81 files
+  - devnest.status        # read-only queue snapshot, secondary_allowed; 2 files, near-zero cost
+  - devnest.news          # dictation-native authoring; runners consume not produce; 0 files — census recheck
+  - devnest.news_review   # voice news-curation loop
+  - devnest.news_diagnose # voice news-curation loop
+  runner-lanes-only:
+  - dev.context_pack      # already ada-ocb only — confirmed
+  - dev.start_check       # ada_mcp handoff gate; voice uses ada_opencode preflight instead
+  - dev.dispatch_check    # ada_mcp envelope validation; bridge callers only
+  - dev.debug_opencode    # bridge self-debug, ocb-local
+  drop: []
+evidence:
+  code_paths:
+  - ada-voice backend/devin_dispatch.py — voice devin decl -> board-api POST /card action=dispatch (or playbook ssh devin-dispatch)
+  - ada-voice backend/tools.d/ada_opencode_dispatch.py — approval-receipt -> board-api POST /card on_exists=queue
+  - ada-voice backend/tools.d/{ada_opencode,nest_status,devnest_news*}.py — tools.d adapters
+  - ada-voice opencode/ada_mcp.py — ada-ocb stdio gates (preflight/start_check/dispatch_check/envelope_*)
+  utilization: >-
+    idc03 ~/.local/share/ada/call-logs *.jsonl session-file hit counts:
+    devin 130, devin_read 81, ada_opencode 93, ada_opencode_dispatch 7,
+    nest_status 2, devnest_news 0 (sampled uncompressed logs only;
+    gzipped history not counted — treat as floor, not ceiling).
+decision: >-
+  No agents:/surfaces: map changes required — verdicts match current maps.
+  Per-row notes + inventory.lane_audit in ssot.tools.yml record the audit.
+  gen-tool-surfaces.py --check: 0 failures (3 pre-existing warnings:
+  staged drops asset_save/kk_places, no --mcp-config). No Tony-owned
+  decision was needed — keeping live, heavily-used voice decls is the
+  evidence-backed default; pruning zero-call decls is deferred to the
+  OPS-1925 utilization census rather than decided here.
+followups:
+- OPS-1925 dead-tools census should re-check devnest.news*/nest_status call counts before any prune.

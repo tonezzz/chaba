@@ -1,0 +1,143 @@
+id: litellm-cache-stage2-chat-local
+title: LiteLLM cache stage-2 — enable chat-local (bench held)
+column: done
+updated: 2026-12-09 04:02
+priority: medium
+tags:
+- litellm
+- llm
+- infra
+- cache
+spec: 'Stage-2 of the LiteLLM response-cache rollout per the 2026-12-08 24-48h readout (job SSOT docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+  readout_24_48h; gateway SSOT docs/ssot/infrastructure/ssot.llm-gateway.yml response_cache.stage2_decision_2026_12_08).
+  DECISION: add chat-local to _CACHEABLE_MODELS in stacks/idc02/litellm/custom_callbacks.py — keep bench OUT (benchmark-probe
+  duplicates would contaminate latency/quality measurement). chat/tool-call/agent-local/eval-judge/voice-aux stay
+  never-cacheable. Deploy via scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml --limit idc02 -e litellm_migration_drift_ack=true
+  then playbooks/unit-lifecycle.yml restart litellm.service; update verify-litellm-gateway asserts so _CACHEABLE_MODELS
+  == {cache-pilot,classify,summary,chat-local}. Verify: LiteLLM_SpendLogs shows cache_hit on chat-local and zero
+  new hits on never-cache aliases; no stale/wrong-answer reports. Do NOT tune ttl (300s) until LiteLLM InMemoryCache
+  ttl wiring is verified — readout saw hits after >300s gaps. Rollback = remove chat-local from _CACHEABLE_MODELS
+  + converge + restart.'
+ref: SYS-2111
+comms:
+- at: 2026-12-08 20:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 22:08
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-08 22:08
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 22:08
+  from: chaba
+  text: '[auto-dispatch] wave 49 (2026-12-08 22:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.73 > 0.7)'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:11
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.68 > 1.6)'
+- at: 2026-12-08 22:11
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:34
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: started devin-task-20261209-033441-stage-2-of-the-litellm-respons on tony-macbook (dispatch)
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [litellm-cache-readout-24h] DONE 24-48h readout: classify+summary 315 hits
+    / 512; [timer-alert-tony-omen-focus-dispatcher-overnight] RESOLVED + VERIFIED 2026-12-0; [litellm-cache-prod-enable]
+    primer injected 8 lesson(s): [litellm-response-cache; [timer-alert-tony-omen-focus-dispatcher-overnight] Root
+    cause found + fixed: doc; Probing the gateway with a repeated trivial prompt returns response-cache hits (;
+    verify-litellm-gateway.yml is stale post-litellm-migration: i'
+- at: 2026-12-09 03:35
+  from: devin
+  text: 'dispatch started (tony-macbook worktree): stage-2 = add chat-local to _CACHEABLE_MODELS, bench stays out.
+    Editing repo files first, then converge+restart via ansible.'
+- at: 2026-12-09 03:45
+  from: devin
+  text: 'preflight --check --diff clean: only custom_callbacks.py + config.yaml would change on idc02. config.yaml
+    drift is repo-ahead only (no live-only edits): stale cache comments + cooldown_time 60->300 from card ada-scenario-suite-classify-empty-transc-f44475
+    (done; its job SSOT says the litellm config change awaits the idc02 deploy path). Proceeding with the carded
+    converge — cooldown rides along, will flag in job SSOT.'
+- at: 2026-12-09 03:46
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=0 dur=13s git=13e45cf8d2d
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-09 03:55
+  from: devin
+  text: 'DONE+VERIFIED. _CACHEABLE_MODELS={cache-pilot,classify,summary,chat-local} live on idc02. Probe: identical
+    chat-local replay -> same response id, 0.137s vs 8.95s miss; SpendLogs cache_hit=true @4ms. Post-restart audit:
+    zero hits on never-cache aliases (bench held out, cache_hit=False). verify-litellm-gateway PASS (13 keys). NOTE:
+    converge also shipped pending repo-ahead config.yaml drift — cooldown_time 60->300 from done card ada-scenario-suite-classify-empty-transc-f44475
+    (its job SSOT said it '
+- at: 2026-12-09 04:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-033441-stage-2-of-the-litellm-respons no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-09 04:01
+  from: chaba
+  text: 'merge-sweep: merged 598cd327 (dispatch/20261209-033441-stage-2-of-the-litellm-respons from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-033441-stage-2-of-the-litellm-respons.md)
+    — auto-closed'
+- at: 2026-12-09 04:01
+  from: local
+  text: 'pub milestone: card verified: litellm-cache-stage2-chat-local on idc03 — merged 598cd327 (dispatch/20261209-033441-stage-2-of-the-litellm-respons
+    from tony-macbook) -> origin/master — verified — merged 598cd327 (dispatch/20261209-033441-stage-2-of-the-litellm-respons
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-39f99dcc7cc8f6d7]'
+- at: 2026-12-09 04:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-033441-stage-2-of-the-litellm-respons,
+    branch dispatch/20261209-033441-stage-2-of-the-litellm-respons on tony-macbook'
+- at: 2026-12-09 04:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 04:01
+  verified: true
+claim:
+  since: 2026-12-09 03:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 04:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-033441-stage-2-of-the-litellm-respons.md

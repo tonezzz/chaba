@@ -1,0 +1,128 @@
+id: vi-paper-shadow-book-run-rule-variants-i-b1cbb8
+title: 'vi-paper shadow book: run rule variants in parallel without contaminating live track'
+column: done
+updated: 2026-12-13 15:07
+spec: 'Efficiency fix for the ''don''t change rules mid-experiment'' constraint (same reason DEV-2296 is parked).
+  Add a SHADOW selection to each vi-paper refresh: alongside the live gate selection, compute what alternative rules
+  WOULD have picked — starting with scorer-v2 (cyclical penalty + moat fix, DEV-2296) and optionally a sector-cap
+  variant (max 2 names per sector).
+
+
+  DESIGN:
+
+  - vi-paper.py refresh emits shadow picks in the period JSON + a section in the .md report: shadow symbols, would-be
+  weights, shadow-vs-live selection diff
+
+  - Shadow book is MARK-ONLY (no cash accounting, no costs) — track its hypothetical NAV in the ledger under ledger[''shadow''][variant]
+  so each refresh accumulates comparable live evidence for every variant at zero contamination cost
+
+  - First variant = whatever DEV-2296 produces; structure should accept a list of variant scorers/selectors
+
+
+  WHY: converts ''wait 2 quarters then decide'' into ''accumulate comparative evidence every quarter'' — the force
+  multiplier for all future rule changes. When a variant beats live for 3-4 refreshes, promotion is an evidence-based
+  decision, not a guess.
+
+
+  Depends on/relates: DEV-2296 (scorer v2), OPS-2303 (narrative — include shadow-vs-live line in quarterly summary).
+  Not urgent: first useful output lands with the Feb-15 refresh or the one after.'
+ref: OPS-2304
+comms:
+- at: 2026-12-13 14:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 15:01
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-13 15:01
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 15:01
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 15:01
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 15:02
+  from: chaba
+  text: started devin-task-20261213-150206-efficiency-fix-for-the-don-t-c on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 15:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): Regenerating a dated vi-paper report''s .md from its stored .json + ledger
+    is saf; runner-tooling.manifest.json pins are merge-gate dependencies: any change to the; [chaba-memory-fleet-status-section]
+    primer injected 8 lesson(s): [memory-recall-; [vi-score-v2-cyclical-penalty-moat-pillar-b1266f] DONE (parallel
+    track, commit 2; The card brief was truncated mid-sentence ("fix per the split rule (verdict") — ; `lane_gate.py
+    review` is safe to run every attempt: it writes'
+- at: 2026-12-13 15:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-150206-efficiency-fix-for-the-don-t-c no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 15:02
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 15:02
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 15:03
+  from: chaba
+  text: started devin-task-20261213-150310-efficiency-fix-for-the-don-t-c on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 15:06
+  from: devin
+  text: 'done: vi-paper.py refresh now runs SHADOW_VARIANTS (scorer-v2 [DEV-2296], scorer-v2+sector-cap2, scorer-v1+sector-cap2)
+    alongside the live gate — mark-only equal-weight NAV per variant under ledger.shadow[id], no cash/costs. Period
+    JSON + .md shadow section + narrative shadow-vs-live line + status output. Live v1 scoring path byte-identical
+    (v2 computed separately via compute_metrics(rec,v2)). Sector cap uses cached Yahoo quoteType fetch (~1y TTL,
+    data/vi-paper/sectors.json). Verified: py_compil'
+- at: 2026-12-13 15:07
+  from: chaba
+  text: 'merge-sweep: merged eb194492 (dispatch/20261213-150310-efficiency-fix-for-the-don-t-c from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-150310-efficiency-fix-for-the-don-t-c.md)
+    — auto-closed'
+- at: 2026-12-13 15:07
+  from: local
+  text: 'pub milestone: card verified: vi-paper-shadow-book-run-rule-variants-i-b1cbb8 on idc03 — merged eb194492
+    (dispatch/20261213-150310-efficiency-fix-for-the-don-t-c from tony-macbook) -> origin/master — verified — merged
+    eb194492 (dispatch/20261213-150310-efficiency-fix-for-the-don-t-c from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-d96dceefce401e90]'
+- at: 2026-12-13 15:07
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 15:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-150310-efficiency-fix-for-the-don-t-c,
+    branch dispatch/20261213-150310-efficiency-fix-for-the-don-t-c'
+- at: 2026-12-13 15:07
+  from: devin
+  text: 'implemented: SHADOW_VARIANTS (scorer-v2 + scorer-v2-cap2 sector cap) in vi-paper.py — alt scores computed
+    in-memory per refresh (zero extra fetches), mark-only books at cost_rate=0 tracked in ledger.shadow, picks+NAV
+    diff in period JSON and .md report; assetProfile added to vi-score QS_MODULES for sector data. verified via
+    synthetic smoke + report render; live path byte-identical'
+- at: 2026-12-13 15:07
+  from: devin
+  text: 'done — commit 8508fd5c0d2 on dispatch branch. SHADOW_VARIANTS (scorer-v2, scorer-v2-cap2) mark-only books
+    in ledger.shadow; period JSON + .md report carry picks, weights, vs-live diff, cum-minus-live. assetProfile
+    added to QS_MODULES for sector caps (v1 scores unchanged). Trail: docs/ssot/jobs/trading/2026-12-13-vi-paper-shadow-books.yml.
+    First baseline at next refresh (Feb-15); no real refresh run to avoid contaminating today''s period.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 15:02
+    zero_commit: 2026-12-13 15:02
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: tony-macbook
+claim:
+  since: 2026-12-13 15:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 15:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-150310-efficiency-fix-for-the-don-t-c.md

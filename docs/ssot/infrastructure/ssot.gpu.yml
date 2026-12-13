@@ -4,7 +4,53 @@ icon: gpu
 
 policy:
   rule: Only one GPU workload at a time
+  status: >-
+    SUPERSEDED 2026-12-08 (card tei-cuda-leg-vram-budget) for tony-omen —
+    the rule predates the ollama fleet (written 2026-07 for the mcp2
+    llama-router/imagen2/txt2vid era on this card). Modern reality is
+    co-residency under an explicit VRAM budget — see vram_budget below.
+    The gpu-queue serialization machinery below still applies to the
+    heavy-job lane (imagen2/txt2vid/llama-router), not to ollama model
+    residency.
   reason: Combined usage (~3.7GB) exceeds available VRAM when multiple workloads run simultaneously
+
+  # ── VRAM budget — tony-omen GTX 1650 (4096 MiB) ────────────────────
+  # Declared 2026-12-08 (card tei-cuda-leg-vram-budget). Reconciles the
+  # stale 'one workload' rule with the ollama fleet + TEI eval lane.
+  vram_budget:
+    host: tony-omen
+    gpu: "NVIDIA GTX 1650, 4096 MiB"
+    scheduler: "ollama OLLAMA_MAX_LOADED_MODELS=2 + env keep_alive 15m
+      (finite default; embed pin is request-level — see
+      ssot.ollama-models.yml / ollama-warm-bge.timer)"
+    residents:
+      - name: bge-m3:latest (ollama embed pin)
+        vram: "~0.6-1.2 GiB"
+        class: pinned       # keep_alive:-1 via ollama-warm-bge.timer — embed-pool primary
+      - name: tei-embed-bge-m3-cuda (TEI turing-1.10.1, :11440)
+        vram: "~1.2-1.5 GiB"
+        class: bench        # declared inactive post-eval; ~1.5 GiB if adopted
+      - name: chat/vision ollama models (llama3.2:3b ~1.9GiB,
+          phi3 ~2.0GiB, moondream ~1.6GiB, qwen3:14b ~2.5GiB, hermes3:8b)
+        vram: "1.5-2.6 GiB each"
+        class: ephemeral    # env keep_alive 15m — self-release; never pinned
+    rules:
+      - "embed pin (bge-m3) is the only permanent resident — it is the
+        embed-pool primary and loses 8s races when cold"
+      - ">=2 GiB free AFTER pinned models before starting TEI-CUDA or any
+        new GPU workload on this card — do not evict the embed pin"
+      - "chat/vision models must fit inside the remainder alongside the
+        embed pin (~2.5-3 GiB); a >3.5 GiB model (qwen3:14b ~2.5GiB barely
+        fits, llama3.2:3b+phi3 together do NOT) cannot co-reside with a
+        second big model — MAX_LOADED_MODELS=2 bounds it"
+      - "transient 100% GPU util during benches is fine; sustained
+        load/core >1.5 defers bench windows"
+    observed_2026_12_08:
+      - "OLLAMA_KEEP_ALIVE=-1 pinned ANY loaded model: qwen3:14b held
+        2.46 GiB for hours while embed fought for VRAM — root cause of
+        the thrash this budget fixes"
+      - "bge-m3 ~0.6 GiB + qwen3:14b 2.46 GiB + TEI-CUDA ~1.5 GiB would
+        exceed 4096 MiB — the finite keep_alive IS the budget mechanism"
 
   workload_vram:
     llama: ~0.4GB

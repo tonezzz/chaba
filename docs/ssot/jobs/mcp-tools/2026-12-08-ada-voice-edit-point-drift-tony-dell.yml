@@ -1,0 +1,114 @@
+title: ada-voice edit-point drift on tony-dell — checkout restored to main, WIP salvaged, graph reconcile pending owner
+subtitle: "kanban card ada-voice-edit-point-drift-tony-dell-loc-20e9b3 (ref
+  ADA-2060, follow-up to AUD-1944 finding F1/F2 in
+  2026-12-07-nesttools-checkout-drift.yml) — dispatch
+  20261208-210244-two-related-drifts-on-tony-del ran on tony-macbook,
+  operated on tony-dell ~/CascadeProjects/ada-voice over ssh"
+icon: git-compare
+
+planning:
+  goal: |
+    Two drifts on the ada-voice edit point (tony-dell):
+    (1) local main diverged from GitHub origin/main while idc03 deploys
+        via ssh://tony-dell — reconcile to a single history.
+    (2) checkout parked on stale branch ada-consult-pr12-edit with
+        ~900 lines uncommitted WIP — disposition the WIP, return to main.
+
+processing:
+  status: partial — owner decision pending on drift-1 graph reconcile
+  last_updated: "2026-12-08"
+  runner: tony-macbook (devin-dispatch)
+
+state_found:
+  note: "Card was filed 2026-12-07 against an older snapshot; re-probed
+    live over ssh before acting — drift-1 had already self-merged."
+  drift_1:
+    before_card: "+1 unpushed merge / -4 commits vs origin/main (12 files,
+      +992/-1965 tree diff)"
+    at_dispatch: >-
+      main...origin/main = 5 ahead / 0 behind. All 5 are content-free
+      merge commits ('Merge commit <sha>') authored by Devin/Tony
+      sessions on 2026-12-05/08 merging incoming GitHub commits into
+      local main. `git diff origin/main main` = EMPTY — trees identical.
+      c6bb041 (PR#31 squash) and the dispatch merges are all ancestors.
+    meaning: >-
+      No content decision remains — only which commit-graph wins:
+      push the 5 merge nodes to GitHub, or reset local main to
+      origin/main. Deploy feed content is identical either way.
+  drift_2:
+    branch: ada-consult-pr12-edit @d073d8d (2026-11-17, +5/-149 vs
+      origin/main, remote PR ref gone)
+    committed_work: >-
+      The 5 branch commits implement backend/tools.d/ada_consult.py —
+      `git diff ada-consult-pr12-edit origin/main --
+      backend/tools.d/ada_consult.py` is EMPTY (byte-identical to
+      upstream). Feature already landed via another route.
+    wip: >-
+      894 insertions uncommitted in opencode/ada_mcp.py +
+      tests/test_opencode_ada_mcp_find_card.py. Every exposed tool name
+      (ada_card_context/pick, ada_context_pack, ada_next_card,
+      ada_ssot_get, ada_bridge_info, call-audit) already exists on
+      origin/main in evolved form — WIP is an older draft of landed
+      work; 19 internal helper defs differ by name/structure only.
+
+actions_taken:
+  - >-
+    WIP salvaged, not discarded: branch
+    `salvage/ada-consult-pr12-edit-wip-20261208` @8911527 on tony-dell
+    holds the verbatim 894-line diff (commit explains provenance).
+    Local-only branch — not pushed (dispatch rail).
+  - >-
+    Checkout returned: ~/CascadeProjects/ada-voice now on `main`
+    @9321d80, `git status` clean. Drift-2 "parked on stale branch"
+    resolved.
+  - >-
+    Board request raised for drift-1: push-vs-reset decision with
+    recommendation (reset local main to origin/main — cleanest single
+    history, zero content change, no push needed).
+
+pending_owner_decision:
+  question: >-
+    tony-dell main is +5 content-free merge commits ahead of GitHub
+    origin/main with identical trees. (a) reset local main to
+    origin/main [recommended] / (b) push to GitHub / (c) leave diverged.
+  why_owner: >-
+    Card spec and 2026-12-07 job doc both mark edit-point graph
+    reconcile an owner call; dispatch rail bars pushing unless spec
+    says so. Content is provably identical so this is graph hygiene,
+    not content risk.
+  if_reset_chosen: >-
+    `git -C ~/CascadeProjects/ada-voice fetch origin && git -C
+    ~/CascadeProjects/ada-voice update-ref refs/heads/main
+    origin/main` — merge commits remain in reflog ~90d.
+  if_push_chosen: >-
+    `git -C ~/CascadeProjects/ada-voice push origin main` — fast-forward,
+    adds 5 'Merge commit' nodes to GitHub history.
+  salvage_branch_fate: >-
+    salvage/ada-consult-pr12-edit-wip-20261208 and
+    ada-consult-pr12-edit are both redundant vs upstream; owner may
+    delete either/both after review.
+
+verification: |
+  ssh tony-dell 'cd ~/CascadeProjects/ada-voice && git branch
+    --show-current'  -> main
+  ssh tony-dell 'cd ~/CascadeProjects/ada-voice && git status
+    --porcelain | wc -l' -> 0
+  ssh tony-dell 'cd ~/CascadeProjects/ada-voice && git diff origin/main
+    main | wc -l' -> 0
+  ssh tony-dell 'cd ~/CascadeProjects/ada-voice && git log --oneline -1
+    salvage/ada-consult-pr12-edit-wip-20261208' -> 8911527
+
+lessons:
+  - >-
+    Drift cards go stale fast on the ada-voice edit point — always
+    re-probe live state before acting; this card's "-4 commits / 12
+    files differ" had already self-merged to a zero-diff +5/-0 within
+    a day because sessions keep merging GitHub->local main.
+  - >-
+    `git diff origin/main main` (tree diff) is the decisive check for
+    graph-only divergence — empty means push-vs-reset is cosmetic, not
+    a content decision.
+  - >-
+    The ada-consult-pr12-edit WIP looked consult-related by branch name
+    but the uncommitted diff was actually the opencode card-context
+    tool surface — always diff the dirty files, not just the branch.

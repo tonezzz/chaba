@@ -11,13 +11,18 @@ Passes per run:
   2. stale UNREAD older than STALE_UNREAD_DAYS (default 30, 0 disables)
      -> remove UNREAD+INBOX, add topic label (filed, never deleted)
 
-Topic labels (first sender-substring match wins; Finance/* gets /YYYY):
+Topic labels (first sender-substring match wins; flat, no year suffix —
+years were collapsed 2026-12-07; search covers date filtering):
 
   krungthai|ktb.co.th|kasikornbank            -> Archive/Finance/Bank-Statements
   ttbwealth|ylggoldwallet|ylgcorporation       -> Archive/Finance/Investments
+  researchttbw|research@thanachartsec|ka.enews@kasikornasset
+                                             -> Archive/Finance/Investments
   mea.or.th|amazonaws|aws.amazon|invoicing@aws|secureserver.net|mwa.co.th|godaddy|payments-noreply@google|contabo
                                              -> Archive/Finance/Receipts-Invoices
-  readyidc.com|cloudflare.com                 -> Archive/Business/Infrastructure
+  readyidc.com|cloudflare.com|airinside          -> Archive/Work/Infrastructure
+  nspsurfboards|star-board|ctlcomposite|arc-thailand|cobrainter
+                                             -> Archive/Work/Clients
   github.com|netdata.cloud|accounts.google.com|account-security-noreply.microsoft.com|youtube.com|kaggle.com|quora.com|aliexpress.com|tradingview.com|meshy.ai|n8n.io|openrouter.ai|googlecommunityteam-noreply@google.com
                                              -> Archive/Notifications
   (unmatched)                                  -> Archive/General
@@ -56,6 +61,7 @@ STALE_UNREAD_DAYS = int(os.environ.get(
     "GMAIL_ARCHIVE_STALE_UNREAD_DAYS", "30"))
 MAX_MOVES = int(os.environ.get("GMAIL_ARCHIVE_MAX_MOVES", "800"))
 FETCH_N = int(os.environ.get("GMAIL_ARCHIVE_FETCH_N", "5000"))
+NOISE_DAYS = int(os.environ.get("GMAIL_ARCHIVE_NOISE_DAYS", "7"))
 OFF_FILE = HOME / ".config" / "gmail-mail-archive.off"
 LOCK_FILE = "/tmp/gmail-mail-archive.lock"
 CHUNK = 500
@@ -70,18 +76,55 @@ RULES = [
     (["kasikornbank"], "Finance/Bank-Statements"),
     (["ttbwealth", "ylggoldwallet", "ylgcorporation"],
      "Finance/Investments"),
-    (["mea.or.th"], "Finance/Receipts-Invoices"),
-    (["amazonaws", "aws.amazon", "invoicing@aws", "secureserver.net",
+    # broker research newsletters (card mail-research-retention-7d,
+    # OPS-2211) — before the thanachartsec Notifications catch-all;
+    # sender substrings, NOT domains, so eTrade confirmations on
+    # thanachartsec.co.th keep their normal retention.
+    (["researchttbw", "thanachartsec_research",
+      "research@thanachartsec", "ka.enews@kasikornasset"],
+     "Finance/Investments"),
+    (["ktcrealprivileges", "clickktc"], "Notifications"),
+    (["ktc.co.th", "ttbbank.com"], "Finance/Bank-Statements"),
+    (["mea.or.th", "truecorp.co.th", "edoc@tks.co.th",
+      "amazonaws", "aws.amazon", "invoicing@aws", "secureserver.net",
       "mwa.co.th", "godaddy", "payments-noreply@google",
       "cloudplatform-noreply", "contabo"], "Finance/Receipts-Invoices"),
-    (["readyidc.com", "cloudflare.com"], "Business/Infrastructure"),
+    (["nspsurfboards", "star-board", "ctlcomposite", "arc-thailand",
+      "cobrainter", "hontecgroup"], "Work/Clients"),
+    (["readyidc.com", "cloudflare.com", "airinside"],
+     "Work/Infrastructure"),
     (["github.com", "netdata.cloud", "accounts.google.com",
       "account-security-noreply.microsoft.com", "youtube.com",
       "kaggle.com", "quora.com", "aliexpress.com", "tradingview.com",
-      "meshy.ai", "n8n.io", "openrouter.ai",
+      "meshy.ai", "n8n.io", "openrouter.ai", "discord.com",
+      "mxtoolbox.com", "apple.com", "eff.org", "noip.com",
+      "grafana.com", "bloomberg.com", "huggingface.co", "instagram.com",
+      "airbnb.com", "glama.ai", "etoro.com", "thanachartsec",
+      "emailmarketing.uob", "monee.co.th", "seamoney.co.th",
       "googlecommunityteam-noreply@google.com"], "Notifications"),
 ]
 DEFAULT_TOPIC = "General"
+
+# Pure-noise sender domains — marketing/community digests with no
+# actionable content. Mail from these is filed after NOISE_DAYS instead
+# of AFTER_DAYS (card mail-notification-distillation, OPS-2019).
+NOISE_DOMAINS = [
+    "redditmail.com", "quora.com", "aliexpress.com", "ollama.com",
+    "notices.dropbox.com", "outreach.impact.com", "investingmail.com",
+    "enews-airfrance.com", "th.email.samsung.com", "notice.alibaba.com",
+    "github.com",
+]
+
+# Research/report newsletter senders — joined into the server-side
+# from:{...} OR-group (card mail-research-retention-7d, OPS-2211).
+# Sender substrings, not domains, so transactional mail on the same
+# domain (e.g. thanachartsec eTrade) keeps AFTER_DAYS retention.
+NOISE_SENDERS = [
+    "researchttbw",                 # ttb wealth research P.M. Strategy / Daily Research
+    "thanachartsec_research",       # Thanachart Research P.M. Strategy
+    "research@thanachartsec",       # Thanachart research alias
+    "ka.enews@kasikornasset",       # KAsset weekly market report (dead since 2024-08)
+]
 
 
 def headers_of(msg):
@@ -102,34 +145,30 @@ def topic_for(sender):
 
 def label_path(meta):
     """Full Gmail label name for a message metadata record."""
-    topic = topic_for(sender_of_meta(meta))
-    if topic.startswith("Finance/"):
-        # year suffix only where justified (statements/receipts)
-        h = headers_of(meta)
-        date = h.get("date", "")
-        year = ""
-        try:
-            from email.utils import parsedate_to_datetime
-            year = str(parsedate_to_datetime(date).year)
-        except Exception:
-            pass
-        return f"Archive/{topic}/{year}" if year else f"Archive/{topic}"
-    return f"Archive/{topic}"
+    return f"Archive/{topic_for(sender_of_meta(meta))}"
 
 
 def fetch_meta(ids):
-    """metadataHeaders fetch for classification; {} on failure."""
-    out = []
-    for mid in ids:
+    """metadataHeaders fetch for classification; {} on failure.
+    Threaded (4 workers) — Gmail quota is per-user-per-second (~250
+    units), metadata GETs cost ~5 units, so ~12 req/s stays far under."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(mid):
         try:
-            m = gmail.api("GET", f"messages/{mid}", {
+            return gmail.api("GET", f"messages/{mid}", {
                 "format": "metadata",
                 "metadataHeaders": ["From", "Date"]})
-            out.append(m)
         except SystemExit as e:
             print(f"  ! metadata fetch failed {mid}: {e}",
                   file=sys.stderr)
-        time.sleep(0.1)
+            return None
+
+    out = []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for m in ex.map(one, ids):
+            if m:
+                out.append(m)
     return out
 
 
@@ -213,10 +252,22 @@ def main():
         stale_ids = collect_ids(
             f"in:inbox is:unread older_than:{STALE_UNREAD_DAYS}d",
             FETCH_N)
-    all_ids = list(dict.fromkeys(read_ids + stale_ids))
+
+    # noise fast-track: NOISE_DAYS..AFTER_DAYS window, noise senders
+    # only — sender filter runs server-side via from:{...} OR-group.
+    noise_ids = []
+    if 0 < NOISE_DAYS < AFTER_DAYS:
+        ors = " ".join(f"from:{d}" for d in NOISE_DOMAINS + NOISE_SENDERS)
+        noise_ids = collect_ids(
+            f"in:inbox newer_than:{AFTER_DAYS}d "
+            f"older_than:{NOISE_DAYS}d {{{ors}}}", FETCH_N)
+
+    all_ids = list(dict.fromkeys(
+        read_ids + stale_ids + noise_ids))
     if not all_ids:
         print(f"no archive candidates (read>{AFTER_DAYS}d, "
-              f"stale-unread>{STALE_UNREAD_DAYS}d)")
+              f"stale-unread>{STALE_UNREAD_DAYS}d, "
+              f"noise {NOISE_DAYS}-{AFTER_DAYS}d)")
         return 0
 
     # metadata fetch is the expensive step (1 GET/msg) — bound it to
@@ -229,7 +280,13 @@ def main():
               "to next run")
 
     metas = fetch_meta(fetch_ids)
+    noise_set = set(noise_ids)
     stale_set = set(stale_ids)
+    # noise-window unread gets UNREAD removed too — filed, not deleted
+    for m in metas:
+        if (m.get("id") in noise_set
+                and "UNREAD" in (m.get("labelIds") or [])):
+            stale_set.add(m["id"])
     by_label = {}
     for m in metas:
         mid = m.get("id")
@@ -241,7 +298,8 @@ def main():
     print(f"candidates: {total} "
           f"(ids collected: {len(all_ids)}, meta fetched: {len(metas)}, "
           f"read>{AFTER_DAYS}d: {len(read_ids)}, "
-          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale_ids)})")
+          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale_ids)}, "
+          f"noise {NOISE_DAYS}-{AFTER_DAYS}d: {len(noise_ids)})")
     for path in sorted(by_label):
         print(f"  {path}: {len(by_label[path])}")
 

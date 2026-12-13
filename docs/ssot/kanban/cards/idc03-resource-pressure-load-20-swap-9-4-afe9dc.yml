@@ -1,0 +1,281 @@
+id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
+title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
+column: done
+updated: 2026-12-12 20:18
+tags:
+- idc03
+- capacity
+- mddb-ops
+- sweep-2026-12-12
+spec: '2026-12-12 sweep findings on idc03 (primary public VPS, 4vCPU/16G/290G):
+
+
+  - load average ~20 (r=25 runnable), us=70% — CPU saturated
+
+  - swap: 9.4G used of ~16G RAM; free ~330MB — memory pressure + swap thrash
+
+  - disk /: 89% (256G/290G)
+
+  - mddb-ops logs: repeated `search rejected: concurrency limit reached inUse=4 capacity=4` (rejectedTotal>780)
+
+  - mddb-ops /v1/ingest hangs >60s (verified from mn01) -> mn01 log-shipper + log-shipper-severe consec=24 failures;
+  same endpoint backs kk_mac_admission -> jevnest-kk-mac-capacity-producer consec=6 TimeoutError
+
+
+  Top consumers: 3x mddbd (~14-28% CPU, ~4.6GB RSS), tailscaled 37% CPU (9886min since Nov23), doc-archive uvicorn
+  23%, jev serve 21%, board-janitor 35%, fuse-overlayfs in D-state.
+
+
+  DECISIONS NEEDED: (a) capacity — resize VPS or reduce co-located services (doc-archive? jev? netdata?); (b) mddb-ops
+  concurrency/write-timeout tuning vs load; (c) whether fleet jobs should degrade gracefully when mddb-ops is saturated
+  (shipper already holds cursor honestly — good).
+
+
+  DONE WHEN: load <8 sustained, mddb-ops ingest p95 <30s, log-shipper + jevnest producers green.'
+ref: OPS-2189
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:15
+  from: chaba
+  text: classified as devin (kw:failing conf 1.00)
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.92 > 0.7)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-12 17:20
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 17:21
+  from: chaba
+  text: started devin-task-20261212-172111-2026-12-12-sweep-findings-on-i on tony-macbook (dispatch)
+- at: 2026-12-12 17:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: fleet-jobs-repo;
+    [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: log-shipper (Lo; [job-auto-health-idc03] [job-health-sweep]
+    NEW failure on idc03: log-shipper (Lo; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: log-shipper
+    (Lo; [job-auto-health-idc03] [job-health-sweep] still-failing summary on idc03 (16 jo; [job-auto-health-mn01]
+    [job-health-sweep] NEW failure on mn01'
+- at: 2026-12-12 17:21
+  from: devin
+  text: picked up — investigating mddb-ops congestion + co-located services on idc03, will surface decision options
+    for (a) capacity, (b) mddb-ops tuning, (c) fleet-job degradation
+- at: 2026-12-12 17:23
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-172111-2026-12-12-sweep-findings-on-i no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 17:23
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-12 17:27
+  from: idc02
+  text: claimed
+- at: 2026-12-12 17:29
+  from: chaba
+  text: started devin-task-20261212-172915-2026-12-12-sweep-findings-on-i on idc02 (dispatch)
+- at: 2026-12-12 17:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-memory-swap-pressure-investigation] auto-merge not done: push: To github.;
+    [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep]
+    NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper
+    (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc02]
+    [job-health-sweep] NEW failure on idc'
+- at: 2026-12-12 17:30
+  from: devin
+  text: attempt 2 on idc02 — SSH to idc03 confirmed; collecting live state (load, mddbd, mddb-ops units, log-shipper/jevnest
+    impact) before deciding deliverable
+- at: 2026-12-12 17:31
+  from: devin
+  text: 'FINDINGS 17:35+07 — (1) mddb-ops was WEDGED ~19h: cgroup memory.current 1.65G > memory.high 1.5G -> mddbd
+    + fuse-overlayfs in D-state mem_cgroup_handle_over_high since ~Dec11 22:18; /v1/* all timed out. Root config
+    bug: quadlet GOMEMLIMIT=2000MiB > MemoryHigh=1536M so GC target sits inside the throttle zone. (2) daily-restart
+    skipped today: mddb-backup was activating 02:34-06:34 (its podman exec into the wedged DB hung until the 2h
+    unit timeout) -> backup-running guard skipped the 04:30 restart.'
+- at: 2026-12-12 17:36
+  from: devin
+  text: 'raised request idc03-capacity-decision-needed-verified-a7a6e2: idc03 capacity decision needed. Verified:
+    mddb-ops DB regrew 3.1G->36G in 6d (~9GiB/day); ingest dead, load ~24 on 4vCPU'
+- at: 2026-12-12 17:38
+  from: devin
+  text: 'attempt 2 complete — verified live on idc03: mddb-ops DB regrew 3.1G->36G in 6d (~9GiB/day, growth-check
+    tripped Dec-11); ingest/search wedged, load ~24/4vCPU. KEY FINDING: Sunday 06:30 compact WILL SKIP — disk gate
+    needs ~82GiB free vs ~48GiB. mddb-cms burns ~1 core on embed retry storm (all ollama upstreams 504). mn01 shippers
+    still failing but cursor-honest (no loss); jevnest TimeoutError same root cause. Deliverable: docs/ssot/jobs/ops/2026-12-12-idc03-capacity-sweep.yml
+    (commit a5ef907366b)'
+- at: 2026-12-12 17:47
+  from: chaba
+  text: 'merge-sweep: merged 0dd5c9a4 (dispatch/20261212-172915-2026-12-12-sweep-findings-on-i from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-172915-2026-12-12-sweep-findings-on-i.md)
+    — held in review (open request(s) [''idc03-capacity-decision-needed''] block close)'
+- at: 2026-12-12 17:47
+  from: local
+  text: 'pub milestone: card verified: idc03-resource-pressure-load-20-swap-9-4-afe9dc on idc03 — merged 0dd5c9a4
+    (dispatch/20261212-172915-2026-12-12-sweep-findings-on-i from idc02) -> origin/master — verified — held — merged
+    0dd5c9a4 (dispatch/20261212-172915-2026-12-12-sweep-findings-on-i from idc02) -> origin/master — verified —
+    held in review (open request(s) [''idc03-capac [evt-7f8bdda1517ffaf6]'
+- at: 2026-12-12 17:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172915-2026-12-12-sweep-findings-on-i,
+    branch dispatch/20261212-172915-2026-12-12-sweep-findings-on-i on idc02'
+- at: 2026-12-12 17:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 17:47
+  from: chaba
+  text: pushed dispatch/20261212-172915-2026-12-12-sweep-findings-on-i to origin
+- at: 2026-12-12 17:47
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because the remo — close will block until merged"
+- at: 2026-12-12 17:47
+  from: chaba
+  text: 'worktree kept: worktree remove: fatal: ''/home/tony/CascadeProjects/dispatch-wt-20261212-172915-2026-12-12-sweep-findings-on-i''
+    contains modified or untracked files, use --force to delete it'
+- at: 2026-12-12 17:50
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''idc03-capacity-decision-needed''] block close)'
+- at: 2026-12-12 18:20
+  from: devin
+  text: 'raised request idc03-capacity-direction-pick-one-a-tune-654866: idc03 capacity direction — pick one: (a)
+    TUNE-FIRST: approve deploying prepared GOMEMLIMIT 2000->1300MiB quadlet fix via'
+- at: 2026-12-12 18:25
+  from: devin
+  text: '2026-12-12 18:2x ICT mitigation: root cause of acute episode — mddb-ops fuse-overlayfs stuck 53min D-state
+    on mem_cgroup_handle_over_high (memory.high throttle) -> >60s /v1/ingest hangs -> shipper/producer failures.
+    Restarted mddb-ops.service (precedented by mddb-ops-daily-restart). Result: D-state cleared, /health 200/7ms
+    :11026, load1 22.5->14.9 in ~90s. Chronic capacity issue unchanged (3x mddbd ~4.6G+3.2G swap, tailscaled ~37%CPU/~4TB,
+    doc-archive 23%, jev 21%) — resize-vs-reduce decision st'
+- at: 2026-12-12 18:27
+  from: devin
+  text: 'OUTCOME 18:30+07 — mddb-ops was wedged ~19h in memcg reclaim (cgroup 1.65G > high 1.5G; GOMEMLIMIT=2000MiB
+    > MemoryHigh=1536M config bug). Restarted it 17:26 (and it was restarted again ~18:20 by unknown actor) — reads
+    healthy, but WRITES still degraded: /v1/add 76s, /v1/ingest batches timeout; both idc03 shipper lanes failed
+    post-restart with cursor held (honest, will replay). DONE-WHEN NOT fully met — needs the capacity decision.
+    DELIVERABLES: (1) prepared fix committed on dispatch branch — GO'
+- at: 2026-12-12 18:35
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 18:35
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 18:35
+  from: chaba
+  text: pushed dispatch/20261212-172111-2026-12-12-sweep-findings-on-i to origin
+- at: 2026-12-12 18:35
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-12 18:35
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-12 18:35
+  from: chaba
+  text: auto-merged ba554305 (dispatch/20261212-172111-2026-12-12-sweep-findings-on-i) → origin/master
+- at: 2026-12-12 18:35
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172111-2026-12-12-sweep-findings-on-i,
+    branch dispatch/20261212-172111-2026-12-12-sweep-findings-on-i'
+- at: 2026-12-12 18:46
+  from: tony
+  text: 'answered idc03-capacity-decision-needed-verified-a7a6e2: proceed'
+- at: 2026-12-12 18:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 18:46
+  from: tony
+  text: 'answered idc03-capacity-direction-pick-one-a-tune-654866: a: tune-first + approve GOMEMLIMIT deploy'
+- at: 2026-12-12 18:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 18:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-12 20:18
+  from: devin
+  text: 'MEM-2207 follow-on finding (verified live 2026-12-12 ~20:20+07): mddb-cms.service on idc03 is functionally
+    wedged — /health + /v1/stats return 000 even at 30s timeout. cgroup memory.current=2152087552 (~2053MiB) sits
+    ABOVE MemoryHigh=2048M; memory.events high=2,949,027 throttle events since the 19:18 restart (~850/s — throttled
+    essentially the whole uptime). anon=2027MiB vs GOMEMLIMIT=1500MiB in the quadlet — non-heap (quantized vector
+    index, bbolt cache) is pushing past the guard cap. No oom_ki'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-12 17:23
+    zero_commit: 2026-12-12 17:23
+    close_held: 2026-12-12 17:50
+  verified: true
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
+  runner: idc02
+claim:
+  since: 2026-12-12 17:27
+requests:
+- id: idc03-capacity-decision-needed-verified-a7a6e2
+  ask: 'idc03 capacity decision needed. Verified: mddb-ops DB regrew 3.1G->36G in 6d (~9GiB/day); ingest dead, load
+    ~24 on 4vCPU. Tonight''s Sun 06:30 compact WILL SKIP — gate needs ~82GiB free, only ~48GiB. Options: (A) RECOMMENDED
+    — free disk now (prune idc03 ~/mddb-backups 26G->newest-1, copies verified on idc02) + run compact early + then
+    decide service cuts vs VPS resize; (B) resize VPS first (4->8vCPU/32G) and let compact run when disk allows
+    — slower relief; (C) compact-in-place variant — needs mddb-fork source check, unverified. Also: job-runs embed
+    storm on mddb-cms (~1 core retry churn) — worth a follow-up card to disable embeddings for that collection?'
+  status: answered
+  at: 2026-12-12 17:36
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+- id: idc03-capacity-direction-pick-one-a-tune-654866
+  ask: 'idc03 capacity direction — pick one: (a) TUNE-FIRST: approve deploying prepared GOMEMLIMIT 2000->1300MiB
+    quadlet fix via mddb-ops-maintenance converge from dell, let MEM-2190 disk/retention + Sunday compact proceed,
+    revisit resize only if load stays >8. (b) RESIZE VPS now (e.g. 4c/16G -> 8c/32G) — spend decision, guaranteed
+    relief. (c) REDUCE CO-TENANTS: move doc-archive(+con01 mirror workload), jev-bench/jev serve, vcast-headless
+    off idc03. NOTE: mddb-ops writes still >250s under current load even post-restart — tuning alone may not hit
+    DONE-WHEN; (b) or (c) gives guaranteed relief. Also note disk 90% blocks mddb-backup (needs 86G headroom) —
+    MEM-2190 retention decision is on the critical path regardless.'
+  status: answered
+  at: 2026-12-12 18:20
+  from: devin
+  options:
+  - 'a: tune-first + approve GOMEMLIMIT deploy'
+  - 'b: resize VPS now'
+  - 'c: reduce co-tenants'
+  - a now, decide b/c at review
+  suggested: 'a: tune-first + approve GOMEMLIMIT deploy'
+  answer: 'a: tune-first + approve GOMEMLIMIT deploy'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 18:46
+  note: verified — evidence checks green, closing itself

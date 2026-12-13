@@ -1,0 +1,45 @@
+title: Candlestick pattern backtester — /tmp script promoted to repo tooling
+subtitle: Card candlestick-backtester-tooling (OPS-2096) — scripts/candle-backtest.py + tests, dispatch 2026-12-10
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-10"
+  summary: |
+    Promoted the one-off candlestick fact-check script into repo tooling.
+    The original (/tmp/candle-backtest/backtest.py) lives on tony-macbook,
+    which was offline (tailscale last seen ~1d) at dispatch time, so the
+    deliverable is a clean-room reimplementation faithful to the documented
+    method in lesson-552bed5c398b — not a verbatim copy.
+
+    Deliverables:
+    - scripts/candle-backtest.py — stdlib-only backtester. Yahoo chart API
+      fetched in chunked period1/period2 windows (~5y; range=max&interval=1d
+      silently returns ~monthly samples — verified live), per-symbol JSON
+      cache under data/candle-backtest/ (gitignored), 14 Nison-taxonomy
+      patterns with simplified textbook definitions, 10-day momentum trend
+      gate (reversal patterns require opposite prior trend), forward-return
+      edge vs all-days baseline at +5/+10/+20d with Welch two-sample t,
+      200-day-SMA regime split, anti-predictive flag at the headline
+      horizon, --json export.
+    - tests/test_candle_backtest.py — 16 tests: synthetic-bar coverage of
+      all 14 detectors + trend gating, Welch math, cache coverage, URL
+      building. No network.
+
+    Verification: full default universe (12 SET .BK + 8 US, 2000–2026)
+    reproduces the lesson's qualitative verdict — Shooting Star +0.63%
+    (t=+5.6), Dark Cloud Cover +0.62% (t=+2.4), Bearish Engulfing +0.31%
+    (t=+2.6) all significantly anti-predictive; Bullish Engulfing −0.29%
+    (t=−2.0) and Tweezer Bottom −0.44% (t=−3.9) significantly underperform;
+    Evening Star remains the only bearish label with a real (if modest)
+    edge, −0.74% at +20d (t=−2.0). Numbers differ from the lesson in
+    detail (definition strictness, Welch vs original t) but direction and
+    significance class match.
+
+    Gotcha found: Yahoo chart API returns HTTP 400 for period windows
+    lying entirely before a symbol's first trading day (PTTGC.BK pre-2007,
+    TOA.BK pre-2017) — fetch_bars skips failed chunks and only errors when
+    every chunk fails.
+
+    Not done (card-listed optional follow-ups): Bulkowski-exact pattern
+    definitions, transaction costs, Thai small-cap universe.

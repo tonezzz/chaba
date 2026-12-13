@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-06 13:23
+updated: 2026-12-13 18:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -393,5 +393,1375 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: unit:jev-lane-probe (undeclared unit jev-lane-probe) — undeclared-job-unit:
     installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
   req: jhs-idc02-unit:jev-lane-probe-new-e0
+- at: 2026-12-06 19:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (2 job(s)):
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-06)
+
+    - dispatch-wt-clean: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since 2026-12-06)'
+  req: jhs-idc02-summary-2026-12-06
+- at: 2026-12-06 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-audit-board (Daily ansible read-only audits -> board-api)
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''=== ansible-audit-board: one or more playbooks failed ==='''
+  req: jhs-idc02-ansible-audit-board-new-e0
+- at: 2026-12-06 22:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-repo-sync (Hourly chaba checkout sync (git-safe-pull)) —
+    consecutive-failures:3 — journal: 32 attempt(s), 24 success(es), consec-fail=3 — last error: ''Terminated'''
+  req: jhs-idc02-chaba-repo-sync-new-e0
+- at: 2026-12-07 01:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-audit-board — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-audit-board-rec-e1
+- at: 2026-12-07 01:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: dispatch-wt-clean — was failing (zero-successes:1 attempt(s), 0
+    success(es) in journal window), now green.'
+  req: jhs-idc02-dispatch-wt-clean-rec-e1
+- at: 2026-12-07 15:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e1
+- at: 2026-12-07 16:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1149 attempt(s), 1149 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e1
+- at: 2026-12-07 18:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-audit-board — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-audit-board-rec-e2
+- at: 2026-12-07 18:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e2
+- at: 2026-12-07 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1320 attempt(s), 1320 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e2
+- at: 2026-12-07 20:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: superseded-branch-audit (Superseded-branch audit (content-diff
+    vs master, report-only)) — units-missing:superseded-branch-audit.service,superseded-branch-audit.timer'
+  req: jhs-idc02-superseded-branch-audit-new-e0
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e3
+- at: 2026-12-07 22:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1489 attempt(s), 1489 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e3
+- at: 2026-12-07 23:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: litellm-budget-watch (LiteLLM budget watch — near-cap warn/alert
+    per virtual key) — timer-no-next-elapse — journal: 15 attempt(s), 15 success(es), consec-fail=0'
+  req: jhs-idc02-litellm-budget-watch-new-e0
+- at: 2026-12-08 00:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e4
+- at: 2026-12-08 00:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: litellm-budget-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-litellm-budget-watch-rec-e1
+- at: 2026-12-08 01:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1755 attempt(s), 1755 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e4
+- at: 2026-12-08 02:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e5
+- at: 2026-12-08 03:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1882 attempt(s), 1882 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e5
+- at: 2026-12-08 03:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: litellm-budget-watch (LiteLLM budget watch — near-cap warn/alert
+    per virtual key) — timer-no-next-elapse — journal: 18 attempt(s), 18 success(es), consec-fail=0'
+  req: jhs-idc02-litellm-budget-watch-new-e1
+- at: 2026-12-08 04:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e6
+- at: 2026-12-08 04:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: litellm-budget-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-litellm-budget-watch-rec-e2
+- at: 2026-12-08 06:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2127 attempt(s), 2127 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e6
+- at: 2026-12-08 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-audit-board (Daily ansible read-only audits -> board-api)
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''=== ansible-audit-board: one or more playbooks failed ==='''
+  req: jhs-idc02-ansible-audit-board-new-e2
+- at: 2026-12-08 08:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (4 job(s)):
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-08)
+
+    - cam-wall-pull-vps: timer-no-next-elapse (consec=0, failing since 2026-12-08)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - superseded-branch-audit: units-missing:superseded-branch-audit.service,superseded-branch-audit.timer (consec=0,
+    failing since 2026-12-07)'
+  req: jhs-idc02-summary-2026-12-08
+- at: 2026-12-08 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
+    — journal: 286 attempt(s), 286 success(es), consec-fail=0'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e0
+- at: 2026-12-08 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
+    287 attempt(s), 287 success(es), consec-fail=0'
+  req: jhs-idc02-wp-watch-new-e1
+- at: 2026-12-08 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e1
+- at: 2026-12-08 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-wp-watch-rec-e2
+- at: 2026-12-08 15:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e7
+- at: 2026-12-08 17:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2949 attempt(s), 2949 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e7
+- at: 2026-12-08 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 1573 attempt(s), 1573 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e0
+- at: 2026-12-08 20:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: mddb-backup (MDDB nightly backup on idc02 (native /v1/backup ->
+    ~/mddb-backups)) — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
+  req: jhs-idc02-mddb-backup-new-e0
+- at: 2026-12-08 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e8
+- at: 2026-12-08 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e1
+- at: 2026-12-08 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: superseded-branch-audit — was failing (units-missing:superseded-branch-audit.service,superseded-branch-audit.timer),
+    now green.'
+  req: jhs-idc02-superseded-branch-audit-rec-e1
+- at: 2026-12-08 21:08
+  from: tony
+  text: closed by tony
+- at: 2026-12-08 23:25
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-08 23:25
+  from: chaba
+  text: '[job-health-sweep] 5 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-08 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 197 attempt(s), 197 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e0
+- at: 2026-12-08 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: tool-events-emit-ada-ocb (NestTools telemetry — emit ada-ocb calls.jsonl
+    events to sink) — units-missing:tool-events-emit-ada-ocb.service,tool-events-emit-ada-ocb.timer'
+  req: jhs-idc02-tool-events-emit-ada-ocb-new-e0
+- at: 2026-12-08 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: tool-events-emit-devin (NestTools telemetry — emit devin tool_call
+    events to sink) — units-missing:tool-events-emit-devin.service,tool-events-emit-devin.timer'
+  req: jhs-idc02-tool-events-emit-devin-new-e0
+- at: 2026-12-09 00:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2811 attempt(s), 2811 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e8
+- at: 2026-12-09 00:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e1
+- at: 2026-12-09 01:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 1760 attempt(s), 1760 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e1
+- at: 2026-12-09 01:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 30 attempt(s), 30 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e3
+- at: 2026-12-09 01:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 315 attempt(s), 315 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e1
+- at: 2026-12-09 01:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e9
+- at: 2026-12-09 02:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 30 attempt(s), 30 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e1
+- at: 2026-12-09 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e2
+- at: 2026-12-09 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e4
+- at: 2026-12-09 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e2
+- at: 2026-12-09 05:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (5 job(s)):
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-08)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - takeout-nest-pack-worker: timer-no-next-elapse (consec=0, failing since 2026-12-09)
+
+    - tool-events-emit-ada-ocb: units-missing:tool-events-emit-ada-ocb.service,tool-events-emit-ada-ocb.timer (consec=0,
+    failing since 2026-12-08)
+
+    - tool-eve'
+  req: jhs-idc02-summary-2026-12-09
+- at: 2026-12-09 08:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 1931 attempt(s), 1931 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e2
+- at: 2026-12-09 08:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 32 attempt(s), 32 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e2
+- at: 2026-12-09 08:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 728 attempt(s), 728 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e2
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 09:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-09 09:23
+  from: chaba
+  text: '[job-health-sweep] 8 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-09 09:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
+    — journal: 402 attempt(s), 402 success(es), consec-fail=0'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e1
+- at: 2026-12-09 09:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: litellm-budget-watch (LiteLLM budget watch — near-cap warn/alert
+    per virtual key) — timer-no-next-elapse — journal: 34 attempt(s), 34 success(es), consec-fail=0'
+  req: jhs-idc02-litellm-budget-watch-new-e2
+- at: 2026-12-09 09:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: tool-events-emit-opencode (NestTools telemetry — emit opencode
+    tool_call events to sink) — units-missing:tool-events-emit-opencode.service,tool-events-emit-opencode.timer'
+  req: jhs-idc02-tool-events-emit-opencode-new-e0
+- at: 2026-12-09 09:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e3
+- at: 2026-12-09 09:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e3
+- at: 2026-12-09 10:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 32 attempt(s), 31 success(es), consec-fail=1 — last error: ''idc02: 0 shipped
+    (1297 lines matched, 3946 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e4
+- at: 2026-12-09 10:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e2
+- at: 2026-12-09 10:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: litellm-budget-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-litellm-budget-watch-rec-e3
+- at: 2026-12-09 10:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e3
+- at: 2026-12-09 11:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2344 attempt(s), 2344 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e9
+- at: 2026-12-09 11:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 33 attempt(s), 33 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e3
+- at: 2026-12-09 11:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
+    398 attempt(s), 398 success(es), consec-fail=0'
+  req: jhs-idc02-wp-watch-new-e2
+- at: 2026-12-09 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e5
+- at: 2026-12-09 12:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 34 attempt(s), 31 success(es), consec-fail=3 — last error: ''idc02: 0 shipped
+    (1456 lines matched, 4396 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e5
+- at: 2026-12-09 12:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 34 attempt(s), 31 success(es), consec-fail=3 — last error: ''idc02: 0 shipped (643 lines matched,
+    3108 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-severe-new-e2
+- at: 2026-12-09 12:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e10
+- at: 2026-12-09 12:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-wp-watch-rec-e3
+- at: 2026-12-09 14:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2032 attempt(s), 2032 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e3
+- at: 2026-12-09 14:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 1085 attempt(s), 1085 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e3
+- at: 2026-12-09 14:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e4
+- at: 2026-12-09 15:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e4
+- at: 2026-12-09 15:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e4
+- at: 2026-12-09 16:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2149 attempt(s), 2149 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e4
+- at: 2026-12-09 16:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 1203 attempt(s), 1203 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e4
+- at: 2026-12-09 17:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e5
+- at: 2026-12-09 17:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e5
+- at: 2026-12-09 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2002 attempt(s), 2002 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e10
+- at: 2026-12-09 19:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e11
+- at: 2026-12-09 20:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2047 attempt(s), 2047 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e11
+- at: 2026-12-09 20:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2246 attempt(s), 2246 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e5
+- at: 2026-12-09 20:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 1442 attempt(s), 1442 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e5
+- at: 2026-12-09 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: unit:ansible-repo-sync-audit (undeclared unit ansible-repo-sync-audit)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc02-unit:ansible-repo-sync-audit-new-e0
+- at: 2026-12-09 21:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e12
+- at: 2026-12-09 21:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e6
+- at: 2026-12-09 21:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e6
+- at: 2026-12-09 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1858 attempt(s), 1858 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e12
+- at: 2026-12-10 00:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e13
+- at: 2026-12-10 01:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
+    — journal: 440 attempt(s), 440 success(es), consec-fail=0'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e2
+- at: 2026-12-10 01:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
+    monitor page)) — timer-no-next-elapse — journal: 440 attempt(s), 440 success(es), consec-fail=0'
+  req: jhs-idc02-chaba-host-loads-new-e0
+- at: 2026-12-10 01:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (10 job(s)):
+
+    - ada-nest-heartbeat-idc02: timer-no-next-elapse (consec=0, failing since 2026-12-10)
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-08)
+
+    - chaba-host-loads: timer-no-next-elapse (consec=0, failing since 2026-12-10)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - log-shipper: timer-no-next-elapse, consecutive-failures:16 (consec=16, f'
+  req: jhs-idc02-summary-2026-12-10
+- at: 2026-12-10 02:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 38 attempt(s), 38 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e4
+- at: 2026-12-10 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e3
+- at: 2026-12-10 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-chaba-host-loads-rec-e1
+- at: 2026-12-10 03:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e5
+- at: 2026-12-10 05:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1192 attempt(s), 1192 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e13
+- at: 2026-12-10 07:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 39 attempt(s), 39 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e5
+- at: 2026-12-10 07:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e14
+- at: 2026-12-10 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: unit:ansible-repo-sync-converge (undeclared unit ansible-repo-sync-converge)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc02-unit:ansible-repo-sync-converge-new-e0
+- at: 2026-12-10 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e6
+- at: 2026-12-10 11:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2254 attempt(s), 2254 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e6
+- at: 2026-12-10 12:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 845 attempt(s), 845 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e14
+- at: 2026-12-10 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper-severe — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-severe-rec-e3
+- at: 2026-12-10 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e7
+- at: 2026-12-10 13:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2374 attempt(s), 2374 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e6
+- at: 2026-12-10 13:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 39 attempt(s), 39 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e6
+- at: 2026-12-10 13:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2373 attempt(s), 2373 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e7
+- at: 2026-12-10 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e15
+- at: 2026-12-10 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e7
+- at: 2026-12-10 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-rec-e6
+- at: 2026-12-10 15:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e7
+- at: 2026-12-10 15:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e8
+- at: 2026-12-10 16:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 37 attempt(s), 11 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e6
+- at: 2026-12-10 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2318 attempt(s), 2318 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e8
+- at: 2026-12-10 18:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e7
+- at: 2026-12-10 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 850 attempt(s), 850 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e15
+- at: 2026-12-10 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 39 attempt(s), 39 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e7
+- at: 2026-12-10 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 239 attempt(s), 239 success(es), consec-fail=0'
+  req: jhs-idc02-retry-storm-watch-new-e3
+- at: 2026-12-10 19:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e9
+- at: 2026-12-10 20:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e16
+- at: 2026-12-10 20:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-retry-storm-watch-rec-e4
+- at: 2026-12-10 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
+    — journal: 465 attempt(s), 465 success(es), consec-fail=0'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e3
+- at: 2026-12-10 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 828 attempt(s), 828 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e16
+- at: 2026-12-10 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
+    monitor page)) — timer-no-next-elapse — journal: 465 attempt(s), 465 success(es), consec-fail=0'
+  req: jhs-idc02-chaba-host-loads-new-e1
+- at: 2026-12-10 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 38 attempt(s), 12 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e7
+- at: 2026-12-10 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
+    465 attempt(s), 465 success(es), consec-fail=0'
+  req: jhs-idc02-wp-watch-new-e3
+- at: 2026-12-10 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e8
+- at: 2026-12-10 22:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 238 attempt(s), 238 success(es), consec-fail=0'
+  req: jhs-idc02-retry-storm-watch-new-e4
+- at: 2026-12-10 22:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e4
+- at: 2026-12-10 22:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-chaba-host-loads-rec-e2
+- at: 2026-12-10 22:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e8
+- at: 2026-12-10 22:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-wp-watch-rec-e4
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
+    recovery) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=5    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-recover-ff-new-e0
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-report (Daily chaba exec-checkout drift report
+    -> board-api) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=5    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-report-new-e0
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-tooling (Daily sync-tooling refresh (patch git-safe-pull
+    et al from origin/master)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''tony-omen                  : ok=6    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-tooling-new-e0
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 37 attempt(s), 37 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e8
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e17
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-retry-storm-watch-rec-e5
+- at: 2026-12-11 00:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e9
+- at: 2026-12-11 01:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
+    433 attempt(s), 433 success(es), consec-fail=0'
+  req: jhs-idc02-wp-watch-new-e4
+- at: 2026-12-11 02:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 37 attempt(s), 15 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e8
+- at: 2026-12-11 02:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-wp-watch-rec-e5
+- at: 2026-12-11 03:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 38 attempt(s), 38 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e9
+- at: 2026-12-11 03:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2268 attempt(s), 2268 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e9
+- at: 2026-12-11 04:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 832 attempt(s), 832 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e17
+- at: 2026-12-11 04:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2327 attempt(s), 2327 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e7
+- at: 2026-12-11 04:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e9
+- at: 2026-12-11 05:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e18
+- at: 2026-12-11 05:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e10
+- at: 2026-12-11 06:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e8
+- at: 2026-12-11 06:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e10
+- at: 2026-12-11 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 38 attempt(s), 38 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e10
+- at: 2026-12-11 07:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-recover-ff — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-recover-ff-rec-e1
+- at: 2026-12-11 07:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-report — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-report-rec-e1
+- at: 2026-12-11 07:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-tooling — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-tooling-rec-e1
+- at: 2026-12-11 08:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e11
+- at: 2026-12-11 11:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 730 attempt(s), 730 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e18
+- at: 2026-12-11 11:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2025 attempt(s), 2025 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e8
+- at: 2026-12-11 11:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2026 attempt(s), 2026 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e10
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — timer-no-next-elapse
+    — journal: 140 attempt(s), 140 success(es), consec-fail=0'
+  req: jhs-idc02-cms-publish-site-new-e0
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 35 attempt(s), 21 success(es), consec-fail=3 — last error: ''idc02: 0 shipped
+    (1372 lines matched, 4450 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e9
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 35 attempt(s), 22 success(es), consec-fail=3 — last error: ''idc02: 0 shipped (514 lines matched,
+    2778 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-severe-new-e3
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e19
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e9
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e11
+- at: 2026-12-11 13:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
+    — journal: 382 attempt(s), 382 success(es), consec-fail=0'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e4
+- at: 2026-12-11 13:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
+    monitor page)) — timer-no-next-elapse — journal: 382 attempt(s), 382 success(es), consec-fail=0'
+  req: jhs-idc02-chaba-host-loads-new-e2
+- at: 2026-12-11 13:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 32 attempt(s), 32 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e11
+- at: 2026-12-11 13:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 191 attempt(s), 191 success(es), consec-fail=0'
+  req: jhs-idc02-retry-storm-watch-new-e5
+- at: 2026-12-11 13:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cms-publish-site — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cms-publish-site-rec-e1
+- at: 2026-12-11 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e5
+- at: 2026-12-11 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-chaba-host-loads-rec-e3
+- at: 2026-12-11 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e12
+- at: 2026-12-11 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-retry-storm-watch-rec-e6
+- at: 2026-12-11 15:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 34 attempt(s), 34 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e12
+- at: 2026-12-11 17:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 1958 attempt(s), 1958 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e9
+- at: 2026-12-11 17:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 1958 attempt(s), 1958 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e11
+- at: 2026-12-11 18:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (9 job(s)):
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-08)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - log-shipper: consecutive-failures:9 (consec=9, failing since 2026-12-11)
+
+    - log-shipper-severe: consecutive-failures:9 (consec=9, failing since 2026-12-11)
+
+    - tool-events-emit-ada-ocb: units-missing:tool-events-emit-ada-ocb.service,tool-ev'
+  req: jhs-idc02-summary-2026-12-11
+- at: 2026-12-11 18:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e10
+- at: 2026-12-11 18:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e13
+- at: 2026-12-11 18:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e12
+- at: 2026-12-11 19:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 749 attempt(s), 749 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e19
+- at: 2026-12-11 19:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 209 attempt(s), 209 success(es), consec-fail=0'
+  req: jhs-idc02-retry-storm-watch-new-e6
+- at: 2026-12-11 20:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-retry-storm-watch-rec-e7
+- at: 2026-12-11 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e20
+- at: 2026-12-11 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 35 attempt(s), 35 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e13
+- at: 2026-12-11 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 779 attempt(s), 779 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e20
+- at: 2026-12-11 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 219 attempt(s), 219 success(es), consec-fail=0'
+  req: jhs-idc02-retry-storm-watch-new-e7
+- at: 2026-12-11 23:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e14
+- at: 2026-12-12 00:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2064 attempt(s), 2064 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e12
+- at: 2026-12-12 00:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e21
+- at: 2026-12-12 00:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-retry-storm-watch-rec-e8
+- at: 2026-12-12 01:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e13
+- at: 2026-12-12 02:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 36 attempt(s), 36 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e14
+- at: 2026-12-12 04:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 781 attempt(s), 781 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e21
+- at: 2026-12-12 04:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2137 attempt(s), 2137 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e10
+- at: 2026-12-12 04:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2137 attempt(s), 2137 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e13
+- at: 2026-12-12 04:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e15
+- at: 2026-12-12 05:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e22
+- at: 2026-12-12 05:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e11
+- at: 2026-12-12 05:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e14
+- at: 2026-12-12 07:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2132 attempt(s), 2132 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e11
+- at: 2026-12-12 07:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2133 attempt(s), 2133 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e14
+- at: 2026-12-12 09:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e12
+- at: 2026-12-12 09:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e15
+- at: 2026-12-12 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 778 attempt(s), 778 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e22
+- at: 2026-12-12 11:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e23
+- at: 2026-12-12 14:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 793 attempt(s), 793 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e23
+- at: 2026-12-12 14:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 37 attempt(s), 37 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e15
+- at: 2026-12-12 15:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (9 job(s)):
+
+    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-08)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - log-shipper: consecutive-failures:30 (consec=30, failing since 2026-12-11)
+
+    - log-shipper-severe: consecutive-failures:30 (consec=30, failing since 2026-12-11)
+
+    - tool-events-emit-ada-ocb: units-missing:tool-events-emit-ada-ocb.service,too'
+  req: jhs-idc02-summary-2026-12-12
+- at: 2026-12-12 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e24
+- at: 2026-12-12 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e16
+- at: 2026-12-12 16:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 39 attempt(s), 39 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e16
+- at: 2026-12-12 17:12
+  from: tony
+  text: closed by tony
+- at: 2026-12-12 17:25
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-12 17:25
+  from: chaba
+  text: '[job-health-sweep] 9 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e17
+- at: 2026-12-12 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 880 attempt(s), 880 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e24
+- at: 2026-12-12 19:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-rec-e10
+- at: 2026-12-12 19:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper-severe — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-severe-rec-e4
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e25
+- at: 2026-12-12 22:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
+    monitor page)) — timer-no-next-elapse — journal: 493 attempt(s), 493 success(es), consec-fail=0'
+  req: jhs-idc02-chaba-host-loads-new-e3
+- at: 2026-12-12 22:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
+    494 attempt(s), 494 success(es), consec-fail=0'
+  req: jhs-idc02-wp-watch-new-e5
+- at: 2026-12-12 23:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-chaba-host-loads-rec-e4
+- at: 2026-12-12 23:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-wp-watch-rec-e6
+- at: 2026-12-13 01:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2632 attempt(s), 2632 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e15
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
+    recovery) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=6    changed=2    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-recover-ff-new-e1
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-report (Daily chaba exec-checkout drift report
+    -> board-api) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=5    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-report-new-e1
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-tooling (Daily sync-tooling refresh (patch git-safe-pull
+    et al from origin/master)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''tony-omen                  : ok=6    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-tooling-new-e1
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e16
+- at: 2026-12-13 03:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 43 attempt(s), 43 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e17
+- at: 2026-12-13 04:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e18
+- at: 2026-12-13 05:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2693 attempt(s), 2693 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e16
+- at: 2026-12-13 06:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 46 attempt(s), 46 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e18
+- at: 2026-12-13 06:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e17
+- at: 2026-12-13 07:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2506 attempt(s), 2506 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e12
+- at: 2026-12-13 07:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: superseded-branch-audit (Superseded-branch audit (content-diff
+    vs master, report-only)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "superseded-branch-audit", "service_result":
+    "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 20'''
+  req: jhs-idc02-superseded-branch-audit-new-e1
+- at: 2026-12-13 07:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2506 attempt(s), 2506 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e17
+- at: 2026-12-13 07:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-recover-ff — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-recover-ff-rec-e2
+- at: 2026-12-13 07:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-report — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-report-rec-e2
+- at: 2026-12-13 07:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-tooling — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-tooling-rec-e2
+- at: 2026-12-13 08:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e13
+- at: 2026-12-13 08:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e19
+- at: 2026-12-13 08:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e18
+- at: 2026-12-13 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2686 attempt(s), 2686 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e18
+- at: 2026-12-13 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: unit:ansible-disk-remediate (undeclared unit ansible-disk-remediate)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc02-unit:ansible-disk-remediate-new-e0
+- at: 2026-12-13 11:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (6 job(s)):
+
+    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-08)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - superseded-branch-audit: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-13)
+
+    - tool-events-emit-ada-ocb: timer-not-enabled:disabled, timer-inactive:inactive (consec=0, failing since 2026-12-0'
+  req: jhs-idc02-summary-2026-12-13
+- at: 2026-12-13 11:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e19
+- at: 2026-12-13 12:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 44 attempt(s), 44 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e19
+- at: 2026-12-13 12:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: tool-events-emit-ada-ocb — was failing (units-missing:tool-events-emit-ada-ocb.service,tool-events-emit-ada-ocb.timer),
+    now green.'
+  req: jhs-idc02-tool-events-emit-ada-ocb-rec-e1
+- at: 2026-12-13 12:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: tool-events-emit-devin — was failing (units-missing:tool-events-emit-devin.service,tool-events-emit-devin.timer),
+    now green.'
+  req: jhs-idc02-tool-events-emit-devin-rec-e1
+- at: 2026-12-13 12:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: tool-events-emit-opencode — was failing (units-missing:tool-events-emit-opencode.service,tool-events-emit-opencode.timer),
+    now green.'
+  req: jhs-idc02-tool-events-emit-opencode-rec-e1
+- at: 2026-12-13 13:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e20
+- at: 2026-12-13 13:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 14:26
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 14:26
+  from: chaba
+  text: '[job-health-sweep] 3 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-13 15:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2795 attempt(s), 2795 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e13
+- at: 2026-12-13 15:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2794 attempt(s), 2794 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e19
+- at: 2026-12-13 16:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 48 attempt(s), 21 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e10
+- at: 2026-12-13 16:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e14
+- at: 2026-12-13 16:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e20
+- at: 2026-12-13 17:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 49 attempt(s), 49 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e20
+- at: 2026-12-13 17:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e11
+- at: 2026-12-13 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 988 attempt(s), 988 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e25
+- at: 2026-12-13 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: embed-pool-capacity-idc02 (Embed-pool capacity producer (idc02
+    -> MDDB embed-pool-capacity)) — units-missing:embed-pool-capacity-idc02.service,embed-pool-capacity-idc02.timer'
+  req: jhs-idc02-embed-pool-capacity-idc02-new-e0
+- at: 2026-12-13 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 2732 attempt(s), 2732 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e14
+- at: 2026-12-13 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2732 attempt(s), 2732 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e20
+- at: 2026-12-13 18:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e21
 action:
   status: done

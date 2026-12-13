@@ -5,3 +5,4 @@ Description=Devin Summaries Sync (job:devin-summaries-sync, rendered from ssot.j
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/sync-devin-summaries.py --enrich --max-writes 5 --write-delay 2
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job devin-summaries-sync --host tony_omen --unit %n

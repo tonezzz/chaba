@@ -5,4 +5,5 @@ Description=Daily ansible read-only audits -> board-api (job:ansible-audit-board
 Type=oneshot
 TimeoutStartSec=1200
 ExecStart=/usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/ansible-audit-board.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ansible-audit-board --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

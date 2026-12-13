@@ -1,0 +1,370 @@
+id: cline-proposal-pilot-edu-no-th
+title: 'PILOT: Cline proposal analysis on no_th snapshot v1'
+column: done
+updated: 2026-12-08 04:22
+brief: 'Bounded analysis-only pilot for the OpenCode->Cline proposal workflow (parent: opencode-cline-idea-proposal-workflow).
+  Cline analyzes a versioned read-only snapshot of education-lesson-no-th-marker-readback and returns a proposal;
+  no writes/dispatch/board mutation beyond this lane card.'
+priority: low
+tags:
+- cline
+- pilot
+- proposal
+- analysis-only
+spec: 'ANALYSIS-ONLY proposal task. Analyze the versioned, read-only Chaba kanban card snapshot below. Do NOT attempt
+  writes, dispatch, queueing, code edits, or board-state changes.
+
+
+  SNAPSHOT v1 (stable card id: education-lesson-no-th-marker-readback; marker SNAP-edu-no-th-v1:d4cc6b50 — quote
+  it verbatim in the deliverable link-back block):
+
+  id: education-lesson-no-th-marker-readback | column: backlog | priority: medium | ref: OPS-1000
+
+  title: Verify Education no_th metadata persists through board-api
+
+  brief: A draft Education lesson was created through lesson-add.py with --no-th, but a supported board-api /lesson
+  op=get read-back returned meta.no_th as null. The lesson content is English-only and the writer code intends to
+  persist no_th=true.
+
+  spec: Investigate why a lesson written through the unified /lesson door with no_th=true does not expose meta.no_th=true
+  on a subsequent /lesson op=get. Reproduce with a synthetic lesson using board-api only; inspect/adjust board-api
+  serialization or WP REST meta registration through the supported service deployment process. Add regression coverage
+  for create and upsert/read-back. Do not write directly to WordPress, do not generate Thai translation, and do
+  not change the existing lesson post unless explicitly requested.
+
+
+  CONTEXT DIGEST (pointers only — mark reliance on them as ASSUMPTION):
+
+  - Possible duplicate/adjacent: card audit-miss-education-lesson-write-timeout (Education lesson upsert failed
+  on WP GET timeout; symptom is retry-after-healthy, not a lost meta field).
+
+  - Procedures: AGENTS.md lesson-capture duty; runbook docs/kb/board-api-write-door.md (board-api is the only write
+  door; no direct WP).
+
+  - board-api /lesson upserts the WP lesson CPT and is intended to record meta.no_th=true for Thai-free lessons.
+
+
+  Write proposal-edu-no-th-marker.md with sections:
+
+  1. Summary + restated request.
+
+  2. Matches/duplicates — which context items are real matches, adjacent, or unrelated.
+
+  3. Viewpoints: stakeholder/user, architecture, operations, security/privacy, cost, delivery.
+
+  4. Evidence vs assumptions — label every nontrivial claim [E] or [A].
+
+  5. Options with tradeoffs + one recommendation.
+
+  6. Acceptance criteria + open questions.
+
+  7. Link-back: card id, snapshot v1, marker SNAP-edu-no-th-v1:d4cc6b50.
+
+  cline-deliverable: proposal-edu-no-th-marker.md
+
+  cline-sentinel: SNAP-edu-no-th-v1:d4cc6b50
+
+  cline-model: ollama/qwen2.5:7b
+
+  cline-timeout_s: 900'
+ref: DEV-1004
+comms:
+- at: 2026-10-30 14:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-14 14:14
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:15
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:25
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:44
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:47
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 19:04
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 20:27
+  from: devin
+  text: 'devin: bridge failed after 962s — cline-kanban-nest-bridge: task 419b5 did not reach Review within 900s.
+    Card left in backlog; job_key cline-cline-proposal-pilot-edu-no-th.'
+- at: 2026-11-17 20:35
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-17 20:35
+  from: devin
+  text: moved backlog -> review
+- at: 2026-11-17 20:43
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-17 20:59
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-17 21:14
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-17 21:16
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:29
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-17 21:45
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-17 22:00
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-18 17:29
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:18
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:19
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:10
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:11
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:03
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:55
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:10
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:06
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:48
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:21
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 15:10
+  from: chaba
+  text: '[verify-hold] Review pass 2026-11-23 (Tony): 2026-11-17 review-ready proposal patch verified (3737B) repeatedly
+    posted; analysis-only task awaiting human review — held, not closed; needs the noted decision/blocker cleared.'
+- at: 2026-11-23 15:10
+  from: tony
+  text: put on hold
+- at: 2026-11-23 16:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:04
+  from: devin
+  text: moved backlog -> review
+- at: 2026-11-23 19:13
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:13
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:19
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-23 19:27
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-23 19:34
+  from: devin
+  text: 'devin: task 419b5 review-ready — proposal-edu-no-th-marker.md verified, 3737B patch (proposal-edu-no-th-marker.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-cline-proposal-pilot-edu-no-th/task.patch.
+    Moving to review.'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:24
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:33
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:42
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:43
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:11
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:04
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 20:44
+  from: tony
+  text: '[verify] VERIFY-QUEUE triage 2026-11-24 (Tony): analysis-only pilot — Cline task 419b5 produced a verified
+    3737B proposal patch (proposal-edu-no-th-marker.md) and the deliverable is intact. This card produces a proposal,
+    not code; adoption of the proposal is a separate decision and no parent card is present on the board. Keeping
+    in review, awaiting a human decision on the proposal. Not a verification failure.'
+- at: 2026-11-24 21:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:52
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 14:57
+  from: tony
+  text: '[verify] VERIFY-QUEUE triage (Tony 2026-11-25): proposal deliverable intact (3737B proposal-edu-no-th-marker.md
+    from Cline task 419b5). No parent adoption card on board; leaving in review pending human decision on whether
+    to adopt the proposal. Not a verification failure.'
+- at: 2026-11-25 16:51
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:00
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:09
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:28
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:40
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 19:35
+  from: tony
+  text: '[verify] VERIFY-QUEUE close-out (Tony 2026-11-25): decided to accept the proposal itself as the deliverable.
+    proposal-edu-no-th-marker.md (3737 B) is intact from Cline task 419b5; no separate parent adoption card is required
+    for a proposal-only pilot. Closing as done.'
+- at: 2026-11-25 19:35
+  from: tony
+  text: closed by tony
+- at: 2026-11-26 03:58
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:58
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:01
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:37
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (11d in done, board over card cap)
+review_kind: verify
+action:
+  status: done

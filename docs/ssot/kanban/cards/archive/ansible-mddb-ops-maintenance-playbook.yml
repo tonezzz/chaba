@@ -1,0 +1,68 @@
+id: ansible-mddb-ops-maintenance-playbook
+title: 'ansible: mddb-ops maintenance playbook — repair-db compaction + restart cadence + GOMEMLIMIT as declared
+  state'
+column: done
+updated: 2026-12-12 04:25
+priority: high
+tags:
+- ansible
+- mddb
+- capacity
+- idc03
+spec: 'DEPENDENCY: MEM-1701 decision pending (Tony: (a) -repair-db compaction, (b) host-logs retention, (c) tighter
+  restart cadence — recommend a+c). This card implements whichever lands as ANSIBLE-DECLARED state, not a runbook.
+
+
+  CONTEXT (2026-12-04): mddb-ops 52GB bbolt DB regrows write latency to 140-400s within ~24h of restart (RSS ->
+  GOMEMLIMIT GC thrash). Two manual restarts in 2 days restored 1.9-3.0s writes. Weekly Sunday restart is too loose.
+
+
+  GOAL (after MEM-1701 decision): playbook that converges mddb-ops maintenance — GOMEMLIMIT/memory env in the unit,
+  MDDB_FREELIST_SYNC, restart timer cadence in ssot.jobs.yml, and a documented -repair-db compaction procedure (offline
+  window, backup-first per host-hygiene rules).
+
+
+  DONE WHEN: maintenance state is declared + converge-checked; compaction runbook is a playbook with pre-flight
+  backup gate; cadence matches MEM-1701 decision.'
+action:
+  type: manual
+  status: done
+ref: MEM-1730
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 15:50
+  from: devin
+  text: 'Progress 2026-12-04: MEM-1701 option (a) executed manually — mddbd -compact-db compacted mddb-ops 62G->5.8G
+    on idc03 (integrity-verified, docs intact, rollback file retained as mddb.db.precompact-20261204). Option (c)
+    landed via PR #304: daily mddb-ops restart declared in ssot.jobs.yml + timer armed 04:30.
+
+
+    What remains for THIS card: codify the compaction + restart procedure as an idempotent ansible playbook (backup
+    gate, podman-unshare file swap, health-gated rollback) so it survives rebuilds '
+- at: 2026-12-04 17:31
+  from: devin
+  text: 'IMPLEMENTED 2026-12-04 — PRs #305 + #306 merged.
+
+
+    DONE WHEN assessment:
+
+    - maintenance state declared: mddb-ops quadlet canonical in ansible/files/idc03/ + converge lane in playbooks/mddb-ops-maintenance.yml;
+    cadence fully in ssot.jobs.yml (mddb-ops-daily-restart 04:30 + mddb-restart Sun 05:00 all banks — the latter
+    replaces the host-local timer, exec now health-gated repo script)
+
+    - converge-checked: playbook added to converge-check CONVERGES (idc03); live --check --diff already detected
+    real dri'
+- at: 2026-12-04 17:31
+  from: devin
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-04 17:31
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-04 17:34
+  from: devin
+  text: closed by devin
+- at: 2026-12-12 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)

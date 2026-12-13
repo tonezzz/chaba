@@ -1,7 +1,7 @@
 id: iphone-slip-ingest-immich
 title: iPhone slip ingest — Immich album-scoped auto-backup → classify → Drive filing
-column: backlog
-updated: 2026-12-05 10:54
+column: done
+updated: 2026-12-12 18:28
 brief: 'Automatic background capture of bank/gold slips received on iPhone: self-hosted Immich with selective album
   backup, watcher polls Immich API, classify.py verdict, file into gdrive:Gold Trading Slips/Buy|Sell Slips. Follows
   OPS-1732/OPS-1783.'
@@ -47,3 +47,178 @@ comms:
 - at: 2026-12-05 10:54
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 14:29
+  from: devin
+  text: 'STATUS 2026-12-08 — stack deployed + verified on con01, repo commit in flight.
+
+
+    LIVE: Immich v3.4.2 quadlets (server/ml/postgres/valkey) active; web+API at http://100.72.146.39:2283 (tailnet
+    only — iPhone needs Tailscale app; app accepts plain http://). Admin tony@immich.local; API key ''slip-watch''
+    (read-only) in ~/.config/secrets/immich.env.
+
+
+    STORAGE: media location = gdrive via rclone mount (immich-library.service -> ~/immich-library, gdrive:immich-library).
+    v3 note: UPLOAD_LOCATION env is dea'
+- at: 2026-12-08 14:29
+  from: devin
+  text: 'raised request two-tony-actions-to-finish-1-iphone-setu-ae0ed5: Two Tony actions to finish: (1) iPhone
+    setup — install Immich app, sign in to http://100.72.146.39:2283 with tony@immich'
+- at: 2026-12-08 14:29
+  from: tony
+  text: moved backlog -> doing
+- at: 2026-12-08 14:34
+  from: devin
+  text: 'CODE LANDED: dispatch/iphone-immich merged to master as 60ab5bf590f (clean merge, SSOT gates green). Also
+    repaired repo damage found mid-commit: the worktree''s branch ref had been deleted (unborn HEAD, whole tree
+    staged) and 28 empty git objects from the interrupted write — deleted the zero-byte objects, recreated branch
+    at base 2c312fad983, recommitted. heads-up: docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+    has a YAML syntax error ON MASTER (line ~106) — it only fails '
+- at: 2026-12-08 19:32
+  from: tony
+  text: 'answered two-tony-actions-to-finish-1-iphone-setu-ae0ed5: done — verify a real slip'
+- at: 2026-12-08 19:32
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-08 19:46
+  from: chaba
+  text: 'answer-sweep: executed ''done — verify a real slip'' -> moved to done'
+- at: 2026-12-08 20:11
+  from: devin
+  text: 'VERIFIED 2026-12-08 ~20:07 +07: iPhone15,4 (iOS, Immich app 3.4.2) logged in — session row in immich DB
+    + websocket connect in server log. No asset uploads yet at +4min (library enumeration of >150G takes a while;
+    also confirm Backup toggle is ON in the app). Watcher polling clean every 10min, candidates=0.'
+- at: 2026-12-08 21:30
+  from: devin
+  text: 'USB bulk-ingest bridge built + verified (merged 1df8afc->master): iPhone DCIM now flows gvfs(tony-macbook)->rclone->gdrive:iphone-dcim-import->con01
+    /import mount->Immich external library ''iPhone DCIM import'' (15min scan cron)->normal upload/ tree. Smoke
+    test: 216 files imported, ~80 checksum-deduped vs app uploads, stats confirmed. Measured: macbook->con01 tailscale
+    only ~1.7MB/s ceiling (195ms RTT), macbook->gdrive ~3.5MB/s — bridge roughly halves+ the bulk time and is resumable.
+    NEW: iphone-d'
+- at: 2026-12-08 21:30
+  from: devin
+  text: 'raised request iphone-is-in-recovery-mode-usb-id-05ac-1-8c8dd1: iPhone is in RECOVERY MODE (USB ID 05ac:1281)
+    — Immich uploads stalled ~20:20 and the USB pull can''t start until it''s ba'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c987890) [2026-12-08T14:36]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (cb531ee) [2026-12-08T14:36]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (cb531ee)
+    [2026-12-08T14:35] — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (cb531ee) [2026-12-08T14:34]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (5ba3237) [2026-12-08T14:34]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (77621de) [2026-12-08T14:34]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (77621de) [2026-12-08T14:32]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (1e559cd)
+    [2026-12-08T14:32] — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (1e559cd) [2026-12-08T14:32]
+    — maps to OPS-1786'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (1e559cd) [2026-12-08T14:30]
+    — maps to OPS-1786'
+- at: 2026-12-09 18:30
+  from: tony
+  text: 'answered iphone-is-in-recovery-mode-usb-id-05ac-1-8c8dd1: Done — phone back in normal mode'
+- at: 2026-12-10 21:36
+  from: devin
+  text: '2026-12-10: iPhone is back in normal mode (gphoto2+afc gvfs mounts live) and the USB pull is RUNNING —
+    iphone-dcim-sync.service active since 21:10, rclone copying DCIM folders (seen back to 202505_a) -> gdrive:iphone-dcim-import/dcim.
+    Fixed a real bug: systemd user PATH lacks ~/.local/bin so rclone exit=127 hot-looped for ~24min; now absolute
+    path + failure backoff (merged 1ebbd939fa5). con01 international path degraded tonight (RTT spiked 200ms->2-3s,
+    SSH flaky) — transient; staging on Drive me'
+- at: 2026-12-12 15:46
+  from: devin
+  text: '2026-12-12 status: pull RESUMED and healthy — ~1.5 files/sec (vs ~0.1/s on Dec 10). Root cause of the 2-day
+    stall: macbook rebooted ~12:12 and gvfs does NOT auto-mount the iPhone PTP volume after boot — added iphone-dcim-mount.service
+    (30s gio-mount keeper, enabled) + ensure_mount in the sync script for future deploys (merged a8bd27be7e2). Immich
+    side keeping pace: library at 427 assets (422 photos/5 videos, 462MB), total DB 1584 assets — app backup + 15-min
+    import scans both feeding. con01 conn'
+- at: 2026-12-12 17:10
+  from: devin
+  text: '2026-12-12 VERIFY: sync genuinely complete — service exited 0 at 15:50 after full pass. Ground truth: iPhone
+    local DCIM = ~1.2k files / 2.4GiB staged on gdrive:iphone-dcim-import; Immich external-library last scan (17:00)
+    crawled 991 files, queued 0 imports — everything on-device is IN Immich (library: 970 assets / 2.5GB usage;
+    DB total 2,465 incl. app uploads). The >150G estimate was NOT on the phone — it''s iCloud Photos (Optimize Storage
+    keeps ~2.4G local). Tidy done: removed ~/immich-data/imp'
+- at: 2026-12-12 17:10
+  from: devin
+  text: 'raised request verified-everything-on-the-iphone-is-now-178e20: Verified: everything ON the iPhone is now
+    in Immich — but the phone only holds ~2.4G locally; the ~150G library lives in'
+- at: 2026-12-12 17:51
+  from: devin
+  text: 'answered verified-everything-on-the-iphone-is-now-178e20: Tony (chat 2026-12-12): the ~150G figure was
+    his GOOGLE PHOTOS library (already archived via takeout-nest on Drive), not iCloud and not on-device. iPhone
+    local DCIM ~2.4G is the whole on-device librar'
+- at: 2026-12-12 18:28
+  from: devin
+  text: 'Slip/doc albums live in Immich. Two albums created: "Gold Slips" (buy+sell gold slips) and "Other Docs"
+    (other financial docs). slip-watch.py now adds every newly classified slip to the right album after gdrive filing
+    — album failures queue in state (album_pending) and retry next run, never blocking filing. Backfill run: all
+    90 registered slips linked (26 gold / 64 docs, assetCount verified). Watcher timer run clean with new code.
+    Merged to master (5e1648e9cb2), deployed to con01 exec checkout. '
+requests:
+- id: two-tony-actions-to-finish-1-iphone-setu-ae0ed5
+  ask: 'Two Tony actions to finish: (1) iPhone setup — install Immich app, sign in to http://100.72.146.39:2283
+    with tony@immich.local, enable whole-library backup (Tailscale app must be on). (2) Optional but recommended:
+    on con01 run `sudo tailscale set --operator=tony` once, then I can add https://con01.taila0626a.ts.net:2283
+    serve. When the first real slip lands, watcher files it automatically — ping me to verify end-to-end and close.'
+  status: answered
+  at: 2026-12-08 14:29
+  from: devin
+  options:
+  - done — verify a real slip
+  - skip https (http tailnet is fine)
+  - something's broken
+  suggested: done — verify a real slip
+  answer: done — verify a real slip
+  executed: 2026-12-08 close
+- id: iphone-is-in-recovery-mode-usb-id-05ac-1-8c8dd1
+  ask: 'iPhone is in RECOVERY MODE (USB ID 05ac:1281) — Immich uploads stalled ~20:20 and the USB pull can''t start
+    until it''s back in normal mode. Please: exit recovery (let it boot normally / update via computer), unlock
+    + tap Trust for this Mac, keep it plugged in. iphone-dcim-sync.service on tony-macbook auto-starts the ~150G
+    DCIM pull once the gvfs mount appears.'
+  status: answered
+  at: 2026-12-08 21:30
+  from: devin
+  options:
+  - Done — phone back in normal mode
+  - Leave in recovery for now
+  answer: Done — phone back in normal mode
+- id: verified-everything-on-the-iphone-is-now-178e20
+  ask: 'Verified: everything ON the iPhone is now in Immich — but the phone only holds ~2.4G locally; the ~150G
+    library lives in iCloud Photos (Optimize Storage). Do you want the iCloud-side archive too?'
+  status: answered
+  at: 2026-12-12 17:10
+  from: devin
+  options:
+  - Immich app keeps pulling iCloud originals (slow, automatic)
+  - Also disable Optimize Storage on iPhone
+  - Local-only is fine
+  answer: 'Tony (chat 2026-12-12): the ~150G figure was his GOOGLE PHOTOS library (already archived via takeout-nest
+    on Drive), not iCloud and not on-device. iPhone local DCIM ~2.4G is the whole on-device library — local-only
+    confirmed, no iCloud pull needed. Request resolved; card verified done.'
+action:
+  status: done
+claim: {}

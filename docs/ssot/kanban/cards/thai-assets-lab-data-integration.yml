@@ -1,0 +1,163 @@
+id: thai-assets-lab-data-integration
+title: Integrate Thai fund/SET data collectors into market lab (fetch_funds.py -> repo + daily job)
+column: done
+updated: 2026-12-09 04:05
+brief: 'Promote the ad-hoc Thai asset fetcher into the durable lab: KAsset mutual-fund NAV (K-FIXED-A, K-WPBALANCED)
+  + TDEX.BK SET50-ETF OHLCV, then extend with SET index + market volume and run correlation/Granger vs XAU/USD-THB.'
+priority: medium
+program: ai-workforce
+tags:
+- market-data
+- gold-lab
+spec: 'CONTEXT (2026-12-07 session): Tony asked for history+volume on K-FIXED-A, K-WPBALANCED (KAsset mutual funds)
+  and SET/SET50 incl. volume, to test correlation/causation vs the gold-USD-THB strategy. Data was fetched ad-hoc
+  and now sits EPHEMERAL on tony-dell. CURRENT STATE: tony-dell:~/gold-eval/fetch_funds.py — working fetcher: KAsset
+  fund pages embed full daily NAV JSON (DataPerNavTable_DIV); parses dateFormat DD/MM/BE-year, nav, offer, bid,
+  nav_total_thb (AUM proxy — mutual funds have NO exchange volume; subscription flow not public daily). TDEX.BK
+  (ThaiDEX SET50 ETF) via Yahoo chart API chunked period1/2 — real OHLCV. NOTE: Yahoo ^SET50.BK/^SET.BK index feeds
+  are BROKEN (1 row). Outputs ~/gold-eval/data/{k-fixed-a,k-wpbalanced,tdex-set50}.csv. Verified: k-fixed-a 6,562
+  rows 2000-01-04->2026-12-04; k-wpbalanced 1,109 rows 2021-08-18->2026-12-03; tdex-set50 4,612 rows 2008-01-02->2026-12-04.
+  WORK: 1. Move fetch_funds.py into the lab (experiments/gold-thb-usd-causality/ or scripts/) — versioned, not ~/gold-eval.
+  Extend fund list via config. 2. Declare ssot.jobs.yml entry (daily, after gold-thb-usd-lab 06:30 collect, ~06:45)
+  + render-jobs install; idempotent upsert CSVs. 3. SET broad index: Yahoo dead; candidates — tradersunion.com/currencies/price-history/set-thb/
+  (daily OHLC + CSV download, unverified), WSJ historical-prices (recent only), SET official = paid. SET market
+  VOLUME: no free daily series found yet — check SET daily statistics page / investing.com (currently 403 bot-blocked).
+  4. Analysis pass once data is durable: daily-log-return correlations + VAR/Granger (reuse analyze.py machinery)
+  across XAU, DXY, USD/THB, K-FIXED-A, K-WPBALANCED, TDEX/SET50, SET, SET-volume. Question: does Thai equity/fund
+  flow lead or lag gold/baht? Does SET volume predict USD/THB? RELATED: OPS-2050 (lab data integration), OPS-2055
+  (paper-trade ledger).'
+ref: OPS-2070
+comms:
+- at: 2026-12-07 19:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 22:07
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-08 22:07
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 22:07
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.69 > 0.7)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.49 > 1.5)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: '[auto-dispatch] wave 49 (2026-12-08 22:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:33
+  from: con01
+  text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: started devin-task-20261209-033400-context-2026-12-07-session-ton on con01 (dispatch)
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Knowledge hub created: ada-cms-;
+    Bare-tid `git log --grep` substring-matches unrelated history — grep the full `d; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; render-jobs --install only writes locally — for remote hosts
+    ship scripts/render; render-jobs --install only writes locally — remote install = ship scripts/render; [opencode-json-provider-block-not-codified]
+    primer injected 8'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 03:50
+  from: devin
+  text: 'progress: fetch_funds.py rewritten config-driven (live/thai-assets.json) writing idempotent upserts to
+    lab data/; NEW free SET source found — siamchart.com EOD zips verified identical to set.or.th (SET 1467.57/vol
+    9960856214 on 2026-12-08); bootstrapped SET/SET50/SET100/SETHD/MAI 2000->2026-12-08 on tony-dell lab data dir;
+    ssot.jobs.yml thai-assets-lab 06:50 declared + timer installed on tony-dell (next fire 06:51); analyze_thai.py
+    first pass done — Thai assets LAG xau/dxy/usd_thb ~1d, no Thai->'
+- at: 2026-12-09 03:52
+  from: devin
+  text: 'DONE — committed on dispatch branch (98be24f + outcome doc). Deliverables: live/fetch_funds.py rewritten
+    config-driven (thai-assets.json) -> idempotent upserts into lab data/; NEW siamchart.com SET source verified
+    vs set.or.th (SET/SET50/SET100/SETHD/MAI bootstrapped 2000->2026-12-08 on tony-dell); ssot.jobs.yml thai-assets-lab
+    06:50 declared, units rendered+committed, timer installed+enabled on tony-dell (next 06:51); analyze_thai.py
+    first pass in data/thai_assets_results.json. Findings: Thai a'
+- at: 2026-12-09 04:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-033400-context-2026-12-07-session-ton no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-09 04:03
+  from: chaba
+  text: 'merge-sweep: merged be760cc3 (dispatch/20261209-033400-context-2026-12-07-session-ton from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-033400-context-2026-12-07-session-ton.md)
+    — auto-closed'
+- at: 2026-12-09 04:03
+  from: local
+  text: 'pub milestone: card verified: thai-assets-lab-data-integration on idc03 — merged be760cc3 (dispatch/20261209-033400-context-2026-12-07-session-ton
+    from con01) -> origin/master — verified — auto- — merged be760cc3 (dispatch/20261209-033400-context-2026-12-07-session-ton
+    from con01) -> origin/master — verified — auto-closed [evt-39bf45127a0f1c1e]'
+- at: 2026-12-09 04:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-033400-context-2026-12-07-session-ton,
+    branch dispatch/20261209-033400-context-2026-12-07-session-ton on con01'
+- at: 2026-12-09 04:05
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 04:05
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 04:05
+  from: chaba
+  text: pushed dispatch/20261209-033400-context-2026-12-07-session-ton to origin
+- at: 2026-12-09 04:05
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 04:05
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because the remo — close will block until merged"
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 04:03
+  verified: true
+claim:
+  since: 2026-12-09 03:33
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 04:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-033400-context-2026-12-07-session-ton.md

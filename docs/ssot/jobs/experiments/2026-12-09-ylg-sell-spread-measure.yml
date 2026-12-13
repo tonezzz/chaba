@@ -1,0 +1,71 @@
+title: YLG Gold Wallet — Measured Sell-Side Spread (Round-Trip Cost Ground Truth)
+subtitle: Card ylg-gold-wallet-sell-spread-measure (OPS-2092) — measured on tony-omen dispatch 2026-12-09; recovered + re-verified on con01 2026-12-10
+icon: scale
+
+report:
+  status: completed
+  completed_at: "2026-12-09"
+  summary: |
+    Goal: measure the real round-trip cost of trading 96.5% gold
+    (บาททอง / BG) through YLG cheaply — either the live SELL quote vs
+    GC=F spot mid, or the next real sell fill vs same-hour XAU close.
+
+    Chose option (a). The YLG Gold Wallet app itself is not reachable
+    unattended (GET GOLD web presence is behind Cloudflare; app is
+    mobile-only), but YLG's public quote board is: GET
+    https://register.ylgbullion.co.th/api/price/gold (Referer
+    https://www.ylg.co.th/) — the same feed behind the "We buy / We
+    sell" tables on ylgcorporation.co.th and ylg.co.th. `bar96.tin` is
+    the customer-sell (YLG buy) price, `bar96.tout` the customer-buy
+    (YLG sell) price, THB per 1 บาททอง; `spot.*` is the USD/oz
+    reference and `exchange_*` the USDTHB pair.
+
+    Sampled 7 snapshots 2026-12-09 03:35–03:55 ICT (~2.5 min apart;
+    GC=F ≈ 3,790 via Yahoo, USDTHB ≈ 33.81). bar96 spread was 70–75 THB
+    on a ~60,300 THB mid in every snapshot → measured round-trip cost
+    ≈ 0.12% (0.116–0.124%). Cross-check: bar96 mid ≈ YLG spot mid ×
+    YLG FX mid × 0.4729 within ~0.02%, and both quotes straddle that
+    parity at ~±0.05–0.08% — the spread is the whole friction.
+
+    Secondary finding: GC=F front month traded +0.54–0.67% above YLG's
+    spot mid (futures basis), so both YLG quotes print ~0.4–0.6% below
+    GC=F parity. That offset is common to buy and sell legs — it
+    cancels in round-trip P&L but means eval-style marks at GC=F
+    overstate open BG liquidation value by ~the basis while holding.
+
+    Deliverables: eval_steps.py COSTS_RT default updated
+    [0.001, 0.005, 0.010] → [0.0015, 0.005, 0.010] (0.15% = measured
+    ~0.12% + margin; 0.5%/1.0% stress bounds retained per card spec);
+    docs/kb/gold-trading-ylg.md gained a "Live quote feed & measured
+    spread" section with the endpoint, method, numbers and caveats.
+
+  caveats:
+    - Public board quote, not the literal in-app Gold Wallet quote —
+      same YLG 96.5% bar family but app-side spread unverified.
+    - Quoted spread only; no commission seen in order confirmations,
+      Paotang THB↔USD settlement leg unmeasured.
+    - Single ~20-min window; spread may widen in fast markets. Re-check
+      on the next real sell fill (fill vs same-hour XAU close) — the
+      card's option (b) remains the confirmation path.
+
+  artifacts:
+    - experiments/gold-thb-usd-causality/eval_steps.py — COSTS_RT default
+    - docs/kb/gold-trading-ylg.md — pricing section
+    - this job doc
+
+verification:
+  - at: "2026-12-10 10:02 ICT"
+    by: con01 dispatch (recovery of the tony-omen run — its checkpoint
+        commit was local-only and nearly lost to the stalled-claim reaper)
+    result: |
+      Single fresh snapshot of the same public board: bar96 tin/tout
+      60,575/60,645 → spread 70 THB on 60,610 mid → RT 0.116%, matching
+      the 12-09 window. bar96 mid within ~0.005% of spot×FX×0.4729
+      parity (spot mid 3,782.21, FX mid 33.885). GC=F 3,798.9 → basis
+      +0.44%, same direction as the +0.54–0.67% measured on 12-09.
+
+lessons:
+  - "YLG gold quotes are publicly scrapable: register.ylgbullion.co.th/api/price/gold returns bar96/bar99/spot/fx JSON with a browser UA + ylg.co.th Referer — no auth."
+  - "ylggetgold.com (GET GOLD app) is Cloudflare-challenged; the app quote can't be fetched headless — use the YLG Bullion public board as the proxy and caveat it."
+  - "Thai gold shops quote THB/บาททอง; RT cost = (tout-tin)/mid. bar96 spread was a stable 70-75 THB (~0.12%) — verify against spot×FX×0.4729 parity before trusting."
+  - "GC=F front-month ran +0.5-0.7% over YLG's spot ref (futures basis) — a both-legs offset that cancels in RT% but biases mark-to-market vs real sell-out value."

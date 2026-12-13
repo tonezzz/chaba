@@ -1,7 +1,7 @@
 id: nesttools-door-google-gdrive
 title: 'NestTools: Google Calendar/Tasks + Drive writes bypass doors — cal.write, cal.tasks, docs.drive, docs.archive'
-column: backlog
-updated: 2026-12-06 16:49
+column: done
+updated: 2026-12-09 09:16
 brief: 'SEC-1901 audit: calendar/tasks/gdrive mutations use OAuth tokens held on the ada backend; CALENDAR_WRITE_TOOLS/DRIVE_TOOLS
   + confirm gates are in-lane only. No door exists for Google writes.'
 priority: low
@@ -37,3 +37,102 @@ comms:
 - at: 2026-12-06 16:49
   from: devin
   text: card captured via board-api
+- at: 2026-12-09 08:38
+  from: chaba
+  text: classified as devin (fallback conf 0.06)
+- at: 2026-12-09 08:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 08:42
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 08:57
+  from: tony-dell
+  text: claimed
+- at: 2026-12-09 08:58
+  from: chaba
+  text: started devin-task-25691209-085825-finding-from-docs-reports-nest on tony-dell (dispatch)
+- at: 2026-12-09 08:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-write-door-bypass-audit] audit in progress: 53 non-read rows extracte;
+    [nesttools-write-door-bypass-audit] primer injected 8 lesson(s): runbook docs/kb; [nesttools-devin-dispatch-door]
+    primer injected 8 lesson(s): [nesttools-door-wp-; [nesttools-door-wp-cms-writes] primer injected 8 lesson(s):
+    WP writes from ada-v; [nesttools-write-door-bypass-audit] [mail-ci-cardify] CI failure mail (hotmail):; [nesttools-write-door-bypass-audit]
+    [mail-ci-cardify] CI fail'
+- at: 2026-12-09 09:05
+  from: devin
+  text: 'investigating: verified live — drive/docs writes actually terminate at the doc-archive service door (idc03:11025,
+    X-API-Key; audit premise corrected), while cal.write/cal.tasks are genuinely direct-to-Google via google_calendar.py
+    OAuth on ada backends. Recording per-row verdicts in ssot.tools.yml + trail doc.'
+- at: 2026-12-09 09:07
+  from: devin
+  text: 'DONE — verdicts recorded for all 4 rows (commit d6c72f2 on dispatch branch). CORRECTION to audit premise:
+    docs.drive + docs.archive are door-enforced — all actions terminate at the doc-archive service (idc03:11025,
+    X-API-Key) which holds the Drive OAuth; verified live (/health ok, unauth writes 401, session-audit error fingerprint
+    matches doc_archive.py). cal.write + cal.tasks are genuinely lane-only → accepted-risk-with-reason (narrow scopes
+    calendar.events+tasks, per-identity OAuth incl. kk ow'
+- at: 2026-12-09 09:13
+  from: tony-dell
+  text: 'finished (ok): exit=0 ontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691209-085825-finding-from-docs-rep'
+- at: 2026-12-09 09:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 09:13
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 09:13
+  from: chaba
+  text: pushed dispatch/25691209-085825-finding-from-docs-reports-nest to origin
+- at: 2026-12-09 09:13
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 09:13
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-09 09:13
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out,
+    tests/board/test_lane_envelope_staging.py::QueueEnvelopeStagingTest::test_staged_card_claims_on_capable_host'
+- at: 2026-12-09 09:13
+  from: chaba
+  text: auto-merged a8094ec4 (dispatch/25691209-085825-finding-from-docs-reports-nest) → origin/master
+- at: 2026-12-09 09:13
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691209-085825-finding-from-docs-reports-nest,
+    branch dispatch/25691209-085825-finding-from-docs-reports-nest'
+- at: 2026-12-09 09:16
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691209-085825-finding-from-docs-reports-nest.service:
+    Consumed 2min 45.552s CPU time over 9min 45.760s wall clock time, 1.3G memory peak, 647.2M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-09 08:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 09:16
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,137 @@
+id: ada-scenario-runner-staged-drift-auto-stage
+title: ada-scenario-runner staged files drift — auto-stage on repo-sync (gate fix sat undeployed ~1.5h)
+column: done
+updated: 2026-12-09 06:04
+brief: 'install.sh staging is manual: ac83c56 merged 17:31 but idc03''s staged provider-gate stayed the Nov-25 copy
+  until hand-installed 18:53; the 17:17 hourly fire fail-looped ~1h38m in between. Same drift caused the 12-day
+  --live-url divergence this card fixed.'
+priority: medium
+tags:
+- ops
+- ada
+spec: 'Goal: staged copies under ~/.local/share/ada-scenario-runner/ (scenario-provider-gate.py, chaba_event.py,
+  scenario-suite-run.sh) refresh automatically when the repo files change, without a full install.sh (image rebuild
+  + timer re-arm is overkill for script-only changes). Suggested: extend install.sh with a --stage-only mode (skip
+  podman build + cp quadlets) and invoke it from idc03''s chaba-repo-sync ExecStartPost when scripts/ada/scenario-provider-gate.py
+  or scenario-suite-run.sh changed in the pull; or a systemd.path unit watching the repo paths. Constraint from
+  install.sh comments: staged copies exist so a stale/divergent repo checkout never breaks weekly suites — keep
+  staging, just automate it. Verify: touch repo gate -> next repo-sync -> staged file mtime updates; smoke ExecCondition
+  picks it up.'
+ref: OPS-2067
+comms:
+- at: 2026-12-07 19:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:49
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-08 20:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.94 > 0.7)'
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.50 > 1.5)'
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.10 > 0.7)'
+- at: 2026-12-08 20:50
+  from: con01
+  text: claimed
+- at: 2026-12-08 20:51
+  from: chaba
+  text: started devin-task-20261208-205123-goal-staged-copies-under-local on con01 (dispatch)
+- at: 2026-12-08 20:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and
+    unt; [ada-scenario-smoke-failure-loop-burning-fe82b2] DONE (deploy-gap closeout). Pri; [ada-scenario-smoke-failure-loop-burning-fe82b2]
+    re-dispatch 18:51: prior fix (a; [local-bin-census-inventory-local-bin-fle-68ebd7] primer injected 8 lesson(s):
+    D; Merging a fix ≠ deploying it: the smoke gate runs a *staged* copy in ~/.local/sh; Never delete stale ~/.local/bin
+    copies in the same change tha'
+- at: 2026-12-08 20:58
+  from: devin
+  text: 'investigating: found git-safe-pull.sh tail already self-heals ~/.local/bin via sync-runner-tools.sh — plan
+    is same hook for the ada-scenario-runner staged dir: new stage-sync.sh (guarded auto mode + --force), install.sh
+    --stage-only delegates to it, drift-check PAYLOAD extended to cover gate+chaba_event (currently blind to exactly
+    the files that drifted)'
+- at: 2026-12-08 21:05
+  from: devin
+  text: 'DONE (dispatch d38aedb8f55, branch dispatch/20261208-205123-goal-staged-copies-under-local). Chose the
+    git-safe-pull tail hook over ExecStartPost/path-unit: new stacks/services/ada-scenario-runner/stage-sync.sh
+    owns the payload manifest — auto mode runs every repo-sync tick, guarded to the canonical exec checkout + provisioned
+    hosts only, skips dirty/syntax-broken sources, repo-wins, stage-sync.disabled hold. install.sh delegates staging
+    (--force) + gains --stage-only. drift-check PAYLOAD extend'
+- at: 2026-12-08 21:12
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261208-205123-goal-staged-copies-under-local/transcript.json
+    | devin-task-2'
+- at: 2026-12-08 21:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 21:12
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 21:12
+  from: chaba
+  text: pushed dispatch/20261208-205123-goal-staged-copies-under-local to origin
+- at: 2026-12-08 21:12
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-08 21:12
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 21:17
+  from: chaba
+  text: 'merge-sweep: merged 4090725a (dispatch/20261208-205123-goal-staged-copies-under-local from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-205123-goal-staged-copies-under-local.md)
+    — auto-closed'
+- at: 2026-12-08 21:17
+  from: local
+  text: 'pub milestone: card verified: ada-scenario-runner-staged-drift-auto-stage on idc03 — merged 4090725a (dispatch/20261208-205123-goal-staged-copies-under-local
+    from con01) -> origin/master — verified — auto- — merged 4090725a (dispatch/20261208-205123-goal-staged-copies-under-local
+    from con01) -> origin/master — verified — auto-closed [evt-6ad67d41bda0927b]'
+- at: 2026-12-08 21:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-205123-goal-staged-copies-under-local,
+    branch dispatch/20261208-205123-goal-staged-copies-under-local on con01'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (56f5655) [2026-12-08T14:20]
+    — maps to OPS-2067'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (752f2eb) [2026-12-08T14:20]
+    — maps to OPS-2067'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4090725) [2026-12-08T14:19]
+    — maps to OPS-2067'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (56f5655) [2026-12-08T14:19]
+    — maps to OPS-2067'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (4090725) [2026-12-08T14:17]
+    — maps to OPS-2067'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261208-205123-goal-staged-copies-under-local/transcript.json
+    | devin-task-20261208-205123-goal-staged-copies-under-local.service: Consumed 1min 28.858s CPU time, 565.2M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-08 20:50
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-205123-goal-staged-copies-under-local.md

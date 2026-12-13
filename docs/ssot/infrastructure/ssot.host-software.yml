@@ -91,12 +91,24 @@ capabilities:
       devin-cli-fleet-update-20261108). Fleet ran 3000.10.35–3000.15.14
       mixed on 2026-12-01; drift shows in probe detail for the weekly
       host-ready-check / verify-host-software reports.
+  devin_desktop:
+    probe: "dpkg-query -W -f='${Package} ${Version}' devin-desktop"
+    bootstrap: manual
+    note: >-
+      Devin Desktop GUI .deb (windsurf-stable apt repo) — declared only
+      on the ansible `devin_desktop_hosts` group (tony-dell, tony-omen,
+      tony-macbook, mn01); servers never carry it, which is why it is
+      not in their capability lists. Upgrades are owned by
+      ansible/playbooks/devin-desktop-update.yml (approval-gated);
+      version is REPORTED not gated here — probe gives the audit lane
+      visibility the playbook asserts alone did not have
+      (conformance-devin-desktop-capability, 2026-12-13).
 
 hosts:
   tony-dell:
-    capabilities: [python3, venv, node, podman, opencode, devin_cli]
+    capabilities: [python3, venv, node, podman, opencode, devin_cli, devin_desktop]
   tony-omen:
-    capabilities: [python3, venv, python_ml, python_ml_gpu, ollama_bge_m3, opencode, devin_cli]
+    capabilities: [python3, venv, python_ml, python_ml_gpu, ollama_bge_m3, opencode, devin_cli, devin_desktop]
   con01:
     capabilities: [python3, venv, python_ml, ollama_bge_m3, opencode, devin_cli]
   idc02:
@@ -105,8 +117,8 @@ hosts:
     capabilities: [python3, venv, ollama_bge_m3, podman, opencode, devin_cli]
   kk-mac:
     capabilities: [python3, venv, ollama_bge_m3]
-  kk-macbook:
-    capabilities: [python3, venv, devin_cli, opencode]
-    note: laptop — often offline; unreachable is informational, not a defect
+  tony-macbook:
+    capabilities: [python3, venv, devin_cli, opencode, devin_desktop]
+    note: laptop — often offline; unreachable is informational, not a defect. Key renamed from kk-macbook 2026-12-13 — kk-macbook is a dead tailnet identity that resolves nowhere, so host-ready-check could never probe this host; tony-macbook is the live inventory/ssh name (sw_key_map now self-maps).
   mn01:
-    capabilities: [python3, venv, devin_cli, opencode]
+    capabilities: [python3, venv, devin_cli, opencode, devin_desktop]

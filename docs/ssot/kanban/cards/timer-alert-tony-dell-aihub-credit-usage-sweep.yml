@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
 column: backlog
-updated: 2026-12-05 15:19
+updated: 2026-12-13 18:06
 priority: high
 tags:
 - timer-alert
@@ -128,6 +128,127 @@ comms:
     3.55, on_demand 6.97). The crit is real (AI Hub credits nearly gone — spend decision for Tony), but exit-code-on-crit
     makes the unit look failed every run -> alert loop. Suggest SuccessExitStatus or exit-0-with-crit-in-report;
     the alert should key off balance threshold, not unit Result.'
+- at: 2026-12-06 18:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 14:42 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 18:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-06 21:02
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-06 21:02
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-06 20:42) of `aihub-credit-usage-sweep.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host.
+    See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-06 21:13
+  from: devin
+  text: '[still suspicious] Last run (12-06 20:42) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-13 17:13
+  from: devin
+  text: 'evidence: exit 1 after 1m46s — one of the credit probes (AI Studio/GCP/Devin usage) fails. queued.'
+- at: 2026-12-13 17:13
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 17:13
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:13
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.17 > 0.75)'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.88 > 0.7)'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 17:16
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:16
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 17:17
+  from: chaba
+  text: started devin-task-20261213-171734-the-goal-is-to-investigate-the on tony-macbook (dispatch executor=claude)
+- at: 2026-12-13 17:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper
+    (Lo; [job-auto-health-tony-dell] [job-health-sweep] NEW failure on tony_dell: log-shi; [job-auto-health-tony-dell]
+    [job-health-sweep] NEW failure on tony_dell: log-shi; [timer-alert-idc03-embed-lane-lessons] [still suspicious]
+    Last run (12-07 20:31); [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [job-auto-health-con01]
+    [job-health-sweep] NEW failure on con'
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'DIAGNOSED 2026-12-13 (read-only): unit is NOT crashing — aihub-credit-usage-sweep.py exits 0/1/2/3 = ok/warn/crit/error
+    by design (ssot.jobs.yml expected_alert_exit:true). Journal retention on tony-dell starts 12-10 so the 12-04
+    14:42 run is rotated out; card evidence shows ExecMainStatus=2 = crit (real signal: Devin remaining_balance_usd
+    3.55, Gemini prepaid depleted). Retained journal: 12-10→12-11 exit 3 = extension not consuming (Chrome closed
+    ~55h; self-heal added); 12-12→12-13 exit 1 = all '
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'Dispatch complete — diagnosis posted above. Deliverables: docs/ssot/jobs/ops/2026-12-13-aihub-credit-usage-sweep-exit-code-diagnosis.yml
+    (committed on dispatch branch 4795398), follow-up card timer-sentinel-expected-alert-exit-gap (OPS-2335). No
+    state modified; safe to close as diagnosed — unit exits nonzero by design on warn/crit.'
+- at: 2026-12-13 17:24
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-171734-the-goal-is-to-investigate-the no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 17:25
+  from: chaba
+  text: 'merge-sweep: merged f8e7162b (dispatch/20261213-171734-the-goal-is-to-investigate-the from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-171734-the-goal-is-to-investigate-the.md)
+    — auto-closed'
+- at: 2026-12-13 17:25
+  from: local
+  text: 'pub milestone: card verified: timer-alert-tony-dell-aihub-credit-usage-sweep on idc03 — merged f8e7162b
+    (dispatch/20261213-171734-the-goal-is-to-investigate-the from tony-macbook) -> origin/master — verified — merged
+    f8e7162b (dispatch/20261213-171734-the-goal-is-to-investigate-the from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-ef85c8f24c5eafd9]'
+- at: 2026-12-13 17:25
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-171734-the-goal-is-to-investigate-the,
+    branch dispatch/20261213-171734-the-goal-is-to-investigate-the on tony-macbook'
+- at: 2026-12-13 17:27
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:27
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 14:46) of `aihub-credit-usage-sweep.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host.
+    See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 17:37
+  from: devin
+  text: '[still suspicious] Last run (12-13 14:46) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-13 17:50
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 17:57
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:57
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 14:46) of `aihub-credit-usage-sweep.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host.
+    See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: rc=1 at 14:46 but journal grep shows no error lines — the script likely logs detail to
+    a file, not stdout/journal. Check the job''s own log/report path for the real error before dispatching blind.'
+- at: 2026-12-13 18:06
+  from: devin
+  text: '[still suspicious] Last run (12-13 14:46) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to
@@ -136,3 +257,19 @@ spec: The goal is to investigate the failing systemd user timer 'aihub-credit-us
   the exact error cause found in the journal logs.
 action:
   status: done
+  type: dispatch
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:24
+  verified: true
+claim:
+  since: 2026-12-13 17:16
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:25
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-171734-the-goal-is-to-investigate-the.md

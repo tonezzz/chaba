@@ -1,0 +1,54 @@
+id: devnestha-gold-topic-report
+title: DevNestHA 'Gold trade' topic + 30-min intraday gold suggestion report
+column: done
+updated: 2026-12-10 10:02
+brief: Tony asked for a dedicated gold section in the DevNestHA Telegram forum carrying an intraday market+suggestion
+  report every 30min during the trading window. Extends OPS-2091 (ladder suggestions) to a live surface.
+priority: medium
+spec: '1) Create forum topic ''Gold trade'' in DevNestHA supergroup, register as project binding (project_id=gold-trade)
+  in devnest topics.json + project manifest on idc03 so /send project_id routing and in-topic commands work. 2)
+  New ~/gold-eval/gold_tg_report.py on tony-dell (same pattern as watch.py/my_gold.py): reuse watch.yahoo_last +
+  paper_trade.load; compute trend-gated bias (eval_steps ladder_trend rules: ACCUMULATE r5<=0&thb<=med20&thb<=34.85&xau>sma200;
+  DISTRIBUTE r5>3%&thb>med20&30.90<=thb<=34.85); render compact card = market line (XAU, USD/THB, USD/BG, THB/BG
+  vs GATA floor 60750, r5), position (66 BG, recent 15BG@1738.41, asks 5@1800+5@1810, zone), suggestion (HOLD or
+  BUY 5BG-clip rungs / SELL thirds-of-66 rungs in USD/BG). 3) POST via ssh idc03 -> 127.0.0.1:8919/send {text, message_thread_id,
+  project_id=gold-trade}. 4) Cron */30 6-23 * * * + */30 0-5 * * 6 on tony-dell, stale-feed guard like watch.py
+  (>3h skip).'
+ref: KNB-2097
+comms:
+- at: 2026-12-08 16:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 16:45
+  from: devin
+  text: 'Done 2026-12-08. Verified: topic ''Gold trade'' created (thread_id=287), bound as project gold-trade in
+    topics.json + projects/gold-trade/project.json on idc03; test POST /send -> 200, card landed in topic. gold_tg_report.py
+    live on tony-dell ~/gold-eval, cron */30 6-23 + */30 0-5 Sat installed (backup /tmp/cron.bak). First auto-post
+    next :00/:30 tick. Note: gold-eval cron jobs (watch.py, my_gold.py, gold_tg_report.py) are raw crontab, not
+    declared in ssot.jobs.yml — same as existing siblings; fla'
+- at: 2026-12-08 16:45
+  from: devin
+  text: closed by devin
+- at: 2026-12-08 17:04
+  from: devin
+  text: 'Hardening pass (Tony-requested weakpoint review): 1) gold_position.json is now single source for position/asks/floor
+    — watch.py, my_gold.py, gold_tg_report.py all read it (edit file when orders change in YLG app). 2) Report shows
+    ACC/DIS gate pass-fail lines so HOLD is explainable. 3) WARN line when lab daily data >4d stale. 4) send_tg
+    verifies relay {ok:true} — last_ok only writes on confirmed delivery. 5) New gold_report_watchdog.py (cron 7,37
+    + Sat 0-5) alerts Tony''s Ada DM via :8911 if no su'
+- at: 2026-12-08 20:22
+  from: devin
+  text: 'Edit-in-place upgrade (2026-12-08 ~20:20): relay /send now returns message_id and accepts edit_message_id
+    (chaba 40a8f56, live on idc03). Reporter computes a change signature (bias + ACC/DIS gate pattern + zone + floor
+    side + lab-stale flag); identical signature EDITS the existing card, any flip POSTs a new one. Verified live:
+    run1 mode=post mid=308, run2 mode=edit mid=308 ok=True. Topic now accumulates one card per meaningful change
+    instead of ~36/day. State file gains message_id+signature; edi'
+- at: 2026-12-10 10:02
+  from: devin
+  text: 'KNB-2097 migration note (OPS-2107, card chaba-gold-bot-dedicated-surface): gold reports+alerts are moving
+    off this topic to dedicated @ChabaGoldBot group. gold_tg_report.py, watch.py zone alerts and gold_report_watchdog.py
+    now auto-select transport — direct Bot API when ~/.config/secrets/gold-tg-bot.env exists on tony-dell, else
+    this relay :8919 thread 287 fallback. Once creds land, thread 287 stops receiving posts and stays as archive
+    (no deletion). Edit-in-place signature logic carries over to'
+action:
+  status: done

@@ -1,0 +1,151 @@
+id: container-unmanaged-codify-25-running-co-01fe28
+title: 'container-unmanaged-codify: ~25 running containers have no quadlet (podman-census follow-up)'
+column: done
+updated: 2026-12-06 19:35
+priority: medium
+tags:
+- containers
+- quadlet
+- drift
+- ansible
+spec: 'podman-census-audit first sweep found RUNNING containers with no matching quadlet in ~/.config/containers/systemd/
+  — hand `podman run` drift bypassing the declared unit layer. Verified live 2026-12-06 ~18:00.
+
+
+  UNMANAGED running containers by host:
+
+  - idc02 (~10): mddb-ops, gods-eye-view-api, gesture-relay, vcast-real-6, vcast-real-7, mddb-lab, gracious_sanderson
+  (random-name drift!), gev-gemini, gev-cmd-relay, web
+
+  - idc03 (~5): trade-api, yomi-api, vcast-headless-2, vcast-headless-4 (+1)
+
+  - tony-dell (~3): raceman-php, chaba-postgres-16, redis (verify vs docker/quadlet first — dell may use docker)
+
+  - mn01 (~2): icloud-mcp, notebooklm-mcp, xmeye-vms-vnc
+
+  - tony-omen (1): raceman-web
+
+
+  For each: (a) if legit service → author .container quadlet from `podman inspect` (labels, env-file refs to ~/.config/secrets/,
+  volumes, host network), commit to ansible/files/<host>/containers/, cut over via container-quadlet-converge.yml
+  pattern (stop hand container -> quadlet generate -> start; preserve volumes); (b) if stale/abandoned → stop+rm
+  with evidence.
+
+
+  EXCLUDE: litellm/litellm-db on idc02 — quadlets exist (MEM-1879 migration in-flight, another session active).
+
+
+  Done when: podman-census-audit reports UNMANAGED=0 fleet-wide (or every survivor has a written justification in
+  card comms).'
+ref: OPS-1929
+comms:
+- at: 2026-12-06 17:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 18:51
+  from: devin
+  text: 'PROGRESS (commit 12a48229c54) — 7 of ~19 quadlet-ified + verified live, 1 retired.
+
+
+    KEY FINDING: 4 idc02 containers (gesture-relay, gev-gemini, gev-cmd-relay, mddb-ops) were NOT hand podman-run
+    — they had hand-written systemd .service units wrapping podman run (invisible to podman-census-audit which only
+    checks quadlets). podman rm triggered systemd Restart=which recreated them — caught mid-flight, converted properly
+    instead.
+
+
+    DONE + VERIFIED:
+
+    - idc02/web (caddy :8099) — 200
+
+    - idc02/gods-eye-vie'
+- at: 2026-12-06 19:21
+  from: devin
+  text: 'DONE — census clean. podman-census-audit.py --json 2026-12-06T12:17Z: UNMANAGED=0 on all 6 hosts (idc02=22,idc03=20,con01=3,dell=9,omen=7,mn01=4
+    containers; survivors are quadlet-managed, allowlisted vcast-*/mddb-lab, or EPHEMERAL-classified agent containers).
+
+
+    All ~19 migrated: quadlets in ansible/files/<host>/containers/, cut over live, verified per-service. Commits:
+    12a48229c54 (7 idc02/omen), 91d7c63bae8 (yomi-api, trade-api, dell web, icloud-mcp — secrets via EnvironmentFile=%h/.config/secr'
+- at: 2026-12-06 19:21
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-06 19:21
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 19:21
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 19:21
+  from: con01
+  text: claimed
+- at: 2026-12-06 19:21
+  from: tony
+  text: moved doing -> review
+- at: 2026-12-06 19:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-json-provider-block-not-codified] primer injected 8 lesson(s): Job
+    sec; [runner-fleet-health-host-regex-gap] [triage] Live evidence 2026-11-25: health.f; [secrets-converge-apply-is-not-a-clean-no-209bfd]
+    TRUE drift (ansible-native aud; Parked .service files do NOT stop quadlet zombies: podman-user-generator regener;
+    [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-worktree-audit-alert]
+    RE-AUDIT 2026-11-27 ~15:20 (id'
+- at: 2026-12-06 19:25
+  from: devin
+  text: 'VERIFY (dispatch 20261206-192407): re-ran scripts/ops/podman-census-audit.py --json --dry-run live 2026-12-06T12:25Z
+    from con01 — UNMANAGED=0 on all hosts: idc02=22, idc03=19, mn01=4, tony-dell=9, tony-omen=7 containers all quadlet-managed;
+    survivors are quadlet-managed or allowlisted (vcast-*, mddb-lab) or EPHEMERAL-classified. Prior commits 12a48229c54
+    + 91d7c63bae8 confirmed ancestors of dispatch branch; quadlets present on hosts. Card done-condition met — no
+    new commits needed.'
+- at: 2026-12-06 19:25
+  from: devin
+  text: 'no-op: card work already landed upstream (commits 12a48229c54, 91d7c63bae8); this dispatch re-verified
+    UNMANAGED=0 live — zero commits required.'
+- at: 2026-12-06 19:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-192407-podman-census-audit-first-swee no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 19:31
+  from: chaba
+  text: 'merge-sweep: merged fe549536 (dispatch/20261206-192407-podman-census-audit-first-swee from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-192407-podman-census-audit-first-swee.md)
+    — auto-closed'
+- at: 2026-12-06 19:31
+  from: local
+  text: 'pub milestone: card verified: container-unmanaged-codify-25-running-co-01fe28 on idc03 — merged fe549536
+    (dispatch/20261206-192407-podman-census-audit-first-swee from con01) -> origin/master — verified — auto- — merged
+    fe549536 (dispatch/20261206-192407-podman-census-audit-first-swee from con01) -> origin/master — verified —
+    auto-closed [evt-50db037304a58661]'
+- at: 2026-12-06 19:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-192407-podman-census-audit-first-swee,
+    branch dispatch/20261206-192407-podman-census-audit-first-swee on con01'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 19:35
+  from: chaba
+  text: banked 11 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 19:35
+  from: chaba
+  text: pushed dispatch/20261206-192407-podman-census-audit-first-swee to origin
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 19:30
+  verified: true
+claim:
+  since: 2026-12-06 19:21
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 19:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-192407-podman-census-audit-first-swee.md

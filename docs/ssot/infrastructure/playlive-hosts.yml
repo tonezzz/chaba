@@ -46,9 +46,20 @@ hosts:
       re-provisioned (then this entry goes back to the tunnel endpoint).
     available: false
   tony-macbook:
-    cdp: http://127.0.0.1:9229
-    description: RETIRED 2026-10-11 — was Chrome CDP on macOS via SSH tunnel; host is Linux now, no CDP endpoint provisioned
-    available: false
+    cdp: http://127.0.0.1:9228
+    description: >-
+      Chrome CDP on tony-macbook loopback :9228 — REVIVED 2026-12-06 via
+      deploy-playlive-browser.yml (playlive_browser inventory group):
+      playlive-chrome.service runs headless=new Chrome on the cloned
+      profile ~/.config/playlive-chrome (clone carries profile metadata;
+      Google session needs ONE sign-in inside this profile — os_crypt
+      portal binds cookie keys per user-data-dir on Chrome 158+, so
+      cloned session cookies do not decrypt). Local playlived on
+      :9231 (per_host.tony_macbook.playlive_url). Used for the Colab
+      connect/cell lane — colab-mcp bridge tabs route here through
+      chrome-cdp-open.sh ($BROWSER). Was retired 2026-10-11 on macOS;
+      host is Linux now.
+    available: true
 
 per_host:
   idc02:
@@ -57,6 +68,8 @@ per_host:
     playlive_url: http://idc02.taila0626a.ts.net:9240
   tony_omen:
     playlive_url: http://idc02.taila0626a.ts.net:9240
+  tony_macbook:
+    playlive_url: http://127.0.0.1:9231
 
 failover:
   idc02:

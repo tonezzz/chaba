@@ -5,3 +5,4 @@ Description=Timer timeline sweep (collects all hosts' timer/service states) (job
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/timer-timeline-update.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job timer-timeline-update --host tony_omen --unit %n

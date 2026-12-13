@@ -1,0 +1,147 @@
+id: ylg-email-gold-position-sync
+title: YLG email to gold_position.json auto-sync
+column: done
+updated: 2026-12-12 17:54
+brief: Parse YLG Gold Wallet Hotmail and auto-update gold_position.json on tony-dell. Manual reconciliation 2026-12-12
+  took ~30min; should be a scheduled job.
+priority: medium
+tags:
+- gold
+- automation
+spec: 'Source: tonezzz@hotmail.com via scripts/hotmail-graph.py (~/bank-harvest on tony-dell). YLG sender ylggoldwallet@ylgcorporation.co.th
+  (new domain; legacy ylgbullion.co.th). Signals: Daily Statement PDFs (daily_YYYYMMDD_00231489.pdf, authoritative
+  balances + txn ids like S-20261211-18956), Monthly Statement PDFs (B/F + monthly BUY/SELL aggregates), inline
+  order confirmations (no attachment; Thai body has order no B-/S-YYYYMMDD-NNNN, qty BG, spot USD/BG, USD total).
+  Target: ~/gold-eval/gold_position.json schema — position_bg, recent_bg/recent_cost_usd_bg, asks, usd_lots (unconverted
+  sell proceeds for the 21d USD-to-THB tracker), buy_lots provenance. Consumers: watch.py/my_gold.py/gold_tg_report.py
+  via watch.py normalizer. Constraints: confirmations have NO attachment (parse inline body); mail-read --full breaks
+  on some message IDs (plain mail-read works); merge-not-overwrite so manual edits survive; fire only on authoritative
+  daily-statement balances or confirmed order mails. Complement slip-watch.py (Immich photos) which covers photo
+  evidence only.'
+ref: OPS-2201
+comms:
+- at: 2026-12-12 16:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 16:51
+  from: devin
+  text: 'Methodology notes recovered from tony-dell /tmp/gold-ledger-notes.md (was ephemeral, now durable here):
+    (1) Purity: YLG trades Thai 96.5% baht-gold — 1 BG = 15.244g x 0.965 = 14.710g pure; spot factor 0.4729 (NOT
+    0.490 — earlier figures overstated ~3.5%). (2) P&L method: per-lot unrealized = (spot_USD_per_BG_965 - price_usd_per_bg)
+    x weight_bg; realistic sell ~2% below spot-equivalent (shop buy-back spread — get live quote); THB conversion
+    at transaction-date FX for cost basis, current USDTHB fo'
+- at: 2026-12-12 17:13
+  from: devin
+  text: 'Correction to spec (2026-12-12): YLG sell proceeds settle THB-direct via the Paotang rail — USD is only
+    the pricing unit, never held. Do NOT populate usd_lots (the 21d USD->THB tracker) from YLG sell confirmations.
+    Verified: no KBank FX alerts in Dec despite Tony converting — because there was nothing to convert at bank level.
+    usd_lots cleared.'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-12 17:16
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.15 > 0.7)'
+- at: 2026-12-12 17:17
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:17
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-12 17:19
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 17:19
+  from: chaba
+  text: started devin-task-20261212-171951-source-tonezzz-hotmail-com-via on tony-macbook (dispatch)
+- at: 2026-12-12 17:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): Migrate-title-only (no /lesson re-file) is the right tool for UNFLAGGED lessons:;
+    `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson; `git rev-parse --absolute-git-dir`
+    vs `--git-common-dir` is a reliable linked-wo; mn01''s github_deploy key is chaba-scoped (push to tonezzz/mddb
+    denied); mddb-for; [audit-gap-boot-target-display-manager-dr-2d2274] auto-merge not done: push: To ; [chaba-gold-bot-dedicated-surface]
+    [mail-ci-cardify] CI failu'
+- at: 2026-12-12 17:23
+  from: devin
+  text: 'Exchange slips DO exist in the slip database (gdrive:takeout-nest/classified/iphone-slips/*.json, verdict.kind=bank_transfer,
+    filed under Gold Trading Slips/Other Slips/). Verified conversions: IMG_9833 Dec-11 $18,050.10->613,522.90THB
+    + IMG_9843 Dec-11 $8,780->298,081THB (Krungthai FX). Also reverse: THB->USD FX funds buys (IMG_9772, IMG_9766).
+    Auto-sync spec addition: parse FX slips to reconcile usd_lots conversions — the 21d USD->THB tracker CAN be
+    verified from slips even though bank-alert e'
+- at: 2026-12-12 17:32
+  from: devin
+  text: 'DONE (dispatch). Built experiments/gold-thb-usd-causality/live/ylg_email_sync.py + job ylg-email-sync (tony_dell,
+    30m) in ssot.jobs.yml, rendered units committed. Parses daily/monthly statement PDFs (authoritative balances,
+    txn id == order id) + inline Thai order confirms; merge-updates ~/gold-eval/gold_position.json (position_bg
+    from newest daily close, buy_lots append+LIFO on sync-owned entries only, recent_* recompute; asks/usd_lots/manual
+    untouched). Verified live sandboxed on tony-dell: 273'
+- at: 2026-12-12 17:33
+  from: tony-macbook
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261212-171951-source-tonezzz-hotmail-com-via/transcript.json
+    | devin-task-20261212-1'
+- at: 2026-12-12 17:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 17:33
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:33
+  from: chaba
+  text: pushed dispatch/20261212-171951-source-tonezzz-hotmail-com-via to origin
+- at: 2026-12-12 17:33
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-12 17:33
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 17:37
+  from: chaba
+  text: 'merge-sweep: merged cc99e5e1 (dispatch/20261212-171951-source-tonezzz-hotmail-com-via from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-171951-source-tonezzz-hotmail-com-via.md)
+    — auto-closed'
+- at: 2026-12-12 17:37
+  from: local
+  text: 'pub milestone: card verified: ylg-email-gold-position-sync on idc03 — merged cc99e5e1 (dispatch/20261212-171951-source-tonezzz-hotmail-com-via
+    from tony-macbook) -> origin/master — verified — merged cc99e5e1 (dispatch/20261212-171951-source-tonezzz-hotmail-com-via
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-64b96f720acfdfe8]'
+- at: 2026-12-12 17:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-171951-source-tonezzz-hotmail-com-via,
+    branch dispatch/20261212-171951-source-tonezzz-hotmail-com-via on tony-macbook'
+- at: 2026-12-12 17:54
+  from: devin
+  text: 'Deployed + verified (parallel-session collision resolved): a second implementation ylg_position_sync.py
+    was written same-day before a2c39e7 landed — removed it (commit 7b4e80f, pushed) so ylg-email-sync is the single
+    owner. Seeded gold_position.json for the merge contract: kept 46 BG pre-Nov-16 held lots as manual entries,
+    dropped the 4 recent buys so sync owns them. Rendered+installed ylg-email-sync.timer on tony-dell; first run
+    SUCCESS: bootstrap ingested 6 stmts + confirms incl. the two Dec-0'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261212-171951-source-tonezzz-hotmail-com-via/transcript.json | devin-task-20261212-171951-source-tonezzz-hotmail-com-via.service:
+    Consumed 55.027s CPU time over 12min 34.507s wall clock time, 400.9M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-12 17:19
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-171951-source-tonezzz-hotmail-com-via.md

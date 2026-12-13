@@ -19,7 +19,8 @@ Usage:
   memory-distill.py --dry-run           # print candidates, no writes
   memory-distill.py --instance tony --since-days 14
   memory-distill.py --emit              # chaba-event when drafts land
-Env: GEMINI_API_KEY (required), ADA_MEMORY_MDDB_URL, ADA_SUMMARY_MODEL,
+Env: GEMINI_API_KEY (required), ADA_MEMORY_MDDB_URL, MDDB_OPS_URL
+(ops plane for recall-summary reads), ADA_SUMMARY_MODEL,
      GEMINI_BASE_URL (set to the LiteLLM gateway to route via it — see
      scripts/ada/gemini_rest.py)
 """
@@ -52,6 +53,9 @@ PER_DOC_CHARS = 3000
 MAX_PROMPT_CHARS = 120_000
 MAX_DOCS_PER_CHUNK = 30
 DEDUP_SCORE = 0.82  # top vector hit above this = already known, skip
+# recall-summary-* lives on the ops plane; banks stay on the memory plane.
+MDDB_OPS = os.environ.get(
+    "MDDB_OPS_URL", "http://100.123.163.11:11025/v1").rstrip("/")
 
 
 def load_writable_banks() -> dict[str, dict]:
@@ -255,10 +259,11 @@ def mval(doc: dict, field: str) -> str:
     return str(v[0] if isinstance(v, list) else v)
 
 
-def distill_instance(mddb: "ada_sync.Mddb", instance: str,
-                     banks: dict[str, dict], args, state: dict) -> int:
+def distill_instance(mddb: "ada_sync.Mddb", mddb_ops: "ada_sync.Mddb",
+                     instance: str, banks: dict[str, dict], args,
+                     state: dict) -> int:
     coll = f"ada-ha-recall-summary-{instance}"
-    docs = mddb.list_docs(coll)
+    docs = mddb_ops.list_docs(coll)
     seen = set(state.get(instance, []))
     sessions = []
     for d in docs:
@@ -330,6 +335,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mddb", default=ada_sync.MDDB)
+    ap.add_argument("--mddb-ops", default=MDDB_OPS,
+                    help="ops plane for ada-ha-recall-summary-* reads")
     ap.add_argument("--instance", action="append",
                     help="limit to instance(s); default = all writable-bank "
                          "instances")
@@ -348,9 +355,10 @@ def main() -> int:
 
     state = load_state()
     mddb = ada_sync.Mddb(args.mddb, timeout=120)
+    mddb_ops = ada_sync.Mddb(args.mddb_ops, timeout=120)
     total = 0
     for inst in instances:
-        total += distill_instance(mddb, inst, banks, args, state)
+        total += distill_instance(mddb, mddb_ops, inst, banks, args, state)
     if not args.dry_run:
         save_state(state)
     if args.emit and total:

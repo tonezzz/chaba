@@ -31,6 +31,22 @@ Config (env):
                         protect the free lane (card
                         embed-free-lane-daily-budget). A caller-set
                         x-embed-lane header always wins.
+  EMBED_POOL_CAPACITY_URL  MDDB base (…/v1) to read per-host capacity
+                        records from (embed-pool-capacity collection,
+                        written by scripts/embed/embed-pool-capacity-
+                        producer.py on each enabled host — card
+                        embed-pool-capacity-aware-racing, Phase 2).
+                        Empty/unset = capacity weighting disabled.
+  EMBED_POOL_CAPACITY_COLLECTION  default embed-pool-capacity
+  EMBED_POOL_CAPACITY_TTL_S       refetch interval (default 30)
+  EMBED_POOL_CAPACITY_STALE_S     record older than this is treated as
+                        unknown — no penalty (default 600)
+  EMBED_POOL_CAPACITY_DEFER_MS    saturated/not-ready upstreams join the
+                        race this late instead of at t=0 (default 4000)
+  EMBED_POOL_SAT_LOAD_CORE        load_per_core at/above = saturated
+                                                          (default 2.0)
+  EMBED_POOL_SAT_QUEUE_DEPTH      queue_depth at/above = saturated
+                                                          (default 8)
 
 Endpoints:
   POST /api/embed            raced across all upstreams, first 200 wins
@@ -68,9 +84,27 @@ DEAD_COOLDOWN_S = float(os.environ.get("EMBED_POOL_DEAD_COOLDOWN_S", "60"))
 # budgets bulk lanes; ollama upstreams ignore the header).
 LANE = os.environ.get("EMBED_POOL_LANE", "").strip() or None
 
+# Capacity weighting (Phase 2, card embed-pool-capacity-aware-racing):
+# per-host producers publish {embed_ready, load_per_core, queue_depth}
+# to MDDB; the shim deprioritizes saturated upstreams into a late-join
+# tier. Dead-cooldown (_alive) stays the hard floor — capacity only
+# reorders WITHIN the alive set, and unknown/stale/missing records
+# never penalize (fetch failure = today's behavior).
+CAP_URL = os.environ.get("EMBED_POOL_CAPACITY_URL", "").strip().rstrip("/")
+CAP_COLLECTION = os.environ.get(
+    "EMBED_POOL_CAPACITY_COLLECTION", "embed-pool-capacity")
+CAP_TTL_S = float(os.environ.get("EMBED_POOL_CAPACITY_TTL_S", "30"))
+CAP_STALE_S = float(os.environ.get("EMBED_POOL_CAPACITY_STALE_S", "600"))
+CAP_DEFER_S = float(os.environ.get("EMBED_POOL_CAPACITY_DEFER_MS",
+                                   "4000")) / 1000
+SAT_LOAD_CORE = float(os.environ.get("EMBED_POOL_SAT_LOAD_CORE", "2.0"))
+SAT_QUEUE_DEPTH = int(os.environ.get("EMBED_POOL_SAT_QUEUE_DEPTH", "8"))
+
 _stats = {u: {"wins": 0, "fails": 0, "last_ms": 0, "consec": 0,
               "dead_until": 0.0} for u in UPSTREAMS + DEFER_UPSTREAMS}
 _lock = threading.Lock()
+_cap = {"fetched_at": 0.0, "by_upstream": {}}
+_cap_lock = threading.Lock()
 
 
 def _alive(urls):
@@ -101,6 +135,113 @@ def _record(u, ok):
             st["consec"] += 1
             if st["consec"] >= DEAD_AFTER:
                 st["dead_until"] = time.time() + DEAD_COOLDOWN_S
+
+
+def _doc_capacity(doc):
+    """Extract a capacity record from one MDDB search hit. The producer
+    stores the record JSON as contentMd; meta is the fallback for docs
+    written by hand."""
+    raw = doc.get("contentMd") or doc.get("content_md") or ""
+    rec = None
+    if raw:
+        try:
+            rec = json.loads(raw)
+        except Exception:
+            rec = None
+    if not isinstance(rec, dict):
+        m = doc.get("meta") or {}
+
+        def first(k):
+            v = m.get(k)
+            if isinstance(v, list):
+                return v[0] if v else None
+            return v
+        rec = {"upstream": first("upstream"),
+               "embed_ready": str(first("embed_ready")).lower() == "true",
+               "load_per_core": first("load_per_core"),
+               "queue_depth": first("queue_depth")}
+    if not isinstance(rec, dict):
+        return None
+    up = rec.get("upstream")
+    if not up:
+        return None
+    rec = dict(rec)
+    rec["upstream"] = str(up).rstrip("/")
+    if "embed_ready" in rec and not isinstance(rec["embed_ready"], bool):
+        rec["embed_ready"] = str(rec["embed_ready"]).lower() == "true"
+    return rec
+
+
+def _refresh_capacity():
+    """One MDDB search -> upstream->record map. Failures keep the last
+    snapshot; records age out via CAP_STALE_S in _cap_ok."""
+    if not CAP_URL:
+        return
+    try:
+        payload = json.dumps(
+            {"collection": CAP_COLLECTION, "limit": 200}).encode()
+        req = urllib.request.Request(
+            f"{CAP_URL}/search", data=payload,
+            headers={"Content-Type": "application/json"})
+        docs = json.loads(urllib.request.urlopen(req, timeout=8).read())
+    except Exception:
+        return
+    if isinstance(docs, dict):
+        docs = docs.get("documents") or docs.get("results") or []
+    by = {}
+    for d in docs or []:
+        rec = _doc_capacity(d)
+        if rec:
+            by[rec["upstream"]] = rec
+    with _cap_lock:
+        _cap["by_upstream"] = by
+        _cap["fetched_at"] = time.time()
+
+
+def _capacity_loop():
+    while True:
+        _refresh_capacity()
+        time.sleep(max(5.0, CAP_TTL_S))
+
+
+def _cap_ok(u):
+    """True when the upstream should join the race immediately:
+    capacity unknown/stale/missing (no penalty), embed_ready, and under
+    both saturation thresholds. embed_ready=false or saturated upstreams
+    are not dropped — they join CAP_DEFER_S late, and if EVERY alive
+    upstream is penalized the caller races them all anyway."""
+    if not CAP_URL:
+        return True
+    with _cap_lock:
+        rec = _cap["by_upstream"].get(u)
+    if rec is None:
+        return True
+    ts = rec.get("ts")
+    try:
+        if ts is not None and time.time() - float(ts) > CAP_STALE_S:
+            return True
+    except (TypeError, ValueError):
+        pass
+    if rec.get("embed_ready") is False:
+        return False
+    try:
+        if float(rec.get("load_per_core") or 0) >= SAT_LOAD_CORE:
+            return False
+        if int(rec.get("queue_depth") or 0) >= SAT_QUEUE_DEPTH:
+            return False
+    except (TypeError, ValueError):
+        pass
+    return True
+
+
+def _split_by_capacity(urls):
+    """(preferred, delayed) — delayed joins CAP_DEFER_S late. If nothing
+    is preferred, everything races immediately (capacity must never be
+    worse than no capacity)."""
+    pref = [u for u in urls if _cap_ok(u)]
+    if not pref:
+        return list(urls), []
+    return pref, [u for u in urls if not _cap_ok(u)]
 
 
 def _call(upstream, path, body, lane=None, stop=None, sockets=None):
@@ -167,14 +308,18 @@ def _abort_inflight(winner_sock, sockets):
 
 def _race(path, body, lane=None):
     """Fan out to primary upstreams; deferred upstreams join the race
-    only after DEFER_AFTER_S with no winner yet. First 2xx wins. Losing
-    calls are cancelled immediately, not left to run into the timeout."""
+    only after DEFER_AFTER_S with no winner yet. Within each tier,
+    capacity-saturated/not-ready upstreams join CAP_DEFER_S after the
+    tier's on-time members (Phase 2). First 2xx wins. Losing calls are
+    cancelled immediately, not left to run into the timeout."""
     q = []
     threads = []
     sockets = []              # (socket, conn) registered at connect time
     stop = threading.Event()  # set by the winner to abort the other calls
     defer_fired = [False]
+    pending = []              # [join_at, upstream] capacity-delayed joins
     t0 = time.time()
+    deadline = t0 + TIMEOUT
 
     def worker(u):
         try:
@@ -206,17 +351,27 @@ def _race(path, body, lane=None):
         t.start()
         threads.append(t)
 
-    for u in _alive(UPSTREAMS):
+    pref, delayed = _split_by_capacity(_alive(UPSTREAMS))
+    for u in pref:
         spawn(u)
-    deadline = t0 + TIMEOUT
+    for u in delayed:
+        pending.append([t0 + CAP_DEFER_S, u])
     while time.time() < deadline:
         if q:
             return q[0]
+        now = time.time()
         if (DEFER_UPSTREAMS and not defer_fired[0]
-                and time.time() - t0 >= DEFER_AFTER_S):
+                and now - t0 >= DEFER_AFTER_S):
             defer_fired[0] = True
-            for u in _alive_deferred():
+            d_pref, d_delayed = _split_by_capacity(_alive_deferred())
+            for u in d_pref:
                 spawn(u)
+            for u in d_delayed:
+                pending.append([now + CAP_DEFER_S, u])
+        due = [p for p in pending if p[0] <= now]
+        for p in due:
+            pending.remove(p)
+            spawn(p[1])
         time.sleep(0.02)
     # No winner: abort everything still in flight before returning 504.
     stop.set()
@@ -228,17 +383,20 @@ def _race(path, body, lane=None):
 
 def _first(path, body, lane=None):
     """Non-raced proxy: try each upstream in order (primaries, then
-    deferred) until one answers."""
-    for u in _alive_upstreams() + _alive_deferred():
-        try:
-            st, data, _, _ = _call(u, path, body, lane)
-            if 200 <= st < 400:
-                _record(u, True)
-                return u, st, data
-            _record(u, False)
-        except Exception:
-            _record(u, False)
-            continue
+    deferred) until one answers. Capacity-saturated/not-ready upstreams
+    sort last within their tier."""
+    for tier in (_alive_upstreams(), _alive_deferred()):
+        pref, delayed = _split_by_capacity(tier)
+        for u in pref + delayed:
+            try:
+                st, data, _, _ = _call(u, path, body, lane)
+                if 200 <= st < 400:
+                    _record(u, True)
+                    return u, st, data
+                _record(u, False)
+            except Exception:
+                _record(u, False)
+                continue
     return (None, 502, b'{"error":"no upstream available"}')
 
 
@@ -263,11 +421,26 @@ class H(BaseHTTPRequestHandler):
                 st = {u: dict(s) for u, s in _stats.items()}
             for s in st.values():
                 s["dead"] = s["dead_until"] > now
+            with _cap_lock:
+                cap_fetched = _cap["fetched_at"]
+                cap_map = {u: dict(_cap["by_upstream"].get(u) or {})
+                           for u in UPSTREAMS + DEFER_UPSTREAMS
+                           if u in _cap["by_upstream"]}
+            for u, s in st.items():
+                s["cap_ok"] = _cap_ok(u)
             return self._send(200, json.dumps(
                 {"ok": True, "upstreams": UPSTREAMS,
                  "defer_upstreams": DEFER_UPSTREAMS,
                  "defer_after_ms": int(DEFER_AFTER_S * 1000),
                  "timeout_s": TIMEOUT, "lane": LANE,
+                 "capacity": {"url": CAP_URL or None,
+                              "collection": CAP_COLLECTION,
+                              "fetched_at": cap_fetched or None,
+                              "stale_s": CAP_STALE_S,
+                              "defer_ms": int(CAP_DEFER_S * 1000),
+                              "sat_load_core": SAT_LOAD_CORE,
+                              "sat_queue_depth": SAT_QUEUE_DEPTH,
+                              "records": cap_map},
                  "stats": st}).encode())
         # pass-through GETs (e.g. /api/tags, /api/ps, /api/version)
         _, st, data = _first(self.path, None, self._lane())
@@ -288,9 +461,16 @@ def main():
                          "are both empty — set at least one upstream")
     host, port = ADDR.rsplit(":", 1)
     srv = ThreadingHTTPServer((host, int(port)), H)
-    print(f"embed-pool-shim on {ADDR} racing {len(UPSTREAMS)} primaries + "
-          f"{len(DEFER_UPSTREAMS)} deferred (after {DEFER_AFTER_S}s), "
-          f"timeout {TIMEOUT}s")
+    if CAP_URL:
+        threading.Thread(target=_capacity_loop, daemon=True).start()
+        print(f"embed-pool-shim on {ADDR} racing {len(UPSTREAMS)} "
+              f"primaries + {len(DEFER_UPSTREAMS)} deferred "
+              f"(after {DEFER_AFTER_S}s), capacity-weighted via "
+              f"{CAP_URL}/{CAP_COLLECTION}, timeout {TIMEOUT}s")
+    else:
+        print(f"embed-pool-shim on {ADDR} racing {len(UPSTREAMS)} "
+              f"primaries + {len(DEFER_UPSTREAMS)} deferred "
+              f"(after {DEFER_AFTER_S}s), timeout {TIMEOUT}s")
     srv.serve_forever()
 
 

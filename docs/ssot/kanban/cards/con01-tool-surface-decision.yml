@@ -1,0 +1,197 @@
+id: con01-tool-surface-decision
+title: 'Decision: con01 runner host has zero agent MCP configs — by design or gap?'
+column: done
+updated: 2026-12-07 18:49
+priority: low
+spec: 'nesttools-audit: con01 shows 0 agent config surfaces (no devin mcp_config, no opencode mcp, no windsurf/codeium)
+  yet runs dispatch jobs and has ada-voice checkout (stale, 20 modules). If dispatch runners are meant to have tool
+  access -> wire minimal surface. If runners are deliberately tool-less (cards carry context) -> document decision
+  in ssot.tools.yml agent_lanes note. Needs Tony/architecture call.'
+note: 'AUD-1944 finding #6.'
+ref: OPS-2006
+comms:
+- at: 2026-12-06 18:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 16:19
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-07 16:19
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.30 > 1.5)'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.04 > 0.7)'
+- at: 2026-12-07 16:20
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 16:31
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 17:22
+  from: mn01
+  text: claimed
+- at: 2026-12-07 17:23
+  from: chaba
+  text: started devin-task-20261207-172314-nesttools-audit-con01-shows-0- on mn01 (dispatch)
+- at: 2026-12-07 17:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): [dispatch-runner-liveness-stale-run-1-log-b5d53c] merge-sweep: landing devin-tas;
+    mn01 lacks pytest entirely — dispatch merges originating there fail-closed at th; [dispatch-runner-liveness-stale-run-1-log-b5d53c]
+    merge-sweep: no session/worktr; [opencode-json-provider-block-not-codified] primer injected 8 lesson(s): Job
+    sec; Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and unt; `_self_stale_check`/`_claimable`
+    gate every claim on installe'
+- at: 2026-12-07 17:29
+  from: devin
+  text: 'investigating: con01 IS a live dispatch runner (cap 3, executor=devin verified 2026-12-06) with devin CLI
+    installed — fleet prose still says no-devin-CLI/cap-1 (stale). ssot.mcp.yml scope_model.agent_lane_hosts=[tony_omen,tony_dell]
+    already declares MCP surfaces agent-lane-only; con01 named non-declared host. Raising decision request + documenting
+    current contract in ssot.tools.yml.'
+- at: 2026-12-07 17:29
+  from: devin
+  text: 'raised request con01-dispatch-sessions-run-with-zero-mc-46f956: con01 dispatch sessions run with ZERO MCP
+    tool surface (no devin mcp_config/opencode/windsurf/agy configs) yet serve exe'
+- at: 2026-12-07 17:31
+  from: devin
+  text: 'DONE (dispatch 20261207-172314, commits 943362fa39a + 01646e6da38 on dispatch branch). Verdict: con01 zero
+    agent surfaces is CONSISTENT with declared scope — ssot.mcp.yml agent_lane_hosts=[tony_omen,tony_dell] only;
+    job hosts run dispatch tool-less by design (cards carry context; this mn01 session has 0 MCP servers and works).
+    con01 IS a live runner: cap 3, executor=devin verified 2026-12-06, devin CLI v3000.16.11 installed — fleet prose
+    was stale (said cap 1 / no devin CLI / script+container on'
+- at: 2026-12-07 17:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-172314-nesttools-audit-con01-shows-0- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 17:34
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261207-172314-nesttools-audit-con01-shows-0-/transcript.json
+    | devin-task-20261207-1723'
+- at: 2026-12-07 17:34
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 17:34
+  from: chaba
+  text: banked 14 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:34
+  from: chaba
+  text: pushed dispatch/20261207-172314-nesttools-audit-con01-shows-0- to origin
+- at: 2026-12-07 17:34
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-07 17:34
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 17:38
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-172314-nesttools-audit-con01-shows-0- conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-m7hchq9o'', ''merge'', ''--no-ff'', ''--no-edit'', ''01646e6da380484908924a418c865cc1017c71bc'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-07 17:38
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261207-172314-nesttools-audit-con01-shows-0-:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-07 17:48
+  from: chaba
+  text: 'merge-sweep: merged e8f2c63b (dispatch/20261207-172314-nesttools-audit-con01-shows-0- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-172314-nesttools-audit-con01-shows-0-.md)
+    — held in review (open request(s) [''con01-dispatch-sessions-run-wi'', ''merge-conflict''] block close)'
+- at: 2026-12-07 17:48
+  from: local
+  text: 'pub milestone: card verified: con01-tool-surface-decision on idc03 — merged e8f2c63b (dispatch/20261207-172314-nesttools-audit-con01-shows-0-
+    from mn01) -> origin/master — verified — held i — merged e8f2c63b (dispatch/20261207-172314-nesttools-audit-con01-shows-0-
+    from mn01) -> origin/master — verified — held in review (open request(s) [''con01-dispat [evt-96b87d7e95d9ccc2]'
+- at: 2026-12-07 17:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-172314-nesttools-audit-con01-shows-0-,
+    branch dispatch/20261207-172314-nesttools-audit-con01-shows-0- on mn01'
+- at: 2026-12-07 17:49
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261207-172314-nesttools-audit-con01-shows-0- on
+    mn01 — if the work was never pushed it may be gone'
+- at: 2026-12-07 18:01
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''con01-dispatch-sessions-run-wi'', ''merge-conflict'']
+    block close)'
+- at: 2026-12-07 18:45
+  from: tony
+  text: 'answered con01-dispatch-sessions-run-with-zero-mc-46f956: proceed'
+- at: 2026-12-07 18:45
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 18:45
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-07 18:45
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 18:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 17:35
+    conflict_sig: 01646e6da380|Command '['git', '-C', '/tmp/merge-sweep-m7hchq9o', 'merge', '--no-ff', '--no-edit',
+      '01646e6da380484908924a418c865cc1017c71bc']' timed out after 90 seconds
+    session_gone: 2026-12-07 17:49
+    close_held: 2026-12-07 18:01
+  result: 'exit=0 re/devin-dispatch/tasks/20261207-172314-nesttools-audit-con01-shows-0-/transcript.json | devin-task-20261207-172314-nesttools-audit-con01-shows-0-.service:
+    Consumed 1min 6.040s CPU time over 8min 40.836s wall clock time, 535.8M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-07 17:22
+requests:
+- id: con01-dispatch-sessions-run-with-zero-mc-46f956
+  ask: 'con01 dispatch sessions run with ZERO MCP tool surface (no devin mcp_config/opencode/windsurf/agy configs)
+    yet serve executor=devin dispatches at cap 3. ssot.mcp.yml already scopes agent-lane MCP to [tony_omen,tony_dell]
+    only and cards carry context (spec+primer+rails) — dispatch works tool-less (this mn01 session has 0 MCP servers
+    and is fine). Options: (a) KEEP TOOL-LESS — codify in ssot.tools.yml agent_lanes that job-host dispatch inherits
+    host surface = none by design; revisit only if a card class demonstrably needs MCP ★recommended; (b) WIRE MINIMAL
+    — add con01 to a scoped read-only MCP set (mddb search/board-api/docs) via ssot.mcp.yml scope + deploy-devin-mcp-config
+    — cost: credential sprawl on a public VPS + new drift surface; (c) DEFER — leave undocumented, revisit on first
+    failed dispatch. Which way?'
+  status: answered
+  at: 2026-12-07 17:29
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261207-172314-nesttools-audit-con01-shows-0-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-m7hchq9o'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''01646e6da380484908924a418c865cc1017c71bc'']'' timed out after 90 seconds. Merge
+    mn01:/home/tony/CascadeProjects/dispatch-wt-20261207-172314-nesttools-audit-con01-shows-0- by hand, or retry/abandon
+    the card.'
+  status: answered
+  at: 2026-12-07 17:38
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 18:46
+  note: verified — evidence checks green, closing itself

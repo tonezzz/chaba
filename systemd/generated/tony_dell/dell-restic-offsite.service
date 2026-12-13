@@ -5,3 +5,4 @@ Description=Dell Restic Offsite (job:dell-restic-offsite, rendered from ssot.job
 Type=oneshot
 TimeoutStartSec=7200
 ExecStart=%h/.local/bin/dell-restic-offsite-copy.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dell-restic-offsite --host tony_dell --unit %n

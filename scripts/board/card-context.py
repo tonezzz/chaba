@@ -142,8 +142,11 @@ def build(card: dict, repo: Path, max_files: int, head: int,
     if open_reqs:
         md += ["## Open requests (needs human input first)", ""]
         for r in open_reqs:
-            md.append(f"- {r.get('ask')} "
-                      f"(options: {', '.join(r.get('options') or [])})")
+            opts = r.get("options") or []
+            opt_txt = ", ".join(
+                (o.get("label") or o.get("id") or "?")
+                if isinstance(o, dict) else str(o) for o in opts)
+            md.append(f"- {r.get('ask')} (options: {opt_txt})")
         md.append("")
     comms = (card.get("comms") or [])[-MAX_COMMS:]
     if comms:

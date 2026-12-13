@@ -1,0 +1,8 @@
+[Unit]
+Description=YLG Gold Wallet email -> gold_position.json sync (job:ylg-email-sync, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/ylg_email_sync.py >> %h/gold-eval/ylg_email_sync.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ylg-email-sync --host tony_dell --unit %n

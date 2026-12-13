@@ -6,6 +6,9 @@
 # OPS-1788). Repos checked:
 #   /dell-backup/restic                 (dell critical+home, restic-dell.env)
 #   /dell-backup/restic-fleet/<host>    (per-host fleet repos, one env each)
+#   /dell-backup/restic-fleet-gdrive-mirror/<host>
+#     (g2s pull-mirrors of the remote hosts' gdrive-direct primaries —
+#     card gdrive-dr-backup-tier split-by-geography; same env files)
 #
 # Each repo's RESTIC_PASSWORD comes from its own
 # ~/.config/secrets/restic-*.env file — nothing is templated. Fleet env
@@ -42,6 +45,9 @@ REPOS=(
   "restic-fleet-mn01.env|/dell-backup/restic-fleet/mn01"
   "restic-fleet-tony-macbook.env|/dell-backup/restic-fleet/tony-macbook"
   "restic-fleet-tony-omen.env|/dell-backup/restic-fleet/tony-omen"
+  "restic-fleet-idc02.env|/dell-backup/restic-fleet-gdrive-mirror/idc02"
+  "restic-fleet-idc03.env|/dell-backup/restic-fleet-gdrive-mirror/idc03"
+  "restic-fleet-con01.env|/dell-backup/restic-fleet-gdrive-mirror/con01"
 )
 
 fails=0

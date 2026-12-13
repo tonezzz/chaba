@@ -1,0 +1,128 @@
+id: 2026-12-13-mddb-11023-parked-residue-redelete
+title: mddb :11023 parked content-residue re-delete verification + husk cleanup
+card: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
+date: 2026-12-13
+runner: devin-dispatch worktree on con01 (build-only; prod MDDB REST verified live)
+
+context: >-
+  Card MEM-2249 / request re-delete-parked-content-collections-on-752a69:
+  Tony answered "proceed" at 2026-12-13 12:58 (+07) for re-deleting the
+  parked content collections that regrew on mddb primary :11023 after the
+  2026-10-23 delete-now. The request enumerated ~483 docs across
+  chaba-lessons, chaba-glossary, kb-operations, kb-features,
+  kb-development, kb-system and ssot, all verified strict subsets of the
+  live :11027 content plane.
+
+verified_live_2026-12-13:
+  approved_targets_absent: >-
+    POST :11023/v1/search {collection, query:"", limit:500} returned 0
+    hits for chaba-lessons, chaba-glossary, kb-operations, kb-features,
+    kb-development, kb-system and ssot; :11023/v1/stats no longer lists
+    those names. The same queries on :11027 return the live corpus
+    (chaba-lessons 311, chaba-glossary 80, kb-operations 295,
+    kb-features 172, kb-development 29, kb-system 32, ssot 1). The
+    approved re-delete target was therefore already satisfied before this
+    dispatch ran — the 10:39 residue sweep had removed the regrown
+    collections and no new chaba-*/kb-*/ssot writes have landed since.
+  remaining_content_residue_before_cleanup: >-
+    :11023 still listed four content-plane names: ada-cms-pages
+    (documentCount 2, live-written), ada-cms-pages-kk-dev (0 docs),
+    documents (0 docs, 22 revisions) and infrastructure-ssot (0 docs,
+    108 revisions). documents/infrastructure-ssot are CMS_EXACT content
+    collections whose live copies are on :11027 (275 and 19,284 docs);
+    their :11023 entries were empty husks that still shadow MCP reads
+    with an empty result.
+  husk_delete_attempt: >-
+    POST :11023/v1/delete-collection for documents,
+    infrastructure-ssot and ada-cms-pages-kk-dev each returned
+    {"status":"deleted","deletedCount":0}. /v1/export for each returned
+    0 NDJSON lines before delete (empty exports under
+    reports/mddb-11023-content-husks-20261213/ in the dispatch worktree,
+    gitignored). HOWEVER the next fresh /v1/stats
+    (statsComputedAt 2026-12-13T06:11:57Z, after the deletes) still lists
+    all three husks with unchanged revisionCount (documents 22,
+    infrastructure-ssot 108, ada-cms-pages-kk-dev 1) — delete-collection
+    is a NO-OP on documentCount=0 collections: it reports status:deleted
+    but does not drop the empty collection entry, so the husks still
+    shadow MCP reads with empty results. Removing them needs either an
+    mddb delete-collection fix (drop the collection record even when
+    deletedCount=0) or a sentinel add+delete workaround; left as a
+    documented finding rather than hack prod.
+  ada_cms_pages_left_in_place: >-
+    ada-cms-pages on :11023 was NOT deleted. It has 2 live docs —
+    nodred-live-demo (updated 2026-12-13T06:07:22Z, written_by node-red)
+    and cms-audit-report (updated 2026-12-13T04:23:14Z,
+    generated_by cms-audit.py --publish, a broken 0-pass/0-fail run
+    against the parked collection). Both are NEWER than their :11027
+    twins, and live writers still pin :11023: the deployed Node-RED flow
+    on tony-omen POSTs ada-cms-pages to :11023 every 5 min (repo copy
+    stacks/tony-dell/node-red/flows-cms-live-report.json was patched to
+    :11027 on 2026-10-28 but never re-imported — open_question in
+    docs/ssot/jobs/devnest/2026-10-28-node-red-devnest-map.yml), and at
+    least one cms-audit.py --publish path still resolves MDDB_BASE_URL to
+    :11023. Deleting now would just recreate the trap on the next write;
+    the :11023 cms-audit-report is also a failed run that must NOT be
+    migrated over the healthy :11027 report.
+
+code_change:
+  - >-
+    scripts/ops/mddb-plane-residue-cleanup.py: added "ssot" to CMS_EXACT
+    so the migrate-then-delete residue tool routes the ssot collection to
+    the :11027 content plane like report-ada-debug.py already does.
+    plane_for() now returns content for ssot; chaba-*/kb-*/ada-cms-*/
+    documents/infrastructure-ssot/devin-kb behavior unchanged.
+
+followups:
+  node_red_flow_reimport: >-
+    Carded as MEM-2295 (node-red-cms-live-report-11027-plane, backlog):
+    deployed Node-RED flow still writes ada-cms-pages/nodred-live-demo to
+    :11023 every 5 min. Re-import the repo copy
+    (stacks/tony-dell/node-red/flows-cms-live-report.json, already
+    :11027) into the live editor on tony-omen/dell, or repoint the flow
+    env, then re-run this residue check — only after the writer is
+    verified on :11027 should :11023/ada-cms-pages be deleted.
+  cms_audit_plane: >-
+    Same MEM-2295 scope: find which unit/env runs cms-audit.py --publish
+    with MDDB_BASE_URL=:11023 (the 2026-12-13T04:23Z parked report). The
+    chaba audit-suite units set MDDB_BASE/MDDB_CMS_URL, not
+    MDDB_BASE_URL, so cms-audit.py's env contract is the suspect — either
+    pin MDDB_BASE_URL=:11027 for CMS publish or make cms-audit.py prefer
+    MDDB_CMS_URL.
+  ops_residue_out_of_scope: >-
+    :11023 also still lists ops-plane residue such as
+    ada-ha-scenario-reports (24 docs; live writes are on :11025 per
+    auto-report-writes-scenario-reports-11023). Not touched here — the
+    answered request covered content-plane chaba-*/kb-*/ssot only.
+
+result: >-
+  Approved re-delete verified complete: zero chaba-*/kb-*/ssot residue
+  remains on :11023 and :11027 holds the live corpus. Empty content-plane
+  husks documents/infrastructure-ssot/ada-cms-pages-kk-dev were probed
+  with delete-collection but the endpoint is a no-op at documentCount=0 —
+  the husks remain (documented finding). ada-cms-pages remains on :11023
+  because live Node-RED / cms-audit writers still target it; deleting it
+  now would recreate the trap, so the writer repoint (Node-RED flow
+  re-import + cms-audit env, carded MEM-2295) is the required follow-up
+  before that collection can be removed.
+
+lessons:
+  - >-
+    mddb /v1/stats is cached (statsComputedAt/statsAgeSeconds) — after
+    delete-collection, verify collection removal on the next stats
+    refresh or by writer timestamps, not the immediately returned stats.
+  - >-
+    mddb /v1/delete-collection is a no-op on documentCount=0 collections:
+    it returns {"status":"deleted","deletedCount":0} but the empty
+    collection entry (and its revisionCount) stays in /v1/stats, so husks
+    keep shadowing MCP reads. Verify on a FRESH statsComputedAt, not the
+    cached one.
+  - >-
+    Deleting a parked collection while a live writer still pins :11023
+    just resets the trap clock — verify writer plane by updatedAt/
+    written_by before deleting (ada-cms-pages nodred-live-demo was
+    updated 06:07Z, minutes before this check).
+  - >-
+    A parked-plane audit report can itself be poisoned: the :11023
+    cms-audit-report was a 0-pass/0-fail run against the 2-doc parked
+    collection — never migrate :11023 CMS docs to :11027 blindly; diff
+    content and provenance first.

@@ -1,0 +1,416 @@
+---
+# lane-cost-guard.yml — dispatch routing cost audit + gated re-route + verify.
+#
+# Read-only by default: fetches the board via board-api, resolves every
+# dispatch card's executor+model the same way runner-agent does, and
+# classifies the resolved route as free | paid | unpinned | n/a.
+#
+#   free     — devin Free-tier model (swe-2*/swe-1* non-lightning) or the
+#              $0 litellm/agent-local opencode alias
+#   paid     — executor=claude, a paid devin model pin/lane pick
+#              (lightning/claude-*/gpt-*/fusion/adaptive), or a paid
+#              litellm alias on the opencode executor
+#   unpinned — devin-bound with NO model: cost depends on each host's
+#              ~/.config/devin/config.json agent.model default — free
+#              today (swe-2-flash-high everywhere) but one config edit
+#              silently moves the fleet to a paid default
+#   n/a      — script/manual/nlm_batch executors (no LLM spend)
+#
+# Adjust (gated): cost_apply=true pins routing through the audited
+# /card-set door — paid cards get executor=devin + a Free model, unpinned
+# cards get a model pin only (executor untouched). Running/claimed cards
+# are refused by the door itself and reported as skipped. Every edit
+# lands an audit comm on the card.
+#
+# Verify: after adjust, the board is re-fetched and each touched card is
+# re-checked; cost_probe_runners=true additionally reads the last 5
+# devin-dispatch task meta.json files per host (the executor/model that
+# actually launched) into probe-latest/ + the report.
+#
+# Usage (from ansible/):
+#   ansible-run.sh playbooks/lane-cost-guard.yml --limit idc03
+#   ansible-run.sh playbooks/lane-cost-guard.yml --limit idc03 \
+#     -e cost_apply=true -e cost_card_ref=<card-id>
+#   ansible-run.sh playbooks/lane-cost-guard.yml --limit idc03 \
+#     -e cost_probe_runners=true
+#
+# Artifacts: reports/ansible-benchmark/lane-cost-guard/<ts>/
+#   summary.json, cards.json, report.md, verify.json, runner-probe.json
+#   reports/ansible-benchmark/lane-cost-guard/probe-latest/runner-<host>.json
+
+- name: Audit dispatch routing cost + gated re-route + runner probe
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+  vars:
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
+    cost_apply: false
+    cost_probe_runners: false
+    cost_model_paid: "swe-2-high"
+    cost_model_free: "swe-2-flash-high"
+    cost_pin_unpinned: true
+    cost_card_ref: ""
+    cost_ts_raw: "{{ now().strftime('%Y%m%d-%H%M%S') }}"
+    cost_probe_dir: "{{ playbook_dir }}/../../reports/ansible-benchmark/lane-cost-guard/probe-latest"
+
+  tasks:
+    # now() re-evaluates per task AND per host — freeze once per host so
+    # every delegated run_once task sees the same cost_out (they all
+    # execute on the first play host).
+    - name: Freeze the run timestamp + output dir
+      ansible.builtin.set_fact:
+        cost_ts: "{{ cost_ts_raw }}"
+        cost_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/lane-cost-guard/{{ cost_ts_raw }}"
+
+    - name: Ensure the report dir exists
+      ansible.builtin.file:
+        path: "{{ cost_out }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Fetch board + classify every dispatch card's resolved cost
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, re, urllib.request
+
+        BASE = "{{ board_api_base }}"
+        OUT = "{{ cost_out }}"
+        APPLY = {{ 'True' if cost_apply | bool else 'False' }}
+        MODEL_PAID = "{{ cost_model_paid }}"
+        MODEL_FREE = "{{ cost_model_free }}"
+        PIN_UNPINNED = {{ 'True' if cost_pin_unpinned | bool else 'False' }}
+
+        # --- mirrors of runner-agent/dispatch_repos routing tables ---
+        # devin-native lane picks (DEVIN_LANE_MODELS)
+        DEVIN_LANE_MODELS = {"free_lane": "swe-2-flash-medium"}
+        # litellm lane picks reachable ONLY via executor=opencode + a
+        # resolved task profile (LANE_PROFILES has free_lane only)
+        LITELLM_LANE_MODELS = {"free_lane": "litellm/agent-local",
+                               "paid_frontier": "litellm/or-claude-fable-5.1"}
+        LANE_PROFILES = {"free_lane": "ops-readonly"}
+        PAID_RE = re.compile(
+            r"lightning|claude|gpt-|opus|sonnet|fable|adaptive|fusion|"
+            r"codex|o[0-9]", re.I)
+
+        def get_cards():
+            # single big page — offset pagination drifts on a live board
+            # (cards move between page fetches and fall between offsets)
+            req = urllib.request.Request(BASE + "/cards?limit=1000")
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.loads(r.read().decode()).get("cards", [])
+
+        def resolve(a):
+            """Mirror runner-agent start_task resolution -> (executor, model)."""
+            ex = str(a.get("executor") or "").strip()
+            lane = str(a.get("lane") or "").strip()
+            mdl = str(a.get("model") or "").strip()
+            if ex == "opencode":
+                eff = "opencode"
+            elif ex == "devin":
+                eff = "devin"
+            elif ex == "":
+                # executor-unset reaches opencode only when the lane has
+                # BOTH a litellm pick and a task profile — free_lane is
+                # the only such lane; paid_frontier has no profile and
+                # always lands on devin (verified 2026-12-07).
+                eff = ("opencode" if lane in LITELLM_LANE_MODELS
+                       and lane in LANE_PROFILES else "devin")
+            else:
+                eff = ex
+            if not mdl:
+                if eff == "devin":
+                    mdl = DEVIN_LANE_MODELS.get(lane, "")
+                elif eff == "opencode":
+                    mdl = LITELLM_LANE_MODELS.get(lane, "")
+            return eff, mdl, lane
+
+        def cost_of(eff, mdl):
+            if eff in ("script", "manual", "nlm_batch"):
+                return "n/a"
+            if eff == "claude":
+                return "paid"
+            m = (mdl or "").strip()
+            if eff == "opencode":
+                if m == "litellm/agent-local":
+                    return "free"
+                if m and PAID_RE.search(m):
+                    return "paid"
+                return "unknown" if m else "unpinned"
+            if eff == "devin":
+                if not m:
+                    return "unpinned"
+                if "lightning" in m or PAID_RE.search(m):
+                    return "paid"
+                if m.startswith(("swe-2", "swe-1")):
+                    return "free"
+                return "unknown"
+            return "unknown"
+
+        def pick_model(lane):
+            return MODEL_PAID if lane == "paid_frontier" else MODEL_FREE
+
+        cards = get_cards()
+        rows, adjust = [], []
+        counts = {}
+        for c in cards:
+            a = c.get("action") or {}
+            if not isinstance(a, dict) or a.get("type") != "dispatch":
+                continue
+            col = c.get("column") or ""
+            if col in ("done", "review"):
+                continue
+            status = str(a.get("status") or "idle")
+            if status in ("running", "claimed", "starting") or a.get("runner"):
+                continue   # routing frozen mid-claim; card-set refuses too
+            eff, mdl, lane = resolve(a)
+            cost = cost_of(eff, mdl)
+            counts[cost] = counts.get(cost, 0) + 1
+            row = {"id": c.get("id"), "column": col, "status": status,
+                   "lane": lane or "-", "executor": eff,
+                   "model": mdl or "<default>", "cost": cost}
+            rows.append(row)
+            if cost == "paid":
+                adjust.append({"id": row["id"],
+                               "set": {"executor": "devin",
+                                       "model": pick_model(lane)},
+                               "why": "paid route (%s/%s) -> devin + "
+                                      "free pin" % (eff, mdl or "claude-api")})
+            elif cost == "unpinned" and PIN_UNPINNED:
+                # model pin only — executor untouched (unset stays
+                # classifier-free; already-devin stays devin)
+                adjust.append({"id": row["id"],
+                               "set": {"model": pick_model(lane)},
+                               "why": "pin model — cost was "
+                                      "host-config dependent"})
+
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, "cards.json"), "w") as f:
+            json.dump(rows, f, indent=1)
+        summary = {"ts": "{{ cost_ts }}", "apply": APPLY,
+                   "counts": counts, "cards": len(rows),
+                   "adjust_planned": len(adjust),
+                   "adjust": adjust}
+        with open(os.path.join(OUT, "summary.json"), "w") as f:
+            json.dump(summary, f, indent=1)
+
+        lines = ["# lane-cost-guard {{ cost_ts }}", "",
+                 "apply=%s cards=%d counts=%s adjust_planned=%d"
+                 % (APPLY, len(rows), counts, len(adjust)), "",
+                 "| card | col | status | lane | executor | model | cost |",
+                 "|---|---|---|---|---|---|---|"]
+        for r in sorted(rows, key=lambda r: (r["cost"], r["id"] or "")):
+            lines.append("| {id} | {column} | {status} | {lane} | "
+                         "{executor} | {model} | {cost} |".format(**r))
+        if adjust:
+            lines += ["", "## planned adjustments", ""]
+            for a_ in adjust:
+                lines.append("- `%s` %s: %s" % (
+                    a_["id"], a_["why"], json.dumps(a_["set"])))
+        with open(os.path.join(OUT, "report.md"), "w") as f:
+            f.write("\n".join(lines) + "\n")
+
+        print(json.dumps({"counts": counts, "cards": len(rows),
+                          "adjust": adjust}))
+        PYEOF
+      register: cost_audit
+      changed_when: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Apply routing pins via board-api /card-set
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/card-set"
+        method: POST
+        body_format: json
+        status_code: [200, 400]
+        body:
+          id: "{{ item.id }}"
+          from: "{{ board_from }}"
+          reason: "lane-cost-guard {{ cost_ts }}: {{ item.why }}"
+          set: "{{ item.set }}"
+      loop: "{{ (cost_audit.stdout | from_json).adjust }}"
+      register: cost_set_results
+      when:
+        - cost_apply | bool
+        - ((cost_audit.stdout | from_json).adjust | length) > 0
+      delegate_to: localhost
+      run_once: true
+
+    - name: Summarize apply results
+      ansible.builtin.debug:
+        msg: >-
+          lane-cost-guard apply={{ cost_apply | bool }}:
+          planned={{ (cost_audit.stdout | from_json).adjust | length }}
+          ok={{ (cost_set_results.results | default([])
+                 | selectattr('status', 'equalto', 200) | list | length) }}
+          refused={{ (cost_set_results.results | default([])
+                      | rejectattr('status', 'equalto', 200)
+                      | list | length) }}
+      when: cost_apply | bool
+      delegate_to: localhost
+      run_once: true
+
+    - name: Re-fetch board and verify the pins landed
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, urllib.request
+
+        BASE = "{{ board_api_base }}"
+        OUT = "{{ cost_out }}"
+        with open(os.path.join(OUT, "summary.json")) as f:
+            ADJUST = json.load(f)["adjust"]
+
+        def get_cards():
+            req = urllib.request.Request(BASE + "/cards?limit=1000")
+            with urllib.request.urlopen(req, timeout=90) as r:
+                d = json.loads(r.read().decode())
+            return {c.get("id"): c for c in d.get("cards", [])}
+
+        cards = get_cards()
+        verify = []
+        for a_ in ADJUST:
+            c = cards.get(a_["id"]) or {}
+            act = c.get("action") or {}
+            want = a_["set"]
+            ok = all(str(act.get(k) or "") == str(v)
+                     for k, v in want.items())
+            verify.append({"id": a_["id"], "ok": ok,
+                           "executor": act.get("executor"),
+                           "model": act.get("model")})
+        bad = [v for v in verify if not v["ok"]]
+        result = {"verified": len(verify) - len(bad),
+                  "mismatched": bad, "detail": verify}
+        with open(os.path.join(OUT, "verify.json"), "w") as f:
+            json.dump(result, f, indent=1)
+        with open(os.path.join(OUT, "report.md"), "a") as f:
+            f.write("\n## verify\n\n")
+            f.write("verified=%d mismatched=%d\n\n"
+                    % (result["verified"], len(bad)))
+            for v in verify:
+                f.write("- %s ok=%s executor=%s model=%s\n"
+                        % (v["id"], v["ok"], v["executor"], v["model"]))
+        print(json.dumps({"verified": result["verified"],
+                          "mismatched": [v["id"] for v in bad]}))
+        PYEOF
+      register: cost_verify
+      changed_when: false
+      when:
+        - cost_apply | bool
+        - ((cost_audit.stdout | from_json).adjust | length) > 0
+      delegate_to: localhost
+      run_once: true
+
+    - name: Post run summary to the tracking card (optional)
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/comment"
+        method: POST
+        body_format: json
+        status_code: [200, 201]
+        body:
+          id: "{{ cost_card_ref }}"
+          from: "{{ board_from }}"
+          text: >-
+            lane-cost-guard {{ cost_ts }}: counts={{
+            (cost_audit.stdout | from_json).counts }}
+            adjust={{ (cost_audit.stdout | from_json).adjust | length }}
+            apply={{ cost_apply | bool }}
+            verify={{ (cost_verify.stdout | default('{}') | from_json)
+            .verified | default('n/a') }}.
+            Report: reports/ansible-benchmark/lane-cost-guard/{{ cost_ts }}/
+      when: cost_card_ref | length > 0
+      delegate_to: localhost
+      run_once: true
+
+    # --- optional consumer-side proof: what model did recent claims use?
+    - name: Clear the runner-probe staging dir
+      ansible.builtin.file:
+        path: "{{ cost_probe_dir }}"
+        state: absent
+      when: cost_probe_runners | bool
+      delegate_to: localhost
+      run_once: true
+
+    - name: Recreate the runner-probe staging dir (fetch needs the parent)
+      ansible.builtin.file:
+        path: "{{ cost_probe_dir }}"
+        state: directory
+        mode: "0755"
+      when: cost_probe_runners | bool
+      delegate_to: localhost
+      run_once: true
+
+    - name: Read the 5 most recent devin-dispatch task meta files
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import glob, json, os
+        rows = []
+        paths = sorted(
+            glob.glob(os.path.expanduser(
+                "~/.local/share/devin-dispatch/tasks/*/meta.json")),
+            key=os.path.getmtime)[-5:]
+        for p in paths:
+            try:
+                m = json.load(open(p))
+                rows.append({
+                    "task": os.path.basename(os.path.dirname(p)),
+                    "card": m.get("card"),
+                    "executor": m.get("executor"),
+                    "model": m.get("model") or "<host-default>"})
+            except Exception as e:
+                rows.append({"task": os.path.basename(
+                    os.path.dirname(p)), "error": str(e)[:120]})
+        out = "/tmp/lane-cost-probe-{{ inventory_hostname }}.json"
+        with open(out, "w") as f:
+            json.dump(rows, f)
+        print(out)
+        PYEOF
+      register: runner_probe
+      changed_when: false
+      failed_when: false
+      when: cost_probe_runners | bool
+
+    - name: Fetch the probe result to the controller staging dir
+      ansible.builtin.fetch:
+        src: "/tmp/lane-cost-probe-{{ inventory_hostname }}.json"
+        dest: "{{ cost_probe_dir }}/runner-{{ inventory_hostname }}.json"
+        flat: true
+      when:
+        - cost_probe_runners | bool
+        - runner_probe is not failed
+      ignore_unreachable: true
+
+    - name: Aggregate runner probes into the report
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import glob, json, os
+        PROBE = "{{ cost_probe_dir }}"
+        OUT = "{{ cost_out }}"
+        merged = {}
+        for p in sorted(glob.glob(os.path.join(PROBE, "runner-*.json"))):
+            host = os.path.basename(p)[len("runner-"):-len(".json")]
+            try:
+                merged[host] = json.load(open(p))
+            except Exception as e:
+                merged[host] = [{"error": str(e)[:120]}]
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, "runner-probe.json"), "w") as f:
+            json.dump(merged, f, indent=1)
+        with open(os.path.join(OUT, "report.md"), "a") as f:
+            f.write("\n## runner probe (last 5 dispatch tasks/host)\n\n")
+            f.write("| host | task | card | executor | model |\n")
+            f.write("|---|---|---|---|---|\n")
+            for host, rows in sorted(merged.items()):
+                for r in rows:
+                    f.write("| %s | %s | %s | %s | %s |\n" % (
+                        host, r.get("task", "?"), r.get("card", "-"),
+                        r.get("executor", "-"), r.get("model", "-")))
+        print(json.dumps({"hosts": len(merged)}))
+        PYEOF
+      register: cost_probe_agg
+      changed_when: false
+      when: cost_probe_runners | bool
+      delegate_to: localhost
+      run_once: true

@@ -1,7 +1,7 @@
 id: converge-digest-tony-macbook
 title: Ansible converge digest — tony-macbook drift (--check --diff)
 column: review
-updated: 2026-12-06 08:06
+updated: 2026-12-13 08:30
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -46,3 +46,41 @@ comms:
     playbooks/systemd-governance.yml --limit tony-macbook -e systemd_governance_apply=true\n- emergency-watchdog.yml:
     drift — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
     skipped: digest-only playbook — apply path has side ef"
+- at: 2026-12-08 08:04
+  from: chaba
+  text: '[converge-check 2026-12-08 07:17] auto-apply results on tony-macbook:
+
+    - auto-applied tony-macbook-base.yml@tony-macbook — verified clean (copy)'
+- at: 2026-12-08 08:04
+  from: chaba
+  text: "[converge-check 2026-12-08 07:17] tony-macbook — 4 playbook(s) would change:\n- deploy-playlive-browser.yml:
+    drift — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Install playlive-chrome.service user unit\n      --- before: /home/tony/.config/systemd/user/playlive-chrome.service\n
+    \     +++ after: /home/tony/.ansible"
+- at: 2026-12-08 21:10
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on tony-macbook — card reopened. deploy-mcp-scripts.yml; deploy-playlive-browser.yml;
+    systemd-governance.yml; jobs-units-converge.yml; fleet-restic.yml; backup-heartbeat-converge.yml; emergency-watchdog.yml;
+    runner-cap.yml'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] tony-macbook — 8 playbook(s) would change:\n- deploy-mcp-scripts.yml:
+    drift — 5 file(s): allowlist.mcp-debug-readonly.json:missing, allowlist.mcp-health.json:missing, allowlist.playlive-unattended.json:missing,
+    allowlist.yomi.json:content, run-postgres-mcp.sh:content [auto-apply skipped: manual-pattern [secrets env —
+    ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n    would change: Deploy shell wrappers
+    (bash -n validated) [secrets env "
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: all 5 deploy-mcp-scripts items converged — 3 missing allowlists deployed (mcp-debug-readonly,
+    mcp-health, playlive-unattended), stale allowlist.yomi.json (yomi write tools now denied) + run-postgres-mcp.sh
+    (SEC-2125 ro-env preference) redeployed, sha-verified. NOTE: postgres-mcp-ro.env absent on macbook — wrapper
+    falls back to RW with warning; ro env deploy still needed.'
+action:
+  status: done

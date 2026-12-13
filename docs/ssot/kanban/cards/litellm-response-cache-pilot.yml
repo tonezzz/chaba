@@ -1,0 +1,164 @@
+id: litellm-response-cache-pilot
+title: 'LLM lane: LiteLLM response-cache pilot on bench alias'
+column: done
+updated: 2026-12-07 13:20
+brief: 'Enable LiteLLM response caching as a pilot on a BENCH/dev alias only (never chat/tool-call — stale answers
+  corrupt sessions). Goal: measure hit rate + latency saved on repetitive classify/summary/batch-replay traffic
+  before any prod decision. Config lives stacks/idc02/litellm/config.yaml (live gateway on idc02 :4000, edge idc03
+  :4000 via litellm-fwd). LiteLLM supports cache:true with local/redis backend and optional semantic cache — start
+  exact-match local, evaluate semantic (could reuse bge-m3 pool) only if exact-match shows promise. Verify via /spend-log
+  + cache-hit metrics; report hit-rate '
+priority: medium
+tags:
+- ml
+- infra
+- llm
+spec: 'CONTEXT: LiteLLM gateway idc02 (quadlet, config stacks/idc02/litellm/config.yaml — live drifts from repo
+  per ssot.llm-gateway.yml live_audit; reconcile while in there but do NOT codify unrelated drift). Job-class aliases
+  in ssot.llm-gateway.yml. Cache candidates by safety: classify, summary, bench, chat-local (idempotent-ish batch
+  lanes) = pilot OK; chat, tool-call, agent-local, eval-judge, voice-aux = NEVER cache (session corruption / judge
+  independence).
+
+
+  WORK:
+
+  1. Read LiteLLM version in the deployed image (ghcr.io/berriai/litellm:main-stable — check actual tag/digest;
+  cache feature set varies by version) and confirm supported cache backends (local in-memory vs redis — redis may
+  not exist in stack; prefer what needs no new service, else card redis).
+
+  2. Enable cache on ONE pilot alias: suggest ''bench'' (already isolated virtual key + budget) or a new bench-only
+  alias ''cache-pilot'' routed to a cheap local leg (llama3.2:3b@ollama) so hits are free and measurable.
+
+  3. TTL: start 300s; document reasoning. exact-match first.
+
+  4. Verification: replay identical requests -> second should be cache-hit (check response headers/latency ~0ms
+  + /spend-log shows no upstream call); different request -> miss. Measure over a real workload window if a batch
+  job can be pointed at it (e.g. rerun a news-digest classify slice twice).
+
+  5. Optional stretch (only if time): semantic cache eval — LiteLLM redis_semantic_cache needs redis; if absent,
+  SKIP and card it (embedding-backed semantic cache could reuse embed-pool bge-m3 but that''s a build, not a flag).
+
+
+  CONSTRAINTS: gateway is prod — change via ansible/quadlet env or config mount + rolling restart, NOT live hand-edits;
+  verify-litellm-gateway.yml gate must stay green; spend firewalls untouched; if cache misbehaves, disable flag
+  and report — rollback is one env var.
+
+  DELIVERABLES: config diff + pilot metrics (hit rate, latency saved, spend avoided) + prod-enable recommendation
+  per alias class + outcome doc.'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ice: No such file or directory | devin-task-20261207-112757-context-litellm-gateway-idc02-.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261207-112757-context-litellm-gateway-idc02-.service:
+    No such file or directory'
+  verified: true
+  sweep:
+    session_gone: 2026-12-07 13:18
+comms:
+- at: 2026-12-07 11:07
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-07 11:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 11:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.28 > 1.6)'
+- at: 2026-12-07 11:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 8.86 > 0.7)'
+- at: 2026-12-07 11:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 11:09
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 11:09
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 11:09
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 11:23
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.94 > 1.2)'
+- at: 2026-12-07 11:25
+  from: con01
+  text: claimed
+- at: 2026-12-07 11:28
+  from: chaba
+  text: started devin-task-20261207-112757-context-litellm-gateway-idc02- on con01 (dispatch)
+- at: 2026-12-07 11:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ollama-fleet-tune-bench-ansible] Gated apply COMPLETE on all 4 hosts, verify
+    gr; [ollama-fleet-tune-bench-ansible] primer injected 8 lesson(s): systemd drop-ins ; Deployed-vs-repo config
+    drift check (sha256 live vs repo before edit) is cheap a; [secrets-converge-apply-is-not-a-clean-no-209bfd]
+    TRUE drift (ansible-native aud; [superseded-branch-audit-content-diff-vs-552ebf] primer injected 8 lesson(s):
+    [k; "Only en/th supported" was never the MDDB store — verify the '
+- at: 2026-12-07 11:45
+  from: devin
+  text: 'progress: live idc02 config.yaml == repo (md5 match, drift reconciled at OPS-1931 migration). Image litellm
+    1.112.2 (main-stable@85a83178). Cache design settled: litellm_settings.cache + cache_params{type:local,ttl:300,supported_call_types:[acompletion]}
+    + new cache-pilot alias -> llama3.2:3b@ollama-omen; custom_callbacks pre_call_hook forces caching:false+no-store
+    on every non-pilot model (router injects caching=True globally once litellm.cache set; kwargs override wins).
+    SpendLogs.cache_hit co'
+- at: 2026-12-07 12:10
+  from: devin
+  text: 'DONE+VERIFIED: cache live on idc02 litellm 1.112.2 via cache-pilot alias (llama3.2:3b@omen, $0, no fallbacks).
+    Gate: _ResponseCacheGate forces caching:false+no-store on all non-pilot models. Verified: identical replay ->
+    SpendLogs.cache_hit=true, 0.001s router vs 14-59s misses, same response id; different prompt -> miss; non-pilot
+    control x2 -> never cached. TTL 300s local InMemoryCache (no redis in stack). Prod-enable order staged in ssot.llm-gateway.yml
+    response_cache: classify+summary first, '
+- at: 2026-12-07 12:49
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261207-112757-context-litellm-gateway-idc02-.service:
+    Failed to ope'
+- at: 2026-12-07 12:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 12:49
+  from: chaba
+  text: pushed dispatch/20261207-112757-context-litellm-gateway-idc02- to origin
+- at: 2026-12-07 12:49
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 12:49
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 13:18
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261207-112757-context-litellm-gateway-idc02- on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-07 13:19
+  from: chaba
+  text: 'merge-sweep: merged 3614bde2 (dispatch/20261207-112757-context-litellm-gateway-idc02- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-112757-context-litellm-gateway-idc02-.md)
+    — auto-closed'
+- at: 2026-12-07 13:19
+  from: local
+  text: 'pub milestone: card verified: litellm-response-cache-pilot on idc03 — merged 3614bde2 (dispatch/20261207-112757-context-litellm-gateway-idc02-
+    from con01) -> origin/master — verified — auto- — merged 3614bde2 (dispatch/20261207-112757-context-litellm-gateway-idc02-
+    from con01) -> origin/master — verified — auto-closed [evt-44907423b6fe0fbc]'
+- at: 2026-12-07 13:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-112757-context-litellm-gateway-idc02-,
+    branch dispatch/20261207-112757-context-litellm-gateway-idc02- on con01'
+ref: SYS-2058
+claim:
+  since: 2026-12-07 11:25
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 13:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-112757-context-litellm-gateway-idc02-.md

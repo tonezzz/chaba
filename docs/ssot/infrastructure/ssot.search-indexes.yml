@@ -65,6 +65,33 @@ indexes:
     slo_hours: null
     status: active
 
+  - id: embed-pool-shim
+    title: Embed pool shim (ollama-shaped /api/embed racing proxy)
+    kind: http-api
+    host: idc03
+    location: "http://100.102.134.91:11436"
+    contains: >-
+      not an index — the embedding lane every MDDB vector-search /
+      semantic path depends on (bge-m3 raced across fleet upstreams)
+    producer: embed-pool-shim.service on idc03
+    query: >-
+      GET /health (pool status + per-upstream win/fail stats);
+      deep probe = scripts/ada/embed-probe.py (vector-search round-trip
+      + queue tripwires) and embed-upstream-watch.timer (15min,
+      per-upstream dead/flatline -> board inbox)
+    check:
+      type: http_health
+      url: "http://100.102.134.91:11436/health"
+      expect_json_ok: true
+    slo_hours: null
+    status: active
+    note: >-
+      2026-12-06 — added after fanout hit transient Ollama embed
+      failures; semantic recall degrades silently when the pool is
+      degraded. Primary monitoring already exists (embed-upstream-watch
+      15min + embed-probe); this entry gives search-index-audit fleet
+      visibility, it is not the deep probe.
+
   - id: ssot-repo
     title: Chaba git checkouts (SSOT YAML, cards, docs, scripts)
     kind: git

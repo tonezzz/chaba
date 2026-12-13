@@ -874,6 +874,17 @@ def finalize_independent_review(rd, review_path):
             evidence = review_evidence(rd, env)
             if evidence != pending["evidence_sha256"] or evidence != certificate.get("evidence_sha256"):
                 raise ValueError("review evidence changed or attestation hashes differ")
+            # the run dir is untracked checkout content — a later
+            # reset/clean must not be able to destroy finalized review
+            # evidence (S2 regrad epoch loss, 2026-12-08). Archive into
+            # the checkout-independent lane state dir; resolve still
+            # verifies every byte against review_evidence_sha256.
+            lane_gate.archive_review_evidence(
+                pending["review_id"],
+                {**{name: (rd / name).read_bytes()
+                    for name in REVIEW_FILES},
+                 "landed_artifact": (REPO / env["artifact"]["path"])
+                 .read_bytes()})
             digest = hashlib.sha256(json.dumps(certificate, sort_keys=True).encode()).hexdigest()
             previous = [m for m in lane_gate.load_ledger() if m.get("finalizes") == pending["review_id"]]
             if previous:

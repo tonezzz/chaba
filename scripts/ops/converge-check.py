@@ -56,7 +56,9 @@ Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
 root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
 the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
-disables phase-2 auto-apply. Phase-3 consult env: CONVERGE_CONSULT=0
+disables phase-2 auto-apply, CONVERGE_CHECK_WORKERS sets the --check
+phase thread-pool size (default 4; 1 restores sequential checks).
+Phase-3 consult env: CONVERGE_CONSULT=0
 kills the lane, CONVERGE_CONSULT_MODEL/_MODEL_MANUAL pick the LiteLLM
 aliases, CONVERGE_CONSULT_TIMEOUT/_MAX_CALLS bound cost,
 CONVERGE_CONSULT_APPLY=1 enables the whitelisted-adjacent apply
@@ -68,6 +70,7 @@ converge-review.jsonl (append log, gitignored; substance-deduped by
 fingerprint so persistent drift doesn't multiply cases; promote into
 fixtures/ deliberately).
 """
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -96,6 +99,17 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
              or "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 CARD_PREFIX = "converge-digest-"
 ICT = timezone(timedelta(hours=7))
+
+# The --check --diff pairs are independent read-only ansible runs; a small
+# thread pool keeps the daily sweep inside the 60m unit timeout as
+# CONVERGES grows (95 pairs on 2026-12-12 pushed sequential runs past it —
+# card jobrun-regress-ansible-converge-check-tony-dell). CONVERGE_CHECK_WORKERS
+# overrides; 1 restores the original sequential behavior.
+try:
+    CHECK_WORKERS = max(
+        1, int(os.environ.get("CONVERGE_CHECK_WORKERS", "4")))
+except ValueError:
+    CHECK_WORKERS = 4
 
 # (playbook, host, apply_var) — the SAFE_CONVERGE set: playbooks whose
 # apply path is idempotent file/unit convergence. fleet-health has no
@@ -152,6 +166,48 @@ CONVERGES = [
     ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # deploy-devin-mcp-config.yml converges ~/.config/devin/mcp_config.json
+    # onto ssot.mcp.yml via generate-mcp-config.py + mcp-config-merge.py
+    # (live secrets preserved onto <PRIVATE_> placeholders; live-only
+    # servers never deleted). Audit-only under --check; apply gated on
+    # mcp_config_apply AND not check_mode. Agent lanes only — idc02/idc03
+    # carry no devin mcp_config.json. Codified 2026-12-06.
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-omen",
+     "mcp_config_apply"),
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-dell",
+     "mcp_config_apply"),
+    # deploy-nesttools-surfaces.yml converges the remaining NestTools
+    # lane surfaces declared in playbooks/vars/nesttools-surfaces.yml:
+    # opencode.json mcp section merges (idc02/tony-dell/tony-macbook),
+    # macbook mcp-debug allowlist file, agy mcp_config.json mcpServers
+    # section + agy-readonly server.py (mn01/tony-dell), and the
+    # ada-voice tools.d manifest generated surface (idc03/tony-omen —
+    # SURFACE-PENDING until OPS-1891 gen-tool-surfaces.py lands; the
+    # entries are pre-wired so coverage activates automatically).
+    # Section+generated installs are apply-gated on nesttools_apply;
+    # file copies are the converge itself. One aggregate canonical
+    # DRIFT-AUDIT line per host. con01 declares no surface — not listed.
+    # Codified 2026-12-06.
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc02",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-dell",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-macbook",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "mn01",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc03",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-omen",
+     "nesttools_apply"),
+    # deploy-playlive-browser.yml converges the PlayLive browser lane —
+    # local playlived daemon + headless CDP Chrome on the cloned
+    # Google-login profile — for hosts in the playlive_browser inventory
+    # group. File/unit converge is copy+template only; service start and
+    # npm install stay gated on playlive_browser_apply (GUI side-effects,
+    # never auto-applied). Codified 2026-12-06.
+    ("playbooks/deploy-playlive-browser.yml", "tony-macbook",
+     "playlive_browser_apply"),
     # search-index-converge.yml converges the OPS-1843 search-index
     # producer substrate on tony-dell — work dirs (file) + bank-harvest
     # venv (command-class: detected but never auto-applied, correct —
@@ -197,6 +253,63 @@ CONVERGES = [
      "systemd_governance_apply"),
     ("playbooks/systemd-governance.yml", "tony-macbook",
      "systemd_governance_apply"),
+    # jobs-units-converge.yml converges committed systemd/generated/<host>/
+    # manifests (rendered from ssot.jobs.yml) into ~/.config/systemd/user —
+    # copy + daemon-reload + enable/start rendered .timers. Kills the
+    # per-host manual scp/systemctl install lane (OPS-2079). All changed
+    # modules are whitelist-safe (copy/file/systemd) so drift auto-applies;
+    # orphan prune stays opt-in via jobs_units_prune (not passed here).
+    ("playbooks/jobs-units-converge.yml", "tony-dell",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "tony-omen",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "idc02",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "idc03",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "con01",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "mn01",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "tony-macbook",
+     "jobs_units_apply"),
+    # fleet-restic.yml converges the daily fleet restic client on the
+    # restic_backup group (script + user units + env lines; the role now
+    # also installs a missing restic binary — sha256-pinned static
+    # release -> ~/.local/bin — and preflights rclone:/env/password).
+    # ~/.config/secrets lineinfile diffs trip MANUAL_PATTERNS so drift
+    # cards stay digest-only; get_url/apt/shell install tasks are
+    # detected but never auto-applied. secrets-converge stays excluded
+    # (diff leaks secrets) — it owns rclone.conf + restic-fleet.env
+    # content; apply it BEFORE fleet-restic on a fresh host.
+    # Codified 2026-12-12 (card ansible-coverage-gaps-restic-secrets-jobs).
+    ("playbooks/fleet-restic.yml", "idc03", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "idc02", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "con01", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "tony-omen", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "tony-macbook", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "mn01", "restic_apply"),
+    # backup-heartbeat-converge.yml converges the ExecStartPost/
+    # ExecStopPost heartbeat drop-ins declared in
+    # docs/ssot/ssot.backup-repos.yml (card backup-freshness-heartbeat).
+    # Copy-only file converge — .d/ paths trip MANUAL_PATTERNS so drift
+    # is digest-only (human review), matching systemd-governance's
+    # posture. Hosts with no declared repos end_host early — con01
+    # gained restic-con01-gdrive 2026-12-13.
+    ("playbooks/backup-heartbeat-converge.yml", "tony-dell",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "tony-omen",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "idc02",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "idc03",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "mn01",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "tony-macbook",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "con01",
+     "backup_heartbeat_apply"),
     # embed-pool-converge.yml converges embed-pool-shim.service env
     # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
     # Same .d/ MANUAL_PATTERNS posture as systemd-governance — drift is
@@ -204,6 +317,13 @@ CONVERGES = [
     # (a wrong upstream list 504s all mddb embed traffic).
     ("playbooks/embed-pool-converge.yml", "idc03",
      "embed_pool_apply"),
+    # llm-admission-converge.yml converges llm-admission-shim.service
+    # (unit + env file + drop-in) to ssot.llm-admission.yml
+    # (scripts/llm-admission-render.py). Same .d/ MANUAL_PATTERNS
+    # posture — a wrong listen/upstream pair blackholes a LiteLLM leg,
+    # so drift is detected here and auto-apply stays blocked.
+    ("playbooks/llm-admission-converge.yml", "idc03",
+     "llm_admission_apply"),
     # weaviate-converge.yml converges the weaviate quadlet on idc02
     # (OPS-1892 — was a hand-written podman-run unit). Copy-only +
     # daemon-reload/restart-on-change, same model as
@@ -306,6 +426,24 @@ CONVERGES = [
      "quadlet_apply"),
     ("playbooks/container-quadlet-converge.yml", "tony-omen",
      "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-dell",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "mn01",
+     "quadlet_apply"),
+    # cloudflare-dns-converge.yml converges the governed
+    # surf-thailand.com Cloudflare DNS zone to ansible/inventory/
+    # cloudflare/dns-records.surf-thailand.yml. Runs on idc03 (the
+    # cfat_ token host, secrets_vault['cloudflare.env']); the play emits
+    # a DRIFT-AUDIT verdict computed from the live-vs-desired diff —
+    # under --check only read-only GETs run (uri tasks are
+    # check_mode:false), create/update stay gated on cf_dns_apply AND
+    # not ansible_check_mode, deletes are never performed. DIGEST-ONLY:
+    # a real apply mutates live edge DNS through the CF API — side
+    # effects --check cannot see — so drift is detected, carded and
+    # consult-advised but never auto-applied; repair stays manual via
+    # ansible-run.sh with -e cf_dns_apply=true -e card_id=<id>.
+    # Codified 2026-12-09 (OPS-2121, conformance verdict debt).
+    ("playbooks/cloudflare-dns-converge.yml", "idc03", "cf_dns_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module
@@ -329,6 +467,19 @@ DIGEST_ONLY_PLAYBOOKS = frozenset({
     # container-quadlet-converge moves residue files and daemon-reloads
     # the user manager; neither is visible to --check.
     "playbooks/container-quadlet-converge.yml",
+    # deploy-nesttools-surfaces apply runs json-section-merge.py via
+    # command on the controller and installs merged JSON that can carry
+    # live-preserved secrets — outside the module whitelist, and every
+    # surface task sits behind include_tasks (unmapped by pmap anyway).
+    # Drift is detected + carded; repair stays manual via ansible-run.sh.
+    "playbooks/deploy-nesttools-surfaces.yml",
+    # cloudflare-dns-converge apply mutates the live Cloudflare zone via
+    # API calls (uri POST/PUT) — edge DNS changes must never be an
+    # unattended auto-apply, and --check cannot see those side effects.
+    # Drift is verdict-only anyway (no changed tasks under --check), so
+    # classify_apply already rejects it; listed here to make the
+    # no-auto-apply posture explicit and survive future task changes.
+    "playbooks/cloudflare-dns-converge.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
@@ -354,6 +505,10 @@ TASK_RE = re.compile(r"^TASK \[(.*)\][\s*]*$")
 RESULT_RE = re.compile(
     r"^(changed|fatal|ok|skipping|unreachable|ignored|rescued): \[(\S+)\]")
 DIFF_PATH_RE = re.compile(r"^(?:--- |\+\+\+ )(\S+)")
+RECAP_RE = re.compile(
+    r"^(\S+)\s*:\s+ok=(\d+)\s+changed=(\d+)\s+unreachable=(\d+)\s+"
+    r"failed=(\d+)\s+skipped=(\d+)\s+rescued=(\d+)\s+ignored=(\d+)",
+    re.M)
 
 ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
                     or shutil.which("ansible-playbook")
@@ -454,6 +609,26 @@ def run_check(playbook: str, host: str, var: str) -> dict:
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": f"playbook rc={proc.returncode} (see journal)"}
     if verdict_drift is None and not changes:
+        # A playbook without a DRIFT-AUDIT emit still proves in-sync
+        # through check mode itself: recap changed=0 / failed=0 /
+        # unreachable=0 / ignored=0 with >=1 executed task means every
+        # check-evaluable task ran and nothing would change under apply.
+        # All-skip or ambiguous plays (ok=0, ignored>0, rescued>0) keep
+        # erroring — absence of evidence is not a clean verdict.
+        recaps = {m.group(1): m for m in RECAP_RE.finditer(out)}
+        m = recaps.get(host)
+        if m:
+            ok_n, changed_n = int(m.group(2)), int(m.group(3))
+            unreach_n, failed_n = int(m.group(4)), int(m.group(5))
+            rescued_n, ignored_n = int(m.group(7)), int(m.group(8))
+            if (ok_n >= 1 and changed_n == 0 and unreach_n == 0
+                    and failed_n == 0 and rescued_n == 0 and ignored_n == 0):
+                return {"playbook": pb_name, "host": host,
+                        "apply_var": var, "status": "clean",
+                        "verdict": None,
+                        "detail": ("in sync (check-diff clean — playbook "
+                                   "emits no DRIFT-AUDIT verdict)"),
+                        "changes": []}
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": "no DRIFT-AUDIT verdict and no check-diff"}
 
@@ -466,6 +641,53 @@ def run_check(playbook: str, host: str, var: str) -> dict:
             "status": "drift" if drift else "clean",
             "verdict": verdict_drift, "detail": detail,
             "changes": changes}
+
+
+def _check_item(item):
+    """One (playbook, host, var) -> run_check, with wall-time for logs."""
+    pb, host, var = item
+    t0 = time.monotonic()
+    v = run_check(pb, host, var)
+    return pb, host, var, v, time.monotonic() - t0
+
+
+def run_all_checks(items=None):
+    """Run every CONVERGES pair, returning (pb, host, var, verdict) rows
+    in declaration order. With CHECK_WORKERS > 1 the ansible --check runs
+    execute concurrently (they are independent read-only previews); results
+    are still collected and returned in CONVERGES order so downstream
+    grouping/digest output stays deterministic. Progress is printed per
+    completed check — the check phase used to emit nothing until all 95
+    pairs finished, which hid exactly where a timeout run died."""
+    items = list(CONVERGES if items is None else items)
+    total = len(items)
+    if CHECK_WORKERS <= 1 or total <= 1:
+        done = 0
+        out = []
+        for item in items:
+            pb, host, var, v, elapsed = _check_item(item)
+            done += 1
+            print(f"converge-check: check {done}/{total} "
+                  f"{pb}@{host} -> {v.get('status', '?')} "
+                  f"({elapsed:.0f}s)", flush=True)
+            out.append((pb, host, var, v))
+        return out
+
+    results: list = [None] * total
+    done = 0
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=CHECK_WORKERS) as ex:
+        futs = {ex.submit(_check_item, item): i
+                for i, item in enumerate(items)}
+        for fut in concurrent.futures.as_completed(futs):
+            i = futs[fut]
+            pb, host, var, v, elapsed = fut.result()
+            results[i] = (pb, host, var, v)
+            done += 1
+            print(f"converge-check: check {done}/{total} "
+                  f"{pb}@{host} -> {v.get('status', '?')} "
+                  f"({elapsed:.0f}s)", flush=True)
+    return results
 
 
 # ------------------------------------------------- phase 2: auto-apply
@@ -1178,8 +1400,7 @@ def digest_comment(host: str, items: list[dict], ts: str) -> str:
 
 def main() -> int:
     ts = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
-    runs = [(pb, host, var, run_check(pb, host, var))
-            for pb, host, var in CONVERGES]
+    runs = run_all_checks()
     hosts: dict[str, list[dict]] = {}
     for pb, host, var, v in runs:
         v["apply_var"] = var

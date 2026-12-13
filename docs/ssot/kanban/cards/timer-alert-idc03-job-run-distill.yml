@@ -1,0 +1,192 @@
+id: timer-alert-idc03-job-run-distill
+title: Timer job-run-distill on idc03 failing
+column: backlog
+updated: 2026-12-13 18:07
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout — investigate journal: `journalctl
+  --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: OPS-2244
+comms:
+- at: 2026-12-13 06:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 06:56
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 17:14
+  from: devin
+  text: 'diagnosis (2026-12-13 batch triage): NOT slow — the job hangs on IO. CPU-seconds consumed vs wall timeout
+    show near-zero CPU (e.g. prune-old-docs 9s CPU in 3h wall, fleet-jobs-report 11s in 5min). Pattern: a network/ssh/mddb
+    call without a timeout — likely ssh to an unreachable host (idc01 is offline) or a stalled HTTP endpoint. FIX
+    PATTERN: add timeouts to the network calls (ssh ConnectTimeout, urllib timeout) and/or drop dead hosts from
+    the fan-out.'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-13 17:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 17:14
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.88 > 0.7)'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.25 > 0.75)'
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:18
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:19
+  from: chaba
+  text: started devin-task-20261213-171919-investigate-why-the-user-syste on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 17:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
+    20:31); [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-report-wa; Live systemd units
+    drift from stacks/ unit files — idc03 ada-embed-bench.service; [job-auto-health-idc03] [job-health-sweep] NEW
+    failure on idc03: board-invariant; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-nag
+    (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'investigating: pulling journalctl for job-run-distill.service on idc03 around 06:34'
+- at: 2026-12-13 17:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-171919-investigate-why-the-user-syste no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 17:23
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:25
+  from: devin
+  text: 'DIAGNOSIS: job-run-distill.py does an unfiltered offset-paged scan of the whole MDDB job-runs collection
+    on mddb-cms :11027 — up to 40 pages x 1000 docs, `since` filtered client-side. Collection is now 327,804 docs
+    (was already >40k cap, so runs also analyze a partial window). Each /v1/search materializes+sorts the entire
+    collection server-side: measured 51-79s PER PAGE on idc03 today (was ~13s/page on 12-12, which finished in ~8.6min
+    vs the 600s TimeoutStartSec). 40 pages needs ~35-55min -> SIG'
+- at: 2026-12-13 17:25
+  from: mn01
+  text: claimed
+- at: 2026-12-13 17:26
+  from: chaba
+  text: started devin-task-20261213-172626-investigate-why-the-user-syste on mn01 (dispatch executor=devin)
+- at: 2026-12-13 17:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
+    20:31); [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-report-wa; [netdata-unresolved-alerts]
+    primer injected 8 lesson(s): [net-wedge-watchdog-aut; [timer-alert-mn01-chaba-repo-sync] RESOLVED — fixed via
+    Ansible, no physical acc; Live systemd units drift from stacks/ unit files — idc03 ada-embed-bench.service;
+    [job-auto-health-idc03] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 17:58'
+- at: 2026-12-13 17:30
+  from: devin
+  text: 'DIAGNOSED: not a hang — capacity mismatch. job-run-distill does a full-collection offset-paged scan of
+    MDDB job-runs (jobruns.py iter_docs: up to 40 sequential /v1/search pages x1000). Last good run 12-12 took 8m38s
+    scanning exactly 40000 docs (the MAX_PAGES ceiling); 12-13 run SIGTERM at 600s with zero output = died mid-fetch_runs.
+    Live probe: single page-0 search = 95.7s; mddb-cms had an embedding backlog that morning (stats queries 3.5-4.5min,
+    job-runs embed attempt 504 at 06:35). CMS timer-t'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep: merged ce1a10f7 (dispatch/20261213-172626-investigate-why-the-user-syste from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-172626-investigate-why-the-user-syste.md)
+    — auto-closed'
+- at: 2026-12-13 17:33
+  from: local
+  text: 'pub milestone: card verified: timer-alert-idc03-job-run-distill on idc03 — merged ce1a10f7 (dispatch/20261213-172626-investigate-why-the-user-syste
+    from mn01) -> origin/master — verified — auto-c — merged ce1a10f7 (dispatch/20261213-172626-investigate-why-the-user-syste
+    from mn01) -> origin/master — verified — auto-closed [evt-def5182e22e2f45b]'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-172626-investigate-why-the-user-syste,
+    branch dispatch/20261213-172626-investigate-why-the-user-syste on mn01'
+- at: 2026-12-13 17:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 17:35
+  from: chaba
+  text: pushed dispatch/20261213-172626-investigate-why-the-user-syste to origin
+- at: 2026-12-13 17:35
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-172626-investigate-why-the-user-syste - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 17:37
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:37
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:47
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:50
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 17:57
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:57
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: timeout 06:34, no error output — same silent-timeout class. job-run-distill scans job-runs.jsonl
+    which grows forever; likely needs windowing/rotation or the scan is unbounded.'
+- at: 2026-12-13 18:07
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:34) of `job-run-distill.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during the last
+  run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd services, and timers
+  is `chaba`. Constraints include running the investigation via SSH on `idc03` using `journalctl --user -u job-run-distill.service`
+  and checking CMS `timer-timeline-idc03` as noted in the card. The verifiable done-condition is a documented diagnosis
+  of the timeout cause attached to the card comms or resolved service state.
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 17:22
+    zero_commit: 2026-12-13 17:23
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: mn01
+claim:
+  since: 2026-12-13 17:25
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:33
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-172626-investigate-why-the-user-syste.md

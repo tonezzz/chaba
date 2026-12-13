@@ -25,6 +25,11 @@ Catches the wound classes that keep recurring (see ssot.repeat-asks.yml):
       queue|retry|close|hold|none, or missing id/label/v/d — the
       answer would dead-letter (answer-sweep can't execute it).
       YAML-bypass catch for the /request door validation (KNB-0180).
+  D1  blocked_by target resolves to no card in cards/ or cards/archive/
+      — dead config at best; pre-KNB-2104 it silently starved the
+      dependent forever (runner-agent read a missing blocker as
+      unreleased with no comms). Scoped to backlog/doing — the claim
+      queue where the gate actually bites.
 
 Read-only by design: prints findings; --alert writes one focus-inbox
 file per violation class with findings (deduped by filename, so a
@@ -111,10 +116,56 @@ def norm_ask(s):
     return re.sub(r"\W+", " ", str(s or "").lower()).strip()
 
 
+# mirrors board-api._KEY_RE — top-level id:/ref: lines only (indented
+# or '- id:' list entries don't match), yaml parse as fallback
+_IDREF_RE = re.compile(r"^(?:id|ref)[ \t]*:[ \t]*['\"]?([^\s'\"#]+)",
+                       re.M)
+
+
+def _file_id_ref(path: Path) -> set:
+    """Resolvable names for one card file: filename stem plus id:/ref:
+    fields (text scan first — mirrors board-api._cand_id_ref — yaml
+    only when the scan finds neither)."""
+    out = {path.stem}
+    try:
+        text = path.read_text()
+    except OSError:
+        return out
+    kv = _IDREF_RE.findall(text)
+    if kv:
+        out.update(kv)
+        return out
+    try:
+        c = yaml.safe_load(text) or {}
+    except Exception:
+        return out
+    if isinstance(c, dict):
+        for k in ("id", "ref"):
+            v = c.get(k)
+            if v is not None:
+                out.add(str(v))
+    return out
+
+
+def _blocked_by_targets() -> set:
+    """Every name that resolves to a card on the board — live cards/
+    plus cards/archive/, mirroring board-api card_path resolution
+    (filename stem, then id:/ref: fields)."""
+    known = set()
+    for p in CARD_DIR.glob("*.yml"):
+        known |= _file_id_ref(p)
+    adir = CARD_DIR / "archive"
+    if adir.is_dir():
+        for p in adir.glob("*.yml"):
+            known |= _file_id_ref(p)
+    return known
+
+
 def check_cards():
     now = dt.datetime.now()
     finds = {k: [] for k in ("R1", "R2", "R3", "R4", "V1", "S1", "S2",
-                             "Q1")}
+                             "Q1", "D1")}
+    pending_bb = []  # (cid, blocked_by) — resolved after the card scan
     for p in sorted(CARD_DIR.glob("*.yml")):
         try:
             c = yaml.safe_load(p.read_text()) or {}
@@ -194,6 +245,25 @@ def check_cards():
                     finds["Q1"].append(
                         f"{cid}: queued {age_h/24:.1f}d but {why} "
                         "(starved)")
+
+        # D1 collects here; resolution needs the whole-board index so
+        # it runs once after the scan, and only when something carries
+        # blocked_by (the archive walk is the expensive half).
+        if col in ("backlog", "doing") and c.get("blocked_by"):
+            pending_bb.append((cid, c.get("blocked_by")))
+    if pending_bb:
+        known = _blocked_by_targets()
+        for cid, bid in pending_bb:
+            vals = bid if isinstance(bid, list) else [bid]
+            missing = []
+            for v in vals:
+                s = str(v or "").strip()
+                if s and s not in known:
+                    missing.append(s)
+            if missing:
+                finds["D1"].append(
+                    f"{cid}: blocked_by {', '.join(missing)} resolves "
+                    "to no card (cards/ or archive/)")
     return finds
 
 
@@ -230,7 +300,7 @@ def write_alerts(finds):
         "R3": "dup-open-requests", "R4": "bad-option-action",
         "V1": "done-missing-verify-evidence",
         "S1": "stale-running-claims", "S2": "parked-doing-claims",
-        "Q1": "starved-queued-cards",
+        "Q1": "starved-queued-cards", "D1": "dangling-blocked-by",
     }
     today = dt.date.today().isoformat()
     wrote = []

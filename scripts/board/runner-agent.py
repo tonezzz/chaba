@@ -868,9 +868,12 @@ Rails: you are processing kanban card '{id}' on runner '{host}'.
       -d '{{"id":"{id}","from":"devin","text":"<short status>"}}'
 - Do NOT push to git remotes unless the card spec explicitly says to.
 - If you need Tony to answer something, raise a board request instead of
-  stalling:
+  stalling — pass options (click-able choices) and suggested (your
+  recommendation, must match an option; the ssot-optimize gate flags
+  open requests without it — a recommended:true dict option or ★ in the
+  label auto-fills suggested):
     curl -s -X POST {api}/request -H 'Content-Type: application/json' \\
-      -d '{{"id":"{id}","from":"devin","ask":"<question>"}}'
+      -d '{{"id":"{id}","from":"devin","ask":"<question>","options":["<choice A>","<choice B>"],"suggested":"<choice A>"}}'
 - If you raised a request and kept working, the answer may arrive while
   you run: board-api appends it to $TASK_DIR/answers.jsonl (one JSON
   object per line: {{"at","card","from","request_id","answer"}}). Check
@@ -1315,6 +1318,41 @@ def unit_active(unit: str) -> bool:
     return r.stdout.strip() in ("active", "activating")
 
 
+def _profile_admit_reject(tid: str) -> str:
+    """Admission-refusal text from the task dir's profile-result.json,
+    else "". A staged-profile unit that dies at lane_gate.admit()
+    exits 2 before any work runs — the journal tail only shows
+    systemd's 'status=2/INVALIDARGUMENT', which reads like an infra
+    failure and hides the real reasons (OPS-2200: S3 job vs S2 lane,
+    weak_verifier, quota_exceeded all collapsed into INVALIDARGUMENT).
+    admit:false with a reasons list is durable evidence — surface it
+    verbatim instead of the exit-code label."""
+    if not tid:
+        return ""
+    try:
+        res = json.loads(
+            (Path.home() / ".local/share/devin-dispatch/tasks" / tid
+             / "profile-result.json").read_text())
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(res, dict):
+        return ""
+    admit = res.get("admit")
+    refused = admit is False or (isinstance(admit, dict)
+                                 and admit.get("admit") is False)
+    if not refused:
+        return ""
+    reasons = res.get("reasons")
+    if not isinstance(reasons, list) or not reasons:
+        reasons = (admit.get("reasons") if isinstance(admit, dict)
+                   else None) or []
+    if not reasons:
+        return ("profile admission refused "
+                "(profile-result.json admit:false, no reasons recorded)")
+    return ("profile admission refused — reasons: "
+            + "; ".join(str(r) for r in reasons))
+
+
 def _exit_capture(unit: str, workdir: str | None, cmd: list) -> str:
     """bash -lc body for runner-* units: run the cmd, then write its
     exit code to _exit_dir()/<unit>.code before exiting.
@@ -1554,14 +1592,21 @@ def wt_sweep_module():
 
 def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     """Local merge step for a finished dispatch claim. Returns
-    (verified: bool|None, comms notes: list[str])."""
+    (verified: bool|None, comms notes: list[str], merge_pending: bool).
+
+    merge_pending=True means the session finished ok but its merge into
+    origin/<base> is UNCONFIRMED (push race exhausted, fetch error,
+    session refs gone, automerge off) — the finish body carries it so
+    board-api can stamp action.merge_pending, the durable 'merge not
+    confirmed' marker merge-sweep's reconcile owns
+    (dispatch-merge-reconcile)."""
     tid = ent.get("tid") or ""
     if not tid:
         unit = ent.get("unit") or ""
         tid = (unit[len("devin-task-"):]
                if unit.startswith("devin-task-") else "")
     if not tid:
-        return None, []
+        return None, [], False
     taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
     try:
         meta = json.loads((taskdir / "meta.json").read_text())
@@ -1569,13 +1614,17 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
         meta = {}
     if meta.get("executor") == "opencode:profile-run":
         ocp = oc_profiles_module()
-        return finish_profile_dispatch(cid, taskdir, meta, card, ocp) if ocp else (False, ["profile verifier unavailable"])
+        if ocp:
+            v, n = finish_profile_dispatch(cid, taskdir, meta, card, ocp)
+        else:
+            v, n = False, ["profile verifier unavailable"]
+        return v, n, False
     if os.environ.get("KANBAN_AUTOMERGE", "1") == "0":
-        return None, []
+        return None, [], True
     dr = dr_module()
     if dr is None:
         return None, ["auto-merge skipped: dispatch_repos module not "
-                      "found on this host — merge by hand"]
+                      "found on this host — merge by hand"], True
     a = _act(card)
     pseudo = {"id": cid,
               "expected_goals": card.get("expected_goals"),
@@ -1593,12 +1642,14 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     if gc:
         notes += gc(res)
     if res.get("merged"):
-        return True, notes
+        return True, notes, False
     if res.get("conflicts") or res.get("test_failures") \
             or res.get("shadows") or (
             res.get("gate") and not res["gate"]["ok"]):
-        return False, notes
-    return None, notes
+        return False, notes, False
+    # transient outcome — the branch may sit unmerged on origin; a noop
+    # session produced nothing to merge, so no marker for it
+    return None, notes, not res.get("noop")
 
 
 def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
@@ -2156,6 +2207,41 @@ def claimable(card: dict) -> str:
     return _claimable(card)[0]
 
 
+def _staged_lane_defer(env: dict) -> str:
+    """Board-visible defer (no attempt burned) when THIS host's lane
+    cannot admit the staged envelope's stage right now.
+
+    Queue-time staging pins the approved S3 sampling window, but the
+    lane only reaches S3 via promotion and every stage carries a job
+    quota — while the lane sits below the staged stage (or its quota
+    is spent) each claim launched a unit whose admit() denied
+    wrong_stage/quota_exceeded and burned a retry until fail 3/3
+    (OPS-1925/MEM-1900/OPS-2054 idc02 fails, 2026-12-08; lane stuck at
+    S2 pending promotion). Only transient lane-capacity reasons defer —
+    contract denials (class/host/verifier/paths/provider) still fail
+    loudly at claim so real misconfigurations stay visible."""
+    if not isinstance(env, dict):
+        return ""
+    if _canon_host(env.get("target_host")) != _host_key():
+        return ""
+    try:
+        lg = getattr(oc_profiles_module(), "lane_gate", None)
+        if lg is None:
+            return ""
+        dec = lg.admit(dict(env), probe={"net": {}}, inflight=0)
+    except Exception:
+        return ""
+    transient = [r for r in (dec.get("reasons") or [])
+                 if str(r).split(":", 1)[0] in
+                 ("wrong_stage", "quota_exceeded", "kill_switch")]
+    if dec.get("admit") or not transient:
+        return ""
+    return ("staged lane_envelope cannot be admitted by this host's "
+            "lane right now (" + ", ".join(transient) + ") — the card "
+            "stays queued until the lane stage/quota admits it "
+            "(promotion or requalification); no attempt burned")
+
+
 def executor_defer_reason(card: dict) -> str:
     """Why this host declines an executor=opencode card it otherwise
     could claim — "" when N/A. The note goes to the board so the card
@@ -2192,6 +2278,9 @@ def executor_defer_reason(card: dict) -> str:
                     "hold at start, so the claim is held too: stage "
                     "the envelope or pin executor=devin (no attempt "
                     "burned)")
+        staged = _staged_lane_defer(a["lane_envelope"])
+        if staged:
+            return staged
         # Mirror of the _claimable profile hold — a card that resolves
         # no task profile can never start; surface the reason on the
         # board instead of letting it look like silent starvation.
@@ -2632,12 +2721,14 @@ def _defer_norm(reason: str) -> str:
 
 
 def note_defer(card: dict, kind: str, reason: str,
-               awaiting: bool = False) -> None:
+               awaiting: bool = False, verb: str = "defers") -> None:
     """Comment a defer/refuse — at most once per GPU_DEFER_SECS per
     distinct reason per kind (gpu preflight, push guard, executor,
     fleet-unclaimable). `awaiting` also raises the card's triage flag —
     reserved for deterministic gaps a human must fix (a card no
-    declared runner can serve), never for per-host refusals."""
+    declared runner can serve), never for per-host refusals. `verb`
+    is the comms prefix — 'defers' for refusals, 'notes' for gate
+    explanations where the claim still proceeds."""
     cid = card.get("id") or ""
     key = f"{cid}:{kind}"
     try:
@@ -2651,7 +2742,7 @@ def note_defer(card: dict, kind: str, reason: str,
             now - int(ent.get("at", 0)) < GPU_DEFER_SECS:
         return
     body = {"id": cid, "from": "chaba",
-            "text": f"{HOST} defers: {reason}"}
+            "text": f"{HOST} {verb}: {reason}"}
     if awaiting:
         body["awaiting_action"] = True
     api("/comment", body)
@@ -2730,8 +2821,10 @@ def needs_input_question(ent: dict, unit: str = "") -> str:
 
 def _job_doc(job_id: str, status: str, question: str = "",
              detail: str = "") -> dict:
-    """MDDB /add payload — mirrors scripts/devin/job-run.sh exactly
-    (every meta value is a list; the bank's schema expects that shape)."""
+    """Ledger doc fields (collection/key/lang/contentMd/meta) — the
+    shape job-run.sh's mddb_job produces; posted through the board-api
+    /memory write door (SEC-2236). Every meta value is a list; the
+    bank's schema expects that shape."""
     now = datetime.now(timezone.utc).isoformat()
     meta = {"kind": ["job"], "status": [status], "job_id": [job_id],
             "host": [HOST], "ts": [now], "subject": ["job-" + job_id],
@@ -2750,15 +2843,23 @@ def _job_doc(job_id: str, status: str, question: str = "",
 
 def job_ledger_write(job_id: str, status: str, question: str = "",
                      detail: str = "") -> bool:
-    """Best-effort upsert of job/<id> in the dispatch bank. Returns False
-    on failure — never raises, never blocks the lane."""
+    """Best-effort upsert of job/<id> in the dispatch bank via the
+    board-api /memory write door (migrate-agent-lane-mddb-writes,
+    SEC-2236 — ada-ha-bank-devin-handoff is registry-governed
+    write_policy=confirmed, so the service writer asserts confirmed).
+    Returns False on failure — never raises, never blocks the lane."""
     if not JOB_LIFECYCLE_ON or not job_id:
         return False
     try:
-        payload = json.dumps(
-            _job_doc(job_id, status, question, detail)).encode()
+        doc = _job_doc(job_id, status, question, detail)
+        body = {"op": "put", "collection": doc["collection"],
+                "key": doc["key"], "lang": doc["lang"],
+                "contentMd": doc["contentMd"], "meta": doc["meta"],
+                "confirmed": True, "tool": "runner-agent",
+                "from": "chaba"}
+        payload = json.dumps(body).encode()
         req = urllib.request.Request(
-            DISPATCH_JOB_MDDB + "/add", data=payload,
+            API + "/memory", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=10) as resp:
             return 200 <= resp.status < 300
@@ -2922,7 +3023,11 @@ def _raise_input_request(cid: str, question: str, rid: str) -> None:
                 {"id": "answer", "label": "Answer — reply in chat",
                  "action": "none"},
                 {"id": "hold", "label": "Hold — leave blocked",
-                 "action": "hold"}]})
+                 "action": "hold"}],
+            # the blocked job's way forward is the answer — record it as
+            # the recommendation (ssot-optimize flags suggested-less
+            # open requests)
+            "suggested": "answer"})
         err = str((resp or {}).get("error") or "")
         if err and "duplicate" not in err.lower():
             print(f"{cid}: board input request failed: {err}")
@@ -3536,7 +3641,7 @@ def start_kk_mac_lane(card: dict, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -4021,7 +4126,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -4742,7 +4847,23 @@ def finish_pass(st: dict) -> bool:
                 ok = True
                 result = ("kk_mac executor exited 0; collected unit was "
                           "already reaped; using durable verdict evidence")
-        verified, notes = None, []
+        verified, notes, merge_pending = None, [], False
+        if not ok and ent.get("type") == "dispatch":
+            # OPS-2200: a staged-profile unit refused by lane_gate.admit()
+            # exits 2 and collect() can only see systemd's
+            # 'status=2/INVALIDARGUMENT' — the durable
+            # profile-result.json reasons are the real verdict. Lead
+            # with them so they survive board-api's result cap, and
+            # post them as a comm so the card shows why it bounced.
+            rej_tid = ent.get("tid") or ""
+            if not rej_tid and unit.startswith("devin-task-"):
+                rej_tid = re.sub(r"-fu\d+$", "",
+                                 unit.removeprefix("devin-task-")
+                                 .removesuffix(".service"))
+            rej = _profile_admit_reject(rej_tid)
+            if rej:
+                result = (rej + " | " + result)[:2000]
+                notes.append(rej)
         if not ok:
             # Provider throttle gate (dispatch-runner-resilience): a
             # unit that died on a lane-model 429 arms the host claim
@@ -4751,13 +4872,15 @@ def finish_pass(st: dict) -> bool:
             # the finish notes so the board sees why claims paused.
             sig = rate_limit_scan(unit, result)
             if sig:
-                ratelimit_record(unit, sig)
+                fam = _rl_family(str(ent.get("ex") or ""))
+                ratelimit_record(unit, sig, fam)
                 notes.append(
                     f"provider rate-limit signature on {unit} "
-                    f"({sig}) — {HOST} holds new claims "
-                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m")
+                    f"({sig}) — {HOST} holds {fam}-lane claims "
+                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m; "
+                    "other lanes keep flowing")
                 print(f"{cid}: rate-limit signature ({sig}) — "
-                      "claim cooldown armed")
+                      f"claim cooldown armed for {fam} lane")
         if ok and ent.get("type") == "dispatch":
             if cards is None:
                 cards = {c.get("id"): c for c in
@@ -4813,7 +4936,8 @@ def finish_pass(st: dict) -> bool:
                     may_merge, nlm_notes = finish_nlm_lane(cid, ent, card)
                     notes += nlm_notes
                 if may_merge:
-                    verified, merge_notes = close_out_merge(cid, ent, card)
+                    verified, merge_notes, merge_pending = \
+                        close_out_merge(cid, ent, card)
                     notes += merge_notes
                 else:
                     verified = False
@@ -4828,6 +4952,8 @@ def finish_pass(st: dict) -> bool:
                 "ok": ok, "result": extra + result}
         if verified is not None:
             body["verified"] = verified
+        if merge_pending:
+            body["merge_pending"] = True
         if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch":
             # Close the ledger too — otherwise the Report Dispatch layer
             # and Ada's devin_jobs show a stale 'running' doc forever.
@@ -5038,21 +5164,67 @@ def rate_limit_scan(unit: str, result: str) -> str:
     return rate_limit_hit(tail)
 
 
-def ratelimit_record(unit: str, sig: str) -> None:
+def _rl_family(ex: str) -> str:
+    """Cooldown family for a resolved executor — the devin cloud API is
+    one shared pool: '' (executor-unset, resolves to the devin path)
+    and explicit devin are the same family. Lane executors key by
+    their own name so a lane-model 429 freezes only the provider pool
+    that actually throttled (devin-lane-rate-limit-governance)."""
+    return str(ex or "").strip() or "devin"
+
+
+def ratelimit_record(unit: str, sig: str, family: str = "devin") -> None:
     """Arm/extend the claim cooldown — best-effort, a state-dir write
-    failure must never break the finish path."""
+    failure must never break the finish path. Family-attributed: the
+    per-family windows let the brake hold only the throttled provider's
+    lane while opencode/claude/script keep flowing."""
     try:
         log = json.loads(RATELIMIT_FILE.read_text())
     except Exception:
         log = {}
-    log.update(until=time.time() + RATELIMIT_COOLDOWN_S,
+    until = time.time() + RATELIMIT_COOLDOWN_S
+    log.update(until=until,
                hits=int(log.get("hits") or 0) + 1, last=unit, sig=sig,
                at=int(time.time()))
+    fams = log.get("families")
+    if not isinstance(fams, dict):
+        fams = {}
+    fams[family] = {"until": until, "sig": sig, "last": unit}
+    log["families"] = fams
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         RATELIMIT_FILE.write_text(json.dumps(log))
     except OSError:
         pass
+
+
+def ratelimit_blocked() -> set:
+    """Executor families with an active cooldown. {'*'} = everything —
+    the legacy pre-attribution window behaviour, kept for cooldown
+    files written before family attribution so a deployed-old-runner's
+    record stays conservative. Family-attributed logs scope the brake
+    to the provider pool that throttled."""
+    try:
+        log = json.loads(RATELIMIT_FILE.read_text())
+    except Exception:
+        return set()
+    now = time.time()
+    fams = log.get("families")
+    if isinstance(fams, dict) and fams:
+        out = set()
+        for f, e in fams.items():
+            try:
+                if now < float((e or {}).get("until") or 0):
+                    out.add(f)
+            except (TypeError, ValueError):
+                continue
+        return out
+    try:
+        if now < float(log.get("until") or 0):
+            return {"*"}
+    except (TypeError, ValueError):
+        pass
+    return set()
 
 
 def ratelimit_reason() -> str:
@@ -5112,7 +5284,13 @@ def _load5_per_core() -> float | None:
 def blocker_released(blocker: dict) -> bool:
     """blocked_by releases when the blocker finished AND its merge
     didn't fail verification (dependents need its code on origin).
-    Manual blockers release on column=done (closed by a human)."""
+    Manual blockers release on column=done (closed by a human).
+    A missing blocker releases too (KNB-2104): kanban-dispatch's gate
+    already treats an absent file as released, and a ref that can
+    never resolve must not starve the dependent forever — claim_pass
+    posts a rate-limited note so the release stays auditable."""
+    if not blocker:
+        return True
     ba = _act(blocker)
     if blocker.get("column") == "done":
         return True
@@ -5309,6 +5487,17 @@ def _note_capacity_skip(cap: str, exempt: set | None = None) -> None:
 
 def claim_pass(st: dict) -> bool:
     cap = _capacity_reason(st)
+    rl_active = False
+    if cap and cap == ratelimit_reason():
+        # Executor-scoped brake (devin-lane-rate-limit-governance):
+        # a provider cooldown no longer freezes every lane — per-card
+        # family filtering below holds only the throttled provider's
+        # cards while the other lanes keep flowing.
+        rl_active = True
+        print(f"claim pass: rate-limit brake active "
+              f"({sorted(ratelimit_blocked())}) — non-blocked "
+              "lanes proceed")
+        cap = ""
     allowed = _load_gate_classes(cap)
     if allowed is not None and not allowed:
         # every capacity reason that isn't the overload gate (cap,
@@ -5381,6 +5570,16 @@ def claim_pass(st: dict) -> bool:
             continue
         ex = claim_executor(card)
         cls = "remote" if ex in REMOTE_EXECUTORS else "local"
+        if rl_active:
+            fams = ratelimit_blocked()
+            if "*" in fams or _rl_family(ex) in fams:
+                note_defer(
+                    card, "ratelimit",
+                    f"provider rate-limited — {_rl_family(ex)} lane "
+                    "claims held while the cooldown runs; lanes on "
+                    "other providers keep flowing "
+                    "(devin-lane-rate-limit-governance)")
+                continue
         if allowed is not None and _claim_gate(typ, ex) not in allowed:
             continue  # this class's load gate holds for the card
         # per-executor caps (OPS-1284): local claims draw RUNNER_CAP,
@@ -5402,8 +5601,19 @@ def claim_pass(st: dict) -> bool:
         if rg:
             print(f"{cid}: {rg}")
             continue  # failed-card backoff/cap — see comms note
-        if card.get("blocked_by"):
-            blocker = by_id.get(card["blocked_by"]) or {}
+        bid = card.get("blocked_by")
+        if bid:
+            blocker = by_id.get(str(bid).strip()) or {}
+            if not blocker:
+                # KNB-2104: dangling ref — deleted, archive-GC'd, or
+                # free text. The gate releases (blocker_released({})
+                # is True, same as kanban-dispatch's missing-file
+                # rule); the note keeps the release auditable — the
+                # old silent `continue` starved cards ~30h.
+                note_defer(card, "blocked-by",
+                           f"blocked_by {bid} resolves to no card on "
+                           "the board — releasing the gate",
+                           verb="notes")
             if not blocker_released(blocker):
                 continue  # gate holds — try again next pass
         # waiting-cards gate (KNB-0928): R3/R4 declared cards are never
@@ -5531,6 +5741,19 @@ def claim_pass(st: dict) -> bool:
                             "ok": False, "result": f"start failed: {err}"})
             retry_record_failure(cid, card)
             continue
+        if tid:
+            # board-api-session-delivery-task-id: stamp the session
+            # binding at claim — action.task_id + claim.session are
+            # what _deliver_to_session and merge-sweep.task_id_for
+            # resolve first; without them every mid-flight answer
+            # skipped delivery. Best-effort: the comms/state.json
+            # fallbacks still cover a lost stamp, so a failed POST
+            # never fails an already-launched claim.
+            sresp = api("/action", {"id": cid, "do": "session",
+                                    "host": HOST, "task_id": tid})
+            if sresp.get("error"):
+                print(f"{cid}: session stamp failed: "
+                      f"{sresp['error'][:160]}")
         detail = typ
         if ex_decl:
             # comms carry the executor contract that ran the card
@@ -5578,11 +5801,12 @@ def claim_pass(st: dict) -> bool:
 
 def _job_loop_state(cid: str, ent: dict, card: dict):
     """Loop-state for the stagnation probe: heartbeat (freshest
-    taskdir/journal write) + recent outputs. Dispatch jobs sample the
-    devin-dispatch taskdir (run.*.log / events.jsonl / transcript);
-    other unit types fall back to the unit journal tail. Returns the
-    probe's normalized state dict, or None when nothing is
-    sampleable."""
+    taskdir/journal write AND the task unit's live devin CLI process
+    logs — process liveness, so a quiet-but-alive runner can't read
+    as dead; MEM-1884 false-stale 2026-12-06) + recent outputs.
+    Dispatch jobs sample the devin-dispatch taskdir; other unit types
+    fall back to the unit journal tail. Returns the probe's
+    normalized state dict, or None when nothing is sampleable."""
     lg = lg_module()
     if lg is None:
         return None
@@ -5769,8 +5993,12 @@ def verdict_pass(st: dict) -> None:
         # load gate is per-class (OPS-1182 script + OPS-1284 remote)
         # and the slot caps are per executor class
         cap = _capacity_reason(st)
+        rl_active = bool(cap and cap == ratelimit_reason())
+        if rl_active:
+            cap = ""  # per-card family filter below, mirroring claim_pass
         allowed = _load_gate_classes(cap)
         local_n, remote_n = _cap_counts(st)
+        rl_fams = ratelimit_blocked() if rl_active else set()
         for c in cards:
             cid = c.get("id")
             if not cid or (_act(c)).get("status") != "queued":
@@ -5784,6 +6012,10 @@ def verdict_pass(st: dict) -> None:
             # capacity -> class gate -> per-class cap -> blocked_by ->
             # gpu preflight
             ex = claim_executor(c)
+            if rl_active and ("*" in rl_fams or _rl_family(ex) in rl_fams):
+                verdicts[cid] = {"ok": False,
+                                 "reason": ratelimit_reason()}
+                continue
             if allowed is not None and \
                     (not allowed or
                      _claim_gate(typ, ex) not in allowed):
@@ -5806,7 +6038,8 @@ def verdict_pass(st: dict) -> None:
             if rg:
                 verdicts[cid] = {"ok": False, "reason": rg}
                 continue
-            blocker = by_id.get(c.get("blocked_by") or "") or {}
+            blocker = by_id.get(
+                str(c.get("blocked_by") or "").strip()) or {}
             if c.get("blocked_by") and not blocker_released(blocker):
                 verdicts[cid] = {"ok": False,
                                  "reason": f"blocked_by {c['blocked_by']}"}

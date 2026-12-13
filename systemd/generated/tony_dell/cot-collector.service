@@ -1,0 +1,8 @@
+[Unit]
+Description=CFTC COT collector — weekly managed-money positioning -> market_cot (job:cot-collector, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect_cot.py || true"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job cot-collector --host tony_dell --unit %n

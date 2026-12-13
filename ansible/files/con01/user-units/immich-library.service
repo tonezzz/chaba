@@ -1,0 +1,29 @@
+[Unit]
+Description=Immich originals library — rclone mount gdrive:immich-library (card iphone-slip-ingest-immich)
+# Immich media location IS this mount (IMMICH_MEDIA_LOCATION=/data/library
+# in immich-server.container): upload/, thumbs/, encoded-video/, backups/,
+# profile/ and library/ all live on Google Drive via rclone. Only the
+# postgres DB + redis stay local (container volumes).
+# No --allow-other: immich-server runs as container-root == host tony (uid
+# 1001, rootless), the same uid that owns this mount, so no fuse.conf change
+# is needed. If this unit is down, immich-server must NOT start — its
+# /data/library bind would otherwise silently write originals to local disk.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/home/tony/.local/bin/rclone mount gdrive:immich-library /home/tony/immich-library \
+  --vfs-cache-mode writes \
+  --vfs-cache-max-size 40G \
+  --cache-dir /home/tony/.cache/rclone-immich \
+  --dir-cache-time 60m \
+  --umask 022 \
+  --log-level INFO \
+  --log-file /home/tony/.cache/rclone-immich/rclone.log
+ExecStop=/bin/fusermount3 -u /home/tony/immich-library
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

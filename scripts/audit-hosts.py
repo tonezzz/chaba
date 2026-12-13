@@ -248,6 +248,13 @@ def linux_services(host: str, ssh: bool) -> dict:
         "\"$(basename \"$p\")\" \"$un\"; done; "
         "done; done | sort -u"
     )
+    # Boot contract probes (card audit-gap-boot-target-display-manager):
+    # get-default catches a seat host silently on multi-user.target (the
+    # 2026-12-02 tony-omen text-screen incident — no service delta fires
+    # for that); display-manager.service is the DM-agnostic alias.
+    boot_target, _err_bt, _ = run("systemctl get-default")
+    display_manager, _err_dm, _ = run(
+        "systemctl is-active display-manager.service")
 
     return {
         "active_user_services": _parse_kv(active),
@@ -257,6 +264,8 @@ def linux_services(host: str, ssh: bool) -> dict:
         "unit_files_user": _parse_unit_files(unit_files_user),
         "unit_files_system": _parse_unit_files(unit_files_sys),
         "oom_kills_24h": {"user": _to_int(oom_user), "system": _to_int(oom_sys)},
+        "boot_target": boot_target.strip(),
+        "display_manager": display_manager.strip(),
         "memory": _parse_free(free),
         "disk": _parse_df(df),
         "load": _parse_uptime(uptime),
@@ -709,6 +718,26 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
                     mb *= 1024
                 if cfg.get("min_free_ram_mb") and mb < cfg["min_free_ram_mb"]:
                     deltas.append(f"free RAM {avail} below threshold {cfg['min_free_ram_mb']} MiB")
+
+    # Boot target / display-manager contract — declared per host via
+    # expected_boot_target / expected_display_manager (graphical.target +
+    # active DM on seat hosts, multi-user.target + inactive on declared-
+    # headless VPS). Undeclared = unchecked (macOS/HAOS have no systemctl).
+    # Keep delta strings in sync with service-audit-deltas.j2.
+    want_target = host_ssot.get("expected_boot_target")
+    if want_target:
+        got_target = (observed.get("boot_target") or "").strip()
+        if got_target != want_target:
+            deltas.append(
+                f"boot target drift: expected {want_target}, "
+                f"observed {got_target or 'unknown'}")
+    want_dm = host_ssot.get("expected_display_manager")
+    if want_dm:
+        got_dm = (observed.get("display_manager") or "unknown").strip()
+        if got_dm != want_dm:
+            deltas.append(
+                f"display-manager.service expected {want_dm}, "
+                f"observed {got_dm}")
 
     # `present` = unit listed in any state (failed counts — the failed-unit
     # loop reports it separately). `running` = ACTIVE column is "active".
@@ -1347,6 +1376,8 @@ def save_to_ssot(host: str, observed: dict, ssot_path: Path):
         "failed_user_services": observed.get("failed_user_services", []),
         "failed_system_services": observed.get("failed_system_services", []),
         "oom_kills_24h": observed.get("oom_kills_24h", {}),
+        "boot_target": observed.get("boot_target"),
+        "display_manager": observed.get("display_manager"),
         "memory": observed.get("memory", {}),
         "swap": observed.get("swap", {}),
         "disk": disk,

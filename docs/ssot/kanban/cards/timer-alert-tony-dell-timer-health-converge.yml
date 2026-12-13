@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-timer-health-converge
 title: Timer timer-health-converge on tony-dell failing
-column: backlog
-updated: 2026-12-06 11:19
+column: done
+updated: 2026-12-13 17:06
 priority: high
 tags:
 - timer-alert
@@ -23,3 +23,42 @@ comms:
   text: '07:30 run triage: converge completed fleet-wide; exit 2 = ''in-scope failed units remain'' policy (5 hosts
     each had 1 residual — the known-bad set: litellm-wedge collateral, prune jobs, etc). Not a script bug; converges
     again next schedule. LiteLLM guard is covering the recurring wedge.'
+- at: 2026-12-06 18:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 07:30 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 18:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-07 13:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 13:13
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 07:45) of `timer-health-converge.service` on `tony-dell`
+    result=timeout — investigate journal: `journalctl --user -u timer-health-converge.service` on the host. See
+    CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-07 13:22
+  from: devin
+  text: '[still suspicious] Last run (12-07 07:45) of `timer-health-converge.service` on `tony-dell` result=timeout
+    — investigate journal: `journalctl --user -u timer-health-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-08 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 08:06
+  from: devin
+  text: '[still suspicious] Last run (12-13 07:47) of `timer-health-converge.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u timer-health-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-13 17:06
+  from: devin
+  text: 'closed in timer-alert cleanup sweep: live-verify shows the underlying timer now Result=success — the alert
+    condition healed. timer-sentinel live-verifies before any reopen, so this stays closed unless the failure genuinely
+    recurs.'
+- at: 2026-12-13 17:06
+  from: tony
+  text: closed by tony
+action:
+  status: done
+spec: 'Goal: Investigate and resolve the recurring timeout issue with the `timer-health-converge.service` on `tony-dell`.
+  Host: tony-dell. Repo: chaba. Constraints: The service must be restarted and the issue must be documented. Done-condition:
+  The service is running without timeout, and the logs show no further issues. The card is moved to the ''done''
+  column.'

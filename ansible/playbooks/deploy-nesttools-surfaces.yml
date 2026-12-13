@@ -1,0 +1,273 @@
+---
+# deploy-nesttools-surfaces.yml — converge every NestTools lane tool
+# surface not already owned by deploy-mcp-scripts.yml (devin
+# mcp-scripts pool) or deploy-devin-mcp-config.yml (devin
+# mcp_config.json). Card nesttools-ansible-converge; pattern copied
+# from deploy-mcp-scripts.yml.
+#
+# Surfaces and desired state are declared in
+# playbooks/vars/nesttools-surfaces.yml — the SINGLE catalog listing
+# generated-vs-declared per surface. When OPS-1891's
+# scripts/gen-tool-surfaces.py lands it owns the `kind: generated`
+# entries; flipping source per surface needs NO playbook changes.
+#
+# Per-host proprietary customization (the override layer):
+#   ansible/files/<pool>/<name>          shared pool — default desired
+#   ansible/files/<host>/<pool>/<name>   per-host override — wins over
+#                                        the shared pool (same rule as
+#                                        deploy-mcp-scripts.yml host dirs)
+# Hosts legitimately carry different subsets; a host with no declared
+# surface for a lane is REPORTED (debug line), never failed — absent
+# lanes (e.g. antigravity on hosts without agy) are informational.
+#
+# Surface kinds:
+#   section    — merge ONE top-level JSON section of a live config via
+#                scripts/ops/json-section-merge.py. Live-only entries
+#                preserved verbatim (extras_in_live), '<PRIVATE_...>'
+#                placeholders filled from live so secrets never enter
+#                git. Apply gated: -e nesttools_apply=true. Under
+#                --check --diff only the DRIFT-AUDIT verdict emits —
+#                merged content (which may carry preserved secrets) is
+#                never rendered into diffs/journals.
+#   file       — checksum-gated copy, validate= before land (bash -n /
+#                ast.parse / json.load / yaml.safe_load per entry).
+#                No apply gate — the copy IS the converge.
+#   generated  — desired files emitted by gen-tool-surfaces.py on the
+#                controller; PENDING (reported, not failed) until
+#                OPS-1891 lands. Do NOT hand-maintain manifest rows
+#                under ansible/files for generated lanes.
+#
+# DRIFT-AUDIT verdict: ONE canonical line per host at end of play —
+#   DRIFT-AUDIT playbook=deploy-nesttools-surfaces.yml host=<h>
+#   drift=yes|no detail=<per-surface labels>
+# Per-surface detail is emitted as SURFACE-VERDICT debug lines and
+# aggregated into the single verdict, matching the
+# playbook=/host=/drift=/detail= field order that converge-check.py
+# and config-drift-audit.py parse (DRIFT_RE + verdicts[-1]).
+# CONVERGES entries added 2026-12-06.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook playbooks/deploy-nesttools-surfaces.yml --check --diff
+#   ansible-playbook playbooks/deploy-nesttools-surfaces.yml -e nesttools_apply=true --limit idc02
+# converge-check runs it per host via scripts/ops/converge-check.py.
+
+- name: Converge NestTools lane tool surfaces
+  hosts: all:!macos:!disabled
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: false
+
+  vars_files:
+    - vars/nesttools-surfaces.yml
+
+  vars:
+    nesttools_repo: "{{ playbook_dir }}/../.."
+    nesttools_files_root: "{{ playbook_dir }}/../files"
+    nesttools_merge: "{{ playbook_dir }}/../../scripts/ops/json-section-merge.py"
+    nesttools_apply_flag: "{{ nesttools_apply | default('false') | bool }}"
+    nesttools_backup_root: "{{ ansible_facts.user_dir }}/.config/nesttools-backups"
+    # validate= templates for kind:file + kind:generated installs —
+    # run ON TARGET before land (mirrors deploy-mcp-scripts.yml).
+    nesttools_validate_map:
+      bash: "bash -n %s"
+      ast: "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' %s"
+      json: "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' %s"
+      yaml: "python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' %s"
+      none: "true"
+
+  tasks:
+    - name: Init per-host surface verdict accumulator
+      ansible.builtin.set_fact:
+        nesttools_surface_verdicts: []
+      changed_when: false
+
+    - name: Bucket declared surfaces for this host
+      ansible.builtin.set_fact:
+        nesttools_host_entries: >-
+          {%- set ns = namespace(sec=[], file=[], gen=[]) -%}
+          {%- for s in nesttools_surfaces -%}
+            {%- if inventory_hostname in (s.hosts | default([])) -%}
+              {%- if s.kind == 'section' -%}
+                {%- set _ = ns.sec.append(s) -%}
+              {%- elif s.kind == 'file' -%}
+                {%- set _ = ns.file.append(s) -%}
+              {%- elif s.kind == 'generated' -%}
+                {%- set _ = ns.gen.append(s) -%}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ {'section': ns.sec, 'file': ns.file, 'generated': ns.gen} }}
+      changed_when: false
+
+    - name: Report hosts with no declared nesttools surface
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: no declared nesttools surface —
+          lane absent or pending OPS-1891; reported, not failed.
+      when: >-
+        (nesttools_host_entries.section | length) +
+        (nesttools_host_entries.file | length) +
+        (nesttools_host_entries.generated | length) == 0
+
+    # ---------- canonical resolution (host override wins over pool) ----
+    # fileglob only matches files and warns on misses, so candidates are
+    # probed with delegated stat instead — warning-free and works for
+    # nested names like agy-readonly/server.py.
+
+    - name: Build canonical-resolution work list
+      ansible.builtin.set_fact:
+        nesttools_resolve_list: >-
+          {{ (nesttools_host_entries.section
+                | map('combine', {'resolve_as': 'desired'}) | list)
+             + (nesttools_host_entries.file
+                | map('combine', {'resolve_as': 'src'}) | list) }}
+      when: >-
+        (nesttools_host_entries.section | length) +
+        (nesttools_host_entries.file | length) > 0
+      changed_when: false
+
+    - name: Stat host-override candidates on controller
+      ansible.builtin.stat:
+        path: "{{ nesttools_files_root }}/{{ inventory_hostname }}/{{ item.pool }}/{{ item.name }}"
+      delegate_to: localhost
+      become: false
+      loop: "{{ nesttools_resolve_list | default([]) }}"
+      loop_control:
+        label: "{{ item.id }}"
+      register: nt_host_stat
+      changed_when: false
+      check_mode: false
+      when: nesttools_resolve_list | default([]) | length > 0
+
+    - name: Stat shared-pool candidates on controller
+      ansible.builtin.stat:
+        path: "{{ nesttools_files_root }}/{{ item.pool }}/{{ item.name }}"
+      delegate_to: localhost
+      become: false
+      loop: "{{ nesttools_resolve_list | default([]) }}"
+      loop_control:
+        label: "{{ item.id }}"
+      register: nt_pool_stat
+      changed_when: false
+      check_mode: false
+      when: nesttools_resolve_list | default([]) | length > 0
+
+    - name: Resolve desired/src paths (host override wins over pool)
+      ansible.builtin.set_fact:
+        nesttools_section_resolved: >-
+          {%- set ns = namespace(i=0, sec=[], file=[]) -%}
+          {%- for e in nesttools_resolve_list | default([]) -%}
+            {%- set host_path = nesttools_files_root ~ '/' ~ inventory_hostname
+                 ~ '/' ~ e.pool ~ '/' ~ e.name -%}
+            {%- set pool_path = nesttools_files_root ~ '/' ~ e.pool ~ '/' ~ e.name -%}
+            {%- set resolved = {} -%}
+            {%- if nt_host_stat.results[ns.i].stat.exists -%}
+              {%- set resolved = {e.resolve_as: host_path} -%}
+            {%- elif nt_pool_stat.results[ns.i].stat.exists -%}
+              {%- set resolved = {e.resolve_as: pool_path} -%}
+            {%- else -%}
+              {%- set resolved = {e.resolve_as: '', 'missing': true} -%}
+            {%- endif -%}
+            {%- if e.resolve_as == 'desired' -%}
+              {%- set _ = ns.sec.append(e | combine(resolved)) -%}
+            {%- else -%}
+              {%- set _ = ns.file.append(e | combine(resolved)) -%}
+            {%- endif -%}
+            {%- set ns.i = ns.i + 1 -%}
+          {%- endfor -%}
+          {{ {'sec': ns.sec, 'file': ns.file} }}
+      when: nesttools_resolve_list | default([]) | length > 0
+      changed_when: false
+
+    - name: Assert every section entry resolves to a desired file
+      ansible.builtin.assert:
+        that:
+          - (nesttools_section_resolved.sec | default([]))
+            | map(attribute='desired') | select('equalto', '')
+            | list | length == 0
+        fail_msg: >-
+          section surfaces with no desired file: {{
+            (nesttools_section_resolved.sec | default([]))
+            | selectattr('desired', 'equalto', '')
+            | map(attribute='id') | list
+          }} — add the file under ansible/files/<host>/<pool>/ or
+          ansible/files/<pool>/ (see vars/nesttools-surfaces.yml).
+      when: nesttools_host_entries.section | length > 0
+
+    - name: Converge section surfaces
+      ansible.builtin.include_tasks: tasks/nesttools-section-merge.yml
+      loop: "{{ (nesttools_section_resolved.sec | default([])) }}"
+      loop_control:
+        loop_var: nt_entry
+        label: "{{ nt_entry.id }}"
+      when: nesttools_host_entries.section | length > 0
+
+    # ---------- kind: file (checksum-gated copies) ----------
+
+    - name: Assert every file entry resolves to a canonical file
+      ansible.builtin.assert:
+        that:
+          - (nesttools_section_resolved.file | default([]))
+            | map(attribute='src') | select('equalto', '')
+            | list | length == 0
+        fail_msg: >-
+          file surfaces with no canonical file: {{
+            (nesttools_section_resolved.file | default([]))
+            | selectattr('src', 'equalto', '')
+            | map(attribute='id') | list
+          }} — add the file under ansible/files/<host>/<pool>/ or
+          ansible/files/<pool>/ (see vars/nesttools-surfaces.yml).
+      when: nesttools_host_entries.file | length > 0
+
+    - name: Converge file surfaces
+      ansible.builtin.include_tasks: tasks/nesttools-file-copy.yml
+      loop: "{{ (nesttools_section_resolved.file | default([])) }}"
+      loop_control:
+        loop_var: nt_entry
+        label: "{{ nt_entry.id }}"
+      when: nesttools_host_entries.file | length > 0
+
+    # ---------- kind: generated (OPS-1891 — pending until it lands) ----
+
+    - name: Converge generated surfaces
+      ansible.builtin.include_tasks: tasks/nesttools-generated.yml
+      loop: "{{ nesttools_host_entries.generated | default([]) }}"
+      loop_control:
+        loop_var: nt_entry
+        label: "{{ nt_entry.id }}"
+      when: nesttools_host_entries.generated | length > 0
+
+    # ---------- aggregate DRIFT-AUDIT (canonical single verdict) ------
+    # converge-check.py / config-drift-audit.py take verdicts[-1] per
+    # (playbook, host) run — exactly one line, emitted LAST.
+
+    - name: Compute aggregate drift-audit verdict
+      ansible.builtin.set_fact:
+        nt_aggregate_drift: >-
+          {{ 'yes' if ((nesttools_surface_verdicts | default([])
+               | selectattr('drift') | list | length) > 0) else 'no' }}
+        nt_aggregate_detail: >-
+          {{ (nesttools_surface_verdicts | default([])
+               | map(attribute='label') | join(' ; '))
+             if (nesttools_surface_verdicts | default([]) | length) > 0
+             else 'no declared nesttools surfaces' }}
+      changed_when: false
+
+    - name: Emit aggregate drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=deploy-nesttools-surfaces.yml
+          host={{ inventory_hostname }}
+          drift={{ nt_aggregate_drift }}
+          detail={{ nt_aggregate_detail }}
+
+    - name: Report converge summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: nesttools surfaces —
+          section={{ nesttools_host_entries.section | map(attribute='id') | list }}
+          file={{ nesttools_host_entries.file | map(attribute='id') | list }}
+          generated={{ nesttools_host_entries.generated | map(attribute='id') | list }}
+          apply={{ nesttools_apply_flag }}
+      changed_when: false

@@ -17,6 +17,7 @@ Checks:
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import urllib.request
@@ -24,7 +25,10 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-MDDB = "http://100.102.134.91:11023/v1"
+MDDB = os.environ.get("MDDB_URL", "http://100.102.134.91:11023/v1")
+# ada-ha-scenario-reports is an ops-plane collection — live writes and
+# readers are on mddb-ops :11025; :11023 only holds pre-split history.
+MDDB_OPS = os.environ.get("MDDB_OPS_URL", "http://100.123.163.11:11025/v1")
 
 ENDPOINTS = {
     "vcast_api":  "https://tony-dell.taila0626a.ts.net/api/input-bridge/displays",
@@ -152,7 +156,7 @@ def main() -> int:
     if not a.dry_run:
         try:
             req = urllib.request.Request(
-                f"{MDDB}/add",
+                f"{MDDB_OPS}/add",
                 data=json.dumps({
                     "collection": "ada-ha-scenario-reports",
                     "key": f"benchmark/chaba-{now:%Y%m%d-%H%M%S}",

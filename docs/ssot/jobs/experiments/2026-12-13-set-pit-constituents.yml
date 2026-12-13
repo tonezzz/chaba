@@ -1,0 +1,57 @@
+title: SET50/SET100 point-in-time constituent history (PIT membership)
+subtitle: Dispatch 2026-12-13 (card set-pit-constituents / OPS-2289, parent OPS-2222)
+icon: chart
+
+context:
+  card: set-pit-constituents
+  ref: OPS-2289
+  files:
+    - experiments/gold-thb-usd-causality/live/fetch_set_index_reviews.py
+    - experiments/gold-thb-usd-causality/live/set_index_review_files.json
+    - experiments/gold-thb-usd-causality/live/parse_set_index_reviews.py
+    - experiments/gold-thb-usd-causality/live/build_set_constituents_pit.py
+    - experiments/gold-thb-usd-causality/live/set_constituents.py
+    - experiments/gold-thb-usd-causality/data/set_constituents_pit.csv
+    - docs/kb/point-in-time-backtest.md
+
+report:
+  status: done
+  completed_at: "2026-12-13"
+  summary: >-
+    Assembled authoritative point-in-time SET50/SET100 membership.
+    Source: the official constituents-list page on set.or.th links all
+    55 semi-annual index-review documents (XLS 2005-2014, PDF
+    2015-2026) hosted on media.set.or.th — fetched via
+    live/fetch_set_index_reviews.py (manifest committed as
+    live/set_index_review_files.json; media host is not Incapsula-
+    gated). live/parse_set_index_reviews.py extracts period, publish
+    date and rosters from both formats (pdftotext -tsv visual-row
+    clustering for two-column PDFs; xlrd with symbol-column autodetect,
+    replacement/reserve-section cutoff, and delist-note filtering for
+    the ATC+RRC->PTTAR merger era). live/build_set_constituents_pit.py
+    emits data/set_constituents_pit.csv (8097 rows):
+    index,symbol,valid_from,valid_to,source_file,published — pre-period
+    revisions supersede whole periods, mid-period update/revised docs
+    split intervals at publication date. live/set_constituents.py is
+    the lab loader (members_on / intervals / member_span + verify CLI,
+    all checks PASS).
+
+    Verified PIT events: PTTAR-in/ATC+RRC-out H1-2008, HEMRAJ->THCOM
+    split at 2015-04-29, GLOW-out n=49 at 2019-05-28, H1-2025 revise
+    boundary 2025-04-02 (SET year typo corrected). Ticker alias
+    "1"->"TRUE" normalized (era files used both labels).
+
+    Scope notes: MAI index is a composite of ALL mai-listed stocks —
+    no review documents exist; membership requires the mai listed
+    universe + per-stock prices (neither in lab yet). Delisting
+    convention and corporate-action adjustment approach documented in
+    docs/kb/point-in-time-backtest.md section 3 (terminal mark = last
+    traded close; CA factors from stock_corpaction.json, coverage
+    currently 52 tickers).
+
+verification: |
+  python3 live/set_constituents.py verify -> 6/6 PASS
+  python3 live/build_set_constituents_pit.py -> 8097 rows, 108 intervals
+  Coverage 2005-01-01..2026-12-31 contiguous for both indices;
+  SET50 subset-of-SET100 invariant holds except one SET source-data
+  artifact (SCIB missing from H1-2005 SET100 sheet, kept verbatim).

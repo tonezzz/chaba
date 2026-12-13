@@ -5,3 +5,4 @@ Description=Served-checkout divergence watchdog (idc03 writer health) (job:serve
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/served-checkout-watchdog.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job served-checkout-watchdog --host idc03 --unit %n

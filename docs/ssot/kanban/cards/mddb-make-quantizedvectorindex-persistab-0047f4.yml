@@ -1,0 +1,136 @@
+id: mddb-make-quantizedvectorindex-persistab-0047f4
+title: 'mddb: make QuantizedVectorIndex Persistable — .ann checkpoint coverage for flat,quantized banks'
+column: done
+updated: 2026-12-10 10:49
+priority: low
+tags:
+- mddb
+- vector-index
+- upstream
+spec: 'Follow-up to srch-023-checkpoint-coverage-flat-quanti-7c6707 (decision doc docs/ssot/jobs/mddb/2026-12-10-srch-023-checkpoint-coverage-decision.yml).
+
+
+  Context: v2.19.14 SRCH-023 vector-index checkpoints persist only Persistable searchers (hnsw/ivf/pq/opq/sq/sq4).
+  flat and QuantizedVectorIndex are not Persistable, so every bank pinned MDDB_VECTOR_ALGORITHMS=flat,quantized
+  (idc03 leader :11023, cms :11027, idc01 leader+follower, con01 follower) rebuilds every collection index from
+  stored vectors on each boot — ~40s leader / ~10s cms today, recurring forever.
+
+
+  Do: make QuantizedVectorIndex implement vec.Persistable (persist codebooks + assignments + annStamp) so .ann checkpoints
+  cover the disk-only quantized path prod actually uses. No serving-index change — pure rebuild-skip, zero recall
+  delta. Try upstream tradik/mddb first (issue/PR); fork patch in mddb-fork as fallback. Flat can stay non-persistable
+  (upstream design: it IS its vectors; ~40s rebuild acceptable).
+
+
+  Done when: quantized-pinned bank writes <db>.ann artifacts and a restart reads them back (verify via podman exec
+  ls /app/data/mddb.db.ann + journal checkpoint-read lines, same method as docs/ssot/jobs/mddb/2026-12-06-vector-index-checkpoint-verify.yml).'
+note: Spawned by decision on MEM-2025 card. Option (b) enable-hnsw was rejected — it changes the serving index (approximate
+  NN) and needs its own recall bench; revisit only if index-build time grows ~10x.
+ref: MEM-2158
+comms:
+- at: 2026-12-10 10:11
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-10 10:22
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-10 10:22
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-10 10:22
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-10 10:22
+  from: chaba
+  text: '[auto-dispatch] wave 51 (2026-12-10 10:22): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.96 > 0.7)'
+- at: 2026-12-10 10:24
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-10 10:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-10 10:26
+  from: mn01
+  text: claimed
+- at: 2026-12-10 10:27
+  from: chaba
+  text: started devin-task-20261210-102735-follow-up-to-srch-023-checkpoi on mn01 (dispatch executor=devin)
+- at: 2026-12-10 10:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): SRCH-023 checkpoints require a Persistable searcher (hnsw/ivf/pq/opq/sq/sq4);
+    ba; MDDB_VECTOR_ALGORITHMS=flat,quantized gets zero .ann checkpoint coverage — the "; [mddb-add-ready-endpoint-503-until-vector-a6da78]
+    primer injected 8 lesson(s): M; Repo container files are not always the live env — idc03 mddb-ops has no MDDB_VE;
+    [verify-mddb-2-19-14-vector-index-disk-ch-b90655] primer injected 8 lesson(s): [; Job-trail YAML under docs/ssot/jobs/
+    still needs `title:` + v'
+- at: 2026-12-10 10:46
+  from: devin
+  text: 'implemented + upstreamed: QuantizedVectorIndex now Persistable (persistKindQuantized section: per-doc float
+    fingerprint + quantized payload + mutation stamp). Disk-only collections get checkpoint restore at load for
+    the first time. Tests green: vector pkg roundtrip/stale/corpus tests + mddbd disk-only restart test + full mddbd
+    suite. Upstream PR: tradik/mddb#487 (branch upstream/quantized-persist). Fork branch persist-quantized (906cea45,
+    on fix/content-md-alias-mem1904 base) pushed to tonezzz/m'
+- at: 2026-12-10 10:46
+  from: devin
+  text: 'DONE (code): persistKindQuantized section implemented, tested on both fork-deploy and upstream bases, full
+    mddbd suite green. Deliverables: upstream PR tradik/mddb#487; fork branch persist-quantized @906cea45 on tonezzz/mddb;
+    job trail docs/ssot/jobs/mddb/2026-12-10-quantized-vectorindex-persist.yml. Live .ann verification split to
+    MEM-2160 (image build + staged rollout — prod restarts are a gate).'
+- at: 2026-12-10 10:48
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261210-102735-follow-up-to-srch-023-checkpoi/transcript.json
+    | devin-task-20261210-10273'
+- at: 2026-12-10 10:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 10:48
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:48
+  from: chaba
+  text: pushed dispatch/20261210-102735-follow-up-to-srch-023-checkpoi to origin
+- at: 2026-12-10 10:48
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-10 10:48
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-10 10:49
+  from: chaba
+  text: 'merge-sweep: merged 4c0cdb16 (dispatch/20261210-102735-follow-up-to-srch-023-checkpoi from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-102735-follow-up-to-srch-023-checkpoi.md)
+    — auto-closed'
+- at: 2026-12-10 10:49
+  from: local
+  text: 'pub milestone: card verified: mddb-make-quantizedvectorindex-persistab-0047f4 on idc03 — merged 4c0cdb16
+    (dispatch/20261210-102735-follow-up-to-srch-023-checkpoi from mn01) -> origin/master — verified — auto-c — merged
+    4c0cdb16 (dispatch/20261210-102735-follow-up-to-srch-023-checkpoi from mn01) -> origin/master — verified — auto-closed
+    [evt-df204394c3c5a8a6]'
+- at: 2026-12-10 10:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-102735-follow-up-to-srch-023-checkpoi,
+    branch dispatch/20261210-102735-follow-up-to-srch-023-checkpoi on mn01'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261210-102735-follow-up-to-srch-023-checkpoi/transcript.json | devin-task-20261210-102735-follow-up-to-srch-023-checkpoi.service:
+    Consumed 13min 12.554s CPU time over 19min 29.553s wall clock time, 3.1G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-10 10:26
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261210-102735-follow-up-to-srch-023-checkpoi.md

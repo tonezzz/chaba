@@ -1,0 +1,51 @@
+id: generated-re-narrow-hand-edited-ssot
+title: Narrow git-safe-pull GENERATED_RE — docs/ssot/ blanket upstream-wins eats hand-edited source
+column: done
+updated: 2026-12-08 06:00
+brief: 'GENERATED_RE=''^docs/ssot/|...'' makes the ENTIRE docs/ssot tree upstream-wins on rebase/merge races. jobs-union
+  driver now protects ssot.jobs.yml (b13ec803f1d) but every other hand-edited SSOT file still loses silently: ssot.secrets.yml,
+  ssot.search-indexes.yml, ssot.data-catalog.yml, ssot.health.yml, ssot.windsurf.*.md, etc. Already bit twice (data-census
+  manifest entry OPS-1989; jobs entries before the driver). Fix: (1) inventory docs/ssot files by edit-class — hand-maintained
+  source vs generated/rendered; (2) narrow GENERATED_RE to truly-generated paths (reports/, rendered units, kanban
+  card'
+priority: medium
+tags:
+- ops
+ref: OPS-2018
+comms:
+- at: 2026-12-06 19:11
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 19:14
+  from: devin
+  text: 'AUDIT PHASE DONE (2026-12-06, session on tony-macbook). docs/ssot/ = 13,591 files. Classification:
+
+
+    PRODUCER-DOMINATED (upstream-wins harmless or correct — candidates to KEEP in GENERATED_RE):
+
+    - generated/jobs.<host>.yml x8 — rendered manifests, pure generated
+
+    - jobs/<domain>/YYYY-MM-*.yml ~800 — dated run reports, unique timestamped names (same-path races ~impossible)
+
+    - focus-inbox/** ~9,678 — producer-dropped entries, timestamped unique names
+
+    - kanban/cards/*.yml ~2,586 — card-union driver alr'
+- at: 2026-12-06 19:14
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-07 18:37
+  from: devin
+  text: 'IMPLEMENTED (commit 7ab78b68984 on master, re-post — original lost): GENERATED_RE narrowed in BOTH git-safe-pull.sh
+    default AND kanban-commit.sh''s SAFE_PULL_GENERATED_RE override (writer checkout''s effective regex). Upstream-wins
+    now = producer-owned only: docs/ssot/{generated,jobs,focus-inbox,kanban/cards}/ + 2 pre-existing paths; kanban-commit
+    adds board statics + education/lesson reports. Hand-edited source gets normal merge semantics — visible conflict
+    + .local-conflict-* + alert card, never'
+- at: 2026-12-07 18:37
+  from: devin
+  text: closed by devin
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (6e616bf) [2026-12-07T05:11]
+    — maps to OPS-2018'
+action:
+  status: done

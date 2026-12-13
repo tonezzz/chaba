@@ -1,0 +1,97 @@
+title: chaba-lessons MDDB mirror — backfill 13 missing docs + close /publish bypass
+subtitle: >
+  Card lessons-mddb-mirror-thin (OPS-2015): the "only 2 docs" report was
+  stale — the collection held 253 docs covering all but 13 wiki lessons.
+  Root cause of the gap: lesson events published straight to the
+  wiki-education sink (/publish sinks=["wiki-education"], e.g.
+  wiki-lesson-migrate --apply and the 2026-12-06 Cape Town batch) never
+  pass through do_lesson, so they landed in Education: with no MDDB
+  chaba-lessons mirror doc. Fixed by an on_delivered hook on
+  WikiLessonSink wired in board-api _pub_sinks.
+icon: education
+version: 1
+
+card: lessons-mddb-mirror-thin  # OPS-2015
+date: 2026-12-06
+source_session: "devin-dispatch 20261206-201545 (con01), attempt 2"
+
+verified_state:
+  before:
+    mddb_chaba_lessons_docs: 253
+    wiki_lessons: 263        # unique slugs (264 rows, 1 dup slug)
+    wp_lessons: 137          # all 137 also present in wiki (same slugs)
+    missing_from_mirror: 13
+  after:
+    mddb_chaba_lessons_docs: 266   # 253 + 13 backfilled (+3 pre-existing
+                                 #  mirror-only probe docs: "t",
+                                 #  "wiki dual write", "wiki primary write")
+    wiki_missing_from_mirror: 0
+  mirror_behind_wiki: "1 doc (lesson-347838c04ec0, meta.updated 12-04 vs
+    page modified 12-05 — cosmetic, content re-added by backfill)"
+
+missing_lessons_backfilled:
+  - lesson-270e50b1fc99  # LLM Providers/Gemini API/QC (2026-11-24)
+  - lesson-48ce9c5b4688  # LLM Providers/Gemini API/Rate Limits
+  - lesson-c70e0ecf33bb  # LLM Providers/Gemini API/Access & Plans
+  - lesson-abf9be4af55a  # LLM Providers/Gemini API/System Adjustments
+  - lesson-d8b6938588d3  # ada-ocb-skills (2026-11-27)
+  - lesson-347838c04ec0  # computer-vision-yolo-retirement (2026-12-05)
+  - lesson-32f5e96c3d89  # chaba-github-ansible-flow-hardening (2026-12-06)
+  - lesson-7bc8ae8613fe  # trip-cape-town-2027 + 5 leaf briefings
+    #   (2f0ac951f0af, 4d835b80e89d, 4f49e1b52a8a, 83684ea720ca,
+    #    df2cebc70189 — all 2026-12-06T03:05Z, OPS-1853 /publish batch)
+
+root_cause:
+  write_paths:
+    - "do_lesson (WP/dual/wiki-primary) -> _lesson_mddb_write -> MDDB
+       chaba-lessons. Always mirrors; failures degrade to a receipt."
+    - "/publish kind=lesson sinks=[wiki-education] -> WikiLessonSink
+       only. NO mirror — this is how the 13 docs were lost."
+  evidence: "docs/ssot/jobs/education/2026-12-06-trip-cape-town-education-
+    wiki.yml — the Cape Town pages were published via /publish
+    wiki-education (event_ids trip-education-2026-12-06-*)."
+
+fix:
+  files:
+    - scripts/board/publication.py
+      # WikiLessonSink gains on_delivered callback; publish() invokes it
+      # post-edit with the post-_prepare_event (meta-merged) ev and merges
+      # the returned receipt under r["mddb"]; hook exceptions degrade to
+      # {"status":"failed"} — mirror never fails the wiki write.
+    - scripts/board/board-api.py
+      # _lesson_publish_mirror(ev, env): derives the same
+      # lesson-<md5(topic.lower())[:12]> slug do_lesson uses, builds the
+      # doc via lesson_mddb_doc/_lesson_mddb_write (shape can't drift),
+      # store="wiki". Wired as on_delivered on the _pub_sinks
+      # wiki-education instance only — _wiki_lesson_sink (the door's own
+      # dual/wiki-primary writes) stays hook-free so do_lesson doesn't
+      # double-mirror.
+    - tests/board/test_publication.py
+      # +2 tests: hook receives merged meta; hook failure is a receipt.
+  deploy_note: >
+    board-api runs from the served checkout on idc03; the fix lands via
+    the normal merge + chaba-repo-sync/served-mirror path — no manual
+    deploy. Until it deploys, /publish lesson events still skip the
+    mirror; rerun scripts/board/lesson-mddb-backfill.py --source wiki
+    to reconcile (idempotent upsert by slug key).
+
+verification:
+  - "MDDB /v1/search collection=chaba-lessons: 266 docs; every wiki
+     lesson slug present (diff empty)"
+  - "python3 -m pytest tests/board/test_publication.py: 93 passed"
+  - "python3 -m pytest tests/board/test_board_api_mutations.py
+     test_board_api_reads.py tests/test_lessons_due.py: 89 passed"
+  - "tests/board full suite: 1 unrelated failure —
+     test_control_pane_projection needs generated
+     stacks/web/public/apps/board2/index.html (untracked, absent in
+     dispatch worktrees); pre-existing, not from this change"
+
+followups:
+  - "3 mirror-only probe docs in chaba-lessons ('t', 'wiki dual write',
+     'wiki primary write' — all modified 2026-12-06, no wiki/WP store
+     counterpart). Left in place; delete via MDDB /v1/delete if they
+     are test junk."
+  - "chaba-lessons-audit (daily 07:40 idc03) checks lesson quality, not
+     mirror coverage — a mirror-diff check (wiki slugs vs MDDB keys)
+     would catch future bypasses; candidate for lesson_qc or a small
+     addition to the backfill script's --check mode."

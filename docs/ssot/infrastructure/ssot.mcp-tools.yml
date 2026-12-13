@@ -78,10 +78,35 @@ policy:
       and host reachability questions. It is the single source of truth.
     when_not_to_use: |
       Do not use mcp-health for real-time logs or deep process debugging;
-      use mcp-debug or direct system commands instead.
+      use mcp-debug or direct system commands instead. Do not use it as
+      the MCP-fleet verdict — that is mcp-fleet (see
+      mcp_fleet_verdict).
     fallback: |
       Use mcp-health for consolidated health checks. If unavailable, check
       the underlying service URLs directly before asking the user.
+
+  mcp_fleet_verdict:
+    primary: reports/mcp-fleet (Reports:Fleet-MCP-Inventory)
+    default: |
+      For "is the MCP fleet healthy" questions use the scheduled verdict:
+      Reports:Fleet-MCP-Inventory, produced by scripts/mcp-inventory.py
+      (job mcp-fleet-report on idc03). It covers declared-vs-configured
+      drift, host/config-surface reachability, AND the live-call probe
+      (verify-all-mcp-servers.py per host -> live-probe-* findings).
+      Which tool owns which question: ssot.mcp.yml
+      fleet_observation.verdict_ownership.
+    when_not_to_use: |
+      mcp-health is the interactive service-health probe (ssot.health.*
+      endpoints), not the fleet verdict. ansible-benchmark/mcp/*.yml and
+      audit-mcp-verify.yml are manual/ad-hoc diagnostics — the playbook
+      left the scheduled lane 2026-12-07. timer-alert-* cards report
+      unit/job health, a different signal.
+    fallback: |
+      For an ad-hoc live probe of a host outside the declared fleet
+      (tony-macbook, kk-mac, con01) run
+      `cd ansible && ansible-playbook playbooks/audit-mcp-verify.yml
+      --limit <host>`; for a quick drift-only check run
+      `scripts/mcp-inventory.py --host <name> --no-probe`.
 
   github_operations:
     primary: github

@@ -1,0 +1,284 @@
+id: migrate-agent-lane-mddb-writes-to-board-2c3e91
+title: Migrate agent-lane mddb writes to board-api /memory door
+column: done
+updated: 2026-12-13 14:21
+brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
+  /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
+  but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
+  -> POST /memory bank=<slug> op=put|delete with tool= + confirmed assertion; guest kind=guest collection needs
+  a collections: rule once its name is pinned from ada-voice source. (2) comms.conv_journal CMS-surface write ->
+  /report or declared'
+tags:
+- nesttools
+- security
+- mddb
+- ada-voice
+- followup
+ref: SEC-2236
+comms:
+- at: 2026-12-12 21:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 01:24
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+- at: 2026-12-13 10:34
+  from: tony
+  text: 'answered the-card-requests-migrating-ag-cb82cf: ★ Use repo chaba on host tony-dell to update board-api
+    memory door routes'
+- at: 2026-12-13 10:34
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 13:29
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-13 13:29
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 13:29
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 13:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.24 > 0.7)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-13 13:35
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 13:36
+  from: chaba
+  text: started devin-task-20261213-133636-goal-update-board-api-memory-d on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 13:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-door-mddb-writes] DONE (attempt 3, devin executor, commit 21e1aa73a00;
+    Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be stal; [nesttools-door-mddb-writes]
+    primer injected 8 lesson(s): [nesttools-devin-dispa; [nesttools-write-door-bypass-audit] primer injected 8 lesson(s):
+    runbook docs/kb; "Only en/th supported" was never the MDDB store — verify the store layer first; ; "The render_job
+    writer" is NOT in chaba — writers are ada-voi'
+- at: 2026-12-13 13:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-133636-goal-update-board-api-memory-d no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 13:37
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 13:37
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited (rate limit on devin-task-20261213-133308-goal-assemble-point-in-time-se)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
+    — claims held ~29m'
+- at: 2026-12-13 13:41
+  from: tony
+  text: put on hold
+- at: 2026-12-13 13:47
+  from: devin
+  text: 'chaba-side lane migration implemented: all devin-handoff job-ledger writers + lesson-bank/backfill writers
+    now POST board-api /memory (confirmed+tool+from=chaba); new scripts/lib/memory_door.py; payload shapes verified
+    against real do_memory policy — running tests, writing outcome'
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'DONE (chaba scope, commit e672b9cec16 on dispatch branch). All chaba-side writers of door-managed collections
+    now POST board-api /memory: devin-dispatch/devin-dispatch-watch/claude-dispatch/job-run mddb_job + runner-agent
+    job_ledger_write + ledger-repair (ada-ha-bank-devin-handoff, confirmed:true asserted), dispatch_repos.bank_outcome_lessons
+    (devin-lesson-bank), lesson-mddb-backfill (chaba-lessons). New scripts/lib/memory_door.py. Payload shapes verified
+    live against real do_memory+SSOT (leader'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 13:58
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 13:58
+  from: chaba
+  text: pushed dispatch/20261213-133636-goal-update-board-api-memory-d to origin
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because the remo — close will block until merged"
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-133636-goal-update-board-api-memory-d,
+    branch dispatch/20261213-133636-goal-update-board-api-memory-d'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'answer-sweep: consumed 1 dead-letter answer(s) -> queued for processing'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-13 14:11
+  from: con01
+  text: claimed
+- at: 2026-12-13 14:11
+  from: chaba
+  text: started devin-task-20261213-141130-goal-update-board-api-memory-d on con01 (dispatch executor=devin)
+- at: 2026-12-13 14:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): [migrate-agent-lane-mddb-writes-to-board-2c3e91] chaba-side lane migration
+    imple; [migrate-agent-lane-mddb-writes-to-board-2c3e91] DONE (chaba scope, commit e672b; [nesttools-door-mddb-writes]
+    DONE (attempt 3, devin executor, commit 21e1aa73a00; [migrate-agent-lane-mddb-writes-to-board-2c3e91] primer
+    injected 8 lesson(s): [n; Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be stal;
+    [nesttools-door-mddb-writes] primer injected 8 lesson(s): [ne'
+- at: 2026-12-13 14:13
+  from: devin
+  text: 'attempt 2: recovered attempt-1 work — cherry-picked e672b9cec16 onto fresh master as f5d5b72e4b9 (resolved
+    runner-tooling manifest pin conflict by recomputing sha256 of merged runner-agent.py). 100 tests pass incl.
+    tooling-contract pin test; bash -n/py_compile clean; no direct /v1/add remains for door-managed collections.
+    Deliverables: dispatch-outcome-20261213-141130-goal-update-board-api-memory-d.md + docs/ssot/jobs/security/2026-12-13-migrate-agent-lane-mddb-writes.yml.
+    Note: ada-voice lane ('
+- at: 2026-12-13 14:17
+  from: con01
+  text: 'finished (ok): exit=0  needs its own card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-141130-goal-update-boa'
+- at: 2026-12-13 14:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 14:17
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 14:17
+  from: chaba
+  text: pushed dispatch/20261213-141130-goal-update-board-api-memory-d to origin
+- at: 2026-12-13 14:17
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py
+    tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py
+    tests/board/test_board_api_liveness.py tests/b
+- at: 2026-12-13 14:17
+  from: chaba
+  text: auto-merged aa3936dd (dispatch/20261213-141130-goal-update-board-api-memory-d) → origin/master
+- at: 2026-12-13 14:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-141130-goal-update-board-api-memory-d,
+    branch dispatch/20261213-141130-goal-update-board-api-memory-d'
+- at: 2026-12-13 14:18
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-141130-goal-update-board-api-memory-d on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-13 14:21
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+requests:
+- id: the-card-requests-migrating-ag-cb82cf
+  ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
+    and target host are ambiguous. The keywords touch both 'ada-voice', 'mddb-fork', and 'chaba', and no concrete
+    repository or host path is specified in the card metadata.
+  options:
+  - ★ Use repo chaba on host tony-dell to update board-api memory door routes
+  - Use repo mddb-fork on host tony-dell to handle agent-lane writes directly
+  - Postpone migration until agent-lane persistence patterns are finalized
+  status: answered
+  at: 2026-12-13 01:24
+  from: backlog-spec-enrich
+  answer: ★ Use repo chaba on host tony-dell to update board-api memory door routes
+  executed: 2026-12-13 consume
+spec: 'Goal: Update board-api memory door routes to migrate agent-lane mddb writes, following the owner''s explicit
+  decision. Host: tony-dell. Repo: chaba. Constraints: Only use the specified host and repo, and verify all routing
+  updates conform to the board-api specification. Testable done-condition: The board-api memory door routes successfully
+  handle agent-lane mddb writes without error, verified by automated test suite or manual dispatch verification.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 13:37
+    zero_commit: 2026-12-13 13:37
+    session_gone: 2026-12-13 14:18
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
+    hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: con01
+  result: 'exit=0  needs its own card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-141130-goal-update-board-api-memory-d/transcript.json
+    | devin-task-20261213-141130-goal-update-board-api-memory-d.service: Consumed 49.720s CPU time.'
+  verified: true
+claim:
+  since: 2026-12-13 14:11
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 14:21
+  note: verified — evidence checks green, closing itself

@@ -5,3 +5,4 @@ Description=Search-index freshness audit — read-only probe of all declared ind
 Type=oneshot
 TimeoutStartSec=900
 ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/ansible && /usr/bin/ansible-playbook playbooks/search-index-audit.yml"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job search-index-audit --host tony_dell --unit %n

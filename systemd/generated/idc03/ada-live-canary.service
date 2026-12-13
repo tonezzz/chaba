@@ -5,3 +5,4 @@ Description=Free-tier Gemini Live canary — one minimal connect/hour to map rea
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python3 %h/CascadeProjects/chaba/scripts/ada/gemini-live-canary.py --env-file %h/.config/secrets/gemini-keys.env --key-var GEMINI_API_KEY_FREE
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-live-canary --host idc03 --unit %n

@@ -1,0 +1,9 @@
+[Unit]
+Description=ACME cert renewal check (4x daily — migrated from user crontab 2026-12-06) (job:acme-cron, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=/home/tony/.acme.sh/acme.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/home/tony/.acme.sh/acme.sh --cron --home /home/tony/.acme.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job acme-cron --host idc02 --unit %n

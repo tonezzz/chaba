@@ -1,0 +1,18 @@
+[Unit]
+Description=Playlive multi-AI browser session daemon ({{ ansible_facts.hostname }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=PLAYLIVED_PORT={{ playlive_daemon_port }}
+WorkingDirectory={{ ansible_facts.env.HOME }}/.local/playlive
+ExecStart={{ playlive_node_bin | default('/usr/bin/node') }} {{ ansible_facts.env.HOME }}/.local/playlive/playlived.mjs
+Restart=on-failure
+RestartSec=10
+Nice=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

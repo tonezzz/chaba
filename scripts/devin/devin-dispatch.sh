@@ -194,13 +194,16 @@ _load_repos
 _slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | tr -cs 'a-z0-9' '-' | sed 's/^-//;s/-$//' | cut -c1-30; }
 
 # job/<id> doc in the devin-handoff bank — the shared job ledger Ada's
-# devin_pending and the Report tab's dispatch layer read. Best-effort.
+# devin_pending and the Report tab's dispatch layer read. Posted through
+# the board-api /memory write door (SEC-2236): ada-ha-bank-devin-handoff
+# is registry-governed write_policy=confirmed, so the service writer
+# asserts confirmed. Best-effort.
 mddb_job() { # id status summary question
   local id="$1" st="$2" summ="${3:-}" q="${4:-}"
   ID="$id" ST="$st" SUMM="$summ" Q="$q" HOSTN="$(hostname)" python3 - <<'PY' \
     | curl -sf -m 30 --retry 2 --retry-delay 2 -X POST \
       -H "Content-Type: application/json" -d @- \
-      "${MDDB_URL:-http://100.102.134.91:11023/v1}/add" >/dev/null 2>&1
+      "${BOARD_API:-https://idc03.taila0626a.ts.net:10000}/memory" >/dev/null 2>&1
 import json, os
 from datetime import datetime, timezone
 meta = {"kind": ["job"], "status": [os.environ["ST"]],
@@ -216,9 +219,11 @@ if os.environ.get("Q"):
     body += f"\n\nNeeds input: {os.environ['Q']}"
 if os.environ.get("SUMM"):
     body += f"\n\n{os.environ['SUMM']}"
-print(json.dumps({"collection": "ada-ha-bank-devin-handoff",
+print(json.dumps({"op": "put", "bank": "devin-handoff",
                   "key": "job/" + os.environ["ID"], "lang": "en",
-                  "contentMd": body, "meta": meta}))
+                  "contentMd": body, "meta": meta,
+                  "confirmed": True, "tool": "devin-dispatch",
+                  "from": "chaba"}))
 PY
   return 0
 }
@@ -260,6 +265,63 @@ usage = {"task_id": tid, "card": meta["card"], "unit": unit,
          "executor": executor, "provider": provider, "model": model,
          "profile": meta["profile"], "started_at": now}
 json.dump(usage, open(f"{d}/usage.json", "w"), indent=1)
+PY
+}
+
+# SEC-2125 (card nesttools-devin-mcp-tighten-allowlists): unattended
+# dispatch sessions get the tightened MCP surface via a project-scope
+# shadow. Devin merges .devin/mcp_config*.json mcpServers BY NAME over
+# ~/.config/devin/mcp_config.json (project > user), so pointing a key at
+# mcp-allowlist.py + a tightened allowfile replaces that server for this
+# worktree only — interactive sessions keep the full surface.
+#
+# Shadow map: server key -> allowlist file in ~/.config/devin/mcp-scripts/.
+# A key is shadowed only when (a) it exists in the user mcp_config and
+# (b) the allowlist file is deployed on this host — hosts without the
+# files (mn01 has no devin mcp_config at all) are untouched.
+#
+# .devin/mcp_config.local.json is covered by .git/info/exclude and the
+# dispatch session itself is permission-blocked from writing it (verified
+# 2026-12-09), so the shadow cannot be self-removed mid-run. Never fatal:
+# a shadow failure must not block a dispatch.
+_mcp_shadow_write() { # worktree
+  local wt="$1"
+  [ -d "$wt" ] || return 0
+  python3 - "$wt" <<'PY' || echo "warn: mcp shadow write failed for $wt" >&2
+import json, os, sys
+wt = sys.argv[1]
+home = os.path.expanduser("~")
+msdir = os.path.join(home, ".config/devin/mcp-scripts")
+usercfg_path = os.path.join(home, ".config/devin/mcp_config.json")
+SHADOW = {
+    # RCE-grade full mcp-debug -> audited OPS-0902 8-tool read-only set
+    "mcp-debug": "allowlist.mcp-debug-readonly.json",
+    # playlive minus playlive_eval (arbitrary JS in logged-in profiles)
+    "playlive": "allowlist.playlive-unattended.json",
+}
+try:
+    user_keys = set(json.load(open(usercfg_path)).get("mcpServers", {}))
+except Exception:
+    user_keys = set()
+servers = {}
+for key, allowfile in SHADOW.items():
+    af = os.path.join(msdir, allowfile)
+    if key in user_keys and os.path.isfile(af) and \
+            os.path.isfile(os.path.join(msdir, "mcp-allowlist.py")):
+        servers[key] = {
+            "command": "/usr/bin/python3",
+            "args": [os.path.join(msdir, "mcp-allowlist.py"),
+                     "--allowfile", af],
+        }
+if not servers:
+    sys.exit(0)
+devin_dir = os.path.join(wt, ".devin")
+os.makedirs(devin_dir, exist_ok=True)
+out = os.path.join(devin_dir, "mcp_config.local.json")
+with open(out, "w") as f:
+    json.dump({"mcpServers": servers}, f, indent=2)
+    f.write("\n")
+print(f"mcp shadow: {sorted(servers)} -> {out}")
 PY
 }
 
@@ -349,6 +411,7 @@ cmd_start() {
   mkdir -p "$dir"
   git -C "$root" worktree add "$wt" -b "dispatch/$id" "$base" >/dev/null 2>&1 || {
     echo "worktree failed for $root (base $base)" >&2; exit 1; }
+  _mcp_shadow_write "$wt"
   cat > "$dir/prompt.txt" <<EOF
 You are running unattended via devin-dispatch (a headless, user-triggered
 session). Work only inside this worktree. Do not commit to the default

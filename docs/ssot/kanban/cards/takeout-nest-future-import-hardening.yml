@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
-column: review
-updated: 2026-12-06 14:13
+column: done
+updated: 2026-12-08 19:49
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -143,20 +143,203 @@ comms:
     since 2026-12-04 — merging this branch unblocks render-jobs --install + transient-loop retirement fleet-wide.
     Caveat found during eval: pack needs.disk_gb understates real scratch — cls-Archive declares 12G but each attempt
     materializes ~13G and 4 concurrent atte'
+- at: 2026-12-07 13:06
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-112009-follow-up-to-ops-1732-process- conflicts with origin/master: docs/ssot/infrastructure/ssot.audit.hosts.yml,
+    docs/ssot/infrastructure/ssot.jobs.yml — merge aborted, card stays for human resolution'
+- at: 2026-12-07 13:06
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-07 13:41
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-07 13:41
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 15:36
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-112009-follow-up-to-ops-1732-process- conflicts with origin/master: docs/ssot/infrastructure/ssot.audit.hosts.yml,
+    docs/ssot/infrastructure/ssot.jobs.yml, systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-07 15:36
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-07 15:48
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-07 15:48
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 15:49
+  from: chaba
+  text: started devin-task-25691207-154925-follow-up-to-ops-1732-process- on tony-dell (dispatch)
+- at: 2026-12-07 15:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [takeout-nest-future-import-hardening] Progress: all 4 pieces codified in
+    worktr; [audit-managed-coverage-verify] primer injected 8 lesson(s): [ansible-ssot-parit; [idc02-zram-swap-earlyoom-relief]
+    primer injected 8 lesson(s): [timer-alert-idc0; [process-google-photos-takeout-export-ext-7bb71b] 2026-12-04
+    ~20:00 ICT — EXTRAC; [takeout-nest-future-import-hardening] primer injected 8 lesson(s): [audit-manag; [takeout-nest-worker-relocate-eval]
+    primer injected 8 lesson('
+- at: 2026-12-07 15:59
+  from: devin
+  text: 'Conflict resolution DONE (attempt 2, tony-dell): merged origin/master into dispatch/20261206-112009-follow-up-to-ops-1732-process-
+    -> pushed 0d65b234e64. ssot.jobs.yml unioned (master +59 jobs & fleet emit_run rollout kept; 5 takeout-nest-pack-worker
+    re-inserted WITH emit_run:true per 2026-12-07 convention). audit.hosts.yml unioned (takeout tripwires + OPS-1930
+    litellm entries). Generated units re-rendered via render-jobs.py — takeout units gained ExecStopPost emit hook;
+    also fixed stale gold-th'
+- at: 2026-12-07 16:00
+  from: devin
+  text: 'FINAL: resolved tree is on dispatch/25691207-154925-follow-up-to-ops-1732-process- @ 3fdda62c7f8 (pushed)
+    — merge-sweep resolves THIS session id (newest devin-task comms), so the landing vehicle is this branch, not
+    the old one. Verified by test-merge into latest origin/master d25896fb30de: ZERO conflicts. Branch carries:
+    original 4-piece work (tools/stage-packs.py, catalog-build.py, extract.py --skip-known, classify/bundle-build
+    --slug), 5x takeout-nest-pack-worker jobs+units w/ emit_run, gdrive'
+- at: 2026-12-07 16:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 16:48
+  from: chaba
+  text: 'auto-merge not done: session refs gone (worktree+branch) and no merge/outcome-doc evidence on origin/master
+    — exited 0 but work may be unmerged — close will block until merged'
+- at: 2026-12-07 16:49
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691207-154925-follow-up-to-ops-1732-process-/transcript.json | devin-task-25691207-154925-follow-up-to-ops-1732'
+- at: 2026-12-07 18:45
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-07 18:45
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 18:49
+  from: chaba
+  text: 'answer-sweep: ''queue'' deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-07 19:03
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-154925-follow-up-to-ops-1732-process- failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/25691207-154925-follow-up-to-ops-1732-process- by
+    hand.'
+- at: 2026-12-08 19:32
+  from: tony
+  text: retry requested
+- at: 2026-12-08 19:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.05 > 0.7)'
+- at: 2026-12-08 19:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-08 19:32
+  from: mn01
+  text: claimed
+- at: 2026-12-08 19:33
+  from: chaba
+  text: started devin-task-20261208-193339-follow-up-to-ops-1732-process- on mn01 (dispatch)
+- at: 2026-12-08 19:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [takeout-nest-future-import-hardening] Progress: all 4 pieces codified in
+    worktr; [takeout-nest-future-import-hardening] primer injected 8 lesson(s): [takeout-nes; [audit-managed-coverage-verify]
+    primer injected 8 lesson(s): [ansible-ssot-parit; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s):
+    [timer-alert-idc0; [process-google-photos-takeout-export-ext-7bb71b] 2026-12-04 ~20:00 ICT — EXTRAC; [takeout-nest-future-import-hardening]
+    primer injected 8 less'
+- at: 2026-12-08 19:48
+  from: devin
+  text: 'Attempt 3 DONE (mn01): cherry-picked 722f9cd5365 onto current master, resolved jobs/audit-hosts conflicts
+    by union, re-inserted 5x takeout-nest-pack-worker WITH emit_run:true + re-rendered units (ExecStopPost job-emit
+    present). Test-merge vs latest origin/master aaa6e3c15af: ZERO conflicts. Extras this run: synced tools/classify.py
+    FROM gdrive (picked up OPS-1905+OPS-2077 orphan/scratch-leak hotfixes never backported — all 5 tools now md5-identical
+    repo<->gdrive); stage-packs cls disk_gb 12->16 '
+- at: 2026-12-08 19:49
+  from: chaba
+  text: 'merge-sweep: merged 8a3e1f00 (dispatch/20261208-193339-follow-up-to-ops-1732-process- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-193339-follow-up-to-ops-1732-process-.md)
+    — auto-closed'
+- at: 2026-12-08 19:49
+  from: local
+  text: 'pub milestone: card verified: takeout-nest-future-import-hardening on idc03 — merged 8a3e1f00 (dispatch/20261208-193339-follow-up-to-ops-1732-process-
+    from mn01) -> origin/master — verified — auto-c — merged 8a3e1f00 (dispatch/20261208-193339-follow-up-to-ops-1732-process-
+    from mn01) -> origin/master — verified — auto-closed [evt-c3fa054abace0369]'
+- at: 2026-12-08 19:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-193339-follow-up-to-ops-1732-process-,
+    branch dispatch/20261208-193339-follow-up-to-ops-1732-process- on mn01'
+- at: 2026-12-08 19:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 19:49
+  from: chaba
+  text: banked 2 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 19:49
+  from: chaba
+  text: pushed dispatch/20261208-193339-follow-up-to-ops-1732-process- to origin
+- at: 2026-12-08 19:49
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
 action:
   type: dispatch
   status: done
   lane: paid_frontier
   lane_source: kw
-  runner: mn01
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 6
     session_gone: 2026-12-06 12:45
-  result: 'exit=0 vin-dispatch/tasks/20261206-112009-follow-up-to-ops-1732-process-/transcript.json | devin-task-20261206-112009-follow-up-to-ops-1732-process-.service:
-    Consumed 5min 27.391s CPU time over 1h 10min 51.061s wall clock time, 654.1M memory peak.'
+    conflict_sig: 828d9f1bb590|docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+      systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service
+    failed_noted: 2026-12-07 19:03
+  last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
+  runner: mn01
+  verified: true
 claim:
-  since: 2026-12-06 11:19
+  since: 2026-12-08 19:32
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml.
+    Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261206-112009-follow-up-to-ops-1732-process- by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-12-07 13:06
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-07 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+    systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service. Merge
+    mn01:/home/tony/CascadeProjects/dispatch-wt-20261206-112009-follow-up-to-ops-1732-process- by hand, or retry/abandon
+    the card.'
+  status: answered
+  at: 2026-12-07 15:36
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-08 queue (already running)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 19:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-193339-follow-up-to-ops-1732-process-.md

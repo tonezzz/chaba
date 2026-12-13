@@ -5,4 +5,5 @@ Description=Regenerate app health checks from apps.yml (daily) (job:apps-health-
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=python3 /home/tony/CascadeProjects/chaba/scripts/apps-health-sync.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job apps-health-sync --host tony_omen --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba

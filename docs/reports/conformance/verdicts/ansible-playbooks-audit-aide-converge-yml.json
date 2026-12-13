@@ -1,0 +1,29 @@
+{
+ "unit": "ansible/playbooks/audit-aide-converge.yml",
+ "slug": "ansible-playbooks-audit-aide-converge-yml",
+ "audited_at": "2026-12-12T21:12:00+07:00",
+ "auditor": "devin",
+ "verdict": "debt",
+ "purpose": "Codify the 2026-12-12 AUD-2191 audit-fix sweep: deploy repo-canonical /etc/audit/rules.d/99-chaba.rules, remove the stock RHEL-ism audit.rules example and the stale generated /etc/audit/audit.rules, augenrules --load, restart audit-rules.service (mn01 only), and swap the pre-0.19 aide.conf for the packaged 0.19 conffile. Read-only report by default; -e audit_aide_apply=true applies.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only by default: every mutating task (dir/file/copy/shell/systemd) is gated on audit_aide_apply | bool; default run is a stat+debug report of live drift — matches the read-only-default contract.",
+  "Scope is explicit and narrow: hosts: mn01,idc02 hardcoded to the two hosts that carried the broken manual install; header documents exact root causes and the one-time aideinit caveat (aide.db absence is reported, not silently 'fixed').",
+  "Deployed source is repo-canonical: ansible/files/audit/99-chaba.rules exists in-tree, so the playbook converges to the repo copy rather than re-embedding rules inline.",
+  "Restart of audit-rules.service and augenrules --load are themselves apply-gated AND conditional on the unit existing (audit_aide_stat.results[5]), so idc02 (no unit) degrades gracefully.",
+  "Header carries usage, rollback semantics (re-run after repo fix / augenrules regen), and the card trail (AUD-2191) — good job-file hygiene."
+ ],
+ "drift_or_risk": [
+  "GATED-APPLY VAR CONTRACT GAP: ssot.ansible-change-procedure.yml prep_plan_apply_verify.stages.apply.required_vars lists card_id or card_ref plus <playbook>_approved for gated applies; this playbook has the approval var (audit_aide_apply) but NO card_id/card_ref assert — an apply run leaves no traceability link on a card, unlike sibling plays that assert it.",
+  "NO PRE-MUTATION BACKUP: workflow step 6 requires a timestamped copy of current installed artifacts before converge. The playbook deletes /etc/audit/audit.rules (regenerable via augenrules, low risk) and cp-overwrites /etc/aide/aide.conf with no backup of the stale conffile — rollback for aide.conf is 're-run with the old file' which no longer exists in repo. Low blast radius (the replaced conf was already broken rc=17) but the step-6 contract is unmet.",
+  "MINOR: aide_conf_era.changed_when uses the earlier report task's register; under --check with apply the shell task is skipped so changed_when evaluates against pre-apply state — harmless here (check is report-only anyway) but the pattern would misreport if the playbook later gains check-safe apply tasks."
+ ],
+ "followups": [
+  {"kind": "card", "ref": "AUD-2234 (conformance-audit-aide-apply-hardening)", "note": "Add card_id/card_ref assert to the apply gate and a timestamped backup task for /etc/aide/aide.conf + /etc/audit/rules.d/* before mutation, per ssot.ansible-change-procedure.yml var_contract + workflow step 6."}
+ ],
+ "evidence": "yaml.safe_load parse OK; all referenced paths verified (ansible/files/audit/99-chaba.rules present); gating and stat indexes cross-checked line-by-line vs ssot.ansible-change-procedure.yml workflow/var_contract; ansible-playbook unavailable on this host so no --check run (controller-side, same limitation as prior verdicts)."
+}

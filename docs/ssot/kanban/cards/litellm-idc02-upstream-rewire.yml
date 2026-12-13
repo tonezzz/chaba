@@ -1,0 +1,32 @@
+id: litellm-idc02-upstream-rewire
+title: 'litellm on idc02: localhost upstream api_base refs dead — ollama/embed legs degraded'
+column: done
+updated: 2026-12-06 17:48
+priority: medium
+spec: 'After MEM-1879 relocation, ~/.config/litellm/config.yaml on idc02 still has api_base http://127.0.0.1:11446
+  (tonydell-ollama-tunnel), :11447 (kkmac-admission-shim), :11435 (gemini-ollama-proxy), :11434 — all idc03-localhost
+  services unreachable from idc02. Legs fail -> fallbacks (same degraded state as before, but now permanent). Fix
+  per leg: 11446 recreate ssh tunnel on idc02 or point at tony-dell tailscale ollama; 11447 point at 100.108.217.17:11434
+  direct or recreate shim; 11434 -> 100.123.163.11:11434 (idc02 own ollama); 11435 recreate gemini-ollama-proxy
+  on idc02 or forward via idc03 socket-proxyd. 100.102.134.91:11434/:11436 legs already work over tailnet.'
+ref: OPS-1930
+comms:
+- at: 2026-12-06 17:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 17:48
+  from: devin
+  text: 'OPS-1930 DONE 2026-12-06. All localhost upstreams rewired + verified end-to-end through litellm on idc02
+    (100.123.163.11:4000, also via idc03 fwd 100.102.134.91:4000).
+
+
+    Per-leg resolution:
+
+    - :11446 (tonydell ollama/qwen2.5:7b) — FIXED. ssh -L approach dead end: dell sshd has AllowTcpForwarding=no
+    on :22/:8222 for idc02 key (administratively prohibited; idc03 works only via dedicated id_tony_dell key). Instead
+    created ollama-tailnet-fwd.socket/.service on tony-dell: systemd-socket-proxyd 100.68.1'
+- at: 2026-12-06 17:48
+  from: devin
+  text: closed by devin
+action:
+  status: done

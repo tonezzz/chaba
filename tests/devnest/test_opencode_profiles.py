@@ -170,6 +170,21 @@ class IndependentReview(unittest.TestCase):
         self.assertEqual(result["verified"], 1)
         self.assertEqual(result["raw_ledger_records"], 2)
 
+    def test_finalized_evidence_survives_run_dir_loss(self):
+        """2026-12-08 S2 regrad epoch: untracked run dirs were destroyed
+        by a checkout reset and promotion review held on
+        FileNotFoundError. Finalize now archives evidence into the
+        checkout-independent state dir; resolve falls back to it."""
+        import shutil
+        pending = self.prepare()
+        mod.finalize_independent_review(self.rd, self.certificate(pending))
+        shutil.rmtree(self.rd)
+        self.dest.unlink()
+        result = lane_gate.review()
+        self.assertEqual(result["aggregate"]["verified"], 1)
+        self.assertNotIn("independent review invalid",
+                         " ".join(result["reasons"]))
+
     def test_post_finalization_tamper_blocks_promotion(self):
         pending = self.prepare()
         mod.finalize_independent_review(self.rd, self.certificate(pending))

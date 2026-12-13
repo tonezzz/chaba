@@ -1,0 +1,121 @@
+id: ha-pwa-workbox-cache-cap
+title: HA PWA (tony-ha) workbox file-cache grew to 21G — add cache cap/eviction
+column: done
+updated: 2026-12-07 12:52
+priority: high
+tags:
+- capacity
+- pwa
+- chrome
+spec: 'Found 2026-12-06 during tony-dell disk emergency (98%/4.9G free): Chrome Default profile Service Worker CacheStorage
+  for origin tony-ha.surf-thailand.com = 21G in a single workbox file-cache bucket. Deleted manually -> disk recovered
+  to 88%/26G. This WILL regrow — HA frontend workbox caches aggressively (camera media/thumbnails?). OPTIONS: (a)
+  HA-side: configure workbox runtimeCaching maxEntries/maxAgeSeconds for the file-cache route in the HA frontend
+  build or a custom SW; (b) Chrome-side: enterprise policy or periodic cache sweep job (like nest-worker-gc but
+  for Service Worker CacheStorage >N GB or >N days); (c) check if a specific HA integration/card (camera, media-browser)
+  is the actual writer and exclude it. DONE WHEN: cache regrowth bounded — either HA workbox config capped or a
+  sweep job keeps CacheStorage under threshold; verify by du on the origin dir after 7d.'
+ref: HOM-2012
+comms:
+- at: 2026-12-06 18:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 11:45
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-07 11:45
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 11:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 5.39 > 1.5)'
+- at: 2026-12-07 11:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 8.25 > 0.7)'
+- at: 2026-12-07 11:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 11:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.59 > 1.6)'
+- at: 2026-12-07 11:55
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 12:02
+  from: mn01
+  text: claimed
+- at: 2026-12-07 12:03
+  from: chaba
+  text: started devin-task-20261207-120321-found-2026-12-06-during-tony-d on mn01 (dispatch)
+- at: 2026-12-07 12:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [disk-response-playbooks] Part C shipped — PR #328 merged (f904ae9): (1) disk-re;
+    [nest-classify-scratch-leak] idc02 disk hit 98% (6.1G free) 2026-12-06 ~19:00 — ; [auto-route-bounded-card-classes-to-execu-257c7a]
+    checkpoint failed: commit: ⚠️ ; [disk-auto-tony-dell-root] DIG+RECLAIM 2026-12-06 ~17:15 — / was 95%/13G free,
+    n; [idc03-disk-98pct-cleanup] RESOLVED 2026-12-06 ~16:45 +07. / now 65% (104G free,; [timer-alert-collector]
+    [still suspicious] Last successful sw'
+- at: 2026-12-07 12:05
+  from: devin
+  text: 'dispatch started (mn01 worktree). State check: Chrome SW sweep exists in disk-remediate.yml (PR #328) but
+    is reactive/on-demand only — nothing scheduled bounds CacheStorage between disk events. Root cause already filed
+    upstream as ha-frontend-sw-file-cache-crossorigin (HA frontend file-cache route has no maxEntries, caches cross-origin).
+    Plan: add scripts/ops/chrome-sw-cache-gc.py (cap+age+oldest-first trim, mirroring nest-worker-gc) + ssot.jobs.yml
+    systemd entries for tony_dell/tony_omen, rende'
+- at: 2026-12-07 12:11
+  from: devin
+  text: 'DONE (dispatch 20261207-120321, mn01) — commit 07bd7645d1e. Gap found: disk-remediate Chrome SW sweep (PR
+    #328) is reactive/on-demand only; nothing scheduled bounded CacheStorage between disk events. Shipped the proactive
+    half: scripts/ops/chrome-sw-cache-gc.py (signature-based discovery under ~/.config + ~/Library, flat+vendor-nested;
+    >5GiB total -> phase1 >7d delete then phase2 oldest-first to cap; index leveldb + <1h files never touched; reports/chrome-sw-cache-gc/)
+    + ssot.jobs.yml chrome-sw-'
+- at: 2026-12-07 12:12
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261207-120321-found-2026-12-06-during-tony-d/transcript.json
+    | devin-task-20261207-'
+- at: 2026-12-07 12:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 12:12
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 12:12
+  from: chaba
+  text: pushed dispatch/20261207-120321-found-2026-12-06-during-tony-d to origin
+- at: 2026-12-07 12:12
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-07 12:12
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 12:52
+  from: chaba
+  text: 'merge-sweep: merged 6ec8a2e8 (dispatch/20261207-120321-found-2026-12-06-during-tony-d from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-120321-found-2026-12-06-during-tony-d.md)
+    — auto-closed'
+- at: 2026-12-07 12:52
+  from: local
+  text: 'pub milestone: card verified: ha-pwa-workbox-cache-cap on idc03 — merged 6ec8a2e8 (dispatch/20261207-120321-found-2026-12-06-during-tony-d
+    from mn01) -> origin/master — verified — auto-c — merged 6ec8a2e8 (dispatch/20261207-120321-found-2026-12-06-during-tony-d
+    from mn01) -> origin/master — verified — auto-closed [evt-27095f291b7c1daa]'
+- at: 2026-12-07 12:52
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-120321-found-2026-12-06-during-tony-d,
+    branch dispatch/20261207-120321-found-2026-12-06-during-tony-d on mn01'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261207-120321-found-2026-12-06-during-tony-d/transcript.json | devin-task-20261207-120321-found-2026-12-06-during-tony-d.service:
+    Consumed 44.940s CPU time over 7min 41.902s wall clock time, 768.2M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-07 12:02
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 12:52
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-120321-found-2026-12-06-during-tony-d.md

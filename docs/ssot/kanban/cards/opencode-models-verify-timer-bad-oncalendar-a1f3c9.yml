@@ -1,0 +1,148 @@
+id: opencode-models-verify-timer-bad-oncalendar-a1f3c9
+title: opencode-models-verify.timer has bad OnCalendar spec — timer never fires
+column: done
+updated: 2026-12-08 20:39
+priority: low
+tags:
+- ssot-jobs
+- timer-drift
+- idc03
+spec: 'Found 2026-12-07 during takeout-nest converge verification on idc03:
+
+  systemd-analyze --user verify reports
+
+  /home/tony/.config/systemd/user/opencode-models-verify.timer:5
+
+  "Failed to parse calendar specification, ignoring: *:*:28:00" —
+
+  "Timer unit lacks value setting. Refusing." The rendered unit is
+
+  silently inert (never fires).
+
+
+  Likely a render-jobs.py OnCalendar formatting bug for this job
+
+  schedule in ssot.jobs.yml — find the job entry (grep
+
+  opencode-models-verify in docs/ssot/infrastructure/ssot.jobs.yml),
+
+  fix the calendar expression, re-render on affected hosts. Carded
+
+  via served-checkout drop because board-api was timing out
+
+  (idc03 mddb search saturation, 2026-12-07 ~20:40).
+
+  '
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-202513-found-2026-12-07-during-takeou/transcript.json | devin-task-20261208-202513-found-2026-12-07-during-takeou.service:
+    Consumed 4min 24.160s CPU time over 9min 14.059s wall clock time, 1003.7M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-08 20:37
+claim:
+  since: 2026-12-08 20:24
+comms:
+- at: 2026-12-08 20:22
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-08 20:22
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 20:22
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.53 > 0.7)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 20:24
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: started devin-task-20261208-202513-found-2026-12-07-during-takeou on tony-macbook (dispatch executor=devin)
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): OnCalendar values like `*:*:36:00` pass YAML/render but are unparseable by
+    syste; [tony-omen-base-followups] primer injected 8 lesson(s): [timer-alert-idc02-ada-o; runbook docs/kb/mddb-user-guide-usage.md:
+    Edit SSOT configuration — vim /home/to; Units migrated idc03→tony-omen 2026-11-18 lost ALL drop-ins (stagger
+    + gates) — ; [backup-verification-declare-dell-backup-67dda5] primer injected 8 lesson(s): ed; [idc02-zram-swap-earlyoom-relief]
+    primer injected 8 lesson(s)'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:34
+  from: devin
+  text: 'investigated: SSOT on_calendar already fixed by 973ac02a459 (Dec 5, batch-2) — all 171 values validate
+    via systemd-analyze calendar, render-jobs --check clean. Real cause: systemd user managers held the OLD bad
+    spec in memory; unit files on disk were already correct. Fixed live: opencode-models-verify.timer on idc03 +
+    tony-dell (stop+daemon-reload+start; plain restart did not clear next_elapse). Collateral sweep found 4 more
+    calendar timers in the same wedged state — fixed jev-lane-probe + job-h'
+- at: 2026-12-08 20:34
+  from: devin
+  text: 'done — no SSOT change needed (already fixed upstream); live timers un-wedged on idc03+tony-dell plus 4
+    collateral timers fleet-wide. Deliverables: docs/ssot/jobs/ops/2026-12-08-opencode-models-verify-timer-oncalendar.yml
+    + dispatch-outcome md, committed on dispatch branch (fd169c2, 3efcb63).'
+- at: 2026-12-08 20:35
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-202513-found-2026-12-07-during-takeou/transcript.json
+    | devin-task-20261208-202513'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:35
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:35
+  from: chaba
+  text: pushed dispatch/20261208-202513-found-2026-12-07-during-takeou to origin
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-202513-found-2026-12-07-during-takeou no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-08 20:39
+  from: chaba
+  text: 'merge-sweep: merged b2a9733b (dispatch/20261208-202513-found-2026-12-07-during-takeou from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-202513-found-2026-12-07-during-takeou.md)
+    — auto-closed'
+- at: 2026-12-08 20:39
+  from: local
+  text: 'pub milestone: card verified: opencode-models-verify-timer-bad-oncalendar-a1f3c9 on idc03 — merged b2a9733b
+    (dispatch/20261208-202513-found-2026-12-07-during-takeou from tony-macbook) -> origin/master — verified — merged
+    b2a9733b (dispatch/20261208-202513-found-2026-12-07-during-takeou from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-4445c67d40b9925d]'
+- at: 2026-12-08 20:39
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202513-found-2026-12-07-during-takeou,
+    branch dispatch/20261208-202513-found-2026-12-07-during-takeou on tony-macbook'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:39
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-202513-found-2026-12-07-during-takeou.md

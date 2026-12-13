@@ -5,3 +5,4 @@ Description=Weather bake-off daily report + snapshot (mn-ha) (job:weather-bakeof
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python %h/CascadeProjects/chaba/scripts/ada/weather-bakeoff.py --snapshot --send --chat 8960073266
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job weather-bakeoff-daily --host idc03 --unit %n

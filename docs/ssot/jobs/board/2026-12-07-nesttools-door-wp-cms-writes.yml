@@ -1,0 +1,80 @@
+job: nesttools-door-wp-cms-writes
+title: board-api POST /wp — unified WP content door (SEC-1901)
+date: 2026-12-07
+domain: board
+card: nesttools-door-wp-cms-writes
+summary: >-
+  Fix direction (a) from the write-door audit
+  (docs/reports/nesttools-write-door-audit-2026-12-06.md): board-api
+  gains POST /wp, one door for the wp-boards content surface —
+  posts/pages/place/trip plus chaba-boards CPTs expense/contact/
+  reminder/asset — so agent-facing WP writes serialize under the same
+  WP_LOCK + bounded-run discipline as /lesson /job /report /inbox /
+  publish /wiki/*, and wp-boards.env stays server-side. Client half
+  staged as integrations/ada-voice/backend/wp_door.py (Drop 25);
+  scripts/ada/trip-calendar.py migrated in-repo. The ada-voice
+  tools.d/wp_client rewire + backend env strip is a governed
+  follow-up in tonezzz/ada-voice — cannot land from a chaba
+  worktree.
+changes:
+  - >-
+    scripts/board/board-api.py — do_wp handler + POST /wp route.
+    Ops: get, list, tags (read-only), create, upsert (slug-keyed,
+    idempotent), update (by id), upload_media (base64 JSON,
+    BOARD_API_WP_MEDIA_MAX_BYTES cap, default 15 MiB). Post-type
+    allowlist posts|pages|place|trip|expense|contact|reminder|asset
+    (singular post/page accepted). Plain-text content -> <p>/<br>
+    paragraphs; content_html verbatim. meta string map gated by the
+    chaba-boards plugin's registered-meta table. tags/person resolve
+    name -> tag id server-side (ensure-create on writes, lookup-only
+    on list). status defaults private on create; update keeps current
+    status unless passed — never silently demotes published posts.
+    Remote writes under WP_LOCK + pub.run_bounded like other
+    remote-backed endpoints. wp_api() refactored: shared creds helper
+    feeds both REST and media paths. Selftest: route-aware fake +
+    validation + per-op functional cases — board-api.py --selftest ok.
+  - >-
+    scripts/ada/trip-calendar.py — wp_publish_rollup door-ified:
+    _wp_env/_wp_post replaced by _wp_door posting op=upsert to
+    /wp; link field consumed from the door response. No
+    wp-boards.env / WP_APP_PASSWORD reads remain.
+  - >-
+    integrations/ada-voice/backend/wp_door.py (NEW drop, Drop 25) —
+    async httpx client for /wp: get/list_posts/tags/create/upsert/
+    update/upload_media/upload_media_path; configured()/env() shims
+    preserve wp_client call shapes during migration; {ok,...}
+    tool-run convention, never raises on upstream errors. Env:
+    BOARD_API (default tailnet door), WP_DOOR_FROM (default ada).
+  - >-
+    integrations/ada-voice/README.md — Drop 25 section: door
+    contract, rewire spec (Option A: rewrite wp_client guts to
+    delegate; Option B: point the four writers at wp_door),
+    env-strip steps for backend hosts.
+  - >-
+    docs/kb/board-api-write-door.md — endpoint table + /wp runbook
+    section.
+status_per_tool:
+  - "cms.trip_calendar: door — chaba half migrated (trip-calendar.py); ada tools.d/trip_calendar.py wraps it, inherits."
+  - "cms.publish_page / cms.edit: door-ready — ride cms_publish_page; ada-voice rewire pending (follow-up card SEC-2048)."
+  - "cms.wp_post / cms.cpt_post / cms.chat_page / cms.place_report / places.lookup: pending — all funnel through wp_client / cms_publish_page; rewire in ada-voice follow-up."
+  - "wp_update: pending + absent from ssot.tools.yml (registry drift — nesttools-registry-drift-202612)."
+  - "wp_read: pending — reads can also ride /wp get/list/tags."
+  - "chaba scripts reading wp-boards.env directly: none found outside trip-calendar.py (grepped)."
+followups:
+  - >-
+    ada-voice repo: rewire backend/wp_client.py guts -> wp_door (or
+    repoint tools.d writers + realtime_provider cms builtins), then
+    strip WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from ada backend
+    env on the service hosts. Filed as SEC-2048
+    (nesttools-ada-voice-wp-door-rewire); DONE WHEN's "no ada backend
+    env carries WP_APP_PASSWORD" closes there.
+  - >-
+    ssot.tools.yml: registry rows for cms.* mutators still say
+    policy=read/lane-only; update backend/door fields when the
+    ada-voice rewire lands (premature now — would claim unwired
+    state). wp_update registration tracked by registry-drift card.
+verify: >-
+  python3 scripts/board/board-api.py --selftest -> selftest ok;
+  python3 scripts/ada/trip-calendar.py --help clean;
+  grep wp-boards.env|WP_APP_PASSWORD over modified files -> docstring
+  mentions only.

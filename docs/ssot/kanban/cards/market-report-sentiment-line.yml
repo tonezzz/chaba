@@ -1,0 +1,195 @@
+id: market-report-sentiment-line
+title: 'market-report page: surface daily news-sentiment scores (xau/thb/set)'
+column: backlog
+updated: 2026-12-13 18:18
+brief: The lab computes daily per-asset sentiment (news_sentiment_{xau,thb,set}.csv on tony_dell) but the market-report
+  page shows prices+research+news with no sentiment readout. Surface latest scores in the market:news block — completes
+  the page's story.
+priority: low
+tags:
+- market
+- sentiment
+- cms
+spec: 'The market-report CMS page (ada-cms-pages, en+th) now has three managed blocks: market:auto (prices, tony_omen
+  06:45), market:research (ttb PDF, tony_dell 14:45), market:news (RSS digest, idc03 hourly). The gold lab on tony_dell
+  computes daily sentiment scores per asset but they never reach the page.
+
+
+  Design (cross-host constraint — CSVs live on tony_dell, page jobs run on idc03/tony_omen):
+
+  - Lab side (gold-thb-usd-lab job or news_sentiment.py): after writing CSVs, publish a small MDDB doc — e.g. collection
+  ada-cms-automation or ops-plane key ''market-sentiment'' {date, xau:{score,n}, thb:{...}, set:{...}, scorer} —
+  MDDB is already the jobs'' reporting plane (job envelope posts mddb 200).
+
+  - Page side (market-news-update.py on idc03, owns <!-- market:news -->): read that doc, render a one-line header
+  above the headline list: ''Sentiment 2026-12-13 — gold +0.31 (16) · baht +0.00 (6) · SET +0.00 (2)'' with date
+  + n; mark stale if doc older than ~2d. Keep inside the managed block so md5 gating still works (sentiment change
+  alters md5 -> page updates, which is desired at daily cadence; hourly runs with unchanged sentiment+news skip
+  write).
+
+  - Alternative if MDDB doc feels heavy: lab appends to the ada-cms-automation registry — but a dedicated tiny doc
+  is cleaner.
+
+
+  Honesty note: sentiment is lexicon-scored, day-1 coverage for thb/set — label as ''news sentiment (lexicon)''
+  not ''market sentiment'' to avoid overclaiming; once OPS-2290 backtest lands, revisit whether to show it at all.
+
+
+  Done-when: market-report en+th pages show the sentiment line with correct date/scores; stale-flag works; --dry-run
+  evidence; outcome doc notes MDDB key.'
+ref: KNB-2325
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:39
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-13 16:39
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-13 16:39
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 16:41
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:41
+  from: chaba
+  text: started devin-task-market-report-sentiment-line-1797154897 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 16:41
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:41
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 16:41
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:11'
+- at: 2026-12-13 16:42
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:12
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:12
+  from: chaba
+  text: started devin-task-market-report-sentiment-line-1797156742 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 17:12
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 17:12
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 17:12
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:12'
+- at: 2026-12-13 17:22
+  from: tony
+  text: retry requested
+- at: 2026-12-13 17:22
+  from: devin
+  text: 'routing edited: executor=devin by devin: staged opencode envelope unexecutable — lane unpromoted at S2;
+    devin is the only lane that can run this'
+- at: 2026-12-13 17:36
+  from: devin
+  text: 'state check 2026-12-13 ~17:45: re-armed correctly — executor=devin (explicit executor wins over the stale
+    opencode lane_envelope; kanban-dispatch only consults the envelope when executor is unset, kanban-dispatch.py
+    ~1142). action.status=queued, target_host=idc02, attempts reset 0. idc02 had retry backoff until ~18:12 + local
+    cap 3/3 — expect claim once a slot frees. If the next attempt fails with the same profile-admission error, the
+    lane_envelope residue is the suspect and should be stripped f'
+- at: 2026-12-13 17:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:15
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:16
+  from: chaba
+  text: started devin-task-20261213-181637-the-market-report-cms-page-ada on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [wiki-market-news-digest] primer injected 8 lesson(s): [lesson-audit-scheduled]
+    ; [test-managed-coverage-seed-case-stale-af-bd8be0] primer injected 8 lesson(s): G; Never delete stale ~/.local/bin
+    copies in the same change that repoints exec — i; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected
+    8 lesson(s): The; [market-news-feeds-collect] primer injected 8 lesson(s): market-report page can ; [news-sentiment-thai-coverage]
+    primer injected 8 lesson(s): ['
+- at: 2026-12-13 18:18
+  from: idc02
+  text: 'finished (failed): exit=1 URE | devin-task-20261213-181637-the-market-report-cms-page-ada.service: Failed
+    with result ''exit-code''. | devin- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-181637-the-market-report-cms-page-ada (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:48'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/market-report-sentiment-line.json
+  target_host: idc02
+  lane_envelope:
+    id: market-report-sentiment-line
+    card: market-report-sentiment-line
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/market-report-sentiment-line.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 URE | devin-task-20261213-181637-the-market-report-cms-page-ada.service: Failed with result
+    ''exit-code''. | devin-task-20261213-181637-the-market-report-cms-page-ada.service: Consumed 9.521s CPU time,
+    239.4M memory peak, 0B memory swap peak.'
+  result: 'exit=1 URE | devin-task-20261213-181637-the-market-report-cms-page-ada.service: Failed with result ''exit-code''.
+    | devin-task-20261213-181637-the-market-report-cms-page-ada.service: Consumed 9.521s CPU time, 239.4M memory
+    peak, 0B memory swap peak.'
+claim:
+  since: 2026-12-13 18:15

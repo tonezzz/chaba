@@ -1,0 +1,167 @@
+# nesttools-generated.yml — converge ONE generated-source surface
+# (included per entry by deploy-nesttools-surfaces.yml with `nt_entry`
+# set). The desired files are emitted by scripts/gen-tool-surfaces.py
+# (OPS-1891) on the CONTROLLER — never hand-maintained under
+# ansible/files. Until the generator exists the surface reports
+# SURFACE-PENDING and is skipped (reported, not failed).
+#
+# When the generator lands: it runs per host with nt_entry.generator_args
+# ({host}/{outdir} substituted), emitting under
+# <repo>/<nt_entry.src_root with {host} substituted>; each files[] row is
+# then sha256-compared live-vs-generated -> SURFACE-VERDICT appended to
+# nesttools_surface_verdicts (the playbook emits ONE canonical
+# DRIFT-AUDIT line per host at the end) -> apply-gated
+# copy (nesttools_apply + not check_mode). See the ada-voice caveat in
+# vars/nesttools-surfaces.yml — dest may live inside a git checkout.
+
+- name: "[{{ nt_entry.id }}] stat generator on controller"
+  ansible.builtin.stat:
+    path: "{{ nesttools_repo }}/{{ nt_entry.generator }}"
+  delegate_to: localhost
+  become: false
+  register: nt_gen_stat
+  check_mode: false
+
+- name: "[{{ nt_entry.id }}] report generator pending"
+  ansible.builtin.debug:
+    msg: >-
+      SURFACE-PENDING surface={{ nt_entry.id }} host={{ inventory_hostname }}
+      generator={{ nt_entry.generator }} ({{ nt_entry.pending | default('OPS-1891') }})
+      — declared deploy contract active; nothing to converge until the
+      generator lands. Reported, not failed.
+  when: not nt_gen_stat.stat.exists
+
+- name: "[{{ nt_entry.id }}] run generator for {{ inventory_hostname }}"
+  ansible.builtin.command: >-
+    /usr/bin/python3 {{ nesttools_repo }}/{{ nt_entry.generator }}
+    {{ nt_entry.generator_args
+       | replace('{host}', inventory_hostname)
+       | replace('{outdir}', nesttools_repo ~ '/' ~ (nt_entry.src_root | replace('{host}', inventory_hostname))) }}
+  delegate_to: localhost
+  become: false
+  register: nt_gen_run
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: nt_gen_stat.stat.exists
+
+- name: "[{{ nt_entry.id }}] hash generated sources on controller"
+  ansible.builtin.command: "sha256sum {{ nesttools_repo }}/{{ nt_entry.src_root | replace('{host}', inventory_hostname) }}/{{ item.src }}"
+  delegate_to: localhost
+  become: false
+  loop: "{{ nt_entry.files }}"
+  loop_control:
+    label: "{{ item.src }}"
+  register: nt_gen_src_hash
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when:
+    - nt_gen_stat.stat.exists
+    - nt_gen_run.rc | default(1) == 0
+
+- name: "[{{ nt_entry.id }}] hash live deploy targets"
+  ansible.builtin.shell: |
+    for f in {{ nt_entry.files | map(attribute='dest') | join(' ') }}; do
+      if [ -f "$f" ]; then echo "$f|$(sha256sum "$f" | awk '{print $1}')"; else echo "$f|MISSING"; fi
+    done
+  args:
+    executable: /bin/bash
+  register: nt_gen_live_hash
+  changed_when: false
+  check_mode: false
+  when:
+    - nt_gen_stat.stat.exists
+    - nt_gen_run.rc | default(1) == 0
+
+# Per-file drift items: "<src>:missing" | "<src>:content" | absent = in sync.
+# nt_gen_live_hash stdout lines are "<dest>|<sha|MISSING>";
+# nt_gen_src_hash.results carry .item.src + .stdout "<sha>  <abspath>".
+- name: "[{{ nt_entry.id }}] compute per-file drift items"
+  ansible.builtin.set_fact:
+    nt_gen_drift_items: >-
+      {%- set ns = namespace(list=[]) -%}
+      {%- set live_map = {} -%}
+      {%- for line in nt_gen_live_hash.stdout_lines | default([]) -%}
+        {%- set parts = line.split('|') -%}
+        {%- if parts | length == 2 -%}
+          {%- set _ = live_map.update({parts[0]: parts[1]}) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {%- for f in nt_entry.files -%}
+        {%- set src_res = nt_gen_src_hash.results
+             | selectattr('item.src', 'equalto', f.src) | first -%}
+        {%- if src_res is not none and src_res.rc | default(1) == 0 -%}
+          {%- set src_sha = src_res.stdout.split()[0] -%}
+          {%- set live_sha = live_map.get(f.dest, 'MISSING') -%}
+          {%- if live_sha == 'MISSING' -%}
+            {%- set _ = ns.list.append(f.src ~ ':missing') -%}
+          {%- elif live_sha != src_sha -%}
+            {%- set _ = ns.list.append(f.src ~ ':content') -%}
+          {%- endif -%}
+        {%- else -%}
+          {%- set _ = ns.list.append(f.src ~ ':no-generated-output') -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.list }}
+  changed_when: false
+  when:
+    - nt_gen_stat.stat.exists
+    - nt_gen_run.rc | default(1) == 0
+
+- name: "[{{ nt_entry.id }}] compute surface verdict"
+  ansible.builtin.set_fact:
+    nt_gen_verdict_drift: >-
+      {%- if not nt_gen_stat.stat.exists -%}false
+      {%- elif nt_gen_run.rc | default(1) != 0 -%}true
+      {%- else -%}{{ (nt_gen_drift_items | default([]) | length) > 0 }}{%- endif -%}
+    nt_gen_verdict_label: >-
+      {%- if not nt_gen_stat.stat.exists -%}
+        surface={{ nt_entry.id }} drift=no detail=pending {{ nt_entry.pending | default('OPS-1891') }} (generator absent)
+      {%- elif nt_gen_run.rc | default(1) != 0 -%}
+        surface={{ nt_entry.id }} drift=yes detail=generator failed rc={{ nt_gen_run.rc }}
+      {%- elif (nt_gen_drift_items | default([]) | length) > 0 -%}
+        surface={{ nt_entry.id }} drift=yes detail={{ nt_gen_drift_items | length }} file(s): {{ nt_gen_drift_items | join(', ') }}
+      {%- else -%}
+        surface={{ nt_entry.id }} drift=no detail=in sync
+      {%- endif -%}
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] surface verdict"
+  ansible.builtin.debug:
+    msg: "SURFACE-VERDICT {{ nt_gen_verdict_label }} host={{ inventory_hostname }}"
+
+- name: "[{{ nt_entry.id }}] record surface verdict for aggregate DRIFT-AUDIT"
+  ansible.builtin.set_fact:
+    nesttools_surface_verdicts: >-
+      {{ nesttools_surface_verdicts | default([]) + [{
+           'surface': nt_entry.id,
+           'drift': nt_gen_verdict_drift | bool,
+           'label': nt_gen_verdict_label
+         }] }}
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] warn on generator failure"
+  ansible.builtin.debug:
+    msg: >-
+      gen-tool-surfaces.py FAILED for {{ nt_entry.id }} on
+      {{ inventory_hostname }} (rc={{ nt_gen_run.rc }}):
+      {{ nt_gen_run.stderr | default('') | trim }}
+  when:
+    - nt_gen_stat.stat.exists
+    - nt_gen_run.rc | default(1) != 0
+
+- name: "[{{ nt_entry.id }}] install generated files (apply-gated)"
+  ansible.builtin.copy:
+    src: "{{ nesttools_repo }}/{{ nt_entry.src_root | replace('{host}', inventory_hostname) }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode | default('0644') }}"
+    validate: "{{ nesttools_validate_map[item.validate | default('none')] }}"
+  loop: "{{ nt_entry.files }}"
+  loop_control:
+    label: "{{ item.src }}"
+  when:
+    - nesttools_apply_flag | bool
+    - not ansible_check_mode
+    - nt_gen_stat.stat.exists
+    - nt_gen_run.rc | default(1) == 0

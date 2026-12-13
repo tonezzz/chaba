@@ -1,0 +1,115 @@
+id: jobs-emit-run-coverage-gate
+title: 'render-jobs --check: assert every dispatch:systemd job declares emit_run'
+column: done
+updated: 2026-12-09 09:04
+priority: low
+tags:
+- observability
+- ssot.jobs
+- ci
+spec: 'Found 2026-12-08 (card job-run-metadata-unified-sink dispatch): the 7 superseded-branch-audit host entries
+  added 2026-12-05 were the only ssot.jobs.yml jobs missing emit_run — nothing gates new-job emit coverage, so every
+  future manifest addition can silently bypass the job-runs/MDDB emit contract. Fix: extend scripts/render-jobs.py
+  validation (or --check) to fail/warn when a dispatch:systemd job lacks emit_run (allow an explicit emit_run: false
+  opt-out if a job genuinely should not emit). Cheap complement to jobs-render-drift-gate-wiring. Evidence: dispatch-outcome-20261208-205024-problem-run-metadata-is-fragme.md'
+ref: OPS-2112
+comms:
+- at: 2026-12-08 20:59
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-09 08:37
+  from: chaba
+  text: classified as devin (kw:wiring conf 1.00)
+- at: 2026-12-09 08:37
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 08:42
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 08:49
+  from: con01
+  text: claimed
+- at: 2026-12-09 08:50
+  from: chaba
+  text: started devin-task-20261209-084956-found-2026-12-08-card-job-run- on con01 (dispatch)
+- at: 2026-12-09 08:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but
+    ome; [ansible-backup-verify-playbook] primer injected 8 lesson(s): editing `ssot.jobs; [idc03-load-gate-and-sampler-check]
+    primer injected 8 lesson(s): idc02''s kanban-; [jobs-render-drift-gate-wiring] primer injected 8 lesson(s):
+    [ansible-ssot-parit; render-jobs --install only writes locally — for remote hosts ship scripts/render; render-jobs
+    --install only writes locally — remote install = '
+- at: 2026-12-09 08:51
+  from: devin
+  text: picked up — extending render-jobs.py validate() to require emit_run declaration on every dispatch:systemd
+    job (emit_run:false = explicit opt-out); validate() already gates --check/CI via ci-standard.sh
+- at: 2026-12-09 08:57
+  from: devin
+  text: 'DONE on dispatch/20261209-084956-found-2026-12-08-card-job-run- (2 commits, not pushed). render-jobs.py
+    validate() now fails any dispatch:systemd job lacking emit_run — emit_run:false is the explicit opt-out, non-bool
+    rejected, emit_run:false+emit_metrics is a contradiction error, emit_metrics alone does not excuse the missing
+    key. Dispatcher jobs exempt (no ExecStopPost hook). Gate fires on render/--check/--install + jobs-render-drift.py
+    + managed-coverage.py since all call validate(). Verify: '
+- at: 2026-12-09 09:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-084956-found-2026-12-08-card-job-run- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-09 09:01
+  from: chaba
+  text: 'merge-sweep: merged 67632387 (dispatch/20261209-084956-found-2026-12-08-card-job-run- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-084956-found-2026-12-08-card-job-run-.md)
+    — auto-closed'
+- at: 2026-12-09 09:01
+  from: local
+  text: 'pub milestone: card verified: jobs-emit-run-coverage-gate on idc03 — merged 67632387 (dispatch/20261209-084956-found-2026-12-08-card-job-run-
+    from con01) -> origin/master — verified — auto- — merged 67632387 (dispatch/20261209-084956-found-2026-12-08-card-job-run-
+    from con01) -> origin/master — verified — auto-closed [evt-e0dd5d16eef1800c]'
+- at: 2026-12-09 09:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-084956-found-2026-12-08-card-job-run-,
+    branch dispatch/20261209-084956-found-2026-12-08-card-job-run- on con01'
+- at: 2026-12-09 09:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 09:04
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 09:04
+  from: chaba
+  text: pushed dispatch/20261209-084956-found-2026-12-08-card-job-run- to origin
+- at: 2026-12-09 09:04
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_runner_tooling_contract.py::ToolingPinTest::test_pin_hashes_match_sources
+    (+2 pre-existing baseline failure(s))'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 09:01
+  verified: true
+claim:
+  since: 2026-12-09 08:49
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 09:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-084956-found-2026-12-08-card-job-run-.md

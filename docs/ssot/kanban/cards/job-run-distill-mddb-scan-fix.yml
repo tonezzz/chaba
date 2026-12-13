@@ -1,0 +1,168 @@
+id: job-run-distill-mddb-scan-fix
+title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
+column: backlog
+updated: 2026-12-13 18:25
+brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
+  jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
+  Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
+  when since set (verified 0.06s vs ~60s/page; pre-change docs lack ts meta so the 14d window refills organically
+  — do NOT backfill); (3) add job-runs sweep to ssot.mddb-retention.yml (banks:[cms], ts_key:ts, ~30-45d, path:auto);
+  (4) optional sto'
+priority: high
+tags:
+- ops
+- jobs
+- mddb
+- job-run-distill
+ref: OPS-2337
+comms:
+- at: 2026-12-13 17:25
+  from: devin
+  text: auto-card from timer-alert-idc03-job-run-distill diagnosis
+- at: 2026-12-13 17:49
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-13 17:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:50
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:51
+  from: chaba
+  text: started devin-task-20261213-175105-job-run-distill-add-ts-meta-se on tony-macbook (dispatch)
+- at: 2026-12-13 17:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): job-run-distill''s MDDB scan is O(entire job-runs collection) via 40 sequential
+    o; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a; mddb deleteWhere re-evaluates
+    the meta filter over the WHOLE collection per call; [job-auto-health-idc03] [job-health-sweep] NEW failure on
+    idc03: prune-old-docs ; [job-auto-health-idc03] [job-health-sweep] still-failing summary on idc03 (16 jo; [job-auto-health-idc03]
+    [job-health-sweep] still-failing summ'
+- at: 2026-12-13 17:51
+  from: devin
+  text: dispatch started on tony-macbook — reading job-emit.py, jobruns.py, job-run-distill.py, ssot.mddb-retention.yml
+- at: 2026-12-13 17:53
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-175105-job-run-distill-add-ts-meta-se no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 17:53
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:54
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.09 > 0.75)'
+- at: 2026-12-13 17:54
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.06 > 1.6)'
+- at: 2026-12-13 17:55
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 17:56
+  from: chaba
+  text: started devin-task-25691213-175617-job-run-distill-add-ts-meta-se on tony-dell (dispatch)
+- at: 2026-12-13 17:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): job-run-distill''s MDDB scan is O(entire job-runs collection) via 40 sequential
+    o; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a; dev-kanban page freshness
+    is meta.updated on ada-cms-pages/dev-kanban; kanban-sy; mddb deleteWhere re-evaluates the meta filter over the
+    WHOLE collection per call; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: prune-old-docs ;
+    [job-auto-health-idc03] [job-health-sweep] still-failing summ'
+- at: 2026-12-13 17:57
+  from: devin
+  text: 'DONE (commit e65e2329 on dispatch branch). (1) job-emit _mirror_mddb stamps meta.ts=ts_end(UTC) on every
+    doc; (2) jobruns.fetch_runs pushes filter={ts:{gte:since}} server-side — live verify: job-runs.py stats --since
+    24h returned in 0.218s vs ~60s/page before; (3) ssot.mddb-retention.yml gains cms bank + job-runs sweep (ts,30d,path:auto)
+    + prune-old-docs BANK_URLS.cms -> :11027 (dry-run verified: expired 0 pre-ts-meta, deleteWhere live). Extra:
+    job-run-distill skips board writes on empty window '
+- at: 2026-12-13 18:07
+  from: devin
+  text: 'attempt 2 on tony-dell: spec confirmed — (1) job-emit meta ts, (2) jobruns fetch_runs server-side filter={ts:{gte:since}}
+    (live-probed :11027 — filter honored, SRCH-017 compareMeta parses dates so offsets are safe), (3) retention
+    sweep on cms bank :11027. Also adding X-Total-Count truncation warning + explicit sort=updatedAt so MAX_PAGES
+    ceiling degrades to newest-first instead of key-order. Will document residual scaling notes in outcome.'
+- at: 2026-12-13 18:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 18:10
+  from: chaba
+  text: pushed dispatch/20261213-175105-job-run-distill-add-ts-meta-se to origin
+- at: 2026-12-13 18:10
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 18:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 18:16
+  from: tony-dell
+  text: 'finished (failed): exit=1 distill-add-ts-meta-se.service: Failed with result ''exit-code''. | devin-task-25691213-175617-job-run-distill-add-
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: provider rate-limit signature on devin-task-25691213-175617-job-run-distill-add-ts-meta-se (rate limit)
+    — tony-dell holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 18:46'
+- at: 2026-12-13 18:17
+  from: tony
+  text: retry requested
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:24
+  from: tony
+  text: retry requested
+- at: 2026-12-13 18:25
+  from: chaba
+  text: 'merge-sweep: merged 5100efb6 (dispatch/20261213-175105-job-run-distill-add-ts-meta-se from tony-dell) ->
+    origin/master but verified withheld — work present (outcome doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-13 18:25
+  from: local
+  text: 'pub alert: card unverified: job-run-distill-mddb-scan-fix on idc03 — verified withheld — work present (outcome
+    doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md) but th — verified withheld — work present
+    (outcome doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md) but the unit exit is unverifiable
+    (no exit rec [evt-d25948d5cfb16d2a]'
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 0
+  sweep:
+    stale_running: 2026-12-13 17:53
+    zero_commit: 2026-12-13 17:53
+    verify_hold: 2026-12-13 18:25
+  last_failure: 'exit=1 distill-add-ts-meta-se.service: Failed with result ''exit-code''. | devin-task-25691213-175617-job-run-distill-add-ts-meta-se.service:
+    Consumed 2min 29.751s CPU time over 20min 11.996s wall clock time, 1.5G memory peak, 485M memory swap peak.'
+claim:
+  since: 2026-12-13 17:55

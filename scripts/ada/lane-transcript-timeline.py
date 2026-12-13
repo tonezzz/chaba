@@ -4,8 +4,13 @@
 Builds a "Timeline — <lane>" timeline_block post from an ada lane's voice/chat
 session transcripts. Lanes share one transcript pool
 (~/.local/share/ada/transcripts/<date>-<session>.md) with no lane tag in the
-file, so lane membership is resolved via the service journal: session ids the
-unit logged in the window -> matching transcript files -> turn items.
+file, so lane membership is resolved via the lane's MDDB sid collections
+(ada-ha-{recall-summary,actions,events}-<instance> meta.session_id on the
+ops plane — durable, survives journal rotation) unioned with journald
+'session=' lines as a sparse bonus. Same attribution model as
+lane-retention.py — journald alone is NOT sufficient: user-journal
+retention on idc03 is ~2d under load and session= lines are rare
+(card wp-lane-timeline-empty-items-session-ids-gone, OPS-2278).
 
 Items: per-turn entries "<role> [HH:MM:SS] text", newest first, MAX_ITEMS cap.
 Designed for systemd timers on idc03 (5-15min cadence) — same pattern as
@@ -17,6 +22,7 @@ Usage:
 
 Env:
     WP_BOARDS_ENV   path to wp-boards.env (parsed, never sourced)
+    ADA_OPS_MDDB_URL  ops-plane MDDB base (default idc03 mddb-ops :11025)
 """
 import base64
 import json
@@ -29,13 +35,24 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
-# lane -> (systemd unit that owns the sessions, timeline_block post id)
+# lane -> (systemd unit that owns the sessions, timeline_block post id,
+#          MDDB ops-plane collections carrying meta.session_id for the lane)
+# mn-ha lane = Kraut/michael instance: voice PWA (:8003), @KrautMNBot
+# telegram relay and webchat all funnel ws sessions through
+# ada-ai-kraut.service, so the unit is correct — the journal was the
+# broken leg (rotation + sparse session= lines).
 LANES = {
-    "mn-ha": ("ada-ai-kraut.service", 872),
+    "mn-ha": ("ada-ai-kraut.service", 872,
+              ["ada-ha-recall-summary-michael",
+               "ada-ha-actions-michael",
+               "ada-ha-events-michael"]),
 }
 
 TRANSCRIPT_DIR = os.path.expanduser("~/.local/share/ada/transcripts")
-WINDOW = "--since=7 days ago"   # sessions seen in the unit journal
+WINDOW = "--since=7 days ago"   # sessions seen in the unit journal (bonus)
+OPS_MDDB = os.environ.get(
+    "ADA_OPS_MDDB_URL",
+    "http://100.123.163.11:11025/v1").rstrip("/")
 MAX_ITEMS = 200
 
 env = {}
@@ -84,16 +101,48 @@ def esc(s):
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def lane_sessions(unit):
-    """Session ids this unit logged in the window."""
+def mddb_sids(collections):
+    """Session ids attributed to the lane via MDDB meta.session_id —
+    the durable lane->sid map (same source lane-retention.py uses)."""
+    sids = set()
+    failed = 0
+    for coll in collections:
+        try:
+            req = urllib.request.Request(
+                f"{OPS_MDDB}/search",
+                data=json.dumps({"collection": coll,
+                                 "limit": 5000}).encode(),
+                headers={"content-type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                docs = json.loads(r.read())
+        except Exception as e:
+            failed += 1
+            print(f"  warn: mddb {coll}: {e}", file=sys.stderr)
+            continue
+        for d in docs if isinstance(docs, list) else []:
+            v = (d.get("meta") or {}).get("session_id")
+            if isinstance(v, list):
+                sids.update(str(x) for x in v if x)
+            elif v:
+                sids.add(str(v))
+    if collections and failed == len(collections):
+        print("  warn: ALL sid collections failed — journal-only mode",
+              file=sys.stderr)
+    return sids
+
+
+def lane_sessions(unit, collections):
+    """Session ids this lane logged — MDDB sid map union journald."""
+    sids = mddb_sids(collections)
     try:
         out = subprocess.run(
             ["journalctl", "--user", "-u", unit, WINDOW, "--no-pager", "-q"],
             capture_output=True, text=True, timeout=60).stdout
     except Exception as e:
         print(f"  warn: journalctl {unit}: {e}", file=sys.stderr)
-        return set()
-    return set(re.findall(r"session=([0-9a-f]{8,12})", out))
+        out = ""
+    sids.update(re.findall(r"session=([0-9a-f]{8,12})", out))
+    return sids
 
 
 def session_files(sids):
@@ -136,8 +185,8 @@ def parse_turns(path):
 
 def main():
     dry = "--dry-run" in sys.argv
-    for lane, (unit, post_id) in LANES.items():
-        sids = lane_sessions(unit)
+    for lane, (unit, post_id, colls) in LANES.items():
+        sids = lane_sessions(unit, colls)
         files = session_files(sids)
         items = []
         for f in files:
@@ -159,6 +208,12 @@ def main():
         if dry:
             print(f"{lane}: {len(sids)} sessions, {len(files)} transcripts, "
                   f"{len(items)} items")
+            continue
+        if not items:
+            # Zero attributed turns is ambiguous (idle lane vs degraded
+            # attribution) — never blank the post; leave last content.
+            print(f"{lane}: 0 items ({len(sids)} sids, {len(files)} "
+                  f"transcripts) — post {post_id} left unchanged")
             continue
         if not post_id:
             print(f"{lane}: no timeline post id configured — create one first",

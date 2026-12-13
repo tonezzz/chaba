@@ -1,0 +1,110 @@
+id: fix-yaml-syntax-error-in-2026-12-07-lite-bc057e
+title: Fix YAML syntax error in 2026-12-07-litellm-cache-prod-enable.yml (broken on master)
+column: done
+updated: 2026-12-08 19:22
+brief: 'docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml fails yaml.safe_load at line ~106-107
+  (''could not find expected :''). Broken since commit c99d45cdbdf. Pre-commit SSOT validation only fails when a
+  hook validates ALL ssot files (e.g. stale-index states), so it slipped in — but it will break any full-tree validation
+  run. Fix the YAML (likely an unquoted scalar containing '': '' around the commits: block — see the followups/commits
+  entries near line 100-110).'
+priority: medium
+tags:
+- ssot,yaml,repair
+spec: 'Reproduce: python3 -c "import yaml; yaml.safe_load(open(''docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml''))".
+  Inspect lines 95-115 — the ''commits:'' list items contain quoted strings with colons; likely a missing quote
+  or bad block scalar. After fix: yaml.safe_load passes + node scripts/ssot-validate-all.mjs clean. Found during
+  iphone-slip-ingest-immich dispatch (2026-12-08).'
+ref: OPS-2093
+comms:
+- at: 2026-12-08 14:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 17:18
+  from: devin
+  text: 'Fixed by dispatch timer-alert-tony-omen-focus-dispatcher-overnight (2026-12-08): commits:/lessons: plain-scalar
+    items converted to >- block scalars in commit 4a7dfc75d7c on dispatch/20261208-170732-investigate-the-recurring-exit
+    — merges with that branch. Verified: yaml.safe_load passes, ssot-validate-all 0 errors, and the tony-omen overnight
+    unit ran Result=success with the fix deployed. Safe to close once merged.'
+- at: 2026-12-08 19:13
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-08 19:13
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 19:13
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 19:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.95 > 0.7)'
+- at: 2026-12-08 19:13
+  from: tony-dell
+  text: claimed
+- at: 2026-12-08 19:14
+  from: chaba
+  text: started devin-task-25691208-191430-reproduce-python3-c-import-yam on tony-dell (dispatch executor=devin)
+- at: 2026-12-08 19:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-omen-focus-dispatcher-overnight] Root cause found + fixed:
+    doc; [fix-yaml-syntax-error-in-2026-12-07-lite-bc057e] Fixed by dispatch timer-alert-; docs/ssot/jobs/*.yml
+    runbooks must be valid YAML — plain-scalar list items endin; [timer-alert-tony-omen-focus-dispatcher-overnight]
+    RESOLVED + VERIFIED 2026-12-0; Job-doc YAML list items containing ": " must be quoted or the pre-commit SSOT
+    va; SSOT job YAML: bare continuation lines under a map need a key'
+- at: 2026-12-08 19:16
+  from: devin
+  text: 'no-op: already fixed on origin/master — yaml.safe_load passes and ssot-validate-all clean (9368 files,
+    0 errors). Repair landed in commit 4a7dfc75d7c via dispatch timer-alert-tony-omen-focus-dispatcher-overnight;
+    commits:/lessons: items are >- block scalars. Zero commits this session; outcome doc dispatch-outcome-25691208-191430-reproduce-python3-c-import-yam.md.'
+- at: 2026-12-08 19:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691208-191430-reproduce-python3-c-import-yam no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-08 19:20
+  from: chaba
+  text: 'merge-sweep: merged 26b7f935 (dispatch/25691208-191430-reproduce-python3-c-import-yam from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691208-191430-reproduce-python3-c-import-yam.md)
+    — auto-closed'
+- at: 2026-12-08 19:20
+  from: local
+  text: 'pub milestone: card verified: fix-yaml-syntax-error-in-2026-12-07-lite-bc057e on idc03 — merged 26b7f935
+    (dispatch/25691208-191430-reproduce-python3-c-import-yam from tony-dell) -> origin/master — verified — a — merged
+    26b7f935 (dispatch/25691208-191430-reproduce-python3-c-import-yam from tony-dell) -> origin/master — verified
+    — auto-closed [evt-ad1be93459f027be]'
+- at: 2026-12-08 19:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691208-191430-reproduce-python3-c-import-yam,
+    branch dispatch/25691208-191430-reproduce-python3-c-import-yam on tony-dell'
+- at: 2026-12-08 19:22
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 19:22
+  from: chaba
+  text: 'session-end checkpoint 42f6dad3: 1 leftover file(s) committed'
+- at: 2026-12-08 19:22
+  from: chaba
+  text: pushed dispatch/25691208-191430-reproduce-python3-c-import-yam to origin
+- at: 2026-12-08 19:22
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-08 19:22
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691208-191430-reproduce-python3-c-import-yam - not something
+    we can merge — close will block until merged'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 19:19
+  verified: true
+claim:
+  since: 2026-12-08 19:13
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 19:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691208-191430-reproduce-python3-c-import-yam.md

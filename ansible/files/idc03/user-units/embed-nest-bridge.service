@@ -1,0 +1,19 @@
+# embed-nest-bridge — lane-B pull->push bridge putting browser/nest workers
+# (iPhone WebGPU page /apps/webgpu-bench) behind the embed pool's one
+# ollama-shaped endpoint (MEM-0805). Deployed 2026-12-12 per
+# docs/ssot/jobs/nest/2026-11-24-embed-nest-bridge-iphone.yml deploy_pending
+# — the /apps/embed-nest/* caddy route was live since 2026-11-24 pointing at
+# a backend that was never installed (edge-upstream audit dead finding).
+# Binds the tailnet IP only — NEVER 0.0.0.0 on the VPS (job doc contract).
+[Unit]
+Description=embed-nest-bridge — nest/browser embed workers <-> pool /api/embed bridge (MEM-0805 lane B)
+After=network-online.target
+
+[Service]
+Environment=NEST_BRIDGE_ADDR=100.102.134.91:11440
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nest/embed-nest-bridge.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

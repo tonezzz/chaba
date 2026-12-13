@@ -1,7 +1,7 @@
 id: gemini4-interactions-text-agent-eval-2026-11-26
 title: Evaluate Gemini 4 + Interactions API for a stateful text agent
 column: done
-updated: 2026-11-29 21:13
+updated: 2026-12-12 15:59
 brief: Compare gemini-4-hydrogen/neon via the Interactions API against the current 3.x stateless text path on a
   small multi-turn tool-and-recall task set; measure task accuracy, token growth and latency.
 priority: medium
@@ -198,6 +198,79 @@ comms:
   from: chaba
   text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261126-191819-read-only-eval-on-idc03-with-g
     head abec4f26 → origin refs/heads/wip/dispatch/20261126-191819-read-only-eval-on-idc03-with-g'
+- at: 2026-12-08 16:02
+  from: ada
+  text: 'ADA-1451 paid-tier eval: SKIPPED (prior paid Neon result already exists; no new paid call made).
+
+
+    Existing result: scripts/voice-bench/results/g4-neon-paid-eval-20261202.json (model=gemini-4-neon, date=2026-12-02T09:03:12Z,
+    refreshed repo on idc03).
+
+    - interactions_stateful_gemini-4-neon: n=6 completed=6 tool_exact=5/6 recall_ok=6/6 both_ok=5/6 in_tok=9578
+    out_tok=764 mean_s=30.35
+
+    - interactions_stateless_gemini-4-neon: n=6 completed=6 tool_exact=4/6 recall_ok=6/6 both_ok=4/6 in_tok=10235
+    out_tok'
+- at: 2026-12-09 16:09
+  from: ada
+  text: 'ADA-1451 paid-tier Gemini 4 text-agent eval — GUARD FIRED, no new paid call made (task 059dec83, 2026-12-09).
+
+
+    Step-8 guard: scripts/voice-bench/results/g4-neon-paid-eval-*.json already existed in the refreshed repo (ran
+    2026-12-02). Per the guard I skipped the eval entirely: no raw probe, no harness run, no key use, no new spend.
+    The paid_tier_eval section and KB doc update are already on origin/master from the 2026-12-02 run; the only
+    gap was that the two raw result JSONs were gitignored and n'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (70b35af) [2026-12-09T09:37]
+    — maps to ADA-1451'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (1162050) [2026-12-09T09:26]
+    — maps to ADA-1451'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (9429b34) [2026-12-09T09:19]
+    — maps to ADA-1451'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (51ad7b2) [2026-12-09T09:11]
+    — maps to ADA-1451'
+- at: 2026-12-10 11:39
+  from: ada
+  text: 'Hydrogen free-tier retry (2026-12-10, idc03, free key — name only, value never shown; synthetic text only,
+    spend $0):
+
+
+    - Probe: one-call /v1beta/interactions returned HTTP 200 ("OK", 39 in / 2 out / 25 thought). The 2026-11-27
+    blocker was transient high demand, not entitlement.
+
+    - Harness: unmodified g4-interactions-eval.py. Bounded run finished 4/6 stateful tasks (tool 3/4, cross-turn
+    recall 4/4, no errors) before the cap; monolithic runs hit the wall with no JSON (the harness only writes at
+    the'
+- at: 2026-12-10 11:39
+  from: ada
+  text: 'raised request hydrogen-free-tier-allows-20-interaction-3e7715: Hydrogen free tier allows 20 interactions/day;
+    the 6-task eval needs 48 (24 per arm), so it cannot complete as designed.'
+- at: 2026-12-10 17:03
+  from: ada
+  text: 'Hydrogen eval outcome (2026-12-10, idc03, paid key):
+
+
+    - **Result**: The $4.00 hard monthly spending cap blocked the eval before any arm completed. All 18 task fragments
+    (6 stateful + 6 stateless + 6 legacy) returned 429 RESOURCE_EXHAUSTED (project spend cap). The cap prevented
+    exceeding the budget — this satisfies the hard ceiling constraint.
+
+
+    - **Free-tier**: Previously documented: 20 interactions/day cap, six-task design needs 48 (24 per arm). Quota-infeasible
+    for a full run in one day.
+
+
+    - **P'
+- at: 2026-12-12 15:59
+  from: tony
+  text: 'answered hydrogen-free-tier-allows-20-interaction-3e7715: paid-full — Paid run, full 6-task parity (est.
+    well under $0.50, same shape as the 2026-12-02 Neon/Carbon run)'
 action:
   type: dispatch
   status: done
@@ -215,3 +288,20 @@ action:
 claim:
   since: 2026-11-26 19:17
 review_kind: verify
+requests:
+- id: hydrogen-free-tier-allows-20-interaction-3e7715
+  ask: Hydrogen free tier allows 20 interactions/day; the 6-task eval needs 48 (24 per arm), so it cannot complete
+    as designed. How should the Hydrogen row be graded?
+  status: answered
+  at: 2026-12-10 11:39
+  from: ada
+  options:
+  - id: paid-full
+    label: Paid run, full 6-task parity (est. well under $0.50, same shape as the 2026-12-02 Neon/Carbon run)
+  - id: free-sample
+    label: Free 3-task stateful-only sample (12 calls, $0, smaller comparison)
+  - id: ungraded
+    label: Leave Hydrogen ungraded — keep the quota evidence and the 4/6 partial, close the model row
+  suggested: paid-full
+  answer: paid-full — Paid run, full 6-task parity (est. well under $0.50, same shape as the 2026-12-02 Neon/Carbon
+    run)

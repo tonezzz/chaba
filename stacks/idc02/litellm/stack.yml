@@ -1,0 +1,43 @@
+id: litellm
+host: idc02
+description: >-
+  LiteLLM gateway — single OpenAI/Gemini-compatible API point for all
+  LLM calls. PRIMARY since 2026-12-06 (MEM-1879: relocated from idc03
+  to relieve idc03 memory oversubscription; OPS-1931 codified the
+  hand-applied units). Tailnet-only bind (100.123.163.11:4000).
+  Job-class routing table + ordered fallbacks in config.yaml;
+  Postgres sidecar (litellm-db, loopback-only) backs virtual keys,
+  budgets, and the spend ledger — DB migrated from idc03
+  (105,332 LiteLLM_SpendLogs rows verified identical).
+  Consumer compatibility: idc03 litellm-fwd.socket keeps
+  100.102.134.91:4000 -> 100.123.163.11:4000 so no consumer env
+  changed. Upstream legs (OPS-1930): tony-dell ollama via
+  100.68.142.13:11446 (ollama-tailnet-fwd on dell — dell sshd refuses
+  idc02 forwarding), kk-mac shim via idc03 upstream-fwd-11447,
+  colab/idc03-ollama via idc03 upstream-fwd-11448/:11434.
+verify: >-
+  curl -sf http://100.123.163.11:4000/health/liveliness -o /dev/null
+  && curl -sf http://100.102.134.91:4000/health/liveliness -o /dev/null
+secrets:
+  - "~/.config/secrets/litellm.env — LITELLM_MASTER_KEY, LITELLM_SALT_KEY, POSTGRES_*, DATABASE_URL, UI creds, OPENROUTER_API_KEY, OPENROUTER_BENCH_API_KEY, SPEND_HOOK_TOKEN"
+  - "~/.config/secrets/litellm-keys.env — minted virtual keys (LITELLM_KEY_ADA/_CHABA/_BENCH/_KK/_OCB)"
+  - "~/.config/secrets/gemini-keys.env — GEMINI_API_KEY_PAID/_FREE/_TONY/_KK/_MICHAEL (mounted)"
+  - "~/.config/secrets/mddb-gemini.env — LITELLM_URL, EMBED_GATEWAY_*, OR legs (mounted)"
+  - "~/.config/secrets/cloudflare.env — CF_API_* workers-ai legs (mounted)"
+requires:
+  - "tool:podman"
+  - "net: outbound https to generativelanguage.googleapis.com + openrouter.ai + api.cloudflare.com"
+  - "idc03 forwarders: upstream-fwd-11447/11448 + litellm-fwd sockets (user units, ansible/files/idc03/user-units/)"
+  - "tony-dell forwarder: ollama-tailnet-fwd.socket 100.68.142.13:11446 -> 127.0.0.1:11434 (OPS-1930)"
+state:
+  - "~/.config/litellm/config.yaml — router config (canonical copy in this dir)"
+  - "podman volume litellm-pgdata — virtual keys + spend ledger (migrated from idc03)"
+  - "user units: litellm-spend-hook.service (ansible/files/idc02/user-units/); litellm-ledger/-restart/-budget-watch are ssot.jobs.yml-rendered"
+restore: >-
+  quadlets + config deploy via ansible/files/idc02/containers/ +
+  container-quadlet-converge.yml; full migration/replay procedure in
+  ansible/playbooks/litellm-idc02-migration.yml (OPS-1931). Rollback:
+  re-enable stacks/idc03/litellm on idc03 + disable litellm-fwd.socket.
+related_cards: [llm-gateway-litellm, ada-gemini-free-tier-quota, idc03-memory-oversubscription-litellm-flap, litellm-migration-codify-ansible]
+status: deployed
+deployed: 2026-12-06

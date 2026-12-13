@@ -5,3 +5,4 @@ Description=RK600 HMI reachability watch (2 min) (job:rika-hmi-watch, rendered f
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=%h/.local/bin/rika-hmi-watch.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job rika-hmi-watch --host idc03 --unit %n

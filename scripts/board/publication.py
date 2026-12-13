@@ -429,6 +429,16 @@ def lesson_wiki_title(topic: str, prefix: str = "Education:") -> str:
     return prefix + " ".join(words)
 
 
+_DESK_BAD = re.compile(r"[^A-Za-z0-9 _-]+")
+
+
+def _desk_category(meta: dict) -> str:
+    """Category-safe desk name for News/Desks/<Desk> — meta.desk wins,
+    DevNest stays the default so pre-desk events keep their category."""
+    desk = _DESK_BAD.sub("", str((meta or {}).get("desk") or "")).strip()
+    return desk or "DevNest"
+
+
 def _topic_slug(topic: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(topic).lower()).strip("-")
 
@@ -667,7 +677,7 @@ class MediaWikiSink(Sink):
             f"|status={meta.get('status', 'review' if ev['visibility'] == 'private' else 'published')}",
             f"|visibility={ev['visibility']}",
             f"|confidence={ev['confidence']}",
-            f"|desk={meta.get('desk', 'DevNest')}",
+            f"|desk={_desk_category(meta)}",
             f"|geo_scope={meta.get('geo_scope', '')}",
             f"|country={meta.get('country', '')}",
             f"|region={meta.get('region', '')}",
@@ -682,7 +692,7 @@ class MediaWikiSink(Sink):
         ]
         lines.extend(f"* [{url} {url}]" for url in ev["evidence"])
         categories = [] if ev["visibility"] == "private" else [
-            "News", "News/Desks/DevNest"]
+            "News", f"News/Desks/{_desk_category(meta)}"]
         geo_scope = str(meta.get("geo_scope") or "").strip()
         if categories and geo_scope == "world":
             categories.append("News/Geography/World")
@@ -748,12 +758,38 @@ class WikiLessonSink(MediaWikiSink):
     def __init__(self, api_url: str, username: str, password: str,
                  template: str = "แม่แบบ:Education", api=None,
                  name: str = "wiki-education", surface: str = "private",
-                 namespace_prefix: str = "Education:"):
+                 namespace_prefix: str = "Education:",
+                 on_delivered=None):
         super().__init__(api_url, username, password, template=template,
                          api=api, name=name, surface=surface,
                          namespace_prefix=namespace_prefix)
         self.kinds = frozenset(("lesson",))
         self.evidence_required = False
+        # Optional post-delivery hook ev -> receipt-dict|None. board-api
+        # uses it to mirror /publish lesson events into the MDDB
+        # chaba-lessons collection — events routed straight to this sink
+        # (wiki-lesson-migrate, explicit sinks=["wiki-education"]) never
+        # pass through do_lesson, so without the hook they land in
+        # Education: but stay invisible to agent retrieval
+        # (card lessons-mddb-mirror-thin). The door's own lesson writes
+        # build this sink via _wiki_lesson_sink WITHOUT the hook — they
+        # already mirror through _lesson_mddb_write.
+        self.on_delivered = on_delivered
+
+    def publish(self, ev: dict) -> dict:
+        # _prepare_event (meta merge) runs inside super().publish and its
+        # result is what _wikitext stored — hand the SAME event to the
+        # mirror hook so sparse re-files keep preserved provenance.
+        self._last_prepared = ev
+        r = super().publish(ev)
+        if self.on_delivered is not None:
+            try:
+                extra = self.on_delivered(self._last_prepared)
+            except Exception as e:
+                extra = {"status": "failed", "reason": str(e)[:300]}
+            if extra:
+                r["mddb"] = extra
+        return r
 
     def _title(self, ev: dict) -> str:
         meta = ev.get("meta") or {}
@@ -838,16 +874,20 @@ class WikiLessonSink(MediaWikiSink):
         if all(str(meta.get(k) or "").strip()
                for k in self._MERGE_KEYS) \
                 and (meta.get("no_th") or not thai_free):
+            self._last_prepared = ev
             return ev
         old = self._existing_params(title)
         if not old:
+            self._last_prepared = ev
             return ev
         for mk, pk in self._MERGE_KEYS.items():
             if not str(meta.get(mk) or "").strip() and old.get(pk):
                 meta[mk] = str(old[pk])
         if thai_free and not meta.get("no_th") and old.get("no_th"):
             meta["no_th"] = True
-        return {**ev, "meta": meta}
+        prepared = {**ev, "meta": meta}
+        self._last_prepared = prepared
+        return prepared
 
 
 class WikiReportSink(MediaWikiSink):

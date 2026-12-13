@@ -5,3 +5,4 @@ Description=Network wedge watchdog (LAN-dead/tailscale-alive NM self-heal) (job:
 Type=oneshot
 TimeoutStartSec=360
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/net-wedge-watchdog.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job net-wedge-watchdog --host tony_dell --unit %n

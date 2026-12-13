@@ -87,12 +87,20 @@
     container_file: /home/tony/.config/containers/systemd/ollama.container
     user_systemd_dir: /home/tony/.config/systemd/user
     # Desired env = the tuning decision record. Values are strings.
-    # tony-omen KEEP_ALIVE stays -1 (NOT the card's 30m draft): the live
-    # 10-keepalive.conf pin is load-bearing — embed pool races an 8s
-    # timeout against a ~14s+ bge-m3 cold load (pre-GPU-restart CPU era
-    # was slower; pin kept conservatively — board request pending);
-    # 30m would drop omen from embed rotation after 30min idle. Board
-    # request raised 2026-12-04; flip here if Tony decides otherwise.
+    # tony-omen KEEP_ALIVE -> 15m (2026-12-08, card tei-cuda-leg-vram-budget;
+    # was -1 since the 2026-11-24 embed-pin draft): env -1 pinned EVERY
+    # loaded model forever under MAX_LOADED_MODELS=2 — phi3/llama3.2/qwen3
+    # residents could hold ~4.5GB VRAM and starve the bge-m3 embed pin on
+    # the 4GB GTX 1650 (observed load/unload livelock 2026-12-07/08).
+    # Ollama has no per-model keep_alive (Modelfile PARAMETER keep_alive
+    # rejected on 0.40.3 — tested) so the pin moved to request-level:
+    # ollama-warm-bge.sh posts /api/embed with keep_alive:-1, re-pinned
+    # every 10m by ollama-warm-bge.timer (< 15m expiry). Pool embed calls
+    # without keep_alive slide bge-m3's expiry to now+15m — the timer
+    # re-pins before that ever elapses. Chat/vision models now get the
+    # finite default and self-release 15m after their last call.
+    # Coupled apply: land this together with tony-omen-user-services.yml
+    # (timer + retired 10-keepalive.conf).
     ollama_tune_desired:
       tony-dell:
         kind: system                  # system unit + become drop-in
@@ -120,7 +128,7 @@
         api: http://127.0.0.1:11434 # binds 0.0.0.0; loopback fine on-host
         env:
           OLLAMA_NUM_PARALLEL: "2"
-          OLLAMA_KEEP_ALIVE: "-1"   # preserve embed pin (see header note)
+          OLLAMA_KEEP_ALIVE: "15m"  # finite default; bge-m3 pin is request-level (see header note)
           OLLAMA_MAX_LOADED_MODELS: "2"
     ollama_tune_kv_env:
       OLLAMA_FLASH_ATTENTION: "1"
@@ -457,8 +465,10 @@
           # Managed by chaba/ansible (ollama-tune.yml). Do not edit on host.
           # Card: ollama-fleet-tune-bench-ansible. Rollback: delete this file,
           # systemctl --user daemon-reload && systemctl --user restart ollama.service.
-          # NOTE: OLLAMA_KEEP_ALIVE=-1 here intentionally duplicates
-          # 10-keepalive.conf — the embed-lane pin must survive this file.
+          # NOTE: the bge-m3 embed-lane pin does NOT come from this file —
+          # it's request-level keep_alive:-1 via ollama-warm-bge.timer
+          # (10-keepalive.conf retired 2026-12-08). KEEP_ALIVE here is the
+          # finite default for unpinned (chat/vision) models.
           [Service]
           {% for k, v in ollama_effective_env.items() %}
           Environment={{ k }}={{ v }}

@@ -3,5 +3,6 @@ Description=Daily mddb retention sweep (job:prune-old-docs, rendered from ssot.j
 
 [Service]
 Type=oneshot
-TimeoutStartSec=300
+TimeoutStartSec=10800
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/prune-old-docs.py --budget-seconds 0
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job prune-old-docs --host idc03 --unit %n

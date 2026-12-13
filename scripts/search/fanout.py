@@ -8,7 +8,10 @@ and merges the hits with per-source freshness stamps, so a find trusts
 only indexes the weekly search-index-audit says are fresh.
 
 Sources (all read-only, stdlib only):
-  mddb      MDDB cross-search over the find-relevant collections (idc03 :11023)
+  mddb      MDDB cross-search over the find-relevant collections — content
+            plane :11027 (chaba-*/kb-*/ada-cms-*) + primary :11023 (banks,
+            digests); :11023 copies of content collections are parked
+            pre-split residue (MEM-0545)
   repo      git grep over docs/ssot/** + docs/ada-memory/** in this checkout
   board     grep over docs/ssot/kanban/cards/*.yml (the card substrate)
   gdrive    rclone cat of gdrive:bank-statements/{_manifest,index/*.jsonl}
@@ -39,11 +42,18 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 MDDB = os.environ.get("MDDB_URL", "http://100.102.134.91:11023/v1").rstrip("/")
-MDDB_COLLECTIONS = [
-    "ada-cms-pages", "ada-ha-bank-projects-tony", "ada-ha-bank-general",
-    "ada-ha-bank-people", "chaba-lessons", "kb-operations", "kb-system",
-    "kb-development", "kb-features", "yomi-digest", "ops-digests",
-]
+MDDB_CMS = os.environ.get("MDDB_CMS_URL",
+                          "http://100.102.134.91:11027/v1").rstrip("/")
+# base -> collections. Content-plane collections must query :11027 —
+# their :11023 copies are frozen pre-split residue. ada-ha-bank-* memory
+# banks and the digest collections live on the primary :11023; the ops
+# plane :11025 has no embedding provider so cross-search can't reach it.
+MDDB_COLLECTIONS = {
+    MDDB: ["ada-ha-bank-projects-tony", "ada-ha-bank-general",
+           "ada-ha-bank-people", "yomi-digest", "ops-digests"],
+    MDDB_CMS: ["ada-cms-pages", "chaba-lessons", "kb-operations",
+               "kb-system", "kb-development", "kb-features"],
+}
 DELL = os.environ.get("FANOUT_DELL_HOST", "tony-dell")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", DELL]
 
@@ -89,22 +99,36 @@ def _sub(code, **params):
 
 # ---------------------------------------------------------------- sources
 
-def src_mddb(query, limit, timeout):
-    payload = {"targetCollections": MDDB_COLLECTIONS, "query": query,
+def _cross_search(base, collections, query, limit, timeout):
+    payload = {"targetCollections": collections, "query": query,
                "limit": limit * 3}
     # cross-search embeds the query via ollama (:11436) which fails
     # ~1/3 of calls with a 400 — retry a few times, each attempt ~13s.
     data = None
     for attempt in range(3):
         try:
-            data = http_json(f"{MDDB}/cross-search", payload, timeout)
+            data = http_json(f"{base}/cross-search", payload, timeout)
             break
         except urllib.error.HTTPError as e:
             if e.code not in (400, 429, 500, 502, 503) or attempt == 2:
                 raise
             time.sleep(2 * (attempt + 1))
+    return data.get("results") or []
+
+
+def src_mddb(query, limit, timeout):
+    results, errors = [], []
+    for base, collections in MDDB_COLLECTIONS.items():
+        try:
+            results.extend(_cross_search(base, collections, query,
+                                         limit, timeout))
+        except Exception as e:
+            errors.append(e)
+    if not results and errors:
+        raise errors[0]
     hits = []
-    for it in (data.get("results") or [])[:limit]:
+    ranked = sorted(results, key=lambda r: -(r.get("score") or 0))[:limit]
+    for it in ranked:
         doc = it.get("document") or {}
         meta = doc.get("meta") or {}
         title = meta.get("title")

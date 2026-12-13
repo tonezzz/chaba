@@ -1,0 +1,103 @@
+title: Fleet findings triage loop — open MCP findings get a consumer
+subtitle: kanban card nesttools-fleet-findings-triage-loop (OPS-1907) —
+  scripts/mcp-fleet-findings.py turns open finding_triage states from
+  the daily mcp-fleet report into deduped board-api cards (severity
+  floor) + a signature-deduped /inbox digest; wired as third ExecStart
+  on mcp-fleet-report (idc03)
+icon: radar
+
+planning:
+  goal: |
+    mcp-fleet-report (idc03, daily) detected findings and annotated
+    them with human-owned triage state (open|carded|suppressed from
+    ssot.mcp.yml fleet_observation.finding_triage) — but NOTHING
+    consumed 'open' findings automatically. A finding could sit open
+    indefinitely; only a human reading the Reports:Fleet-MCP-Inventory
+    wiki page would notice. Live proof at dispatch time: two warn
+    findings open (mcp-tony-omen-live-probe-fail,
+    mcp-devin-lane-coverage) with no card.
+
+processing:
+  status: done
+  last_updated: "2026-12-08"
+
+decision:
+  option: >-
+    C (hybrid), per the card's recommendation — auto-card the
+    actionable tier, digest the rest. Implementation detail: the
+    producer emits only info|warn severities (no 'critical' exists),
+    so the card floor is declared as card_min_severity=warn in
+    ssot.mcp.yml fleet_observation.finding_consumer — every actionable
+    open finding cards; info (usually intentional local tooling)
+    digests. A future 'critical' tier cards automatically under the
+    same floor.
+  consumer_contract: |
+    scripts/mcp-fleet-findings.py reads reports/mcp-fleet/meta.yml
+    extra.findings (mcp-inventory.py --consolidate now exports the full
+    finding objects, not just finding_ids) and acts ONLY on
+    triage.state==open findings with no triage.card:
+      severity >= card_min_severity -> ensure ONE backlog card via
+        board-api /card, card id = finding id (mcp-<host>-<kind>,
+        stable per host+kind). missing->create, done->reopen+comment
+        (the finding being open in a FRESH meta is the live check),
+        open->comment only when the server set changed (per-finding
+        signature in ~/var/chaba/mcp-fleet-findings.json — no daily
+        comment spam).
+      below floor -> ONE signature-deduped board-api /inbox note
+        (label mcp-fleet-findings, priority by top severity), posted
+        only when the below-floor set changes; empty set never posts.
+    Boundaries: never writes finding_triage or card workflow fields
+    it did not create; suppressed/carded findings never touched;
+    meta older than max_meta_age_hours (36h) refused; meta lacking
+    extra.findings (pre-export format) refused with exit 3.
+  card_fields: |
+    POST /card {id=finding_id, title, column=backlog,
+    priority=high only for critical else medium,
+    tags=[mcp-fleet, auto, by:mcp-fleet-findings], brief<=590 (the
+    door truncates at 600), note, text, from=chaba}. brief carries
+    evidence pointers + the human triage instruction (set
+    finding_triage.<id>.state=carded card=<id> when worked).
+
+verification:
+  - >-
+    python3 -m unittest discover -s tests/ops -p
+    'test_mcp_fleet_findings.py' — 16 tests pass (partition gates,
+    signature dedup, freshness refusal, fake-board create/dedup/
+    comment-on-change/reopen, two-run main() e2e).
+  - >-
+    Seeded e2e vs REAL board-api — meta with warn finding
+    mcp-e2e-seeded-probe -> card OPS-2113 created; second run ->
+    exists-unchanged (dedup verified); card moved done -> third run
+    reopened it to backlog + commented; card then retired. Digest
+    path unit-tested + dry-run eyeball (real /inbox deliberately not
+    exercised to avoid a stray focus-inbox entry).
+  - >-
+    Live findings carded during verification (real open findings,
+    left in backlog intentionally) — mcp-devin-lane-coverage ->
+    DEV-2114, mcp-tony-omen-live-probe-fail -> OPS-2115.
+  - >-
+    python3 scripts/mcp-inventory.py --consolidate in worktree —
+    meta.yml extra.findings carries full objects incl. triage.
+  - >-
+    yaml.safe_load on ssot.mcp.yml + ssot.jobs.yml + ssot.reports.yml
+    + this file — clean; render-jobs.py --host idc03 regenerated only
+    mcp-fleet-report.service (third ExecStart added; unrelated
+    RandomizedDelaySec renderer drift reverted).
+
+followups:
+  - >-
+    Merge -> repo-sync -> render-jobs.py --host idc03 --install so
+    the third ExecStart lands; first scheduled run will find
+    mcp-tony-omen-live-probe-fail + mcp-devin-lane-coverage already
+    carded (OPS-2115/DEV-2114) -> exists-unchanged, and any NEW open
+    finding cards/digests same-day.
+  - >-
+    Retired-card edge — GET /card/<id> still returns retired cards
+    (column stays backlog + retired field), so a human-retired
+    auto-card is treated as existing-open; re-silencing a finding
+    requires the triage state (suppressed/carded), which is the
+    declared human-owned boundary anyway.
+  - >-
+    If warn-floor proves noisy (e.g. chronic lane-coverage), raise
+    card_min_severity or add per-kind exemptions in
+    fleet_observation.finding_consumer — one-line SSOT change.

@@ -6,4 +6,5 @@ After=network-online.target
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/usr/bin/node /home/tony/CascadeProjects/chaba/scripts/mcp-health-snapshot.mjs
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mcp-health-snapshot --host tony_omen --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba

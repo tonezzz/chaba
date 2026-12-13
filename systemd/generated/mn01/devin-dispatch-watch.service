@@ -4,6 +4,7 @@ Description=Poll devin-dispatch task registry for finished sessions (job:devin-d
 [Service]
 Type=oneshot
 TimeoutStartSec=300
-ExecStart=%h/.local/bin/devin-dispatch-watch
+ExecStart=%h/CascadeProjects/chaba/scripts/devin/devin-dispatch-watch.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job devin-dispatch-watch --host mn01 --unit %n
 Environment="HA_URL=https://tony-omen.taila0626a.ts.net:8123"
 Environment="EVENT_SSH=tony-dell-lan"

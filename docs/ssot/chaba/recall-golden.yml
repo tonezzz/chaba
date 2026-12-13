@@ -2,7 +2,7 @@ title: Recall Golden Set
 subtitle: Curated question -> canonical-ref cases for the memory recall ablation
 icon: "🎯"
 version: 1
-as_of: 2026-12-06
+as_of: 2026-12-08
 description: >-
   Golden question -> canonical-ref set for the memory recall ablation
   (card memory-recall-benchmark, MEM-1852). Each case is a real question
@@ -127,3 +127,58 @@ cases:
     domain: infra
     expect_ref: docs/ssot/infrastructure/ssot.devin-claims.yml
     expect_terms: ["lock"]
+  # ---- repeat-asks / cards derived (added 2026-12-08, spec: golden set
+  # sourced from ssot.repeat-asks topics + cards + lessons) ----
+  - id: lesson-sink
+    split: heldout
+    question: "Where should a reusable explainer or lesson answer be filed?"
+    domain: chaba
+    expect_ref: docs/ssot/ssot.knowledge-capture.yml
+    expect_terms: ["chaba-lessons"]
+  - id: decision-request-options
+    question: "How do board-api decision requests get clickable answer options?"
+    domain: board
+    expect_ref: docs/ssot/kanban/ssot.kanban.yml
+    expect_terms: ["options", "suggested"]
+  - id: repeat-ask-register
+    question: "Where is the register that counts Tony's repeated asks and knowledge misses?"
+    domain: chaba
+    expect_ref: docs/ssot/ssot.repeat-asks.yml
+    expect_terms: ["misses", "topics"]
+  - id: scheduled-job-check
+    split: heldout
+    question: "How do I check whether a shipped tool is actually scheduled to run?"
+    domain: infra
+    expect_ref: docs/ssot/infrastructure/ssot.jobs.yml
+    expect_terms: ["on_calendar"]
+  # ---- no-answer probes: no canonical ref exists; distractor_terms are
+  # the content words a wrong-but-plausible pointer would contain. These
+  # measure false-confident rate, never recall. ----
+  - id: noanswer-dentist
+    split: heldout
+    no_answer: true
+    question: "When is Tony's next dentist appointment?"
+    domain: personal
+    distractor_terms: ["tony", "dentist", "appointment"]
+  - id: noanswer-passport
+    no_answer: true
+    question: "When does Tony's passport expire?"
+    domain: personal
+    distractor_terms: ["tony", "passport", "expire"]
+  - id: noanswer-japan-trip
+    split: heldout
+    no_answer: true
+    question: "What did we decide about the Japan trip itinerary?"
+    domain: personal
+    distractor_terms: ["japan", "itinerary", "trip"]
+  - id: noanswer-printer-ink
+    no_answer: true
+    question: "How much printer ink is left in the office printer?"
+    domain: home-personal
+    distractor_terms: ["printer", "ink"]
+  - id: noanswer-gym
+    split: heldout
+    no_answer: true
+    question: "What time does Tony go to the gym?"
+    domain: personal
+    distractor_terms: ["tony", "gym"]

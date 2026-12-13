@@ -1,0 +1,36 @@
+{
+ "unit": "ansible/playbooks/cloudflare-dns-converge.yml",
+ "purpose": "Declarative desired-state converge of the surf-thailand.com Cloudflare DNS zone: diffs ansible/inventory/cloudflare/dns-records.surf-thailand.yml against the live zone via CF API, report-only by default, gated apply for create/update only (deletes never performed).",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Exemplary gating per the procedure: cf_dns_apply=false default, apply additionally requires not ansible_check_mode, header documents the -e cf_dns_apply=true -e card_id=<id> + --limit contract matching env-key-set.yml shape",
+  "Deletes are structurally impossible — absent-from-inventory records surface as 'unmanaged' for human review; retirement path documented",
+  "Secrets boundary clean: CF_API_TOKEN pulled from secrets_vault['cloudflare.env'] on the target host, all token-bearing uri tasks no_log:true, token never in git/CLI args",
+  "Post-apply verification pass recomputes the diff and asserts to_create/to_update empty — producer+consumer proof built in",
+  "vars_files desired-state is repo-canonical (ansible/inventory/cloudflare/dns-records.surf-thailand.yml exists); single-zone scope keeps the diff logic simple and correct",
+  "yaml.safe_load OK"
+ ],
+ "drift_or_risk": [
+  "NOT registered in scripts/ops/converge-check.py CONVERGES — the governed DNS zone has no scheduled drift detection; the playbook only runs when an operator invokes it, so live-vs-desired drift accumulates silently (unlike every other converge surface which gets daily detection)",
+  "Not in playbook_registry of ssot.ansible-change-procedure.yml — locate step cannot discover it",
+  "cf_controller default 'idc03' relies on the cfat_ token living there; comment documents the override path, acceptable"
+ ],
+ "verdict": "debt",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-cloudflare-dns-converge-drift-detection",
+   "note": "Wire cloudflare-dns-converge into converge-check.py CONVERGES as report-only pairs (it is already read-only by default — apply stays manual via cf_dns_apply+card_id), or document an explicit decision that DNS diff is on-demand only; also consider playbook_registry entry"
+  }
+ ],
+ "children": [
+  "ansible/inventory/cloudflare/dns-records.surf-thailand.yml"
+ ],
+ "evidence": "yaml.safe_load OK; grep of converge-check.py (no cloudflare/dns entries) and ssot.ansible-change-procedure.yml playbook_registry (absent); vars_files target and cf-dns-upsert.sh existence verified",
+ "at": "2026-12-08T22:40:00+07:00",
+ "actor": "devin"
+}

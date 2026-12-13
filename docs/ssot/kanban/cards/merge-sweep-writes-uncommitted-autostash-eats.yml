@@ -1,0 +1,123 @@
+id: merge-sweep-writes-uncommitted-autostash-eats
+title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
+column: done
+updated: 2026-12-08 20:37
+brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
+  locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
+  autp-stash during that window grabbed the dirty card files; the pop resolved contested paths to HEAD and the verified
+  stamps were silently dropped (never reached origin — recovered from stash@{0}). OBSERVED 2026-12-07: OPS-1898,
+  MEM-2011, host-config-drift-phase3, lesson-polish-run all lost done+verified ~1h after stamping. OPS-2018 narrowed
+  GENERATED_RE but kanban/cards/ s'
+priority: high
+tags:
+- merge-sweep
+- kanban
+- data-loss
+spec: 'Give merge-sweep the same commit-queue board-api has: after locked_edit lands a workflow write (verified
+  stamp, drain_verified column move, fail_attempt requeue), trigger the board-api commit path or commit directly
+  on the served checkout (it IS the writer). Alternative: merge-sweep posts its mutations through board-api /action
+  instead of file-editing. Verify: stamp a test card verified via sweep_card, confirm a commit exists within ~60s
+  without waiting for kanban-commit.'
+ref: OPS-1898
+comms:
+- at: 2026-12-07 13:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (e7bfe18) [2026-12-07T06:46]
+    — maps to OPS-1898'
+- at: 2026-12-08 20:22
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-08 20:22
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.53 > 0.7)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:23
+  from: mn01
+  text: claimed
+- at: 2026-12-08 20:25
+  from: chaba
+  text: started devin-task-20261208-202406-give-merge-sweep-the-same-comm on mn01 (dispatch)
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): When a producer posts a false positive into a board-owned file and the write
+    doo; [ops-local-conflict-guard] ROOT CAUSE found + cleared (2026-10-21): the served c; [generated-re-narrow-hand-edited-ssot]
+    IMPLEMENTED (commit 7ab78b68984 on master; [timer-alert-idc03-kanban-commit] TRIAGE + CLOSE 2026-11-27 16:45
+    +07 (idc03, re; [timer-alert-mn01-chaba-repo-sync] 2026-11-25 23:20 (+07): SELF-RECOVERED — the ; ''queued for
+    processing'' comms can be phantom: only do_action'''
+- at: 2026-12-08 20:30
+  from: devin
+  text: 'dispatch started — plan: locked_edit commits each card write itself (pathspec commit under the board flock,
+    atomic vs git-safe-pull autostash), guarded to writer checkouts, MERGE_SWEEP_COMMIT=0 opt-out'
+- at: 2026-12-08 20:35
+  from: devin
+  text: 'DONE on dispatch branch dispatch/20261208-202406-give-merge-sweep-the-same-comm (commit 326dde0f8b7, not
+    pushed — merge-sweep lands it). locked_edit now commits every card write itself: pathspec git commit --no-verify
+    inside the board flock it already holds, so write+commit is atomic vs git-safe-pull autostash — the merge-sweep
+    half of board-api''s commit queue. Guards: skips non-worktree card dirs and chaba-role exec|readonly; MERGE_SWEEP_COMMIT=0
+    opts out; kanban-commit stays backstop+push owne'
+- at: 2026-12-08 20:35
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261208-202406-give-merge-sweep-the-same-comm/transcript.json
+    | devin-task-20261208-2'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:35
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:35
+  from: chaba
+  text: pushed dispatch/20261208-202406-give-merge-sweep-the-same-comm to origin
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 20:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-202406-give-merge-sweep-the-same-comm no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'merge-sweep: merged d933b074 (dispatch/20261208-202406-give-merge-sweep-the-same-comm from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-202406-give-merge-sweep-the-same-comm.md)
+    — auto-closed'
+- at: 2026-12-08 20:37
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-writes-uncommitted-autostash-eats on idc03 — merged d933b074
+    (dispatch/20261208-202406-give-merge-sweep-the-same-comm from mn01) -> origin/master — verified — auto-c — merged
+    d933b074 (dispatch/20261208-202406-give-merge-sweep-the-same-comm from mn01) -> origin/master — verified — auto-closed
+    [evt-bd5716f038b16015]'
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202406-give-merge-sweep-the-same-comm,
+    branch dispatch/20261208-202406-give-merge-sweep-the-same-comm on mn01'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261208-202406-give-merge-sweep-the-same-comm/transcript.json | devin-task-20261208-202406-give-merge-sweep-the-same-comm.service:
+    Consumed 33.504s CPU time over 10min 54.279s wall clock time, 561.3M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-08 20:36
+claim:
+  since: 2026-12-08 20:23
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-202406-give-merge-sweep-the-same-comm.md

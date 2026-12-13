@@ -1,0 +1,69 @@
+title: mddb-backup retention tighten — KEEP_COPIES 3->2, CAP_GB 80->40
+subtitle: 2026-12-12 disk-auto-idc03-root — Tony-approved T2 lever after
+  / hit 90%; weaker rollback depth traded for ~15-20G headroom
+icon: shield
+
+card: disk-auto-idc03-root
+date: 2026-12-12
+dispatch: 20261212-192853-goal-execute-the-approved-rete (tony-macbook)
+status: deployed + verified on idc03
+
+# ------------------------------------------------------------- context
+context: |
+  Card disk-auto-idc03-root: idc03 / at 90% (259G/290G, ~31G free,
+  growing ~6GiB/day). Audit comms 2026-12-12 17:15 mapped the whales:
+  ~96G live mddb DBs, ~68G backups (~/mddb-backups ~30G +
+  ~/restic-offsite ~38G), ~19G podman. T1 disk-remediate freed only
+  ~0.2G; the board request offered three T2/T3 levers and Tony
+  answered "retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and
+  CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)".
+
+  By pickup time (19:28) / had already recovered to 79% (62G free):
+  ~/mddb-backups was down to 13G with newest-1 per instance
+  (mddb-20261209, mddb-ops-20261209, mddb-cms-20261211) — consistent
+  with the mddb-backup-offload pruning path (next scheduled run
+  Sun 2026-12-13 10:00 +07). The retention-tighten lever was still
+  executed as approved so the *standing* retention policy matches
+  the reduced-headroom reality.
+
+# ------------------------------------------------------------- what changed
+change: |
+  stacks/idc03/mddb/mddb-backup.sh (canonical) defaults:
+    KEEP_COPIES "${MDDB_BACKUP_KEEP_COPIES:-3}" -> :-2
+    CAP_GB     "${MDDB_BACKUP_CAP_GB:-80}"     -> :-40
+  Deployed per stack README: scp -> idc03:~/mddb-backup.sh
+  (md5 98cec7910f9ae55df98c78507957c281 both sides, bash -n clean).
+
+  No systemd unit change needed: mddb-backup.service sets only
+  MDDB_BACKUP_NATIVE_WAIT_S=3600; no drop-ins or shell profiles set
+  MDDB_BACKUP_KEEP_COPIES / MDDB_BACKUP_CAP_GB, so the script
+  defaults ARE the live config. Env knobs still override if ever
+  needed.
+
+  Effective retention now: <=2 nightly .db.gz per instance
+  (mddb/mddb-ops/mddb-cms), whole-dir cap 40G that still never
+  deletes an instance's newest copy, *.UNVERIFIED tail -n +3
+  unchanged.
+
+# ------------------------------------------------------------- verified
+verification: |
+  - ssh idc03 grep ~/mddb-backup.sh: KEEP_COPIES=...:-2, CAP_GB=...:-40
+  - md5sum repo file == deployed file; bash -n passes
+  - systemctl --user cat mddb-backup.service: no KEEP/CAP env, no
+    .service.d drop-ins -> defaults govern the 02:30 timer run
+  - df -h / on idc03: 79% used, 62G free (< 90% done-condition bar)
+  - ~/mddb-backups 13G < 40G cap -> retention() deletes nothing on
+    the next run; tightening is forward-looking
+
+follow_ups: |
+  - Rollback depth is now 2 nightly copies + offload'd history on
+    idc02:~/mddb-backups-idc03 + gdrive tiers — if a bad mddb build
+    ships, the oldest rollback point is ~2 days (was ~3). Accepted
+    by Tony in the request answer.
+  - If / pressure returns, the queued alternatives remain:
+    archive-offload of ~/restic-offsite (~38G, approval-gated) and
+    relocating mddb data dirs.
+  - mddb-backup.service still FAILs under headroom pressure (Dec 12
+    run skipped the 46G mddb bank, timed out on mddb-ops, yet logged
+    ok:true — false-success ledger bug noted in card comms 17:15);
+    not addressed by this card.

@@ -5,4 +5,5 @@ Description=Timer catalog audit - fleet user timers vs ssot.jobs.yml + ansible/f
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/timer-catalog-audit.py --emit
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job timer-catalog-audit --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba-tony-dell

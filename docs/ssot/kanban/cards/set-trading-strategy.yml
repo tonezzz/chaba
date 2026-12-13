@@ -1,0 +1,111 @@
+id: set-trading-strategy
+title: SET index trading strategy — research, backtest, paper-trade
+column: doing
+updated: 2026-12-13 13:48
+brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
+  + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
+  gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
+  paper_trade.py harness; (3) execution rail TBD — KAsset account exists but SET50 ETF availability unclear; may
+  need securities broker. Caveat: Thai->gold links weak/noisy — SET needs its OWN proven edge.'
+priority: medium
+tags:
+- gold
+- thai
+- set
+- automation
+spec: 'Phases: A) strategy research+backtest on tony-dell data/*.csv (set.csv, set50.csv, set100.csv, sethd.csv,
+  mai.csv, tdex-set50.csv, usd_thb.csv, dxy.csv, xau_usd.csv) — candidate families: trend-gated momentum (gold r5/med20-hysteresis
+  analog), mean-reversion, dual momentum vs USD/THB; B) OOS paper-trade ledger like gold paper/oos; C) execution
+  only after edge proven — open ask: which broker/instrument (KAsset SET50 ETF vs Bualuang/Innovest/KGI). Done-when:
+  backtest + OOS paper results on card; execution decision is Tony-gated.'
+ref: OPS-2222
+comms:
+- at: 2026-12-12 19:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 19:17
+  from: devin
+  text: 'Tony decision 2026-12-12: execution rail = securities broker (not KAsset, not funds-only). Phase A/B (strategy+backtest+paper)
+    proceeds without it; Phase C needs a broker account — candidates Bualuang/Innovest/KGI, instrument likely SET50
+    ETF (TDEX.BK already in data panel) or index stocks. Open sub-question for later: which broker + does he already
+    have an account.'
+- at: 2026-12-12 19:21
+  from: devin
+  text: 'Phase A first pass DONE (commit 900c6cf). set_backtest.py: 4 families x 6 indices x full+10y, 0.15%/side,
+    correct next-day-fill sim. RESULT: no timing edge — every variant underperforms buy-and-hold. 10y window: best
+    = dual-mom on MAI +49%/sharpe0.5, everything else flat-to-negative; full history: buy-hold SET +217%/SET50 +440%
+    vs best strategy +75% (MAI dual-mom). C_gold_analog (THB-state pattern) actively harmful on SET — it was gold-specific.
+    Read: SET is rangebound/choppy, not trending like '
+- at: 2026-12-12 19:26
+  from: devin
+  text: 'Phase B DONE — OOS paper-trade live. live/set_paper_trade.py (commit 1cb1b1c) ports D_dual_mom into the
+    gold ledger pattern; job set-paper-trade.timer installed on tony-dell, daily 07:15 after thai-assets-lab, first
+    fire Sun 07:19. Manual run verified status=0. Insample ledger 2015-06->2026-12: +75.1% vs MAI buy-hold -67.9%,
+    sharpe 0.63, maxdd -20.9%, 54 roundtrips, win 42.6% — in-sample only, OOS tag starts 2026-12-12 accumulating
+    forward. Currently FLAT (mom6m -4.8%, thb_mom6m +3.4% — neither '
+- at: 2026-12-12 19:34
+  from: devin
+  text: 'Stock-level path activated (Tony: has broker, wants SET50 stocks). Built data/set50_stocks/<T>.csv for
+    all 51 wiki-listed SET50 constituents + indices via fetch_set50_stocks.py (siamchart full archive + year zip,
+    through 2026-12-11) — commit 2927e46. analyze_set50_stocks.py 10y panel findings: (1) NO lead-lag — no stock
+    leads SET50 at daily close, all contemporaneous; daily-frequency pairs/leadlag dead end. (2) corr to SET50:
+    BANPU lowest 0.26 + top mom6 +111.9% (gold/energy-linked — resonates w'
+- at: 2026-12-12 19:45
+  from: devin
+  text: 'SET50 stock screen LIVE (commit aaf62d4 + relay fix 105ebfa). New DevNestHA topic SET stocks (thread 393,
+    project set-stocks) created + registered in topics.json. set-stock-screen.timer on tony-dell daily 07:20 after
+    thai-assets-lab: refreshes data/set50_stocks/*.csv from siamchart year zip (upsert, self-healing), computes
+    BUY_ZONE/ABOVE/BELOW vs SMA200+r5, posts signature-gated edit-in-place card. First card live mid=397 — currently
+    14 BUY_ZONE names led by BANPU/KCE/CRC. Also fixed devnest-tg-'
+- at: 2026-12-12 19:47
+  from: devin
+  text: 'MTF overlay extended to SET (2026-12-12, commit 3d22cebadc4) — same machinery as gold OPS-2214.
+
+
+    BACKTEST (set_backtest.py --mtf-gate N, all 4 families x 6 indices x full+y10):
+
+    - On MAI (the live instrument) D_dual_mom + gate 0: y10 sharpe 0.47->0.54, ret +45.9->+48.2%, trades 49->26,
+    maxdd -22.8->-16.3%. Robust across gates -1.5/0/2 (y10 sharpe 0.54/0.54/0.56; full-history sharpe 0.44/0.33/0.44
+    vs base 0.38). Ledger-verify insample 2015-06->2026-10: gate0 28rt +52.4% sharpe0.52 maxdd-17.4 vs ba'
+- at: 2026-12-12 19:50
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'Stock-level OOS evidence layer complete (commit e8dd8fc). THREE daily ledgers now on tony-dell: (1) set-paper-trade
+    07:15 — MAI index dual-mom OOS; (2) set-stock-screen 07:20 — buy-zone TG card thread 393; (3) set-factor-paper
+    07:30 — momentum basket OOS. KEY FINDING: per-stock TIMING fails — trend basket -19% and dualmom basket -36%
+    vs SET50 +23% insample (set_stock_paper.py). But momentum SELECTION wins: top10-by-mom6 monthly basket +183%/sharpe
+    0.58/maxdd -39% vs +23% (lookahead-fixed; surviv'
+- at: 2026-12-13 08:04
+  from: devin
+  text: '2026-12-13 updates: (1) set-stock-screen card now carries a risk block per buy-zone name — rng52 (52w range
+    position), ddH (drawdown from high), r63 (~3m mom); commit 6d8fcb0a0a7, live on tony-dell, card mid=397 updated.
+    (2) BANPU fundamentals gap-fills fetched from Yahoo and saved under data/set50_factsheets/: dividends/BANPU.json
+    (20 semi-annual divs 2017-2026 — FY26 run-rate ~0.75 THB ≈ 6% yield at 12.50) + fundamentals/BANPU_annual.json
+    (2022-25 annual NI/equity/debt/OCF, USD). NOTE: fundame'
+- at: 2026-12-13 13:00
+  from: devin
+  text: 'Liquidity disentangle done (card set-factor-liquidity-premium, OPS-2222). The mom6 basket edge = SET neglect/illiquidity
+    premium, NOT momentum: pure turnover-ASC bottom-10 beats mom6 on both universes (SET50 +267% vs +183%; SET100
+    +650% vs +372%, 2016->2026-12-11, same engine/costs). mom6 within liquid half is flat (+13%/+1%); within thin
+    half turnover sort still wins. Implication for the strategy card: any stock-selection edge here is a liquidity/size
+    phenomenon concentrated in ~20M THB/day nam'
+- at: 2026-12-13 13:02
+  from: devin
+  text: 'PIT fill-convention check (2026-12-13): added --fill next-open to research/set_backtest.py — signal at
+    close i fills at next session''s open (entry day earns open->close, exit day earns prevclose->open; telescoping
+    verified). Re-ran full family table, y10 window:
+
+
+    MAI D_dual_mom: close-fill +45.9%/sharpe 0.47 -> next-open +51.1%/sharpe 0.51 (n=49). The convention was NOT
+    flattering this strategy — next-open slightly improves it.
+
+    MAI D_dual_mom+mtf-g0: close +48.2%/0.54 -> next-open +49.3%/sharpe '
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'SET factor paper — liquidity-gated OOS ledger wired (card set-factor-paper-liqgate / OPS-2284, dispatch
+    commit 6baf2d951fe pending merge). First-month ledger state: BOTH OOS ledgers (raw mom6 + new oos-liqgate @
+    >=50M THB/day trailing-12m-median-turnover floor, point-in-time at each rebalance) are initialized but EMPTY
+    — stock data ends 2026-12-11 and OOS window starts 2026-12-12, so first rows land with Monday 07:30 job run;
+    portfolio stays flat until first month-end rebalance that is a trading'

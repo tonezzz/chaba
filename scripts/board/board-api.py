@@ -48,7 +48,12 @@ Endpoints (after prefix strip):
                  replies and identity clients stay uncompressed
   GET  /card/<id>[?fields=|compact=1|comms_tail=<n>] -> {"ok", card} | 404
   POST /action   {id, do, column?, host?, reason?}
-      do: queue|close|hold|retry|claim|move|finish|archive|retire|unarchive
+      do: queue|close|hold|retry|claim|move|finish|session|archive|retire|unarchive
+      session {host, task_id} is the claiming runner's launch report
+      (runner-agent.py): stamps action.task_id + claim.session so
+      session delivery and merge-sweep resolve the run without the
+      comms fallback. Only the claiming host, only while running,
+      idempotent on the same tid.
       retire {reason} moves any non-running card to cards/archive/ without
       claiming unfinished work is done; unarchive returns unfinished work to
       backlog/idle and preserves genuinely completed work as done.
@@ -119,6 +124,11 @@ Endpoints (after prefix strip):
       `suggested` must match one of options[] (string, {id,label}, or the
       'id — label' composite) — stored on the entry as a recommendation
       the UI renders ★ + 'accept suggestion'; never auto-applied.
+      When `suggested` is absent and exactly one option is marked
+      recommended — a dict option's `recommended: true` or the ★ in an
+      option's id/label (merge-sweep/answer-sweep convention) — the
+      marked option is recorded as suggested automatically
+      (ssot-card-schema-producer-fields).
   POST /pipeline {id, opt_in?, pipeline?, stage?, status?, detail?, from?}
       CI pipeline write path (docs/ssot/ssot.ci.yml). opt_in:true sets the
       `pipeline: ci` opt-in; pipeline:{...} merges a full status block
@@ -154,6 +164,17 @@ Endpoints (after prefix strip):
   POST /inbox    {label?, text, priority?, tags?, missing_info?,
                   session?, owner?} — focus-inbox YAML entry under the
                   card flock with the same immediate-commit discipline.
+  POST /backup-heartbeat {repo, ok?, age_h?, host?, unit?, src?}
+                  backup-producer push heartbeat (card
+                  backup-freshness-heartbeat): latest-per-repo success/
+                  failure record in off-repo state
+                  (~/.local/state/board-api-backup-hb/heartbeats.json)
+                  under its own flock — same shape as /ready. Producers
+                  report from ExecStartPost (ok:true) and an
+                  ExecStopPost failure leg (ok:false); the
+                  backup-freshness-watch job on idc03 reads
+                  GET /backup-heartbeat and alerts on staleness.
+  GET  /backup-heartbeat -> {ok, repos:{<repo>: {at, ok, age_h, ...}}}
   POST /wp-comment {post|post_id, parent?, content|text,
                     as: devin|ada|chaba} — in-thread WP comment reply
                     under a REAL agent identity (card
@@ -168,6 +189,14 @@ Endpoints (after prefix strip):
                     scripts/wp-boards/ensure-agent-users.py) — agents
                     never hold WP creds; the comment posts with
                     status=approve so it skips the hold queue.
+  POST /wp       {op, ...} — the wp-boards content door (card
+                    nesttools-door-wp-cms-writes): get|list|tags reads
+                    and create|upsert|update|upload_media writes over
+                    the agent-writable post types (posts/pages/place/
+                    trip/expense/contact/reminder/asset). Agents never
+                    hold WP creds — wp-boards.env stays on this host.
+                    status defaults private on create; upsert keys on
+                    slug; tags/person resolve server-side.
   POST /publish  {canonical PublicationEvent} — provider-neutral
                   publication door (card devnest-publication-adapter-layer,
                   scripts/board/publication.py): one event fans out to
@@ -259,11 +288,13 @@ import base64
 import copy
 import fcntl
 import faulthandler
+import fnmatch
 import gzip
 import hashlib
 import hmac
 import http.client
 import json
+import mimetypes
 import os
 import queue
 import re
@@ -292,6 +323,7 @@ import board_notify as bn
 import host_status as hs
 import publication as pub
 import opencode_command as opc
+import board_views as bv
 import verify_contract as vc
 
 # libyaml: same emit/parse semantics as the pure-Python safe pair,
@@ -352,7 +384,7 @@ LOCK_REPO_SENTINEL = Path(str(LOCK) + ".repo")
 PORT = int(os.environ.get("BOARD_API_PORT", "8787"))
 ACTORS = {"devin", "ada", "chaba", "tony"}
 TRANSITIONS = {"queue", "close", "hold", "retry", "claim", "move",
-               "finish", "archive", "retire", "unarchive"}
+               "finish", "session", "archive", "retire", "unarchive"}
 
 
 class AttemptCapError(ValueError):
@@ -1016,12 +1048,31 @@ COMMIT_MAX_TRIES = int(os.environ.get("BOARD_API_COMMIT_MAX_TRIES", "60"))
 ACTION_VERIFY_S = float(os.environ.get("BOARD_API_ACTION_VERIFY_S", "8"))
 ACTION_VERIFY_LOCK_S = float(
     os.environ.get("BOARD_API_ACTION_VERIFY_LOCK_S", "10"))
+# Durable commit outbox (card board-api-commit-gave-up-silent-write-loss,
+# OPS-2066): after COMMIT_MAX_TRIES the in-memory queue drops a path and
+# trusts the kanban-commit sweep — but a git-safe-pull autostash/rebase
+# can revert the dirty file before the sweep lands it, and nothing
+# notices (the 2026-12-07 losses). On give-up we snapshot the worktree
+# content plus a sha256 of the committed base it was dirty against; a
+# slow loop then re-checks each entry: file still holding the snapshot
+# -> requeue the commit; file reverted EXACTLY to base -> restore +
+# requeue; anything else -> a newer writer owns the path, drop loudly.
+# Entries older than OUTBOX_RESTORE_S stop auto-restoring so an
+# intentional human revert is never fought — the expiry is logged, not
+# silent.
+OUTBOX_DIR = Path(os.environ.get(
+    "BOARD_API_COMMIT_OUTBOX",
+    str(Path.home() / ".local/state/board-api-commit-outbox")))
+OUTBOX_SWEEP_S = float(os.environ.get("BOARD_API_OUTBOX_SWEEP_S", "60"))
+OUTBOX_RESTORE_S = float(
+    os.environ.get("BOARD_API_OUTBOX_RESTORE_S", "86400"))
 _pending_commits: dict = {}      # rel path -> label (insertion ordered)
 _commit_tries: dict = {}         # rel path -> consecutive failed drains
 _commit_mu = threading.Lock()
 _commit_flag = threading.Event()
 _commit_active = False
 _commit_worker_started = False
+_outbox_started = False
 
 
 def _queue_commit(p: Path, label: str, extra: list | None = None) -> None:
@@ -1054,11 +1105,14 @@ def _queue_commit(p: Path, label: str, extra: list | None = None) -> None:
 
 def commit_async() -> None:
     """Nudge the commit worker — same shape as render_async."""
-    global _commit_worker_started
+    global _commit_worker_started, _outbox_started
     with _commit_mu:
         if not _commit_worker_started:
             threading.Thread(target=_commit_loop, daemon=True).start()
             _commit_worker_started = True
+        if not _outbox_started:
+            threading.Thread(target=_outbox_loop, daemon=True).start()
+            _outbox_started = True
     _commit_flag.set()
 
 
@@ -1088,7 +1142,8 @@ def _commit_loop() -> None:
                     continue      # drain anything queued during the commit
                 # mid-pull/mid-rebase/index-lock — requeue and retry
                 # shortly; a path that keeps failing ages out to the
-                # kanban-commit sweep instead of retrying forever
+                # durable outbox (OPS-2066) instead of retrying forever
+                gave_up = []
                 with _commit_mu:
                     for r in rels:
                         _commit_tries[r] = _commit_tries.get(r, 0) + 1
@@ -1096,10 +1151,13 @@ def _commit_loop() -> None:
                             _pending_commits.setdefault(r, items[r])
                         else:
                             _commit_tries.pop(r, None)
-                            sys.stderr.write(
-                                f"board-api commit gave up on {r} "
-                                f"after {COMMIT_MAX_TRIES} tries — "
-                                "sweep owns it\n")
+                            gave_up.append(r)
+                for r in gave_up:
+                    sys.stderr.write(
+                        f"board-api commit gave up on {r} "
+                        f"after {COMMIT_MAX_TRIES} tries — "
+                        "outbox+sweep own it\n")
+                    _outbox_record(r, items[r])
                 time.sleep(COMMIT_RETRY_S)
         except Exception as e:
             # never let the worker die — requeue anything in flight and
@@ -1255,6 +1313,147 @@ def commit_pending_flush(timeout_s: float = 15.0) -> bool:
     return False
 
 
+def _outbox_entry_path(r: str) -> Path:
+    return OUTBOX_DIR / (hashlib.sha1(r.encode()).hexdigest() + ".json")
+
+
+def _outbox_record(r: str, label: str) -> None:
+    """Snapshot a gave-up path's worktree content plus a sha256 of the
+    committed base it was dirty against, so _outbox_sweep can prove a
+    later revert and restore it. Runs on the commit worker off the
+    request flock — subprocess/file I/O is fine here. The earliest
+    give-up timestamp is kept across re-give-ups so OUTBOX_RESTORE_S
+    still expires."""
+    p = REPO / r
+    try:
+        content = p.read_bytes()
+    except OSError:
+        sys.stderr.write(
+            f"board-api commit outbox: {r} gave up and the file is "
+            "gone — write lost\n")
+        return
+    try:
+        b = subprocess.run(
+            ["git", "-C", str(REPO), "show", f"HEAD:{r}"],
+            capture_output=True, timeout=10)
+        base = b.stdout if b.returncode == 0 else None
+    except Exception:
+        base = None
+    at = time.time()
+    try:
+        old = json.loads(_outbox_entry_path(r).read_text())
+        at = min(at, float(old.get("at", at)))
+    except Exception:
+        pass
+    ent = {
+        "path": r, "label": label,
+        "content_b64": base64.b64encode(content).decode(),
+        "base_sha256": (hashlib.sha256(base).hexdigest()
+                        if base is not None else None),
+        "at": at,
+    }
+    try:
+        OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
+        _outbox_entry_path(r).write_text(json.dumps(ent))
+    except OSError as e:
+        sys.stderr.write(f"board-api commit outbox record failed: {e}\n")
+
+
+def _outbox_sweep() -> None:
+    """One pass over durable gave-up entries (OPS-2066). For each:
+    worktree still holds the snapshot -> requeue the commit (the sweep
+    remains the real backstop for plain dirty files); worktree reverted
+    EXACTLY to the recorded base -> restore the snapshot and requeue;
+    worktree moved to any third state -> a newer writer owns the path,
+    drop the stale snapshot loudly. Entries past OUTBOX_RESTORE_S stop
+    auto-restoring — logged expiry, never silent."""
+    try:
+        entries = sorted(OUTBOX_DIR.glob("*.json"))
+    except OSError:
+        return
+    for f in entries:
+        try:
+            ent = json.loads(f.read_text())
+            r = str(ent.get("path") or "")
+            if not r:
+                f.unlink(missing_ok=True)
+                continue
+            p = REPO / r
+            try:
+                snap = base64.b64decode(ent.get("content_b64") or "")
+            except Exception:
+                f.unlink(missing_ok=True)
+                continue
+            age = time.time() - float(ent.get("at") or 0)
+            try:
+                cur = p.read_bytes() if p.exists() else None
+            except OSError:
+                continue
+            label = str(ent.get("label") or "outbox")
+            if cur == snap:
+                # still dirty — requeue while inside the restore window;
+                # past it the kanban-commit sweep owns the dirty file
+                if _rels_dirty([r]) is False:
+                    f.unlink(missing_ok=True)      # landed — done
+                elif age > OUTBOX_RESTORE_S:
+                    sys.stderr.write(
+                        f"board-api outbox: {r} still uncommitted after "
+                        f"{OUTBOX_RESTORE_S/3600:.0f}h — sweep owns it, "
+                        "entry dropped\n")
+                    f.unlink(missing_ok=True)
+                else:
+                    with _commit_mu:
+                        _pending_commits.setdefault(r, label)
+                    commit_async()
+                continue
+            base_sha = ent.get("base_sha256")
+            base_hit = (cur is None and base_sha is None) or (
+                cur is not None and base_sha is not None
+                and hashlib.sha256(cur).hexdigest() == base_sha)
+            if not base_hit:
+                sys.stderr.write(
+                    f"board-api outbox: {r} changed since give-up — "
+                    "newer writer owns it, dropping snapshot\n")
+                f.unlink(missing_ok=True)
+                continue
+            if age > OUTBOX_RESTORE_S:
+                sys.stderr.write(
+                    f"board-api outbox: {r} reverted to base and outlived "
+                    f"the {OUTBOX_RESTORE_S/3600:.0f}h restore window — "
+                    "write abandoned (logged, not silent)\n")
+                f.unlink(missing_ok=True)
+                continue
+            # reverted exactly to the committed base — nothing else
+            # touched the path, so restoring cannot clobber newer work
+            try:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                tmp = p.with_name(p.name + ".outbox-tmp")
+                tmp.write_bytes(snap)
+                os.replace(tmp, p)
+            except OSError as e:
+                sys.stderr.write(
+                    f"board-api outbox restore failed {r}: {e}\n")
+                continue
+            sys.stderr.write(
+                f"board-api outbox: restored reverted write {r} — "
+                "requeued for commit\n")
+            with _commit_mu:
+                _pending_commits.setdefault(r, label)
+            commit_async()
+        except Exception as e:
+            sys.stderr.write(
+                f"board-api outbox sweep error on {f.name}: {e}\n")
+
+
+def _outbox_loop() -> None:
+    while True:
+        time.sleep(OUTBOX_SWEEP_S)
+        try:
+            _outbox_sweep()
+        except Exception as e:
+            sys.stderr.write(f"board-api outbox loop error: {e}\n")
+
+
 def comms_add(card: dict, frm: str, text: str, req: str = "") -> None:
     e = {"at": now(), "from": frm, "text": text[:500]}
     if req:
@@ -1404,7 +1603,11 @@ def hide_dispatch_session(card: dict) -> None:
     (2026-11-16: writers queued minutes). The 'hidden' comms note lands
     in a second locked write via _append_comms_note."""
     cid = str(card.get("id") or "")
-    snap = {"id": cid, "action": dict(_act(card))}
+    # claim + comms ride the snapshot for the same session-id fallback
+    # legs _deliver_to_session uses (board-api-session-delivery-task-id).
+    snap = {"id": cid, "action": dict(_act(card)),
+            "claim": dict(_claim(card)),
+            "comms": card.get("comms") or []}
 
     def work():
         note = _hide_dispatch_session_now(snap)
@@ -1420,8 +1623,21 @@ def _hide_dispatch_session_now(card: dict) -> str:
     report. Never raises."""
     try:
         a = _act(card)
-        tid = a.get("task_id") or ""
-        if not tid:
+        tid = str(a.get("task_id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid):
+            # runner-agent claims never stamped task_id — resolve via
+            # merge-sweep's order (claim.session -> comms -> runner
+            # state.json) so finished sessions still hide; the same
+            # charset gate keeps a corrupt id out of the transcript
+            # path and the ssh unit name
+            # (board-api-session-delivery-task-id); the outer try
+            # already degrades any resolver failure to ""
+            tid = dr.session_task_id(
+                card, str(a.get("runner") or ""), self_host=HOST,
+                accept=lambda t: bool(
+                    re.fullmatch(r"[A-Za-z0-9_-]{1,120}", t)),
+                launched_only=True)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid or ""):
             return ""
         sid = _hide_local_session(tid)
         if sid:
@@ -1486,6 +1702,25 @@ def queue_unclaimable_warn(card: dict) -> str:
             + "; ".join(reasons)
             + ". Fix action.labels/host pins or teach a runner the "
               "capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)")
+
+
+def blocked_by_warn(card: dict) -> str:
+    """KNB-2104 warn-not-block: a blocked_by that resolves to no card
+    (live or archive — same resolution as card_path) is dead config.
+    It no longer starves the dependent — runner-agent releases a
+    missing blocker with a rate-limited comms note — but the typo'd or
+    GC'd ref should be fixed or dropped at the door. '' when the target
+    resolves or no blocked_by is set."""
+    bid = str(card.get("blocked_by") or "").strip()
+    if not bid:
+        return ""
+    try:
+        card_path(bid)
+    except ValueError:
+        return (f"WARNING: blocked_by {bid} resolves to no card on "
+                "the board — the claim gate releases it, but the ref "
+                "is dead config; fix the id or drop the field")
+    return ""
 
 
 def human_wait_reason(card: dict) -> str:
@@ -1558,6 +1793,23 @@ def _refuse_human_queue(card: dict, frm: str, verb: str,
     comms_add(card, "chaba", reason)
     return ("not re-queued" if verb == "retry" else "not queued") \
         + f" — {reason}"
+
+
+def _refuse_specless_gap(card: dict, frm: str, verb: str) -> str:
+    """answer-sweep-consume-gap backstop: refuse to arm a dispatch card
+    whose spec: is empty while answered-but-unexecuted asks sit on it —
+    the dispatch prompt would fall back to title+note and the decision
+    answers would stay unexecuted (the mcp-devin-lane-coverage burn,
+    2026-12-12). answer-sweep auto-composes spec: from the answers on
+    its next tick; a human can also write spec: directly. Returns ''
+    when arming is safe."""
+    gap = dr.specless_answer_gap(card)
+    if not gap:
+        return ""
+    card["awaiting_action"] = True
+    comms_add(card, frm, f"{verb} refused — {gap}")
+    comms_add(card, "chaba", gap)
+    return f"{verb} refused — {gap}"
 
 
 def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
@@ -1675,6 +1927,9 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         if refused:
             return refused
         a.setdefault("type", "dispatch")
+        refused = _refuse_specless_gap(card, frm, verb)
+        if refused:
+            return refused
         # A plain re-queue is NOT a re-arm: it keeps attempts. Queueing a
         # card that already spent its budget recreates the claim churn —
         # park it and point the operator at do=retry (which resets
@@ -1704,6 +1959,7 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         a.pop("runner", None)   # a re-queue after done/failed must be
         a.pop("task_id", None)  # claimable by any host, not its last one
         a.pop("verified", None)  # stale stamp must not survive a re-queue
+        a.pop("merge_pending", None)  # nor the old attempt's merge state
         _ensure_claim(card).pop("session", None)
         msg = _apply_classify_at_queue(card, a)
         if msg:
@@ -1730,6 +1986,9 @@ def do_action(card: dict, verb: str, frm: str) -> str:
                                       queue_wait_reason(card))
         if refused:
             return refused
+        refused = _refuse_specless_gap(card, frm, verb)
+        if refused:
+            return refused
         a["status"] = "queued"
         prev = a.pop("result", None)
         if dr.result_is_failure(prev):
@@ -1747,6 +2006,7 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         # attempts from here (retry is the escape from the attempt cap)
         a["attempts"] = 0
         a.pop("verified", None)  # a retried card is unverified until it lands
+        a.pop("merge_pending", None)  # and its merge state starts clean
         _ensure_claim(card).pop("session", None)
         if card.get("column") in ("done", "review", "doing"):
             card["column"] = "backlog"
@@ -1855,6 +2115,12 @@ def do_verify_close(card: dict, body: dict, frm: str) -> str:
     # sweep pass.
     if card.get("column") not in ("review", "done"):
         card["column"] = "review"
+    if card.get("column") == "review" and not card.get("auto_done_when"):
+        # review-column cards need a close-out contract or the
+        # ssot-optimize gate flags them (same default do_move/do_finish
+        # stamp — ssot-card-schema-producer-fields); auto_done_when
+        # alone already satisfies the gate
+        card.setdefault("review_kind", "verify")
     fails = [r for r in norm if r["ok"] is not True]
     sig = vc.fail_signature(norm)
     if stamp.get("last_fail") != sig:
@@ -2198,6 +2464,15 @@ def do_finish(card: dict, body: dict) -> str:
         # session branch landed in origin/<default>; False = checked and
         # NOT merged (conflicts / failed goals — stays for a human)
         a["verified"] = bool(body["verified"])
+        # a merge verdict supersedes the pending marker either way —
+        # True means landed, False means a checked failure owns the card
+        a.pop("merge_pending", None)
+    if ok and body.get("merge_pending"):
+        # runner close-out finished ok but the merge is unconfirmed
+        # (push race exhausted / session refs gone) — the durable
+        # 'merge not confirmed' marker merge-sweep's origin dispatch/*
+        # reconcile owns (dispatch-merge-reconcile)
+        a["merge_pending"] = True
     tail = f": {result[:120]}" if result else ""
     if ok:
         a["status"] = "done"
@@ -2216,6 +2491,7 @@ def do_finish(card: dict, body: dict) -> str:
     # failed in backlog until a human retries. KANBAN_AUTORETRY=0 skips
     # the requeue half.
     a["last_failure"] = (result or "runner reported failure")[:280]
+    a.pop("merge_pending", None)  # the dead attempt's merge state is moot
     _ensure_claim(card).pop("session", None)
     att = int(a.get("attempts") or 0)
     max_att = dr.dispatch_attempt_cap(card)
@@ -2246,6 +2522,38 @@ def do_finish(card: dict, body: dict) -> str:
               f"finished (failed){tail} — attempt cap {max_att} reached; "
               "moved doing -> backlog, a manual retry re-arms it")
     return "marked failed"
+
+
+def do_session(card: dict, body: dict) -> str:
+    """POST /action do=session {task_id} — the claiming runner reports
+    the session id its launch produced (devin-dispatch tid or a lane
+    <card-id>-<epoch> tid), stamping action.task_id + claim.session in
+    one write (board-api-session-delivery-task-id).
+
+    task_id is board-owned — ACTION_KEYS refuses it at the spawn door
+    and no other verb writes it post-claim, which is why runner-agent
+    claims left every running card unresolvable to _deliver_to_session
+    and merge-sweep's task_id_for. Only the claiming host may attach,
+    only while its claim is live, and only once — a different tid means
+    a second launch raced the first. Idempotent: re-posting the same
+    tid is a no-op so a lost-response retry can't wedge the claim."""
+    a = _ensure_act(card)
+    host = (body.get("host") or "").strip()
+    if not host:
+        raise ValueError("session needs host")
+    if a.get("status") != "running":
+        raise ValueError(f"not running (status={a.get('status', 'idle')})")
+    if a.get("runner") and dr.canon_host(a["runner"]) != dr.canon_host(host):
+        raise ValueError(f"claimed by {a['runner']}")
+    tid = str(body.get("task_id") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid):
+        raise ValueError("task_id must match [A-Za-z0-9_-]{1,120}")
+    cur = str(a.get("task_id") or "").strip()
+    if cur and cur != tid:
+        raise ValueError(f"session already attached ({cur})")
+    a["task_id"] = tid
+    _ensure_claim(card)["session"] = tid
+    return f"session {tid} attached"
 
 
 def _action_fp(card: dict) -> dict:
@@ -2460,6 +2768,17 @@ def _exec_option_action(card: dict, req: dict, sel_opt, frm: str) -> str:
     stamp = datetime.now().date().isoformat()
     opt_name = str(sel_opt.get("id") or sel_opt.get("label") or "?")
     if act == "none":
+        # spec-compose verify (answer-sweep-consume-gap): 'spec-written'
+        # resolves the ask ONLY when spec: is actually non-empty — the
+        # 2026-12-12 mcp-devin-lane-coverage stamp closed the ask while
+        # spec stayed empty and the card re-armed spec-less. Left
+        # unexecuted, the sweep auto-composes spec: from the inlined
+        # answers and re-arms on its next tick.
+        if str(req.get("id") or "").startswith("spec-compose-") \
+                and not str(card.get("spec") or "").strip():
+            return (f"option {opt_name!r}: deferred — card spec: still "
+                    "empty; answer-sweep auto-composes it from the "
+                    "answered asks")
         req["executed"] = f"{stamp} none@respond"
         return f"option {opt_name!r}: resolved — no board action"
     st = _act(card).get("status")
@@ -2471,8 +2790,18 @@ def _exec_option_action(card: dict, req: dict, sel_opt, frm: str) -> str:
             return f"option {opt_name!r}: already {st}"
         return ""   # retry/close/hold wait for the claim — sweep owns it
     out = do_action(card, act, frm)
-    if out.startswith(("not queued", "not re-queued",
-                       "classified as manual", "blocked")):
+    # verify the transition actually landed — refusal strings vary
+    # ('not queued', 'parked at attempt cap', 'queue refused — …') and
+    # a prefix check used to stamp executed on refusals it didn't know
+    # (answer-sweep-consume-gap: same defect class as spec-compose
+    # closing on an empty spec)
+    if act in ("queue", "retry"):
+        landed = _act(card).get("status") == "queued"
+    elif act == "close":
+        landed = card.get("column") == "done"
+    else:  # hold
+        landed = _act(card).get("status") == "idle"
+    if not landed:
         # guard refused — do_action already logged the reason; leave the
         # answer unexecuted so the sweep keeps it for triage/retry
         return f"option {opt_name!r}: deferred — {out[:120]}"
@@ -2613,6 +2942,23 @@ def _deliver_to_session(card: dict, record: dict) -> str:
     kind = str(record.get("kind") or "answer")
     tid = str(a.get("task_id") or "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid):
+        # runner-agent claims never stamped action.task_id (only the
+        # 'started devin-task-<id>' comm) — recover the session the way
+        # merge-sweep.task_id_for does: claim.session -> 'started
+        # devin-task-<id>' comms -> runner-agent state.json on the
+        # runner host. accept= keeps a corrupt action.task_id from
+        # shadowing a valid later leg; launched_only= keeps a comment
+        # quoting a foreign/dead tid from rerouting the answer into
+        # that taskdir (board-api-session-delivery-task-id).
+        try:
+            tid = dr.session_task_id(
+                card, str(a.get("runner") or ""), self_host=HOST,
+                accept=lambda t: bool(
+                    re.fullmatch(r"[A-Za-z0-9_-]{1,120}", t)),
+                launched_only=True)
+        except Exception:
+            tid = ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", tid or ""):
         return f"{kind} saved but session delivery skipped (bad task_id)"
     line = json.dumps({"at": datetime.now(timezone.utc).isoformat(),
                        "card": str(card.get("id") or ""), **record},
@@ -2687,7 +3033,12 @@ def queue_delivery(card: dict, record: dict) -> None:
     minutes). The delivery itself is lock-free; only its result note needs
     the lock, appended by _append_comms_note in a second short write."""
     cid = str(card.get("id") or "")
-    snap = {"id": cid, "action": dict(_act(card))}
+    # claim + comms ride the snapshot: the session-id fallback legs
+    # (claim.session -> 'started devin-task-<id>' comms) resolve off
+    # this dict on the worker, after the request lock is gone.
+    snap = {"id": cid, "action": dict(_act(card)),
+            "claim": dict(_claim(card)),
+            "comms": card.get("comms") or []}
     rec = dict(record)
 
     def work():
@@ -2799,6 +3150,33 @@ def do_attach(card: dict, body: dict, frm: str) -> tuple:
     return f"attached {dest.name} ({len(blob)} B)", [dest], rel
 
 
+def _recommended_suggestion(opts) -> str:
+    """The option the emitter marked as recommended, as a `suggested`
+    value that validates against options[] — or '' when zero/multiple
+    options carry the mark (ambiguous: don't guess, the optimize gate
+    keeps nudging for an explicit suggested).
+
+    Marks: a dict option's `recommended: true` (explicit), or the ★
+    convention merge-sweep/answer-sweep already use in the option's
+    id/label. Returns the 'id — label' composite for dicts (the same
+    shape those emitters pass as suggested), the string verbatim for
+    string options."""
+    marked = []
+    for o in opts or []:
+        if isinstance(o, str):
+            if "★" in o:
+                marked.append(o)
+            continue
+        if not isinstance(o, dict):
+            continue
+        oid = str(o.get("id") or "")
+        lbl = str(o.get("label") or "")
+        if o.get("recommended") or "★" in oid + lbl:
+            marked.append(f"{oid} — {lbl}" if oid and lbl
+                          else (lbl or oid))
+    return marked[0] if len(marked) == 1 else ""
+
+
 def do_request(card: dict, body: dict) -> str:
     ask = str(body.get("ask") or "").strip()
     if not ask:
@@ -2842,6 +3220,14 @@ def do_request(card: dict, body: dict) -> str:
                     f"{sorted(OPTION_ACTIONS)} (got {act!r})")
         req["options"] = opts
     sug = str(body.get("suggested") or "").strip()
+    if not sug:
+        # producer default (ssot-card-schema-producer-fields): an
+        # option marked recommended — ★ in its label or
+        # recommended:true — IS the recorded recommendation; derive
+        # suggested instead of making the raiser repeat it. Requests
+        # with no marked option stay suggested-less on purpose: the
+        # ssot-optimize warning is the nudge to record one.
+        sug = _recommended_suggestion(req.get("options"))
     if sug:
         valid = set()
         for o in req.get("options") or []:
@@ -3153,6 +3539,7 @@ def do_create(body: dict, frm: str) -> dict:
         if a.get("verified") is True:
             a["attempts"] = 0
         a.pop("verified", None)
+        a.pop("merge_pending", None)  # delivered-cycle reset, same rule
         _ensure_claim(card).pop("session", None)
         cmsg = _apply_classify_at_queue(card, a)
         if card.get("column") in ("done", "review"):
@@ -3186,6 +3573,13 @@ def do_create(body: dict, frm: str) -> dict:
         v = str(body.get(key) or "").strip()
         if v:
             card[key] = v[:120]
+    if col == "review" and not card.get("auto_done_when"):
+        # close-out contract parity with do_move/do_finish — a review
+        # card declaring neither auto_done_when nor review_kind trips
+        # the ssot-optimize gate on every commit
+        # (ssot-card-schema-producer-fields). auto_done_when alone
+        # already satisfies the gate — don't stamp a kind over it.
+        card.setdefault("review_kind", "verify")
     if tags:
         card["tags"] = [str(t)[:40] for t in tags][:20]
     spec = str(body.get("spec") or "").strip()
@@ -3274,6 +3668,7 @@ def do_create(body: dict, frm: str) -> dict:
                     "card captured via board-api")[:500]})
     warn = queue_starve_warn(card)
     uncl = queue_unclaimable_warn(card)
+    bbw = blocked_by_warn(card)
     if uncl:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": uncl})
@@ -3281,8 +3676,11 @@ def do_create(body: dict, frm: str) -> dict:
     if warn:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": warn})
+    if bbw:
+        card["comms"].append({"at": now(), "from": "chaba",
+                              "text": bbw})
     save(p, card)
-    warn_all = " ".join(x for x in (warn, uncl) if x)
+    warn_all = " ".join(x for x in (warn, uncl, bbw) if x)
     msg = f"card {cid} created in {col} as {card['ref']}"
     res = {"message": msg, "id": cid, "ref": card["ref"]}
     a = _act(card)
@@ -3293,6 +3691,10 @@ def do_create(body: dict, frm: str) -> dict:
                 + (f" {warn_all}" if warn_all else "")
         elif cmsg:
             res["message"] = msg + f" — {cmsg}"
+        elif warn_all:
+            res["message"] = msg + f" — {warn_all}"
+    elif warn_all:
+        res["message"] = msg + f" — {warn_all}"
     return res
 
 
@@ -3366,11 +3768,12 @@ def valid_lanes() -> set:
 def do_card_set(card: dict, body: dict, frm: str) -> str:
     """POST /card-set — the routing-field door (card
     board-api-card-lane-executor-edit): corrects action.lane,
-    action.executor and tags on an EXISTING card without hand-editing
-    YAML. Refused while the card is running or claimed; runs under the
-    request flock so it can't race a claim. Field-ownership rule:
-    workflow fields (column, requests, comms) are NOT admitted here —
-    producers must not use this door on them."""
+    action.executor, action.model and tags on an EXISTING card without
+    hand-editing YAML. Refused while the card is running or claimed;
+    runs under the request flock so it can't race a claim.
+    Field-ownership rule: workflow fields (column, requests, comms)
+    are NOT admitted here — producers must not use this door on
+    them."""
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
     # — _ensure_act would otherwise fabricate an action block here and
@@ -3392,10 +3795,11 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, tags?}")
-    bad = set(s) - {"lane", "executor", "tags"}
+    bad = set(s) - {"lane", "executor", "model", "tags"}
     if bad:
         raise ValueError(
-            f"set only admits lane|executor|tags (got {sorted(bad)}) — "
+            f"set only admits lane|executor|model|tags "
+            f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
 
     # validate everything first — a rejected edit must not half-apply
@@ -3412,6 +3816,23 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         if ex and ex not in dr.EXECUTORS:
             raise ValueError(
                 f"action.executor must be one of {sorted(dr.EXECUTORS)}")
+    mn = None
+    if "model" in s:
+        mn = str(s["model"] or "").strip()
+        if mn and not dr.MODEL_ID_RE.match(mn):
+            raise ValueError(
+                "action.model must be a model id "
+                "([a-zA-Z0-9._/-], max 80)")
+        # namespace contract (devin-executor-model-routing): the pick
+        # must resolve for the executor this edit leaves on the card —
+        # a litellm/* id on a devin-bound claim dies 'Unknown model'
+        # inside the unit, so refuse it at the door instead.
+        eff_ex = ex if "executor" in s else str(a.get("executor") or "")
+        if mn and not dr.model_valid_for_executor(mn, eff_ex or "devin"):
+            raise ValueError(
+                f"model {mn!r} doesn't resolve for executor="
+                f"{eff_ex or 'devin'!r} — litellm/* ids need the "
+                "opencode executor; devin takes bare model ids")
     if "tags" in s:
         t = s["tags"]
         cur = card.get("tags")
@@ -3465,6 +3886,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         # classifier auto-route provenance (executor_source semantics
         # mirror lane_source above)
         a.pop("executor_source", None)
+    if "model" in s:
+        if mn:
+            a["model"] = mn
+            changed.append(f"model={mn}")
+        else:
+            a.pop("model", None)
+            changed.append("model cleared")
     if "tags" in s:
         card["tags"] = new_tags
         changed.append("tags")
@@ -3621,6 +4049,16 @@ MDDB_PAGES = "ada-cms-pages"
 # it, Education knowledge is thin-and-invisible to every agent.
 MDDB_LESSONS = os.environ.get("BOARD_API_MDDB_LESSONS",
                               "chaba-lessons")
+# /memory write door (card nesttools-door-mddb-writes, SEC-1911):
+# per-collection policy + mddb instance routing live in SSOT; the
+# banks: registry in ssot.apps.ada-memory-banks.yml is the per-bank
+# ACL (writable / write_policy / allowed_tools) enforced server-side.
+MDDB_DOOR_POLICY = Path(os.environ.get(
+    "BOARD_API_MDDB_DOOR_POLICY",
+    str(REPO / "docs/ssot/infrastructure/ssot.mddb-write-door.yml")))
+MEMORY_BANKS_FILE = Path(os.environ.get(
+    "BOARD_API_MEMORY_BANKS",
+    str(REPO / "docs/ssot/apps/ssot.apps.ada-memory-banks.yml")))
 # Agent WP identities for POST /wp-comment (card
 # lesson-comments-dev-board): per-identity app passwords created by
 # scripts/wp-boards/ensure-agent-users.py — the service host holds them,
@@ -3632,7 +4070,8 @@ WP_AGENT_IDENTITIES = {"devin", "ada", "chaba"}
 REMOTE_WRITE_PATHS = {"/lesson", "/job", "/report", "/publish",
                       "/wiki/extension", "/wiki/news-review",
                       "/wiki/news-diagnose", "/wiki/page",
-                      "/opencode-command", "/wp-comment"}
+                      "/opencode-command", "/wp-comment", "/wp",
+                      "/memory"}
 WIKI_EXTENSION_ALLOWLIST = {
     "CategoryTree", "Mermaid", "MsUpload", "MultimediaViewer",
     "Cargo", "PageForms", "Lockdown",
@@ -3682,6 +4121,22 @@ READY_LOCK = Path(os.environ.get("BOARD_API_READY_LOCK",
 READY_STALE_S = int(os.environ.get("BOARD_API_READY_STALE_S", "900"))
 READY_HOST_TTL_S = int(os.environ.get("BOARD_API_READY_HOST_TTL_S",
                                       str(7 * 86400)))
+
+# --- backup-producer heartbeats (backup-freshness-heartbeat) -------------
+# Push model: every backup producer POSTs its own outcome after each run
+# (ExecStartPost success leg + ExecStopPost failure leg via
+# scripts/ops/backup-heartbeat-report.sh); one watcher on idc03
+# (backup-freshness-watch, ssot.jobs.yml) reads the latest-per-repo map
+# and alerts on staleness/missing. Off-repo state under its own flock —
+# same contract as /ready: no card writes, no re-render, no upstream.
+BACKUP_HB_STATE_DIR = Path(os.environ.get(
+    "BOARD_API_BACKUP_HB_STATE",
+    str(Path.home() / ".local/state/board-api-backup-hb")))
+BACKUP_HB_FILE = BACKUP_HB_STATE_DIR / "heartbeats.json"
+BACKUP_HB_LOCK = Path(os.environ.get("BOARD_API_BACKUP_HB_LOCK",
+                                     "/tmp/board-api-backup-hb.lock"))
+BACKUP_HB_REPO_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
+BACKUP_HB_MAX_REPOS = 500
 
 
 class UpstreamError(RuntimeError):
@@ -4090,6 +4545,13 @@ def _wiki_page_templates(env: dict) -> set:
 
 
 WIKI_PAGE_PREFIXES = ("Education:", "Reports:", "Infrastructure:")
+# News/Desks index + desk root pages (card wiki-market-news-digest):
+# navigation rollups, not articles — News is main-namespace subpages so
+# no namespace registration applies. Exactly 'News/Desks' or one desk
+# segment deep; leaf pages (News/Desks/<Desk>/<leaf>) stay gated behind
+# the /publish NewsReport door.
+WIKI_DESK_INDEX_RE = re.compile(
+    r"News/Desks(?:/[A-Za-z0-9][A-Za-z0-9 _-]{0,60})?")
 # Interface (MediaWiki:) pages editable via this door -- narrowly
 # allowlisted because they require the editinterface right
 # (sysop/interface-admin), which the door's Ada account holds.
@@ -4106,12 +4568,14 @@ WIKI_PAGE_TEXT_MAX = 200000
 def do_wiki_page(body: dict, frm: str) -> dict:
     """POST /wiki/page — guarded raw page write for support pages the
     kind-gated sinks can't reach: แม่แบบ:Education / แม่แบบ:Report
-    templates and Education:/Reports:/Infrastructure: index/portal/host
-    pages (card wiki-member-knowledge-surface-migrate-wp-3a1cf2;
-    Infrastructure: admitted by wiki-page-door-infrastructure-namespace).
-    The allowlist keeps this from becoming a generic write backdoor
-    around the News review gate — main space, News/, PrivateNews: and
-    every other namespace are refused. Prefixed writes additionally
+    templates, Education:/Reports:/Infrastructure: index/portal/host
+    pages, and News/Desks[/<Desk>] desk index rollups (card
+    wiki-market-news-digest; leaves stay on the /publish NewsReport
+    door; Infrastructure: admitted by wiki-page-door-infrastructure-
+    namespace). The allowlist keeps this from becoming a generic write
+    backdoor around the News review gate — main space, News/ article
+    pages, PrivateNews: and every other namespace are refused.
+    Prefixed writes additionally
     verify the namespace is actually registered (siteinfo) so a premature
     call can't litter main space with 'Education:Foo' pages — and
     Infrastructure: edits still have to pass the wiki-side Lockdown
@@ -4128,15 +4592,17 @@ def do_wiki_page(body: dict, frm: str) -> dict:
     env, api_url = _wiki_env()
     opener = urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(CookieJar()))
-    if (title not in _wiki_page_templates(env)
+    is_desk_index = bool(WIKI_DESK_INDEX_RE.fullmatch(title))
+    if (not is_desk_index
+            and title not in _wiki_page_templates(env)
             and title not in WIKI_PAGE_EXACT_TITLES):
         prefix = next((p for p in WIKI_PAGE_PREFIXES
                        if title.startswith(p)), None)
         if prefix is None:
             raise ValueError(
                 "title not allowed — must be an approved template, one of "
-                f"{sorted(WIKI_PAGE_EXACT_TITLES)}, or under "
-                f"{'/'.join(WIKI_PAGE_PREFIXES)}")
+                f"{sorted(WIKI_PAGE_EXACT_TITLES)}, News/Desks[/<Desk>], "
+                f"or under {'/'.join(WIKI_PAGE_PREFIXES)}")
         if prefix[:-1].lower() not in _wiki_namespaces(api_url, opener):
             raise ValueError(
                 f"namespace {prefix[:-1]!r} is not registered on the "
@@ -4163,18 +4629,12 @@ def do_wiki_page(body: dict, frm: str) -> dict:
                        f"{title}"}
 
 
-def wp_api(route: str, data=None, method: str | None = None,
-           agent: str | None = None):
-    """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
-    /wp-json). Creds live in wp-boards.env on the SERVICE host only;
-    callers of /lesson and /job never see them — that is the point of
-    the door. Tests monkeypatch this seam.
+def _wp_creds(agent: str | None = None) -> tuple[str, str]:
+    """(base_url, basic-auth token) for the wp-boards REST API.
 
-    `agent` (devin|ada|chaba) posts as that WP agent identity using its
-    per-identity app password from wp-agent-users.env (card
-    lesson-comments-dev-board) instead of the shared app user — the
-    comment->work loop-close reply carries a real author and skips the
-    hold queue."""
+    Creds live in wp-boards.env on the SERVICE host only; callers of
+    the /wp door never see them — that is the point of the door.
+    Tests monkeypatch wp_api/wp_api_media, not this."""
     try:
         if agent:
             ident = str(agent).strip().lower()
@@ -4198,6 +4658,18 @@ def wp_api(route: str, data=None, method: str | None = None,
             f"{user}:{pw}".encode()).decode()
     except (OSError, KeyError, ValueError) as e:
         raise UpstreamError(f"wp creds unavailable: {e}")
+    return base, tok
+
+
+def wp_api(route: str, data=None, method: str | None = None,
+           agent: str | None = None):
+    """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
+    /wp-json). `agent` (devin|ada|chaba) posts as that WP agent identity
+    using its per-identity app password from wp-agent-users.env (card
+    lesson-comments-dev-board) instead of the shared app user — the
+    comment->work loop-close reply carries a real author and skips the
+    hold queue. Tests monkeypatch this seam."""
+    base, tok = _wp_creds(agent)
     u = (f"{base}/index.php?rest_route="
          f"{urllib.parse.quote(route, safe='/&=')}")
     body = json.dumps(data).encode() if data is not None else None
@@ -4216,8 +4688,12 @@ def wp_api(route: str, data=None, method: str | None = None,
 
 
 def _mddb_post(path: str, payload: dict, timeout: int = 30):
+    return _mddb_post_at(MDDB, path, payload, timeout)
+
+
+def _mddb_post_at(base: str, path: str, payload: dict, timeout: int = 30):
     req = urllib.request.Request(
-        f"{MDDB}/{path}", data=json.dumps(payload).encode(),
+        f"{base.rstrip('/')}/{path}", data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"})
     try:
         return json.load(urllib.request.urlopen(req, timeout=timeout))
@@ -4292,6 +4768,21 @@ def _th_cache_put(h: str, th: str) -> None:
             pass
 
 
+# $0-only Thai-translation model chain (2026-12-07): gemini free-tier
+# quotas are per-model per-project, so a single-model pin dies whenever
+# that bucket caps. Every leg below is free-tier or local — the scoped
+# mddb key has no paid-model access by design (KNB-1076).
+# or-free-nemotron-35 was dropped 2026-12-07: a reasoning model that
+# burned ~4k tokens and answered "Hello world" in 22s — it can never
+# fit the 12s budget on real content. Local ollama legs are gated to
+# short content (_TH_LOCAL_MAX): measured on a loaded tony-dell they
+# exceed 45s even on ~300-char prompts, so on lesson-length HTML they
+# only burn the synchronous write-path budget and return "".
+_TH_MODELS = ["gemini-3.5-flash-lite-free", "gemini-3.5-flash-free",
+              "gemini-3.1-pro-free", "ollama-qwen7b", "ollama-llama3.2"]
+_TH_LOCAL_MAX = 1500  # chars; ollama legs skip longer content
+
+
 def _gemini_thai(html_text: str) -> str:
     """Free-only LiteLLM translation; failure degrades to English-only."""
     global _gemini_mod
@@ -4314,18 +4805,26 @@ def _gemini_thai(html_text: str) -> str:
     cached = _th_cache_get().get(h)
     if cached:
         return cached
+    prompt = ("Translate the following HTML lesson to natural Thai. "
+              "Keep HTML tags, code, URLs, and proper names verbatim. "
+              "Output ONLY the translated HTML.\n\n" + html_text)
+    base = os.environ.get(
+        "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000")
     try:
         # Do not fall through to a paid provider when the free tier is capped.
-        th = _gemini_mod.generate(
-            "Translate the following HTML lesson to natural Thai. "
-            "Keep HTML tags, code, URLs, and proper names verbatim. "
-            "Output ONLY the translated HTML.\n\n" + html_text,
-            "gemini-3.5-flash-lite-free", key=key,
-            base_url_override=os.environ.get(
-                "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000"),
-            timeout=12, max_attempts=1, label="board-api-lesson-th",
-            tags="service=board-api,job=lesson-translation,route=free-only")
-        th = (th or "").strip()
+        th = ""
+        for model in _TH_MODELS:
+            if (model.startswith("ollama-")
+                    and len(html_text) > _TH_LOCAL_MAX):
+                continue
+            th = (_gemini_mod.generate(
+                prompt, model, key=key, base_url_override=base,
+                timeout=12, max_attempts=1,
+                label=f"board-api-lesson-th:{model}",
+                tags="service=board-api,job=lesson-translation,"
+                     "route=free-only") or "").strip()
+            if th:
+                break
         if th:
             _th_cache_put(h, th)
         return th
@@ -4334,7 +4833,7 @@ def _gemini_thai(html_text: str) -> str:
 
 
 LESSON_LEVELS = {"intro", "working", "deep"}
-LESSON_SOURCES = {"chat", "voice", "link"}
+LESSON_SOURCES = {"chat", "voice", "link", "mining"}
 
 
 
@@ -4864,6 +5363,36 @@ def _lesson_mddb_delete(slug: str):
                 "key": slug}
     except Exception as e:
         return {"status": "failed", "reason": str(e)[:300]}
+
+
+def _lesson_publish_mirror(ev: dict, env: dict) -> dict:
+    """chaba-lessons mirror for kind=lesson events delivered through the
+    /publish wiki-education sink (WikiLessonSink.on_delivered). do_lesson
+    dual-writes already; this closes the gap for callers that publish
+    straight to Education: — wiki-lesson-migrate --apply and explicit
+    sinks=["wiki-education"] — which previously landed wiki pages with
+    NO mirror doc (card lessons-mddb-mirror-thin). ev is the sink's
+    post-merge event, so preserved meta rides along on sparse re-files.
+    The slug formula matches do_lesson/_lesson_from_wiki_page so the
+    doc upserts the same key the door would."""
+    meta = dict(ev.get("meta") or {})
+    topic = str(meta.get("topic") or ev.get("title") or "").strip()
+    if not topic:
+        raise ValueError("lesson mirror needs meta.topic or title")
+    slug = "lesson-" + hashlib.md5(
+        topic.lower().encode()).hexdigest()[:12]
+    wiki_title = str(meta.get("wiki_title") or "").strip() or \
+        pub.lesson_wiki_title(topic)
+    fmt = str(meta.get("format") or "html").strip().lower()
+    if fmt not in ("html", "wikitext"):
+        fmt = "html"
+    return _lesson_mddb_write(
+        slug, topic, str(meta.get("level") or "intro"),
+        str(meta.get("lesson_source") or meta.get("source")
+            or ev.get("source") or "chat"),
+        ev.get("body") or "", meta,
+        wiki_title=wiki_title,
+        url=_wiki_page_url(env, wiki_title), store="wiki", fmt=fmt)
 
 
 def _lesson_wiki_write(topic: str, level: str, source: str,
@@ -5459,14 +5988,23 @@ def _meta_first(meta: dict, name: str) -> str:
 
 
 def report_search(query: str, limit: int = 10) -> list:
-    docs = _mddb_post("search", {"collection": MDDB_PAGES,
-                                 "query": query, "limit": limit})
-    if not isinstance(docs, list):
-        docs = docs.get("result", docs.get("docs", []))
-    return [{"slug": d.get("key"),
-             "title": _meta_first(d.get("meta"), "title"),
-             "updated": _meta_first(d.get("meta"), "updated")}
-            for d in docs[:limit]]
+    # /v1/search ignores 'query' (filter/list only) — relevance matching
+    # goes through /v1/vector-search (card mddb-search-query-param-ignored).
+    res = _mddb_post("vector-search",
+                     {"collection": MDDB_PAGES, "query": query,
+                      "topK": limit})
+    items = res.get("results") if isinstance(res, dict) else res
+    docs = []
+    for it in items or []:
+        d = (it.get("document") or it) if isinstance(it, dict) else {}
+        if not isinstance(d, dict):
+            continue
+        docs.append({"slug": d.get("key"),
+                     "title": _meta_first(d.get("meta"), "title"),
+                     "updated": _meta_first(d.get("meta"), "updated"),
+                     "score": it.get("score")
+                     if isinstance(it, dict) else None})
+    return docs[:limit]
 
 
 def report_note_append(slug: str, text: str, lang: str) -> dict:
@@ -5538,6 +6076,194 @@ def _read_wp_reports(body: dict, frm: str) -> dict:
             "meta": h.get("meta") or {}, "modified": h.get("modified"),
             "wp_status": h.get("status"), "via": frm,
             "message": f"get {slug}"}
+
+
+# --- /memory write door (nesttools-door-mddb-writes, SEC-1911) -------------
+# Policy files reload on mtime change so an SSOT edit lands without a
+# service restart; a missing/unreadable file fails CLOSED (no rules ->
+# every write refused).
+_MEMORY_DOOR_CACHE = {}
+MEMORY_OPS = {"put": "add", "delete": "delete"}
+MEMORY_COLLECTION_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}")
+
+
+def _door_yaml_file(path: Path):
+    try:
+        return yaml.load(path.read_text(), Loader=_YAML_LOAD) or {}
+    except FileNotFoundError:
+        return {}
+
+
+def _door_cached(name: str, path: Path):
+    try:
+        mt = path.stat().st_mtime
+    except OSError:
+        mt = 0.0
+    ent = _MEMORY_DOOR_CACHE.get(name)
+    if not ent or ent[0] != mt:
+        ent = (mt, _door_yaml_file(path) if mt else {})
+        _MEMORY_DOOR_CACHE[name] = ent
+    return ent[1]
+
+
+def _door_policy() -> dict:
+    return _door_cached("policy", MDDB_DOOR_POLICY)
+
+
+def _bank_registry() -> dict:
+    return _door_cached("banks", MEMORY_BANKS_FILE)
+
+
+def _collection_bank(banks: dict, collection: str):
+    """Reverse-resolve a raw collection name to its banks:-registry
+    entry. Exact mddb_collection matches win; {instance} patterns are
+    fnmatch globs evaluated in registry order."""
+    exact = [(s, b) for s, b in banks.items()
+             if str(b.get("mddb_collection") or "") == collection]
+    if exact:
+        return exact[0]
+    for slug, b in banks.items():
+        coll = str(b.get("mddb_collection") or "")
+        if "{instance}" in coll:
+            pat = coll.replace("{instance}", "*")
+            if fnmatch.fnmatchcase(collection, pat):
+                return slug, b
+    return None, None
+
+
+def _door_rule(policy: dict, collection: str):
+    cols = policy.get("collections") or {}
+    if collection in cols:
+        return cols[collection]
+    for pat, rule in cols.items():
+        if pat != "default" and fnmatch.fnmatchcase(collection, pat):
+            return rule
+    return None
+
+
+def _mddb_route(policy: dict, collection: str, fallback: str = "leader"):
+    routes = policy.get("routes") or {}
+    for pat, bank in routes.items():
+        if pat != "default" and fnmatch.fnmatchcase(collection, pat):
+            return str(bank)
+    return str(routes.get("default") or fallback)
+
+
+def _mddb_base(bank_name: str, policy: dict) -> str:
+    banks = policy.get("mddb_banks") or {}
+    spec = banks.get(bank_name)
+    if not isinstance(spec, dict):
+        raise ValueError(f"unknown mddb bank route: {bank_name}")
+    return os.environ.get(str(spec.get("env") or ""),
+                          str(spec.get("default") or "")).rstrip("/")
+
+
+def do_memory(body: dict, frm: str) -> dict:
+    """POST /memory — the mddb write door. Two target modes:
+
+    bank=<slug>      — registry-governed (ssot.apps.ada-memory-banks.yml):
+                       writable must be true, write_policy=confirmed
+                       requires a confirmed:true assertion, and for
+                       actor=ada `tool` must be in allowed_tools (the
+                       in-lane ACL moved server-side).
+    collection=<name> — reverse-resolved to a registry bank when one
+                       claims it; otherwise governed by the `collections:`
+                       rules in ssot.mddb-write-door.yml (door:
+                       required|optional; unlisted -> refused).
+
+    The door authenticates transport + validates shape/policy; lane
+    tiers (confirm_token, speaker identity) remain in-lane until the
+    signed actor envelope lands — same two-layer split as every other
+    door."""
+    op = str(body.get("op") or "").strip()
+    if op not in MEMORY_OPS:
+        raise ValueError("op must be put|delete")
+    key = str(body.get("key") or "").strip()
+    if not key or len(key) > 500:
+        raise ValueError("key required (<=500 chars)")
+    lang = str(body.get("lang") or "en").strip()[:10] or "en"
+    collection = str(body.get("collection") or "").strip()
+    bank_slug = str(body.get("bank") or "").strip()
+    tool = str(body.get("tool") or "").strip()[:80]
+    instance = str(body.get("instance") or "").strip()[:40]
+
+    banks = (_bank_registry().get("banks") or {})
+    entry = None
+    if bank_slug:
+        entry = banks.get(bank_slug)
+        if entry is None:
+            raise ValueError(f"unknown memory bank: {bank_slug}")
+        coll = str(entry.get("mddb_collection") or "")
+        if "{instance}" in coll:
+            if not instance:
+                raise ValueError(f"bank {bank_slug} requires instance")
+            coll = coll.replace("{instance}", instance)
+        if collection and collection != coll:
+            raise ValueError("collection does not match bank")
+        collection = coll
+    elif not collection:
+        raise ValueError("bank or collection required")
+    if not MEMORY_COLLECTION_RE.fullmatch(collection):
+        raise ValueError("bad collection name")
+
+    if entry is None:
+        bank_slug, entry = _collection_bank(banks, collection)
+
+    policy = _door_policy()
+    if entry is not None:
+        if entry.get("writable") is not True:
+            raise ValueError(
+                f"{collection} refused: bank {bank_slug} writable=false")
+        if (str(entry.get("write_policy") or "") == "confirmed"
+                and body.get("confirmed") is not True):
+            raise ValueError(
+                f"{collection} refused: write_policy=confirmed requires "
+                "confirmed:true")
+        if frm == "ada":
+            allowed = entry.get("allowed_tools") or []
+            if tool not in allowed:
+                raise ValueError(
+                    f"{collection} refused: tool {tool or '<none>'!r} not "
+                    f"in {bank_slug} allowed_tools")
+        mddb_bank = _mddb_route(policy, collection)
+    else:
+        rule = _door_rule(policy, collection)
+        if rule is None:
+            raise ValueError(f"{collection} is not door-managed")
+        if str(rule.get("door") or "none") not in ("required", "optional"):
+            raise ValueError(
+                f"{collection} writes are not door-managed "
+                f"({rule.get('door') or 'none'})")
+        if op not in (rule.get("ops") or []):
+            raise ValueError(f"op {op} not allowed on {collection}")
+        actors = rule.get("actors") or sorted(ACTORS)
+        if frm not in actors:
+            raise ValueError(f"{frm} may not write {collection}")
+        mddb_bank = str(rule.get("bank")
+                        or _mddb_route(policy, collection))
+
+    payload = {"collection": collection, "key": key, "lang": lang}
+    if op == "put":
+        text = str(body.get("contentMd") or body.get("content") or "")
+        meta = body.get("meta")
+        if not text.strip() and not isinstance(meta, dict):
+            raise ValueError("put needs contentMd or meta")
+        payload["contentMd"] = text
+        if isinstance(meta, dict):
+            payload["meta"] = {
+                str(k): (v if isinstance(v, list) else [v])
+                for k, v in meta.items()}
+
+    base = _mddb_base(mddb_bank, policy)
+    res = _mddb_post_at(base, MEMORY_OPS[op], payload, timeout=60)
+    sys.stderr.write(
+        f"board-api /memory {op} {collection}/{key} bank={bank_slug or '-'} "
+        f"tool={tool or '-'} instance={instance or '-'} via={frm}\n")
+    return {"message": f"{op} {collection}/{key}",
+            "collection": collection, "key": key, "op": op,
+            "bank": bank_slug, "mddb_bank": mddb_bank,
+            "upstream": res if isinstance(res, dict)
+            else {"raw": str(res)[:200]}}
 
 
 def do_report(body: dict, frm: str) -> dict:
@@ -5817,7 +6543,9 @@ def _pub_sinks(frm: str) -> dict:
                 template=wiki_env.get("WIKI_EDUCATION_TEMPLATE",
                                        "แม่แบบ:Education"),
                 namespace_prefix=wiki_env.get("WIKI_EDUCATION_PREFIX",
-                                              "Education:"))
+                                              "Education:"),
+                on_delivered=lambda ev: _lesson_publish_mirror(
+                    ev, wiki_env))
             sinks["wiki-reports"] = pub.WikiReportSink(
                 wiki_api, wiki_env["WIKI_USER"], wiki_env["WIKI_PASSWORD"],
                 template=wiki_env.get("WIKI_REPORT_TEMPLATE",
@@ -5873,6 +6601,524 @@ def do_wp_comment(body: dict, frm: str) -> dict:
             "link": r.get("link") if isinstance(r, dict) else None}
 
 
+# --- /wp — the wp-boards content door (card nesttools-door-wp-cms-writes)
+# Every agent-facing WP read/write goes through here so lanes (ada-voice
+# tools.d writers, cms_publish_page/cms_edit, trip-calendar.py) never
+# hold wp-boards.env — the same rule /lesson set for the lesson CPT,
+# generalized to the member CMS surface. Post types are allowlisted to
+# the agent-writable set; render_job joined 2026-12-07 (card
+# cms-wp-client-door-bypass) so ada_render_video's ops log stops being
+# the last tools.d wp_client write — its only "door" was the
+# render-job-record.py CLI, unreachable from the voice lane. Types with
+# real dedicated doors (lesson, nest_job, report, news, activity,
+# ops_error, score, repeat_ask, xlate, bench, cam, ops-event) are
+# refused — those writers stay on their own doors. Policy tiers
+# (confirmed/owner_only) remain lane-side per the write-door audit's
+# identity contract; the door enforces transport identity + payload
+# shape.
+
+WP_POST_TYPES = {"posts", "pages", "place", "trip", "render_job",
+                 "expense", "contact", "reminder", "asset"}
+WP_TYPE_ALIASES = {"post": "posts", "page": "pages"}
+WP_WRITE_STATUSES = {"draft", "pending", "private", "publish", "trash"}
+WP_READ_STATUSES = WP_WRITE_STATUSES | {"future", "any"}
+WP_CONTENT_MAX = 200_000
+WP_TITLE_MAX = 300
+WP_META_MAX_KEYS = 40
+WP_META_VALUE_MAX = 4000
+WP_LIST_MAX = 100
+WP_TAG_MAX = 10
+WP_TAG_NAME_MAX = 100
+WP_LIST_FIELDS = ("id,slug,title,status,date,modified,link,type,"
+                  "parent,featured_media")
+WP_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-_]{0,199}$")
+WP_META_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,60}$")
+WP_ORDERBY_RE = re.compile(r"^[a-z_]{1,30}$")
+WP_MEDIA_MAX_BYTES = int(os.environ.get(
+    "BOARD_API_WP_MEDIA_MAX_BYTES", str(15 * 1024 * 1024)))
+WP_MEDIA_EXTS = {
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".heif",
+    ".pdf", ".mp4", ".mov", ".m4v", ".webm", ".mp3", ".m4a", ".wav",
+    ".ogg", ".aac",
+}
+WP_OPS = {"get", "list", "tags", "create", "upsert", "update",
+          "upload_media"}
+
+
+def _wp_type(raw) -> str:
+    """post_type arg -> WP REST base, allowlisted. Singular 'post'/'page'
+    aliases normalize to the REST bases 'posts'/'pages'."""
+    t = str(raw or "").strip().lower()
+    t = WP_TYPE_ALIASES.get(t, t)
+    if t not in WP_POST_TYPES:
+        raise ValueError(
+            f"post_type must be one of {sorted(WP_POST_TYPES)} "
+            "(singular 'post'/'page' accepted) — lesson/nest_job/report/"
+            "news/activity have their own doors")
+    return t
+
+
+def _wp_write_status(raw) -> str:
+    s = str(raw or "").strip().lower()
+    if s not in WP_WRITE_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(WP_WRITE_STATUSES)}")
+    return s
+
+
+def _wp_read_status(raw, default: str = "any") -> str:
+    s = str(raw or default).strip().lower()
+    if s not in WP_READ_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(WP_READ_STATUSES)}")
+    return s
+
+
+def _wp_slug(raw, required: bool = False) -> str:
+    s = str(raw or "").strip().lower()
+    if not s:
+        if required:
+            raise ValueError("slug required for op=upsert")
+        return ""
+    if not WP_SLUG_RE.match(s):
+        raise ValueError(
+            "slug must be [a-z0-9][a-z0-9-_] up to 200 chars")
+    return s
+
+
+def _wp_meta(raw) -> dict:
+    """meta object -> validated string map. WP itself rejects meta keys
+    the chaba-boards plugin didn't register (rest_invalid_meta) — the
+    door checks shape only; registration stays the plugin's gate."""
+    if raw in (None, ""):
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("meta must be an object of string keys")
+    if len(raw) > WP_META_MAX_KEYS:
+        raise ValueError(f"meta exceeds {WP_META_MAX_KEYS} keys")
+    out = {}
+    for k, v in raw.items():
+        k = str(k)
+        if not WP_META_KEY_RE.match(k):
+            raise ValueError(f"bad meta key {k!r}")
+        if v is None:
+            continue
+        if isinstance(v, bool):
+            v = "true" if v else "false"
+        elif not isinstance(v, (str, int, float)):
+            raise ValueError(f"meta {k} must be a scalar")
+        v = str(v)
+        if len(v) > WP_META_VALUE_MAX:
+            raise ValueError(
+                f"meta {k} exceeds {WP_META_VALUE_MAX} chars")
+        out[k] = v
+    return out
+
+
+def _wp_paragraphs(text: str) -> str:
+    """Plain text -> minimal HTML: blank-line blocks become <p>, single
+    newlines become <br> — the wp_client.paragraphs contract the tools.d
+    writers already assume."""
+    out = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        if not block.strip():
+            continue
+        inner = "<br>".join(
+            ln.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;")
+            for ln in block.strip().splitlines())
+        out.append(f"<p>{inner}</p>")
+    return "\n".join(out)
+
+
+def _wp_content(body: dict):
+    """-> HTML string, or None when the caller passed no content field
+    (absent = unchanged on update; explicit '' clears)."""
+    if "content_html" in body:
+        html = str(body.get("content_html") or "")
+        if len(html) > WP_CONTENT_MAX:
+            raise ValueError(
+                f"content_html exceeds {WP_CONTENT_MAX} chars")
+        return html
+    if "content" in body or "text" in body:
+        text = str(body.get("content") or body.get("text") or "")
+        if len(text) > WP_CONTENT_MAX:
+            raise ValueError(
+                f"content exceeds {WP_CONTENT_MAX} chars")
+        return _wp_paragraphs(text) if text.strip() else ""
+    return None
+
+
+def _wp_tag_name(raw) -> str:
+    s = str(raw or "").strip()
+    if not s or len(s) > WP_TAG_NAME_MAX:
+        raise ValueError(
+            f"tag name must be 1-{WP_TAG_NAME_MAX} chars")
+    return s
+
+
+def _wp_find_tag(name: str) -> int | None:
+    """Read-only tag lookup by slug — never creates (wp_read's rule)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not slug:
+        return None
+    hits = wp_api("/wp/v2/tags&slug=" + urllib.parse.quote(slug) +
+                  "&per_page=1")
+    if isinstance(hits, list) and hits:
+        return int(hits[0]["id"])
+    return None
+
+
+def _wp_ensure_tag(name: str) -> int:
+    """Resolve a tag name to its id, creating it when missing — the
+    wp.ensure_tag semantics the writers already rely on."""
+    tid = _wp_find_tag(name)
+    if tid:
+        return tid
+    try:
+        r = wp_api("/wp/v2/tags", {"name": name})
+        if isinstance(r, dict) and r.get("id"):
+            return int(r["id"])
+    except UpstreamError:
+        pass  # rest_term_exists — the name lives under another slug
+    hits = wp_api("/wp/v2/tags&search=" +
+                  urllib.parse.quote(name) + "&per_page=20")
+    if isinstance(hits, list):
+        for t in hits:
+            if str(t.get("name") or "").lower() == name.lower():
+                return int(t["id"])
+    raise UpstreamError(f"wp tag ensure failed for {name!r}")
+
+
+def _wp_tag_ids(body: dict, ensure: bool = True):
+    """tags=[names|ids] + person=name -> resolved WP tag ids.
+    ensure=True creates missing tags (writes); ensure=False is the
+    read-only lookup (a missing tag is a client error, never a create).
+    Returns None when no tag fields were passed — distinguishes 'leave
+    tags alone' from an explicit empty list."""
+    names = []
+    raw_tags = body.get("tags")
+    if isinstance(raw_tags, str):
+        raw_tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+    for t in raw_tags or []:
+        if isinstance(t, int):
+            names.append(t)
+        elif isinstance(t, str) and t.strip().isdigit():
+            names.append(int(t.strip()))
+        else:
+            names.append(_wp_tag_name(t))
+    person = str(body.get("person") or "").strip()
+    if person:
+        names.append(_wp_tag_name(person))
+    if not names:
+        return None
+    if len(names) > WP_TAG_MAX:
+        raise ValueError(f"too many tags (>{WP_TAG_MAX})")
+    ids = []
+    for n in names:
+        if isinstance(n, int):
+            ids.append(n)
+        elif ensure:
+            ids.append(_wp_ensure_tag(n))
+        else:
+            tid = _wp_find_tag(n)
+            if not tid:
+                raise ValueError(f"no wp tag {n!r}")
+            ids.append(tid)
+    return sorted(set(ids))
+
+
+def _wp_write_payload(body: dict) -> dict:
+    """Validated WP post payload. status is included only when the
+    caller passed a non-empty value — updates must not silently demote
+    a published post; creates get the private-first default applied by
+    the caller."""
+    payload: dict[str, Any] = {}
+    if "title" in body:
+        title = str(body.get("title") or "").strip()
+        if len(title) > WP_TITLE_MAX:
+            raise ValueError(f"title exceeds {WP_TITLE_MAX} chars")
+        payload["title"] = title
+    content = _wp_content(body)
+    if content is not None:
+        payload["content"] = content
+    if body.get("status"):
+        payload["status"] = _wp_write_status(body.get("status"))
+    slug = _wp_slug(body.get("slug"))
+    if slug:
+        payload["slug"] = slug
+    meta = _wp_meta(body.get("meta"))
+    if meta:
+        payload["meta"] = meta
+    if body.get("parent") not in (None, ""):
+        try:
+            payload["parent"] = int(body["parent"])
+        except (TypeError, ValueError):
+            raise ValueError("parent must be a post id (int)")
+        if payload["parent"] < 0:
+            raise ValueError("parent must be >= 0")
+    if body.get("featured_media") not in (None, ""):
+        try:
+            payload["featured_media"] = int(body["featured_media"])
+        except (TypeError, ValueError):
+            raise ValueError("featured_media must be a media id (int)")
+        if payload["featured_media"] < 1:
+            raise ValueError("featured_media must be >= 1")
+    tags = _wp_tag_ids(body)
+    if tags is not None:
+        payload["tags"] = tags
+    return payload
+
+
+def _wp_id(body: dict) -> int:
+    try:
+        pid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise ValueError("id (int WP post id) required")
+    if pid < 1:
+        raise ValueError("id must be >= 1")
+    return pid
+
+
+def _wp_get(body: dict, frm: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    pid = body.get("id")
+    slug = _wp_slug(body.get("slug"))
+    fields = str(body.get("fields") or "").strip()
+    if fields and not re.match(r"^[a-zA-Z0-9_,]{1,400}$", fields):
+        raise ValueError("fields must be a comma list of field names")
+    # _fields goes on the route RAW (commas intact): wp_api's outer
+    # quote() encodes them once; pre-encoding here double-encodes and
+    # WP sees a literal "id%2Cslug" field name -> empty rows (found
+    # live 2026-12-07, card cms-wp-client-door-bypass).
+    fqs = ("&_fields=" + fields) if fields else ""
+    if pid not in (None, ""):
+        route = f"/wp/v2/{ptype}/{_wp_id(body)}{fqs}"
+        r = wp_api(route)
+        return {"message": f"got {ptype}/{pid}", "op": "get",
+                "post_type": ptype, "post": r}
+    if not slug:
+        raise ValueError("get needs id or slug")
+    hits = wp_api(f"/wp/v2/{ptype}&slug={urllib.parse.quote(slug)}"
+                  f"&status=any&per_page=1{fqs}")
+    if not (isinstance(hits, list) and hits):
+        raise ValueError(f"no {ptype} with slug {slug!r}")
+    return {"message": f"got {ptype}/{hits[0].get('id')}",
+            "op": "get", "post_type": ptype, "post": hits[0]}
+
+
+def _wp_list(body: dict, frm: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    try:
+        per_page = int(body.get("per_page") or 20)
+    except (TypeError, ValueError):
+        raise ValueError("per_page must be an int")
+    fields = (str(body.get("fields") or "").strip()
+              or WP_LIST_FIELDS)
+    if not re.match(r"^[a-zA-Z0-9_,]{1,400}$", fields):
+        raise ValueError("fields must be a comma list of field names")
+    params: dict[str, Any] = {
+        "per_page": max(1, min(per_page, WP_LIST_MAX)),
+        "status": _wp_read_status(body.get("status")),
+    }
+    if body.get("page") not in (None, ""):
+        try:
+            params["page"] = int(body["page"])
+        except (TypeError, ValueError):
+            raise ValueError("page must be an int")
+    for k in ("slug", "search", "parent", "author"):
+        v = body.get(k)
+        if v not in (None, ""):
+            params[k] = v
+    tags = _wp_tag_ids(body, ensure=False)
+    # Comma-joined values (_fields, tags) go on the route RAW — see the
+    # _wp_get note: urlencode + wp_api's outer quote() double-encodes
+    # commas and WP sees a literal "a%2Cb" -> empty result sets.
+    raw_params = ""
+    if tags:
+        raw_params += "&tags=" + ",".join(str(t) for t in tags)
+    if fields:
+        raw_params += "&_fields=" + fields
+    orderby = str(body.get("orderby") or "").strip()
+    if orderby:
+        if not WP_ORDERBY_RE.match(orderby):
+            raise ValueError("bad orderby")
+        params["orderby"] = orderby
+    order = str(body.get("order") or "").strip().lower()
+    if order:
+        if order not in ("asc", "desc"):
+            raise ValueError("order must be asc|desc")
+        params["order"] = order
+    route = (f"/wp/v2/{ptype}&" + urllib.parse.urlencode(params)
+             + raw_params)
+    r = wp_api(route)
+    rows = r if isinstance(r, list) else []
+    return {"message": f"{len(rows)} {ptype}", "op": "list",
+            "post_type": ptype, "count": len(rows), "posts": rows}
+
+
+def _wp_tags_op(body: dict, frm: str) -> dict:
+    params: dict[str, Any] = {
+        "per_page": min(int(body.get("per_page") or 20), WP_LIST_MAX)}
+    slug = str(body.get("slug") or "").strip()
+    name = str(body.get("name") or "").strip()
+    search = str(body.get("search") or "").strip()
+    if slug:
+        params["slug"] = slug
+    elif name or search:
+        params["search"] = name or search
+    else:
+        raise ValueError("tags needs slug, name, or search")
+    r = wp_api("/wp/v2/tags&" + urllib.parse.urlencode(params))
+    rows = r if isinstance(r, list) else []
+    return {"message": f"{len(rows)} tag(s)", "op": "tags",
+            "tags": rows}
+
+
+def _wp_write(body: dict, frm: str, op: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    payload = _wp_write_payload(body)
+    if op == "update":
+        pid = _wp_id(body)
+        r = wp_api(f"/wp/v2/{ptype}/{pid}", payload)
+        return {"message": f"updated {ptype}/{pid}", "op": op,
+                "post_type": ptype, "id": pid, "action": "updated",
+                "link": r.get("link") if isinstance(r, dict) else None,
+                "post": r}
+    if op == "upsert":
+        slug = _wp_slug(body.get("slug"), required=True)
+        payload["slug"] = slug
+        hits = wp_api(f"/wp/v2/{ptype}&slug={urllib.parse.quote(slug)}"
+                      "&status=any&per_page=1")
+        if isinstance(hits, list) and hits:
+            pid = int(hits[0]["id"])
+            r = wp_api(f"/wp/v2/{ptype}/{pid}", payload)
+            return {"message": f"updated {ptype}/{pid} (slug {slug})",
+                    "op": op, "post_type": ptype, "id": pid,
+                    "slug": slug, "action": "updated",
+                    "link": r.get("link")
+                    if isinstance(r, dict) else None,
+                    "post": r}
+        payload.setdefault("status", "private")
+        r = wp_api(f"/wp/v2/{ptype}", payload)
+        return {"message": f"created {ptype}/{r.get('id')} "
+                           f"(slug {slug})",
+                "op": op, "post_type": ptype, "id": r.get("id"),
+                "slug": slug, "action": "created",
+                "link": r.get("link") if isinstance(r, dict) else None,
+                "post": r}
+    # create
+    payload.setdefault("status", "private")
+    r = wp_api(f"/wp/v2/{ptype}", payload)
+    return {"message": f"created {ptype}/{r.get('id')}", "op": op,
+            "post_type": ptype, "id": r.get("id"),
+            "slug": payload.get("slug"), "action": "created",
+            "link": r.get("link") if isinstance(r, dict) else None,
+            "post": r}
+
+
+def wp_api_media(filename: str, data: bytes,
+                 mime: str | None = None) -> dict:
+    """POST /wp/v2/media — binary upload; wp_api is JSON-only. Same
+    creds/env; tests monkeypatch this seam."""
+    base, tok = _wp_creds()
+    mime = (mime or mimetypes.guess_type(filename)[0]
+            or "application/octet-stream")
+    u = (f"{base}/index.php?rest_route="
+         f"{urllib.parse.quote('/wp/v2/media', safe='/&=')}")
+    req = urllib.request.Request(
+        u, data=data, method="POST",
+        headers={"Authorization": f"Basic {tok}",
+                 "Content-Type": mime,
+                 "Content-Disposition":
+                     f'attachment; filename="{filename}"',
+                 "User-Agent": "chaba-board-api/1.0"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=120).read())
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        raise UpstreamError(f"wp media -> {e.code}: {detail}")
+    except OSError as e:
+        raise UpstreamError(f"wp media -> {e}")
+
+
+def _wp_upload_media(body: dict, frm: str) -> dict:
+    filename = str(body.get("filename") or body.get("name") or "").strip()
+    filename = Path(filename).name  # basename — no path into headers
+    if not filename:
+        raise ValueError("filename required")
+    ext = Path(filename).suffix.lower()
+    if ext not in WP_MEDIA_EXTS:
+        raise ValueError(
+            f"filename ext {ext!r} not in {sorted(WP_MEDIA_EXTS)}")
+    filename = re.sub(r"[^A-Za-z0-9._\- ]", "_", filename)[:120]
+    b64 = str(body.get("content_b64") or body.get("data_b64") or "")
+    if not b64:
+        raise ValueError("content_b64 required (base64 file bytes)")
+    if len(b64) > (WP_MEDIA_MAX_BYTES * 4 // 3) + 1024:
+        raise ValueError(
+            f"media exceeds {WP_MEDIA_MAX_BYTES} bytes decoded")
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except Exception:
+        raise ValueError("content_b64 is not valid base64")
+    if not data:
+        raise ValueError("content_b64 decoded empty")
+    if len(data) > WP_MEDIA_MAX_BYTES:
+        raise ValueError(
+            f"media exceeds {WP_MEDIA_MAX_BYTES} bytes decoded")
+    mime = str(body.get("mime") or "").strip() or None
+    r = wp_api_media(filename, data, mime)
+    mid = r.get("id") if isinstance(r, dict) else None
+    res = {"message": f"media {mid} uploaded ({filename})",
+           "op": "upload_media", "id": mid,
+           "source_url": r.get("source_url")
+           if isinstance(r, dict) else None,
+           "mime_type": r.get("mime_type")
+           if isinstance(r, dict) else None,
+           "post": r}
+    alt = str(body.get("alt") or body.get("alt_text") or "").strip()
+    if alt and mid:
+        try:
+            wp_api(f"/wp/v2/media/{mid}", {"alt_text": alt[:200]})
+        except UpstreamError:
+            pass  # alt is best-effort — the upload itself succeeded
+    return res
+
+
+def do_wp(body: dict, frm: str) -> dict:
+    """POST /wp — the wp-boards content door. Ops:
+
+      get           {post_type, id|slug, fields?}
+      list          {post_type, slug?|search?|status?|tags?|person?|
+                     parent?|per_page?|page?|orderby?|order?|fields?}
+      tags          {slug|name|search, per_page?} — read-only lookup
+      create        {post_type, title?, slug?, content?|content_html?,
+                     status?, meta?, parent?, featured_media?,
+                     tags?|person?}
+      upsert        create + slug REQUIRED — update-or-create by slug
+      update        create fields + id REQUIRED
+      upload_media  {filename, content_b64, mime?, alt?}
+
+    post_type is the WP REST base allowlist (posts/pages/place/trip/
+    render_job/expense/contact/reminder/asset). status defaults private on create
+    (private-first); updates keep the existing status unless told
+    otherwise. tags/person resolve to tag ids server-side (ensure on
+    writes, read-only lookup on reads)."""
+    op = str(body.get("op") or "").strip().lower()
+    if op not in WP_OPS:
+        raise ValueError(f"op must be one of {sorted(WP_OPS)}")
+    if op == "upload_media":
+        return _wp_upload_media(body, frm)
+    if op == "get":
+        return _wp_get(body, frm)
+    if op == "list":
+        return _wp_list(body, frm)
+    if op == "tags":
+        return _wp_tags_op(body, frm)
+    return _wp_write(body, frm, op)
+
+
 def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
     """The REMOTE_WRITE_PATHS do_* selection — invoked under
     pub.run_bounded's per-request deadline so one hung upstream peer
@@ -5898,6 +7144,10 @@ def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
         return do_opencode_command(body, frm)
     if path == "/wp-comment":
         return do_wp_comment(body, frm)
+    if path == "/wp":
+        return do_wp(body, frm)
+    if path == "/memory":
+        return do_memory(body, frm)
     return do_report(body, frm)
 
 
@@ -6042,6 +7292,64 @@ def do_ready(body: dict) -> str:
     return f"readiness recorded for {host} ({len(verdicts)} verdicts)"
 
 
+def _backup_hb_load() -> dict:
+    try:
+        return json.loads(BACKUP_HB_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _backup_hb_save(state: dict) -> None:
+    BACKUP_HB_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = BACKUP_HB_STATE_DIR / "heartbeats.json.tmp"
+    tmp.write_text(json.dumps(state, ensure_ascii=False))
+    tmp.replace(BACKUP_HB_FILE)
+
+
+def do_backup_heartbeat(body: dict) -> str:
+    """/backup-heartbeat — one backup producer's run outcome.
+
+    {repo (required slug), ok?=true, age_h?, host?, unit?, src?} — the
+    latest record per repo wins wholesale; `at` is always server-side
+    receipt time so a producer clock can't skew staleness math."""
+    repo = str(body.get("repo") or "").strip()
+    if not BACKUP_HB_REPO_RE.match(repo):
+        raise ValueError(
+            "repo must match ^[a-z0-9][a-z0-9._-]{0,79}$")
+    rec = {"at": time.time(), "ok": bool(body.get("ok", True))}
+    age = body.get("age_h")
+    if age is not None:
+        try:
+            f = float(age)
+        except (TypeError, ValueError):
+            raise ValueError("age_h must be a number")
+        if f < 0 or f != f or f == float("inf"):
+            raise ValueError("age_h must be a finite non-negative number")
+        rec["age_h"] = round(f, 3)
+    for k in ("host", "unit", "src"):
+        v = str(body.get(k) or "").strip()
+        if v:
+            rec[k] = v[:120]
+    state = _backup_hb_load()
+    repos = state.setdefault("repos", {})
+    repos[repo] = rec
+    # undeclared-repo spam guard: heartbeat ids are producer-declared in
+    # ssot.backup-repos.yml, so an unbounded map means something is
+    # posting garbage — keep the newest N rather than grow forever.
+    if len(repos) > BACKUP_HB_MAX_REPOS:
+        for old in sorted(repos, key=lambda r: repos[r].get("at", 0))[
+                :len(repos) - BACKUP_HB_MAX_REPOS]:
+            del repos[old]
+    _backup_hb_save(state)
+    return f"heartbeat recorded for {repo} (ok={rec['ok']})"
+
+
+def backup_heartbeat_view() -> dict:
+    """GET /backup-heartbeat — latest-per-repo map for the watcher."""
+    state = _backup_hb_load()
+    return {"ok": True, "repos": state.get("repos") or {}}
+
+
 CARDS_JSON = REPO / "stacks/web/public/apps/board/cards.json"
 
 # The read-side contract (AUD-1033, card ops-manual-command-api-mcp-
@@ -6072,16 +7380,66 @@ CARDS_MAX_LIMIT = 1000
 _card_read_cache = {}
 _card_read_lock = threading.Lock()
 
+# cards.json payload parse cache — the rendered dump is ~5MB; re-reading
+# + re-parsing it on every load_cards() call was a fixed ~100ms+ tax on
+# every /cards and /board/* request. Keyed on the file signature so any
+# renderer rewrite invalidates it (board-api-perf-write-lock-next-latency).
+_cards_json_cache = {"sig": None, "payload": {}}
+
+# Board generation — bumped by load_cards() whenever the set of card-file
+# signatures changes, regardless of which process wrote them (board-api,
+# kanban-commit, merge-sweep, hand edits). Read-side materializations
+# (e.g. /board/next) key their cache on this instead of wall-clock TTLs,
+# so external writers invalidate correctly with no coupling.
+_board_gen = 0
+_board_sig = {}
+
+# /board/next materialization — rank_next_cards scans every card's text
+# (~0.5-2s on a full board); the result only changes when the board does,
+# so cache it under _board_gen. Writes from ANY process bust it via the
+# signature diff in load_cards.
+_next_view = {"gen": None, "result": None}
+_next_view_mu = threading.Lock()
+
+# Read-side latency telemetry — /lock-stats already histograms the write
+# flock; this gives the same visibility for computed views so the
+# /board/next SLO (docs/kb/board-api-perf-slo.md) is checkable live.
+_view_stats = {}
+_view_stats_mu = threading.Lock()
+
+
+def _view_stat(path: str, ms: float, tag: str = "") -> None:
+    with _view_stats_mu:
+        st = _view_stats.setdefault(
+            path, {"n": 0, "total_ms": 0.0, "max_ms": 0.0})
+        st["n"] += 1
+        st["total_ms"] = round(st["total_ms"] + ms, 1)
+        st["max_ms"] = max(st["max_ms"], round(ms, 1))
+        if tag:
+            st[tag] = st.get(tag, 0) + 1
+
 
 def load_cards() -> dict:
     """Current canonical cards with legacy rendered board metadata.
     Unreadable canonical sources fail explicitly, never as stale/empty data."""
+    global _board_gen, _board_sig
     try:
-        payload = json.loads(CARDS_JSON.read_text()) or {}
-    except (OSError, ValueError):
-        payload = {}
-    if not isinstance(payload, dict):
-        payload = {}
+        jsig = (lambda s: (s.st_mtime_ns, s.st_ctime_ns,
+                           s.st_ino, s.st_size))(CARDS_JSON.stat())
+    except OSError:
+        jsig = None
+    if jsig is not None and _cards_json_cache["sig"] == jsig:
+        payload = _cards_json_cache["payload"]
+    else:
+        try:
+            payload = json.loads(CARDS_JSON.read_text()) or {}
+        except (OSError, ValueError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        if jsig is not None:
+            _cards_json_cache["sig"] = jsig
+            _cards_json_cache["payload"] = payload
     if not CARD_DIR.is_dir():
         raise OSError("canonical card directory missing")
     with _card_read_lock:
@@ -6100,6 +7458,10 @@ def load_cards() -> dict:
             cards.append(card)
         _card_read_cache.clear()
         _card_read_cache.update(current)
+        sig_now = {p: s for p, (s, _card) in current.items()}
+        if sig_now != _board_sig:
+            _board_sig = sig_now
+            _board_gen += 1
     return dict(payload, cards=cards)
 
 
@@ -6584,13 +7946,192 @@ class H(BaseHTTPRequestHandler):
         if path == "/lock-stats":
             with _lock_stats_mu:
                 snap = json.loads(json.dumps(_lock_stats))
+            with _view_stats_mu:
+                views = json.loads(json.dumps(_view_stats))
             return self._send(200, {
                 "ok": True,
                 "buckets_s": list(_LOCK_STAT_BUCKETS),
                 "paths": snap,
+                "views": views,
                 "held_now": _lock_holds_snapshot(),
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
+        if path == "/backup-heartbeat":
+            return self._send(200, backup_heartbeat_view())
+        if path.startswith("/board/"):
+            return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
+
+    def _board_cards(self):
+        """Full card list for /board/* views — same source as /cards."""
+        try:
+            return load_cards().get("cards") or []
+        except (OSError, ValueError, yaml.YAMLError):
+            raise UpstreamError("canonical card store unavailable")
+
+    def _board_card(self, q):
+        """Resolve ?ref= to the canonical card via board_views."""
+        ref = _q1(q, "ref").strip()
+        if not ref:
+            self._send(400, {"error": "ref= required"})
+            return None
+        try:
+            return bv.resolve_card(ref, self._board_cards())
+        except ValueError as e:
+            self._send(400, {"error": str(e)})
+        except LookupError as e:
+            self._send(404, {"error": str(e)})
+        return None
+
+    def _board_view(self, path: str, query: str):
+        """GET /board/* — computed board views (card
+        nesttools-phase2-thin-adapter). All read-only; the heavy logic
+        lives in scripts/board/board_views.py so every agent lane shares
+        one implementation instead of reimplementing it per bridge."""
+        q = parse_qs(query)
+        try:
+            if path == "/board/resolve":
+                ref = _q1(q, "ref").strip()
+                if not ref:
+                    return self._send(400, {"error": "ref= required"})
+                try:
+                    card = bv.resolve_card(ref, self._board_cards())
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                except LookupError as e:
+                    return self._send(404, {"error": str(e)})
+                return self._send(200, {
+                    "ok": True, "operation": "resolve",
+                    "card": bv.safe_card(card)})
+            if path == "/board/next":
+                t_view = time.monotonic()
+                cards = self._board_cards()
+                gen = _board_gen
+                with _next_view_mu:
+                    hit = (_next_view["gen"] == gen
+                           and _next_view["result"] is not None)
+                    ranked = _next_view["result"] if hit else None
+                if ranked is None:
+                    ranked = bv.rank_next_cards(cards)
+                    with _next_view_mu:
+                        _next_view["gen"] = gen
+                        _next_view["result"] = ranked
+                _view_stat("/board/next",
+                           (time.monotonic() - t_view) * 1000,
+                           "hit" if hit else "miss")
+                return self._send(200, {
+                    "ok": True, "operation": "next",
+                    "cards": ranked,
+                    "cache": "hit" if hit else "miss",
+                    "mutations_performed": []})
+            if path == "/board/pick":
+                strategy = _q1(q, "strategy", "sweep").strip() or "sweep"
+                if strategy not in bv.PICK_STRATEGIES:
+                    return self._send(400, {
+                        "error": f"strategy must be one of "
+                                 f"{list(bv.PICK_STRATEGIES)}"})
+                try:
+                    limit = int(_q1(q, "limit", "5") or 5)
+                    days = int(_q1(q, "days", "3") or 3)
+                except ValueError:
+                    return self._send(400, {
+                        "error": "limit=/days= must be integers"})
+                picks = bv.pick_cards(self._board_cards(), strategy,
+                                      days, max(1, min(limit, 20)))
+                return self._send(200, {
+                    "ok": True, "operation": "pick",
+                    "strategy": strategy,
+                    "days": days,
+                    "candidates": picks,
+                    "selection_mode": "tokens",
+                    "mutations_performed": []})
+            if path == "/board/attention":
+                try:
+                    oldest = int(_q1(q, "oldest", "5") or 5)
+                except ValueError:
+                    oldest = 5
+                return self._send(200, bv.attention(
+                    self._board_cards(), max(0, min(oldest, 20))))
+            if path == "/board/sweep":
+                try:
+                    window = int(_q1(q, "window_hours", "24") or 24)
+                    limit = int(_q1(q, "limit", "50") or 50)
+                except ValueError:
+                    return self._send(400, {
+                        "error": "window_hours=/limit= must be integers"})
+                doing = [c for c in self._board_cards()
+                         if c.get("column") in bv._SWEEP_CARD_COLUMNS]
+                return self._send(200, bv.kanban_sweep(
+                    queue_view(), doing, window, limit))
+            if path == "/board/context":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                try:
+                    max_files = int(_q1(q, "max_files", "8") or 8)
+                    head = int(_q1(q, "head", "40") or 40)
+                except ValueError:
+                    max_files, head = 8, 40
+                markdown = bv.card_context_pack(
+                    card, REPO, max(1, min(max_files, 30)),
+                    max(1, min(head, 200)))
+                return self._send(200, {
+                    "ok": True, "operation": "card-context",
+                    "card": bv.safe_card(card),
+                    "context_markdown": markdown,
+                    "mutations_performed": []})
+            if path == "/board/plan":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.build_plan(card))
+            if path == "/board/handoff":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.build_handoff_preview(card))
+            if path == "/board/start-check":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.start_check(card))
+            if path == "/board/dispatch-check":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.dispatch_check(card))
+            if path == "/board/preflight":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.preflight(card))
+            if path == "/board/envelope-draft":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                action_raw = _q1(q, "action").strip()
+                provided: dict = {}
+                if action_raw:
+                    try:
+                        # parse_qs already percent-decoded the value.
+                        parsed = json.loads(action_raw)
+                    except ValueError:
+                        return self._send(400, {
+                            "error": "action= must be a JSON object"})
+                    if not isinstance(parsed, dict):
+                        return self._send(400, {
+                            "error": "action= must be a JSON object"})
+                    provided = parsed
+                return self._send(200, bv.envelope_draft(card, provided))
+            self._send(404, {"error": "unknown /board view",
+                             "views": ["resolve", "next", "pick",
+                                       "attention", "sweep", "context",
+                                       "plan", "handoff", "start-check",
+                                       "dispatch-check", "preflight",
+                                       "envelope-draft"]})
+        except UpstreamError as e:
+            return self._send(503, {"error": str(e)})
+        except Exception as e:
+            return self._send(500, {"error": str(e)})
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -6621,6 +8162,27 @@ class H(BaseHTTPRequestHandler):
                 lf, _w = got
                 try:
                     msg = do_ready(body)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "message": msg,
+                                        "via": ident})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+
+        # backup-producer heartbeats — off-repo state under its own
+        # flock, same shape as /ready (no card writes, no re-render)
+        if path == "/backup-heartbeat":
+            try:
+                got = acquire_lock(BACKUP_HB_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "backup-heartbeat lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    msg = do_backup_heartbeat(body)
                 finally:
                     lf.close()
                 return self._send(200, {"ok": True, "message": msg,
@@ -6697,7 +8259,7 @@ class H(BaseHTTPRequestHandler):
                         raise ValueError(f"do must be one of {sorted(TRANSITIONS)}")
                     p = card_path(body.get("id", ""))
                     card = load(p)
-                    if verb in ("claim", "move", "finish"):
+                    if verb in ("claim", "move", "finish", "session"):
                         if verb == "claim":
                             try:
                                 msg = do_claim(card, body)
@@ -6710,6 +8272,8 @@ class H(BaseHTTPRequestHandler):
                                 raise
                         elif verb == "move":
                             msg = do_move(card, body, actor(body))
+                        elif verb == "session":
+                            msg = do_session(card, body)
                         else:
                             msg = do_finish(card, body)
                         card["updated"] = now()
@@ -7001,7 +8565,7 @@ def _selftest() -> None:
               "action": "queue"},
              {"id": "hold", "label": "Hold", "action": "hold"}]
     # requests[] path: an approve click arms the card immediately
-    qcard = {"id": "c-q", "column": "backlog",
+    qcard = {"id": "c-q", "column": "backlog", "spec": "do the thing",
              "action": {"type": "dispatch", "executor": "devin"},
              "requests": [{"id": "ap", "ask": "dispatch?",
                            "status": "open", "options": qopts}]}
@@ -7067,14 +8631,14 @@ def _selftest() -> None:
     assert "queue@respond" in (bcard["requests"][0].get("executed") or "")
     # card-level ask: an index pick AND a uniquely-resolved voice answer
     # both execute a declared action
-    acard2 = {"id": "c-a2", "column": "backlog",
+    acard2 = {"id": "c-a2", "column": "backlog", "spec": "do the thing",
               "action": {"type": "dispatch", "executor": "devin"},
               "ask": {"question": "dispatch?", "options": qopts}}
     msg = do_respond(acard2, {"option": 0}, "tony")
     assert "executed queue" in msg, msg
     assert acard2["action"]["status"] == "queued"
     assert "queue@respond" in (acard2["ask"].get("executed") or "")
-    vcard = {"id": "c-v", "column": "backlog",
+    vcard = {"id": "c-v", "column": "backlog", "spec": "do the thing",
              "action": {"type": "dispatch", "executor": "devin"},
              "ask": {"question": "dispatch?", "options": qopts}}
     msg = do_respond(vcard, {"text": "dispatch"}, "tony")
@@ -7169,6 +8733,89 @@ def _selftest() -> None:
     # hide path never raises and does not block the caller
     hide_dispatch_session({"id": "zz-test",
                            "action": {"status": "done", "task_id": ""}})
+
+    # session-id fallback (board-api-session-delivery-task-id): a
+    # runner-agent claim never stamped action.task_id — the resolver
+    # walks merge-sweep's order: claim.session -> comms
+    # 'devin-task-<id>' -> runner state.json
+    fbs = tmp / "tasks" / "20990102-000000-fb-sess"
+    fbs.mkdir(parents=True)
+    fcard = {"id": "zz-fb",
+             "action": {"status": "running", "runner": HOST},
+             "claim": {"session": fbs.name}, "comms": []}
+    note = deliver_answer(fcard, "tony", "r1", "via claim.session")
+    assert "delivered" in note, note
+    assert (fbs / "answers.jsonl").is_file()
+    # a corrupt action.task_id must not shadow a valid claim.session
+    fcard2 = {"id": "zz-fb2",
+              "action": {"status": "running", "task_id": "../x",
+                         "runner": HOST},
+              "claim": {"session": fbs.name}, "comms": []}
+    note = deliver_answer(fcard2, "tony", "r1", "corrupt tid ignored")
+    assert "delivered" in note, note
+    # comms leg: the 'started devin-task-<id>' line carries the tid
+    ccard = {"id": "zz-c",
+             "action": {"status": "running", "runner": HOST},
+             "comms": [{"at": "2026-01-01 00:00", "from": "chaba",
+                        "text": "started devin-task-20990102-000000-fb-sess "
+                                "on host (dispatch)"}]}
+    note = deliver_answer(ccard, "tony", "r1", "via comms")
+    assert "delivered" in note, note
+    # a non-launch mention (merge note, quoted tid) must NOT reroute
+    # delivery into that taskdir — launched_only keeps it skipped
+    ncard = {"id": "zz-nonstart",
+             "action": {"status": "running", "runner": HOST},
+             "comms": [{"at": "2026-01-01 00:00", "from": "chaba",
+                        "text": "merged devin-task-20990102-000000-fb-sess "
+                                "notes"}]}
+    n_before = len((fbs / "answers.jsonl").read_text().splitlines())
+    note = deliver_answer(ncard, "tony", "r1", "must not deliver")
+    assert "skipped" in note, note
+    assert len((fbs / "answers.jsonl").read_text().splitlines()) \
+        == n_before
+    # nothing resolvable -> same skipped note as before, never raises
+    note = deliver_answer({"id": "zz-none",
+                           "action": {"status": "running",
+                                      "runner": HOST},
+                           "comms": []}, "tony", "r", "a")
+    assert "skipped" in note, note
+
+    # do=session — the claiming runner's launch report stamps
+    # action.task_id + claim.session atomically (only the claiming
+    # host, only while running, once per tid)
+    scard = {"id": "zz-s", "action": {"status": "running",
+                                      "runner": "con01"},
+             "claim": {}}
+    rejects(lambda: do_session(scard, {"host": "idc03",
+                                       "task_id": "t-1"}),
+            "claimed by")
+    rejects(lambda: do_session({"action": {"status": "queued"}},
+                               {"host": "con01", "task_id": "t-1"}),
+            "not running")
+    rejects(lambda: do_session(scard, {"host": "con01",
+                                       "task_id": "../x"}),
+            "task_id must match")
+    msg = do_session(scard, {"host": "con01", "task_id": "t-1"})
+    assert "t-1" in msg
+    assert scard["action"]["task_id"] == "t-1"
+    assert scard["claim"]["session"] == "t-1"
+    assert do_session(scard, {"host": "con01", "task_id": "t-1"}) \
+        .startswith("session t-1")          # idempotent re-post
+    rejects(lambda: do_session(scard, {"host": "con01",
+                                       "task_id": "t-2"}),
+            "already attached")
+    # queue_delivery snapshot carries claim+comms for the fallback legs
+    qcard2 = {"id": "zz-q2",
+              "action": {"status": "running", "runner": HOST},
+              "claim": {"session": fbs.name}, "comms": []}
+    n = len((fbs / "answers.jsonl").read_text().splitlines())
+    queue_delivery(qcard2, {"from": "tony", "kind": "comment",
+                            "text": "snap fallback"})
+    for _ in range(50):
+        if len((fbs / "answers.jsonl").read_text().splitlines()) > n:
+            break
+        time.sleep(0.1)
+    assert len((fbs / "answers.jsonl").read_text().splitlines()) == n + 1
 
     # /comment dedupe (OPS-1314): a request_id stamps the entry and
     # dedupes forever; same (from, text) inside COMMENT_DEDUP_S dedupes;
@@ -7363,6 +9010,32 @@ def _selftest() -> None:
                                       "options": [{"id": "a", "label": "A"}],
                                       "suggested": "b"}),
             "suggested must match one of the options")
+    # suggested auto-derive (ssot-card-schema-producer-fields): exactly
+    # one option marked recommended — ★ in a string option, ★ in a dict
+    # label, or recommended:true — becomes suggested verbatim-valid;
+    # zero or multiple marks stay unset (the optimize gate keeps
+    # nudging), and an explicit suggested always wins.
+    do_request(card, {"ask": "auto sug str",
+                      "options": ["nah", "yes do it ★"]})
+    assert card["requests"][-1]["suggested"] == "yes do it ★"
+    do_request(card, {"ask": "auto sug dict",
+                      "options": [{"id": "go", "label": "Go ★"},
+                                  {"id": "stop", "label": "Stop"}]})
+    assert card["requests"][-1]["suggested"] == "go — Go ★"
+    do_request(card, {"ask": "auto sug flag",
+                      "options": [{"id": "a", "label": "A",
+                                   "recommended": True},
+                                  {"id": "b", "label": "B"}]})
+    assert card["requests"][-1]["suggested"] == "a — A"
+    do_request(card, {"ask": "auto sug ambiguous",
+                      "options": ["x ★", "y ★", "z"]})
+    assert "suggested" not in card["requests"][-1]
+    do_request(card, {"ask": "auto sug none",
+                      "options": ["x", "y"]})
+    assert "suggested" not in card["requests"][-1]
+    do_request(card, {"ask": "explicit wins",
+                      "options": ["x ★", "y"], "suggested": "y"})
+    assert card["requests"][-1]["suggested"] == "y"
     # dict-option action contract (KNB-0180): valid actions pass,
     # unknown actions and label-less dicts are refused at the door
     do_request(card, {"ask": "act?",
@@ -7445,6 +9118,33 @@ def _selftest() -> None:
     do_card_set(scard, {"set": {"executor": "devin"},
                         "reason": "pin devin after jules EOL"}, "devin")
     assert scard["action"]["executor"] == "devin"
+    # set model — namespace-validated against the EFFECTIVE executor
+    # (lane-cost-guard: pin a free devin model so cost never depends on
+    # a host's config.json default)
+    do_card_set(scard, {"set": {"model": "swe-2-high"},
+                        "reason": "pin free devin model"}, "devin")
+    assert scard["action"]["model"] == "swe-2-high"
+    # a litellm/* id on a devin-bound card dies 'Unknown model' inside
+    # the unit — refused at the door
+    rejects(lambda: do_card_set(
+        scard, {"set": {"model": "litellm/or-claude-fable-5.1"},
+                "reason": "x"}, "devin"),
+        "doesn't resolve for executor")
+    # flipping executor in the SAME call re-validates the namespace —
+    # the litellm id is legal once executor=opencode
+    do_card_set(scard, {"set": {"executor": "opencode",
+                                "model": "litellm/agent-local"},
+                        "reason": "opencode free lane"}, "devin")
+    assert scard["action"]["model"] == "litellm/agent-local"
+    rejects(lambda: do_card_set(
+        scard, {"set": {"model": "bad model!"}, "reason": "x"}, "devin"),
+        "model id")
+    do_card_set(scard, {"set": {"model": ""}, "reason": "unpin model"},
+                "devin")
+    assert "model" not in scard["action"]
+    # back to devin for the remaining assertions
+    do_card_set(scard, {"set": {"executor": "devin"},
+                        "reason": "restore devin"}, "devin")
     # tags — add/remove form and wholesale replace
     do_card_set(scard,
                 {"set": {"tags": {"add": ["dispatch", "fix"],
@@ -7483,7 +9183,7 @@ def _selftest() -> None:
         "action.executor must be one of")
     rejects(lambda: do_card_set(
         scard, {"set": {"column": "doing"}, "reason": "x"}, "devin"),
-        "only admits lane|executor|tags")
+        "only admits lane|executor|model|tags")
     rejects(lambda: do_card_set(
         scard, {"set": {"tags": ["x"]}}, "devin"), "reason required")
     rejects(lambda: do_card_set(scard, {"reason": "x"}, "devin"),
@@ -7612,6 +9312,18 @@ def _selftest() -> None:
     assert c5["brief"] == "short brief" and c5["priority"] == "high"
     assert c5["tags"] == ["report-session-loop", "x"]
     assert c5["program"] == "ada-tools" and c5["blocked_by"] == "other-card"
+    # column=review create stamps the close-out contract default
+    # (ssot-card-schema-producer-fields) — explicit review_kind wins,
+    # non-review columns stay untouched
+    do_create({"title": "t", "id": "spawn-rev",
+               "column": "review"}, "devin")
+    assert mkfile("spawn-rev")["review_kind"] == "verify"
+    do_create({"title": "t", "id": "spawn-rev2",
+               "column": "review", "review_kind": "decide"}, "devin")
+    assert mkfile("spawn-rev2")["review_kind"] == "decide"
+    do_create({"title": "t", "id": "spawn-rev3",
+               "column": "backlog"}, "devin")
+    assert "review_kind" not in mkfile("spawn-rev3")
     # on_exists — default error path unchanged
     rejects(lambda: do_create({"title": "t", "id": "spawn-5"}, "devin"),
             "already exists")
@@ -8142,6 +9854,167 @@ def _selftest() -> None:
         assert (pstate / "outbox.jsonl").exists()
         res5 = do_publish({"op": "drain"}, "devin")
         assert res5["pending"] == 1     # not yet due (30s base delay)
+
+        # ---- /wp — the wp-boards content door ----
+        class FakeWP2:
+            """Route-aware wp_api fake: slug GETs hit slug_hits, tag
+            GETs hit tag_ids, POSTs are recorded."""
+            def __init__(self, slug_hits=None, tag_ids=None):
+                self.slug_hits = slug_hits or {}
+                self.tag_ids = tag_ids or {}
+                self.posts = []
+                self.gets = []
+
+            def __call__(self, route, data=None, method=None,
+                         agent=None):
+                if data is None:
+                    self.gets.append(route)
+                    if "/tags" in route:
+                        if "slug=" in route:
+                            slug = urllib.parse.unquote(
+                                route.split("slug=", 1)[1].split("&")[0])
+                            tid = self.tag_ids.get(slug)
+                            return ([{"id": tid, "name": slug,
+                                      "slug": slug}] if tid else [])
+                        return []
+                    if "&" not in route:      # /wp/v2/<type>/<id>
+                        return {"id": int(route.rsplit("/", 1)[-1])}
+                    if "slug=" in route:
+                        ptype = route.split("/wp/v2/", 1)[1] \
+                            .split("&", 1)[0]
+                        slug = urllib.parse.unquote(
+                            route.split("slug=", 1)[1].split("&")[0])
+                        return self.slug_hits.get(f"{ptype}|{slug}", [])
+                    return []
+                self.posts.append((route, data))
+                if route == "/wp/v2/tags":
+                    name = data.get("name", "")
+                    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()) \
+                        .strip("-")
+                    tid = self.tag_ids.setdefault(
+                        slug, 1000 + len(self.tag_ids))
+                    return {"id": tid, "name": name, "slug": slug}
+                return {"id": 42, "link": "https://boards.example/p/42",
+                        "status": data.get("status") or "private"}
+
+        # validation
+        rejects(lambda: do_wp({}, "ada"), "op must be one of")
+        rejects(lambda: do_wp({"op": "get"}, "ada"), "post_type must be")
+        rejects(lambda: do_wp({"op": "list", "post_type": "lesson"},
+                              "ada"), "post_type must be one of")
+        rejects(lambda: do_wp({"op": "create", "post_type": "nest_job",
+                               "slug": "x"}, "ada"),
+                "post_type must be one of")
+        rejects(lambda: do_wp({"op": "upsert", "post_type": "posts"},
+                              "ada"), "slug required")
+        rejects(lambda: do_wp({"op": "update", "post_type": "posts",
+                               "title": "t"}, "ada"), "post id")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "slug": "Bad Slug!"}, "ada"),
+                "slug must be")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "status": "archived"}, "ada"),
+                "status must be")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "meta": {"Bad Key": "x"}}, "ada"),
+                "bad meta key")
+        rejects(lambda: do_wp({"op": "get", "post_type": "posts"},
+                              "ada"), "get needs id or slug")
+        rejects(lambda: do_wp({"op": "tags"}, "ada"), "tags needs")
+        rejects(lambda: do_wp({"op": "upload_media", "filename": "x.exe",
+                               "content_b64": "eA=="}, "ada"), "ext")
+        rejects(lambda: do_wp({"op": "upload_media", "filename": "x.png",
+                               "content_b64": "!!!"}, "ada"), "base64")
+
+        # create: paragraphs + private default + person tag ensure
+        wpd = FakeWP2()
+        globals()["wp_api"] = wpd
+        res = do_wp({"op": "create", "post_type": "post",
+                     "title": "Hello", "content": "line1\nline2\n\np2",
+                     "person": "kk"}, "ada")
+        assert res["action"] == "created" and res["id"] == 42
+        route, payload = wpd.posts[-1]
+        assert route == "/wp/v2/posts"
+        assert payload["status"] == "private"
+        assert payload["tags"] == [1000]
+        assert "<p>line1<br>line2</p>" in payload["content"]
+        assert "<p>p2</p>" in payload["content"]
+        # tag create went through /wp/v2/tags first (ensure semantics)
+        assert wpd.posts[0][0] == "/wp/v2/tags"
+        assert wpd.posts[0][1] == {"name": "kk"}
+
+        # upsert: slug hit -> update; miss -> create with private default
+        wpd2 = FakeWP2({"trip|trip-x": [{"id": 77, "slug": "trip-x"}]})
+        globals()["wp_api"] = wpd2
+        res = do_wp({"op": "upsert", "post_type": "trip", "slug": "trip-x",
+                     "title": "T", "content_html": "<p>hi</p>",
+                     "status": "publish", "parent": 5,
+                     "meta": {"domain": "personal"}}, "ada")
+        assert res["action"] == "updated" and res["id"] == 77
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/trip/77"
+        assert payload["status"] == "publish"
+        assert payload["parent"] == 5
+        assert payload["meta"] == {"domain": "personal"}
+        assert payload["content"] == "<p>hi</p>"
+        res = do_wp({"op": "upsert", "post_type": "trip", "slug": "trip-y",
+                     "title": "T2"}, "ada")
+        assert res["action"] == "created"
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/trip"
+        assert payload["status"] == "private"
+        assert payload["slug"] == "trip-y"
+
+        # update: no status passed -> WP keeps current (no demote)
+        res = do_wp({"op": "update", "post_type": "posts", "id": 42,
+                     "meta": {"note": "x"}}, "ada")
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/posts/42"
+        assert "status" not in payload
+        assert payload["meta"] == {"note": "x"}
+
+        # get by slug + by id; missing slug -> 400
+        wpd3 = FakeWP2({"pages|about": [{"id": 9, "slug": "about"}]})
+        globals()["wp_api"] = wpd3
+        res = do_wp({"op": "get", "post_type": "page", "slug": "about"},
+                    "ada")
+        assert res["post"]["id"] == 9
+        res = do_wp({"op": "get", "post_type": "posts", "id": 42}, "ada")
+        assert res["post"]["id"] == 42
+        rejects(lambda: do_wp({"op": "get", "post_type": "posts",
+                               "slug": "missing"}, "ada"), "no posts")
+
+        # list: person= resolves the tag read-only (no create on reads)
+        wpd4 = FakeWP2(tag_ids={"kk": 55})
+        globals()["wp_api"] = wpd4
+        res = do_wp({"op": "list", "post_type": "posts", "person": "kk",
+                     "search": "trip"}, "ada")
+        assert res["count"] == 0
+        route = wpd4.gets[-1]
+        assert "/wp/v2/posts&" in route and "tags=55" in route
+        assert "search=trip" in route
+        rejects(lambda: do_wp({"op": "list", "post_type": "posts",
+                               "person": "ghost"}, "ada"), "no wp tag")
+        assert not any(p[0] == "/wp/v2/tags" for p in wpd4.posts)
+
+        # tags op — read-only lookup
+        res = do_wp({"op": "tags", "slug": "kk"}, "ada")
+        assert res["tags"] == [{"id": 55, "name": "kk", "slug": "kk"}]
+
+        # upload_media — binary seam + alt_text follow-up
+        real_wm = wp_api_media
+        globals()["wp_api_media"] = lambda fn, data, mime=None: {
+            "id": 7, "source_url": "https://x/m/7.png",
+            "mime_type": "image/png"}
+        try:
+            res = do_wp({"op": "upload_media", "filename": "photo.png",
+                         "content_b64": base64.b64encode(b"PNG")
+                         .decode(), "alt": "a cat"}, "ada")
+            assert res["id"] == 7
+            assert res["source_url"].endswith("7.png")
+            assert any(p[0] == "/wp/v2/media/7" for p in wpd4.posts)
+        finally:
+            globals()["wp_api_media"] = real_wm
     finally:
         globals()["wp_api"] = real_wp
         globals()["_gemini_thai"] = real_th
@@ -8430,10 +10303,55 @@ def _drain_watchdog_alerts() -> None:
         sys.stderr.write(f"board-api watchdog alert drain failed: {e}\n")
 
 
-if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+USAGE = """\
+board-api.py — unified kanban mutation door: card
+actions/respond/comment -> card YAML + render; /lesson /job -> WP
+lesson/nest_job CPTs; /wp -> wp-boards posts/pages/CPTs; /report ->
+ada-cms-pages; /inbox -> focus-inbox.
+Binds 127.0.0.1:{port} (BOARD_API_PORT overrides).
+
+Usage:
+  board-api.py                 serve the API (foreground)
+  board-api.py --selftest      run the smoke test and exit
+  board-api.py -h | --help     print this and exit 0
+  board-api.py --version       print the version and exit 0
+
+Any other argument exits nonzero WITHOUT binding — a stray flag must
+never spawn a shadow listener on the board port (OPS-2054: a
+`board-api.py --help` once fell through to serve_forever and bound
+:8787 serving a stale checkout's cards).
+"""
+
+VERSION = "2026-12-07"
+
+
+def main() -> int:
+    """argv handling + serve. The bind runs BEFORE any side effect
+    (sentinel write, watchdog threads, alert drain) so a refused or
+    flag-only invocation stays completely inert."""
+    argv = sys.argv[1:]
+    if "--selftest" in argv:
         _selftest()
-        sys.exit(0)
+        return 0
+    if "-h" in argv or "--help" in argv:
+        sys.stdout.write(USAGE.format(port=PORT))
+        return 0
+    if "-V" in argv or "--version" in argv:
+        sys.stdout.write(f"board-api {VERSION}\n")
+        return 0
+    if argv:
+        sys.stderr.write(
+            "board-api: refusing to start — unknown argument(s): "
+            f"{' '.join(argv)}\n\n{USAGE.format(port=PORT)}")
+        return 2
+    try:
+        srv = BoardAPIHTTPServer(("127.0.0.1", PORT), H)
+    except OSError as e:
+        sys.stderr.write(
+            f"board-api: cannot bind 127.0.0.1:{PORT}: {e} — the port "
+            "is already owned by another listener; refusing to start a "
+            "shadow board-api. Stop it or set BOARD_API_PORT.\n")
+        return 1
     CARD_DIR.mkdir(parents=True, exist_ok=True)
     # Declare which checkout /tmp/board-api.lock protects — git-safe-pull
     # on a different checkout reads this and skips the shared lock rather
@@ -8447,4 +10365,9 @@ if __name__ == "__main__":
     # post any accept-loop watchdog alerts the previous (wedged) process
     # could not deliver itself — one comms entry per wedge
     _drain_watchdog_alerts()
-    BoardAPIHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    srv.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

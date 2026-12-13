@@ -1,0 +1,92 @@
+title: lesson-polish pass 2026-12-08 — 17 flags cleared; staggered next_review cohort + 3 additive SSOT/KB pointers
+subtitle: standing lesson-polish-run dispatch; small cohort (14 overdue + 3 no-pointer), clean round-trips, zero content loss
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-08
+dispatch: 20261208-074102-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-08 07:40 run reported 17 R1/R3/R4 flags)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (276 lessons, wiki-primary
+  store) and applied scripts/lessons-audit.py audit_one — matched the
+  audit card's comm exactly: 17 polish-flagged = 14x R1:overdue (all
+  next_review=2026-12-07) + 3x R3:no-pointer (the 2026-12-07 gold-eval
+  lesson trio + Systematic-Strategy-Parameterization-Benchmarks, all
+  Thai-free). 0 R4:orphan, 0 level-invalid/no-next-review. R2 thin x5 and
+  R5 consider-thai x83 left untouched per scope.
+
+  All 14 overdue lessons re-filed through POST /lesson with format=wikitext
+  (verbatim body — the post-OPS-1672 door path; content round-trips
+  byte-identical, verified by full before/after diff) and next_review
+  STAGGERED 2026-12-15..2026-12-21 via sha1(slug)%7 off today+7 — the same
+  anti-mass-alignment rule as 12-03, keeping the weekly cohorts spread.
+  level/source/status/learned_at/no_th all preserved by the door; only
+  meta.updated bumped to 2026-12-08.
+
+  no_th handling: True on all 14 (13 Thai-bearing -> skips _gemini_thai so
+  no duplicate === ไทย ===; a13d6913fa2f is Thai-free meta.no_th-exempt ->
+  exemption re-asserted). The one Thai-free NON-exempt R3 lesson
+  (5fbb6a6e50b8) was re-filed WITHOUT no_th so the door's free LiteLLM
+  translation leg could still run — it degraded soft again (th=false), so
+  it stays Thai-free with no wrongful exemption minted.
+
+  3x R3:no-pointer -> additive '''SSOT/KB pointer:''' lines appended to the
+  EN body tail (no ไทย section exists on these, so tail == inside-EN-body;
+  pointers name real artifacts: cards
+  lab-eval-usd-thb-34-00-34-05-mean-revers-3111ed (OPS-2049) +
+  gold-lab-integrate-hypothesis-eval-data-3b7ec2 (OPS-2050), job trail
+  docs/ssot/jobs/experiments/2026-08-26-gold-thb-usd-causality.yml, trade
+  stack SSOT docs/ssot/apps/ssot.apps.trade.yml, sibling
+  Education:Gold-Thb-Usd-* pages). next_review preserved at 2026-12-14
+  (override omitted -> door keeps old meta), meta.no_th exemptions kept on
+  the two source=link gold lessons.
+
+per_lesson_actions:
+  - |
+    14x R1:overdue -> /lesson re-file {topic, content verbatim wikitext,
+    level=working, source=chat, format=wikitext, no_th=true,
+    next_review=2026-12-15+sha1(slug)%7}: lesson-049482bc8bc7 (12-19),
+    lesson-06ecd4245705 (12-17), lesson-163c276cd838 (12-15),
+    lesson-20426bdf933b (12-16), lesson-38e0e5554998 (12-19),
+    lesson-3da75cff08b2 (12-17), lesson-4cd98cb67e49 (12-15),
+    lesson-82264918f8e9 (12-15), lesson-857690e2fb8c (12-17),
+    lesson-a07842afb644 (12-16), lesson-a13d6913fa2f (12-20),
+    lesson-b1d67e8abe4d (12-21), lesson-c9aec5da771d (12-20),
+    lesson-f3529160993a (12-18). Content byte-identical post-write.
+  - |
+    lesson-5fbb6a6e50b8 Systematic-Strategy-Parameterization-Benchmarks
+    (R3): pointer line appended (3502->3780 chars), re-filed source=chat,
+    no_th omitted (non-exempt; TH leg degraded -> stays Thai-free),
+    next_review preserved 2026-12-14.
+  - |
+    lesson-c310f06a931f Gold-Thb-Usd-Strategy-Ideas (R3): pointer line
+    appended (3596->3944), source=link + no_th=true preserved,
+    next_review preserved 2026-12-14.
+  - |
+    lesson-ff5a0563bb48 Gold-Thb-Usd-Hypothesis-Eval-2026-12 (R3):
+    pointer line appended (4485->4840), source=link + no_th=true
+    preserved, next_review preserved 2026-12-14.
+
+verification: |
+  Fresh op:list content=1 after all 17 writes (277 lessons — one new
+  unrelated lesson lesson-fc65445789ee USD-THB-Limit-Order-Backtest-
+  Results filed mid-pass by the gold-lab work, R5-only, out of scope):
+  0 R1/R3/R4 polish flags (signature ''), 87 flagged rows = R5 x84 +
+  R2 thin x5 (both out of scope). Per-slug diff vs pre-pass snapshot:
+  14x content byte-identical with only next_review/meta.updated changed;
+  3x content = before + pointer tail only; learned_at/status/source/
+  level/no_th unchanged on all 17. All 17 writes returned wiki action
+  success + mddb delivered. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-08.json.
+  Runner: .dispatch-scratch/lesson-polish-20261208.py (--plan/--run),
+  responses in .dispatch-scratch/run-results.json.
+
+notes: |
+  The 12-03 BODY_MAX concern is fully resolved in the current door:
+  validate_event gives kind=lesson DOC_BODY_MAX=200000 and format=wikitext
+  passes body + MDDB mirror verbatim — largest lesson this pass was
+  13740 chars, no truncation path touched. op:get per-slug is ~4.5s on the
+  wiki store (namespace rescan), fine for spot checks; op:list content=1
+  remains the right full-pass fetch.

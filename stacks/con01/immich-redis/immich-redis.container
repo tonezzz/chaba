@@ -1,0 +1,20 @@
+[Unit]
+Description=Immich Valkey (redis-compatible queue/cache, card iphone-slip-ingest-immich)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/valkey/valkey:9
+ContainerName=immich-redis
+Network=immich.network
+HealthCmd=valkey-cli ping | grep -q PONG
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=5
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

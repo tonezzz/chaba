@@ -1,0 +1,64 @@
+# generated from ssot.tools.yml — do not edit
+# expected server->launcher bindings for
+# docs/ssot/infrastructure/ssot.mcp-wrappers.yml — env and
+# header VALUES are reduced to keys (secrets stay in
+# ~/.config/secrets / live mcp_config.json).
+wrappers:
+- server: github
+  canonical: mcp.github
+  launchers:
+  - allowlist.github.json
+  - mcp-allowlist.py
+- server: mcp-colab
+  canonical: mcp.colab
+  launchers:
+  - mcp-single-instance.sh
+- server: mcp-debug
+  canonical: mcp.debug
+  launchers:
+  - mcp-debug-ssh.sh
+- server: mcp-gpu
+  canonical: mcp.gpu
+  launchers:
+  - mcp-gpu-ssh.sh
+  - mcp-single-instance.sh
+  env_keys:
+  - IMAGEN_URL
+  - LLAMA_URL
+- server: mcp-health
+  canonical: mcp.health
+  launchers:
+  - mcp-health-ssh.sh
+- server: mcp-kornia
+  canonical: mcp.kornia
+  launchers:
+  - allowlist.mcp-kornia.json
+  - mcp-allowlist.py
+- server: mcp-weaviate
+  canonical: mcp.weaviate
+  launchers:
+  - mcp-single-instance.sh
+  env_keys:
+  - WEAVIATE_SEARCH_URL
+  - WEAVIATE_URL
+- server: notebooklm
+  canonical: mcp.notebooklm
+  launchers:
+  - mcp-notebooklm-ssh.sh
+- server: playlive
+  canonical: mcp.playlive
+  launchers:
+  - allowlist.playlive.json
+  - mcp-allowlist.py
+- server: postgres
+  canonical: mcp.postgres
+  launchers:
+  - allowlist.postgres.json
+  - mcp-allowlist.py
+  env_keys:
+  - POSTGRES_CONNECTION_STRING
+- server: yomi
+  canonical: mcp.yomi
+  launchers:
+  - allowlist.yomi.json
+  - mcp-allowlist.py

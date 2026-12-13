@@ -1,0 +1,126 @@
+id: nesttools-lane-identity-contract
+title: NestTools lane-identity contract — one-page spec for how each lane asserts session identity to doors
+column: done
+updated: 2026-12-06 17:44
+brief: 'PREREQUISITE for OPS-1891 generators: lanes assert identity differently today (voice speaker_id/secondary_allowed,
+  dispatch runner, agy account, opencode session, devin session). Define the contract NOW so generators bake it
+  once — SEC-1901 (write-door bypass audit, done) has the findings to start from.'
+priority: high
+tags:
+- nesttools
+- design
+- security
+spec: 'Why now: OPS-1891 gen-tool-surfaces.py will generate per-lane surface configs including how identity/policy
+  context reaches doors. If the contract isn''t decided first, generators bake whatever exists and every surface
+  regenerates later. SEC-1901 (nesttools-write-door-bypass-audit, merged 9d560545) produced the enforcement-point
+  table — start from its findings.
+
+
+  Deliverable: docs/kb/lane-identity-contract.md — one page, decision-ready:
+
+  1. Identity classes per lane: ada-voice (speaker_id -> owner/secondary/guest via voiceprint+ACL), ada-voice-guest
+  (CHABA_ALLOW allowlist, no identity), ada-dev (dev instance, same code), ada-ocb (opencode session — what identity
+  does it assert today?), devin (dispatch runner identity — card claim context? machine identity?), antigravity
+  (agy account — consumer Google login, no fleet identity), devnest executors (lane-scoped: kk_mac_local bounded,
+  nlm_batch artifact-only, paid_frontier via devin/opencode executor).
+
+  2. What each door needs: board-api doors currently check confirmed/identity how? Read board-api.py auth path +
+  tool_runner gates + ada_mcp gates and document the ACTUAL assertion mechanism per lane today (not the ideal).
+
+  3. The contract proposal: minimal viable — e.g. X-Actor/Lane headers or signed session tokens doors can verify;
+  which lanes get owner-tier, which max out at secondary, which are read-only-by-construction. Explicitly mark what
+  CANNOT be asserted (agy consumer account -> treat as secondary/anonymous).
+
+  4. Open questions listed, not guessed: e.g. can opencode sessions carry a per-card claim token? does board-api
+  already accept any actor header?
+
+  5. Link from docs/kb/agent-tool-federation.md + comment on OPS-1891 when done.
+
+
+  DONE WHEN: the doc exists, every agent_lanes vocab entry has an identity class + assertion mechanism (or ''none
+  — read-only''), and OPS-1891 has a comms pointer to it.'
+ref: SEC-1926
+comms:
+- at: 2026-12-06 17:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 17:26
+  from: chaba
+  text: classified as devin (fallback conf 0.22)
+- at: 2026-12-06 17:26
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 17:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 17:27
+  from: chaba
+  text: started devin-task-25691206-172747-why-now-ops-1891-gen-tool-surf on tony-dell (dispatch)
+- at: 2026-12-06 17:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): OpenCode profile sessions must never receive the devin-executor RAILS block
+    — it; [nesttools-parity-bench] primer injected 8 lesson(s): "The render_job writer" is; [nesttools-write-door-bypass-audit]
+    primer injected 8 lesson(s): runbook docs/kb; "worktree already exists" was a hard fail with no liveness/evidence
+    check — lane; valid_lanes() at the board-api write door = LANE_MODELS ∪ LANE_EXECUTORS minus r; _is_secondary_turn
+    fail-open for stale labels means stale voi'
+- at: 2026-12-06 17:27
+  from: devin
+  text: dispatch started — reading SEC-1901 enforcement table + board-api/tool_runner/ada_mcp auth paths
+- at: 2026-12-06 17:34
+  from: devin
+  text: 'DONE — docs/kb/lane-identity-contract.md written (one page, decision-ready), linked from docs/kb/agent-tool-federation.md,
+    job trail docs/ssot/jobs/mcp-tools/2026-12-06-lane-identity-contract.yml. Every agent_lanes entry has identity
+    class + mechanism: ada-voice/ada-dev voiceprint owner|secondary|unrecognized (fail-open: unrecognized=owner),
+    guest=CHABA_ALLOW anonymous, ada-ocb=ses_*+selection_token two-call (nothing crosses to doors), devin=runner
+    host+task_id self-asserted, antigravity=consume'
+- at: 2026-12-06 17:42
+  from: tony-dell
+  text: 'finished (ok): exit=0 ithub-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-25691206-1'
+- at: 2026-12-06 17:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:42
+  from: chaba
+  text: banked 283 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:42
+  from: chaba
+  text: pushed dispatch/25691206-172747-why-now-ops-1891-gen-tool-surf to origin
+- at: 2026-12-06 17:42
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 17:42
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-06 17:42
+  from: chaba
+  text: auto-merged 8eb4dc64 (dispatch/25691206-172747-why-now-ops-1891-gen-tool-surf) → origin/master
+- at: 2026-12-06 17:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-172747-why-now-ops-1891-gen-tool-surf,
+    branch dispatch/25691206-172747-why-now-ops-1891-gen-tool-surf'
+- at: 2026-12-06 17:44
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ithub-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691206-172747-why-now-ops-1891-gen-tool-surf.service:
+    Consumed 37.798s CPU time over 7min 24.815s wall clock time, 1000.8M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-06 17:27
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:44
+  note: verified — evidence checks green, closing itself

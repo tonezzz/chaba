@@ -218,13 +218,55 @@ class HostId:
 
 # ------------------------------------------------------------- discovery
 
+SHOW_PROPS = ("-p", "Id", "-p", "ActiveState", "-p", "SubState",
+              "-p", "Description", "-p", "ExecStart", "-p", "Environment",
+              "-p", "FragmentPath", "-p", "Restart")
+
+
+def _show_units(names: list[str]) -> list[dict]:
+    """`systemctl --user show` for a batch of units in ONE dbus call —
+    the old per-unit loop spawned ~22 subprocesses every tick
+    (OPS-2094). Output is blank-line-separated blocks each carrying
+    Id=<unit>; any name the batch didn't answer gets an individual
+    show, so a partial batch failure degrades to the old behavior
+    instead of blinding the pass."""
+    if not names:
+        return []
+    out, rc = _sh(["systemctl", "--user", "show", *names, *SHOW_PROPS],
+                  timeout=30)
+    blocks = []
+    if rc == 0:
+        cur = []
+        for line in out.splitlines() + [""]:
+            if line.strip():
+                cur.append(line)
+            elif cur:
+                blocks.append(cur)
+                cur = []
+    props = []
+    for b in blocks:
+        d = dict(l.split("=", 1) for l in b if "=" in l)
+        if d.get("ActiveState"):
+            props.append(d)
+    got = {p.get("Id") for p in props}
+    for name in names:
+        if name in got:
+            continue
+        show, rc = _sh(["systemctl", "--user", "show", name,
+                        *SHOW_PROPS], timeout=10)
+        if rc == 0 and "ActiveState=" in show:
+            props.append(dict(l.split("=", 1)
+                              for l in show.splitlines() if "=" in l))
+    return props
+
+
 def discover_units() -> dict[str, dict]:
     """systemd user units matching the nest pattern. Keyed by unit name.
 
     Candidate pass matches unit NAME + description (free — list-units
     already prints it) plus unit-file contents on disk (ExecStart
     matches like serve-*.py with a generic unit name). Only candidates
-    get a `systemctl show` — one dbus call each, not per-unit."""
+    get a `systemctl show` — one batched dbus call, not per-unit."""
     out, _ = _sh(["systemctl", "--user", "list-units", "--all",
                   "--no-legend", "--no-pager"], timeout=20)
     out2, _ = _sh(["systemctl", "--user", "list-unit-files",
@@ -251,16 +293,10 @@ def discover_units() -> dict[str, dict]:
             except OSError:
                 continue
     units = {}
-    for name in sorted(names):
-        show, rc = _sh(
-            ["systemctl", "--user", "show", name, "-p", "ActiveState",
-             "-p", "SubState", "-p", "Description", "-p", "ExecStart",
-             "-p", "Environment", "-p", "FragmentPath",
-             "-p", "Restart"], timeout=10)
-        if rc != 0 or "ActiveState=" not in show:
-            continue
-        props = dict(l.split("=", 1) for l in show.splitlines() if "=" in l)
-        units[name] = props
+    for props in _show_units(sorted(names)):
+        name = props.get("Id")
+        if name:
+            units[name] = props
     # live units claim shared endpoints first — a stale sibling unit file
     # (e.g. a parked jev-bench.service on the same port) must not steal
     # the name/state of the running unit it would collide with.
@@ -324,6 +360,43 @@ def _env_flag(env_blob: str, frag: str | None, name: str) -> bool:
             ).strip().lower() in ("1", "true", "yes", "on")
 
 
+# card_claims runs every tick; yaml.safe_load over the whole board was
+# ~90% of tick CPU on idc03 (OPS-2094 — 620 cards, zero claims). Cache
+# each file's claims on (mtime_ns, size) and never reach the parser
+# unless the text even mentions the claim keys.
+_CLAIMS_CACHE: dict[str, tuple[int, int, dict]] = {}
+
+
+def _card_claims_file(f: Path) -> dict:
+    try:
+        st = f.stat()
+    except OSError:
+        return {}
+    key = str(f)
+    hit = _CLAIMS_CACHE.get(key)
+    if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+        return hit[2]
+    claims = {}
+    try:
+        text = f.read_text()
+    except OSError:
+        text = ""
+    if "nest_node" in text:
+        try:
+            import yaml
+            d = yaml.safe_load(text) or {}
+        except Exception:
+            d = {}
+        cid = d.get("id") or f.stem
+        claimed = d.get("nest_nodes") or d.get("nest_node") or []
+        if isinstance(claimed, str):
+            claimed = [claimed]
+        for nme in claimed:
+            claims[str(nme)] = cid
+    _CLAIMS_CACHE[key] = (st.st_mtime_ns, st.st_size, claims)
+    return claims
+
+
 def card_claims(cards_dir: Path) -> dict[str, str]:
     """node name -> card id for every card declaring nest_nodes:/nest_node:.
     The board's claim convention: a card owns the nodes it lists."""
@@ -331,20 +404,17 @@ def card_claims(cards_dir: Path) -> dict[str, str]:
     if not cards_dir.is_dir():
         return out
     try:
-        import yaml
+        import yaml  # noqa: F401 — availability gate; parse is lazy
     except ImportError:
         return out
+    live = set()
+    prefix = str(cards_dir) + "/"
     for f in sorted(cards_dir.glob("*.yml")):
-        try:
-            d = yaml.safe_load(f.read_text()) or {}
-        except Exception:
-            continue
-        cid = d.get("id") or f.stem
-        claimed = d.get("nest_nodes") or d.get("nest_node") or []
-        if isinstance(claimed, str):
-            claimed = [claimed]
-        for n in claimed:
-            out[str(n)] = cid
+        live.add(str(f))
+        out.update(_card_claims_file(f))
+    for k in [k for k in _CLAIMS_CACHE
+              if k.startswith(prefix) and k not in live]:
+        del _CLAIMS_CACHE[k]
     return out
 
 

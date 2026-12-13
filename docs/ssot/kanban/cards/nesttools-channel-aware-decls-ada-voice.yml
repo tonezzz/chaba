@@ -1,0 +1,129 @@
+id: nesttools-channel-aware-decls-ada-voice
+title: 'ada-voice: filter builtin+tools.d decls by session channel'
+column: done
+updated: 2026-12-08 17:20
+priority: medium
+tags:
+- nesttools
+- ada-voice
+- optimization
+spec: 'Follow-on to nesttools-channel-aware-decls (chaba side merged): apply the channel-aware decl filter in ada-voice
+  backend/realtime_provider.py. Registry+generator already emit docs/ssot/generated/tool-surfaces/ada-voice/channel-decls.yml
+  (channel -> sorted decl names; voice=77, telegram/line/web=75). Spec + ready-to-apply patch: chaba docs/ssot/jobs/mcp-tools/2026-12-07-nesttools-channel-aware-decls.yml
+  (ada_voice_patch_spec). Summary: add _channel_decl_exclusions() helper (reads channel-decls.yml via ~/CascadeProjects/chaba,
+  env ADA_CHANNEL_DECLS_YML override, embedded fallback {set_facial_expression, voice_fx} for telegram/tg/line/web);
+  in _session_config after the ADA_INCLUDED/EXCLUDED computation and before self._excluded_tools, when NOT included:
+  excluded |= _channel_decl_exclusions(self.channel or ''voice'' normalized tg->telegram). Env allowlist stays the
+  override. OpenRouterTextProvider inherits free via the _session_config probe. Verify: _session_config decl names
+  diff voice vs telegram = {set_facial_expression, voice_fx}; live telegram session logs 2 fewer lane tools.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+  status: done
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 17:16
+    dirty: 2
+  verified: true
+ref: ADA-2064
+comms:
+- at: 2026-12-07 17:18
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 17:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.48 > 0.7)'
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.54 > 1.5)'
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 17:07
+  from: tony-dell
+  text: claimed
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 17:07
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 17:08
+  from: chaba
+  text: started devin-task-25691208-170806-follow-on-to-nesttools-channel on tony-dell (dispatch executor=devin)
+- at: 2026-12-08 17:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-channel-aware-decls] primer injected 8 lesson(s): /api/tools on
+    ada-v; ada-voice''s real per-tool surface lives in docs/kb/ada-tools-commands.md (genera; /api/tools on ada-voice
+    = dir(tool_runner) + tools.d registry — it is NOT the mo; [devnest-dispatch-tools-lane-necessity] primer injected
+    8 lesson(s): "The render; [nesttools-parity-registry-drift] primer injected 8 lesson(s): verify_contains/v;
+    "The render_job writer" is NOT in chaba — writers are ada-voi'
+- at: 2026-12-08 17:14
+  from: devin
+  text: 'applied ada_voice_patch_spec in backend/realtime_provider.py: _channel_decl_exclusions() reads chaba channel-decls.yml
+    (ADA_CHANNEL_DECLS_YML override, embedded fallback) and _session_config unions channel exclusions into excluded
+    when ADA_INCLUDED_TOOLS is unset. Probe verified: voice=74 decls vs telegram=72 and line=72, diff exactly {set_facial_expression,
+    voice_fx}; tg->telegram alias + fallback verified; OpenRouter inherits via _session_config probe. Full pytest
+    suite: 2076 passed, tool-lint'
+- at: 2026-12-08 17:14
+  from: devin
+  text: 'done: channel-aware decl filter applied per chaba spec in backend/realtime_provider.py (uncommitted in
+    dispatch worktree). Verified: voice 74 vs telegram/line/web 72 decls, diff exactly {set_facial_expression, voice_fx};
+    fallback+alias OK; pytest 2076 passed; tool-lint clean. Deliverables: worktree diff + dispatch-outcome-25691208-170806-follow-on-to-nesttools-channel.md.'
+- at: 2026-12-08 17:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691208-170806-follow-on-to-nesttools-channel no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-08 17:16
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-25691208-170806-follow-on-to-nesttools-channel on tony-dell still dirty
+    — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-08 17:19
+  from: chaba
+  text: 'merge-sweep: merged da5c5b00 (dispatch/25691208-170806-follow-on-to-nesttools-channel from tony-dell) ->
+    origin/main — marked verified (exit_code=0; outcome doc dispatch-outcome-25691208-170806-follow-on-to-nesttools-channel.md)
+    — auto-closed'
+- at: 2026-12-08 17:19
+  from: local
+  text: 'pub milestone: card verified: nesttools-channel-aware-decls-ada-voice on idc03 — merged da5c5b00 (dispatch/25691208-170806-follow-on-to-nesttools-channel
+    from tony-dell) -> origin/main — verified — aut — merged da5c5b00 (dispatch/25691208-170806-follow-on-to-nesttools-channel
+    from tony-dell) -> origin/main — verified — auto-closed [evt-199e1f2fdadabc10]'
+- at: 2026-12-08 17:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691208-170806-follow-on-to-nesttools-channel,
+    branch dispatch/25691208-170806-follow-on-to-nesttools-channel on tony-dell'
+- at: 2026-12-08 17:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 17:20
+  from: chaba
+  text: 'session-end checkpoint 2c620ba0: 2 leftover file(s) committed'
+- at: 2026-12-08 17:20
+  from: chaba
+  text: pushed dispatch/25691208-170806-follow-on-to-nesttools-channel to origin
+- at: 2026-12-08 17:20
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 231.9s)
+- at: 2026-12-08 17:20
+  from: chaba
+  text: auto-merged 32db64f6 (dispatch/25691208-170806-follow-on-to-nesttools-channel) → origin/main
+claim:
+  since: 2026-12-08 17:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 17:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691208-170806-follow-on-to-nesttools-channel.md

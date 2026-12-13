@@ -35,3 +35,30 @@ class ValidateRefsTests(unittest.TestCase):
         self.assertIsNone(VALIDATOR.resolve_ref(
             "evals/opencode-lane/profiles/ops-readonly/fixture/verify.py",
             "docs/ssot/kanban/cards/example.yml", {}))
+
+    def test_list_item_selector_resolves(self):
+        # indexes[id=mddb] selects the entry of the `indexes` list whose
+        # `id` matches — used by ssot.data-catalog.yml refs into
+        # infrastructure/ssot.search-indexes.yml.
+        files = {
+            "docs/ssot/infrastructure/ssot.search-indexes.yml": {
+                "indexes": [
+                    {"id": "mddb", "kind": "http-api"},
+                    {"id": "board-api", "kind": "http-api"},
+                ]
+            }
+        }
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "infrastructure/ssot.search-indexes.yml#indexes[id=mddb]",
+            "docs/ssot/infrastructure/ssot.data-catalog.yml", files))
+
+    def test_list_item_selector_missing_id_fails(self):
+        files = {
+            "docs/ssot/infrastructure/ssot.search-indexes.yml": {
+                "indexes": [{"id": "mddb"}]
+            }
+        }
+        err = VALIDATOR.resolve_ref(
+            "infrastructure/ssot.search-indexes.yml#indexes[id=nope]",
+            "docs/ssot/infrastructure/ssot.data-catalog.yml", files)
+        self.assertIn("missing key", err)

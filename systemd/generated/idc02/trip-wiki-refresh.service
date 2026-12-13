@@ -5,3 +5,4 @@ Description=Daily Cape Town trip wiki + calendar refresh (Drive sources -> QC ->
 Type=oneshot
 TimeoutStartSec=1800
 ExecStart=%h/.local/bin/trip-wiki-refresh.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job trip-wiki-refresh --host idc02 --unit %n

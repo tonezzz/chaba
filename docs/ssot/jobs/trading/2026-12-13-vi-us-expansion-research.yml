@@ -1,0 +1,51 @@
+title: 'VI-US expansion research — foreign-stock rails for Thai residents (vi-us-expansion)'
+subtitle: docs/reports/vi-us-expansion-research-2026-12-13.md — rail comparison + recommendation
+icon: chart-line
+
+decision:
+  summary: >
+    Research card (no build). Compared 7 rails for a TH resident buying US
+    equities: NEXT INVEST/KTX, TNS Global, Webull TH, Interactive Brokers,
+    Trading212, Phillip TH, AASTOCKS. Recommendation: US *data* leg needs no
+    broker (vi-score/vi-backtest already cover ~89 US names via Yahoo;
+    vi-paper.py is TH-only by construction — a US paper leg is a universe
+    flag + cost model + ledger sections). For real capital: NEXT INVEST/KTX
+    primary (local, advertised no-min commission, free W-8BEN/funding,
+    consolidated portfolio), IBKR secondary (best cost-at-scale + only
+    programmatic export via Flex/API), Webull TH strongest fee challenger.
+    TNS Global viable via existing acct 2039791 but its site is down and
+    fees unverified; settlement-email ingestion likely extends the
+    settrade-email pattern.
+  data_findings: >
+    (1) *.thanachartsec.com unreachable from 3 hosts + jina.ai — real outage;
+    TNS Global fee table (JS-rendered, API-backed) unrecoverable; Wayback has
+    shell only. Re-scrape post-recovery or in-app. (2) KTX fee schedule is
+    behind login/app; marketing terms verified (no min commission, free
+    W-8BEN, free Krungthai NEXT funding, same-day USD deposit, real-time FX).
+    (3) KTX public market-data API recipe verified earlier same day (card
+    comms); trading UI + fees remain authed. (4) IBKR for TH residents =
+    IBKR LLC; Lite $0 US stocks/ETFs, Pro $0.005/sh min $1 fixed or tiered
+    min $0.35; FX manual 0.20bp min $2 or AutoFX ~0.03%; fractional $1 min.
+    (5) Webull TH = SEC-TH entity, 0.10% no-min US commission (0.15%
+    overnight), $1 fractional, 24h, no min deposit (THB 20 bank min);
+    ttb Touch "My Wealth" integration live since 2026-09.
+  alternatives_evaluated: >
+    Phillip TH skipped (50k THB min deposit, 0.20-0.35% US commission,
+    1,000 THB/round/currency out-transfer). Trading212 skipped (0.15% FX
+    fee, UK entity, weaker TH funding story vs Webull/KTX). AASTOCKS skipped
+    (HK broker, weak TH retail onboarding). Kasikorn/TISCO foreign desks
+    noted as dominated (min $4.99 + per-share fees vs KTX no-min/Webull 0.10%).
+  caveats: >
+    TNS Global commission/FX numbers UNVERIFIED — do not size money on promo
+    claims alone; re-check fee table when site returns. KTX "no minimum
+    commission" is marketing — per-market detail unconfirmed. Thai tax
+    treatment of US gains/dividends unresolved (W-8BEN handles US withholding
+    only). IBKR Lite $0 terms for TH residents should be confirmed at
+    application. All fee figures are point-in-time published rates.
+  files:
+    - docs/reports/vi-us-expansion-research-2026-12-13.md
+    - docs/ssot/jobs/trading/2026-12-13-vi-us-expansion-research.yml
+  verify: >
+    Read docs/reports/vi-us-expansion-research-2026-12-13.md — comparison
+    table + recommendation + open items. Re-verify TNS Global fees by
+    fetching global-investment.thanachartsec.com when reachable.

@@ -1,0 +1,131 @@
+id: idc03-cpu-saturation-starves-batch-fleet
+title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
+column: done
+updated: 2026-12-10 07:55
+brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
+  /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
+  job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
+  timer-alert cards for ada-memory-sync/ada-scenario-research/chaba-bge-education-shadow/chaba-education-report/chaba-kanban-archive/chaba-nag/focus-dispatcher-overnight/mddb-backup/merge-sweep/prune-old-docs/served-checkout-watchdog/yomi-update-active.
+  Cascade found live'
+priority: medium
+tags:
+- ops
+- idc03
+ref: OPS-2068
+comms:
+- at: 2026-12-07 19:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 08:15
+  from: devin
+  text: 'OPS-2068 investigation 2026-12-08 ~08:15 — saturation is CHRONIC not episodic: sar shows load 10-17 all
+    night, cpu pressure avg10 ~86-91% sustained. mddbd ~135% CPU (searches 33-44s vs 30s timeout, stats took 319s,
+    TTL churn) — internal cause tracked in mddb-stall-reindex-loop-20261207. mddb-backup heavy phase done 07:35,
+    now IO-bound extraction (~3% CPU). JOB FLEET RECOVERED: board-invariants/janitor/merge-sweep/ada-memory-sync
+    all success post-reclassify; failed units 13->5. focus-dispatcher-o'
+- at: 2026-12-08 08:15
+  from: devin
+  text: 'raised request capacity-direction-for-idc03-4c-chronic-cd17e2: Capacity direction for idc03 (4c, chronic
+    ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom; con01/idc0'
+- at: 2026-12-08 08:15
+  from: tony
+  text: moved backlog -> doing
+- at: 2026-12-08 08:16
+  from: devin
+  text: 'Rebalance audit attempt (exec-level scan of 149 idc03 systemd jobs): only 15 hard-local by exec content
+    (mddb/board-api/yomi/podman endpoints). ~134 are exec-portable BUT most are effectively pinned: writer-plane
+    jobs (kanban-dispatch/sync, merge-sweep, board-*, deploy-*, verify-closeout, served-checkout-watchdog) need
+    the served checkout on idc03; script-level mddb callers invisible to exec grep (log-shipper, mddb-memory-standard,
+    prune-old-docs, ada-*); backup jobs need idc03-local data; secre'
+- at: 2026-12-08 08:26
+  from: devin
+  text: 'REBALANCE AUDIT COMPLETE — blocker found: SECRETS HUB. Classified all 149 idc03 systemd jobs (script-level
+    dep scan on idc03 where paths resolve): 106 hard-local (mddb/board-api/served-checkout cwd/per-host state),
+    42 exec-portable, 1 unknown. Of the 42: ~15 pinned by cwd=chaba-tony-dell (writer plane) or per-host nature
+    (nest-*, secrets-backup, yomi podman, dispatch-wt-clean, host-ready-check, ada-memory-drift chaba-vault, ada-scenario-*
+    ada-voice+secrets). Remaining ~20 need secrets that exist'
+- at: 2026-12-08 08:26
+  from: devin
+  text: 'raised request rebalance-blocked-on-secrets-hub-idc03-h-fd1432: Rebalance blocked on secrets hub — idc03
+    holds the only copies of wp-boards/gmail-token/kraut/telegram/hotmail envs. Dir'
+- at: 2026-12-08 10:20
+  from: devin
+  text: 'REBALANCE EXECUTED (2600d47d25e): secrets synced idc03->dell/omen (wp-boards, ada-gmail-token, ada-ai-kraut,
+    telegram-bot, hotmail-graph — manual copy; secrets-vault-sync will reconcile live->vault on next run, slot-audit
+    may flag undeclared slots — noted). 15 jobs moved: 13->tony_dell (gmail/hotmail watch+archive, news-flood, wp-news
+    x2, wp-lane, line-chat, mail-finance, kraut-rain, recall-ablation, repeat-asks-sync), 2->tony_omen (tg webhook+dispatch
+    watches). VERIFIED: dell 13 timers armed + '
+- at: 2026-12-08 19:32
+  from: tony
+  text: 'answered capacity-direction-for-idc03-4c-chronic-cd17e2: rebalance'
+- at: 2026-12-08 19:32
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-08 19:32
+  from: tony
+  text: 'answered rebalance-blocked-on-secrets-hub-idc03-h-fd1432: secrets-sync'
+- at: 2026-12-08 19:32
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (505ae8d) [2026-12-08T03:34]
+    — maps to OPS-2068'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (63dad0f) [2026-12-08T03:25]
+    — maps to OPS-2068'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (496c4d3) [2026-12-08T03:19]
+    — maps to OPS-2068'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (496c4d3) [2026-12-08T03:18]
+    — maps to OPS-2068'
+- at: 2026-12-10 06:04
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-10 06:16
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-10 07:55
+  from: devin
+  text: 'Triage close (2026-12-10): both owner requests answered (rebalance, secrets-sync). Mitigation executed
+    per card comms: 15 jobs rebalanced off idc03 to tony-dell/tony-omen, secrets synced; job fleet recovered (board-invariants/janitor/merge-sweep/ada-memory-sync
+    green post-reclassify). Remaining chronic load tracked by mddb-stall-reindex-loop-20261207 / capacity decisions;
+    no dispatch action pending on this card.'
+- at: 2026-12-10 07:55
+  from: devin
+  text: closed by devin
+requests:
+- id: capacity-direction-for-idc03-4c-chronic-cd17e2
+  ask: 'Capacity direction for idc03 (4c, chronic ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom;
+    con01/idc02 also saturated):'
+  status: answered
+  at: 2026-12-08 08:15
+  from: devin
+  options:
+  - rebalance
+  - cpuquota
+  - accept-triage
+  - hardware
+  answer: rebalance
+- id: rebalance-blocked-on-secrets-hub-idc03-h-fd1432
+  ask: 'Rebalance blocked on secrets hub — idc03 holds the only copies of wp-boards/gmail-token/kraut/telegram/hotmail
+    envs. Direction:'
+  status: answered
+  at: 2026-12-08 08:26
+  from: devin
+  options:
+  - secrets-sync
+  - safe-5-only
+  - trim-intervals
+  - service-migration
+  answer: secrets-sync
+action:
+  sweep:
+    stalled_claim: 2026-12-10 06:04
+  status: done

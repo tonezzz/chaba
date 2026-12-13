@@ -1,0 +1,189 @@
+id: news-sentiment-auto-eval
+title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
+column: backlog
+updated: 2026-12-13 18:36
+brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
+  job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
+  continuous evidence.
+priority: medium
+tags:
+- gold
+- set
+- news
+- sentiment
+- eval
+spec: 'Add a scheduled eval in the gold lab (experiments/gold-thb-usd-causality/): weekly timer (e.g. Sun 07:00
+  tony_dell, after the 06:30 daily sentiment job) that runs the sentiment-variant machinery from score_window.py
+  — sentgate/sentaug/sentsolo vs the threshold baseline — against news_sentiment_xau.csv (legacy mirror), news_sentiment_thb.csv,
+  news_sentiment_set.csv as coverage accumulates.
+
+
+  Output: append one JSON line per run to data/sentiment_eval.jsonl (or extend scored_window.json — pick the lighter
+  fit): {date, asset, variant, metric, value, n_scored_days, window, low_power: bool}. Journalctl carries the human
+  summary.
+
+
+  LOW-POWER GUARD: with <~60 scored days (and thb/set trailing windows are autocorrelated — effective n is lower)
+  label every eval low_power:true and do NOT emit a verdict; the job exists to accumulate the evidence trail, not
+  to decide early. Report Wilson CI where the harness already computes it.
+
+
+  Registration: ssot.jobs.yml entry + rendered units (lab jobs live on tony_dell; follow the gold-thb-usd-lab job
+  pattern). Must not interfere with the daily 06:30 chain — read-only on data/, writes only its own eval log.
+
+
+  Consumers: OPS-2273 open request (sentiment-as-feature decision), the ~2027-01-04 scorer-flip gate, and OPS-2290
+  (live-series vs GDELT-hist comparison needs the same variant definitions).
+
+
+  Done-when: job registered + rendered + first eval output verified on tony-dell; outcome doc notes cadence and
+  low-power labeling.'
+ref: OPS-2293
+comms:
+- at: 2026-12-13 13:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 13:10
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 13:10
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 13:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.45 > 0.7)'
+- at: 2026-12-13 13:10
+  from: con01
+  text: claimed
+- at: 2026-12-13 13:10
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 13:11
+  from: chaba
+  text: started devin-task-20261213-131123-add-a-scheduled-eval-in-the-go on con01 (dispatch executor=claude)
+- at: 2026-12-13 13:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: attempt-1 branch
+    ne; `lane_gate.py review` is safe to run every attempt: it writes the dated report p; lane_gate `review` writes
+    `<date>-promotion-review.json` — a second same-day rev; news_sentiment.csv coverage started 2026-12-05; only
+    ~3 OOS prediction days exis; A same-day second `lane_gate.py review` overwrites `<date>-promotion-review.json;
+    Declaring a job in ssot.jobs.yml without running render-jobs.'
+- at: 2026-12-13 13:17
+  from: devin
+  text: 'in progress on con01: score_window.py refactored (build_predictions() extracted, loaders parametrized —
+    daily chain unchanged), sentiment_eval.py written (xau via score_window machinery; thb/set via generic own-trend
+    threshold baseline, same sentgate/sentaug/sentsolo defs; AR(1) effective-n low-power guard <60). Next: verify
+    first eval on tony-dell, then ssot.jobs.yml + rendered units.'
+- at: 2026-12-13 13:23
+  from: devin
+  text: 'DONE (commit 5078a5c7b9b, dispatch branch — not pushed per dispatch rules). sentiment_eval.py: weekly per-asset
+    sentgate/sentaug/sentsolo vs threshold baseline -> data/sentiment_eval.jsonl ({date,asset,variant,metric,value,n_scored_days,n_eff_days,window,low_power,wilson90_ci,...}).
+    xau reuses score_window.build_predictions() verbatim (refactor extracted it, main() output verified identical);
+    thb/set run the same variant block on an own-trend Sharpe-searched baseline (thb flips USD/THB->baht ter'
+- at: 2026-12-13 13:31
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261213-131123-add-a-scheduled-eval-in-the-go/transcript.json
+    | devin-task-2'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 13:31
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 13:31
+  from: chaba
+  text: pushed dispatch/20261213-131123-add-a-scheduled-eval-in-the-go to origin
+- at: 2026-12-13 13:31
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because a p — close will block until merged"
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-131123-add-a-scheduled-eval-in-the-go,
+    branch dispatch/20261213-131123-add-a-scheduled-eval-in-the-go'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-131123-add-a-scheduled-eval-in-the-go on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261213-131123-add-a-scheduled-eval-in-the-go conflicts with origin/master: experiments/gold-thb-usd-causality/score_window.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261213-131123-add-a-scheduled-eval-in-the-go:
+    1 commit(s) conflict with origin/master '
+- at: 2026-12-13 18:17
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:36
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:36
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:36
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261213-131123-add-a-scheduled-eval-in-the-go/transcript.json
+    | devin-task-20261213-131123-add-a-scheduled-eval-in-the-go.service: Consumed 1min 17.459s CPU time, 349.5M
+    memory peak, 0B memory swap peak.'
+  sweep:
+    session_gone: 2026-12-13 13:32
+    conflict_sig: 5078a5c7b9b3|experiments/gold-thb-usd-causality/score_window.py
+claim:
+  since: 2026-12-13 13:10
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261213-131123-add-a-scheduled-eval-in-the-go: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/gold-thb-usd-causality/score_window.py. Merge con01:
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-13 17:49
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-13 queue

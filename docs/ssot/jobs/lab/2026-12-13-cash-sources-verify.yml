@@ -1,0 +1,59 @@
+title: cash-sources-verify — My-Portfolio cash_summary.json gaps audit
+subtitle: Card cash-sources-verify (OPS-2288) — BANPUU disposition resolved; remaining gaps are app-side pulls only
+icon: search
+
+report:
+  status: completed
+  completed_at: 2026-12-13
+  summary: |
+    Audited live ~/bank-harvest/cash_summary.json on tony-dell
+    (generated 2026-12-13T13:09+07) against the TTB Wealth M007
+    statement series and gdrive bank-statements folders.
+
+    BANPUU DISPOSITION — RESOLVED (card item 4): NOT lost, NOT
+    cashed out, NOT moved to another broker. It was the Bangchak
+    amalgamation swap. Banpu PCL (BANPU, renamed BANPUU eff.
+    2026-07-17 to free the ticker) + Banpu Power (BPP) merged into
+    NewCo "Banpu PCL" trading as BANPU; registrar accepted
+    2026-07-31, delist effective 2026-08-03, first trade 08-04.
+    Final swap ratio 1 BANPUU -> 0.38242 NewCo (announced
+    2025-12-26 after the BPP general offer; initial 0.35575 was
+    pre-offer). Statement evidence (acct 01-203979-0, Cash
+    Balance): Dec-2025 BANPU 31,900 @ cost 15.97860; Jul-2026
+    BANPUU B/F 31,900 (price 0.00, suspended) + BANPU IN 12,199;
+    Aug-2026 BANPUU OUT 31,900 -> C/F 0, BANPU 12,199 @ 14.50 =
+    176,885.50 THB. Math: 31,900 x 0.38242 = 12,199.18 -> 12,199.
+    Cost basis carried pro-rata (~41.78/sh). No cash leg — the
+    Aug cash statement is all 0.00, C/F 0.47.
+
+    REMAINING GAPS — all verified as app-side pulls (board
+    request raised on the card):
+    - KTB WealthFolio: newest gdrive PDF
+      202609-KTBStatement_20260901_* still says "Last updated
+      30 April 2026" — the consolidated statement itself is
+      Apr-2026 vintage; needs a fresh pull in Krungthai NEXT.
+    - KTB savings e-statement also stops at
+      202604-Statement_27APR2026 (yearly on-request); collector
+      already flags it stale in the account note.
+    - TTB bank: balances unknowable from email — TTB sends
+      e-statements via TTB Touch only (prior dig: 93 msgs, zero
+      statements). txns.db bank='ttb' now carries 25 transfer
+      rows (pass-through confirmed, ~954k out / ~21k in,
+      2022-05..2026-06).
+    - TTB Wealth M007 series on gdrive has TWO holes: Jan-Jun
+      2026 missing entirely (202601-Dec-30-2025 then 202608-Jul,
+      202609-Aug) and Sep-Nov-2026 not yet uploaded. Latest =
+      2026-08-31.
+    - eToro: zero hits in gmail-bank.jsonl and txns.db (banks:
+      kasikorn, ktc, ttb) — newsletters only per prior dig;
+      holdings status is Tony's to confirm.
+
+    CODE CHANGE: experiments/portfolio-snapshot/live/
+    cash_positions.py — new gaps[] entry when the latest TTB M007
+    as_of is >45d old ("newer M007s not on gdrive; download from
+    TTB Wealth online"). Fires today (Aug-31 -> 104d).
+
+    VERIFY: run collector on tony-dell (bank-harvest venv,
+    ~/CascadeProjects/chaba checkout) -> cash_summary.json gains
+    the freshness gap; page Education:My-Portfolio renders it
+    under the cash table (gaps[:4]).

@@ -1,0 +1,31 @@
+{
+ "unit": "ansible/playbooks/devin-desktop-update.yml",
+ "slug": "ansible-playbooks-devin-desktop-update-yml",
+ "audited_at": "2026-12-12T21:45:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Fleet Devin Desktop (.deb) update on the devin_desktop_hosts inventory group: preflight gate -> snapshot installed debs -> apt state=latest on devin-desktop+windsurf -> version verify -> block/rescue rollback (gdrive pool fetch + apt --allow-downgrades) -> best-effort gdrive snapshot pool sync/prune, with post_verify preflight.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Target group verified: hosts: devin_desktop_hosts = {tony-dell, tony-omen, tony-macbook, mn01} exactly mirrors ubuntu_desktops per the hosts.yml comment ('keep scoped — add a host only when the package is actually installed'); all four are Linux hosts where the windsurf-stable apt repo applies — kk-mac/macos correctly absent.",
+  "Prep/plan/apply/verify symmetry per ssot.ansible-change-procedure.yml: preflight.yml imported at both ends (preflight + post_verify profiles, generic), --check --diff dry-run documented in the header, disruptive-class approval note explicit ('run --check --diff first and get explicit approval'), become:true justified by dpkg/apt.",
+  "Rollback exceeds the workflow default and is layered: local per-user rollback dir (newest-2 debs per package pruned) -> rescue fetches missing debs from the shared gdrive pool BEFORE reinstall -> apt-get --allow-downgrades -> assert that post-rollback dpkg-query version contains dd_before, failing loudly on manual-repair-needed rather than claiming success.",
+  "Pool contract is consistent across the fleet: gdrive:backups/devin-snapshots/desktop/<pkg>_<ver>_amd64.deb matches devin-snapshot-ctl.yml's desktop listing/prune/restore naming and the cli-update counterpart's pool layout; upload/prune are best-effort (failed_when:false + explicit warn task) so snapshot ops can never fail the update.",
+  "Scheduled path is declared: ssot.jobs.yml job devin-fleet-update (tony_dell, daily 05:40) runs this playbook via scripts/devin/devin-fleet-update.sh with reachability probing; job evidence trail exists under docs/ssot/jobs/infrastructure/2026-12-03-devin-desktop-fleet-update.yml + 2026-12-04-devin-snapshot-gdrive-pool.yml.",
+  "Honest edge semantics: unreachable portable hosts fail the recap (documented), --limit guidance given; assert fails the host that lacks devin-desktop rather than silently skipping a group/host mismatch."
+ ],
+ "drift_or_risk": [
+  "MINOR/coverage gap (filed as follow-up card): ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software, but there is NO `devin_desktop` capability — the desktop package's presence/version on the four devin_desktop_hosts is verified only by this update playbook's own asserts, never by the declared-capability audit lane. Asymmetric with the CLI lane.",
+  "MINOR: windsurf transitional version is queried without an installed-check (unlike devin-desktop's rc==0 assert); on a host where windsurf is absent dd_windsurf_before='' degrades the rollback spec to a MISSING echo and the rescue reinstall would cover only devin-desktop — acceptable because the .deb pair installs together and apt state=latest would install windsurf anyway, but the assert asymmetry is real.",
+  "MINOR: `apt state=latest` will INSTALL windsurf/devin-desktop on a group member missing them (apt semantics) rather than failing — mitigated by the pre-assert on devin-desktop only; windsurf absence would be silently installed, not flagged."
+ ],
+ "followups": [
+  {"kind": "card", "ref": "conformance-devin-desktop-capability", "note": "Declare a devin_desktop capability in ssot.host-software.yml (probe: dpkg-query -W devin-desktop) so the weekly host-ready-check covers the desktop lane symmetrically with devin_cli, or document why GUI packages are out of scope."}
+ ],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; ansible-lint run (65 warnings, all stylistic — jinja spacing, name[template], risky-shell-pipe — consistent with the playbook corpus, none blocking); cross-checked devin_desktop_hosts vs ubuntu_desktops + ssot.host-software.yml capabilities + ssot.jobs.yml devin-fleet-update + job evidence files; pool paths verified identical across devin-cli-update.yml / devin-snapshot-ctl.yml."
+}
