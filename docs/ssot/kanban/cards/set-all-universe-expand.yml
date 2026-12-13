@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
-column: backlog
-updated: 2026-12-13 10:37
+column: doing
+updated: 2026-12-13 10:39
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -68,9 +68,12 @@ comms:
 - at: 2026-12-13 10:37
   from: tony
   text: queued for processing
+- at: 2026-12-13 10:39
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -110,4 +113,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 10:39
