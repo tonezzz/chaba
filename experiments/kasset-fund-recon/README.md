@@ -1,0 +1,56 @@
+# kasset-fund-recon
+
+Reconciliation of Tony's KAsset (K-Cyber Invest / K PLUS / Wealth PLUS)
+fund trading history — three sources merged into one ledger:
+
+1. **Trade-confirm emails** — Hotmail (2013+) + Gmail `aorandtuk` (2011-12)
+   via Graph/Gmail API. `role=confirm` rows carry units+NAV+amount
+   (authoritative fills); `role=order` rows are order-level acks.
+2. **KAsset statement PDFs** — "Statement of Outstanding Units" /
+   "Consolidated Statement" (ID-encrypted, decrypted with national ID).
+   Parsed snapshots in `inputs/kasset-stmts/trading_account_snaps.json`.
+3. **KBank PDFs** — monthly consolidated statements + savings-account
+   statements in `~/bank-harvest/pdf-index.db` (FTS). Era B only.
+
+## Layout
+
+- `kasset-recon.py` — recon engine. Writes `kasset_ledger.jsonl`,
+  `kasset_recon_report.txt`, `kasset_summary.json` into
+  `$BANK_HARVEST_DIR` (default `~/bank-harvest`). Inputs fall back to
+  `inputs/` when the live files are absent, so era A runs standalone.
+- `harvest/kasset-harvest.py` — Hotmail Graph harvest ->
+  `kasset_trades.jsonl` (needs `~/bank-harvest/hotmail-graph.py` +
+  `~/.config/secrets/hotmail-graph.env`).
+- `harvest/kasset-gmail-harvest.py` — Gmail harvest ->
+  `kasset_trades_gmail.jsonl` (needs `~/bank-harvest/gmail-index.py` +
+  `gmail-bank.jsonl` index).
+- `live/my_funds.py` — renders `Education:My-Funds-Portfolio` via
+  board-api `/lesson`; posts only when content changes.
+- `inputs/` — committed snapshot of trades + statement parses (durable
+  copy; live files on tony-dell `~/bank-harvest/` are authoritative).
+
+## Eras
+
+- **A — K-Cyber Invest 2011-2017**: statement-anchored avg-cost ledger.
+  Confirmed units can only sell confirmed units; excess outflows and
+  snapshot residuals become `auto_*` estimated flows (K-MONEY
+  auto-subscriptions and un-emailed orders never generated confirms).
+  Realized ≈ −฿390k, dominated by K-GOLD (−฿409k, gold bear market).
+- **B — K PLUS / Wealth PLUS 2024-2026**: monthly statement snapshots +
+  bank-verified cash legs + K PLUS switch acks. Redemptions ฿4.97M,
+  subscriptions ฿5.60M, realized ~+฿24k.
+
+## Known gaps (flagged in report)
+
+- KFI3MAF/KFI6MAQ realized unknown (positions predate email coverage).
+- K-OIL `end_units=13,150` — final exit Oct-2015→Dec-2015 uncaptured.
+- K PLUS direct orders generate no emails; era B relies on statements
+  + bank cash legs.
+- Statement PDFs and `pdf-index.db` are NOT in git (size/PII) — era B
+  needs tony-dell's `~/bank-harvest/`.
+
+## Ops
+
+- `kasset-trade-harvest` (weekly, tony-dell): both harvesters + recon.
+- `kasset-my-page` (30m, tony-dell): recon + page upsert.
+- Declarations: `docs/ssot/infrastructure/ssot.jobs.yml`.

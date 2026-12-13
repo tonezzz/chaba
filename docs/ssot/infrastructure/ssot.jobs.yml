@@ -6345,6 +6345,40 @@ jobs:
     off-switch file;
     disable by removing this entry or systemctl --user stop
     chaba-bank-statement-harvest.timer.'
+- id: kasset-trade-harvest
+  name: KAsset fund trade-email harvest — Hotmail+Gmail -> trades.jsonl, then recon
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 05:30:00'
+  persistent: true
+  timeout: 30m
+  exec:
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-gmail-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 kasset-recon.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  note: 'Weekly KAsset/KBank fund trade-email sweep (experiments/
+    kasset-fund-recon). kasset-harvest.py pulls ka.cyberinvest/wealthplus/
+    KPLUS mail via Graph (hotmail-graph.py + hotmail-graph.env); gmail
+    variant pulls the 2011-12 aorandtuk archive via gmail-index.py. Both
+    write ~/bank-harvest/kasset_trades{,_gmail}.jsonl (BANK_HARVEST_DIR
+    override; outputs never land in the repo). Chain ends with
+    kasset-recon.py -> kasset_ledger.jsonl + kasset_recon_report.txt +
+    kasset_summary.json. Durable data snapshot committed under
+    experiments/kasset-fund-recon/data/.'
+- id: kasset-my-page
+  name: My-Funds-Portfolio wiki page — KAsset recon upsert
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 kasset-recon.py >> %h/bank-harvest/kasset-recon.log 2>&1 && python3 live/my_funds.py >> %h/bank-harvest/my_funds.log 2>&1'
+  note: 'Re-runs kasset-recon.py (cheap, local files only) then re-files
+    Education:My-Funds-Portfolio via board-api /lesson ONLY when rendered
+    content changes (sha1 state in ~/bank-harvest/my_funds_state.json).
+    Era A = statement-anchored K-Cyber 2011-2017; era B = K PLUS monthly
+    positions + bank-verified cash flows 2024-.'
 - id: cot-collector
   name: CFTC COT collector — weekly managed-money positioning -> market_cot
   host: tony_dell
