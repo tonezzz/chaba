@@ -1,6 +1,6 @@
 id: wp-lane-timeline-empty-items-session-ids-gone
 title: wp-lane-timeline writes items=0 — session= ids gone from ada-ai-kraut journal
-column: backlog
+column: doing
 updated: 2026-12-13 13:13
 brief: 'Found during OPS-2274 dispatch 2026-12-13. After un-sticking wp-lane-timeline.timer (every:15m -> on_calendar
   *:0/15), the canonical idc03 job fires correctly but reports items=0 and overwrote WP timeline_block post 872
@@ -32,10 +32,17 @@ comms:
 - at: 2026-12-13 13:13
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 13:13
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 13:13
