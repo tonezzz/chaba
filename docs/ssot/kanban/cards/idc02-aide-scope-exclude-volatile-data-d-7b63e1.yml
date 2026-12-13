@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
 column: backlog
-updated: 2026-12-13 14:25
+updated: 2026-12-13 14:29
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -191,6 +191,13 @@ comms:
   from: devin
   text: 'raised request approve-applying-the-verified-aide-resco-a7f6da: Approve applying the verified aide rescope?
     Chosen: (a) negative-rule drop-in /etc/aide/aide.conf.d/99_zz-chaba-volatile'
+- at: 2026-12-13 14:29
+  from: devin
+  text: 'duplicate-dispatch consolidation: a parallel run (141157) committed the same decision at 14:21; I merged
+    its branch into mine and kept its spec-scoped idc02-only implementation (99_z_chaba_excludes + gated tasks +
+    13-path verify loop). Added from my run: pre-mutation backup now covers aide.conf.d/ + /etc/default/aide, independent
+    aide --init db-level verification, Checksums=H=11-algorithms detail. ansible --check --diff --limit idc02 -e
+    audit_aide_apply=true -e card_id=<card>: changed=2 (drop-in'
 action:
   type: dispatch
   status: failed
