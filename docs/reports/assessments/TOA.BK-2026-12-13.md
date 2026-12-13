@@ -1,7 +1,7 @@
 ---
 sym: TOA.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -63,8 +63,9 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
+- Decision: `[ ] buy`  **[x] watch**  `[ ] reject`
+- Size / entry plan: n/a (watch — no position)
+- What would change my mind: a pullback toward ~13-14 THB, OR two more quarters of earnings growth proving the rally is deserved. (Tony verdict 2026-12-13, agreed with Devin suggestion.)
 - What would change my mind:
 
 <!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
