@@ -1,0 +1,94 @@
+job: classifier-staging-impossible-envelopes
+title: queue-time work-type gate — branch/code-class cards never get an opencode lane_envelope
+date: 2026-12-13
+domain: board
+card: classifier-staging-impossible-envelopes (OPS-2338)
+summary: >-
+  Root cause of the 2026-12-12/13 profile-admission-refusal plague
+  (card devin-lane-rate-limit-governance comms, KNB-2301): the
+  queue-time classifier stamped executor=opencode + stage:S3
+  lane_envelopes onto cards whose work the lane can never execute —
+  the staged window only admits read_only/report (writable roots
+  evals/opencode-lane/out/ + reports/) and branch-code is
+  status:disabled until S5. KK_MAC_MUTATING_RE caught imperative
+  verbs but missed code work phrased around nouns ("edit the
+  classifier", "update board-api", "change scripts/x.py"). New
+  dispatch_repos.lane_code_intent is the work-type gate: explicit
+  class markers (branch-code, code change, writes outside the lane
+  roots) plus change-verb x code-surface proximity with inflection-
+  safe verb forms, a same-clause negation guard ("no service
+  changes"), and repo-path targets outside the writable roots.
+  _lane_envelope_plan refuses with reason 'code-intent';
+  lane_envelope_fallback then pins executor=devin (free_lane + no
+  lane evidence) and the reason lands in queue comms — the visible
+  note the card asked for. board_views.build_staged_action mirrors
+  the gate for the /board/envelope-draft read path so a draft can
+  never propose an impossible envelope either.
+changes:
+  - >-
+    scripts/board/dispatch_repos.py — STAGED_CODE_CLASS_RE /
+    STAGED_CODE_VERB_RE / STAGED_CODE_SURFACE_RE /
+    STAGED_CODE_PATH_RE / STAGED_CODE_NEG_TAIL_RE + lane_code_intent();
+    _lane_envelope_plan returns (None, "code-intent") after the
+    mutating-intent check. Recall-biased by design: a false positive
+    costs one executor=devin fallback; a false negative stages an
+    envelope that burns admission retries.
+  - >-
+    scripts/board/board_views.py — _staged_code_intent() lazy-imports
+    dr.lane_code_intent (fails open: the draft path writes nothing,
+    the queue path is the hard gate); build_staged_action emits a
+    work-type-gate problem and builds no lane_envelope for
+    code-class cards.
+  - >-
+    tests/board/test_lane_envelope_staging.py — regression: a
+    code-change card queued end-to-end carries no action.lane_envelope
+    and pins executor=devin with 'code-intent' in comms; a
+    read-only card naming code paths still stages; LaneCodeIntentTest
+    covers the detector + the fallback reason slug.
+verification:
+  - >-
+    pytest tests/board/test_lane_envelope_staging.py — 57 passed.
+  - >-
+    pytest tests/board/test_executor_contract.py
+    tests/board/test_queue_starvation.py — 172 passed (includes the
+    _staged_lane_defer no-burn proof: wrong_stage/quota_exceeded/
+    kill_switch defer without burning an attempt).
+  - >-
+    pytest tests/board/test_queue_time_classify.py
+    tests/board/test_codemod_lane_gate.py
+    tests/jev/test_lane_classify_probe.py — 83 passed.
+  - >-
+    Live-board scan: 32 of the free_lane cards now flag code-intent —
+    spot-checked, all genuine code/config/mutation work (cms rewires,
+    ansible playbooks, mddb rollout, policy bypasses); read-only
+    audits (conformance-sweep-*, investigations) pass.
+notes: >-
+  Spec point (2) verified, no code needed: while idc02's lane sits
+  below S3 the claim-side _staged_lane_defer (runner-agent.py)
+  treats wrong_stage/quota_exceeded/kill_switch as transient and
+  holds the card queued with a board-visible note — no attempt
+  burned (test_executor_contract.test_staged_envelope_wrong_stage_
+  defers_without_attempt). Lane stage state is per-host; a static
+  queue-side suppression flag was judged unnecessary because the
+  defer already prevents the burn and the envelope becomes usable
+  the day the lane promotes.
+lessons:
+  - >-
+    KK_MAC_MUTATING_RE is a flat verb list shared with kk_mac_route —
+    it deliberately excludes write/edit/produce, so code work phrased
+    as "edit/update/change <code noun>" walked straight through to
+    envelope staging. Noun-gated verb proximity is the pattern that
+    separates "update the classifier" (code) from "update the
+    report" (lane output).
+  - >-
+    Regex traps hit while building the detector: 'chang'\w* matches
+    the noun 'changelog', 'edit'\w* matches 'editor', verb regexes
+    without a trailing \b match inside 'create_issue', and
+    hyphenated filenames like 'devin-desktop-update.yml' contain
+    verb-shaped tokens — inflect the alternatives and bound both
+    sides.
+  - >-
+    'no service changes' / 'no production agent changes' are the
+    lane's own constraints, not work intent — a same-clause negation
+    guard (negation + <=4 words before the verb, no sentence
+    punctuation between) is required or read-only specs self-flag.
