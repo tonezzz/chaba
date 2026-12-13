@@ -334,9 +334,19 @@ comms:
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 20:02
+  from: idc02
+  text: claimed
+- at: 2026-12-13 20:02
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 20:02
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 21:02'
 action:
   type: dispatch
-  status: queued
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -377,7 +387,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
@@ -387,8 +397,9 @@ action:
   result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
     idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
     a declared matching subject_host + mcp_debug allowlist'
+  runner: idc02
 claim:
-  since: 2026-12-13 18:32
+  since: 2026-12-13 20:02
 requests:
 - id: the-card-jobrun-regress-ada-oc-6783be
   ask: The card jobrun-regress-ada-ocb-eval-idc02 failed admission due to policy restrictions (wrong_stage:job=S3
@@ -413,4 +424,3 @@ spec: "Job-run regression — ada-ocb-eval on idc02\nada-ocb-eval @ idc02:\n- sl
   weak_verifier:stage requires independent_devin, and quota_exceeded:S2 did 5/5) and is currently in retry backoff
   until 2026-12-12 21:26. Because the note explicitly states 'Generated b\n  answer: Acknowledge and snooze the
   card until the S3 stage policy and quota are cleared"
-awaiting_action: true
