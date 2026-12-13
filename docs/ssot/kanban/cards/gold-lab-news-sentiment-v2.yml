@@ -1,7 +1,7 @@
 id: gold-lab-news-sentiment-v2
 title: Gold lab news sentiment v2 — per-asset queries, headline persistence, scorer unblock
 column: review
-updated: 2026-12-13 11:03
+updated: 2026-12-13 13:05
 brief: 'Tony 2026-12-13: extend news sentiment beyond gold now that SET trading is live (set-trading-strategy card).
   news_sentiment.py is gold-only, lexicon-only (LLM scorer blocked — gemini proxy :4000 hangs on completions, verified
   2026-12-10), and discards raw headlines after scoring (only date,score,n_headlines persist in data/news_sentiment.csv).'
@@ -116,6 +116,13 @@ comms:
 - at: 2026-12-13 11:03
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''open-question-spec-item-4-not-''] block close)'
+- at: 2026-12-13 13:05
+  from: devin
+  text: 'Tony 2026-12-13 asked ''what if we run some backtesting to support our decision?'' — filed OPS-2290 sentiment-backfill-backtest:
+    reconstruct historical daily sentiment via GDELT DOC API (free, archive to 2015), score with the existing lexicon,
+    run score_window.py''s sentgate/sentaug/sentsolo variants + a SET analog in set_backtest.py. This can answer
+    the open request on evidence within days instead of waiting ~30d of forward coverage. Recommend answering the
+    request after OPS-2290 reports.'
 action:
   type: dispatch
   status: done
