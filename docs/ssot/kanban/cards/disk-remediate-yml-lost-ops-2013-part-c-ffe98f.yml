@@ -1,0 +1,38 @@
+id: disk-remediate-yml-lost-ops-2013-part-c-ffe98f
+title: 'disk-remediate.yml lost OPS-2013 part-C handlers in #342 rewrite — restore or formally retire'
+column: backlog
+updated: 2026-12-13 21:38
+priority: medium
+tags:
+- conformance
+- ansible
+- disk
+spec: 'Conformance sweep 2026-12-13 (unit ansible/playbooks/disk-remediate.yml, verdict drift — docs/reports/conformance/verdicts/ansible-playbooks-disk-remediate-yml.json).
+
+
+  PR #342 (d65337b47ec, 2026-12-10) rewrote disk-remediate.yml and silently dropped the OPS-2013 part-C handlers
+  added by PR #328 (f904ae9a395) + 7cc8b6ce09c:
+
+  - Chrome Service-Worker CacheStorage probe+sweep (var disk_chrome_sw_cap_gib)
+
+  - devin sessions.db VACUUM double-gate (fuser-idle + post-cleanup headroom)
+
+  - tony-dell devin prune parity
+
+
+  Current file has none of these (grep-verified). Consumers still reference them: scripts/ops/chrome-sw-cache-gc.py
+  header claims ''disk-remediate.yml already has a Chrome SW sweep'' and ''CHROME_SW_CAP_GIB (5 — matches disk-remediate
+  disk_chrome_sw_cap_gib)''; docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-cache-gc.yml + 2026-12-06-disk-response-playbooks.yml
+  repeat the claim — the ''reactive backstop'' they describe no longer exists.
+
+
+  DONE-WHEN: either (a) restore the three handlers onto current disk-remediate.yml (rebase the #328/7cc8b6c hunks
+  onto the #342 structure, keep T1-only + pressure gates), or (b) formally retire them — remove the stale references
+  in chrome-sw-cache-gc.py header + the two jobs docs and record the decision here. Option (a) preferred: the 2026-12-06
+  disk emergency showed the SW cache is the regrowing class; chrome-sw-cache-gc.py is scheduled but disk-remediate
+  is the pressure-time backstop.'
+ref: MED-2351
+comms:
+- at: 2026-12-13 21:38
+  from: devin
+  text: card captured via board-api
