@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-13 08:25
+updated: 2026-12-13 10:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1641,5 +1641,16 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc02-takeout-nest-pack-worker-rec-e18
+- at: 2026-12-13 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 2686 attempt(s), 2686 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e18
+- at: 2026-12-13 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: unit:ansible-disk-remediate (undeclared unit ansible-disk-remediate)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc02-unit:ansible-disk-remediate-new-e0
 action:
   status: done
