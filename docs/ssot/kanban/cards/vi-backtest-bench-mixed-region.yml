@@ -1,0 +1,16 @@
+id: vi-backtest-bench-mixed-region
+title: 'vi-backtest: bench_* fields pool TH+US into one mixed-universe mean'
+column: backlog
+updated: 2026-12-13 17:45
+brief: 'Found 2026-12-13 via vi-paper-replay: scripts/vi-backtest.py ~line 1003 by_date_vals iterates per_sym.items()
+  across ALL regions, so every obs row''s bench_{3,6,12} = equal-weight mean over the combined TH+US universe (~169
+  names), not its own region. Consumers comparing a regional portfolio to bench_* get a benchmark flatting the stronger
+  region (US large caps boomed 2022-2026 -> TH excess understated by ~42pp, US overstated). Affects ''universe_mean''
+  stat and any replay/analysis using bench_* fields. vi-paper-replay.py now computes its own region-correct obs-universe
+  bench (fixed). FIX: comput'
+priority: medium
+ref: BEN-2342
+comms:
+- at: 2026-12-13 17:45
+  from: tony
+  text: card captured via board-api
