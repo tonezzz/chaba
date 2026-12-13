@@ -1,0 +1,65 @@
+id: vi-paper-shadow-variants-cap-n-6-sector-1da1b5
+title: 'vi-paper shadow variants: cap-n=6 + sector-cap from replay ablation'
+column: backlog
+updated: 2026-12-13 17:08
+priority: high
+tags:
+- vi-quant
+- shadow-book
+spec: 'Add two replay-pre-screened selection variants to the vi-paper shadow book before the Feb-15 quarterly refresh,
+  so live evidence accumulates from day one.
+
+
+  EVIDENCE (docs/reports/vi-replay-ablation-2026-12-13.md, OPS-2327):
+
+  - cap-n=6 (top-6 gated names by score, vs all gate-passers): +62.3% vs +46.1% baseline, −6.5pp vs −22.6pp vs EW
+  bench — recovers ~16pp
+
+  - sector-cap motivation (docs/reports/vi-sector-decay-2026-12-13.md): edge concentrated in Financials+Industrials;
+  score inverted in Consumer Cyclical/Utilities/Real Estate
+
+
+  VARIANTS TO ADD (both are SELECTOR variants on top of the existing live gate — same score>=60 & MOS legs, same
+  scorer):
+
+  1. cap6: take top-6 gate-passers by score (ties -> deterministic order); EW weights
+
+  2. cap6+sector: top-6 gate-passers by score AND max 2 names per sector (sector map from vi-sector-decay.py SECTOR_SUPPLEMENT
+  + run-2 scorecard; if fewer than 6 pass the cap, fill remaining slots by score regardless of sector — never starve
+  the book)
+
+
+  IMPLEMENTATION:
+
+  - vi-paper.py refresh already emits ledger["shadow"] mark-only variant books (OPS-2304) — extend the variant registry
+  with these two selectors; scorer stays v1 (no rescoring, no contamination of live selection)
+
+  - Sector map: reuse scripts/vi-sector-decay.py SECTOR_SUPPLEMENT + run-2 scorecard sector field; unknown sector
+  counts as its own bucket (cap applies per bucket)
+
+  - Shadow books stay MARK-ONLY: no cash accounting, no costs — hypothetical NAV tracked per variant per refresh
+
+  - Refresh .md report: add shadow-vs-live diff lines for the new variants (picks, would-be weights, sector distribution)
+
+  - vi-paper-monitor.py: no changes needed (monitors live book only)
+
+
+  CONSTRAINTS: MUST NOT alter live selection (scorer=v1 default, same gate, same N logic). Shadow only.
+
+
+  DONE WHEN: next refresh emits cap6 + cap6+sector shadow books with plausible picks; committed; report notes variant
+  definitions for reproducibility. Deadline-sensitive: land before Feb-15 05:30 Bangkok refresh.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+comms:
+- at: 2026-12-13 17:08
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-13 17:08
+  from: devin
+  text: card captured via board-api
+ref: OPS-2331
