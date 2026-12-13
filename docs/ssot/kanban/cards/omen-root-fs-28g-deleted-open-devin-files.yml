@@ -1,7 +1,7 @@
 id: omen-root-fs-28g-deleted-open-devin-files
 title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
-column: review
-updated: 2026-12-13 12:58
+column: doing
+updated: 2026-12-13 13:03
 brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
   fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
   ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
@@ -122,22 +122,28 @@ comms:
 - at: 2026-12-13 12:58
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 13:02
+  from: chaba
+  text: 'answer-sweep: executed ''proceed'' -> queued for processing'
+- at: 2026-12-13 13:03
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: done
+  status: running
   lane: devin
   lane_source: jevos
-  runner: con01
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 10:33
     session_gone: 2026-12-13 10:33
   result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-102930-evidence-ssh-tony-omen-lsof-l1/transcript.json
     | devin-task-20261213-102930-evidence-ssh-tony-omen-lsof-l1.service: Consumed 21.109s CPU time, 526.5M memory
     peak, 0B memory swap peak.'
+  runner: idc02
 claim:
-  since: 2026-12-13 10:28
+  since: 2026-12-13 13:03
 requests:
 - id: evidence-complete-the-real-leak-is-var-t-bba8b7
   ask: 'Evidence complete — the real / leak is /var/tmp=28G: 13 orphaned podman pull-staging dirs container_images_storage*
@@ -154,5 +160,5 @@ requests:
   - hold
   suggested: proceed
   answer: proceed
+  executed: 2026-12-13 queue
 review_kind: verify
-awaiting_action: true
