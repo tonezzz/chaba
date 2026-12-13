@@ -1,7 +1,7 @@
 id: opinion-dev-kanban-report-accuracy-1fe79d
 title: 'Opinion: dev-kanban report accuracy'
-column: doing
-updated: 2026-12-13 11:39
+column: backlog
+updated: 2026-12-13 11:40
 priority: medium
 tags:
 - opinion
@@ -62,13 +62,25 @@ comms:
   from: chaba
   text: started devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797136771 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-13 11:40
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 11:40
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 11:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:40'
 spec: 'Goal: Verify the dev-kanban report accuracy against live board state and ensure it is updated within the
   last hour. Host/Repo: host idc02, repo chaba. Constraints: Only use facts from the card context without inventing
   new paths or decisions. Done-condition: The runner verifies the dev-kanban report against live board state and
   confirms its accuracy and recent update within the last hour.'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -111,10 +123,10 @@ action:
   repo: chaba
   attempts: 2
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797134878.service:
+    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797136771.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-opini'
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797134878.service:
+    quota_exceeded:S2 did 5/5 | exit=2 | devin-task-opinion-dev-kanban-report-accuracy-1fe79d-1797136771.service:
     Main process exited, code=exited, status=2/INVALIDARGUMEN'
   runner: idc02
 claim:
