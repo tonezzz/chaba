@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-verify-docs
 title: Timer verify-docs on tony-omen failing
 column: doing
-updated: 2026-12-13 17:15
+updated: 2026-12-13 17:17
 priority: high
 tags:
 - timer-alert
@@ -59,6 +59,12 @@ comms:
 - at: 2026-12-13 17:15
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:17
+  from: devin
+  text: 'FIXED+VERIFIED: root cause = 26 empty *.yml.tmp files committed under docs/ssot/focus-inbox (verify-docs.sh
+    fails on any 0-byte file). Removed them repo-side (dispatch branch commit c7e6df5246c) and on tony-omen checkout;
+    manual systemctl --user start verify-docs.service ran rc=0/SUCCESS at 17:17, verify.log shows Verification completed
+    successfully. Outcome doc: dispatch-outcome-25691213-171526-investigate-the-failure-of-ver.md'
 spec: 'Investigate the failure of `verify-docs.service` on host tony-omen, which had a result=exit-code on the 2026-12-13
   02:00 run. Inspect the systemd user journal using `journalctl --user -u verify-docs.service` on tony-omen and
   cross-reference the CMS timeline `timer-timeline-tony-omen`. Fix the root cause of the service failure and ensure
