@@ -156,7 +156,7 @@ def parse_statements():
 # from K-CyberBanking alert mails (xxx-x-#####-N reveals last digit).
 KB_LEG_ACCT_RE = re.compile(r"เลขที่บัญชีเงินฝาก\s+XXX-2-(\d{5})-X")
 KB_LEG_ACCT_MAP = {"76657": "340-2-76657-2", "08270": "340-2-08270-5",
-                   "01396": "340-2-01396-2"}
+                   "01396": "340-2-01396-2", "21705": "686-2-21705-3"}
 KB_LEG_PERIOD_RE = re.compile(
     r"รอบระหว่างวันที่\s+(\d{2}\s+\w{3}\s+\d{4})\s*-\s*"
     r"(\d{2}\s+\w{3}\s+\d{4})")
@@ -193,8 +193,11 @@ def parse_kbank_legacy_statements():
     rows = con.execute(
         "SELECT f.path, f.text FROM fts f JOIN docs d ON f.path=d.path "
         "WHERE d.bank IN ('kasikorn','kasikorn-legacy') "
-        "AND d.status='ok'").fetchall()
+        "AND d.status='ok' ORDER BY f.path").fetchall()
     con.close()
+    seen_stmt = set()  # gdrive holds duplicate downloads of the same
+    # statement period (suffix variants like -1w/-2Q/-zA) — same rows,
+    # different doc key, so dedupe on (acct, period) here
     for path, text in rows:
         am = KB_LEG_ACCT_RE.search(text)
         if not am:
@@ -203,6 +206,10 @@ def parse_kbank_legacy_statements():
         pm = KB_LEG_PERIOD_RE.search(text)
         period = (f"{_kb_leg_date(pm.group(1))}..{_kb_leg_date(pm.group(2))}"
                   if pm else "")
+        skey = (acct, period or path.rsplit("/", 1)[-1][:6])
+        if skey in seen_stmt:
+            continue
+        seen_stmt.add(skey)
         bf = KB_LEG_BFWD_RE.search(text)
         prev_bal = num(bf.group(1)) if bf else None
         # row blocks: dated line + short non-footer continuation lines
