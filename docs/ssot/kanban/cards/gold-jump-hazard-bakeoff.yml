@@ -1,7 +1,7 @@
 id: gold-jump-hazard-bakeoff
 title: Gold jump-hazard method bake-off — LR baseline vs survival/EVT/anomaly/LLM-judge/CNN/data-extension
 column: doing
-updated: 2026-12-13 18:01
+updated: 2026-12-13 18:04
 brief: 'OPS-2300 follow-up (Tony 2026-12-13: ''what''s possible to try? LLM? CNN multi-grid? JevTeam too?''). Baseline
   exists: research/jump_hazard.py — LR/HGB, monthly walk-forward, h5 top-decile lift 4.08x, Brier beats climatology,
   credit-FRED leg wins (docs/reports/2026-12-13-gold-jump-hazard.md). Question: does ANY method beat the LR credit-leg
@@ -67,6 +67,8 @@ action:
   executor_source: queue
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 18:04
 comms:
 - at: 2026-12-13 14:04
   from: chaba
@@ -263,6 +265,10 @@ comms:
     module + add ensemble score column to daily jump_hazard_{up,dn,abs2}.csv outputs. Bake-off verdict: evt_vol
     only winner (h5 4.31/0.0532), LR+evt ensemble ~4.6 recommended primary. SEQUENCING: do NOT dispatch until OPS-2340
     (thb-leg) merges — it owns jump_hazard.py right now; evt_v'
+- at: 2026-12-13 18:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-141055-in-experiments-gold-thb-usd-ca no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-2302
 claim:
   since: 2026-12-13 14:10
