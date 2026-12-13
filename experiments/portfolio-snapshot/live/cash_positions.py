@@ -477,6 +477,16 @@ def main():
         else:
             out["gaps"].append("TTB Wealth: latest M007 statement "
                                "missing/unparsed")
+        # M007 is monthly — a stale latest statement means newer ones
+        # were never pulled to gdrive (app-side download on TTB Wealth)
+        if tw.get("as_of"):
+            age = (datetime.now().date() - datetime.strptime(
+                tw["as_of"], "%Y-%m-%d").date()).days
+            if age > 45:
+                out["gaps"].append(
+                    f"TTB Wealth: latest statement {tw['as_of']} is "
+                    f"{age}d old — newer M007s not on gdrive; "
+                    "download from TTB Wealth online")
         # TTB bank: balances unknown (no e-statements) but transfer
         # flow is tracked in txns.db from bank alert emails — ttb
         # (post-merger) + thanachart (legacy, merged 2021)
