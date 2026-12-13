@@ -1,7 +1,7 @@
 id: nesttools-ha-mcp-component-unpin-after-core-upgrade
 title: Unpin ha-mcp==9.2.0 + upgrade ha_mcp_tools component after HA core upgrades
-column: backlog
-updated: 2026-12-13 14:10
+column: doing
+updated: 2026-12-13 14:11
 brief: 'Follow-up from nesttools-security-rotate-scrub-ha-mcp-p-223447 (2026-12-12): all three HA-MCP instances
   now pin options.pip_spec=ha-mcp==9.2.0 because the auto-update to server 9.5.0 broke the handshake — component
   2.0.1 is too old and component 9.5.0 needs newer HA core helpers (homeassistant.helpers.validation_errors) + deps
@@ -133,6 +133,9 @@ comms:
 - at: 2026-12-13 14:10
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-13 14:11
+  from: con01
+  text: claimed
 requests:
 - id: the-card-requests-unpinning-ha-dc8aa8
   ask: The card requests unpinning ha-mcp==9.2.0 and upgrading the ha_mcp_tools component after Home Assistant core
@@ -148,8 +151,12 @@ requests:
   answer: ★ Keep the card active in the chaba repo to track future HA core upgrades and ha-mcp unpinning procedures
   executed: 2026-12-13 hold
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 14:11
