@@ -1,0 +1,85 @@
+title: jobs-units-converge check-mode fix — new-unit drift was un-auto-appliable fleet-wide
+subtitle: Card idc02-unit-drift-converge-4-emit-jobs-un — emit timers converged on idc02; playbook probe fix unblocks converge-check auto-apply
+icon: wrench
+version: 1
+
+card: idc02-unit-drift-converge-4-emit-jobs-un
+date: 2026-12-13
+dispatch: 20261213-105228-evidence-ansible-run-sh-playbo
+
+finding: |
+  jobs-units-converge --check --diff -e jobs_units_apply=true exited rc=2
+  whenever the committed manifest contained units NOT yet installed on
+  the host: the copy task does not write files in check mode, so the
+  "Enable and start rendered timers" systemd task failed
+  'Could not find the requested service <new>.timer' for each new unit.
+  converge-check's run_check maps rc!=0 to status=error — never
+  'drift' — so classify_apply refused auto-apply and the pair could
+  never heal itself. Result: every host that gained rendered units
+  after 2026-12-08 (the tool-events-emit-* fleet rollout, OPS-2232
+  evidence) sat with uninstalled units indefinitely; idc02's drift was
+  found by hand during a surgical dispatch-wt-clean install.
+
+  Verified live: con01 and idc03 had ZERO tool-events-emit unit files
+  installed while their committed manifests declared them; idc02 had
+  the same gap plus ~60 mode-bit deltas (0660/0664 -> 0644) and stale
+  hand-written fleet-restic-backup.{service,timer} content.
+
+action: |
+  idc02 converge (the card's actual ask): emit jobs confirmed legit —
+  ssot.jobs.yml declares tool-events-emit-{devin,ada-ocb,opencode} on
+  idc02 (telemetry rollout card nesttools-telemetry-schedule-emit-
+  devin-00af50), committed manifest == fresh render
+  (jobs-render-drift repo lane clean for idc02 generated-units), and
+  all condition_paths + emitter scripts verified present on the host.
+  Ran scripts/ansible-run.sh playbooks/jobs-units-converge.yml
+  --limit idc02 -e jobs_units_apply=true -e card_id=... — first apply
+  hit a transient user-bus daemon-reload timeout under load ~6.7
+  (files copied fine); re-run completed: 3 emit timers enabled+started
+  (ExecMainStatus=0 on first fires, hourly next elapse), playbook
+  verify '50 rendered timer(s); 0 problem(s)'. Consumer proof:
+  ~/var/chaba/reports/tool-calls.jsonl on idc02 now carries host:idc02
+  events.
+
+  Playbook fix (this branch): "Probe which rendered timers are
+  installed on host" (stat over rendered .timer names) feeds the
+  enable loop — in check mode only pre-existing units are probed
+  (new ones are already flagged by the copy task's changed result);
+  in apply mode the copy has landed so every rendered timer is
+  enabled. Drift detection coverage is unchanged: new-file drift
+  still surfaces via copy, disabled-timer drift via systemd check.
+
+  Same branch also cleared repo-side drift found during verification:
+  regenerated docs/ssot/generated/jobs.{idc02,tony_dell,tony_omen}.yml
+  catalogs (missing ansible-disk-remediate +dell twin,
+  portfolio-morning-digest) and removed two MERGE-RESURRECTED
+  host:tony_omen entries for ada-tg-webhook-watch +
+  devin-dispatch-tg-watch — both jobs are idc03-only by two prior
+  decisions (loopback-only relay :8911 + idc03 MDDB leader; cards
+  jobrun-regress-ada-tg-webhook-watch-tony-omen, OPS-2283); stale
+  merges keep re-adding the declarations while the generated units
+  stay deleted, which was a permanent jobs-render-drift FAIL and a
+  loaded gun (next render+commit would schedule broken duplicate
+  watchers). jobs-render-drift --repo-only now reports 0 fail.
+
+rule: |
+  jobs-units-converge --check MUST exit 0 for converge-check to
+  auto-apply; any task that can fail on not-yet-converged state has to
+  be check-mode tolerant (probe existence, don't assume the apply
+  ordering). When a ssot.jobs.yml job is moved/retired, verify BOTH
+  halves landed: the declaration edit AND the generated-manifest
+  regen+commit — and re-check after merges, because stale dispatch
+  branches resurrect deleted job entries (this is the second
+  resurrection of the same two entries in 2 days).
+
+followups: |
+  - Remaining hosts still carry the emit-unit drift (con01, idc03,
+    mn01, tony_dell, tony_omen, tony-macbook): once this branch merges,
+    the daily converge-check auto-applies it fleet-wide — the playbook
+    fix is what unblocks that. job-auto-health units-missing requests
+    on those hosts should recover on the same cadence.
+  - OPS-2283 (tony-omen-unrendered-tg-watch-units) is resolved by this
+    branch's ssot.jobs.yml dedup — close after merge.
+  - If the playbook fix needs to reach converge-check sooner than the
+    merge cycle, tony-dell's served checkout picks it up on the next
+    origin pull regardless — no extra step.
