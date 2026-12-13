@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
 column: doing
-updated: 2026-12-13 14:19
+updated: 2026-12-13 14:21
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -164,6 +164,10 @@ comms:
     was a linked unit running a stale scripts/-only ; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02
     controller): re-; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; `/home/tony/ada-nest-videos`
     in card text is stale — real arc'
+- at: 2026-12-13 14:21
+  from: devin
+  text: 'raised request aide-rescope-decided-codified-needs-appl-714252: Aide rescope decided + codified, needs
+    apply approval (prod /etc change on idc02). Decision: option (a) — deploy /etc/ai'
 action:
   type: dispatch
   status: running
@@ -180,3 +184,21 @@ action:
   runner: tony-macbook
 claim:
   since: 2026-12-13 14:18
+requests:
+- id: aide-rescope-decided-codified-needs-appl-714252
+  ask: 'Aide rescope decided + codified, needs apply approval (prod /etc change on idc02). Decision: option (a)
+    — deploy /etc/aide/aide.conf.d/99_z_chaba_excludes excluding container stores, mddb-backups*, dispatch-wt-*,
+    yt-cache (verified via aide --path-check on-host: all excluded rc=1, covered rc=0, config-check clean) + COPYNEWDB=no->ifnochange.
+    Options b/c/d rejected (see docs/ssot/jobs/infrastructure/2026-12-13-idc02-aide-rescope-decision.yml). Apply
+    = scripts/ansible-run.sh audit-aide-converge.yml --limit idc02 -e audit_aide_apply=true -e card_id=<card>. NOTE:
+    today''s run is still going at 11h50m+ and would still be active at tomorrow''s 01:50-03:50 timer window, silently
+    skipping the verification run — recommend stopping it on apply.'
+  status: open
+  at: 2026-12-13 14:21
+  from: devin
+  options:
+  - 'Approve: apply rescope AND stop current run'
+  - 'Approve: apply rescope, let current run finish'
+  - Adjust exclusion list first
+  - Reject — keep stock scope
+  suggested: 'Approve: apply rescope AND stop current run'
