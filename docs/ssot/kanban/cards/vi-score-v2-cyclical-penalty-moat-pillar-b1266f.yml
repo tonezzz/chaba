@@ -1,0 +1,31 @@
+id: vi-score-v2-cyclical-penalty-moat-pillar-b1266f
+title: 'vi-score v2: cyclical penalty + moat pillar fix (gated on paper-track maturity)'
+column: backlog
+updated: 2026-12-13 13:12
+spec: 'DEFERRED improvement — do NOT dispatch until the OPS-2286 paper track has >=2 quarterly refreshes of live
+  data (changing the scorer mid-experiment contaminates the track record).
+
+
+  Two validated defects to fix in scripts/vi-score.py:
+
+  1. CYCLE LEAK (lesson-60d310cb399c, RCL.BK): snapshot metrics flatter cyclicals at good cycle points — RCL passed
+  gate+trigger but has 16x earnings swings and 154% orderbook. Add earnings-volatility penalty: NI coefficient-of-variation
+  or max/min ratio over available years; names with >3x swing get consistency score capped. Backtest component attribution
+  (docs/reports/vi-backtest-2026-12-13.md) showed consistency pillar is slightly NEGATIVE anyway — a volatility-aware
+  version may actually help.
+
+  2. MOAT PILLAR FLAT (Phase-0 reconciliation): v1 moat component = 0.33 for nearly every name — not discriminating.
+  Either implement real moat proxies (margin stability vs sector, capex/rev, intangible intensity — fields already
+  exist in vi-score.py output) or drop the pillar and renormalize weights, documenting the choice.
+
+  3. Consider mid-cycle normalization for commodity sectors (shipping, petrochem, airlines): use min/median of cycle
+  earnings rather than spot NI for valuation/MOS.
+
+
+  Validation path: rerun scripts/vi-backtest.py scoring variant as sensitivity — does the penalized score keep the
+  TH top-quintile edge? If yes, propose scorer v2 for the NEXT paper-track iteration (parallel track, not replacement).'
+ref: DEV-2296
+comms:
+- at: 2026-12-13 13:12
+  from: tony
+  text: card captured via board-api
