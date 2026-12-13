@@ -57,19 +57,34 @@ Sample: 339 stratified days — 200 of the OOS `y_up_h5==1` days (cap)
 state summary of the same fields the LR uses (VIX, HY OAS, Baa-10y,
 TIPS real yield, dollar, SOFR-EFFR, STLFSI + gold vol/COT context).
 
-| endpoint | backend | n scored | top-decile lift (sample) | vs baseline same days | latency mean | verdict |
-|---|---|---|---|---|---|---|
-| jevos (idc03:8017, jevos-v5) | openvino | 339/339 | **1.05** (flat deciles) | baseline 1.30 | ~36s | **FAIL — no discrimination** |
-| litellm:summary (qwen3:14b via LiteLLM) | ollama | TBD | TBD | TBD | TBD | TBD |
-| openjev4b (con01:8777, gemma-3-4b) | torch cpu | TBD | TBD | TBD | ~40s | TBD |
-| student1b (tony-omen:8778, gemma-3-1b) | torch cpu | TBD | TBD | TBD | ~40s | TBD |
+| endpoint | backend | n scored | top-decile lift (sample) | vs baseline same days | spearman vs baseline | latency mean | verdict |
+|---|---|---|---|---|---|---|---|
+| litellm:summary (qwen3:14b via LiteLLM) | ollama | 339/339 | **1.39** | baseline 1.30 | 0.424 | ~13s | **FAIL — parity at best, re-derives baseline signal** |
+| student1b (tony-omen:8778, gemma-3-1b) | torch cpu | 339/339 | 1.36 | baseline 1.30 | **−0.02** | ~32s | **FAIL — 11 unique scores = ordinal buckets, lift is tie-break noise** |
+| openjev4b (con01:8777, gemma-3-4b) | torch cpu | 339/339 | 1.13 | baseline 1.30 | 0.385 | ~35s | **FAIL — compressed high (p50=0.82), below baseline** |
+| jevos (idc03:8017, jevos-v5) | openvino | 339/339 | 1.05 | baseline 1.30 | 0.179 | ~36s | **FAIL — flat decile table** |
+
+Reading the table: the sample is enriched (59% positives), so the
+max achievable top-decile lift is ~1.69 and the LR baseline itself
+only manages 1.30 on these same days — absolute numbers are NOT
+comparable to the full-OOS 4.08. Even so, **no endpoint beats the
+baseline on its own days**, and the best one (qwen3:14b) correlates
+0.42 with the baseline — it is re-deriving the same credit-stress
+read from the same fields, not adding orthogonal signal. The 1b/4b
+small models live up to the measured prior: student1b emits only 11
+distinct scores (pure ordinal buckets — its 1.36 "lift" is which
+bucket the ties land in, spearman ≈ 0 vs baseline), openjev4b
+compresses into the top of the range.
 
 Backend reality notes: the two small torch endpoints rate-limit hard
-(HTTP 429 under ≥6-way concurrency per service); calls run at ~20–45s
-each. jevos completed all 339 at ~15–36s/call but its noul scores are
-compressed into [0.41, 0.80] with a flat decile table — consistent with
-the measured "small models give ordinal buckets, not probabilities"
-prior; here even the ordinal ranking carries no lift.
+(HTTP 429 under ≥2-way sustained concurrency — services are shared
+with gate-of-record traffic); scoring took ~2.5h at workers=1 with
+429-backoff retry passes. jevos and litellm:summary were fast
+(~36s and ~13s mean; litellm p50 0.5s suggests heavy prompt-cache
+hits). Cost: ~1,017 systemone/chat calls total; no $ spend beyond
+fleet electricity. Per-call latency makes LLM judges impractical as
+a daily hazard scorer anyway — a 30s+ judge per day vs a <1s LR
+refit is a non-starter even if lift had won.
 
 ## Lane C — deep learning (CPU torch 2.15, monthly walk-forward, h5)
 
@@ -143,7 +158,9 @@ vol-clustering and credit-stress precursors.
   ~4.5–4.6 with Brier ~0.052, the best calibrated score in the bake-off.
   Recommend adopting as the primary hazard score (still paper/
   informational tier per the parent card's reflexivity caveat).
-- LLM judges: jevos flat; small-model endpoints TBD (see Lane B).
+- LLM judges: all four fail — best (qwen3:14b) only matches baseline
+  on the enriched sample and correlates 0.42 with it (same signal,
+  not orthogonal); small models emit ordinal buckets. See Lane B.
 - DL: fails as predicted by the thin-sample prior.
 - Data extension: works, replicates, should become the default training
   frame for future hazard work (+60% events).
