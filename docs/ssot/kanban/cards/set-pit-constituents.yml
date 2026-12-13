@@ -1,0 +1,36 @@
+id: set-pit-constituents
+title: PIT constituent data for stock-level SET backtests
+column: backlog
+updated: 2026-12-13 13:02
+brief: 'Stock-level SET strategies (set_stock_screen/set_stock_paper already exist) need point-in-time SET50 constituent
+  history + delisting returns before any backtest — current-constituent universes inflate results by construction
+  (survivorship bias). Index-level backtests are immune; this is the prerequisite for stock-level PIT work. Checklist:
+  docs/kb/point-in-time-backtest.md'
+priority: medium
+spec: 'Goal: assemble point-in-time SET index membership.
+
+
+  Scope:
+
+  1. Historical SET50/SET100/MAI constituent lists with effective dates (SET publishes index reviews ~quarterly;
+  sources: SET index announcements, settrade, Wayback of factsheets — fetch_set_factsheets_wayback.py may already
+  capture some).
+
+  2. Delisting/suspension handling: stocks that left the index must retain their price history through delisting
+  with a terminal return (SET delisting rules / actual delist prices).
+
+  3. Corporate actions adjustment for the member price series (splits/bonus).
+
+  4. Land as data/set_constituents_pit.csv (date, symbol, index, weight?, source) + loader in the lab.
+
+
+  Done when: a stock-level backtest can reconstruct ''who was in SET50 on date t'' without look-ahead, and docs/kb/point-in-time-backtest.md
+  section 3 checklist can be checked off.
+
+
+  Related: set-trading-strategy (OPS-2222), set-stock-screen job, docs/kb/point-in-time-backtest.md'
+ref: OPS-2289
+comms:
+- at: 2026-12-13 13:02
+  from: tony
+  text: card captured via board-api
