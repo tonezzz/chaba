@@ -72,8 +72,12 @@ POS = load_pos()
 FLOOR_THB_BG = POS["floor_thb_bg"]
 
 
-def yahoo_last(symbol, interval="5m", rng="1d"):
-    """Return (last_close, last_bar_utc_dt) or (None, None)."""
+def yahoo_last_ex(symbol, interval="5m", rng="1d"):
+    """Return (last_close, last_bar_utc_dt, from_bars) or (None, None, None).
+
+    from_bars=False means the range had no bars (market closed, weekend or
+    holiday) and the value is the last known quote from the chart meta.
+    """
     url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
            f"{urllib.parse.quote(symbol)}?interval={interval}&range={rng}")
     try:
@@ -82,16 +86,29 @@ def yahoo_last(symbol, interval="5m", rng="1d"):
             d = json.loads(r.read())
         res = (d.get("chart") or {}).get("result") or []
         if not res:
-            return None, None
-        q = res[0]["indicators"]["quote"][0]
-        ts, closes = res[0]["timestamp"], q["close"]
-        for i in range(len(ts) - 1, -1, -1):
+            return None, None, None
+        r0 = res[0]
+        q = r0["indicators"]["quote"][0]
+        ts, closes = r0.get("timestamp"), q["close"]
+        for i in range(len(ts) - 1, -1, -1) if ts else ():
             if closes[i] is not None:
                 dt = datetime.fromtimestamp(ts[i], timezone.utc)
-                return float(closes[i]), dt
+                return float(closes[i]), dt, True
+        # no bars in range: closed market -> last known quote from meta
+        meta = r0.get("meta") or {}
+        px, t = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+        if px is not None and t is not None:
+            return (float(px),
+                    datetime.fromtimestamp(t, timezone.utc), False)
     except Exception as e:
         print(f"yahoo {symbol} failed: {e}", file=sys.stderr)
-    return None, None
+    return None, None, None
+
+
+def yahoo_last(symbol, interval="5m", rng="1d"):
+    """Return (last_close, last_bar_utc_dt) or (None, None)."""
+    px, dt, _ = yahoo_last_ex(symbol, interval, rng)
+    return px, dt
 
 
 def send_tg(text):
@@ -136,12 +153,13 @@ def main():
     comp_x = xau_d[[d.date() < today for d in xau_d.index]]
     comp_t = thb_d[[d.date() < today for d in thb_d.index]]
 
-    xau_now, xau_ts = yahoo_last("GC=F")
+    xau_now, xau_ts, xau_bars = yahoo_last_ex("GC=F")
     thb_now, thb_ts = yahoo_last("THB=X", "1h", "5d")
     if xau_now is None or thb_now is None:
         print(f"{now:%Y-%m-%d %H:%M} ICT SKIP: feed missing xau={xau_now} thb={thb_now}")
         return
-    if (now - xau_ts.astimezone(ICT)).total_seconds() > STALE_H * 3600:
+    if xau_bars and \
+            (now - xau_ts.astimezone(ICT)).total_seconds() > STALE_H * 3600:
         print(f"{now:%Y-%m-%d %H:%M} ICT SKIP: GC=F stale ({xau_ts:%H:%M}Z)")
         return
 
