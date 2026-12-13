@@ -1,7 +1,7 @@
 id: gold-lab-news-sentiment-v2
 title: Gold lab news sentiment v2 — per-asset queries, headline persistence, scorer unblock
 column: doing
-updated: 2026-12-13 10:43
+updated: 2026-12-13 10:52
 brief: 'Tony 2026-12-13: extend news sentiment beyond gold now that SET trading is live (set-trading-strategy card).
   news_sentiment.py is gold-only, lexicon-only (LLM scorer blocked — gemini proxy :4000 hangs on completions, verified
   2026-12-10), and discards raw headlines after scoring (only date,score,n_headlines persist in data/news_sentiment.csv).'
@@ -75,6 +75,13 @@ comms:
   text: 'dispatch started on mn01. Plan: per-asset news_sentiment.py (xau/thb/set, legacy news_sentiment.csv kept
     as xau mirror), JSONL headline persistence, LLM scorer -> LiteLLM summary lane. Already verified a REAL 30-headline
     completion via gateway summary lane (bench key, 5.9s, clean JSON array) — scorer path is viable.'
+- at: 2026-12-13 10:52
+  from: devin
+  text: 'DONE (commit bb6abb34458, dispatch branch). (1) news_sentiment.py now per-asset: xau/thb/set spec queries,
+    per-asset lexicons+locales, data/news_sentiment_{xau,thb,set}.csv same date,score,n_headlines schema; gold ALSO
+    mirrors to legacy news_sentiment.csv so score_window/tech_snapshot needed zero changes (sentgate/sentaug/sentsolo
+    safe). Feed reality: Google RSS is a fuzzy ~100-item snapshot — added per-asset lookback (30h/120h/168h) + spam/off-topic
+    filters; measured n: xau~20/day, thb~6/5d, se'
 action:
   type: dispatch
   status: running
