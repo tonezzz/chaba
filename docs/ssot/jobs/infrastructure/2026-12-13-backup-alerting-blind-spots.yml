@@ -1,0 +1,114 @@
+id: 2026-12-13-backup-alerting-blind-spots
+title: Backup alerting blind spots — heartbeat dead-man watchdog + mirror skip-leg fix
+card: backup-alerting-blind-spots
+date: 2026-12-13
+runner: devin-dispatch worktree on idc02 (watchdog installed live on
+  tony-dell per card spec; mirror change goes live via repo-sync)
+
+context: >-
+  Night-1 verification of the gdrive DR tier (card gdrive-dr-backup-tier)
+  proved the heartbeat loop works and exposed two places where green
+  signals could hide dead pipes: (1) board-api/idc03 is the single
+  heartbeat collection point — if it dies, producer POSTs fail silently
+  and backup-freshness-watch cannot read state, total blindness exactly
+  when idc03-hosted backups matter most; (2) restic-gdrive-mirror
+  exit-0'd when sync legs SKIPped on absent source dirs, so a tier could
+  silently stop mirroring while the unit heartbeat stayed green.
+
+fix_1_deadman_watchdog:
+  script: scripts/ops/backup-heartbeat-watchdog.sh
+  job: backup-heartbeat-watchdog (ssot.jobs.yml, host tony_dell, every
+    30min, timeout 2m, emit_run true)
+  excluded: ssot.backup-repos.yml excluded_jobs — monitor, not producer
+  design: >-
+    curl GET $BOARD_API/backup-heartbeat (default the idc03 tailnet
+    endpoint) + python3 json parse; no new deps. Exit 1 (unit FAIL ->
+    tony-dell job-health-sweep hourly :23 -> job-auto-health card) when:
+    (a) board-api unreachable / non-2xx / non-JSON / no repos map;
+    (b) the single freshest heartbeat of any kind is older than
+    WATCHDOG_FRESH_H (default 26h) — nobody reported at all;
+    (c) zero repos have a fresh ok heartbeat in 26h while beats DO
+    arrive — fleet-wide failure. Ordering note: (b) is checked before
+    (c) because any fresh ok beat would satisfy (c)'s freshness bound —
+    this keeps "silent pipeline" vs "everyone failing" diagnostics
+    distinct. Per-repo staleness/failure verdicts stay with
+    backup-freshness-watch on idc03; this is only the dead-man floor.
+    Redundancy WITHOUT a second board-api: tony-dell's own job-health
+    sweep is the alert channel, so alerting survives idc03 loss (sweep
+    state queues locally until board-api returns).
+  live_state: >-
+    Installed 2026-12-13 ~09:12 +07 via render-jobs --host tony_dell
+    --ids backup-heartbeat-watchdog --install (units in
+    ~/.config/systemd/user, timer enabled, next fire verified). Script
+    deployed to tony-dell:~/CascadeProjects/chaba/scripts/ops/ ahead of
+    merge (byte-identical to the branch — repo-sync lands the tracked
+    copy post-merge; git-safe-pull untracked-collision aside is a
+    no-op). Manual service start: Result=success, ExecMainStatus=0,
+    job-emit posted to job-runs.jsonl + MDDB. Deployed script verified
+    FAIL rc=1 against BOARD_API=http://127.0.0.1:9.
+
+fix_2_mirror_skip_leg:
+  file: scripts/ops/restic-gdrive-mirror.sh
+  change: >-
+    ssh-type sync legs now FAIL (not SKIP+exit-0) when the remote source
+    dir is absent — all four declared sources (mddb-backups-idc03,
+    secrets-backup on idc02; obsidian-vault on idc03; ansible-vault
+    local) are expected to exist, so absent = upstream producer broke.
+    'local' legs keep SKIP semantics (absence may be legitimate);
+    RESTIC_GDRIVE_OPTIONAL_LEGS (space/comma-separated leg names)
+    downgrades absent-source to SKIP for either type — escape hatch for
+    a leg that is genuinely optional. --preflight now reports per-leg
+    source state (dir-present / ABSENT / HOST-UNREACHABLE / declared)
+    and exits 1 on absent non-optional ssh sources or unreachable
+    hosts — its header always promised "source reachability" but never
+    checked sync legs (same blind spot).
+  verified_on_tony_dell: >-
+    /tmp copy + env overrides only (live mirror untouched):
+    bogus ssh leg -> DIAGNOSIS + rc=1; same leg with
+    RESTIC_GDRIVE_OPTIONAL_LEGS -> SKIP rc=0; bogus local leg -> SKIP
+    rc=0; --preflight bogus ssh -> source=ABSENT rc=1, optional ->
+    rc=0; --preflight on real default legs -> all 4 dir-present.
+    Caught + fixed during verification: ${RESTIC_GDRIVE_OPTIONAL_LEGS//,/ }
+    under set -u crashed when unset — now ${...:-} normalized first.
+  goes_live: >-
+    Mirror unit is ansible-managed but Execs the repo-checkout script —
+    merge + chaba-repo-sync on tony-dell makes the new behavior live at
+    the next 06:45 run; no unit redeploy needed.
+
+per_leg_heartbeats_evaluation:
+  verdict: not implemented — FAILED-on-skip is the minimum and closes
+    the blind spot; per-leg repos are a possible follow-up.
+  cost: >-
+    ~4 repo entries (mirror-leg-<name>) in ssot.backup-repos.yml +
+    per-leg backup-heartbeat-report.sh calls in sync_leg (~20 lines).
+    Real complications: optional/skipped legs post nothing -> the
+    freshness watcher would flag no-heartbeat false-positives unless
+    skips post ok-with-src=skipped (a lie about freshness) or get
+    enabled:false entries (then they never alert — defeats the point);
+    and leg granularity partially duplicates what the unit journal +
+    job-health already surface (per-leg DIAGNOSIS lines + whole-mirror
+    heartbeat ok:false). Revisit only if leg-level freshness trending
+    becomes an operational need.
+
+verification:
+  - "watchdog live on tony-dell: timer enabled, service Result=success,
+     journal shows 'ok — 20 repos, 19 fresh-ok, freshest 0.5h ago'"
+  - "watchdog fail paths unit-tested on idc02 vs mock board-api:
+     unreachable/http500/non-JSON/empty/stale/all-fail all rc=1 with
+     distinct messages; healthy mock rc=0; live endpoint rc=0"
+  - "deployed watchdog FAIL rc=1 vs dead BOARD_API on tony-dell"
+  - "mirror: bogus ssh leg FAILED rc=1 (was SKIP rc=0 pre-change),
+     optional-leg SKIP rc=0, local-leg SKIP rc=0, preflight ABSENT
+     detection rc=1 — all via env overrides, live mirror untouched"
+  - "render-jobs.py --check: OK 480 jobs, 8 hosts; rendered units
+     committed under systemd/generated/tony_dell/"
+  - "yaml.safe_load on ssot.jobs.yml + ssot.backup-repos.yml"
+
+known_preexisting_drift:
+  - >-
+    tests/ops/test_render_jobs.py::GeneratedTree fails on THIS branch
+    for unrelated drift committed earlier (mn01/idc03/tony_omen
+    dispatch-wt-clean units differ, tony_omen missing
+    ada-tg-webhook-watch/devin-dispatch-tg-watch units, idc02
+    gdrive-backup.service differs) — none touch tony_dell or this
+    card's files; flagged for a render-drift sweep, not fixed here.
