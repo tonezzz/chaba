@@ -186,7 +186,7 @@ def new_ledger(nav0: float) -> dict:
                          "fallback top-quintile of TH scores if <5 gated",
             "weighting": "equal-weight",
             "benchmark": "equal-weight mean of TH scored universe, gross",
-            "cost": "0.15% TH round-trip on one-side traded notional",
+            "cost": "0.4% TH round-trip on one-side traded notional",
             "exclusions": "US names; VI/VI-/SMA/ADX Layer-2 trigger",
         },
     }
@@ -434,7 +434,7 @@ CAVEATS = [
     "quality pillars; 2025 cohort decayed to rho~+0.06.",
     "US sleeve excluded (no edge). Layer-2 VI/SMA/ADX trigger "
     "excluded (inconclusive-negative).",
-    "Benchmark is gross of costs; portfolio is net of 0.15% RT.",
+    "Benchmark is gross of costs; portfolio is net of 0.4% RT.",
 ]
 
 
