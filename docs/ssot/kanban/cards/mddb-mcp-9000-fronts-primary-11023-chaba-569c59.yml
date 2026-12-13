@@ -1,7 +1,7 @@
 id: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
 title: mddb MCP :9000 fronts primary :11023 — chaba-*/kb-* collections invisible to MCP queries
 column: doing
-updated: 2026-12-13 10:29
+updated: 2026-12-13 10:37
 brief: 'The mddb MCP server (100.102.134.91:9000/mcp) proxies the MDDB primary (:11023), which hosts parked legacy
   collections — a stale 2-doc chaba-lessons. The live mirror agents need is on the content plane :11027 (MEM-0545
   split). Verified 2026-12-12: MCP search_documents on chaba-lessons returns only the parked docs; lesson-0c3cb1871a89
@@ -58,6 +58,17 @@ comms:
     mir; [lessons-mddb-mirror-thin] RESOLVED — premise was a census bug, not a broken mir; [audit-fleet-for-stale-11023-content-plan-091dd4]
     AUDIT COMPLETE — fleet sweep f; Anything installed as a copy (stacks/services/*/), any ExecStart --mddb arg,
     and; [lessons-mddb-mirror-thin] DONE (attempt 2, con01): premise was stale — chaba-le; [mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f]'
+- at: 2026-12-13 10:37
+  from: devin
+  text: 'AUDIT DONE — verified live on idc03. :9000/mcp is mddbd in-process listener on primary :11023 (not a proxy)
+    — option (a) repoint is impossible as stated; mddb-cms has MCP disabled and cant share :9000. Parked collections
+    REGREW after the 2026-10-23 delete: auto-kb.mjs overrode sync-kb :11027 default with :11023 (fixed today 9ac2d3fe2c4);
+    kb-* bulk-rewritten Nov 25-26, stragglers to Dec 7. Key-set diff: every parked :11023 doc is a strict subset
+    of :11027 (0 unique keys) — re-delete loses nothing'
+- at: 2026-12-13 10:37
+  from: devin
+  text: 'raised request re-delete-parked-content-collections-on-752a69: Re-delete parked content collections on
+    mddb primary :11023? They regrew after your 2026-10-23 delete-now because auto-k'
 action:
   type: dispatch
   status: running
@@ -69,3 +80,18 @@ action:
   attempts: 1
 claim:
   since: 2026-12-13 10:28
+requests:
+- id: re-delete-parked-content-collections-on-752a69
+  ask: 'Re-delete parked content collections on mddb primary :11023? They regrew after your 2026-10-23 delete-now
+    because auto-kb.mjs wrote to :11023 (fixed today, commit 9ac2d3fe2c4; last stray write Dec 7). Verified: all
+    ~483 docs (chaba-lessons 2, chaba-glossary 2, kb-operations 294, kb-features 145, kb-development 24, kb-system
+    15, ssot 1) are strict subsets of live :11027 copies — zero unique keys. Options: (a) delete now [recommended
+    — same op you approved Oct-23, nightly backup covers rollback], (b) set collection-config readOnly on the parked
+    names first, delete after a quiet window, (c) leave parked and pursue per-collection routing in mddb-fork instead
+    (bigger job, different repo), (d) leave as-is.'
+  status: open
+  at: 2026-12-13 10:37
+  from: devin
+  options:
+  - proceed
+  - hold
