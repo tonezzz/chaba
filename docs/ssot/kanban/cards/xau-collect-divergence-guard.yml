@@ -1,7 +1,7 @@
 id: xau-collect-divergence-guard
 title: 'collect.py: divergence guard for xau_usd.csv (stale-tick freeze)'
 column: backlog
-updated: 2026-12-13 17:24
+updated: 2026-12-13 17:42
 brief: 'xau_usd.csv was rebuilt 2026-12-13 (OPS-2298) after ~180 frozen Alpha Vantage bad prints contaminated signals
   — 7 landed on strategy signal dates. collect.py''s append-only merge has no guard: a future stale tick freezes
   the same way. Now that xau_usd_ohlc.csv (GC=F truth) exists in the same dir, use it as the cross-check reference.'
@@ -36,3 +36,15 @@ comms:
 - at: 2026-12-13 17:24
   from: tony
   text: card captured via board-api
+- at: 2026-12-13 17:42
+  from: devin
+  text: 'Implemented + landed on master ff26bac77a8 (collect.py). Spec deviated for the better — explain:
+
+
+    CONTEXT CHANGE since carding: a dispatch already landed two pieces today — (a) xau_usd.csv now sources GC=F
+    directly (the AV stale-tick failure mode is dead at the source), (b) a warn-only >15% jump guard (commit 86847d942be).
+    What was missing: hard rejection (frozen rows are permanent; warn leaves the bad row in place forever) and protection
+    against the two files diverging.
+
+
+    WHAT SHIPPED (two layer'
