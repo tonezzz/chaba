@@ -108,7 +108,7 @@ def build_corpus(repo: Path) -> tuple[str, dict[str, str]]:
 def declared_packages(repo: Path) -> set[str]:
     """Explicit package lists from group_vars + host_vars."""
     names: set[str] = set()
-    for rel in ("ansible/inventory/group_vars/all.yml",):
+    for rel in ("ansible/inventory/group_vars/all/main.yml",):
         p = repo / rel
         if not p.exists():
             continue

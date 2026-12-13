@@ -128,17 +128,38 @@ source_repo_env() {
 latest_snapshot() {
   # $1 = repo -> "<id>|<total_bytes>" of the largest latest-per-host
   # snapshot (drill restores ONE snapshot — pick the biggest so the
-  # tmpfs fit check is conservative), rc!=0 on failure
-  "$RESTIC" -r "$1" snapshots --latest 1 --json 2>/dev/null \
+  # tmpfs fit check is conservative), rc!=0 on failure.
+  # Snapshots with an empty summary (older restic, restic-copy
+  # artifacts) carry no byte counts — fall back to `restic stats
+  # --mode restore-size` so they are sized rather than skipped as
+  # unreadable.
+  local out sid bytes
+  out="$("$RESTIC" -r "$1" snapshots --latest 1 --json 2>/dev/null \
     | python3 -c 'import json,sys
 try:
     s=json.load(sys.stdin)
     if not s: sys.exit(1)
-    top=max(s, key=lambda x: x.get("summary",{}).get("total_bytes_processed") or x.get("summary",{}).get("total_bytes",0))
-    tb=top.get("summary",{}).get("total_bytes_processed") or top.get("summary",{}).get("total_bytes",0)
-    print("%s|%s" % (top.get("id",""), tb))
+    def kb(x):
+        sm=x.get("summary") or {}
+        return sm.get("total_bytes_processed") or sm.get("total_bytes") or 0
+    top=max(s, key=lambda x:(kb(x), x.get("time","")))
+    print("%s|%s" % (top.get("id",""), kb(top)))
 except Exception:
-    sys.exit(1)'
+    sys.exit(1)')" || return 1
+  sid="${out%%|*}"; bytes="${out#*|}"
+  [ -n "$sid" ] || return 1
+  if [ "${bytes:-0}" -eq 0 ] 2>/dev/null; then
+    bytes="$("$RESTIC" -r "$1" stats --mode restore-size "$sid" 2>/dev/null \
+      | python3 -c 'import re,sys
+m=re.search(r"Total Size:\s*([0-9.]+)\s*([A-Za-z]+)", sys.stdin.read())
+if not m: sys.exit(1)
+u={"B":1,"kB":10**3,"KB":10**3,"KiB":2**10,"MiB":2**20,"M":2**20,
+   "GiB":2**30,"G":2**30,"TiB":2**40,"T":2**40,"PiB":2**50,"P":2**50,
+   "EiB":2**60,"E":2**60}.get(m.group(2))
+if u is None: sys.exit(1)
+print(int(float(m.group(1))*u))' 2>/dev/null || echo 0)"
+  fi
+  printf '%s|%s\n' "$sid" "${bytes:-0}"
 }
 
 # ---- candidate enumeration -------------------------------------------

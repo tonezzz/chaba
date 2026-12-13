@@ -87,8 +87,11 @@ def main():
         try:
             row = _post(f"{a.api}/lesson",
                         {"op": "get", "source": a.source, "slug": slug})
-        except urllib.error.HTTPError as e:
-            print(f"SKIP {slug}: get {e.code}")
+        except Exception as e:
+            # was HTTPError-only — a timeout/URLError killed the whole
+            # run (observed 2026-12-13: wedged ~6min on one op:get,
+            # killed at 133/299). Match the add-path's broad except.
+            print(f"SKIP {slug}: get {e}")
             failed += 1
             continue
         meta = row.get("meta") or {}

@@ -5,7 +5,7 @@ and the docs/ssot host declarations (card ansible-ssot-parity-loader-gates).
 ansible/inventory/hosts.yml is the hand-maintained transport layer
 (tailnet IPs, ansible_user, intent groups); docs/ssot/**/*.yml is the
 declared truth. Playbooks bridge them at runtime through the canonical
-inventory->SSOT key maps in ansible/inventory/group_vars/all.yml
+inventory->SSOT key maps in ansible/inventory/group_vars/all/main.yml
 (`ssot_key_map` -> ssot.audit.hosts.yml, `sw_key_map` ->
 ssot.host-software.yml). Until this gate existed nothing asserted the
 two sides agree — purpose groups (opencode_hosts, systemd_governed, ...)

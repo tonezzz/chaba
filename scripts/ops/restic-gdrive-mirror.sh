@@ -62,9 +62,14 @@
 #                every other fleet job; rclone never touches ssh)
 #   type local:  `rclone sync --checksum src dst` directly
 #   type rclone: `rclone sync src dst` (src is an rclone path)
-#   Missing remote dirs SKIP (leg legitimately absent); unreachable
-#   hosts / rclone / rsync failures FAIL the leg -> nonzero exit ->
-#   timer-alert surfaces it.
+#   Absent sources: 'local' legs SKIP (absence may be legitimate);
+#   'ssh' legs FAIL — every declared ssh source is expected to exist,
+#   so an absent remote dir means the upstream producer broke and must
+#   alert (card backup-alerting-blind-spots: SKIP+exit-0 was a blind
+#   spot — the unit heartbeat stayed green while a tier silently
+#   stopped mirroring). Legs named in RESTIC_GDRIVE_OPTIONAL_LEGS
+#   downgrade absent-source to SKIP. Unreachable hosts / rclone / rsync
+#   failures FAIL the leg -> nonzero exit -> timer-alert surfaces it.
 #
 # Env (all optional; defaults shown — normally templated to
 # ~/.config/restic-gdrive-mirror.env by ansible role
@@ -84,6 +89,11 @@
 #   RESTIC_GDRIVE_STAGING         /dell-backup/gdrive-mirror-staging
 #   RESTIC_GDRIVE_SYNC_LEGS       (default list below; set-but-empty
 #                                 disables leg C)
+#   RESTIC_GDRIVE_OPTIONAL_LEGS   "" — sync-leg names (space/comma-sep)
+#                                 whose absent source dir is a SKIP
+#                                 instead of FAIL; default: ssh legs
+#                                 FAIL on absent source, local legs
+#                                 always SKIP
 #   RESTIC_GDRIVE_ONLY            "" | "restic" | "s2g" | "g2s" | "sync"
 #
 # Flags: --preflight  report-only (repo/env/rclone/gdrive/source
@@ -369,6 +379,17 @@ ssh_dir_exists() {
   ssh -o BatchMode=yes -o ConnectTimeout=10 "$1" "test -d $2" >/dev/null 2>&1
 }
 
+leg_optional() {
+  # $1 = leg name — RESTIC_GDRIVE_OPTIONAL_LEGS is a space/comma-separated
+  # list of legs whose absent source is a SKIP, not a FAIL
+  local want="$1" o opts="${RESTIC_GDRIVE_OPTIONAL_LEGS:-}"
+  opts="${opts//,/ }"
+  for o in $opts; do
+    [ -n "$o" ] && [ "$o" = "$want" ] && return 0
+  done
+  return 1
+}
+
 sync_leg() {
   # $1 = name|type|src|dst
   local spec="$1" name type src dst staging
@@ -393,8 +414,12 @@ sync_leg() {
         FAILED=$((FAILED+1)); return 1
       fi
       if ! ssh_dir_exists "$host" "$rpath"; then
-        log "SKIP $name: $host:$rpath absent"
-        SKIPPED=$((SKIPPED+1)); return 0
+        if leg_optional "$name"; then
+          log "SKIP $name: $host:$rpath absent (optional leg)"
+          SKIPPED=$((SKIPPED+1)); return 0
+        fi
+        diag "$name: $host:$rpath absent — upstream producer likely broke (mark RESTIC_GDRIVE_OPTIONAL_LEGS=$name to downgrade to SKIP)"
+        FAILED=$((FAILED+1)); return 1
       fi
       staging="$RESTIC_GDRIVE_STAGING/$name"
       mkdir -p "$staging"
@@ -512,7 +537,32 @@ if [ "$MODE" = "preflight" ]; then
   for leg in "${SYNC_LEGS[@]:-}"; do
     [ -z "$leg" ] && continue
     IFS='|' read -r name type src dst <<<"$leg"
-    echo "preflight sync: $name type=$type src=$src dst=$dst"
+    sstate="declared"
+    case "$type" in
+      local)
+        [ -d "$src" ] && sstate="dir-present" || sstate="ABSENT"
+        ;;
+      ssh)
+        host="${src%%:*}" rpath="${src#*:}"
+        if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" true >/dev/null 2>&1; then
+          sstate="HOST-UNREACHABLE"
+        elif ssh_dir_exists "$host" "$rpath"; then
+          sstate="dir-present"
+        else
+          sstate="ABSENT"
+        fi
+        ;;
+    esac
+    opt=""
+    # absent-source is an issue only where run-mode would FAIL: ssh legs
+    # (local legs SKIP by design; rclone legs stay 'declared' — a deep
+    # remote check costs a gdrive list per leg)
+    if [ "$sstate" = "ABSENT" ] && [ "$type" = "ssh" ]; then
+      if leg_optional "$name"; then opt=" (optional)"; else local_rc=1; fi
+    elif [ "$sstate" = "HOST-UNREACHABLE" ]; then
+      local_rc=1
+    fi
+    echo "preflight sync: $name type=$type src=$src dst=$dst source=$sstate$opt"
   done
   if [ "$local_rc" = 0 ] && [ "$(repo_legs_active)" != "" ] \
      && [ "${#S2G_LEGS[@]}" -eq 0 ] && [ "${#G2S_LEGS[@]}" -eq 0 ]; then
