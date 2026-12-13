@@ -61,7 +61,11 @@
 #
 # Leg C — plain-file sync tiers (write-once artifacts; no restic
 # semantics needed). Each leg is `name|type|src|dst`:
-#   type ssh:    rsync pull src -> $STAGING/<name>/, then
+#   type ssh:    rsync pull src -> $STAGING/<name>/ (rsync -a --delete:
+#                staging mirrors the producer exactly — files deleted
+#                at the source are removed from staging AND, via the
+#                rclone sync delete pass below, from gdrive; card
+#                gdrive-mirror-staging-orphan-accumulation), then
 #                `rclone sync --checksum` staging -> dst  (uses the
 #                system ssh path — agent/config/BatchMode — same as
 #                every other fleet job; rclone never touches ssh)
@@ -452,8 +456,14 @@ sync_leg() {
       fi
       staging="$RESTIC_GDRIVE_STAGING/$name"
       mkdir -p "$staging"
-      # rsync pull (system ssh — agent/config, same as fleet jobs)
-      if ! rsync -a --timeout=300 "$src/" "$staging/"; then
+      # rsync pull (system ssh — agent/config, same as fleet jobs).
+      # --delete: staging is a pure pull cache — it must mirror the
+      # producer exactly or files deleted upstream accumulate forever
+      # and rclone sync re-uploads them to gdrive permanently (the
+      # orphans this card fixes). Verified 2026-12-13: nothing else
+      # consumes $STAGING — restic-restore-drill reads the gdrive dst
+      # directly, not staging.
+      if ! rsync -a --delete --timeout=300 "$src/" "$staging/"; then
         diag "$name: rsync pull $src failed"
         FAILED=$((FAILED+1)); return 1
       fi
