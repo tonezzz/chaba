@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
 column: doing
-updated: 2026-12-13 14:16
+updated: 2026-12-13 14:18
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -142,6 +142,10 @@ comms:
   text: 'dispatch started (tony-macbook worktree). Live state confirmed: catch-all / 0 Full + Checksums=H, COPYNEWDB=no,
     conf.d has no local rules, 28 dispatch-wt-* dirs now (was 13), today''s run still going 11h+. Decision: option
     (a) exclusion rules + COPYNEWDB=ifnochange — codifying in audit-aide-converge.yml, then requesting apply approval.'
+- at: 2026-12-13 14:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-141157-decide-apply-aide-rescope-on-i no longer active on tony-macbook
+    but card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -150,5 +154,7 @@ action:
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 14:18
 claim:
   since: 2026-12-13 14:11
