@@ -1,0 +1,73 @@
+id: contract-intelligence-pipeline-governmen-b10102
+title: 'Contract-intelligence pipeline: government bids + SET material disclosures -> catalog, match, watch'
+column: backlog
+updated: 2026-12-14 19:35
+priority: high
+tags:
+- set
+- contracts
+- news
+- intel
+- vi
+spec: 'Tony directive 2026-12-14: ''construction companies price could go up when there''s news about government
+  project bidding. How can we systematically search for government projects and follow up who bid and who''s high
+  potential for the contract. Also for other big contracts — find these sources systematically so we catalog and
+  watch them. Ansible support where possible.''
+
+
+  CONCEPT: contracts are the FUNDAMENTAL mechanism behind the industry-linkage thesis (OPS-2446/2447) — order books
+  drive the leader->follower earnings chain Tony''s SYNTEC/CK/QH verdicts reference. This pipeline makes contract
+  events a first-class data source.
+
+
+  SOURCES (recon first — verify access, document method per source):
+
+  1. SET company announcements (news.set.or.th / SET disclosure) — Thai listed companies MUST file material-event
+  announcements incl. major contract wins. Authoritative, structured, covers ALL our scored names. Access likely
+  needs the xvfb+playwright Incapsula pattern (same as fetch_set_bulk.py / fetch_set_weplink.py).
+
+  2. Thai government e-procurement (egp.eggo.th or current portal) — all govt bid notices: agency, project, value,
+  bid-open date, winner. The ''government projects'' side — upcoming work + award results.
+
+  3. Sector regulators/authorities for mega-projects: MRTA (transit), EXAT (expressways), port/airport authorities,
+  EPPO — announcements of new programs before tenders appear.
+
+  4. News wires (The Standard, Bangkok Post biz) — secondary context only, lower priority.
+
+
+  BUILD:
+
+  - CATALOG: contract_events store (SQLite or JSONL under data/contract-intel/) — schema {date, type: bid_notice|award|material_disclosure|program_announcement,
+  issuer/agency, sector_tags[], value_thb, bidders[], winner, related_symbols[], source_url, raw_ref}. Idempotent
+  upsert by (date,type,issuer,value,source_url).
+
+  - COLLECTORS: one fetch+parse script per source (live/contract_*.py), resume-safe, polite pacing — same conventions
+  as existing fetch_* scripts.
+
+  - MATCH: map each event to our universe via sector map + scored names + assessment verdicts — produce ''events
+  touching names Tony watches'' feed. ALSO aggregate sector-level contract activity (total disclosed contract value
+  per sector per quarter) — this becomes a fundamental feature for the linkage thesis and sector rotation.
+
+  - WATCH surface: (a) flag held/watch-list names'' contract events in the weekly vi-paper monitor report; (b) optional
+  Telegram alert for high-materiality events on held names via tg_send.py — start with report-only, TG can follow.
+
+  - DEPLOYMENT (ansible-first): declare jobs in docs/ssot/infrastructure/ssot.jobs.yml following existing fetch_*/lab
+  job patterns + render-jobs install — the standard job path, NOT ad-hoc ssh/systemd. xvfb-run wrapper where Incapsula
+  requires it.
+
+
+  CONSTRAINTS: research/advisory only — contract news informs verdicts and studies, never auto-trades. Honest coverage
+  %: if e-GP blocks scraping, document it and use RSS/API alternatives or manual-seed; partial catalog > fake-complete.
+
+
+  DONE WHEN: >=2 sources collecting into the catalog, first docs/reports/contract-intel-<date>.md scan (events found,
+  sector aggregation started, watchlist-name hits listed), ssot.jobs.yml entries declared + installed, jobs verified
+  running. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2449
+comms:
+- at: 2026-12-14 19:35
+  from: devin
+  text: card captured via board-api
