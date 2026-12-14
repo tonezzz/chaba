@@ -47,11 +47,19 @@ alternative scorers/selectors (scorer v2, sector caps) — and tracks a
 mark-only hypothetical NAV per variant under ledger['shadow'][id].
 No cash, no costs: pure comparative evidence for rule-change
 decisions; the live track is never touched by variant logic.
-Promotion review (OPS-2409): each refresh also emits a
-period['promotion_review'] block scoring every variant against the
-pre-registered bar (PROMO_* constants below) — promote-candidate /
-keep-racing / retire. Retire is mechanical (drops from the next
-refresh); promotion is human-only, effective at the next refresh.
+Promotion review (OPS-2409 + auto-promote delta OPS-2415): each
+refresh also emits a period['promotion_review'] block scoring every
+variant against the pre-registered bar (PROMO_* constants below) —
+promote-candidate / keep-racing / retire. Retire is mechanical
+(drops from the next refresh). AUTO-PROMOTION (Tony directive
+2026-12-14): when the bar fires, the best risk-adjusted qualifier
+becomes the live selector for THAT refresh — no human gate.
+Kill-switch: VI_AUTO_PROMOTE=0 (or AUTO_PROMOTE=False) ->
+recommend-only. Rollback is built-in: every variant keeps running
+mark-only; revert with `vi-paper.py selector v1`. Promotion and
+retirement events notify via Telegram (ChabaGold) + card comms on
+OPS-2409/DEV-2230 + a '## Promotion event' report section; quiet
+refreshes notify nothing.
 
 Carried caveats (also printed in every report): survivorship-biased
 universe (today's liquid names only), overlapping forward windows in
@@ -78,6 +86,7 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -150,19 +159,38 @@ SECTOR_TTL_DAYS = 370
 # all of: (a) cumulative return ahead of live v1 (cum gap > 0pp),
 # (b) Sharpe not worse than live, (c) ahead in >=PROMO_MIN_QUARTER_WINS
 # of the last PROMO_WINDOW comparison quarters -> machine
-# recommendation "promote-candidate". Promotion itself stays a HUMAN
-# decision: the refresh recommends, Tony approves, and the promoted
-# variant becomes the live selector at the NEXT refresh — never
-# mid-quarter (there is no mid-quarter path; refresh is the only
-# selector run).
+# recommendation "promote-candidate".
 # RETIRE: cumulative gap < -PROMO_RETIRE_GAP_PP at >=PROMO_MIN_REFRESHES
 # -> recommendation "retire"; the variant is flagged in
 # ledger['shadow'][id] and drops out of the NEXT refresh's shadow
 # tracking (its final evidence stays in ledger['periods']).
+#
+# AUTO-PROMOTION (OPS-2409 delta / card ...-819572, Tony directive
+# 2026-12-14 — supersedes the original human-only design): when the
+# bar fires at a refresh, the best risk-adjusted qualifier (highest
+# Sharpe, cum-gap tiebreak) becomes the live selector for THAT
+# refresh — the decision runs pre-selection. Kill-switch:
+# VI_AUTO_PROMOTE=0 env (or AUTO_PROMOTE=False below) -> the review
+# stays recommend-only and nothing auto-switches. ROLLBACK is
+# built-in: all variants keep running mark-only regardless; revert
+# = `python3 scripts/vi-paper.py selector v1`. The PROMO_* values
+# above are pre-registered and UNCHANGED — only the action taken
+# when they fire changed.
 PROMO_MIN_REFRESHES = 4
 PROMO_WINDOW = 4
 PROMO_MIN_QUARTER_WINS = 3
 PROMO_RETIRE_GAP_PP = 15.0
+
+AUTO_PROMOTE = True           # kill-switch constant (env can veto)
+PROMO_NOTIFY_CARDS = [
+    "vi-paper-shadow-book-promotion-review-pr-fab7ac",   # OPS-2409
+    "vi-quant-hybrid-stock-framework-phase-0-77135e",   # DEV-2230
+]
+BOARD_API = os.environ.get(
+    "CHABA_BOARD_API",
+    "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+TG_RELAY_PORT = 8919          # devnest tg relay fallback (ssh idc03)
+ROLLBACK_CMD = "python3 scripts/vi-paper.py selector v1"
 
 
 def _load(name: str, path: Path):
@@ -675,11 +703,313 @@ def promotion_review(ledger: dict) -> dict:
                          "mean/pstdev of quarterly period returns "
                          "(gross-of-cost shadow vs net-of-cost "
                          "live — selection evidence, not a like-"
-                         "for-like P&L). Promotion is a human "
-                         "decision at the NEXT refresh.",
+                         "for-like P&L). AUTO-PROMOTE: the best "
+                         "qualifier (highest Sharpe) becomes the "
+                         "live selector for that refresh; "
+                         "VI_AUTO_PROMOTE=0 -> recommend-only; "
+                         "rollback `vi-paper.py selector v1`.",
         },
         "variants": variants,
     }
+
+
+# ------------------------------------------- live selector + auto-promo --
+# OPS-2409 delta (card ...-819572): the live selector is whichever rule
+# spec currently drives select_portfolio — 'v1' (the original scorer,
+# uncapped) or a promoted SHADOW_VARIANTS id persisted in
+# ledger['live_selector']. Auto-promotion is decided BEFORE selection
+# each refresh from the pre-period promotion_review, so a fired bar
+# takes effect in that same refresh.
+
+def auto_promote_enabled() -> bool:
+    """Kill-switch: AUTO_PROMOTE constant AND VI_AUTO_PROMOTE env —
+    either can force recommend-only mode."""
+    if not AUTO_PROMOTE:
+        return False
+    return os.environ.get("VI_AUTO_PROMOTE", "1").strip().lower() \
+        not in ("0", "false", "no", "off")
+
+
+def live_selector_spec(ledger: dict) -> dict:
+    """The rule spec driving live selection. ledger['live_selector']
+    holds a SHADOW_VARIANTS id after an auto-/manual promotion;
+    absent or 'v1' = the original v1 rule."""
+    sel = ledger.get("live_selector") or "v1"
+    if sel == "v1":
+        return {"id": "v1", "scorer": "v1", "sector_cap": None,
+                "top_n": None,
+                "desc": "live v1 — default selector"}
+    for v in SHADOW_VARIANTS:
+        if v["id"] == sel:
+            return v
+    print(f"warn: ledger live_selector {sel!r} is not a known variant "
+          "— falling back to v1", file=sys.stderr)
+    return {"id": "v1", "scorer": "v1", "sector_cap": None,
+            "top_n": None, "desc": "live v1 — default selector"}
+
+
+def live_select(spec: dict, rows: list[dict], bars_map: dict,
+                sectors: dict):
+    """Live-book selection under the active selector spec. The default
+    v1 spec keeps the original code path; a promoted variant reuses the
+    shadow machinery (scorer view + sector cap + top-N) and maps the
+    winning view rows back onto the scored rows for price/IV detail."""
+    if (spec.get("scorer") == "v1" and not spec.get("sector_cap")
+            and not spec.get("top_n")):
+        return select_portfolio(rows, bars_map)
+    rule, sel_view, notes = shadow_select(spec, rows, bars_map,
+                                          sectors or {})
+    by_sym = {r["sym"]: r for r in rows}
+    selected = []
+    for sv in sel_view:
+        r = by_sym.get(sv["sym"]) or {}
+        selected.append({
+            "sym": sv["sym"], "score": sv.get("score"),
+            "gate": sv.get("gate"), "price": r.get("price"),
+            "iv": r.get("iv"),
+            "mos_ratio_actual": r.get("mos_ratio_actual"),
+        })
+    return rule, selected, notes
+
+
+def pick_promotion_candidate(promo: dict) -> str | None:
+    """Best promote-candidate by risk-adjusted return: highest Sharpe,
+    cum_gap_pp as tiebreak (also covers the all-None-Sharpe degenerate
+    case). Returns the variant id or None. Multiple qualifiers -> top
+    one only."""
+    cands = [(vid, vr) for vid, vr in
+             (promo.get("variants") or {}).items()
+             if vr.get("recommendation") == "promote-candidate"
+             and not vr.get("retired")]
+    if not cands:
+        return None
+    vid, _ = max(cands, key=lambda kv: (
+        kv[1].get("sharpe") if kv[1].get("sharpe") is not None
+        else float("-inf"),
+        kv[1].get("cum_gap_pp") if kv[1].get("cum_gap_pp") is not None
+        else float("-inf"),
+        kv[0]))
+    return vid
+
+
+def apply_auto_promotion(ledger: dict, promo: dict | None,
+                         today: str) -> dict | None:
+    """AUTO-PROMOTE: when the pre-registered bar fires, the best
+    risk-adjusted qualifier becomes the live selector for THIS refresh
+    (ledger['live_selector'] is set before selection runs). Kill-switch
+    off -> recommend-only, returns None. Returns the promotion event
+    dict for the notify/report channels, or None."""
+    if promo is None or not auto_promote_enabled():
+        return None
+    vid = pick_promotion_candidate(promo)
+    if not vid:
+        return None
+    cur = ledger.get("live_selector") or "v1"
+    if vid == cur:
+        return None                       # already live — no event
+    vr = (promo.get("variants") or {}).get(vid) or {}
+    spec = next((v for v in SHADOW_VARIANTS if v["id"] == vid), {})
+    ledger["live_selector"] = vid
+    return {
+        "type": "promote", "variant": vid,
+        "desc": spec.get("desc") or vr.get("desc"),
+        "from_selector": cur, "to_selector": vid,
+        "effective": today,
+        "tracked_refreshes": vr.get("tracked_refreshes"),
+        "comparison_quarters": vr.get("comparison_quarters"),
+        "quarter_wins": vr.get("quarter_wins"),
+        "window_quarters": vr.get("window_quarters"),
+        "cum_gap_pp": vr.get("cum_gap_pp"),
+        "sharpe": vr.get("sharpe"),
+        "live_sharpe": vr.get("live_sharpe"),
+        "rollback_cmd": ROLLBACK_CMD,
+    }
+
+
+# ------------------------------------------------------------- notify ----
+# Promotion/retirement events fan out to ALL of: Telegram (ChabaGold via
+# experiments/gold-thb-usd-causality/live/tg_send.py — gold bot direct,
+# ssh-idc03 relay fallback), card comms on OPS-2409 + DEV-2230 via
+# board-api, and a '## Promotion event' section in the refresh .md
+# (written from period['promotion_events'] — see write_report).
+# Non-events send NOTHING (the regular review table is report-only).
+# VI_PAPER_NOTIFY_DRYRUN=1 prints each payload instead of sending —
+# the unit-level check path, never a real promotion.
+
+def _notify_dryrun() -> bool:
+    return os.environ.get("VI_PAPER_NOTIFY_DRYRUN", "").strip() \
+        not in ("", "0")
+
+
+def _event_stats_txt(ev: dict) -> str:
+    gap = _fmt_pp(ev.get("cum_gap_pp"))
+    sh = "—" if ev.get("sharpe") is None \
+        else f"{ev['sharpe']:+.2f}"
+    lsh = "—" if ev.get("live_sharpe") is None \
+        else f"{ev['live_sharpe']:+.2f}"
+    w = f"{ev.get('quarter_wins')}/{ev.get('window_quarters')}"
+    return (f"cum gap vs live v1 {gap} over the tracked window, "
+            f"Sharpe {sh} vs live {lsh}, ahead {w} recent quarters "
+            f"after {ev.get('tracked_refreshes')} tracked refreshes")
+
+
+def event_notify_text(ev: dict, today: str) -> str:
+    """Plain-language Telegram body: which variant, numbers vs live
+    v1, effective date, exact rollback command."""
+    if ev.get("type") == "promote":
+        return (
+            f"VI paper AUTO-PROMOTION — {ev['variant']} is now the "
+            f"live selector, effective the {today} refresh.\n"
+            f"{ev.get('desc') or ''}\n"
+            f"Evidence: {_event_stats_txt(ev)} — the pre-registered "
+            "bar (>=4 refreshes tracked, ahead on return, Sharpe not "
+            "worse, ahead >=3/4 quarters) fired and it was the best "
+            "risk-adjusted qualifier.\n"
+            f"Rollback: {ev.get('rollback_cmd')}  (all variants keep "
+            "running mark-only; VI_AUTO_PROMOTE=0 returns to "
+            "recommend-only)\n"
+            f"Report: docs/reports/vi-paper-{today}.md — cards "
+            "OPS-2409/DEV-2230 notified.")
+    return (
+        f"VI paper shadow RETIRED — {ev['variant']} dropped from "
+        f"shadow tracking as of {today}.\n"
+        f"{ev.get('desc') or ''}\n"
+        f"Final evidence: {_event_stats_txt(ev)} (retire bar: cum "
+        f"gap <-{PROMO_RETIRE_GAP_PP}pp at >={PROMO_MIN_REFRESHES} "
+        "refreshes). Frozen evidence stays in the ledger periods; "
+        "the live book is untouched.\n"
+        f"Report: docs/reports/vi-paper-{today}.md — cards "
+        "OPS-2409/DEV-2230 notified.")
+
+
+def event_card_text(ev: dict, today: str) -> str:
+    """Short card-comms body for OPS-2409 / DEV-2230."""
+    if ev.get("type") == "promote":
+        return (f"vi-paper auto-promotion {today}: {ev['variant']} -> "
+                f"live selector (was {ev.get('from_selector')}). "
+                f"{_event_stats_txt(ev)}. Effective {today} refresh. "
+                f"Rollback: `{ev.get('rollback_cmd')}`. Detail: "
+                f"docs/reports/vi-paper-{today}.md")
+    return (f"vi-paper shadow retired {today}: {ev['variant']} "
+            f"(cum gap {ev.get('cum_gap_pp')}pp vs live). Frozen "
+            f"evidence in ledger periods; report "
+            f"docs/reports/vi-paper-{today}.md")
+
+
+def _tg_send_promo(text: str) -> dict:
+    """Telegram via tg_send.py: gold bot direct (ChabaGold group),
+    ssh-idc03 relay fallback. Never raises."""
+    if _notify_dryrun():
+        print(f"[notify-dry-run] telegram:\n{text}", file=sys.stderr)
+        return {"ok": True, "dry_run": True}
+    try:
+        tg = _load("tg_send", ROOT / "experiments"
+                   / "gold-thb-usd-causality" / "live" / "tg_send.py")
+        resp = tg.send_gold_bot(text)
+        if resp is not None:
+            return resp
+        return tg.send_relay(TG_RELAY_PORT, text,
+                             project_id="vi-paper") \
+            or {"ok": False, "message_id": None}
+    except Exception as e:  # noqa: BLE001
+        print(f"tg notify failed: {e}", file=sys.stderr)
+        return {"ok": False, "error": str(e)}
+
+
+def _board_comment(card_id: str, text: str) -> bool:
+    """One card comm via board-api /comment. Never raises."""
+    if _notify_dryrun():
+        print(f"[notify-dry-run] card {card_id}:\n{text}",
+              file=sys.stderr)
+        return True
+    body = json.dumps({"id": card_id, "from": "vi-paper",
+                       "text": text}).encode()
+    req = urllib.request.Request(
+        BOARD_API + "/comment", data=body,
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            ok = 200 <= r.status < 300
+    except Exception as e:  # noqa: BLE001
+        print(f"board comment {card_id} failed: {e}", file=sys.stderr)
+        ok = False
+    return ok
+
+
+def emit_promotion_events(events: list, today: str) -> list:
+    """Fan out promotion/retirement events to Telegram + both notify
+    cards. Best-effort per channel; returns per-channel results. The
+    report channel is period['promotion_events'] -> write_report —
+    not sent here."""
+    results = []
+    for ev in events or []:
+        tg_text = event_notify_text(ev, today)
+        card_text = event_card_text(ev, today)
+        results.append({"type": ev.get("type"),
+                        "variant": ev.get("variant"),
+                        "channel": "telegram",
+                        "ok": bool((_tg_send_promo(tg_text) or {})
+                                   .get("ok"))})
+        for cid in PROMO_NOTIFY_CARDS:
+            results.append({"type": ev.get("type"),
+                            "variant": ev.get("variant"),
+                            "channel": f"card:{cid}",
+                            "ok": _board_comment(cid, card_text)})
+    return results
+
+
+def promotion_event_md_lines(events: list) -> list:
+    """'## Promotion event' markdown section for the refresh report."""
+    lines = ["", "## Promotion event", ""]
+    for ev in events or []:
+        if ev.get("type") == "promote":
+            lines += [
+                f"- **AUTO-PROMOTED {ev['variant']}** -> live selector, "
+                f"effective {ev.get('effective')}.",
+                f"  - {ev.get('desc')}",
+                f"  - evidence: {_event_stats_txt(ev)}",
+                f"  - rollback: `{ev.get('rollback_cmd')}` — all "
+                "variants keep running mark-only; "
+                "VI_AUTO_PROMOTE=0 -> recommend-only",
+                "  - notified: Telegram (ChabaGold) + card comms "
+                "OPS-2409/DEV-2230",
+            ]
+        else:
+            lines += [
+                f"- **RETIRED {ev['variant']}** as of "
+                f"{ev.get('at', '—')} — drops from the next refresh's "
+                "shadow loop; frozen evidence stays in the ledger "
+                "periods.",
+                f"  - {ev.get('desc')}",
+                f"  - evidence: {_event_stats_txt(ev)}",
+                "  - notified: Telegram (ChabaGold) + card comms "
+                "OPS-2409/DEV-2230",
+            ]
+    return lines
+
+
+def cmd_selector(ledger: dict, arg: str | None) -> int:
+    """`vi-paper.py selector [v1|<variant-id>]` — show or set the live
+    selector (the built-in rollback path)."""
+    cur = ledger.get("live_selector") or "v1"
+    if not arg:
+        print(f"live_selector: {cur}")
+        return 0
+    arg = arg.strip()
+    valid = {"v1"} | {v["id"] for v in SHADOW_VARIANTS}
+    if arg not in valid:
+        print(f"unknown selector {arg!r} — valid: {sorted(valid)}",
+              file=sys.stderr)
+        return 2
+    if arg == cur:
+        print(f"live_selector already {arg}")
+        return 0
+    ledger["live_selector"] = arg
+    LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    LEDGER_PATH.write_text(json.dumps(ledger, indent=1, default=str))
+    print(f"live_selector: {cur} -> {arg} (takes effect at the next "
+          f"refresh; ledger {LEDGER_PATH})")
+    return 0
 
 
 def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
@@ -1051,9 +1381,10 @@ def build_narrative(period: dict, ledger: dict, rows: list,
             "promote-candidate; >"
             f"{c.get('retire_gap_pp')}pp behind live at >="
             f"{c.get('min_refreshes')} refreshes -> retire (drops "
-            "from the next refresh). Recommendations are advisory — "
-            "promotion is Tony's call and only takes effect at the "
-            "next refresh, never mid-quarter. With "
+            "from the next refresh). AUTO-PROMOTE is ON: the best "
+            "qualifier (highest Sharpe) becomes the live selector for "
+            "that refresh — no human gate; VI_AUTO_PROMOTE=0 -> "
+            "recommend-only, rollback `vi-paper.py selector v1`. With "
             f"{len(pvars)} variants racing, winner's curse is real: "
             "the consistency requirement is the guard — treat any "
             "promote-candidate as a candidate, not a conclusion.")
@@ -1213,9 +1544,10 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
             f"{c.get('window_quarters')} quarters -> promote-"
             f"candidate; >{c.get('retire_gap_pp')}pp behind live at "
             f">={c.get('min_refreshes')} refreshes -> retire, dropped "
-            "from the next refresh. Machine recommendations are "
-            "advisory — promotion is a human decision applied at the "
-            "NEXT refresh, never mid-quarter. With "
+            "from the next refresh. AUTO-PROMOTE is ON: the best "
+            "qualifier (highest Sharpe) becomes the live selector for "
+            "that refresh — no human gate; VI_AUTO_PROMOTE=0 -> "
+            "recommend-only, rollback `vi-paper.py selector v1`. With "
             f"{len(pvars)} variants racing, winner's curse is real; "
             "the consistency requirement is the guard.",
             "",
@@ -1243,6 +1575,8 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
                 f"{_fmt_pp(vr.get('cum_gap_pp'))} | {sh}/{lsh} | "
                 f"{mdd}/{lmdd} | {rec} |")
         lines.append("")
+    if p.get("promotion_events"):
+        lines += promotion_event_md_lines(p["promotion_events"])
     lines += [
         "",
         "## Held positions (all)",
@@ -1293,7 +1627,10 @@ def main() -> int:
     global WORKERS
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", nargs="?", default="refresh",
-                    choices=["refresh", "status"])
+                    choices=["refresh", "status", "selector"])
+    ap.add_argument("sel_arg", nargs="?",
+                    help="selector subcommand arg: v1 or a "
+                         "SHADOW_VARIANTS id (omit to show current)")
     ap.add_argument("--thai", type=int, default=80)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--refresh", action="store_true",
@@ -1315,6 +1652,8 @@ def main() -> int:
     ledger = load_ledger() or new_ledger(args.nav)
     first_run = ledger.get("nav_post") is None
 
+    if args.cmd == "selector":
+        return cmd_selector(ledger, args.sel_arg)
     if args.cmd == "status":
         return cmd_status(ledger, vietc, today)
 
@@ -1377,8 +1716,32 @@ def main() -> int:
                   if port_ret is not None and bench_ret is not None
                   else None)
 
+    # ---- live selector: auto-promotion decision (pre-selection) ----
+    # OPS-2409 delta: the promotion review runs on the ledger as it
+    # stood BEFORE this refresh; a fired bar swaps live_selector now so
+    # THIS refresh's selection already runs under the promoted rule.
+    promo_pre = None if first_run else promotion_review(ledger)
+    promo_event = apply_auto_promotion(ledger, promo_pre, today)
+    live_spec = live_selector_spec(ledger)
+    if promo_event:
+        print(f"AUTO-PROMOTE: {promo_event['from_selector']} -> "
+              f"{promo_event['variant']} effective {today}",
+              flush=True)
+    if live_spec["id"] != "v1":
+        print(f"live selector: {live_spec['id']} "
+              f"({live_spec.get('desc')})", flush=True)
+
+    active_variants = [v for v in SHADOW_VARIANTS
+                       if not _shadow_retired(ledger, v["id"])]
+    sectors = None
+    if (any(v.get("sector_cap") for v in active_variants)
+            or live_spec.get("sector_cap")):
+        sectors = fetch_sectors(
+            viscore, sorted(r["sym"] for r in rows), args.refresh)
+
     # ---- selection + rebalance ----
-    rule, selected, sel_notes = select_portfolio(rows, bars_map)
+    rule, selected, sel_notes = live_select(
+        live_spec, rows, bars_map, sectors or {})
     period["rule"] = rule
     period["notes"] += sel_notes
 
@@ -1405,13 +1768,8 @@ def main() -> int:
 
     # ---- shadow books: what each rule variant WOULD have picked ----
     # Mark-only — updates ledger['shadow'][id] and period['shadow'];
-    # never touches positions/cash/kill state.
-    sectors = None
-    active_variants = [v for v in SHADOW_VARIANTS
-                       if not _shadow_retired(ledger, v["id"])]
-    if any(v.get("sector_cap") for v in active_variants):
-        sectors = fetch_sectors(
-            viscore, sorted(r["sym"] for r in rows), args.refresh)
+    # never touches positions/cash/kill state. (active_variants +
+    # sectors were resolved pre-selection for the live selector.)
     live_syms = {s["sym"] for s in selected}
     shadow_out = {}
     for v in SHADOW_VARIANTS:
@@ -1496,19 +1854,25 @@ def main() -> int:
         "n_gated": sum(1 for r in rows if r.get("gate")),
         "n_scored": len(rows),
         "n_tradable": len(bench_names),
+        "live_selector": live_spec["id"],
     })
     ledger["periods"].append(period)
 
-    # ---- shadow promotion review (OPS-2409) ----
+    # ---- shadow promotion review (OPS-2409 + auto-promote delta) ----
     # Runs AFTER this period is appended so the review sees the
-    # current refresh's shadow marks. Recommendations are advisory;
-    # "retire" is applied mechanically — the variant is flagged here
-    # and drops out of the NEXT refresh's shadow loop (never
-    # mid-refresh). Promotion stays human: a "promote-candidate"
-    # only becomes live if Tony approves and the selector is swapped
-    # before the next refresh.
+    # current refresh's shadow marks. "retire" is applied
+    # mechanically — the variant is flagged here and drops out of the
+    # NEXT refresh's shadow loop (never mid-refresh). Promotion was
+    # already decided PRE-selection (apply_auto_promotion) so a fired
+    # bar took effect in this refresh; promo_event carries it into
+    # the notify/report channels.
     promo = promotion_review(ledger)
     period["promotion_review"] = promo
+    promo_events = []
+    if promo_event:
+        promo_events.append(promo_event)
+        ledger.setdefault("promotion_events", []).append(
+            {**promo_event, "at": today})
     for vid, vr in (promo.get("variants") or {}).items():
         if vr.get("recommendation") == "retire" and not vr.get("retired"):
             sh = ledger.setdefault("shadow", {}).setdefault(vid, {})
@@ -1520,6 +1884,20 @@ def main() -> int:
                 f"{vr.get('tracked_refreshes')} tracked refreshes")
             print(f"shadow {vid}: RETIRED — drops from next refresh "
                   f"(cum gap {vr.get('cum_gap_pp')}pp)", flush=True)
+            ev = {"type": "retire", "variant": vid,
+                  "desc": vr.get("desc"), "at": today,
+                  "tracked_refreshes": vr.get("tracked_refreshes"),
+                  "comparison_quarters": vr.get("comparison_quarters"),
+                  "quarter_wins": vr.get("quarter_wins"),
+                  "window_quarters": vr.get("window_quarters"),
+                  "cum_gap_pp": vr.get("cum_gap_pp"),
+                  "sharpe": vr.get("sharpe"),
+                  "live_sharpe": vr.get("live_sharpe")}
+            promo_events.append(ev)
+            ledger.setdefault("promotion_events", []).append(
+                {**ev, "at": today})
+    if promo_events:
+        period["promotion_events"] = promo_events
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -1537,6 +1915,19 @@ def main() -> int:
                                 REPORT_DIR, today)
     write_report(REPORT_DIR / f"{stem}.md",
                  REPORT_DIR / f"{stem}.json", payload, narrative)
+
+    # promotion/retirement events notify on ALL channels (Telegram
+    # ChabaGold + card comms OPS-2409/DEV-2230); the report channel is
+    # the '## Promotion event' section already written above. Quiet
+    # refreshes emit nothing.
+    if promo_events:
+        results = emit_promotion_events(promo_events, today)
+        for res in results:
+            print(f"notify {res['channel']}: "
+                  f"{'ok' if res.get('ok') else 'FAILED'} "
+                  f"({res.get('type')} {res.get('variant')})",
+                  file=sys.stderr if not res.get("ok") else sys.stdout,
+                  flush=True)
 
     print(f"\nrule={rule} selected={len(selected)} "
           f"nav={nav_post:,.0f} bench={ledger['bench']['nav_post']:,.0f} "
@@ -1574,11 +1965,16 @@ def cmd_status(ledger: dict, vietc, today: str) -> int:
               f"asof {sh.get('date','—')}, "
               f"{len(sh.get('names') or [])} names"
               + (" RETIRED" if sh.get("retired") else "") + ")")
+    spec = live_selector_spec(ledger)
+    print(f"live selector: {spec['id']} ({spec.get('desc', '')})")
+    print("auto-promote: "
+          + ("ON (VI_AUTO_PROMOTE=0 / AUTO_PROMOTE=False -> "
+             "recommend-only)" if auto_promote_enabled()
+             else "OFF — recommend-only"))
     promo = promotion_review(ledger)
     pvars = promo.get("variants") or {}
     if pvars:
-        print("promotion review (advisory; promotion = human call "
-              "at next refresh):")
+        print("promotion review:")
         for vid, vr in sorted(pvars.items()):
             print(f"  {vid}: {vr.get('recommendation')} — "
                   f"{vr.get('tracked_refreshes')} refreshes, "

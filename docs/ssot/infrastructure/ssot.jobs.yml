@@ -8444,8 +8444,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     timeout is 45m vs the ~30m steady-state estimate (measured full
     refresh ~2.5min on idc03). Kill criteria are evaluated inside
     vi-paper.py and carried in the ledger + report — the job needs no
-    extra wiring. No secrets required (public Yahoo/siamchart endpoints
-    only). VERDICT LOOP (card
+    extra wiring. AUTO-PROMOTION (OPS-2415 delta, 2026-12-14): when the
+    pre-registered PROMO_* bar fires, the best risk-adjusted shadow
+    variant becomes the live selector for that same refresh
+    (ledger.live_selector); VI_AUTO_PROMOTE=0 -> recommend-only;
+    rollback `vi-paper.py selector v1`; promotion/retirement events
+    notify Telegram (ChabaGold) + card comms OPS-2409/DEV-2230 + a
+    Promotion-event report section. No secrets required (public
+    Yahoo/siamchart endpoints only). VERDICT LOOP (card
     vi-verdict-calibration-loop-watch-trigge-50757d, added
     2026-12-14): ExecStart[2]/[3] run scripts/vi-verdict-report.py —
     scans docs/reports/assessments/*.md for human verdicts
