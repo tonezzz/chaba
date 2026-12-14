@@ -1,7 +1,7 @@
 id: trading-strategy-evaluation-program
 title: Trading Strategy Evaluation Program — Gods, Oracle replay, multi-horizon benchmark
 column: backlog
-updated: 2026-12-14 14:53
+updated: 2026-12-14 15:28
 brief: 'Tony approved 2026-12-14: evaluate every trading strategy/God across the full existing research universe
   from day one; collect intraday/history as needed. Wave 1 deep-dives: Neglect/Liquidity, Liquidity-Gated Momentum,
   MAI Dual-Momentum. Alerts during exploration go to Telegram + DevNest + wiki; all outputs advisory/paper only,
@@ -94,6 +94,17 @@ comms:
 - at: 2026-12-14 14:53
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-14 15:28
+  from: devin
+  text: 'Basket-oracle implemented locally on devin/trading-strategy-basket-oracle at f0c1f79f84c; wiki updated
+    revid 1623. Canonical SET100 medians: neglect 59 episodes actual +10.78/oracle +59.52/capture 24.02; liq-momentum
+    363 actual -2.39/oracle +13.05/capture -20.66. Validation: baselines unchanged, 3475 lots/809 episodes/108073
+    path rows, 0 oracle invariant violations. Also exposed legacy missing-close handling as follow-up data-quality
+    work.'
+- at: 2026-12-14 15:28
+  from: devin
+  text: 'raised request basket-oracle-push-gate-2026-12-14: Canonical basket Oracle is implemented and validated
+    in local branch devin/trading-strategy-basket-oracle. Should it be '
 requests:
 - id: slice-1-gate-2-baseline-is-ready-in-loca-b4830c
   ask: Slice 1/Gate 2 baseline is ready in local branch `devin/trading-strategy-slice1` but not pushed. What should
@@ -129,4 +140,20 @@ requests:
     label: Hold implementation; Tony reviews the updated wiki first
   suggested: basket-oracle
   answer: basket-oracle
+- id: basket-oracle-push-gate-2026-12-14
+  ask: Canonical basket Oracle is implemented and validated in local branch devin/trading-strategy-basket-oracle.
+    Should it be pushed and merged to master?
+  status: open
+  at: 2026-12-14 15:28
+  from: devin
+  options:
+  - id: push-merge
+    label: ★ Push branch and merge to master, then continue with shadow alerts or intraday research
+  - id: push-only
+    label: Push branch for review but do not merge yet
+  - id: revise
+    label: Revise the position/Oracle contract before publication
+  - id: hold
+    label: Hold locally; Tony reviews wiki/artifacts first
+  suggested: push-merge
 awaiting_action: true
