@@ -1,0 +1,8 @@
+[Unit]
+Description=Global index/macro bars — SPX/DJI/IXIC/RUT/VIX/DXY/US10Y daily refresh (job:global-index-bars, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job global-index-bars --host tony_dell --unit %n
