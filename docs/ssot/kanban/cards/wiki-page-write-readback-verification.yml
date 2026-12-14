@@ -1,0 +1,21 @@
+id: wiki-page-write-readback-verification
+title: Wiki page writes need non-empty readback verification
+column: backlog
+updated: 2026-12-14 19:45
+brief: 'Incident 2026-12-14: Reports:Trading-Strategy-Evaluation-Program revid 1650 was empty (size 0) after a retirement
+  update; restored from revid 1643 and reapplied updates as revid 1653. A bare write-success response was insufficient
+  evidence.'
+priority: medium
+tags:
+- wiki
+- reliability
+- process
+spec: 'Audit wiki-writing helpers/jobs (especially large page replacement flows) and add enforced non-empty readback
+  verification after writes: fetch the page back, verify size>0 plus expected markers, and fail loudly/alert if
+  not. Done-when: the guarded /wiki/page path or its callers have a standard verification helper, at least one high-value
+  report write path uses it, and the incident is documented as a regression test or runbook note.'
+ref: OPS-2450
+comms:
+- at: 2026-12-14 19:45
+  from: tony
+  text: card captured via board-api
