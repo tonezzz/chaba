@@ -1,0 +1,49 @@
+id: gold-tg-hazard-line
+title: 'gold-tg-report: add informational jump-hazard score line (LR/evt/ens, USD+THB legs)'
+column: backlog
+updated: 2026-12-14 16:13
+spec: 'Tony asked 2026-12-14: ''what can I expect on TG each day now?'' — hazard scores currently have ZERO TG surface
+  (verified: nothing under live/ or scripts/ reads jump_hazard*.csv). Add an informational-only hazard line to the
+  30-min gold card.
+
+
+  Surface: experiments/gold-thb-usd-causality/live/gold_tg_report.py (tony-dell, @ChabaGoldBot ''ChabaGold'' group,
+  edit-in-place).
+
+
+  Data: data/jump_hazard_{up,dn,abs2}.csv + jump_hazard_thb_{up,dn,abs2}.csv in the experiment dir (gitignored,
+  appended daily by gold-thb-usd-lab 06:30 chain; jump_hazard.py --label/--leg writes them). Latest row per file.
+  Relevant columns: score_h1/score_h5 (LR/HGB primary percentile), p_evt_h1/p_evt_h5 (evt raw exceedance prob),
+  score_evt_h1/score_evt_h5 (evt percentile), score_ens_h1/score_ens_h5 (mean of the two percentiles).
+
+
+  Display: ONE compact line, h5 only (h1 optional), e.g. `hz U .54/.86 ens.71 | THB .41/.97 ens.69` — lr/evt/ens
+  triples per leg, or simpler if it fits the card width. Keep it scannable; the card already has bias/gates/zone/floor/r5/asks.
+
+
+  Caveats to handle:
+
+  - score_evt SATURATES at 1.0 in persistent high-vol regimes (observed live 2026-12-09..13 while LR was 0.41) —
+  showing p_evt alongside or instead of the evt percentile avoids a permanently-maxed-looking gauge. Implementer''s
+  choice; document in code comment.
+
+  - Do NOT add hazard to the change-signature tuple — hazard flips alone must not trigger re-posts (spam). Line
+  rides along whenever the card edits for market reasons; if the card doesn''t edit for days the line may show slightly
+  stale values — acceptable, or refresh signature with a coarsened hazard bucket (e.g. alarm>=0.9) ONLY if Tony
+  wants hazard-driven posts later. Default: exclude from signature.
+
+  - Guard missing/stale CSVs (try/except, show ''hz stale'' or omit). Script must not crash if data/ absent.
+
+  - Also check scripts/ada/morning-brief.py + live/portfolio_snapshot.py (OPS: portfolio morning advice TG brief
+  line, commit 8f5727be362) — if a natural hazard slot exists there, note it in comms; primary deliverable is the
+  30-min card.
+
+
+  Verify: run once on tony-dell exec checkout, confirm card text renders with real values, confirm no signature-triggered
+  post loop (two consecutive runs = edit not new post). Observational only — NO alerting, NO trading-signal use;
+  the ~30-60d live-evidence window (decision ~late Jan) gates any alert slot.'
+ref: OPS-2420
+comms:
+- at: 2026-12-14 16:13
+  from: tony
+  text: card captured via board-api
