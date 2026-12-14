@@ -1,0 +1,29 @@
+id: impulse-response-study
+title: Impulse response study — how shocks propagate across gold/THB/USD/SET
+column: backlog
+updated: 2026-12-14 20:47
+brief: 'Tony question 2026-12-14: ''explore impulse response''. Two flavors, both cheap on existing data: (a) EMPIRICAL
+  event-study IRF — after a ±k-sigma daily move in variable X, the mean forward path of Y over h=1..20 days (does
+  the impulse revert, persist, or propagate?); (b) VAR-based IRF — orthogonalized impulse responses on the returns
+  panel showing cross-variable transmission (a THB shock → gold/SET response path). Directly extends the gold-thb-usd-causality
+  lab and answers the mean-reversion question dynamically: impulse decay rate IS the local reversion speed.'
+priority: medium
+tags:
+- trading
+- causality
+spec: 'Impulse-response analysis on the existing causality panel (experiments/gold-thb-usd-causality/data/: xau_usd,
+  usd_thb, usd_eur, set50/set100, returns.csv inner-join ~2014+). Part A — empirical IRF: define impulse events
+  (|daily return| > 2σ per variable, non-overlapping 20d windows), compute mean forward cumulative return of EVERY
+  other variable at h=1,2,5,10,20 days, split by impulse sign and size tercile; report whether responses decay (revert),
+  persist (trend), or overshoot. Part B — VAR IRF: fit a small VAR (2-4 lags, AIC-selected) on the return panel,
+  orthogonalized IRFs via Cholesky or KPSS-robust ordering; report peak response, half-life of response, cumulative
+  effect per shock. Connect to mean-reversion: impulse half-life per asset-pair = local OU kappa estimate — cross-validate
+  against god-mean-reversion''s half-life estimates. Guardrails: Newey-West or block-bootstrap CIs (returns are
+  autocorrelated); multiple-testing note across the variable-pair x horizon grid; no lookahead (impulse defined
+  on day-t close, responses from t+1). Done-when: report docs/reports/20XX-impulse-response.md + machine JSON +
+  verdict per pair (reverts/persists/propagates) + registry/wiki note if any pair shows tradeable structure. Research-only.'
+ref: OPS-2477
+comms:
+- at: 2026-12-14 20:47
+  from: tony
+  text: card captured via board-api
