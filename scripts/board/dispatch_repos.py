@@ -2333,40 +2333,68 @@ DEFAULT_TEST_TIMEOUT = 240
 # with timeout:true so callers can tell flake from a red suite.
 TEST_TIMEOUT_RETRIES = int(
     os.environ.get("KANBAN_TESTGATE_TIMEOUT_RETRIES", "1"))
+# The configured timeout is a budget for an UNLOADED host — the same
+# suite takes proportionally longer under load (the 240s 'suite
+# timeout' holds on idc03 at load 6-8 on 4 cores were budget
+# exhaustion, not red tests — card merge-test-gate-timeout). The gate
+# scales the budget by loadavg(1m)/ncpu, clamped to
+# [timeout, min(timeout*KANBAN_TESTGATE_LOAD_MAX,
+# KANBAN_TESTGATE_TIMEOUT_MAX)]: a host at 2x oversubscription
+# gets double the wall clock, a runaway load can't stall a merge
+# forever. Budgets under a minute are probe/fixture scale (the gate
+# tests pin timeout=1) and pass through unscaled.
+GATE_LOAD_MAX = float(os.environ.get("KANBAN_TESTGATE_LOAD_MAX", "3"))
+GATE_TIMEOUT_MAX = int(
+    os.environ.get("KANBAN_TESTGATE_TIMEOUT_MAX", "600"))
 VENV_DIRS = (".venv", "venv")  # checkout venv conventions in use
+
+
+def gate_timeout_s(cfg_timeout) -> int:
+    """Effective suite budget on THIS host — configured timeout scaled
+    by current load (loadavg1/ncpu), clamped; see GATE_LOAD_MAX."""
+    base = int(cfg_timeout or 0)
+    if base < 60:
+        return base
+    try:
+        factor = os.getloadavg()[0] / max(os.cpu_count() or 1, 1)
+    except (AttributeError, OSError):
+        return base
+    factor = max(1.0, min(factor, GATE_LOAD_MAX))
+    return min(int(base * factor), GATE_TIMEOUT_MAX)
+
+
 REPO_TESTS = {
-    # chaba's full suite (1549 tests) runs ~1h — it can never fit the
-    # merge gate, so every dispatch merge held on "suite timeout"
-    # (OPS-0127, first victim ncm-jev-p0 2026-11-13). Gate runs the
-    # merge-critical smoke set instead (~70s measured 2026-11-15 on
-    # tony-omen): dispatch close-out, merge-sweep, claim/queue classify,
-    # lane-envelope staging, runner-agent lanes, worktree GC, push
-    # guard, board-api mutations, ssot refs. Excluded as too slow for
-    # a merge gate:
+    # chaba's full suite (~3k tests, ~1h) can never fit the merge
+    # gate, so every dispatch merge held on "suite timeout" (OPS-0127,
+    # first victim ncm-jev-p0 2026-11-13). The gate runs a merge-critical
+    # core instead — the files covering the merge path itself: dispatch
+    # close-out (incl. the gate's own timeout/retry/baseline tests),
+    # merge-sweep, worktree GC, push guard, claim order, the repo
+    # registry the gate resolves against, board-api mutations (the
+    # comms/request write door merges report through), ssot refs.
+    #
+    # 2026-12-14 prune (card merge-test-gate-timeout, option b+c): the
+    # set accreted to 21 files / 539 tests / ~175s on idc02 (load ~3)
+    # — at idc03's load 6-8 on 4 cores that is over the 240s budget,
+    # so merges held on 'suite timeout' flake. Runtime was concentrated
+    # in four files (close_out 60s, queue_time_classify 41s — one
+    # 40s do_action probe, merge_sweep 36s, stalled_claim_lifecycle
+    # 19s); the other 17 cost ~16s combined. The core keeps the merge
+    # path; queue/claim-lifecycle, lane-envelope, answer-sweep, wiki,
+    # conformance and spec-enrich coverage moved to the scheduled
+    # full-suite runner (chaba-pytest-suite, nightly on tony-omen —
+    # ssot.jobs.yml). Excluded as too slow for ANY merge gate:
     #   test_kanban_dispatch_rails.py (~300s), test_queue_starvation.py
-    #   (~370s), test_executor_contract.py (>300s) — they do real
-    #   network/subprocess probes; full suite needs a scheduled runner.
+    #   (~370s), test_executor_contract.py (>300s) — real
+    #   network/subprocess probes; full suite needs the scheduled runner.
     "chaba": {"command": "python3 -m pytest "
-              "tests/board/test_merge_sweep.py "
               "tests/board/test_dispatch_close_out.py "
-              "tests/board/test_claim_order.py "
-              "tests/board/test_queue_time_classify.py "
-              "tests/board/test_lane_envelope_staging.py "
-              "tests/board/test_runner_agent_lane.py "
-              "tests/board/test_runner_agent_reconcile.py "
-              "tests/board/test_worktree_gc.py "
-              "tests/board/test_runner_push_guard.py "
-              "tests/board/test_board_api_mutations.py "
-              "tests/board/test_board_api_liveness.py "
-              "tests/board/test_kanban_act.py "
-              "tests/board/test_answer_sweep.py "
-              "tests/board/test_wiki_extension.py "
-              "tests/board/test_board_api_action_persistence.py "
-              "tests/board/test_runner_tooling_contract.py "
-              "tests/board/test_stalled_claim_lifecycle.py "
-              "tests/ops/test_conformance_frontier.py "
+              "tests/board/test_merge_sweep.py "
               "tests/board/test_dispatch_repos_registry.py "
-              "tests/ops/test_backlog_spec_enrich.py "
+              "tests/board/test_claim_order.py "
+              "tests/board/test_runner_push_guard.py "
+              "tests/board/test_worktree_gc.py "
+              "tests/board/test_board_api_mutations.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
               "timeout": 240,
@@ -2403,11 +2431,27 @@ def test_gate_config(repo_name: str) -> dict:
     return cfg
 
 
+# Served-checkout venvs — last-resort interpreter sources for repos
+# whose dispatch checkout carries no pytest-capable venv. Mirrors
+# merge-sweep.SERVED's built-in default (the writer/mirror tree merges
+# land in): on idc03 the exec checkout ~/CascadeProjects/chaba has no
+# .venv and system python3 lacks pytest AND uv is absent, while the
+# served tree's .venv has both — without this leg every chaba gate
+# there resolves unrunnable and holds the merge (OPS-1191 fail-closed)
+# even though a capable interpreter sits one directory over. A missing
+# dir or pytest-less venv simply never qualifies; merge-sweep's
+# MERGE_SWEEP_TARGETS overrides live in its own unit env and are not
+# visible here, so only the built-in default is mirrored.
+SERVED_VENV_CHECKOUTS = {"chaba": "~/CascadeProjects/chaba-tony-dell"}
+
+
 def _venv_python_candidates(wt: Path, repo_name: str):
     """Checkout venv pythons that could own the repo's test deps,
     best-first: the tree under test, the canonical checkout (a linked
     worktree's git-common parent — dispatch worktrees have no .venv of
-    their own), then the repos.conf-declared path."""
+    their own), then the repos.conf-declared path, then the repo's
+    served checkout (SERVED_VENV_CHECKOUTS — runner hosts whose exec
+    checkout has no venv, e.g. idc03)."""
     dirs: list[Path] = []
     for d in (wt, _repo_root(Path(wt)),
               (repos().get(repo_name or "") or {}).get("path")):
@@ -2415,6 +2459,11 @@ def _venv_python_candidates(wt: Path, repo_name: str):
             d = Path(d)
             if d not in dirs:
                 dirs.append(d)
+    served = SERVED_VENV_CHECKOUTS.get(repo_name or "")
+    if served:
+        d = Path(served).expanduser()
+        if d not in dirs:
+            dirs.append(d)
     for d in dirs:
         for vd in VENV_DIRS:
             for bn in ("python", "python3"):
@@ -2555,7 +2604,7 @@ def run_test_gate(wt: Path, repo_name: str) -> dict:
             cmd, py = uvc, "uv"
     cmd = _prune_missing_test_paths(cmd, wt)
     interp = py or ("python3" if _PY_LEAD_RE.match(cmd) else None)
-    timeout = int(cfg["timeout"])
+    timeout = gate_timeout_s(cfg["timeout"])
     t0 = time.time()
     attempts = 0
     while True:
@@ -2644,11 +2693,11 @@ def _gate_failures(wt: Path, repo_name: str) -> tuple:
     try:
         r = subprocess.run(["bash", "-c", cmd], cwd=str(wt),
                            capture_output=True, text=True,
-                           timeout=int(cfg["timeout"]))
+                           timeout=gate_timeout_s(cfg["timeout"]))
     except subprocess.TimeoutExpired:
         return None, {"command": cmd,
                       "error": f"enumeration timed out after "
-                               f"{cfg['timeout']}s"}
+                               f"{gate_timeout_s(cfg['timeout'])}s"}
     out = f"{r.stdout or ''}\n{r.stderr or ''}"
     if r.returncode != 0 and re.search(
             r"No module named .?pytest|command not found", out):
@@ -2681,7 +2730,7 @@ def _baseline_failures(base_wt: Path, repo_name: str,
     # branch-only test file) makes pytest exit 4 and run nothing,
     # which would misclassify every pre-existing failure as new.
     failed = set()
-    deadline = time.time() + int(cfg["timeout"])
+    deadline = time.time() + gate_timeout_s(cfg["timeout"])
     for nodeid in nodeids[:48]:      # beyond this the suite is red
         if time.time() > deadline:   # enough that no compare is safe
             return None
