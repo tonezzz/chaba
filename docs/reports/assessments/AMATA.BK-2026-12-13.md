@@ -1,7 +1,7 @@
 ---
 sym: AMATA.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -68,8 +68,12 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
-- What would change my mind:
-
-<!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
+- Decision: `[ ] buy`  `[x] watch`  `[ ] reject`
+- Size / entry plan: paper-track only — no position
+- What would change my mind: FDI/BOI factory announcements converting
+  to actual land sales at estates (the OPS-2460 pipeline will track
+  exactly this), bank credit growth re-accelerating. The inverted-sector
+  warning keeps this at watch despite the cheapest-looking numbers in
+  the whole assessment set — score 87.5 + zero flags inside a sector
+  where the machine score historically anti-predicts. This verdict is
+  the collision test: fundamentals vs sector inversion.
