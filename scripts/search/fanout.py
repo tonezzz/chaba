@@ -35,6 +35,13 @@ Usage:
           [--json] [--timeout 25]
 
 Run from any chaba checkout (repo/board sources grep THIS checkout).
+
+Query guidance: the grep/sqlite probes (repo, board, gdrive, hotmail,
+pdf-index, alerts, bank-txns, yomi) AND every query term literally —
+use 1-3 focused terms, not sentences. They also cannot cross language:
+an English query will not match Thai alert/message bodies (MDDB's
+semantic leg is the paraphrase/Thai path). Prefer exact tokens
+(counterparty names, refs, amounts) over descriptive phrases.
 """
 import argparse
 import json

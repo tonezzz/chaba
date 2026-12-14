@@ -1,0 +1,49 @@
+id: gold-jump-hazard-magnitude-tiers
+title: 'jump-hazard: magnitude term-structure (0.5/1.0/1.5/2.5%) + volume features — where does the edge live below
+  the 2.5% tail?'
+column: backlog
+updated: 2026-12-14 19:12
+spec: 'Tony 2026-12-14: ''we have explored the big jumps, how about the mid-size and small size jumps? how can we
+  classify and test our strategies this way too? also don''t forget the volume.''
+
+
+  GOAL: extend research/jump_hazard.py beyond the >2.5% tail into a magnitude term-structure + volume conditioning,
+  on both legs (usd/thb), 35y splice masters.
+
+
+  CLASSIFICATION (3 axes):
+
+  1. Raw exceedance labels at thr = 0.5%/1.0%/1.5%/2.5% (up/dn signed + abs) — P(max fwd move > x) is monotone in
+  x; ''mid'' = score@1.0% - score@2.5%. Current up/dn/abs2 labels are just the top of this.
+
+  2. Vol-standardized: evt_vol''s GPD tail gives P(exceed thr/rv20) for ANY threshold from one fit — the whole term-structure
+  is ~free for evt. LR/HGB need one y column per threshold (label-agnostic machinery already).
+
+  3. Volume: feature vol_ratio_d = volume/60d-median + delta, from data/gc_f_daily_ohlcv.csv (GC=F OHLCV, 2000-08+,
+  spotty zeros early — apply paper_trade''s >=1000-contract floor; NaN pre-2000 like FRED features). Label splits:
+  event-study by volume regime (is the score just a volume detector?); interaction label ''mid move with volume
+  confirmation'' — thin-volume mid moves revert, heavy-volume continue.
+
+
+  TESTING: add_labels is threshold-parameterized already; walk_forward/decile_lift/brier/event_study are label-agnostic.
+  CAVEAT: y_abs2''s q98 threshold is full-sample (mild label leakage, descriptive only) — new tiers should use point-in-time
+  or expanding quantiles. Also verify what refreshes gc_f_daily_ohlcv.csv (tail was 2026-12-07) before production
+  use.
+
+
+  EXPECTATIONS (honest): mid-size base rates ~25-35% of days -> lift mechanically compresses; credit-complex is
+  a tail detector, expect weakening at small/mid; evt_vol should hold up better (surprise-vs-vol); volume likely
+  discriminates most at the small end (same place paper_trade oos-vol overlay showed value). Multiple-comparison
+  caution across tiers x legs x models — keep walk-forward discipline.
+
+
+  SCOPE OPTIONS: (a) evt-only term-structure first — cheap (~30min), GPD gives all thresholds per fit; (b) full
+  matrix LR/HGB/EVT x 4 thresholds x up/dn/abs x 2 legs — hours of compute. Recommend (a) first: if evt''s edge
+  is flat across tiers, LR tiers probably won''t save it; if evt degrades gracefully, then decide if LR adds anything
+  at mid/small. Deliverable: lift/Brier/event-study table per tier per leg + volume-regime splits. OBSERVATIONAL
+  ONLY — no alert/trading changes; feeds the same ~30-60d evidence window decision (~late Jan).'
+ref: OPS-2437
+comms:
+- at: 2026-12-14 19:12
+  from: tony
+  text: card captured via board-api
