@@ -1,7 +1,7 @@
 id: conformance-sweep-20261214
 title: 'conformance-sweep 20261214: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-14 22:19
+column: review
+updated: 2026-12-14 22:20
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -39,16 +39,17 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   attempts: 2
-  result: 'exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed with result ''exit-code''.
-    | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Consumed 12.450s CPU time, 355.3M memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261214-221609-ssot-conformance-sweep-analyze/transcript.json |
+    devin-task-20261214-221609-ssot-conformance-sweep-analyze.service: Consumed 24.484s CPU time over 3min 40.720s
+    wall clock time, 409M memory peak.'
   last_failure: 'exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed with result
     ''exit-code''. | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Consumed 12.450s CPU time,
     355.3M memory peak, 0B memory swap peak.'
   runner: tony-macbook
   task_id: 20261214-221609-ssot-conformance-sweep-analyze
+  verified: false
 ref: AUD-2489
 comms:
 - at: 2026-12-14 21:34
@@ -203,6 +204,22 @@ comms:
   text: 'done: 5 verdicts recorded (4 conformant, 1 debt). Debt -> OPS-2491 (emergency-watchdog units undeclared
     in jobs/audit/governance SSOT). Verdicts committed in worktree under docs/reports/conformance/verdicts/; outcome
     doc dispatch-outcome-20261214-221609-ssot-conformance-sweep-analyze.md.'
+- at: 2026-12-14 22:20
+  from: tony-macbook
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261214-221609-ssot-conformance-sweep-analyze/transcript.json
+    | devin-task-2026121'
+- at: 2026-12-14 22:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 22:20
+  from: chaba
+  text: pushed dispatch/20261214-221609-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-14 22:20
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 22:20
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-14 22:15
-  session: 20261214-221609-ssot-conformance-sweep-analyze
+review_kind: verify
