@@ -1,0 +1,76 @@
+id: technology-shock-event-study-catalog-pro-28b3f5
+title: 'Technology-shock event study: catalog product/tech breakthroughs -> stock impact test'
+column: backlog
+updated: 2026-12-14 21:39
+priority: medium
+tags:
+- research
+- event-study
+- tech
+- global
+spec: 'Tony directive 2026-12-14: ''technology advancement — like the new printed TV from TCL, how will this change
+  related stock values? how can we search for cases like this and backtesting it? how can we expand our search and
+  collect data incrementally? catalog what we found, update wiki and run evaluation/benchmark on them?''
+
+
+  CONCEPT: technology breakthroughs create winners AND losers — the announcer gains an innovator premium, same-segment
+  competitors fear disruption, suppliers of the NEW technology gain, suppliers of the OLD technology lose. TCL printed-TV
+  example: TCL gains; competing TV makers face pressure; printed-OLED/Mini-LED component suppliers (the picks-and-shovels
+  chain) may benefit. Same economic-linkage logic as OPS-2446/2459 but driven by technology events instead of economic
+  sectors.
+
+
+  PHASE 1 — EVENT TAXONOMY + CATALOG (the hard part is definition, not data):
+
+  What counts as a ''technology shock''? Rubric needed — classes: {incremental_refresh | new_category_launch | first_commercial_milestone
+  | patent_breakthrough | mass_production_start}. Only first-of-kind and new-category events are likely to move
+  stocks; incremental refreshes are noise. Catalog schema: {date, company, product, tech_type, class, first_of_kind(bool),
+  source, affected_companies[], affected_sectors[]}. Seed sources: CES exhibitor/award archives (annual, huge catalog),
+  Wikipedia ''first'' lists, company IR press releases, tech-news archives. Target v1: 50-150 well-documented events
+  2015-2026, quality over quantity — ambiguous cases excluded.
+
+
+  PHASE 2 — EVENT STUDY (reuse machinery):
+
+  For each cataloged event: abnormal returns [-5d,+1d,+5d,+20d,+60d] for (a) announcer, (b) same-industry peers,
+  (c) MAPPED component suppliers if identifiable. Sector-level version first (tech sector index reaction) then firm-level.
+  Honest controls: market model vs SPX/SET, report full matrix, multiple-testing disclosure. Thai angle: do global
+  tech shocks transmit to SET electronics names (Delta Electronics-type component suppliers)? US pilot first (richest
+  data + the TCL case itself is US-listed-adjacent via Hisense).
+
+
+  PHASE 3 — THE EXPANSION LOOP (Tony''s ''collect incrementally'' ask):
+
+  Catalog is a JSONL ledger that GROWS — new events appended as found; quarterly review adds sources (patent feeds,
+  CES each Jan, earnings-call ''first'' mentions). Each batch re-runs the event study on the growing catalog — expanding-window
+  revalidation pattern from OPS-2448. Findings update the wiki lesson; a benchmark section tracks ''catalog size
+  vs events-with-detectable-impact'' so we know if the catalog is earning its keep.
+
+
+  HONEST DIFFICULTIES (document in report): breakthrough labeling is partially subjective — rubric + inter-rater
+  check (two independent classifications must agree); supply-chain mapping is labor-intensive — start sector-level,
+  firm-level only where mapping is documented; event windows are noisy — many ''firsts'' are anticipated (CES rumors
+  leak) so announcement-date drift may precede the event date — handle with [-10d,0] pre-window.
+
+
+  DONE WHEN: taxonomy + catalog seeded >=50 events committed (JSONL), event-study harness + first results report
+  docs/reports/tech-shock-events-<date>.{md,json}, wiki lesson updated with method + findings, quarterly-catalog-growth
+  job proposed. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+ref: OPS-2490
+comms:
+- at: 2026-12-14 21:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 21:39
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-14 21:39
+  from: devin
+  text: queued for processing
+claim: {}
