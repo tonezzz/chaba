@@ -1,0 +1,50 @@
+id: global-index-macro-bars-ingest-regime-le-dbcdb1
+title: Global index/macro bars ingest + regime & lead-lag studies (SPX/Dow/Nasdaq/RUT/VIX/DXY/US10Y)
+column: backlog
+updated: 2026-12-14 16:35
+priority: medium
+tags:
+- macro
+- indexes
+- set
+- gold
+- research
+spec: 'Tony directive 2026-12-14: explore Dow Jones and other market indexes — what can we expand and save to knowledge
+  for the project. Audit done: lab data has oil/metal/FX (wti, brent, xau, xag, usd_thb, usd_eur) but ZERO equity
+  indexes, no DXY, no VIX, no yields. SET indexes exist (set/set50/set100/sethd/mai).
+
+
+  TASK part 1 — INGEST (cheap, do first): daily bars for ^GSPC, ^DJI, ^IXIC, ^RUT, ^VIX, DX.F (DXY), US10Y into
+  experiments/gold-thb-usd-causality/data/ via stooq.com CSV (free, no key — symbols like ^spx, ^dji, ^ixic, ^rut,
+  ^vix, dx.f, 10usy.b; verify exact stooq symbols). New fetch script live/fetch_global_indexes.py + daily/weekly
+  refresh entry in ssot.jobs.yml following existing fetch_* patterns. ~15y daily history minimum.
+
+
+  TASK part 2 — THREE HYPOTHESIS STUDIES (reuse existing harnesses, honest negatives OK):
+
+  H-A US->SET LEAD-LAG: does prior-day S&P 500 return predict next-day SET index return? Correlation + hit-rate,
+  split by SET trend regime. If real -> timing signal for sector ledger + VI refresh.
+
+  H-B GLOBAL REGIME on top of sector rotation: OPS-2369 found sector mom12 spread +17.4%/yr when SET-6m trend up
+  vs -5.3% down. Does adding SPX-6m trend or VIX regime improve that gate? Test on the same set_sector_rotation.py
+  harness.
+
+  H-C MACRO CONTEXT for gold lab: add DXY and VIX as candidate features/correlates to the existing gold-thb-usd
+  causality features — standalone correlation study first (does DXY explain XAU moves our USD/THB legs miss?).
+
+
+  CONSTRAINTS: research/advisory only — no changes to live trading logic, ledgers, or gates. Multiple-testing honesty:
+  3 hypotheses, report signs/hit-rates not cherry-picked pp.
+
+
+  DONE WHEN: bars ingested + refresh job declared; docs/reports/global-indexes-<date>.{md,json} answers H-A/H-B/H-C;
+  lesson filed via scripts/lesson-add.py (index->subsystem->hypothesis map + stooq symbol table). If any hypothesis
+  survives -> note as candidate for a paper-ledger variant in the report (separate card to wire).'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2426
+comms:
+- at: 2026-12-14 16:35
+  from: devin
+  text: card captured via board-api
