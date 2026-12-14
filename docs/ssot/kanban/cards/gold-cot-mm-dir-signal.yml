@@ -1,0 +1,24 @@
+id: gold-cot-mm-dir-signal
+title: Gold COT mm_dir signal — multiple-testing pass before believing p=0.020
+column: backlog
+updated: 2026-12-14 18:43
+brief: 'OPS-2391 flow backtest found one real signal: when managed money CUTS net gold longs, next-week XAU return
+  averages +0.167% vs +0.038% when adding (t=-2.33, p=0.020, n~5448 days 2011-2026). ETF tonnage flows confirmed
+  coincident-not-leading; mm_pctile level has zero power. Caveat from the report itself: one test on 15y of data
+  — needs proper multiple-testing correction and subperiod stability before it means anything.'
+priority: low
+tags:
+- trading
+- gold
+spec: 'Validate the mm_dir (COT managed-money net-direction) next-week gold signal honestly: (a) compute p-value
+  under multiple-testing correction across ALL variants tested in flow_eval.py + score_window.py (Bonferroni/HFDR
+  — count the actual number of tests run); (b) subperiod stability — does the effect hold 2011-2016 / 2017-2021
+  / 2022-2026 separately, or is it one regime? (c) interaction check — does it survive conditioning on the existing
+  threshold/cotgate signals or is it redundant; (d) capacity check — is +0.13%/week spread tradable after costs
+  at daily-rebalance frequency. Verdict: survives-correction / regime-limited / reject. Update docs/reports/2026-12-14-gold-flow-vs-narrative.md
+  or a follow-up report. Research-only.'
+ref: OPS-2432
+comms:
+- at: 2026-12-14 18:43
+  from: tony
+  text: card captured via board-api
