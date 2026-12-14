@@ -31,6 +31,7 @@ copy_snaps() {
 }
 
 copy_snaps main /dell-backup/restic "$HOME/.config/secrets/restic-dell.env" critical
+copy_snaps main-lab /dell-backup/restic "$HOME/.config/secrets/restic-dell.env" lab
 for h in idc03 idc02 tony-omen tony-macbook mn01; do
   copy_snaps "fleet-$h" "/dell-backup/restic-fleet/$h" "$HOME/.config/secrets/restic-fleet-$h.env"
 done
