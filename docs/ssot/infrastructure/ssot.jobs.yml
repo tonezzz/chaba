@@ -6295,34 +6295,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     regime flips). Screen JSON: data/set50_stock_screen.json; state
     ~/set-eval/screen_state.json; log ~/set-eval/screen.log. Screen is
     a screen, not a signal — in-sample trend edge is regime-dependent
-    (see set50_stock_analysis.json).'
+    (see set50_stock_analysis.json); stock-level factor selection has
+    NO point-in-time edge per the 2026-12-13 bake-off (card
+    set-stock-jobs-pit-review) — keep as trend-state display, not
+    alpha.'
 - id: set-factor-paper
-  name: SET50 momentum-factor paper-trade — daily OOS refresh
+  name: SET momentum-factor paper-trade (PIT universe) — daily OOS refresh
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 07:30:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos-liqgate --min-turnover 50000000 >> %h/set-eval/paper/cron.log 2>&1'
-  note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
-    the momentum factor, the only stock-level variant that beat SET50
-    buy-hold in factor_test.py: top10 of 51 SET50 stocks by 6m momentum,
-    monthly rebalance, equal weight + drift, 0.15%/turnover. Insample
-    2016->2026-12 (lookahead-fixed): +183% vs bench +23%, sharpe 0.58,
-    maxdd -39% — in-sample + survivorship caveat (current constituents
-    only), hence OOS tag from 2026-12-12 accumulating forward. Timing
-    strategies (trend/dualmom baskets) both LOST to buy-hold insample
-    (-19%/-36%) — momentum selection is the live hypothesis. The
-    oos-liqgate variant (card set-factor-paper-liqgate / OPS-2284,
-    added 2026-12-13) applies a point-in-time liquidity gate at each
-    rebalance: name eligible only if trailing-252d median daily
-    turnover (close*volume, THB) >= 50M — the OPS-2277 floor, but
-    evaluated per-rebalance instead of as a static universe filter.
-    Insample check: +117.7% vs ungated +183.3% (static-floor bound was
-    +56.4% — PIT gate is less restrictive ex-post). Ledgers:
-    ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv. Runs
-    after set-stock-screen (07:20) refreshes stock CSVs.'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_set_pit_stocks.py --refresh >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_pit_factor_paper.py --index SET50 --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_pit_factor_paper.py --index SET50 --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_pit_factor_paper.py --index SET50 --score mom6 --from 2026-12-12 --tag oos-liqgate --min-turnover 50000000 >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'OPS-2222 / card set-trading-strategy / set-stock-jobs-pit-review
+    — forward OOS evidence for the momentum factor on the TRUE
+    point-in-time universe (live/set_pit_factor_paper.py: eligible set
+    = index membership AS OF each rebalance from
+    data/set_constituents_pit.csv; prices from data/set_pit_stocks/,
+    refreshed daily by the chained fetch_set_pit_stocks.py --refresh —
+    year-zip upsert, same convention as set-stock-screen). Switched
+    2026-12-14 from set_factor_paper.py (current-SET50-only) after the
+    PIT bake-off (master 900955b46fe): the old insample benchmark
+    +183%/sharpe 0.58 was ~7x survivorship-inflated — honest PIT mom6
+    insample is +28.9%/sharpe 0.22 (SET50) and NO stock-level factor
+    survives PIT (mom12/mom12-1/momvol/lowvol all negative; lowvol
+    even loads on soon-to-delist names). OOS tags from 2026-12-12 keep
+    accumulating forward — now PIT-correct for index-review membership
+    changes and delistings inside the window. The oos-liqgate variant
+    (OPS-2284) applies the PIT trailing-252d median-turnover >=50M gate
+    per rebalance. Ledgers:
+    ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv —
+    insample rows rewritten once under the PIT universe (expected
+    step-down vs the old inflated series, not a regression). Runs
+    after set-stock-screen (07:20) which warms the shared year zip.'
 - id: set-sector-paper
   name: SET sector-momentum paper ledger — monthly mark-only refresh
   host: tony_dell
