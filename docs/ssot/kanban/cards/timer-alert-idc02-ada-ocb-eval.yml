@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
-column: doing
-updated: 2026-12-14 13:34
+column: review
+updated: 2026-12-14 13:38
 priority: high
 tags:
 - timer-alert
@@ -624,6 +624,30 @@ comms:
     was cap-archived 12-14 04:23 after its archive-guard request was answered 12-05, breaking card-status-real-ref/card-context-pack/preflight-gates-readonly
     (06:22+12:21 runs, 7/10). FIXED: unarchived fixture to done + raised open guard request v2 (exemption re-armed).
     Verified live: rest'
+- at: 2026-12-14 13:38
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-133108-goal-redeploy-runner-agent-fro/transcript.json
+    | devin-t'
+- at: 2026-12-14 13:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 13:38
+  from: chaba
+  text: pushed dispatch/20261214-133108-goal-redeploy-runner-agent-fro to origin
+- at: 2026-12-14 13:38
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-14 13:38
+  from: chaba
+  text: auto-merged 78f65f96 (dispatch/20261214-133108-goal-redeploy-runner-agent-fro) → origin/master
+- at: 2026-12-14 13:38
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-133108-goal-redeploy-runner-agent-fro,
+    branch dispatch/20261214-133108-goal-redeploy-runner-agent-fro'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
@@ -643,7 +667,7 @@ spec: 'Goal: Redeploy runner-agent from repository to idc02 via scp and resume t
   done-condition: runner-agent.py is successfully copied to idc02 and the system journal for ada-ocb-eval.service
   is investigated.'
 action:
-  status: running
+  status: done
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -657,9 +681,12 @@ action:
   last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
   runner: idc02
   task_id: 20261214-133108-goal-redeploy-runner-agent-fro
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-133108-goal-redeploy-runner-agent-fro/transcript.json
+    | devin-task-20261214-133108-goal-redeploy-runner-agent-fro.service: Consumed 12.307s CPU time, 414.8M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-14 13:30
-  session: 20261214-133108-goal-redeploy-runner-agent-fro
 review_kind: verify
 auto_close:
   by: merge-sweep
