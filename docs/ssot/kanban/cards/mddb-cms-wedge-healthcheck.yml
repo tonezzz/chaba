@@ -1,0 +1,32 @@
+id: mddb-cms-wedge-healthcheck
+title: mddb-cms wedged silently — full accept backlog, no healthcheck restart; add auto-recovery
+column: backlog
+updated: 2026-12-14 09:28
+brief: '2026-12-14 ~09:2x: mddb-cms (idc03:11027, chaba content store) stopped accepting connections — listen backlog
+  8193/8192 full, all clients timing out — while systemd showed active(running). Manual restart fixed it in <1min.
+  mddb-ops has a daily restart job for bbolt hygiene; mddb-cms has none, and nothing detects ''process alive but
+  port wedged''.'
+priority: high
+tags:
+- mddb
+- reliability
+spec: 'Incident: mddb-cms.service active(running) 28h but TCP accept queue full — every client (jobs'' MDDB_BASE_URL
+  default http://100.102.134.91:11027, board-api mirrors, market-sentiment publish path) timed out. Detected via
+  job mddb_error URLError timeouts across the fleet, not by any monitor. systemctl restart recovered instantly (bbolt
+  replay + vector rebuild ~30s).
+
+
+  Work: (a) add a lightweight healthcheck — e.g. extend mddb-embed-probe or a new timer that curls :11027/v1/health
+  with short timeout and restarts mddb-cms.service on N consecutive failures (systemd OnFailure= or a probe script
+  — pick the established pattern); (b) consider parity with mddb-ops-daily-restart for mddb-cms if wedges recur
+  (bbolt freelist/RSS hygiene); (c) verify mddb-backup.service failure this morning was caused by the wedge (rerun
+  or let tonight''s timer confirm).
+
+
+  Done-when: a simulated wedge (or next natural one) auto-recovers without manual restart, and the detection path
+  alerts before clients pile up.'
+ref: MEM-2364
+comms:
+- at: 2026-12-14 09:28
+  from: tony
+  text: card captured via board-api
