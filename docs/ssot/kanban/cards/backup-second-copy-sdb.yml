@@ -1,7 +1,7 @@
 id: backup-second-copy-sdb
 title: Backups single-copy on degrading sdb — verify SMART + add off-host restic repo
 column: doing
-updated: 2026-12-14 13:50
+updated: 2026-12-14 13:52
 brief: 'Weakpoint sweep 2026-12-14: /dell-backup = /dev/sdb1 (916G, 37% used) is the ONLY restic repo for tony-dell
   critical+home tiers AND holds the lab data (experiments/gold-thb-usd-causality/data — gitignored, irreplaceable
   history). The ''Drive tony-dell sdb degrading'' card was closed by Tony — but no second copy exists. If sdb dies,
@@ -96,6 +96,13 @@ comms:
     restic freshness: critical daily OK thru 12-13 (today 03:30 run FAILED on transient /tmp tmpfs-full EDQUOT —
     next run tomorrow), home weekly OK 12-13. FOUND: offsite second repo ALREADY EXISTS (dell-restic-offsite ->
     sftp:tony@idc03:restic-offsite, weekly, 40 snaps fresh 12-13) but o'
+- at: 2026-12-14 13:52
+  from: devin
+  text: 'DONE. Second repo existed already (sftp:tony@idc03:restic-offsite, weekly, 40 fresh snaps) — the real gap
+    was lab data living only in home-tier snaps on sdb. Added lab-data leg to dell-restic-offsite-copy.sh (ansible/files/tony-dell/local-bin/,
+    deployed to ~/.local/bin): direct restic backup of experiments/gold-thb-usd-causality/data -> idc03 repo, --tag
+    lab-data, rides existing weekly timer, own prune group. FIRST SNAPSHOT: 73a77d66 on idc03, 2026-12-14 13:50,
+    962MiB/6401 files. RESTORE-TEST: r'
 action:
   type: dispatch
   status: running
