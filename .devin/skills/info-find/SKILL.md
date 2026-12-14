@@ -75,6 +75,21 @@ Unified information-finding flow for `chaba`, `trade`, and any other project in 
    - `mcp_call_tool` with server `docs`, tool `search_docs`, query, and `limit` from `max_results`.
    - Display the top results with path, excerpt, and relevance.
 
+6a. Declared-source fan-out (all non-`--quick` queries — OPS-2428)
+   - `python3 scripts/search/fanout.py "<query>" --json` fans the same
+     query across every declared index concurrently — MDDB (live
+     collection discovery, both planes), repo, board, gdrive,
+     hotmail-meta, pdf-index FTS, bank-alerts, bank-txns, yomi LINE —
+     each with a freshness stamp and graceful per-source errors.
+     When the portable lane is available, `info_find.py run` already
+     includes this source (it supersedes the narrow `mddb` leg on
+     success); use the direct call otherwise and merge its hits into
+     the ranked results of step 12.
+   - Query contract: grep/sqlite probes prefer all-term matches and
+     fall back to partial matches flagged `"partial": true`; they
+     cannot cross language (English query ≠ Thai bodies — the MDDB
+     semantic leg covers paraphrase/Thai). Prefer 1–3 exact tokens.
+
 7. SSOT YAML search (only if `use_ssot` is true)
    - `grep` across `**/ssot/**/*.yml`, excluding `**/*template*.yml`.
    - Show 2 lines of context around each match, group by file, and count matches per file.

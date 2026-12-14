@@ -52,7 +52,12 @@ override endpoints via `INFO_FIND_MDDB_URL`,
    `**/ssot/**/*.yml` minus templates), `code` (repo source files),
    `health` (`**/ssot*health*.yml` + services files), `mddb` (health
    preflight then `/v1/search` over the doc collections), `mcp`
-   (`policy.<domain>` extraction from `**/ssot.mcp-tools.yml`).
+   (`policy.<domain>` extraction from `**/ssot.mcp-tools.yml`),
+   `fanout` (runs `scripts/search/fanout.py --json` — every declared
+   index concurrently: MDDB live-discovery, repo, board, gdrive,
+   hotmail-meta, pdf-index FTS, bank-alerts, bank-txns, yomi LINE —
+   with per-source freshness; when it returns hits it supersedes the
+   narrow `mddb` leg, which is skipped).
    `--sources a,b,c` restricts; `--offline` marks agent-tool sources
    `unavailable` instead of `deferred`.
 

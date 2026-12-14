@@ -36,12 +36,16 @@ Usage:
 
 Run from any chaba checkout (repo/board sources grep THIS checkout).
 
-Query guidance: the grep/sqlite probes (repo, board, gdrive, hotmail,
-pdf-index, alerts, bank-txns, yomi) AND every query term literally —
-use 1-3 focused terms, not sentences. They also cannot cross language:
-an English query will not match Thai alert/message bodies (MDDB's
-semantic leg is the paraphrase/Thai path). Prefer exact tokens
-(counterparty names, refs, amounts) over descriptive phrases.
+Query guidance: the grep/sqlite probes (repo, board, hotmail,
+pdf-index, alerts, bank-txns, yomi) prefer every-term matches and fall
+back to partial (all-but-one-term) matches marked `"partial": true`
+when nothing matches fully — prefer full hits, treat partials as
+leads. gdrive is the exception: its manifest lines are filenames, so
+it OR-matches by design (loose leads, not verified hits). The probes
+also cannot cross language: an English query will not match Thai
+alert/message bodies (MDDB's semantic leg is the paraphrase/Thai
+path). Exact tokens (counterparty names, refs, amounts) beat
+descriptive phrases.
 """
 import argparse
 import json
@@ -208,7 +212,9 @@ def src_mddb(query, limit, timeout):
 def _grep_all_terms(root, globs, terms):
     """Files matching EVERY term (fixed-string, case-insensitive) under
     globs — one git grep -ilF per term, intersected. Returns
-    {path: match_line_count} for ranking, capped at GREP_FILE_CAP."""
+    ({path: score}, partial): score is match-line count on the full
+    path, term-coverage on the near-miss fallback (partial=True),
+    capped at GREP_FILE_CAP files."""
     sets = []
     for t in terms:
         r = sh(["git", "-C", str(root), "grep", "-ilF", t, "--"] + globs,
@@ -217,8 +223,19 @@ def _grep_all_terms(root, globs, terms):
             raise RuntimeError(r.stderr.strip()[:200] or "git grep failed")
         sets.append(set(f for f in r.stdout.splitlines() if f.strip()))
     if not sets:
-        return {}
+        return {}, False
     common = set.intersection(*sets)
+    if not common and len(sets) > 1:
+        # recall fallback: files matching MOST terms — coverage = in
+        # how many per-term sets the file appears (all-but-one+)
+        cov = {}
+        for s in sets:
+            for f in s:
+                cov[f] = cov.get(f, 0) + 1
+        need = max(1, len(sets) - 1)
+        near = sorted((f for f, c in cov.items() if c >= need),
+                      key=lambda f: (-cov[f], f))[:GREP_FILE_CAP]
+        return {f: cov[f] for f in near}, True
     # rank by total matching lines (one alternation count per file)
     pat = "|".join(re.escape(t) for t in terms)
     scored = []
@@ -231,15 +248,17 @@ def _grep_all_terms(root, globs, terms):
             n = 0
         scored.append((n, f))
     scored.sort(key=lambda x: (-x[0], x[1]))
-    return {f: n for n, f in scored[:GREP_FILE_CAP]}
+    return {f: n for n, f in scored[:GREP_FILE_CAP]}, False
 
 
 def src_repo(query, limit, timeout):
     root = repo_root()
-    files = _grep_all_terms(root, ["docs/ssot/**/*.yml",
-                                   "docs/ada-memory/**/*.md"],
-                            terms_of(query))
-    hits = [{"ref": f, "matches": n} for f, n in files.items()]
+    files, partial = _grep_all_terms(
+        root, ["docs/ssot/**/*.yml", "docs/ada-memory/**/*.md"],
+        terms_of(query))
+    hits = [{"ref": f, "matches": n,
+             **({"partial": True} if partial else {})}
+            for f, n in files.items()]
     return {"hits": hits[:limit],
             "freshness": {"kind": "checkout", "ref": root.name}}
 
@@ -249,13 +268,24 @@ def src_board(query, limit, timeout):
     card_dir = root / "docs/ssot/kanban/cards"
     terms = [t.lower() for t in terms_of(query)]
     hits = []
+    partial = []
+    need = max(1, len(terms) - 1) if len(terms) > 2 else 1
     for p in sorted(card_dir.glob("*.yml")):
         try:
             txt = p.read_text(errors="replace").lower()
         except OSError:
             continue
-        if all(t in txt for t in terms):
+        cov = sum(1 for t in terms if t in txt)
+        if cov == len(terms):
             hits.append({"ref": f"card:{p.stem}", "title": p.stem})
+        elif cov >= need:
+            partial.append((cov, p.stem))
+        if len(hits) >= limit:
+            break
+    if len(hits) < limit:
+        for cov, stem in sorted(partial, reverse=True):
+            hits.append({"ref": f"card:{stem}", "title": stem,
+                         "partial": True})
             if len(hits) >= limit:
                 break
     return {"hits": hits,
@@ -307,25 +337,48 @@ try:
 except OSError:
     pass
 hits = []
+part = []
+need = max(1, len(terms) - 1) if len(terms) > 2 else 1
 try:
     with open(path, "r", errors="replace") as f:
         for line in f:
             low = line.lower()
-            if not all(t in low for t in terms):
-                continue
-            try:
-                d = json.loads(line)
-                hits.append({"ref": str(d.get("id") or ""),
-                             "title": str(d.get("subject") or "")[:120],
-                             "snippet": str(d.get("from_name")
-                                             or d.get("from") or "")[:80],
-                             "date": str(d.get("date")
-                                         or d.get("receivedDateTime") or "")})
-            except Exception:
-                hits.append({"ref": "", "title": "",
-                             "snippet": line.strip()[:160]})
+            cov = sum(1 for t in terms if t in low)
+            if cov == len(terms):
+                try:
+                    d = json.loads(line)
+                    hits.append({"ref": str(d.get("id") or ""),
+                                 "title": str(d.get("subject") or "")[:120],
+                                 "snippet": str(d.get("from_name")
+                                                 or d.get("from") or "")[:80],
+                                 "date": str(d.get("date")
+                                             or d.get("receivedDateTime") or "")})
+                except Exception:
+                    hits.append({"ref": "", "title": "",
+                                 "snippet": line.strip()[:160]})
+            elif cov >= need and len(terms) > 1:
+                part.append((cov, line))
+                if len(part) > 500:
+                    part.sort(key=lambda x: -x[0])
+                    del part[500:]
             if len(hits) >= lim:
                 break
+    for cov, line in sorted(part, key=lambda x: -x[0])[:lim]:
+        if len(hits) >= lim:
+            break
+        try:
+            d = json.loads(line)
+            hits.append({"ref": str(d.get("id") or ""),
+                         "title": str(d.get("subject") or "")[:120],
+                         "snippet": str(d.get("from_name")
+                                         or d.get("from") or "")[:80],
+                         "date": str(d.get("date")
+                                     or d.get("receivedDateTime") or ""),
+                         "partial": True})
+        except Exception:
+            hits.append({"ref": "", "title": "",
+                         "snippet": line.strip()[:160],
+                         "partial": True})
 except OSError as e:
     print(json.dumps({"error": str(e)[:160]}))
     raise SystemExit
@@ -360,8 +413,22 @@ try:
         "SELECT path, snippet(fts, 1, char(171), char(187), "
         "char(8230), 12) FROM fts WHERE fts MATCH ? LIMIT ?",
         (match, lim)).fetchall()
-    con.close()
-    hits = [{"ref": r[0], "snippet": (r[1] or "")[:240]} for r in rows]
+    if not rows and " AND " in match:
+        # recall fallback: OR-match ranked by bm25 — near-miss docs
+        # still surface, marked partial
+        orm = match.replace(" AND ", " OR ")
+        rows = con.execute(
+            "SELECT path, snippet(fts, 1, char(171), char(187), "
+            "char(8230), 12) FROM fts WHERE fts MATCH ?"
+            " ORDER BY rank LIMIT ?",
+            (orm, lim)).fetchall()
+        con.close()
+        hits = [{"ref": r[0], "snippet": (r[1] or "")[:240],
+                 "partial": True} for r in rows]
+    else:
+        con.close()
+        hits = [{"ref": r[0], "snippet": (r[1] or "")[:240]}
+                for r in rows]
 except Exception as e:
     err = str(e)[:160]
 print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))
@@ -381,6 +448,15 @@ import glob, json, os, time
 terms = __TERMS__
 lim = __LIMIT__
 hits = []
+part = []
+need = max(1, len(terms) - 1) if len(terms) > 2 else 1
+def emit(d, partial=False):
+    h = {"ref": os.path.basename(d.get("_file", "")),
+         "title": str(d.get("subject") or d.get("title") or "")[:120],
+         "snippet": str(d.get("from") or d.get("sender") or "")[:80]}
+    if partial:
+        h["partial"] = True
+    return h
 newest = 0
 for p in sorted(glob.glob(os.path.expanduser("~/bank-alerts/*.jsonl"))):
     try:
@@ -391,24 +467,37 @@ for p in sorted(glob.glob(os.path.expanduser("~/bank-alerts/*.jsonl"))):
         with open(p, "r", errors="replace") as f:
             for line in f:
                 low = line.lower()
-                if not all(t in low for t in terms):
-                    continue
-                try:
-                    d = json.loads(line)
-                    hits.append({"ref": os.path.basename(p),
-                                 "title": str(d.get("subject")
-                                              or d.get("title") or "")[:120],
-                                 "snippet": str(d.get("from")
-                                                or d.get("sender") or "")[:80]})
-                except Exception:
-                    hits.append({"ref": os.path.basename(p), "title": "",
-                                 "snippet": line.strip()[:160]})
+                cov = sum(1 for t in terms if t in low)
+                if cov == len(terms):
+                    try:
+                        d = json.loads(line)
+                        d["_file"] = p
+                        hits.append(emit(d))
+                    except Exception:
+                        hits.append({"ref": os.path.basename(p),
+                                     "title": "",
+                                     "snippet": line.strip()[:160]})
+                elif cov >= need and len(terms) > 1:
+                    part.append((cov, p, line))
+                    if len(part) > 500:
+                        part.sort(key=lambda x: -x[0])
+                        del part[500:]
                 if len(hits) >= lim:
                     break
     except OSError:
         pass
     if len(hits) >= lim:
         break
+for cov, p, line in sorted(part, key=lambda x: -x[0])[:lim]:
+    if len(hits) >= lim:
+        break
+    try:
+        d = json.loads(line)
+        d["_file"] = p
+        hits.append(emit(d, partial=True))
+    except Exception:
+        hits.append({"ref": os.path.basename(p), "title": "",
+                     "snippet": line.strip()[:160], "partial": True})
 age_h = round((time.time() - newest) / 3600, 1) if newest else None
 print(json.dumps({"age_hours": age_h, "hits": hits}))
 ''', TERMS=[t.lower() for t in terms_of(query)], LIMIT=limit)
@@ -439,21 +528,36 @@ try:
            "coalesce(description,'') || ' ' || coalesce(counterparty,'')"
            " || ' ' || coalesce(channel,'') || ' ' || coalesce(doc,''))")
     where = " AND ".join(hay + " LIKE ?" for _ in terms)
+    fuzzy = False
     rows = con.execute(
         "SELECT id, bank, posted_date, description, counterparty,"
         " debit, credit, channel, doc FROM txns WHERE " + where
         + " ORDER BY posted_date DESC LIMIT ?",
         tuple("%" + t + "%" for t in terms) + (lim,)).fetchall()
+    if not rows and len(terms) > 1:
+        # recall fallback: any-term match ranked by term coverage
+        cov = " + ".join("(%s LIKE ?)" % hay for _ in terms)
+        anyw = " OR ".join("(%s LIKE ?)" % hay for _ in terms)
+        rows = con.execute(
+            "SELECT id, bank, posted_date, description, counterparty,"
+            " debit, credit, channel, doc, " + cov + " AS _cov"
+            " FROM txns WHERE " + anyw +
+            " ORDER BY _cov DESC, posted_date DESC LIMIT ?",
+            tuple("%" + t + "%" for t in terms) * 2 + (lim,)).fetchall()
+        fuzzy = True
     con.close()
     for r in rows:
         amt = ("%.2f" % r[5]) if r[5] else ("-%.2f" % r[6] if r[6] else "")
         desc = (r[3] or "")[:80]
         cpty = r[4] or ""
-        hits.append({
+        h = {
             "ref": "txns:%d" % r[0],
             "title": ("%s %s %s" % (r[1], r[2], cpty or desc))[:120],
             "snippet": ("%s %s | %s" % (r[2], amt, desc))[:200],
-            "date": str(r[2] or "")})
+            "date": str(r[2] or "")}
+        if fuzzy:
+            h["partial"] = True
+        hits.append(h)
 except Exception as e:
     err = str(e)[:160]
 print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))
@@ -495,6 +599,7 @@ try:
     hay = ("lower(coalesce(chatName,'') || ' ' ||"
            " coalesce(fromName,'') || ' ' || search_text)")
     where = " AND ".join(hay + " LIKE ?" for _ in terms)
+    fuzzy = False
     rows = con.execute(
         "SELECT messageId, chatId, chatName, fromName, createdTime,"
         " substr(search_text, 1, 400)"
@@ -503,6 +608,18 @@ try:
         " AND chatId NOT IN (SELECT chatId FROM excluded_chats)"
         " ORDER BY createdTime DESC LIMIT ?",
         tuple("%" + t + "%" for t in terms) + (lim,)).fetchall()
+    if not rows and len(terms) > 1:
+        cov = " + ".join("(%s LIKE ?)" % hay for _ in terms)
+        anyw = " OR ".join("(%s LIKE ?)" % hay for _ in terms)
+        rows = con.execute(
+            "SELECT messageId, chatId, chatName, fromName, createdTime,"
+            " substr(search_text, 1, 400), " + cov + " AS _cov"
+            " FROM messages"
+            " WHERE " + anyw +
+            " AND chatId NOT IN (SELECT chatId FROM excluded_chats)"
+            " ORDER BY _cov DESC, createdTime DESC LIMIT ?",
+            tuple("%" + t + "%" for t in terms) * 2 + (lim,)).fetchall()
+        fuzzy = True
     con.close()
     for r in rows:
         ts = r[4] or 0
@@ -513,11 +630,14 @@ try:
                 ts).strftime("%Y-%m-%d")
         except Exception:
             date = ""
-        hits.append({
+        h = {
             "ref": "yomi:%s:%s" % (r[1], r[0]),
             "title": ("%s / %s" % (r[2] or "?", r[3] or "?"))[:120],
             "snippet": (r[5] or "")[:220],
-            "date": date})
+            "date": date}
+        if fuzzy:
+            h["partial"] = True
+        hits.append(h)
 except Exception as e:
     err = str(e)[:160]
 print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))

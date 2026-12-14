@@ -44,6 +44,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -56,14 +57,15 @@ REPO = Path(__file__).resolve().parents[2]
 
 # all sources the capability knows; local = runnable inside this
 # process, agent = need the invoking agent's own tools
-SOURCES_LOCAL = ("ssot", "code", "health", "mddb", "mcp")
+SOURCES_LOCAL = ("ssot", "code", "health", "mddb", "mcp", "fanout")
 SOURCES_AGENT = ("web", "github")
 SOURCES_ALL = SOURCES_LOCAL + SOURCES_AGENT
 
 # rank order (SKILL step 12): semantic docs first, official web second,
-# github precedent third, SSOT fourth, code last
-RANK = {"mddb": 0, "web": 1, "github": 2, "ssot": 3, "health": 3,
-        "mcp": 4, "code": 5}
+# github precedent third, SSOT fourth, code last. fanout sits with web —
+# it is the broad declared-source recall layer (OPS-2428).
+RANK = {"mddb": 0, "web": 1, "github": 2, "fanout": 1, "ssot": 3,
+        "health": 3, "mcp": 4, "code": 5}
 
 STATUS_OK = "ok"
 STATUS_SKIPPED = "skipped"       # planner did not route to it
@@ -225,6 +227,9 @@ def build_plan(query: str, session: str, project: str, *,
                                "explore"),
         "use_health": intent == "service-health",
         "use_mcp": intent == "mcp",
+        # fanout is the declared-source recall layer — every non-quick
+        # intent benefits (OPS-2428); quick stays local-only
+        "use_fanout": not quick,
         # explore adds the GitHub precedent rung between internal
         # sources and generic web (SKILL step 4a)
         "use_github": intent == "explore" and not quick,
@@ -412,6 +417,72 @@ def ad_mddb(root: Path, query: str, plan: dict) -> dict:
     return _env("mddb", STATUS_OK, results=results, count=len(results))
 
 
+FANOUT_TIMEOUT = 90
+FANOUT_PER_SOURCE_CAP = 8
+
+
+def ad_fanout(root: Path, query: str, plan: dict) -> dict:
+    """fanout.py — the declared-source fan-out probe (OPS-2428).
+
+    Runs scripts/search/fanout.py --json (mddb live-discovery, repo,
+    board, gdrive, hotmail, pdf-index, alerts, bank-txns, yomi) and
+    normalizes every sub-source's hits into this envelope. When it
+    returns hits, run() supersedes the narrow ad_mddb leg — fanout's
+    MDDB coverage (live /v1/stats discovery, both planes) strictly
+    dominates ad_mddb's 4 hardcoded collections.
+    """
+    if plan.get("offline"):
+        return _env("fanout", STATUS_UNAVAILABLE,
+                    reason="offline mode — remote probes skipped")
+    script = root / "scripts" / "search" / "fanout.py"
+    if not script.exists():
+        return _env("fanout", STATUS_UNAVAILABLE,
+                    reason="scripts/search/fanout.py not in this checkout")
+    try:
+        r = subprocess.run(
+            [sys.executable, str(script), query, "--json",
+             "--limit", str(min(max(plan["max_results"], 5), 10))],
+            capture_output=True, text=True, timeout=FANOUT_TIMEOUT)
+    except Exception as e:
+        return _env("fanout", STATUS_ERROR,
+                    reason=f"{type(e).__name__}: {e}")
+    if r.returncode != 0:
+        return _env("fanout", STATUS_ERROR,
+                    reason=(r.stderr or r.stdout).strip()[:200])
+    try:
+        data = json.loads(r.stdout)
+    except Exception as e:
+        return _env("fanout", STATUS_ERROR,
+                    reason=f"unparseable fanout output: {e}")
+    results, per_source = [], {}
+    for name, blk in (data.get("sources") or {}).items():
+        hits = blk.get("hits") or []
+        fresh = blk.get("freshness") or {}
+        per_source[name] = {
+            "status": "error" if blk.get("error") else "ok",
+            "count": len(hits),
+            **({"reason": blk["error"]} if blk.get("error") else {}),
+            "age_hours": fresh.get("age_hours"),
+        }
+        for h in hits[:FANOUT_PER_SOURCE_CAP]:
+            ref = str(h.get("ref") or "")
+            results.append({
+                "path": f"fanout:{name}:{ref}",
+                "title": h.get("title") or "",
+                "excerpt": (h.get("snippet") or "")[:300],
+                "date": h.get("date"),
+                "citation": {"fanout_source": name, "ref": ref,
+                             "freshness_kind": fresh.get("kind")},
+            })
+    if not results and per_source and all(
+            v["status"] == "error" for v in per_source.values()):
+        return _env("fanout", STATUS_UNAVAILABLE,
+                    reason="all fanout sources unreachable",
+                    sources=per_source)
+    return _env("fanout", STATUS_OK, results=results,
+                count=len(results), sources=per_source)
+
+
 def find_policy_file(root: Path) -> Path | None:
     for p in _walk_files(root, lambda p: p.name == "ssot.mcp-tools.yml"):
         return p
@@ -496,6 +567,7 @@ ADAPTERS = {
     "health": ad_health,
     "mddb": ad_mddb,
     "mcp": ad_mcp,
+    "fanout": ad_fanout,
 }
 
 AGENT_SPECS = {
@@ -513,8 +585,8 @@ AGENT_SPECS = {
 def wanted_sources(plan: dict) -> list:
     flag = {"mddb": plan["use_mddb"], "ssot": plan["use_ssot"],
             "code": plan["use_grep"], "health": plan["use_health"],
-            "mcp": plan["use_mcp"], "web": plan["use_web"],
-            "github": plan["use_github"]}
+            "mcp": plan["use_mcp"], "fanout": plan["use_fanout"],
+            "web": plan["use_web"], "github": plan["use_github"]}
     return [s for s in SOURCES_ALL if flag.get(s)]
 
 
@@ -565,10 +637,37 @@ def run(query: str, session: str, project: str, root: Path, *,
         offline: bool = False) -> dict:
     plan = build_plan(query, session, project, quick=quick,
                       force_web=force_web, max_results=max_results)
+    plan["offline"] = offline
     want = sources or wanted_sources(plan)
     routed = set(wanted_sources(plan))
     envelopes, statuses = [], {}
+    # fanout runs FIRST: its MDDB leg (live /v1/stats discovery, both
+    # planes) strictly dominates ad_mddb's 4 hardcoded collections, so
+    # mddb is superseded only when fanout actually returns OK — a failed
+    # or absent fanout leaves the narrow leg as the fallback (OPS-2428).
+    if "fanout" in want:
+        want = [s for s in want if s != "fanout"]
+        t0 = time.time()
+        try:
+            env = ADAPTERS["fanout"](root, query, plan)
+        except Exception as e:
+            env = _env("fanout", STATUS_ERROR,
+                       reason=f"{type(e).__name__}: {e}")
+        envelopes.append(env)
+        statuses["fanout"] = {
+            "status": env["status"],
+            "count": env.get("count", 0),
+            **({"reason": env["reason"]} if env.get("reason") else {}),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+        if env["status"] == STATUS_OK and "mddb" in want:
+            want = [s for s in want if s != "mddb"]
+            statuses["mddb"] = {
+                "status": STATUS_SKIPPED,
+                "reason": "superseded by fanout — live collection "
+                          "discovery covers all MDDB planes"}
     for s in SOURCES_ALL:
+        if s in statuses:
+            continue
         if s not in want:
             statuses[s] = {"status": STATUS_SKIPPED,
                            "reason": "not in --sources"
