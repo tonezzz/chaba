@@ -1,0 +1,19 @@
+id: bank-tx-kplus-modern-parser
+title: 'bank-tx: dedicated parser for modern K-PLUS kasikorn alerts (~2700 rows on generic fallback)'
+column: backlog
+updated: 2026-12-14 10:46
+brief: 'OPS-2365 follow-up. kasikorn.jsonl post-2013 modern K-PLUS alerts still parse via _parse_generic_alert:
+  account='''', doc=msgid-only, description=subject-only. Amounts/dates correct but no account attribution, no bank
+  ref, thin descriptions — and msgid docs vary per folder delivery so dedupe relies on econ-tuple matching (can
+  merge legit identical same-day txns).'
+priority: low
+spec: 'Write parse_kbank_modern_alert() for the K-PLUS format in ~/bank-alerts/kasikorn.jsonl (non-cyber bodies,
+  ~2900 msgs 2013-2026). Extract: account (canonical via KB_AL_ACCT_NORM or new map), transaction ref -> doc, counterparty,
+  memo->description. Route in parse_alerts dispatch: kasikorn -> legacy parser, else modern parser, else generic.
+  Verify: row count stability (regression guard now warns on >30% source drop), spot-check refs resolve, no dup-group
+  growth. Data on tony-dell:~/bank-alerts/kasikorn.jsonl; indexer scripts/ops/bank-tx-index.py.'
+ref: OPS-2387
+comms:
+- at: 2026-12-14 10:46
+  from: tony
+  text: card captured via board-api
