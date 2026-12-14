@@ -1,7 +1,7 @@
 id: timer-sentinel-expected-alert-exit-gap
 title: timer-sentinel ignores expected_alert_exit — warn/crit jobs re-alert every run
-column: doing
-updated: 2026-12-14 16:46
+column: done
+updated: 2026-12-14 16:48
 priority: high
 tags:
 - timer-sentinel
@@ -178,7 +178,7 @@ comms:
     changes. Trail: docs/ssot/jobs/ops/2026-12-14-tim'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   repo: chaba
@@ -191,11 +191,15 @@ action:
     session_gone: 2026-12-13 18:47
   runner: con01
   task_id: 20261214-163303-fix-timer-sentinel-ignoring-ex
+  verified: true
 claim:
   since: 2026-12-14 16:32
-  session: 20261214-163303-fix-timer-sentinel-ignoring-ex
 spec: 'Fix timer-sentinel ignoring expected_alert_exit so warn/crit jobs do not re-alert every run in chaba. Target
   host: mn01 or wherever chaba fleet ops and timer-sentinel run. Constraints: honor ssot.jobs.yml expected_alert_exit
   for jobs like aihub-credit-usage-sweep so sentinel and _live_verify don''t treat contractual nonzero exits as
   failures. Done-condition: timer-sentinel correctly recognizes expected_alert_exit and stops opening/commenting
   duplicate alert cards on contractual warn/crit exits.'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 16:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-163303-fix-timer-sentinel-ignoring-ex.md
