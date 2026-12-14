@@ -1,7 +1,7 @@
 id: gold-jump-hazard-thb-leg
 title: 'Gold jump-hazard THB leg — XAU/THB labels + baht-stress features (recon done: +20% events, era-dependent)'
-column: doing
-updated: 2026-12-14 10:07
+column: review
+updated: 2026-12-14 10:17
 brief: 'Tony''s YLG position is THB-settled — the USD-leg hazard score misses baht-driven jumps. Recon (devin session
   2026-12-13): on 2003-12→2026 XAU/THB window, h5 up-jumps 660 vs USD-leg 551 (+20%); 253 THB-only up-jump days
   vs 144 USD-only. Amplification is era-dependent: THB/USD jump ratio 1.86 in 2009-15, ~1.11 in 2003-08, 0.90 post-2016.
@@ -15,7 +15,7 @@ spec: In experiments/gold-thb-usd-causality/. Builds on merged --label{up,dn,abs
   daily-job wiring is a separate later decision.
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   repo: chaba
@@ -27,6 +27,10 @@ action:
   task_id: 20261214-093841-in-experiments-gold-thb-usd-ca
   sweep:
     stale_running: 2026-12-14 10:16
+  result: 'exit=0 .local/share/devin-dispatch/tasks/20261214-093841-in-experiments-gold-thb-usd-ca/transcript.json
+    | devin-task-20261214-093841-in-experiments-gold-thb-usd-ca.service: Consumed 1h 19min 36.862s CPU time, 1.8G
+    memory peak, 0B memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-13 17:35
   from: chaba
@@ -193,7 +197,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261214-093841-in-experiments-gold-thb-usd-ca no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-14 10:17
+  from: con01
+  text: 'finished (ok): exit=0 .local/share/devin-dispatch/tasks/20261214-093841-in-experiments-gold-thb-usd-ca/transcript.json
+    | devin-task-202'
+- at: 2026-12-14 10:17
+  from: chaba
+  text: ran under executor=devin provider=devin
 ref: OPS-2340
 claim:
   since: 2026-12-14 09:38
-  session: 20261214-093841-in-experiments-gold-thb-usd-ca
+review_kind: verify
