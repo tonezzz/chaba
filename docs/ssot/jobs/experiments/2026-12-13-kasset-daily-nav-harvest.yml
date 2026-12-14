@@ -16,52 +16,9 @@ report:
   status: done
   completed_at: "2026-12-13"
   summary: |
-    kasset-recon used monthly-statement NAV for every unit estimate.
-    KAsset publishes full daily NAV history (nav/offer/bid) embedded as
-    JSON in the public fund profile pages — no auth, no K-My Funds API
-    needed (same source already proven by gold-thb-usd-causality
-    fetch_funds.py).
-
-    What landed:
-
-    1. harvest/kasset-nav-harvest.py — stdlib scraper for the 4 era-B
-       funds (K-TREASURY, K-WPBALANCED, K-FIXED-A, K-FIXEDPRO). Writes
-       ~/bank-harvest/kasset-nav/<FUND>.csv (date,nav,offer,bid,
-       nav_total_thb), idempotent upsert, existing rows frozen.
-       Bootstrap snapshot committed at
-       experiments/kasset-fund-recon/inputs/kasset-nav/ (14,524 rows:
-       K-FIXED-A 6,565 from 2000, K-TREASURY 5,261 from 2005,
-       K-FIXEDPRO 1,586 from 2019, K-WPBALANCED 1,112 from 2021-08).
-
-    2. kasset-recon.py consumes the series when present (live
-       ~/bank-harvest dir first, then inputs/ snapshot; absent ->
-       statement NAV, unchanged):
-       - order acks: units = amount / trade-date offer (buy) or bid
-         (sell) — was amount / month NAV (~0.5% -> ~0.05%)
-       - switch legs: units_out = amt / bid(fund_out @ settle_out),
-         units_in = amt / offer(fund_in @ settle_in) — settle-date
-         pricing per the recon's own T+n model
-       - STM redemption credits: units = amount / bid at estimated
-         trade date = credit date - settle_lag biz days (verified:
-         2026-01-05 credit -> 2025-12-23 trade, matching the real
-         23-Dec WP redemption case)
-       - summary gains era_b.mark {fund: {date, nav, value,
-         unrealized}} — daily unrealized marking off latest published
-         NAV; report gains a "daily mark" section.
-
-    3. live/my_funds.py renders a "Daily mark" wikitable on
-       Education:My-Funds-Portfolio when mark data exists.
-
-    4. ssot.jobs.yml: new job kasset-nav-harvest (tony_dell, every 12h,
-       timeout 10m) + regenerated systemd/generated/tony_dell/
-       kasset-nav-harvest.{service,timer}. thai-assets.json gained
-       K-TREASURY/K-FIXEDPRO series so the lab collector covers all 4.
-
-    Deploy note: units render into systemd/generated/ but land on
-    tony-dell via the normal jobs-units converge path; first live run
-    populates ~/bank-harvest/kasset-nav/ (repo inputs/ snapshot already
-    makes recon consume daily prices everywhere else immediately).
-
+    kasset-recon used monthly-statement NAV for every unit estimate.    KAsset publishes full daily NAV history (nav/offer/bid) as JSON in    public fund profile pages — no auth, no K-My Funds API needed.
+    What landed:    1. harvest/kasset-nav-harvest.py — stdlib scraper for the 4 era-B       funds (K-TREASURY, K-WPBALANCED, K-FIXED-A, K-FIXEDPRO); writes       ~/bank-harvest/kasset-nav/<FUND>.csv (date,nav,offer,bid,       nav_total_thb), idempotent upsert. Bootstrap snapshot committed at       inputs/kasset-nav/ (14,524 rows).    2. kasset-recon.py consumes the series when present (absent ->       statement NAV, unchanged): order-ack units at trade-date       offer/bid (~0.5% -> ~0.05% error), switch legs at settle-date       offer/bid, STM redemption credits at bid on the estimated trade       date (credit date - settle_lag; verified against the 23-Dec WP       case), plus era_b.mark {date,nav,value,unrealized} and a       "daily mark" report section.    3. live/my_funds.py renders a "Daily mark" wikitable on       Education:My-Funds-Portfolio when mark data exists.    4. ssot.jobs.yml: kasset-nav-harvest (tony_dell, every 12h, 10m       timeout) + rendered units; thai-assets.json covers all 4 funds.
+    Deploy: units land on tony-dell via the normal jobs-units converge;    the committed inputs/ snapshot already feeds recon everywhere.
 verification: |
   python3 -m py_compile on all touched .py — clean.
   python3 scripts/render-jobs.py --host tony_dell -> only the 2 new
