@@ -1,0 +1,25 @@
+id: god-news-event-overlay
+title: 'God: News/Event overlay — sentiment as regime gate, not signal'
+column: backlog
+updated: 2026-12-14 19:47
+brief: 'Backtest verdict (OPS-2290): news sentiment does NOT beat baseline directionally on gold/THB/SET. But the
+  bilingual pipeline is now live (daily scores n=30+/asset, market page + wiki digest surfaces). Untested use: sentiment
+  as REGIME GATE/overlay on existing Gods (e.g. suppress entries when news-sentiment extreme against position),
+  not standalone signal. Cheaper to test than building a new signal.'
+priority: low
+tags:
+- trading
+- sentiment
+spec: 'Evaluate news-sentiment as an overlay/gate rather than signal — the directional backtest already answered
+  ''no alpha''. Concrete tests: (a) does extreme negative news-sentiment predict higher forward volatility (regime
+  filter for sizing)? (b) does sentiment-divergence (price up + sentiment down) precede reversals? (c) gate test:
+  apply sentiment filter to MAI dual-mom or sector-mom12 signals — does it improve capture/drawdown? Data: lab daily
+  scores (experiments/gold-thb-usd-causality/data/ sentiment CSVs on tony-dell, n~30 days and accumulating), returns.csv,
+  existing score_window.py machinery. Honest prior: probably null — but cheap to test and the infra exists. Done-when:
+  overlay eval report + verdict (useful-as-gate / context-only / reject) + registry/wiki updated if it earns God
+  status. If null, sentiment stays a context surface (market page/wiki digest), which is already valuable.'
+ref: OPS-2456
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
