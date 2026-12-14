@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`market-news-refresh.timer` on `idc03` is disabled but expected active (audit census / critical list). Deliberate?
-  If not: `systemctl --user enable --now market-news-refresh.timer`. See CMS `timer-timeline`.'
+note: '`market-news-refresh.timer` on `idc03` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now market-news-refresh.timer`. See CMS `timer-timeline`.'
 ref: OPS-2313
 comms:
 - at: 2026-12-13 16:17
@@ -16,8 +16,9 @@ comms:
   text: card captured via board-api
 - at: 2026-12-13 16:26
   from: devin
-  text: '[still suspicious] `market-news-refresh.timer` on `idc03` is disabled but expected active (audit census
-    / critical list). Deliberate? If not: `systemctl --user enable --now market-news-refresh.timer`. See CMS `timer-timeline`.'
+  text: '[still suspicious] `market-news-refresh.timer` on `idc03` is disabled but expected active (audit
+    census / critical list). Deliberate? If not: `systemctl --user enable --now market-news-refresh.timer`.
+    See CMS `timer-timeline`.'
 - at: 2026-12-13 16:36
   from: devin
   text: '[auto-resolved] last run result=success at 12-13 16:24 — closing (timer-sentinel KNB-0577)'
@@ -29,11 +30,20 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-13 19:37
   from: devin
-  text: '[reopened — condition recurred] Last run (12-13 19:12) of `market-news-refresh.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u market-news-refresh.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[reopened — condition recurred] Last run (12-13 19:12) of `market-news-refresh.service` on `idc03`
+    result=exit-code — investigate journal: `journalctl --user -u market-news-refresh.service` on the
+    host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-13 19:47
   from: devin
   text: '[still suspicious] Last run (12-13 19:12) of `market-news-refresh.service` on `idc03` result=exit-code
     — investigate journal: `journalctl --user -u market-news-refresh.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 07:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: 'Goal: Investigate why market-news-refresh.service on idc03 exited with an error and restore the
+  timer/service to a healthy state. Host: idc03. Repo: chaba. Constraints: Inspect journalctl --user -u
+  market-news-refresh.service on idc03 to diagnose the exit-code failure, fix the root cause, and ensure
+  the timer is active. Done-condition: market-news-refresh.timer is active and the service runs successfully
+  without exit-code errors.'
