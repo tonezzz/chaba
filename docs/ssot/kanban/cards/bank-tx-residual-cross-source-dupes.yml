@@ -1,7 +1,7 @@
 id: bank-tx-residual-cross-source-dupes
 title: 'bank-tx-index: residual cross-source txn duplicates (alerts + overlapping statements + same-PDF anchors)'
 column: done
-updated: 2026-12-14 09:53
+updated: 2026-12-14 10:56
 brief: 'Found while verifying a6cc6b90200 (stmt period dedupe + acct 686-2-21705-3) on tony-dell txns.db 2026-12-14.
   The dedupe works for its target class (same acct+period doc suffix variants). Residual: 176 full-row dupe groups
   remain, in 3 classes: (1) alert-source ~91 groups — same tx under different alert refs/message IDs (bank re-alerts
@@ -27,5 +27,10 @@ comms:
 - at: 2026-12-14 09:53
   from: devin
   text: closed by devin
+- at: 2026-12-14 10:56
+  from: devin
+  text: 'Follow-ups landed: OPS-2387 (K-PLUS modern parser) done — the acct-empty/msgid residual is closed. Also
+    shipped: --*-only flags no longer wipe the other source, regression guard now covers partial rebuilds + cross-source
+    dup watch, parser unit tests added (tests/ops/test_bank_tx_index.py, 16 pass).'
 action:
   status: done
