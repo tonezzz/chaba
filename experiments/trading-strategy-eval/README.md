@@ -37,6 +37,18 @@ BEN-2373.
   append/dedupes 5m/15m/1h bars so intraday history survives after Yahoo's
   trailing window expires, and also retains quote/market metadata already
   present in the chart responses.
+- `shadow_alerts.py` — daily shadow/paper alert lane for the Wave 1 Gods.
+  Upserts `data/set100_stocks` from the siamchart current-year EOD zip,
+  recomputes the registry wave_1 signals through the `score_wave1.py`
+  engines (no re-implemented rules), diffs run state, and on material
+  transitions (month-end basket membership changes, MAI BUY/SELL flips)
+  appends `trading-opportunity-journal/v1` records to
+  `~/set-eval/shadow-alerts/journal.jsonl`, POSTs a staged alert to
+  board-api `/publish` (kind=milestone → Telegram `set-stocks` topic +
+  board + json ledger), and rebuilds the wiki page
+  `Reports:Trading-Strategy-Evaluation-Program/Journal` via `/wiki/page`.
+  First run bootstraps state + open journal entries with NO alerts.
+  Advisory/paper only — no real-money execution.
 
 ## Run
 
@@ -88,6 +100,20 @@ SET100 constituents and any extra file-backed research-panel tickers (currently
 The production forward-collection job is declared as `set-intraday-collect`
 in `docs/ssot/infrastructure/ssot.jobs.yml` and rendered to
 `systemd/generated/tony_dell/set-intraday-collect.{service,timer}`.
+
+The shadow-alert lane runs daily as `trading-shadow-alerts` (07:45 ICT,
+after the SET data refresh chain). Manual invocation:
+
+```bash
+experiments/gold-thb-usd-causality/.venv/bin/python \
+  experiments/trading-strategy-eval/shadow_alerts.py \
+  --data experiments/gold-thb-usd-causality/data \
+  --state-dir ~/set-eval/shadow-alerts
+```
+
+Useful flags: `--dry-run` (compute + print events, write nothing),
+`--no-publish` (state/journal/wiki only), `--no-wiki`, `--no-refresh`
+(skip the set100_stocks zip upsert).
 
 Intraday collector outputs under `data/set_intraday/`:
 
