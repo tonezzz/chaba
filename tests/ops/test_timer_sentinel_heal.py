@@ -130,6 +130,36 @@ class HealReasonTest(unittest.TestCase):
         sweep["host_ok"] = {HOST: False}
         self.assertIsNone(mod._heal_reason(CID, sweep, sweep_age_min=5))
 
+    def test_contractual_alert_exit_heals(self):
+        # OPS-2335: expected_alert_exit job whose newest run exited 1
+        # WITH the alert marker — failed_now stays true until the next
+        # activation, so the result==success gate alone could never
+        # heal this card. The collector verdict must heal it.
+        t = {"enabled": "enabled", "result": "exit-code",
+             "failed_now": True, "last": "12-14 14:00",
+             "last_us": 1765000000000000, "exit": "1",
+             "exit_mono": 3600000000, "alert_exit": True}
+        reason = mod._heal_reason(CID, sweep_with(t), sweep_age_min=5)
+        self.assertIsNotNone(reason)
+        self.assertIn("alert-exit", reason)
+
+    def test_alert_exit_false_does_not_heal(self):
+        # Nonzero exit WITHOUT the marker — a real failure, stay open.
+        t = {"enabled": "enabled", "result": "exit-code",
+             "failed_now": True, "last": "12-14 14:00",
+             "last_us": 1765000000000000, "exit": "1",
+             "exit_mono": 3600000000, "alert_exit": False}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_alert_exit_does_not_override_disabled(self):
+        t = {"enabled": "disabled", "result": "exit-code",
+             "failed_now": True, "last": "12-14 14:00",
+             "last_us": 1765000000000000, "exit": "1",
+             "exit_mono": 3600000000, "alert_exit": True}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
 
 if __name__ == "__main__":
     unittest.main()
