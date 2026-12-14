@@ -6632,6 +6632,36 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
     see con01 entry for full spec; fleet-shared identical unit. omen
     nest-worker = 113G (2026-12-06) — second-biggest after con01.'
+- id: tmp-reaper
+  name: /tmp job-scratch reaper — pattern 24h / generic 7d, pressure-escalated, live-proc gated
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.deleted
+  - totals.failed
+  - totals.bytes_freed
+  - totals.skipped_live
+  - totals.skipped_fresh
+  on_calendar: '*-*-* 00,06,12,18:20:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/tmp-reaper.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/tmp-reaper.py
+  note: 'OPS-2344 / card tony-dell-tmp-pressure (2026-12-14). /tmp on
+    tony-dell is 7.5G tmpfs — hit 80% and broke
+    adobe-stock-reindex-sync (EDQUOT on mktemp reindex.json). Manual
+    reap 2026-12-14 took it to 11%; this job keeps it there.
+    scripts/ops/tmp-reaper.py: two tiers — pattern (dispatch-*,
+    takeout-x-*, pytest-*, chaba-*, bnb[0-9]*, tmp.* mktemp dirs,
+    devin-overflows-*/shell-* children) at 24h idle, generic
+    non-whitelisted top-level entries at 7d — both gated on
+    cmdline+cwd+fd /proc scan AND newest-mtime-in-tree. Pressure
+    mode (>60% fs used): pattern 6h / generic 2d. systemd-tmpfiles
+    only reaps at 10d — too slow for tmpfs. tony_dell only for now;
+    other hosts have disk-backed /tmp. Reports ->
+    reports/tmp-reaper/latest.json.'
 - id: nest-orphan-reaper
   name: nest-worker orphan pack-runner reaper — SIGTERM procs reparented off live claims
   host: idc03
