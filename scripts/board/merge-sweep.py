@@ -2016,18 +2016,29 @@ def _dispatch_branch_refs(repo: Path, base: str) -> list:
     out = sh(["git", "-C", str(repo), "for-each-ref",
               "--format=%(refname:strip=3) %(objectname)",
               "refs/remotes/origin/dispatch"], timeout=30)
-    res = []
+    heads = {}
     for ln in (out.stdout or "").splitlines():
         parts = ln.split()
-        if len(parts) != 2:
+        if len(parts) == 2 and parts[0].startswith("dispatch/"):
+            heads[parts[0]] = parts[1]
+    if not heads:
+        return []
+    # One batched ancestry pass — `branch --no-merged` walks the graph
+    # in-process (~0.5s for ~1500 refs). The old per-ref
+    # merge-base --is-ancestor loop cost ~250ms x refs (>6min), which
+    # is what pushed merge-sweep past board-janitor's 180s cap on
+    # 2026-12-13 (timer-alert-idc03-board-janitor).
+    unmerged = sh(["git", "-C", str(repo), "branch", "-r",
+                   "--no-merged", base_ref, "--list",
+                   "origin/dispatch/*"], timeout=120)
+    res = []
+    for ln in (unmerged.stdout or "").splitlines():
+        ref = ln.strip().lstrip("*+").strip()
+        if not ref.startswith("origin/dispatch/"):
             continue
-        branch, sha = parts
-        if not branch.startswith("dispatch/"):
-            continue
-        if dr._rev_parse(repo, sha) != sha:
-            continue
-        if sh(["git", "-C", str(repo), "merge-base", "--is-ancestor",
-               sha, base_ref], timeout=30).returncode == 0:
+        branch = ref[len("origin/"):]
+        sha = heads.get(branch)
+        if not sha or dr._rev_parse(repo, sha) != sha:
             continue
         res.append((branch, sha))
     return res

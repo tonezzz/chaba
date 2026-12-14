@@ -1,0 +1,57 @@
+id: 2026-12-14-idc03-uncarded-failed-units-triage
+title: idc03 uncarded-failed-units triage — 2 transient, 1 real (merge-sweep O(refs) ancestry loop)
+date: 2026-12-14
+card: idc03-uncarded-failed-units
+ref: KNB-2343
+runner: mn01 dispatch worktree (read-only ssh idc03/tony-omen forensics; one-line fix committed on dispatch branch)
+status: done — merge-sweep fix committed; other two self-healed; alert coverage verified present
+
+units:
+  ada-jobs-verify.service:
+    verdict: transient — no action
+    evidence: >-
+      Single rc=1 at 2026-12-13 17:49: urllib HTTPError 502 from
+      get_cards() -> BOARD_API/cards (board-api blip, not a moved/retired
+      endpoint — same code path succeeds every run since). timer-alert
+      card auto-filed 18:07, auto-resolved 18:36.
+  jev-lane-probe.service:
+    verdict: transient jev outage — recovered; watch fallbacks
+    evidence: >-
+      rc=1 twice (12-13 17:46, 18:44) when errors==n==84 (probe exits 1
+      only on total failure). jevos.service (:8017) wedged ~16:40-18:44,
+      clean restart 12-14 04:30, now errors 0-2/run. Persistent signal:
+      fallbacks ~71-73/84 and acc_independent ~0.28 vs
+      acc_jevos_baseline 1.0 — lane-classify mostly falls back; worth a
+      look but not a unit failure.
+  board-janitor.service:
+    verdict: REAL — merge-sweep timeout, fixed on this branch
+    evidence: >-
+      merge-sweep=timeout every tick since 12-13 17:50 (was ok through
+      17:34). Root cause: OPS-2321's sweep_stranded_branches ->
+      _dispatch_branch_refs runs `merge-base --is-ancestor` per origin
+      dispatch/* ref — ~1507 refs x ~250ms = >6min vs janitor's 180s
+      per-sweep cap. Measured: 100 merge-base calls = 23.4s on idc03;
+      `git branch -r --no-merged origin/master --list
+      'origin/dispatch/*'` returns the same unmerged set (214 branches)
+      in 0.5s. Fix: batched --no-merged pass + for-each-ref sha map in
+      scripts/board/merge-sweep.py (commit on
+      dispatch/20261214-092520-found-in-sweep-no-existing-car).
+      Deploys via normal merge -> chaba-repo-sync/mirror to
+      chaba-tony-dell where board-janitor ExecStarts.
+
+timer_alert_coverage:
+  finding: >-
+    The "no existing cards" premise was wrong — timer-sentinel covers
+    all three (expected_timers merges ssot.jobs.yml). Cards exist:
+    timer-alert-idc03-ada-jobs-verify (done, auto-resolved),
+    timer-alert-idc03-jev-lane-probe (done since 12-09),
+    timer-alert-idc03-board-janitor (open backlog, reopened 12-14 04:27
+    on recurrence — the live alert for the merge-sweep bug).
+  residual_gap: >-
+    jev-lane-probe's 12-13 16:40-18:44 failures never reopened its done
+    card. Likely _live_verify returned inconclusive: it ssh's idc03 with
+    ConnectTimeout=8 while idc03 was at load/core 8.45, and the next
+    successful run (19:17) healed Result before a later tick could
+    verify. Unconfirmed — tony-omen (sentinel host) was ssh-unreachable
+    from mn01 during this session. If reopen-misses recur, check
+    sentinel-heartbeat.json on tony-omen.
