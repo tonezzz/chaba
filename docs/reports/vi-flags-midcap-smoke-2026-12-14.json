@@ -1,0 +1,1473 @@
+{
+ "generated_at": "2026-12-14T06:54:41.165005+00:00",
+ "date": "2026-12-14",
+ "card": "vi-forensic-flags-auto-red-flag-scorecar-07ea70",
+ "lesson": "lesson-c6c510b1be5c",
+ "layer": "1.5 forensic flags (machine half \u2014 additive only)",
+ "n_universe": 6,
+ "thai_n": 80,
+ "n_scored": 6,
+ "n_flagged": 4,
+ "flag_counts": {
+  "accruals_gap": 1,
+  "fcf_conversion": 1,
+  "wc_drift": 1,
+  "capex_trajectory": 0,
+  "div_coverage": 0,
+  "leverage_trend": 1,
+  "earnings_volatility": 3
+ },
+ "flag_defs": {
+  "accruals_gap": "NI rising while OCF flat/declining 2+ consecutive FYs; (NI-OCF)/assets trend",
+  "fcf_conversion": "cumulative OCF/NI last 3-5y <0.8",
+  "wc_drift": "AR+inventory growth >1.3x revenue growth 2+ consecutive FYs",
+  "capex_trajectory": "|capex|/D&A + direction (info only)",
+  "div_coverage": "3y FCF / dividends paid <1.0",
+  "leverage_trend": "net debt rising while interest coverage <3x",
+  "earnings_volatility": "NI max/min >3x or loss year in profitable window"
+ },
+ "data_notes": [
+  "Yahoo fundamentals-timeseries: ~5 latest annual + ~7 latest quarterly points per type; windows filter, not page.",
+  "quoteSummary history modules gutted \u2014 unused.",
+  "Flags computed on annual series; quarterly for freshness + TTM dividend cross-check.",
+  "capex & dividends-paid are negative in the feed; magnitudes used.",
+  "div_coverage: annual 3y FCF/dividends primary; TTM fallback uses quarterly dividend types or a chart-events x shares estimate for names lacking the CF type (banks)."
+ ],
+ "names": {
+  "TOA.BK": {
+   "symbol": "TOA.BK",
+   "fetched_at": "2026-12-14T06:54:37.388485+00:00",
+   "has_data": true,
+   "flag_count": 0,
+   "worst_severity": "none",
+   "flags": {
+    "accruals_gap": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI/OCF trends not diverging over last 0 period(s)",
+     "years": 5,
+     "accrual_ratio_latest": -0.04966858562302805,
+     "accrual_ratio_first": -0.03106486575386904,
+     "accrual_ratio_delta": -0.018603719869159006,
+     "ni_series": [
+      1955053710.0,
+      1417174929.0,
+      2569226169.0,
+      1919603646.0,
+      2917012633.0
+     ],
+     "ocf_series": [
+      2529647990.0,
+      1376003861.0,
+      3817151916.0,
+      2853598988.0,
+      3986091192.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      }
+     ],
+     "streak": 0
+    },
+    "fcf_conversion": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "cumulative OCF/NI = 1.35 over 5y",
+     "years": 5,
+     "window": [
+      "2021-12-31",
+      "2022-12-31",
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cum_ocf": 14562493947.0,
+     "cum_ni": 10778071087.0,
+     "ratio": 1.351122462400957
+    },
+    "wc_drift": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "WC/revenue growth divergence in 0/4 periods",
+     "years": 5,
+     "wc_components": {
+      "receivables": true,
+      "inventory": true
+     },
+     "wc_series": [
+      5711467960.0,
+      6792010488.0,
+      6424477005.0,
+      6195888698.0,
+      5947933632.0
+     ],
+     "rev_series": [
+      17570465716.0,
+      20649400467.0,
+      22279487920.0,
+      21140106609.0,
+      21589261419.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "wc_growth": 0.18918823244173466,
+       "rev_growth": 0.1752335311292439,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "wc_growth": -0.054112620062844674,
+       "rev_growth": 0.0789411516138232,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "wc_growth": -0.035580842895397646,
+       "rev_growth": -0.051140372484826835,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "wc_growth": -0.04001928990106596,
+       "rev_growth": 0.02124657260757523,
+       "hit": false
+      }
+     ],
+     "n_hits": 0,
+     "streak": 0
+    },
+    "capex_trajectory": {
+     "flag": false,
+     "severity": "info",
+     "basis": "annual",
+     "detail": "capex/D&A=0.96, capex up -> maintenance (informational)",
+     "years": 5,
+     "capex_da_latest": 0.9574985411915676,
+     "capex_da_series": [
+      0.6312334218983779,
+      0.8374077554064076,
+      1.5264027018212563,
+      0.8803542814051528,
+      0.9574985411915676
+     ],
+     "capex_series": [
+      388509786.0,
+      562306307.0,
+      1099883530.0,
+      674744500.0,
+      711328105.0
+     ],
+     "capex_direction": "up",
+     "classification": "maintenance"
+    },
+    "div_coverage": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "FCF/dividends = 1.49 (ttm)",
+     "years": 0,
+     "ttm_coverage": 1.4855815966266022,
+     "ttm_window": "last4q",
+     "ttm_div_basis": "quarterly-types",
+     "coverage": 1.4855815966266022,
+     "coverage_basis": "ttm"
+    },
+    "leverage_trend": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "net debt down, coverage 85.5x",
+     "years": 5,
+     "net_debt_series": [
+      -1536916872.0,
+      -970382432.0,
+      -1949585122.0,
+      -2222459367.0,
+      -2618735197.0
+     ],
+     "coverage_series": [
+      71.50092406553445,
+      50.379585754773956,
+      80.45894533994199,
+      48.39191160299221,
+      85.50076245844672
+     ],
+     "net_debt_latest": -2618735197.0,
+     "net_debt_first": -1536916872.0,
+     "net_debt_direction": "down",
+     "rising_streak": 0,
+     "interest_coverage_latest": 85.50076245844672,
+     "coverage_direction": "up",
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "nd_rising": true,
+       "hit": true
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "nd_rising": false,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "nd_rising": false,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "nd_rising": false,
+       "hit": false
+      }
+     ]
+    },
+    "earnings_volatility": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI max/min = 2.1x over 5y",
+     "years": 5,
+     "ni_min": 1417174929.0,
+     "ni_max": 2917012633.0,
+     "ni_series": [
+      1955053710.0,
+      1417174929.0,
+      2569226169.0,
+      1919603646.0,
+      2917012633.0
+     ],
+     "ratio": 2.058329267127474
+    }
+   },
+   "info_signals": [
+    "capex_trajectory"
+   ]
+  },
+  "BAY.BK": {
+   "symbol": "BAY.BK",
+   "fetched_at": "2026-12-14T06:54:37.390960+00:00",
+   "has_data": true,
+   "flag_count": 0,
+   "worst_severity": "none",
+   "flags": {
+    "accruals_gap": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI/OCF trends not diverging over last 0 period(s)",
+     "years": 5,
+     "accrual_ratio_latest": -0.01753567145282964,
+     "accrual_ratio_first": -0.0050461936102393435,
+     "accrual_ratio_delta": -0.012489477842590298,
+     "ni_series": [
+      33794188000.0,
+      30712985000.0,
+      32929523000.0,
+      29699751000.0,
+      31738438000.0
+     ],
+     "ocf_series": [
+      46405174000.0,
+      -455321000.0,
+      28686593000.0,
+      22409822000.0,
+      78158108000.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": true,
+       "hit": true
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      }
+     ],
+     "streak": 0
+    },
+    "fcf_conversion": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "cumulative OCF/NI = 1.10 over 5y",
+     "years": 5,
+     "window": [
+      "2021-12-31",
+      "2022-12-31",
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cum_ocf": 175204376000.0,
+     "cum_ni": 158874885000.0,
+     "ratio": 1.1027820791184209
+    },
+    "wc_drift": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "WC/revenue growth divergence in 2/4 periods",
+     "years": 5,
+     "wc_components": {
+      "receivables": true,
+      "inventory": false
+     },
+     "wc_series": [
+      10909000000.0,
+      12037000000.0,
+      14842000000.0,
+      12945000000.0,
+      14564000000.0
+     ],
+     "rev_series": [
+      107933116000.0,
+      112231036000.0,
+      137903061000.0,
+      151360931000.0,
+      154897997000.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "wc_growth": 0.10340086167384732,
+       "rev_growth": 0.03982021606788422,
+       "hit": true
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "wc_growth": 0.233031486250727,
+       "rev_growth": 0.22874265368093005,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "wc_growth": -0.12781296321250502,
+       "rev_growth": 0.09758934937637109,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "wc_growth": 0.1250675936655079,
+       "rev_growth": 0.023368421273783024,
+       "hit": true
+      }
+     ],
+     "n_hits": 2,
+     "streak": 1
+    },
+    "capex_trajectory": {
+     "flag": false,
+     "severity": "info",
+     "basis": "annual",
+     "detail": "capex/D&A=0.74, capex up -> harvest (informational)",
+     "years": 5,
+     "capex_da_latest": 0.7444982843000985,
+     "capex_da_series": [
+      0.6318289357168901,
+      0.860351294673803,
+      0.9601525044184132,
+      1.0217458727504134,
+      0.7444982843000985
+     ],
+     "capex_series": [
+      3008178000.0,
+      3930736000.0,
+      4719910000.0,
+      6483374000.0,
+      5222380000.0
+     ],
+     "capex_direction": "up",
+     "classification": "harvest"
+    },
+    "div_coverage": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "FCF/dividends = 5.80 (annual-3y)",
+     "years": 5,
+     "window": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "fcf_sum": 112828859000.0,
+     "dividends_sum": 19453657000.0,
+     "ttm_coverage": 3.4129654662530537,
+     "ttm_window": "last4q",
+     "ttm_div_basis": "quarterly-types",
+     "coverage": 5.7998791178440126,
+     "coverage_basis": "annual-3y"
+    },
+    "leverage_trend": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "insufficient leverage series",
+     "years": 0
+    },
+    "earnings_volatility": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI max/min = 1.1x over 5y",
+     "years": 5,
+     "ni_min": 29699751000.0,
+     "ni_max": 33794188000.0,
+     "ni_series": [
+      33794188000.0,
+      30712985000.0,
+      32929523000.0,
+      29699751000.0,
+      31738438000.0
+     ],
+     "ratio": 1.13786098745407
+    }
+   },
+   "info_signals": [
+    "capex_trajectory"
+   ]
+  },
+  "CREDIT.BK": {
+   "symbol": "CREDIT.BK",
+   "fetched_at": "2026-12-14T06:54:37.393017+00:00",
+   "has_data": true,
+   "flag_count": 3,
+   "worst_severity": "high",
+   "flags": {
+    "accruals_gap": {
+     "flag": true,
+     "severity": "medium",
+     "basis": "annual",
+     "detail": "NI rose while OCF flat/declined for 2+ consecutive years \u2014 earnings quality watch",
+     "years": 5,
+     "accrual_ratio_latest": 0.009109485577687404,
+     "accrual_ratio_first": 0.005849371479213175,
+     "accrual_ratio_delta": 0.0032601140984742285,
+     "ni_series": [
+      1935017000.0,
+      2352521000.0,
+      3556780000.0,
+      3624032000.0,
+      4016284000.0
+     ],
+     "ocf_series": [
+      1260389000.0,
+      -3999521000.0,
+      -4286358000.0,
+      -2247868000.0,
+      2107464000.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": true,
+       "hit": true
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": true,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": true,
+       "hit": true
+      }
+     ],
+     "streak": 2
+    },
+    "fcf_conversion": {
+     "flag": true,
+     "severity": "high",
+     "basis": "annual",
+     "detail": "cumulative OCF/NI = -0.46 over 5y (<0.8) \u2014 profits not cash-backed",
+     "years": 5,
+     "window": [
+      "2021-12-31",
+      "2022-12-31",
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cum_ocf": -7165894000.0,
+     "cum_ni": 15484634000.0,
+     "ratio": -0.46277451569084554
+    },
+    "wc_drift": {
+     "flag": true,
+     "severity": "medium",
+     "basis": "annual",
+     "detail": "receivables+inventory growing >1.3x revenue for 2+ consecutive years",
+     "years": 5,
+     "wc_components": {
+      "receivables": true,
+      "inventory": false
+     },
+     "wc_series": [
+      3393105000.0,
+      4556478000.0,
+      5900819000.0,
+      7313421000.0,
+      8381605000.0
+     ],
+     "rev_series": [
+      8929319000.0,
+      11462973000.0,
+      14020064000.0,
+      15193396000.0,
+      15432565000.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "wc_growth": 0.3428638371049526,
+       "rev_growth": 0.2837454905575667,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "wc_growth": 0.29503950200132656,
+       "rev_growth": 0.2230739791500862,
+       "hit": true
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "wc_growth": 0.2393908371024429,
+       "rev_growth": 0.08368948957722311,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "wc_growth": 0.14605804862047456,
+       "rev_growth": 0.015741641960757224,
+       "hit": true
+      }
+     ],
+     "n_hits": 3,
+     "streak": 3
+    },
+    "capex_trajectory": {
+     "flag": false,
+     "severity": "info",
+     "basis": "annual",
+     "detail": "capex/D&A=0.98, capex up -> maintenance (informational)",
+     "years": 5,
+     "capex_da_latest": 0.9835814051918735,
+     "capex_da_series": [
+      0.4905867278285005,
+      0.5849787539713456,
+      1.6020159392672257,
+      0.8208197240223036,
+      0.9835814051918735
+     ],
+     "capex_series": [
+      122135000.0,
+      163687000.0,
+      415297000.0,
+      235975000.0,
+      334638000.0
+     ],
+     "capex_direction": "up",
+     "classification": "maintenance"
+    },
+    "div_coverage": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "FCF/dividends = 6.99 (ttm)",
+     "years": 0,
+     "ttm_coverage": 6.993332964228354,
+     "ttm_window": "last4q",
+     "ttm_div_basis": "chart-events-est",
+     "coverage": 6.993332964228354,
+     "coverage_basis": "ttm"
+    },
+    "leverage_trend": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "insufficient leverage series",
+     "years": 0
+    },
+    "earnings_volatility": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI max/min = 2.1x over 5y",
+     "years": 5,
+     "ni_min": 1935017000.0,
+     "ni_max": 4016284000.0,
+     "ni_series": [
+      1935017000.0,
+      2352521000.0,
+      3556780000.0,
+      3624032000.0,
+      4016284000.0
+     ],
+     "ratio": 2.075580731332076
+    }
+   },
+   "info_signals": [
+    "capex_trajectory"
+   ]
+  },
+  "PSL.BK": {
+   "symbol": "PSL.BK",
+   "fetched_at": "2026-12-14T06:54:37.391979+00:00",
+   "has_data": true,
+   "flag_count": 2,
+   "worst_severity": "high",
+   "flags": {
+    "accruals_gap": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI/OCF trends not diverging over last 0 period(s)",
+     "years": 5,
+     "accrual_ratio_latest": -0.08109924695238582,
+     "accrual_ratio_first": -0.06036840672398609,
+     "accrual_ratio_delta": -0.02073084022839973,
+     "ni_series": [
+      4474929926.0,
+      4850786205.0,
+      709601871.0,
+      1468280515.0,
+      413846431.0
+     ],
+     "ocf_series": [
+      5895428796.0,
+      6604052956.0,
+      2219862884.0,
+      3300313759.0,
+      2508880831.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      }
+     ],
+     "streak": 0
+    },
+    "fcf_conversion": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "cumulative OCF/NI = 1.72 over 5y",
+     "years": 5,
+     "window": [
+      "2021-12-31",
+      "2022-12-31",
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cum_ocf": 20528539226.0,
+     "cum_ni": 11917444948.0,
+     "ratio": 1.7225621192775153
+    },
+    "wc_drift": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "WC/revenue growth divergence in 1/4 periods",
+     "years": 5,
+     "wc_components": {
+      "receivables": true,
+      "inventory": true
+     },
+     "wc_series": [
+      273252383.0,
+      412014895.0,
+      410296685.0,
+      488522711.0,
+      408429464.0
+     ],
+     "rev_series": [
+      8615386381.0,
+      9128734381.0,
+      5099509586.0,
+      5985354908.0,
+      5248388950.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "wc_growth": 0.5078181221204574,
+       "rev_growth": 0.059585023503079926,
+       "hit": true
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "wc_growth": -0.004170261854246848,
+       "rev_growth": -0.4413782488168554,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "wc_growth": 0.19065722161513432,
+       "rev_growth": 0.17371186524130988,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "wc_growth": -0.16394989464471388,
+       "rev_growth": -0.12312819696205057,
+       "hit": false
+      }
+     ],
+     "n_hits": 1,
+     "streak": 0
+    },
+    "capex_trajectory": {
+     "flag": false,
+     "severity": "info",
+     "basis": "annual",
+     "detail": "capex/D&A=2.91, capex up -> expansion (informational)",
+     "years": 5,
+     "capex_da_latest": 2.911444844944233,
+     "capex_da_series": [
+      0.21069707979840083,
+      1.8453696813369065,
+      0.2863608756317443,
+      2.9111024775784538,
+      2.911444844944233
+     ],
+     "capex_series": [
+      255979214.0,
+      2446560841.0,
+      409532237.0,
+      4438808020.0,
+      4648878362.0
+     ],
+     "capex_direction": "up",
+     "classification": "expansion"
+    },
+    "div_coverage": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "FCF/dividends = 1.93 (annual-3y)",
+     "years": 2,
+     "window": [
+      "2021-12-31",
+      "2022-12-31"
+     ],
+     "fcf_sum": 9796941697.0,
+     "dividends_sum": 5066648334.0,
+     "ttm_coverage": -25.185840887038086,
+     "ttm_window": "last4q",
+     "ttm_div_basis": "quarterly-types",
+     "coverage": 1.9336139102564367,
+     "coverage_basis": "annual-3y"
+    },
+    "leverage_trend": {
+     "flag": true,
+     "severity": "medium",
+     "basis": "annual",
+     "detail": "net debt rising 2y while interest coverage 1.7x (<3)",
+     "years": 5,
+     "net_debt_series": [
+      5749652966.0,
+      5653405662.0,
+      5011376450.0,
+      6293405563.0,
+      8858848854.0
+     ],
+     "coverage_series": [
+      12.578400137080193,
+      13.906167427859113,
+      2.290363352300998,
+      3.467991142479402,
+      1.708995494996492
+     ],
+     "net_debt_latest": 8858848854.0,
+     "net_debt_first": 5749652966.0,
+     "net_debt_direction": "up",
+     "rising_streak": 2,
+     "interest_coverage_latest": 1.708995494996492,
+     "coverage_direction": "down",
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "nd_rising": false,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "nd_rising": false,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "nd_rising": true,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "nd_rising": true,
+       "hit": true
+      }
+     ],
+     "net_debt_latest_quarter": 11584617000.0,
+     "net_debt_latest_quarter_date": "2026-09-30"
+    },
+    "earnings_volatility": {
+     "flag": true,
+     "severity": "high",
+     "basis": "annual",
+     "detail": "NI max/min = 11.7x over 5y (>3x) \u2014 cyclical earnings, scorer-v2 input",
+     "years": 5,
+     "ni_min": 413846431.0,
+     "ni_max": 4850786205.0,
+     "ni_series": [
+      4474929926.0,
+      4850786205.0,
+      709601871.0,
+      1468280515.0,
+      413846431.0
+     ],
+     "ratio": 11.721222757143941
+    }
+   },
+   "info_signals": [
+    "capex_trajectory"
+   ]
+  },
+  "TTA.BK": {
+   "symbol": "TTA.BK",
+   "fetched_at": "2026-12-14T06:54:39.293585+00:00",
+   "has_data": true,
+   "flag_count": 1,
+   "worst_severity": "medium",
+   "flags": {
+    "accruals_gap": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI/OCF trends not diverging over last 0 period(s)",
+     "years": 5,
+     "accrual_ratio_latest": -0.06736893338952378,
+     "accrual_ratio_first": -0.03242250683690518,
+     "accrual_ratio_delta": -0.0349464265526186,
+     "ni_series": [
+      3858651000.0,
+      3269147000.0,
+      1216938000.0,
+      1323232000.0,
+      1515939000.0
+     ],
+     "ocf_series": [
+      5121413000.0,
+      6270312000.0,
+      3043624000.0,
+      2527236000.0,
+      4830127000.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": false,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": true,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": false,
+       "hit": false
+      }
+     ],
+     "streak": 0
+    },
+    "fcf_conversion": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "cumulative OCF/NI = 1.95 over 5y",
+     "years": 5,
+     "window": [
+      "2021-12-31",
+      "2022-12-31",
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cum_ocf": 21792712000.0,
+     "cum_ni": 11183907000.0,
+     "ratio": 1.9485777197539285
+    },
+    "wc_drift": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "WC/revenue growth divergence in 1/4 periods",
+     "years": 5,
+     "wc_components": {
+      "receivables": true,
+      "inventory": true
+     },
+     "wc_series": [
+      4229770000.0,
+      5415885000.0,
+      5107877000.0,
+      5797957000.0,
+      6150110000.0
+     ],
+     "rev_series": [
+      22128075000.0,
+      29320556000.0,
+      23975524000.0,
+      32206177000.0,
+      29909277000.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "wc_growth": 0.28042068481264937,
+       "rev_growth": 0.3250387121337939,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "wc_growth": -0.05687122233946995,
+       "rev_growth": -0.1822964066574999,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "wc_growth": 0.135101138888035,
+       "rev_growth": 0.34329397764153136,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "wc_growth": 0.060737428718426134,
+       "rev_growth": -0.07131861692246177,
+       "hit": true
+      }
+     ],
+     "n_hits": 1,
+     "streak": 1
+    },
+    "capex_trajectory": {
+     "flag": false,
+     "severity": "info",
+     "basis": "annual",
+     "detail": "capex/D&A=1.41, capex up -> expansion (informational)",
+     "years": 5,
+     "capex_da_latest": 1.4097594039481083,
+     "capex_da_series": [
+      1.1909521630754107,
+      1.844890179509689,
+      1.384216289867928,
+      1.1017054669700188,
+      1.4097594039481083
+     ],
+     "capex_series": [
+      1824659000.0,
+      3412914000.0,
+      3027371000.0,
+      2725280000.0,
+      3219648000.0
+     ],
+     "capex_direction": "up",
+     "classification": "expansion"
+    },
+    "div_coverage": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "FCF/dividends = 1.26 (annual-3y)",
+     "years": 5,
+     "window": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "fcf_sum": 1428688000.0,
+     "dividends_sum": 1129832000.0,
+     "ttm_coverage": null,
+     "ttm_window": null,
+     "ttm_div_basis": "quarterly-types",
+     "coverage": 1.2645136622081867,
+     "coverage_basis": "annual-3y"
+    },
+    "leverage_trend": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "net debt up, coverage 3.4x",
+     "years": 4,
+     "net_debt_series": [
+      2177178000.0,
+      1577714000.0,
+      3938890000.0,
+      3479491000.0
+     ],
+     "coverage_series": [
+      10.163113782817806,
+      2.9268101761252447,
+      3.3191836083353956,
+      3.3854892347954415
+     ],
+     "net_debt_latest": 3479491000.0,
+     "net_debt_first": 2177178000.0,
+     "net_debt_direction": "up",
+     "rising_streak": 0,
+     "interest_coverage_latest": 3.3854892347954415,
+     "coverage_direction": "up",
+     "period_checks": [
+      {
+       "period": "2021-12-31->2023-12-31",
+       "nd_rising": false,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "nd_rising": true,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "nd_rising": false,
+       "hit": false
+      }
+     ],
+     "net_debt_latest_quarter": 3583043000.0,
+     "net_debt_latest_quarter_date": "2026-09-30"
+    },
+    "earnings_volatility": {
+     "flag": true,
+     "severity": "medium",
+     "basis": "annual",
+     "detail": "NI max/min = 3.2x over 5y (>3x) \u2014 cyclical earnings, scorer-v2 input",
+     "years": 5,
+     "ni_min": 1216938000.0,
+     "ni_max": 3858651000.0,
+     "ni_series": [
+      3858651000.0,
+      3269147000.0,
+      1216938000.0,
+      1323232000.0,
+      1515939000.0
+     ],
+     "ratio": 3.170786843701158
+    }
+   },
+   "info_signals": [
+    "capex_trajectory"
+   ]
+  },
+  "STGT.BK": {
+   "symbol": "STGT.BK",
+   "fetched_at": "2026-12-14T06:54:39.316452+00:00",
+   "has_data": true,
+   "flag_count": 1,
+   "worst_severity": "medium",
+   "flags": {
+    "accruals_gap": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "NI/OCF trends not diverging over last 0 period(s)",
+     "years": 5,
+     "accrual_ratio_latest": -0.09170042829069476,
+     "accrual_ratio_first": -0.007147128983156364,
+     "accrual_ratio_delta": -0.0845532993075384,
+     "ni_series": [
+      23704162049.0,
+      1652051500.0,
+      152688790.0,
+      995326957.0,
+      -108586685.0
+     ],
+     "ocf_series": [
+      24070829950.0,
+      4085015700.0,
+      1683592884.0,
+      1221216201.0,
+      3994588067.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": true,
+       "hit": false
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "ni_up": true,
+       "ocf_flat_decl": true,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "ni_up": false,
+       "ocf_flat_decl": false,
+       "hit": false
+      }
+     ],
+     "streak": 0
+    },
+    "fcf_conversion": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "cumulative OCF/NI = 1.33 over 5y",
+     "years": 5,
+     "window": [
+      "2021-12-31",
+      "2022-12-31",
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cum_ocf": 35055242802.0,
+     "cum_ni": 26395642611.0,
+     "ratio": 1.3280693074466479
+    },
+    "wc_drift": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "WC/revenue growth divergence in 1/4 periods",
+     "years": 5,
+     "wc_components": {
+      "receivables": true,
+      "inventory": true
+     },
+     "wc_series": [
+      7292761158.0,
+      5208407806.0,
+      5982470360.0,
+      7749036295.0,
+      6034634319.0
+     ],
+     "rev_series": [
+      47550771239.0,
+      23304819683.0,
+      19665175405.0,
+      25002125140.0,
+      23890282400.0
+     ],
+     "period_checks": [
+      {
+       "period": "2021-12-31->2022-12-31",
+       "wc_growth": -0.2858112732395617,
+       "rev_growth": -0.5098960736963621,
+       "hit": false
+      },
+      {
+       "period": "2022-12-31->2023-12-31",
+       "wc_growth": 0.14861788531771514,
+       "rev_growth": -0.15617560348063908,
+       "hit": true
+      },
+      {
+       "period": "2023-12-31->2024-12-31",
+       "wc_growth": 0.2952903781707996,
+       "rev_growth": 0.27139090422977086,
+       "hit": false
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "wc_growth": -0.22124066925666663,
+       "rev_growth": -0.04446992940696881,
+       "hit": false
+      }
+     ],
+     "n_hits": 1,
+     "streak": 0
+    },
+    "capex_trajectory": {
+     "flag": false,
+     "severity": "info",
+     "basis": "annual",
+     "detail": "capex/D&A=0.37, capex down -> harvest (informational)",
+     "years": 5,
+     "capex_da_latest": 0.3655742141772766,
+     "capex_da_series": [
+      8.538665214992982,
+      4.881396132969952,
+      0.6425348999387965,
+      0.6141979472760359,
+      0.3655742141772766
+     ],
+     "capex_series": [
+      10649065913.0,
+      7075827252.0,
+      1075651842.0,
+      1256302684.0,
+      875811891.0
+     ],
+     "capex_direction": "down",
+     "classification": "harvest"
+    },
+    "div_coverage": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "FCF/dividends = 1.03 (annual-3y)",
+     "years": 5,
+     "window": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "fcf_sum": 3691630735.0,
+     "dividends_sum": 3581329012.0,
+     "ttm_coverage": 3.565117915461945,
+     "ttm_window": "last4q",
+     "ttm_div_basis": "quarterly-types",
+     "coverage": 1.0307991035256494,
+     "coverage_basis": "annual-3y"
+    },
+    "leverage_trend": {
+     "flag": false,
+     "severity": "none",
+     "basis": "annual",
+     "detail": "net debt down, coverage 0.0x",
+     "years": 3,
+     "net_debt_series": [
+      2761648249.0,
+      3268420089.0,
+      1446639072.0
+     ],
+     "coverage_series": [
+      1.55735855984755,
+      4.70413575678992,
+      0.00022032672681066828
+     ],
+     "net_debt_latest": 1446639072.0,
+     "net_debt_first": 2761648249.0,
+     "net_debt_direction": "down",
+     "rising_streak": 0,
+     "interest_coverage_latest": 0.00022032672681066828,
+     "coverage_direction": "down",
+     "period_checks": [
+      {
+       "period": "2023-12-31->2024-12-31",
+       "nd_rising": true,
+       "hit": true
+      },
+      {
+       "period": "2024-12-31->2025-12-31",
+       "nd_rising": false,
+       "hit": false
+      }
+     ],
+     "net_debt_latest_quarter": 2319664578.0,
+     "net_debt_latest_quarter_date": "2026-09-30"
+    },
+    "earnings_volatility": {
+     "flag": true,
+     "severity": "medium",
+     "basis": "annual",
+     "detail": "NI swings through loss years within window (1/5y non-positive) \u2014 cyclical earnings, scorer-v2 input",
+     "years": 5,
+     "ni_min": -108586685.0,
+     "ni_max": 23704162049.0,
+     "ni_series": [
+      23704162049.0,
+      1652051500.0,
+      152688790.0,
+      995326957.0,
+      -108586685.0
+     ],
+     "ratio": null
+    }
+   },
+   "info_signals": [
+    "capex_trajectory"
+   ]
+  }
+ },
+ "ledger_overlay": {
+  "ledger_date": "2026-12-13",
+  "nav_post": 998497.77,
+  "n_holdings": 6,
+  "holdings": {
+   "AEONTS.BK": {
+    "cost_thb": 166416.67,
+    "weight_in_book": 0.1667,
+    "flag_count": null,
+    "worst_severity": null,
+    "active_flags": {},
+    "info_signals": null,
+    "price": {
+     "last_close": 90.0,
+     "last_date": "2026-12-14",
+     "sma200": 95.2975,
+     "above_sma200": false,
+     "ret_1y": -0.055118110236220486
+    }
+   },
+   "BBL.BK": {
+    "cost_thb": 166416.67,
+    "weight_in_book": 0.1667,
+    "flag_count": null,
+    "worst_severity": null,
+    "active_flags": {},
+    "info_signals": null,
+    "price": {
+     "last_close": 181.0,
+     "last_date": "2026-12-14",
+     "sma200": 179.525,
+     "above_sma200": true,
+     "ret_1y": 0.13479623824451403
+    }
+   },
+   "RCL.BK": {
+    "cost_thb": 166416.67,
+    "weight_in_book": 0.1667,
+    "flag_count": null,
+    "worst_severity": null,
+    "active_flags": {},
+    "info_signals": null,
+    "price": {
+     "last_close": 38.099998474121094,
+     "last_date": "2026-12-14",
+     "sma200": 36.532999992370605,
+     "above_sma200": true,
+     "ret_1y": 0.4941175872204351
+    }
+   },
+   "SIRI.BK": {
+    "cost_thb": 166416.67,
+    "weight_in_book": 0.1667,
+    "flag_count": null,
+    "worst_severity": null,
+    "active_flags": {},
+    "info_signals": null,
+    "price": {
+     "last_close": 1.4299999475479126,
+     "last_date": "2026-12-14",
+     "sma200": 1.4457499939203262,
+     "above_sma200": false,
+     "ret_1y": 0.02142855135761934
+    }
+   },
+   "SPALI.BK": {
+    "cost_thb": 166416.67,
+    "weight_in_book": 0.1667,
+    "flag_count": null,
+    "worst_severity": null,
+    "active_flags": {},
+    "info_signals": null,
+    "price": {
+     "last_close": 15.199999809265137,
+     "last_date": "2026-12-14",
+     "sma200": 16.075749926567077,
+     "above_sma200": false,
+     "ret_1y": -0.11627912005583652
+    }
+   },
+   "TOP.BK": {
+    "cost_thb": 166416.67,
+    "weight_in_book": 0.1667,
+    "flag_count": null,
+    "worst_severity": null,
+    "active_flags": {},
+    "info_signals": null,
+    "price": {
+     "last_close": 52.75,
+     "last_date": "2026-12-14",
+     "sma200": 55.79,
+     "above_sma200": false,
+     "ret_1y": 0.5629629629629629
+    }
+   }
+  }
+ }
+}
