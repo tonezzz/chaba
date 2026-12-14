@@ -1,0 +1,28 @@
+id: bank-tx-unparsed-alert-sources
+title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
+column: backlog
+updated: 2026-12-14 16:16
+priority: medium
+spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
+  structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
+  pattern (dispatch in parse_alerts(), tests in tests/ops/test_bank_tx_index.py, live-verify on tony-dell).
+
+
+  1. KTC (ktc.jsonl, 350 msgs -> 6 rows today): 144 online card txn confirmations + 6 offline + 19 bill-payment
+  + 16 cash withdrawals. Credit-card spend is the biggest current blind spot. Must classify like bank-alert-parse.py
+  (skip ~140 login alerts, ~12 due-date reminders, marketing). Masked card last-4 -> account.
+
+  2. PayPal (paypal.jsonl, 273 msgs): ~175 payment receipts (USD). Recurring web/hosting spend. NOTE: txns schema
+  has no currency column — decide channel tag vs schema migration; flag in card comms before implementing.
+
+  3. kasikornasset.jsonl (114 msgs): K-Cyber Invest unit confirmations (buy/sell, units, amount, NAV) — investment
+  txns.
+
+
+  eToro (612 msgs) is mostly newsletters — skip unless a clean trade-alert subset exists. Verify each parser''s
+  row yield on real data before closing.'
+ref: OPS-2422
+comms:
+- at: 2026-12-14 16:16
+  from: tony
+  text: card captured via board-api

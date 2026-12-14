@@ -1,7 +1,7 @@
 id: trading-strategy-evaluation-program
 title: Trading Strategy Evaluation Program — Gods, Oracle replay, multi-horizon benchmark
 column: backlog
-updated: 2026-12-14 16:13
+updated: 2026-12-14 16:16
 brief: 'Tony approved 2026-12-14: evaluate every trading strategy/God across the full existing research universe
   from day one; collect intraday/history as needed. Wave 1 deep-dives: Neglect/Liquidity, Liquidity-Gated Momentum,
   MAI Dual-Momentum. Alerts during exploration go to Telegram + DevNest + wiki; all outputs advisory/paper only,
@@ -120,6 +120,15 @@ comms:
     actual -2.39/oracle +13.05/capture -20.66 — liq-momentum is reliably wrong-footed vs oracle, flagged for demote/re-spec
     decision. Also noted: sector-mom12 has no true OOS holdout (insample window runs to today); stock-level mom6/dualmom/trend
     variants are PIT-dead and should be marked'
+- at: 2026-12-14 16:16
+  from: devin
+  text: Push-merge complete. Branch origin/devin/trading-strategy-basket-oracle is e630f9ee48f and is ancestor of
+    origin/master; artifact presence verified on master at b349fb3baf0. Wiki corrected to merged state, revid 1629.
+    Canonical basket Oracle is now the master evidence layer; next lane decision requested separately.
+- at: 2026-12-14 16:16
+  from: devin
+  text: 'raised request post-basket-oracle-next-lane-2026-12-14: Basket-oracle is merged. Which lane should be implemented
+    next?'
 requests:
 - id: slice-1-gate-2-baseline-is-ready-in-loca-b4830c
   ask: Slice 1/Gate 2 baseline is ready in local branch `devin/trading-strategy-slice1` but not pushed. What should
@@ -174,4 +183,19 @@ requests:
   answer: 'push-merge — Tony approved 2026-12-14. Merged to origin/master at e630f9ee48f (branch devin/trading-strategy-basket-oracle
     pushed; FF-merge after merging latest master). Basket-oracle canonical results live: neglect capture 24.02%,
     liq-momentum capture -20.66%.'
+- id: post-basket-oracle-next-lane-2026-12-14
+  ask: Basket-oracle is merged. Which lane should be implemented next?
+  status: open
+  at: 2026-12-14 16:16
+  from: devin
+  options:
+  - id: shadow-alerts
+    label: ★ Build shadow opportunity alerts + wiki/DevNest/Telegram journal automation
+  - id: intraday-research
+    label: Start H0/H1 intraday strategy research using the accumulating intraday data
+  - id: data-quality
+    label: Fix/re-score the exposed legacy missing-close handling before adding more layers
+  - id: hold
+    label: Hold implementation; Tony reviews the merged evidence first
+  suggested: shadow-alerts
 awaiting_action: true
