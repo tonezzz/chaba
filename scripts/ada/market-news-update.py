@@ -14,9 +14,12 @@ owned by market-research-update.py (broker research mail). All three
 marker pairs are disjoint and insertion is managed-block-aware
 (mru.first_heading_pos), so the jobs never clobber each other.
 
-The block embeds an md5 of the item set (<!-- market:news-md5:... -->);
-when the digest is unchanged the MDDB write is skipped entirely — safe
-to run on an hourly timer without churning page revisions.
+The block embeds an md5 of the item set plus the market-sentiment
+snapshot (<!-- market:news-md5:... -->); when both are unchanged the
+MDDB write is skipped entirely — safe to run on an hourly timer without
+churning page revisions. The sentiment line comes from the gold lab's
+ada-cms-automation/market-sentiment doc and is labelled "news
+sentiment" because the scorer is lexicon-based.
 
 Run by the market-news-refresh timer on idc03 (hourly at :05 — clear of
 the market-report-update 06:45 and market-research-ingest 14:45 windows).
@@ -64,6 +67,16 @@ PAGE = "market-report"
 BLOCK_BEGIN = "<!-- market:news -->"
 BLOCK_END = "<!-- /market:news -->"
 MD5_RE = re.compile(r"<!--\s*market:news-md5:([0-9a-f]{8,32})\s*-->")
+# Daily per-asset news-sentiment scores published by the gold lab
+# (experiments/gold-thb-usd-causality/news_sentiment.py on tony_dell)
+# into the automation registry — card market-report-sentiment-line.
+# Lexicon-scored, so the line is labelled "news sentiment", not
+# "market sentiment" (OPS-2290 backtest pending).
+SENTIMENT_KEY = "market-sentiment"
+SENTIMENT_STALE_DAYS = 2
+SENTIMENT_ASSETS = ("xau", "thb", "set")
+SENTIMENT_LABELS = {"xau": ("gold", "ทอง"), "thb": ("baht", "บาท"),
+                    "set": ("SET", "SET")}
 FEEDS_CONFIG = os.environ.get(
     "MARKET_NEWS_FEEDS",
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -216,9 +229,89 @@ def items_md5(items):
     return h.hexdigest()[:12]
 
 
+# ---------- sentiment line ----------
+
+def sentiment_payload(doc):
+    """market-sentiment registry doc -> {"date":..., "assets":{...}}.
+
+    Doc shape (published by news_sentiment.py): flat top-level asset
+    keys xau/thb/set -> {score, n, scorer} plus date/published_at.
+    Returns None when absent or malformed — the block then renders
+    without a sentiment line rather than showing a broken one."""
+    if not doc:
+        return None
+    try:
+        data = json.loads(doc.get("contentMd") or "{}")
+    except json.JSONDecodeError:
+        return None
+    assets = {a: data[a] for a in SENTIMENT_ASSETS
+              if isinstance(data.get(a), dict)}
+    if not assets:
+        return None
+    return {"date": data.get("date"), "assets": assets}
+
+
+def sentiment_is_stale(sent, now_ict):
+    """True when the scoring date is older than ~SENTIMENT_STALE_DAYS
+    (or missing/unparseable — an undated doc can't prove freshness)."""
+    raw = (sent or {}).get("date")
+    try:
+        d = datetime.strptime(str(raw)[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return True
+    age = (now_ict.date() - d).days
+    return age > SENTIMENT_STALE_DAYS or age < -1
+
+
+def sentiment_sig(sent, stale):
+    """Lang-neutral digest input — a sentiment change must alter the
+    block md5 so the hourly md5 gate lets the page update (and an
+    unchanged sentiment+news set still skips the write)."""
+    if not sent:
+        return ""
+    parts = [str(sent.get("date") or ""), "stale" if stale else "fresh"]
+    for a in SENTIMENT_ASSETS:
+        v = sent["assets"].get(a)
+        if v:
+            parts.append(f"{a}={v.get('score')}:{v.get('n')}:{v.get('scorer')}")
+    return "|".join(parts)
+
+
+def render_sentiment_line(sent, stale, lang):
+    """One-line header above the headline list, inside the managed
+    block. Label stays 'news sentiment' — lexicon-scored day-1
+    coverage for thb/set must not read as a market-sentiment claim."""
+    if not sent:
+        return None
+    th = lang == "th"
+    scorers = {str(v.get("scorer") or "?") for v in sent["assets"].values()}
+    scorer = scorers.pop() if len(scorers) == 1 else "mixed"
+    parts = []
+    for a in SENTIMENT_ASSETS:
+        v = sent["assets"].get(a)
+        if not v:
+            continue
+        try:
+            score = float(v.get("score"))
+        except (TypeError, ValueError):
+            continue
+        label = SENTIMENT_LABELS[a][1 if th else 0]
+        parts.append(f"{label} {score:+.2f} ({v.get('n', '?')})")
+    if not parts:
+        return None
+    date = sent.get("date") or "?"
+    head = (f"เซนติเมนต์ข่าว {date} ({scorer})" if th
+            else f"News sentiment {date} ({scorer})")
+    line = f"*{head} — {' · '.join(parts)}*"
+    if stale:
+        line += f" ({'ข้อมูลเก่า' if th else 'stale'})"
+    return line
+
+
 # ---------- render ----------
 
-def render_block(items, now_ict, since_hours, cfg, lang, digest):
+def render_block(items, now_ict, since_hours, cfg, lang, digest,
+                 sent=None, sent_stale=False):
     stamp = now_ict.strftime("%Y-%m-%d %H:%M")
     feed_names = [n for n, _ in (cfg or {}).get("feeds") or []]
     th = lang == "th"
@@ -227,6 +320,9 @@ def render_block(items, now_ict, since_hours, cfg, lang, digest):
              (f"## ข่าวตลาด — ดึงเมื่อ {stamp} น. (ICT)" if th
               else f"## Market news — fetched {stamp} ICT"),
              ""]
+    sent_line = render_sentiment_line(sent, sent_stale, lang)
+    if sent_line:
+        lines += [sent_line, ""]
     for i in items:
         pub = (i["pub"].astimezone(ICT).strftime("%Y-%m-%d %H:%M") if i["pub"]
                else ("ไม่ทราบเวลา" if th else "unknown time"))
@@ -265,13 +361,16 @@ def block_digest(body):
 # ---------- MDDB / registry ----------
 
 def list_registry():
-    """Automation registry docs keyed '<page>:news'. MDDB down -> {}."""
+    """Automation registry docs. Returns (news_cfgs, up, docs) —
+    news_cfgs holds '<page>:news' config docs; docs is the raw list so
+    callers can also pick up non-config keys like 'market-sentiment'.
+    MDDB down -> ({}, False, [])."""
     try:
         docs = mru._search_all(REGISTRY)
     except Exception as e:
         print(f"warn: automation registry unreachable ({e}) — seed config only",
               file=sys.stderr)
-        return {}, False
+        return {}, False, []
     out = {}
     for d in docs:
         key = d.get("key") or ""
@@ -281,7 +380,7 @@ def list_registry():
             out[key] = json.loads(d.get("contentMd") or "{}")
         except json.JSONDecodeError as e:
             print(f"warn: bad registry doc {d.get('id')}: {e}", file=sys.stderr)
-    return out, True
+    return out, True, docs
 
 
 def save_registry_doc(registry_key, cfg):
@@ -386,7 +485,8 @@ def _gated(cfg, now, force, page):
     return None
 
 
-def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
+def update_page(page, cfg, args, now, now_ict, registry_up, require_default,
+                sent=None):
     registry_key = f"{page}:news"
     why = _gated(cfg, now, args.force, page)
     if why:
@@ -421,7 +521,10 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
                         args.max_items, "max_items", page)
         items = collect(cfg["feeds"], since, limit,
                         cfg.get("require") or require_default)
-        digest = items_md5(items)
+        sent_stale = sentiment_is_stale(sent, now_ict)
+        digest = hashlib.md5(
+            (items_md5(items) + "|" + sentiment_sig(sent, sent_stale))
+            .encode()).hexdigest()[:12]
         print(f"== {page}: {len(items)} finance items within {since}h "
               f"(md5 {digest})" + (" [run_now]" if cfg.get("run_now") else ""))
         for i in items:
@@ -451,7 +554,8 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
         for doc in docs:
             lang = doc.get("lang") or "en"
             print(f"\n--- {page} [{lang}] ---")
-            print(render_block(items, now_ict, since, cfg, lang, digest))
+            print(render_block(items, now_ict, since, cfg, lang, digest,
+                               sent=sent, sent_stale=sent_stale))
         return 0
 
     try:
@@ -463,7 +567,8 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
                 print(f"  skip {doc.get('id') or doc.get('key')} — block unchanged")
                 continue
             new_body = apply_block(body, render_block(
-                items, now_ict, since, cfg, lang, digest))
+                items, now_ict, since, cfg, lang, digest,
+                sent=sent, sent_stale=sent_stale))
             if new_body == body:
                 print(f"  skip {doc.get('id') or doc.get('key')} — body unchanged")
                 continue
@@ -508,7 +613,10 @@ def main():
     config = load_config()
     feed_urls = load_feed_registry()
     overrides = [parse_feed_override(f) for f in args.feed] or None
-    registry, registry_up = list_registry()
+    registry, registry_up, reg_docs = list_registry()
+    sent_doc = next((d for d in reg_docs if d.get("key") == SENTIMENT_KEY),
+                    None)
+    sent = sentiment_payload(sent_doc)
 
     now = datetime.now(timezone.utc)
     now_ict = now.astimezone(ICT)
@@ -527,7 +635,7 @@ def main():
             continue
         try:
             rc = update_page(page, cfg, args, now, now_ict, registry_up,
-                             config.get("_require_default")) or rc
+                             config.get("_require_default"), sent=sent) or rc
         except SystemExit:
             raise
         except Exception as e:
