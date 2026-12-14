@@ -1,7 +1,7 @@
 id: backup-second-copy-sdb
 title: Backups single-copy on degrading sdb — verify SMART + add off-host restic repo
 column: doing
-updated: 2026-12-14 13:58
+updated: 2026-12-14 14:02
 brief: 'Weakpoint sweep 2026-12-14: /dell-backup = /dev/sdb1 (916G, 37% used) is the ONLY restic repo for tony-dell
   critical+home tiers AND holds the lab data (experiments/gold-thb-usd-causality/data — gitignored, irreplaceable
   history). The ''Drive tony-dell sdb degrading'' card was closed by Tony — but no second copy exists. If sdb dies,
@@ -117,6 +117,10 @@ comms:
     closed as false-positive 12-13. Backups fresh: critical daily (last 12-14 03:30), home weekly (12-13), offsite
     weekly (12-13). GAP confirmed+fixed: home tier incl. lab data/ had ZERO off-host copies — both dell-restic-offsite-copy
     and the gdrive s2g mirror copy only t'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134910-verify-first-smartctl-h-a-dev- no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -132,6 +136,8 @@ action:
     org.opencontainers.image.descript
   runner: con01
   task_id: 20261214-134910-verify-first-smartctl-h-a-dev-
+  sweep:
+    stale_running: 2026-12-14 14:02
 claim:
   since: 2026-12-14 13:48
   session: 20261214-134910-verify-first-smartctl-h-a-dev-
