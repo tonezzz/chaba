@@ -1,7 +1,7 @@
 id: gold-jump-hazard-thb-leg
 title: 'Gold jump-hazard THB leg — XAU/THB labels + baht-stress features (recon done: +20% events, era-dependent)'
 column: doing
-updated: 2026-12-14 09:40
+updated: 2026-12-14 09:49
 brief: 'Tony''s YLG position is THB-settled — the USD-leg hazard score misses baht-driven jumps. Recon (devin session
   2026-12-13): on 2003-12→2026 XAU/THB window, h5 up-jumps 660 vs USD-leg 551 (+20%); 253 THB-only up-jump days
   vs 144 USD-only. Amplification is era-dependent: THB/USD jump ratio 1.86 in 2009-15, ~1.11 in 2003-08, 0.90 post-2016.
@@ -173,6 +173,13 @@ comms:
   text: 'attempt 3 (con01): prior attempt left uncommitted work in dispatch-wt-20261213-173652 — salvaging it: --leg{usd,thb}
     implementation complete in jump_hazard.py, all data staged (xau_usd_spliced + usd_thb_x_full + caches), report
     draft with base rates done, 3/36 thb-leg ckpts complete. Resuming runs here.'
+- at: 2026-12-14 09:49
+  from: devin
+  text: 'DATA ALERT (2026-12-14): usd_thb.csv had a Yahoo hole — every Friday 2026-08-28..10-23 missing (repaired
+    from FRED fixings, commit 4e27a9e3506, details in data/SEAM.md). If your thb_ret/rv20/rv60/mom5/KNN features
+    were built on the holey file, the Aug-Oct window has 9 absent days; the Thu->Mon returns spanning each gap are
+    ~4x normal magnitude, which specifically inflates realized-vol features. Re-run feature build after next repo-sync
+    pulls the repaired CSVs; if eval windows include Aug-Oct, sa'
 ref: OPS-2340
 claim:
   since: 2026-12-14 09:38
