@@ -1,7 +1,7 @@
 id: tony-dell-tmp-pressure
 title: tony-dell /tmp tmpfs 80% full — reaper needed + adobe-stock quota failures
-column: doing
-updated: 2026-12-14 10:09
+column: review
+updated: 2026-12-14 10:10
 brief: 'Sweep 2026-12-13: /tmp on tony-dell is tmpfs 7.5G at 80% (6.0G used). Already breaking jobs (adobe-stock-reindex-sync
   ''Disk quota exceeded'' on reindex.json) and will break more. Needs a reaper job or size cap per host-hygiene
   rules.'
@@ -188,9 +188,25 @@ comms:
     misc — all lsof+/proc verified idle first; devin-overflows left (live). (b) Durable: scripts/ops/tmp-reaper.py
     declared as ssot.jobs.yml tmp-reaper@tony_dell 6-hourly (pattern 24h/generic 7d TTL, cmdline+cwd+fd live-gate,
     pressure-escalated >60%) + rendered units; insta'
+- at: 2026-12-14 10:10
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261214-092548-measured-2026-12-13-18-0x-ict-/transcript.json
+    | devin-task-20261214-092548'
+- at: 2026-12-14 10:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 10:10
+  from: chaba
+  text: pushed dispatch/20261214-092548-measured-2026-12-13-18-0x-ict- to origin
+- at: 2026-12-14 10:10
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 10:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: repo_fix
   executor: claude
   executor_source: queue
@@ -201,6 +217,9 @@ action:
     3.654s CPU time.'
   runner: tony-macbook
   task_id: 20261214-092548-measured-2026-12-13-18-0x-ict-
+  result: 'exit=0 /devin-dispatch/tasks/20261214-092548-measured-2026-12-13-18-0x-ict-/transcript.json | devin-task-20261214-092548-measured-2026-12-13-18-0x-ict-.service:
+    Consumed 1min 26.587s CPU time over 43min 24.102s wall clock time, 438.7M memory peak.'
+  verified: false
 claim:
   since: 2026-12-14 09:25
-  session: 20261214-092548-measured-2026-12-13-18-0x-ict-
+review_kind: verify
