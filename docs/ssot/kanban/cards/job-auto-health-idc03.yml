@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-15 02:29
+updated: 2026-12-15 03:30
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -3448,5 +3448,32 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-takeout-nest-pack-worker-rec-e20
+- at: 2026-12-15 03:30
+  from: chaba
+  text: '[job-health-sweep] 9 NEW failures on idc03 (1/1):
+
+    - cam-wall-pull-vps[timer-no-next-elapse]
+
+    - chaba-standard-drift[consecutive-failures consec=3]
+
+    - devin-dispatch-tg-watch[timer-no-next-elapse]
+
+    - kanban-sync[timer-no-next-elapse consec=1]
+
+    - mddb-backup[timer-no-next-elapse]
+
+    - media-inbox-update-kk[timer-no-next-elapse]
+
+    - rika-hmi-watch[timer-no-next-elapse]
+
+    - takeout-nest-pack-worker[timer-no-next-elapse]
+
+    - wp-heartbeat[timer-no-next-elapse]'
+  req: jhs-idc03-newbatch-2026-12-15-0
+- at: 2026-12-15 03:30
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-pool-capacity-kk-mac — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-idc03-embed-pool-capacity-kk-mac-rec-e2
 action:
   status: done
