@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/emergency-watchdog.yml",
+  "purpose": "Deploy the per-host autonomous emergency watchdog (scripts/ops/emergency-watchdog.py + governance class map + user service/timer every 2min) on the systemd_governed group; apply-gated on emergency_watchdog_apply, DIGEST_ONLY in converge-check.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Apply gate present: all mutation tasks behind -e emergency_watchdog_apply=true; default run is read-only status probe; converge-check runs it --check --diff with the var set",
+    "Correctly listed in converge-check DIGEST_ONLY_PLAYBOOKS with an accurate rationale (watchdog can STOP service units — never an unattended auto-apply); registered in CONVERGES for all 7 systemd_governed hosts",
+    "Governance class map is rendered from scripts/systemd-governance.py --class-units --host against ssot.systemd-governance.yml — brake lists inherit SSOT classes instead of hand-picked unit lists",
+    "Explicit scope: hosts: systemd_governed resolves to the 7 declared hosts in inventory/hosts.yml; become:false, user-scope only, documented tony-dell system-unit gap",
+    "Rollback + usage documented in header; secrets-adjacent none; script src verified present (scripts/ops/emergency-watchdog.py)",
+    "ansible-playbook --syntax-check clean; yaml.safe_load OK"
+  ],
+  "drift_or_risk": [
+    "Declare-verify symmetry gap (change-procedure step 9): the playbook installs emergency-watchdog.service/.timer user units on 7 hosts, but neither unit is declared in ssot.jobs.yml, ssot.audit.hosts.yml expected_services, or ssot.systemd-governance.yml — grep-verified zero hits. Drift detection exists only via converge-check --check --diff; the audit.hosts/jobs layer cannot flag a missing or unexpected watchdog timer, and managed-coverage has no owning-artifact entry for these units.",
+    "No card_id requirement on the apply var (var_contract gated_apply expects card_id/card_ref for gated applies); manual applies via ansible-run.sh carry traceability by convention only — same posture as other SAFE_CONVERGE playbooks, lower severity since DIGEST_ONLY blocks unattended apply"
+  ],
+  "verdict": "debt",
+  "followups": [
+    {"kind": "card", "ref": "OPS-2491", "note": "Filed: declare-emergency-watchdog-user-units-in-a3363d — declare emergency-watchdog.service/.timer in ssot.jobs.yml + ssot.audit.hosts.yml expected_services (or document why converge-check-only coverage is sufficient)"}
+  ],
+  "children": [],
+  "evidence": "full read (209 lines); ansible-playbook --syntax-check OK; yaml.safe_load OK; grep ssot.jobs.yml/ssot.audit.hosts.yml/ssot.systemd-governance.yml for emergency-watchdog = 0 hits; converge-check.py CONVERGES+DIGEST_ONLY registration verified; systemd_governed group verified in inventory/hosts.yml; scripts/ops/emergency-watchdog.py + scripts/systemd-governance.py present"
+}

@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/env-key-set.yml",
+  "purpose": "Surgical set/unset of ONE KEY=value line in a host env file under ~/.config/secrets, with timestamped backup, optional consumer user-unit restarts, and post-apply verify; read-only probe by default.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Registered in playbook_registry of ssot.ansible-change-procedure.yml with accurate description and OPS-1680 ref",
+    "Apply gate is the strictest in the fleet: requires -e env_key_apply=true AND -e card_id=<id> AND non-empty ansible_limit, asserted before any mutation — matches var_contract gated_apply [card_id, card_ref, *_apply]",
+    "Secrets hygiene: env_secret=true no_logs value-handling tasks; probe uses grep -q so the value is never read into a variable; debug output reports key presence only",
+    "Safety layering: refuses missing file unless env_create, timestamped .bak-<epoch> sibling before change (mode 0600), post-apply grep assert on end state, consumer restarts only fire when the file actually changed and only for units that are already active (is-active precheck — never starts a stopped consumer)",
+    "SEC-1841 fix documented in-line: separate register vars + env_file_changed single source so a skipped unset task can't mask a set change",
+    "Warns when target env_file is a declared secrets_slots entry and steers to secrets-converge.yml — respects the write-path split",
+    "Usage docs point at scripts/ansible-run.sh (run_ledger door); targets all:!disabled with become:false; ansible-playbook --syntax-check clean; yaml.safe_load OK"
+  ],
+  "drift_or_risk": [
+    "Minor: grep probe/verify cmd interpolates env_key/env_path into a shell string — env_key is regex-validated to ^[A-Za-z_][A-Za-z0-9_]*$ by the assert, and env_path derives from env_file which is NOT charset-validated; a hostile env_file containing shell metacharacters could inject into the remote grep command. Low real-world risk (caller is a trusted operator on the controller) but env_file lacks the same strict validation env_key gets."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read (253 lines); ansible-playbook --syntax-check OK; yaml.safe_load OK; playbook_registry entry verified in ssot.ansible-change-procedure.yml:56; secrets_slots vars verified present in all 7 host_vars; ansible_limit is a real ansible magic var"
+}
