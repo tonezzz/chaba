@@ -105,6 +105,10 @@ Usage:
     .venv/bin/python research/jump_hazard.py --leg thb       # THB leg
     .venv/bin/python research/jump_hazard.py --skip-fred     # phase 1 only
     .venv/bin/python research/jump_hazard.py --refresh-fred  # refetch FRED
+    .venv/bin/python research/jump_hazard.py --macro --tag dxy \
+        --sets AB_combined,AB_combined_dxy,AB_combined_dxy_us10y
+        # OPS-2426 H-C follow-on: DXY/US10Y feature variant; --tag keeps
+        # all outputs/ckpts off the production jump_hazard_* series
 """
 import argparse
 import json
@@ -199,6 +203,68 @@ FEATURE_SETS = {
         "AB_thb_combined": PHASE1_THB_FEATURES + PHASE2_FEATURES,
     },
 }
+
+# ---- phase-3 macro-index features (OPS-2426 H-C follow-on) ----
+# Global index/macro daily bars ingested by live/fetch_global_indexes.py
+# into data/{dxy,us10y,...}.csv (date,close). --macro loads these as
+# causal features and injects AB_*_dxy / AB_*_dxy_us10y variant sets so
+# the research question "does DXY improve the lab's hazard metrics" is
+# answered against the unchanged AB_combined baseline. Variant outputs
+# are kept off the production series via --tag.
+MACRO_INDEX_FILES = {
+    # prefix -> (file, kind): kind "price" = pct_change returns;
+    # "yield" = level diff (^TNX went negative in 2020 — pct_change
+    # across a sign flip is meaningless).
+    "dxy": ("dxy.csv", "price"),      # ICE US Dollar Index (DX-Y.NYB)
+    "us10y": ("us10y.csv", "yield"),  # US 10Y Treasury yield ^TNX
+}
+
+
+def load_index_features(data, index, prefix, fname, kind="price"):
+    """Causal features from a date,close index file, ffilled on `index`.
+
+    ret = daily pct change (price) or level diff (yield); rv5/rv20 =
+    rolling std, mom5/mom20 = rolling sum, chg20 = 20d change. All
+    trailing-only. Missing file -> empty frame (features dropped by
+    the `in df.columns` filter, same convention as optional loaders).
+    """
+    p = data / fname
+    if not p.exists():
+        return pd.DataFrame(index=index)
+    s = (pd.read_csv(p, parse_dates=["date"])
+         .sort_values("date").dropna(subset=["close"])
+         .drop_duplicates("date").set_index("date")["close"]
+         .astype(float))
+    s = s[~s.index.duplicated(keep="last")]
+    lvl = s.reindex(index, method="ffill")
+    if kind == "yield":
+        ret = lvl.diff()
+        chg20 = lvl - lvl.shift(20)
+    else:
+        ret = lvl.pct_change()
+        chg20 = lvl.pct_change(20)
+    out = pd.DataFrame(index=index)
+    for w in (5, 20):
+        out[f"{prefix}_rv{w}"] = ret.rolling(w, min_periods=max(2, w // 2)).std()
+        out[f"{prefix}_mom{w}"] = ret.rolling(w, min_periods=max(1, w // 4)).sum()
+    out[f"{prefix}_chg20"] = chg20
+    return out
+
+
+def macro_feature_sets(fsets):
+    """Variant feature sets for --macro: AB baseline + dxy (+us10y).
+
+    Returns a new dict; the module-level FEATURE_SETS is never mutated,
+    so production runs (no --macro) are bit-identical.
+    """
+    base_name = next(k for k in fsets if k.startswith("AB"))
+    base = fsets[base_name]
+    out = dict(fsets)
+    out[f"{base_name}_dxy"] = base + [
+        f"dxy_{f}" for f in ("rv5", "rv20", "mom5", "mom20", "chg20")]
+    out[f"{base_name}_dxy_us10y"] = out[f"{base_name}_dxy"] + [
+        f"us10y_{f}" for f in ("rv5", "rv20", "mom5", "mom20", "chg20")]
+    return out
 
 
 # ---------------------------------------------------------------- loaders
@@ -894,16 +960,28 @@ def main():
     ap.add_argument("--leg", default="usd", choices=["usd", "thb"])
     ap.add_argument("--sets", default=None,
                     help="comma list; default = all sets for --leg")
+    ap.add_argument("--macro", action="store_true",
+                    help="load dxy/us10y index features and add "
+                         "AB_*_dxy / AB_*_dxy_us10y variant sets")
+    ap.add_argument("--tag", default="",
+                    help="suffix appended to all output/ckpt/report "
+                         "names — isolates research variants from the "
+                         "production jump_hazard_* series")
     args = ap.parse_args()
     LABEL = args.label
     LEG = args.leg
     # output tag: usd leg keeps the OPS-2309 filenames verbatim so the
     # accumulating daily series is undisturbed; thb leg is suffixed.
+    # --tag adds a further variant suffix (e.g. up_dxy).
     TAG = LABEL if LEG == "usd" else f"thb_{LABEL}"
+    if args.tag:
+        TAG = f"{TAG}_{args.tag}"
     RET_COL = "xau_ret" if LEG == "usd" else "xaut_ret"
 
     data = Path(args.data)
     fsets = FEATURE_SETS[LEG]
+    if args.macro:
+        fsets = macro_feature_sets(fsets)
     sets = ([s.strip() for s in args.sets.split(",") if s.strip()]
             if args.sets else list(fsets))
     bad = [s for s in sets if s not in fsets]
@@ -968,6 +1046,15 @@ def main():
               f"{fred_df.notna().mean().mean():.2f}")
     df = df.join(fred_df)
 
+    # ---- phase-3 macro-index features (--macro research variant) ----
+    if args.macro:
+        for prefix, (fname, kind) in MACRO_INDEX_FILES.items():
+            mdf = load_index_features(data, df.index, prefix, fname, kind)
+            df = df.join(mdf)
+            cov = df[f"{prefix}_rv20"].notna().mean()
+            print(f"  macro {prefix}: {fname} ({kind}) "
+                  f"rv20 coverage {cov:.2f}")
+
     # ---- kNN anomaly distance (PIT, monthly walk-forward) ----
     print("  computing kNN anomaly distance (monthly walk-forward)...")
     months_all = pd.Series(df.index).dt.to_period("M").unique()
@@ -985,6 +1072,7 @@ def main():
         "data_span": [str(df.index.min().date()), str(df.index.max().date())],
         "n_days": int(len(df)),
         "params": {"leg": LEG, "label": LABEL, "ret_col": RET_COL,
+                   "tag": args.tag, "macro": bool(args.macro),
                    "train_days": TRAIN_DAYS,
                    "min_train_days": MIN_TRAIN_DAYS,
                    "min_pos": MIN_POS, "up_jump": UP_JUMP,
