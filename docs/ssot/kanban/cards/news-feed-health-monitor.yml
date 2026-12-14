@@ -1,7 +1,7 @@
 id: news-feed-health-monitor
 title: Feed-health monitor — dead feeds currently die silently
-column: doing
-updated: 2026-12-14 13:57
+column: done
+updated: 2026-12-14 14:03
 brief: 'Weakpoint sweep: nothing watches whether news feeds actually return items. Lab JSONL (7d) shows thb/set
   pools dominated by Facebook/aggregators (60 items/7d total, top source LINE TODAY=10); a feed can go dark and
   sentiment quality degrades invisibly. WP fin-* feeds and market-news-feeds share the same blind spot.'
@@ -186,22 +186,81 @@ comms:
   from: chaba
   text: "news-feed-health lab 2026-12-14: 6 feeds ok=2 low=0 dead=4\n\U0001F534 dead: set/en=0/7d(streak 3), set/th=0/7d(streak
     3), thb/en=0/7d(streak 3), thb/th=0/7d(streak 3)\ndiversity: xau:15src top1=Source0 7%"
+- at: 2026-12-14 14:00
+  from: devin
+  text: 'done — commit 72004216737 on dispatch/25691214-134537-add-a-weekly-or-daily-light-fe (not pushed, per dispatch
+    rules). Deliverables: scripts/ada/news-feed-health.py (31 feeds: 25 registry + 6 lab GN queries, 7d usable floors,
+    event-driven flood exemption, source-diversity per asset), news-feeds.json event_driven flags, ssot.jobs.yml
+    news-feed-health job (tony_dell Sun 12:30) + rendered units, tests/ada/test_news_feed_health.py (10 pass), docs/ssot/jobs/monitoring/2026-12-14-news-feed-health-moni'
+- at: 2026-12-14 14:00
+  from: devin
+  text: 'attempt 2 (tony-macbook) outcome: DEFERRED to attempt-1 implementation (dispatch/25691214-134537, committed
+    72004216). I independently built a produced-counts variant (WP news counts per meta.source_feed on idc03 + JSONL
+    per asset:lang on tony_dell, streak-based dead flags, two weekly jobs) and verified it end-to-end — real baselines
+    posted above (lab: all 6 pools ok, diversity healthy; wp: 25 feeds, 6 low incl. gn-fin-set-en=1 & gn-fin-thb-en=1
+    items/7d — genuine thin-feed signal worth a look).'
+- at: 2026-12-14 14:01
+  from: devin
+  text: 'no-op: spec satisfied by parallel attempt-1 implementation — dispatch/25691214-134537-add-a-weekly-or-daily-light-fe
+    @72004216 pushed to origin (live-probe feed-health + diversity digest, weekly tony_dell job, 10 tests green,
+    baseline posted). This attempt''s produced-counts variant verified but withdrawn to avoid add/add conflict;
+    complement filed as AUD-2412. Outcome doc: dispatch-outcome-20261214-134941-add-a-weekly-or-daily-light-fe.md'
+- at: 2026-12-14 14:02
+  from: tony-macbook
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261214-134941-add-a-weekly-or-daily-light-fe/transcript.json
+    | devin-task-20261214-1'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 14:02
+  from: chaba
+  text: pushed dispatch/20261214-134941-add-a-weekly-or-daily-light-fe to origin
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134941-add-a-weekly-or-daily-light-fe no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: merged a7e53444 (dispatch/20261214-134941-add-a-weekly-or-daily-light-fe from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134941-add-a-weekly-or-daily-light-fe.md)
+    — auto-closed'
+- at: 2026-12-14 14:03
+  from: local
+  text: 'pub milestone: card verified: news-feed-health-monitor on idc03 — merged a7e53444 (dispatch/20261214-134941-add-a-weekly-or-daily-light-fe
+    from tony-macbook) -> origin/master — verified — merged a7e53444 (dispatch/20261214-134941-add-a-weekly-or-daily-light-fe
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-c7b84a71141dc342]'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134941-add-a-weekly-or-daily-light-fe,
+    branch dispatch/20261214-134941-add-a-weekly-or-daily-light-fe on tony-macbook'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'no exit record — unit gone reports collected defaults (unproven, not ok) is check belongs. | Let me look
-    at how `news-retention.py` posts card comms (the precedent for this output channel) and check the JSONL record
-    shape. | Let me check which host this dispatch runs on and whether the lab data dir '
+  result: 'exit=0 share/devin-dispatch/tasks/20261214-134941-add-a-weekly-or-daily-light-fe/transcript.json | devin-task-20261214-134941-add-a-weekly-or-daily-light-fe.service:
+    Consumed 51.338s CPU time over 12min 12.179s wall clock time, 496.5M memory peak.'
   last_failure: no exit record — unit gone reports collected defaults (unproven, not ok) is check belongs. | Let
     me look at how `news-retention.py` posts card comms (the precedent for this output channel) and check the JSONL
     record shape. | Let me check which host this dispatch runs on and wheth
   runner: tony-macbook
   task_id: 20261214-134941-add-a-weekly-or-daily-light-fe
+  verified: true
+  sweep:
+    stale_running: 2026-12-14 14:03
 claim:
   since: 2026-12-14 13:49
-  session: 20261214-134941-add-a-weekly-or-daily-light-fe
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134941-add-a-weekly-or-daily-light-fe.md

@@ -1,7 +1,7 @@
 id: vi-us-extension-design-pilot-scoring-for-761d8c
 title: 'VI-US extension: design + pilot scoring for US-listed names'
-column: doing
-updated: 2026-12-14 13:52
+column: done
+updated: 2026-12-14 14:08
 priority: medium
 tags:
 - vi
@@ -32,13 +32,16 @@ spec: 'Follow-on to OPS-2275 (VI-US expansion research — rails done: TNS Globa
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: idc02
   attempts: 1
   task_id: 20261214-134924-follow-on-to-ops-2275-vi-us-ex
+  sweep:
+    stale_running: 2026-12-14 14:03
+  verified: true
 ref: OPS-2407
 comms:
 - at: 2026-12-14 13:47
@@ -86,6 +89,38 @@ comms:
   from: devin
   text: 'started: read vi-score.py/vi-assess.py + run-1/run-2 scorecards. Plan: EDGAR companyfacts pilot scorer
     reusing vi-score score()/IV unchanged, ~12 US names across sectors, then design doc + go/no-go report.'
+- at: 2026-12-14 14:02
+  from: devin
+  text: 'DONE (dispatch idc02-side worktree). Deliverables: docs/reports/vi-us-extension-2026-12-14.md (design:
+    EDGAR companyfacts recommended — free/PIT-capable vs Yahoo; currency unitless; US liquidity universe via index+ADV
+    filter; Yahoo sector labels; subscore->source map with no-clean-equivalent flags: insider%, bank/REIT/utility
+    legs), scripts/vi-us-edgar-pilot.py (pilot scorer reusing vi-score score()/IV UNMODIFIED), pilot JSONs docs/reports/vi-us-edgar-pilot-v{1,2}-2026-12-14.json,
+    jobs trail doc'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134924-follow-on-to-ops-2275-vi-us-ex no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 14:04
+  from: chaba
+  text: 'merge-sweep: merged 8cd42cd8 (dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134924-follow-on-to-ops-2275-vi-us-ex.md)
+    — auto-closed'
+- at: 2026-12-14 14:04
+  from: local
+  text: 'pub milestone: card verified: vi-us-extension-design-pilot-scoring-for-761d8c on idc03 — merged 8cd42cd8
+    (dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex from idc02) -> origin/master — verified — auto- — merged
+    8cd42cd8 (dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex from idc02) -> origin/master — verified —
+    auto-closed [evt-d8d98bd16355bd5d]'
+- at: 2026-12-14 14:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134924-follow-on-to-ops-2275-vi-us-ex,
+    branch dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex on idc02'
+- at: 2026-12-14 14:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 claim:
   since: 2026-12-14 13:48
-  session: 20261214-134924-follow-on-to-ops-2275-vi-us-ex
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134924-follow-on-to-ops-2275-vi-us-ex.md

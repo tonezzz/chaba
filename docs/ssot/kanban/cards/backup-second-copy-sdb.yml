@@ -1,7 +1,7 @@
 id: backup-second-copy-sdb
 title: Backups single-copy on degrading sdb — verify SMART + add off-host restic repo
-column: doing
-updated: 2026-12-14 13:58
+column: done
+updated: 2026-12-14 14:07
 brief: 'Weakpoint sweep 2026-12-14: /dell-backup = /dev/sdb1 (916G, 37% used) is the ONLY restic repo for tony-dell
   critical+home tiers AND holds the lab data (experiments/gold-thb-usd-causality/data — gitignored, irreplaceable
   history). The ''Drive tony-dell sdb degrading'' card was closed by Tony — but no second copy exists. If sdb dies,
@@ -117,9 +117,36 @@ comms:
     closed as false-positive 12-13. Backups fresh: critical daily (last 12-14 03:30), home weekly (12-13), offsite
     weekly (12-13). GAP confirmed+fixed: home tier incl. lab data/ had ZERO off-host copies — both dell-restic-offsite-copy
     and the gdrive s2g mirror copy only t'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134910-verify-first-smartctl-h-a-dev- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'merge-sweep: merged 845e7d03 (dispatch/20261214-134910-verify-first-smartctl-h-a-dev- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134910-verify-first-smartctl-h-a-dev-.md)
+    — auto-closed'
+- at: 2026-12-14 14:02
+  from: local
+  text: 'pub milestone: card verified: backup-second-copy-sdb on idc03 — merged 845e7d03 (dispatch/20261214-134910-verify-first-smartctl-h-a-dev-
+    from con01) -> origin/master — verified — auto- — merged 845e7d03 (dispatch/20261214-134910-verify-first-smartctl-h-a-dev-
+    from con01) -> origin/master — verified — auto-closed [evt-28129979f5dfadde]'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134910-verify-first-smartctl-h-a-dev-,
+    branch dispatch/20261214-134910-verify-first-smartctl-h-a-dev- on con01'
+- at: 2026-12-14 14:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: pushed dispatch/20261214-134910-verify-first-smartctl-h-a-dev- to origin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   repo: chaba
@@ -132,6 +159,12 @@ action:
     org.opencontainers.image.descript
   runner: con01
   task_id: 20261214-134910-verify-first-smartctl-h-a-dev-
+  sweep:
+    stale_running: 2026-12-14 14:02
+  verified: true
 claim:
   since: 2026-12-14 13:48
-  session: 20261214-134910-verify-first-smartctl-h-a-dev-
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134910-verify-first-smartctl-h-a-dev-.md

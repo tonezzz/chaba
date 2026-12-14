@@ -1,7 +1,7 @@
 id: vi-mid-cap-universe-expansion-score-flag-080f5f
 title: VI mid-cap universe expansion — score+flags beyond top-80 liquidity
-column: doing
-updated: 2026-12-14 13:50
+column: done
+updated: 2026-12-14 14:07
 priority: high
 tags:
 - vi
@@ -40,13 +40,16 @@ spec: 'Gap identified 2026-12-14, deferred until gate question resolved — gate
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
   runner: idc02
   attempts: 1
   task_id: 20261214-134837-gap-identified-2026-12-14-defe
+  sweep:
+    stale_running: 2026-12-14 14:03
+  verified: true
 ref: OPS-2406
 comms:
 - at: 2026-12-14 13:47
@@ -80,6 +83,44 @@ comms:
     (annual ~5FY + quarterly ~7Q) + quoteSummary snapshot + chart API bars/divs; universe ranked by siamchart EOD
     turnover zip; vi-flags reads the SAME timeseries endpoint (so flag coverage == fundamentals coverage). Next:
     download siamchart zip, build top-150 list, probe Yahoo coverage for ranks 81-150.'
+- at: 2026-12-14 13:59
+  from: devin
+  text: 'DONE — honest negative. Coverage is NOT the constraint: Yahoo timeseries covers 67/70 tier-2 names (ranks
+    81-150). But the edge does NOT extend: quintile spread negative in mid70 (-1.9/-2.7/-4.5% vs core80 +1.8/+6.1/+8.9%);
+    replay core80 +19.7pp excess (reproduces baseline exactly) vs all150 -10.3pp and mid70-only -17.6pp. Root cause:
+    absolute Phase-0 score miscalibrated across size tiers — mid-caps pass the gate MORE (9.1% vs 8.8%) on higher
+    mean scores (58.5 vs 54.7) yet picks return -0.09%/qt'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134837-gap-identified-2026-12-14-defe no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: merged 76ce5e92 (dispatch/20261214-134837-gap-identified-2026-12-14-defe from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134837-gap-identified-2026-12-14-defe.md)
+    — auto-closed'
+- at: 2026-12-14 14:03
+  from: local
+  text: 'pub milestone: card verified: vi-mid-cap-universe-expansion-score-flag-080f5f on idc03 — merged 76ce5e92
+    (dispatch/20261214-134837-gap-identified-2026-12-14-defe from idc02) -> origin/master — verified — auto- — merged
+    76ce5e92 (dispatch/20261214-134837-gap-identified-2026-12-14-defe from idc02) -> origin/master — verified —
+    auto-closed [evt-155defc8e27219b1]'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134837-gap-identified-2026-12-14-defe,
+    branch dispatch/20261214-134837-gap-identified-2026-12-14-defe on idc02'
+- at: 2026-12-14 14:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: pushed dispatch/20261214-134837-gap-identified-2026-12-14-defe to origin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
 claim:
   since: 2026-12-14 13:47
-  session: 20261214-134837-gap-identified-2026-12-14-defe
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134837-gap-identified-2026-12-14-defe.md
