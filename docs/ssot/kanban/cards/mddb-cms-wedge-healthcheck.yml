@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-healthcheck
 title: mddb-cms wedged silently — full accept backlog, no healthcheck restart; add auto-recovery
 column: doing
-updated: 2026-12-14 09:33
+updated: 2026-12-14 09:34
 brief: '2026-12-14 ~09:2x: mddb-cms (idc03:11027, chaba content store) stopped accepting connections — listen backlog
   8193/8192 full, all clients timing out — while systemd showed active(running). Manual restart fixed it in <1min.
   mddb-ops has a daily restart job for bbolt hygiene; mddb-cms has none, and nothing detects ''process alive but
@@ -39,6 +39,16 @@ comms:
 - at: 2026-12-14 09:33
   from: tony-dell
   text: claimed
+- at: 2026-12-14 09:34
+  from: chaba
+  text: started devin-task-25691214-093414-incident-mddb-cms-service-acti on tony-dell (dispatch)
+- at: 2026-12-14 09:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-fleet-jobs-report] SWEEP diagnosis: timeout 15:51 — journal
+    s; mddb-ops :11026 was silently wedged ~31h (full listen backlog, zero accepts) wit; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: fleet-jobs-repo; [timer-alert-idc03-chaba-bge-education-shadow] SWEEP
+    diagnosis: killed by timeou; [log-shipper-timeout-fix] mddb-ops client budgets must exceed the server''s own
+    M; `ops-daily-restart`''s backup-running guard can skip for hours'
 action:
   type: dispatch
   status: running
@@ -47,5 +57,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  task_id: 25691214-093414-incident-mddb-cms-service-acti
 claim:
   since: 2026-12-14 09:33
+  session: 25691214-093414-incident-mddb-cms-service-acti
