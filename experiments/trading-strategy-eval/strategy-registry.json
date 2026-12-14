@@ -21,7 +21,19 @@
         "primary": "set100_stocks",
         "sensitivity": ["set50_stocks"],
         "benchmarks": {"set100_stocks": "set100.csv", "set50_stocks": "set50.csv"},
-        "survivorship_caveat": "Current constituents only; delisted names absent. Treat absolute returns as an upper bound until the point-in-time universe layer lands."
+        "survivorship_caveat": "RESOLVED 2026-12-14 (card neglect-pit-universe-rescore): PIT rescore on true membership collapses the headline — see pit_rescore evidence. Current-constituent numbers are void, not an upper bound."
+      },
+      "pit_rescore": {
+        "date": "2026-12-14",
+        "report": "docs/reports/2026-12-14-neglect-liquidity-pit-universe.md",
+        "artifacts": "docs/reports/neglect-liquidity-pit-universe-2026-12-14/",
+        "universe": "set_pit_stocks + set_constituents_pit.csv members_on(index,date), 45d liveness",
+        "window": "2016-01-04→2026-12-11",
+        "set100_pit": {"total_ret_pct": -23.54, "cagr_pct": -2.42, "sharpe": -0.04, "maxdd_pct": -61.38, "bench_ret_pct": 18.32},
+        "set50_pit": {"total_ret_pct": -1.22, "cagr_pct": -0.11, "sharpe": 0.08, "maxdd_pct": -52.63, "bench_ret_pct": 23.18},
+        "current_constituent": {"set100_ret_pct": 650.5, "set100_sharpe": 1.11, "set50_ret_pct": 267.29, "set50_sharpe": 0.77},
+        "oracle_capture_median_pct": {"current_set100": 24.02, "pit_set100": -21.76, "pit_set50": -10.86},
+        "mechanism": "lookahead through non-membership: JTS +19158% episode (2016→2022) ran while JTS was not a SET100 member (joined 2025-01); RCL +857% episode ran through a non-member window. Current-constituent backtest trades today's winners before they were eligible."
       },
       "exact_rules": {
         "liquidity_measure": "trailing median daily turnover in THB, turnover = close * volume",
@@ -36,8 +48,16 @@
       },
       "execution_notes": [
         "Selection alpha and execution alpha must be reported separately in later slices.",
-        "The current price CSVs do not include bid/ask spread; liquidity cap is approximated with turnover."
-      ]
+        "The current price CSVs do not include bid/ask spread; liquidity cap is approximated with turnover.",
+        "PIT rescore 2026-12-14 (card neglect-pit-universe-rescore): collapses — SET100 PIT -23.5%/Sharpe -0.04, SET50 PIT -1.2%/0.08 vs +650.5%/1.11 and +267.3%/0.77 on current constituents; basket-Oracle capture median +24.0% -> -21.8%. Mechanism is lookahead through non-membership (JTS/RCL moonshots ran while non-members), same p-it-artifact family as stock-mom6."
+      ],
+      "decision": {
+        "date": "2026-12-14",
+        "outcome": "recommend-retire",
+        "card": "neglect-pit-universe-rescore",
+        "evidence": "docs/reports/2026-12-14-neglect-liquidity-pit-universe.md",
+        "note": "Recommendation only — status change awaits Tony (same gate as liq-momentum-demote-or-respec). If retired: a PIT-native liquidity-premium test across ALL listed names (not index members) is a different strategy and would need its own registration."
+      }
     },
     {
       "id": "liquidity-gated-momentum",

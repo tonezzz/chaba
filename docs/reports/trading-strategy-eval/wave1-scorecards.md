@@ -1,13 +1,12 @@
 # Wave 1 strategy scorecards — baseline daily evidence
 
-Generated: `2026-12-14T09:30:42+00:00`
+Generated: `2026-12-14T11:50:04+00:00`
 Data end: `2026-12-11`
 Canonical brief: `Reports:Trading-Strategy-Evaluation-Program`
 
 | God | window | return | benchmark | excess | CAGR | Sharpe | MaxDD | verdict | verification |
 |---|---|---|---|---|---|---|---|---|---|
 | Neglect/Liquidity God | 2016-01-04 → 2026-12-11 | 650.5% | 18.32% | 632.18% | 20.24% | 1.11 | -63.66% | paper | verified |
-| Liquidity-Gated Momentum God | 2016-01-04 → 2026-12-11 | 15.68% | 18.32% | -2.64% | 1.34% | 0.18 | -50.14% | incubate | verified |
 | MAI Dual-Momentum God | 2015-06-02 → 2026-12-11 | 75.09% | -67.9% | 142.99% | 4.98% | 0.63 | -20.9% | incubate | verified |
 | SET Sector Momentum 12m + Regime Gate | 2007-01-31 → 2026-12-11 | 358.3% | 112.08% | 246.22% | 7.97% | 0.55 | -44.07% | incubate | insample-only |
 
@@ -28,22 +27,15 @@ Canonical brief: `Reports:Trading-Strategy-Evaluation-Program`
 - evidence: total return +650.5% vs benchmark +18.3% over the tested window
 - evidence: Sharpe 1.11 under the baseline daily close-to-close engine
 - evidence: worth forward paper tracking, not yet promotion-grade because universe and execution caveats are material
+- evidence: PIT-universe rescore collapses the headline: +650.5% current-constituent vs -23.5% true point-in-time (SET100 PIT); the current-constituent edge was survivorship/lookahead, not a neglect premium
 - caveat: Current constituents only; delisted names absent. Treat absolute returns as an upper bound until the point-in-time universe layer lands.
 - caveat: severe historical drawdown: return quality cannot be judged by CAGR/Sharpe alone; sizing and regime gates are mandatory before any pilot
+- caveat: PIT rescore 2026-12-14 (docs/reports/2026-12-14-neglect-liquidity-pit-universe.md): bottom-turnover basket on true membership returns -23.5% (SET100 PIT) / -1.2% (SET50 PIT) vs +650.5%/+267.3% on current constituents — treat pre-PIT numbers as void
 - detail: exposure 98.5%; rebalances 87
 - `sensitivity:set50_stocks`: return 267.29% vs bench 23.18%, Sharpe 0.77, MaxDD -38.52%, window 2016-01-04 → 2026-12-11
-
-### Liquidity-Gated Momentum God
-- verdict: `incubate`; verification: `verified`; definition `df37464b69caead7`
-- holdout: registered `2026-12-14`, holdout `—` → `—`
-- verification: evaluation window ends 2026-12-11, before registry registration 2026-12-14
-- evidence: total return +15.7% vs benchmark +18.3% over the tested window
-- evidence: Sharpe 0.18 under the baseline daily close-to-close engine
-- evidence: primary SET100 test did not beat its benchmark; SET50 sensitivity is positive, so the universe effect must be understood before paper priority is justified
-- caveat: Current constituents only; delisted names absent. Treat absolute returns as an upper bound until the point-in-time universe layer lands.
-- caveat: severe historical drawdown: return quality cannot be judged by CAGR/Sharpe alone; sizing and regime gates are mandatory before any pilot
-- detail: exposure 98.5%; rebalances 87
-- `sensitivity:set50_stocks`: return 118.5% vs bench 23.18%, Sharpe 0.46, MaxDD -39.42%, window 2016-01-04 → 2026-12-11
+- `pit_rescore`: docs/reports/2026-12-14-neglect-liquidity-pit-universe.md
+  - `pit_set100`: return -23.54% vs bench 18.32%, Sharpe -0.04, MaxDD -61.38%, window 2016-01-04 → 2026-12-11
+  - `pit_set50`: return -1.22% vs bench 23.18%, Sharpe 0.08, MaxDD -52.63%, window 2016-01-04 → 2026-12-11
 
 ### MAI Dual-Momentum God
 - verdict: `incubate`; verification: `verified`; definition `61b3224a20e2bf29`
