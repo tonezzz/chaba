@@ -1,7 +1,10 @@
-<!-- DevJev education page draft (wikitext). PRIVATE Education namespace.
-     Prepared 2026-12-01. Publish is card-gated via board-api POST /publish
-     sinks=["wiki-education"], visibility=private, meta.format=wikitext,
-     fresh event_id; verify source:"wiki". NOT published by preparing this file.
+<!-- DevJev education page (wikitext). PRIVATE Education namespace.
+     Prepared 2026-12-01; updated through run 24 (2026-12-10).
+     PUBLISHED 2026-12-10 via board-api POST /publish (sinks=["wiki-education"],
+     visibility=private, meta.format=wikitext, event_id devjev-education-
+     20261210): pageid 466, revid 1311, verified source:"wiki"; MDDB mirror
+     chaba-lessons lesson-61a68f0ff43e. Card OPS-2155 (done).
+     Re-publish after edits with a NEW event_id (-r2, -r3, ...).
      No secrets. No adoption. -->
 = DevJev =
 '''DevJev''' is a proposed [[JevNest]]-style '''sub-nest''' under '''DevNest''',
@@ -34,7 +37,10 @@ let the LLM write'''; '''Jev never writes code'''. Kept by tiering:
   '''role→detail F1 0.6765 / produce 0.4545'''; structure +0.096;
   '''held-out-gold 0.5385'''; in-sample ~0.10 bounded; '''no promotion''';
   '''NCM proper retired'''; '''no adoption'''.
-* '''No DevJev unit is trained.''' No DevJev-unit accuracy/F1/ECE numbers.
+* P1 experimental unit <code>devjev-code-block-assemble</code> exists
+  (runs 1-9, pre-registered): at run 9 all gates pass under the corrected
+  top-1 ECE -> verdict <code>watch</code>; '''no promotion and no capability
+  claim beyond the gates'''. See the P1 section below.
 
 == The loop (closed) ==
 # '''P0b''' Write '''capability spec''' + schemas.
@@ -71,10 +77,118 @@ Concept doc: <code>ncm-code-blocks/devjev-concept.md</code>.
 == Accepted scope (user 2026-12-01) ==
 "very good plan, let's proceed" + "update wiki education along."
 * '''T0''' baseline; '''DevJev sub-nest'''; '''P1 first task family =
-  <code>code-block-assemble</code> on the 71-pack corpus''' (not started;
-  pre-registered; no training run yet).
-* '''Not done:''' P0 reproduce; P1; training; T1/T2/T3; P2+; no secrets;
-  no authority keys; no adoption; no spend; no promotion.
+  <code>code-block-assemble</code> on the 71-pack corpus''' (started
+  2026-12-04; runs 1-9 recorded; no promotion).
+* '''Not done:''' promotion; T1/T2/T3; P2+; no secrets;
+  no authority keys; no adoption; no spend.
+
+== P1 measured progress (2026-12-04/06) ==
+Unit <code>devjev-code-block-assemble</code>: frozen hashed-token encoder +
+small per-task heads, pre-registered gates, grouped 5-fold CV by pack,
+held-out unseen test packs, shuffled control, clean replay, guard scan.
+'''No promotion.'''
+* Runs 1-5 (73 pack-level examples): block choice ~0.53-0.55; three targeted
+  fixes (calibration, label smoothing, augmentation) did not reach the ECE gate.
+* Run 6 (376 stage-level examples) block 0.5984; run 7 (606 examples: masked
+  stages + richer params) 0.6073.
+* '''ECE measurement bug found 2026-12-05''' by cross-checking against
+  torchmetrics: the hand-rolled ECE measured <code>max(conf, 1-conf)</code>, so
+  confidences below 0.5 were scored as their complement. Corrected top-1 ECE
+  (identical to torchmetrics on every saved run): runs 3-7 are 0.31-0.39
+  (never calibrated); the isotonic unit is 0.0527 (run 8) and 0.0723 (run 9).
+* '''Run 9 (2026-12-06): all gates pass under the corrected measurement'''
+  (block 0.6040 vs majority 0.4554, param F1 0.6917, schema/contract 1.0,
+  guard 0, replay 0, control pass, ECE 0.0723) -> verdict <code>watch</code>.
+* Run 10 (LightGBM block head, 2026-12-06): 0.5990, ECE 0.1043 -> no accuracy
+  difference vs the MLP (McNemar p=0.8546): the block head is not the
+  bottleneck. Errors are decorrelated (~119 discordant pairs) -> a two-head
+  ensemble is the next lever.
+* Run 11 (conformal, mapie 1.6.0, 2026-12-06): coverage 0.8812 (target 0.90),
+  mean set 3.995 of 13, escalation 0.8416 -> roughly valid coverage but
+  '''not a usable escalation trigger''' at this model quality.
+* Run 12 (ensemble MLP+LightGBM, 2026-12-06): block 0.6271 (+0.023 over run 9),
+  ECE 0.0884, all gates pass -> <code>watch</code>; McNemar vs run 9
+  p=0.0759, '''not significant'''. No promotion.
+* Run 13 (SSL encoder, 2026-12-06): 0.5149, '''significantly worse''' than run 9
+  (McNemar p<0.0001) despite near-perfect reconstruction -> honest negative;
+  the encoder line stops. <code>stop</code>.
+* Run 14 (context features, 2026-12-06): 0.6848 (+0.081 over run 9, McNemar
+  p<0.0001 '''significant'''), fetch family 0.30 -> 0.45, ECE 0.1020 fails by
+  0.002 -> <code>stop</code>. Structural context was the missing signal.
+* Run 15 (regularization + temperature calibration, 2026-12-06): 0.6865,
+  ECE 0.0839 -> '''all gates pass''' (<code>watch</code>); McNemar vs run 14
+  p=0.81 (no accuracy change). Per-fold ECE still 0.07-0.33; ablation pending
+  before attributing either change.
+* Run 16 ablation (2026-12-06): temperature-only 0.6898 / ECE 0.0718
+  ('''passes''', McNemar vs run 14 p=1.0); regularization-only 0.6832 /
+  ECE 0.1226 (fails, p=0.48). The fix is temperature scaling alone; stronger
+  regularization is dropped. Simplified unit: run 14 + temperature.
+* Run 17 grammar decode (2026-12-06): stage grammar from train packs at
+  decode lifts block choice 0.6848 -> '''0.8201''' (McNemar 89 vs 7, p~0),
+  fetch family 0.45 -> 0.55; bigram-only 0.7079. ECE ~0.096 borderline
+  (uncertified; masked confidence needs recalibration). No promotion.
+* Run 18 leakage check (2026-12-07): the run 17 grammar overlapped its test
+  folds (CV folds mix the dataset split). Rebuilt per fold from training
+  packs only: '''0.698''', not significantly better than plain argmax 0.6848
+  (McNemar p=0.30), ECE 0.2321 fails -> the run 17 gain was mostly leakage.
+  Honest grammar gain: not proven.
+* Run 19 data v6 (2026-12-07): boundary masked examples. Overall 0.7272 / ECE
+  0.0587 (all gates) but on the 606 shared ids 0.6832 vs 0.6898
+  (McNemar p=0.56, '''no gain'''): the new examples are easier (0.89). Data
+  line stops; the 71-pack corpus is at its ceiling.
+* Run 20 whole-pack walk (2026-12-07): 73 packs assembled with the unit's
+  own choices: '''56.2% exact sequences''', 76.9% stage accuracy (independence
+  would give 14.6%), all packs valid, guard 0. Failures concentrate on long
+  packs and rare fetch kinds; the lever is stage accuracy and repair, not
+  compounding.
+* Run 21 beam walk (2026-12-07): beam width 3 and 5 over the assembly walk
+  reproduce greedy exactly (41 both, 32 neither, 0 either way, McNemar
+  p=1.0): the block score cannot discriminate prefixes, so '''search is not
+  the lever'''. Next: training robustness to the unit's own prefixes.
+* Run 22 self-prefix augmentation (2026-12-09): retraining on the unit's own
+  wrong-prefix states was a no-op (0.6914 vs 0.6898, '''McNemar p=1.0'''; walk
+  0.5479 vs 0.5616) because only 9 augmented examples were produced: an
+  overfit unit barely errs on its own training packs. The hypothesis is not
+  cleanly tested; a powered version needs held-out-like or perturbed
+  prefixes as a new pre-registered run.
+* Run 23 perturbed-prefix augmentation, powered (2026-12-09): 723 corrupted
+  examples. No significant change: 0.6749 vs 0.6898 ('''McNemar p=0.34'''),
+  walk 0.5753 vs 0.5616 (p=1.0). The robustness hypothesis is tested and
+  does not pay; the line stops.
+* Run 24, second unit devjev-candidate-score (2026-12-10): binary scorer,
+  AUC 0.904 (CI 0.883-0.924) but top-1 0.5665 vs choice head 0.6995
+  ('''significantly worse''', McNemar p=0.0), repair top-1 0.19 / top-3 0.55,
+  shuffled-control AUC 0.5689 (fails 0.55). Gates fail, verdict stop: high
+  AUC is not a better decision. Registered in devjev-units.yml.
+* Run 25 rare-block synthetic gold (2026-12-10): ~740 verified synthetic
+  examples. '''Significantly worse''' (0.6155 vs 0.6898, McNemar 56 vs 11,
+  p~0): rare targets over-predicted, targeted blocks did not improve. Data
+  line's first move is a negative; revert.
+* Run 26 requirement paraphrases (2026-12-10): 3 fact-preserving variants of
+  every train example's requirement text. '''No significant difference'''
+  (0.6848 vs 0.6898, McNemar 16 vs 13, p=0.71; walk p=1.0). Text side is not
+  the bottleneck; next is the encoder or stopping.
+* Run 27 frozen MiniLM encoder (2026-12-13): '''Significantly worse'''
+  (0.5726 vs 0.6898, McNemar 108 vs 37, p~0; fetch 0.457 -> 0.155). General
+  English embeddings lose to the hashed bag on this domain; reverted.
+* Pipeline-next-step v0 (2026-12-14, new task): next step block from job
+  facts + prefix, on 690 silver examples from 83 permissively licensed
+  workflow repos. '''0.3768''' vs majority 0.2931, control 0.2072 -- accuracy
+  gate (0.50) fails, verdict stop. Weak signal; no retune by pre-registration.
+* Needs-graph v0 (2026-12-14, new task): does job A depend on job B from
+  profiles; 268 pairs / 73 edges / 18 repos. '''AUC 0.6335''' (control
+  0.5756) -- gate 0.70 fails, verdict stop. Pipeline task family stops.
+* Designer-consistency v0 (2026-12-14, new unit devjev-requirement-validate):
+  real vs single-fact-mutated requirement line, choose A/B; 292 ex/73 packs.
+  '''0.5719''' (chance 0.5, control 0.5) -- gate 0.60 fails, verdict stop.
+* Run 29 designer-doc text (2026-12-14): one designer paragraph per train
+  example. '''No significant difference''' (0.6782 vs 0.6898, McNemar 19 vs
+  12, p=0.28; walk p=1.0). With runs 26 and 27 the text line is definitively
+  closed; the designer corpus stays an artifact.
+* Param-fill v0 (2026-12-14, new unit devjev-param-fill): gold block given,
+  per-key heads. '''Macro 0.6944''' (16a joint 0.6994), control 0.4645 --
+  gate 0.75 fails, verdict stop. Gold block does not improve params:
+  errors are intrinsic to the text.
 
 == Safety invariants ==
 No secrets emitted; no authority keys; no network beyond declared egress;
@@ -93,5 +207,9 @@ held-out + clean replay + guard=0.
   <code>assemble_one.py</code>, <code>structure_content.py</code>
 * open-jev per-task fine-tuning design (ECE, shuffled control, LoRA)
 * <code>ncm-code-blocks/devjev/</code> (this slice)
+* <code>ncm-code-blocks/devjev/diagnostics-ece-correction.json</code>,
+  <code>preregistration-p1-run9-ece-fix.md</code>,
+  <code>preregistration-p1-run10-lgbm.md</code>,
+  <code>preregistration-p1-run11-conformal.md</code>
 
 [[Category:Education]]

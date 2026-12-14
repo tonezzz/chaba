@@ -1,0 +1,30 @@
+---
+- name: Configure and Verify Intel iGPU / VA-API on Fleet Hosts
+  hosts: fleet
+  become: true
+  tasks:
+    - name: Check for DRI render nodes
+      ansible.builtin.stat:
+        path: /dev/dri/renderD128
+      register: dri_render_node
+
+    - name: Install Intel VA-API drivers and Mesa utilities on Debian/Ubuntu
+      ansible.builtin.apt:
+        name:
+          - intel-media-va-driver
+          - i965-va-driver
+          - mesa-utils
+          - vainfo
+        state: present
+      when: ansible_os_family == 'Debian' and dri_render_node.stat.exists
+
+    - name: Verify VA-API driver info via vainfo
+      ansible.builtin.command: vainfo
+      register: vainfo_output
+      changed_when: false
+      failed_when: false
+      when: dri_render_node.stat.exists
+
+    - name: Display vainfo results
+      ansible.builtin.debug:
+        msg: "{{ vainfo_output.stdout_lines | default(['No render node or vainfo skipped']) }}"

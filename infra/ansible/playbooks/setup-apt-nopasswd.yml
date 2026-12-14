@@ -1,0 +1,12 @@
+---
+- name: Enable passwordless apt for tony user
+  hosts: igpu_hosts
+  become: true
+  tasks:
+    - name: Create sudoers drop-in for passwordless apt
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/00-tony-apt-nopasswd
+        content: |
+          tony ALL=(ALL) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg
+        mode: '0440'
+        validate: 'visudo -cf %s'

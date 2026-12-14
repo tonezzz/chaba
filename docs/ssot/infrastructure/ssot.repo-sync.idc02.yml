@@ -1,0 +1,143 @@
+# Repo sync manifest (idc02 / local workstation) — desired state for repo freshness actuator.
+# Status: proposal/declared 2026-12-07. Report-only by default; auto-sync only
+# for declared exec/readonly-mirror repos when gates pass.
+#
+# Gates (enforced by audit/recover playbook):
+#   - fetch --prune before classify
+#   - never mutate dirty, detached, no-upstream, diverged, in-progress, or locked repos
+#   - auto-ff-only: clean + on expected branch + upstream exists + behind>0 => git pull --ff-only
+#   - auto-safe-pull: clean + on expected branch + upstream exists + behind>0 => scripts/git-safe-pull.sh
+#   - report-only/manual-only: classify + report only
+#
+# Related:
+#   - ansible/playbooks/audit-repo-sync.yml        (read-only report; this manifest)
+#   - ansible/playbooks/repo-sync-converge.yml     (manifest-driven report/converge; gated, recover=false default)
+#   - ansible/playbooks/repo-sync-recover.yml       (chaba exec-checkout recovery; existing)
+#   - docs/ssot/infrastructure/ssot.jobs.yml        (chaba-repo-sync timer jobs)
+#   - AGENTS.md: "chaba-repo-sync.timer...", "Single-writer rule...", "Checkout roles..."
+
+title: Repo freshness actuator manifest for idc02
+version: 1
+host: idc02
+ansible_host: idc02
+updated: 2026-12-07
+owner: tony
+
+defaults:
+  fetch_before_check: true
+  default_policy: report-only
+  dirty_policy: report-only
+  detached_policy: report-only
+  no_upstream_policy: report-only
+  diverged_policy: report-only
+  report_dir: reports/ansible-benchmark/repo-sync
+
+repos:
+  - id: chaba-exec
+    path: /home/tony/CascadeProjects/chaba
+    role: exec
+    remote: origin
+    branch: master
+    policy: auto-safe-pull
+    pull_cmd: "bash scripts/git-safe-pull.sh"
+    reason: "Job-exec checkout; existing chaba-repo-sync pattern applies."
+    gate: clean-only
+    notes:
+      - "Observed 2026-12-07: dirty_files=96, behind=0, ahead=0 (blocked until clean)."
+      - "Keep aligned with chaba-repo-sync timer/AGENTS role rules."
+
+  - id: ansible-mirror
+    path: /home/tony/ansible
+    role: readonly-mirror
+    remote: origin
+    branch: master
+    policy: auto-ff-only
+    pull_cmd: "git pull --ff-only"
+    reason: "Clean tracked mirror; safe ff-only convergence."
+    gate: clean-only
+    notes:
+      - "Observed 2026-12-07: clean, behind=0, ahead=0."
+
+  - id: gods-eye-view-mirror
+    path: /home/tony/gods-eye-view
+    role: readonly-mirror
+    remote: origin
+    branch: main
+    policy: auto-ff-only
+    pull_cmd: "git pull --ff-only"
+    reason: "Clean tracked mirror; safe ff-only convergence."
+    gate: clean-only
+    notes:
+      - "Observed 2026-12-07: clean, behind=0, ahead=0."
+
+  - id: sunsynk-power-flow-card-mirror
+    path: /home/tony/CascadeProjects/sunsynk-power-flow-card
+    role: readonly-mirror
+    remote: origin
+    branch: main
+    policy: auto-ff-only
+    pull_cmd: "git pull --ff-only"
+    reason: "Clean tracked mirror; dev work should use worktrees (per AGENTS)."
+    gate: clean-only
+    notes:
+      - "Observed 2026-12-07: clean, behind=0, ahead=0."
+
+  - id: mddb-fork-pin
+    path: /home/tony/CascadeProjects/mddb-fork
+    role: dev-pin
+    remote: origin
+    branch: upgrade/2.18.10
+    policy: report-only
+    pull_cmd: "git fetch --prune"
+    reason: "Pinned upgrade branch; updates require deliberate review/rebase."
+    gate: manual-only
+    notes:
+      - "Observed 2026-12-07: clean, behind=0, ahead=0."
+
+  - id: ada-voice-dev
+    path: /home/tony/CascadeProjects/ada-voice
+    role: dev
+    remote: origin
+    branch: main
+    policy: report-only
+    pull_cmd: "git fetch --prune"
+    reason: "Dev checkout; dirty/behind requires owner review."
+    gate: manual-only
+    notes:
+      - "Observed 2026-12-07: dirty_files=9, behind=7, ahead=0."
+
+  - id: open-jev-dev
+    path: /home/tony/CascadeProjects/open-jev
+    role: dev
+    remote: origin
+    branch: main
+    policy: report-only
+    pull_cmd: "git fetch --prune"
+    reason: "Dev checkout; dirty/behind requires owner review."
+    gate: manual-only
+    notes:
+      - "Observed 2026-12-07: dirty_files=3, behind=12, ahead=0."
+
+  - id: tony-projects-workspace
+    path: /home/tony/tony-projects
+    role: dev-workspace
+    remote: origin
+    branch: disk-emergency-clean-t1
+    policy: report-only
+    pull_cmd: "git fetch --prune"
+    reason: "Active workspace on feature branch with no upstream; never auto-sync."
+    gate: manual-only
+    notes:
+      - "Observed 2026-12-07: dirty_files=98, no upstream configured."
+
+  - id: hermes-agent-external
+    path: /home/tony/.hermes/hermes-agent
+    role: external-checkout
+    remote: null
+    branch: detached
+    policy: report-only
+    pull_cmd: "git fetch --prune"
+    reason: "Detached external checkout; manage via Hermes install/update flow."
+    gate: manual-only
+    notes:
+      - "Observed 2026-12-07: detached HEAD, no upstream, clean."

@@ -1,0 +1,188 @@
+---
+# audit-repo-sync.yml — read-only repo freshness/health audit from SSOT manifest.
+#
+# Reads a repo-sync manifest (docs/ssot/infrastructure/ssot.repo-sync.*.yml)
+# and reports per-repo state: dirty, detached, no-upstream, behind/ahead,
+# branch mismatch, in-progress git ops, locks, and policy recommendation.
+#
+# READ-ONLY: never pulls, rebases, resets, stashes, commits, or pushes.
+# Auto-sync is intentionally NOT performed here; use a separate converger
+# only for repos whose policy/gates allow it.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/audit-repo-sync.yml --limit tony-dell
+#   ansible-playbook playbooks/audit-repo-sync.yml --limit tony-dell --check --diff
+#   ansible-playbook playbooks/audit-repo-sync.yml --limit tony-dell \
+#     -e repo_sync_manifest=../docs/ssot/infrastructure/ssot.repo-sync.tony-dell.yml
+#
+# Artifacts: reports/ansible-benchmark/repo-sync/<inventory_host>.yml
+
+- name: Audit repo sync state from manifest (read-only)
+  hosts: all
+  gather_facts: false
+  become: false
+  vars:
+    repo_sync_manifest: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.repo-sync.{{ inventory_hostname }}.yml"
+    repo_sync_report_dir: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync"
+
+  tasks:
+    - name: Load repo-sync manifest from controller
+      ansible.builtin.include_vars:
+        file: "{{ repo_sync_manifest }}"
+        name: repo_sync
+      delegate_to: localhost
+
+    - name: Probe declared repos (read-only)
+      ansible.builtin.shell: |
+        set -u
+        REPO={{ item.path | quote }}
+        EXPECTED_BRANCH={{ item.branch | default('') | quote }}
+        EXPECTED_REMOTE={{ item.remote | default('origin') | quote }}
+        POLICY={{ item.policy | default('report-only') | quote }}
+        ROLE={{ item.role | default('unknown') | quote }}
+        REPO_ID={{ item.id | default(item.path) | quote }}
+        if [ ! -e "$REPO" ]; then
+          python3 - "$REPO_ID" "$REPO" "$ROLE" "$POLICY" "$EXPECTED_BRANCH" <<'PY'
+        import json, sys
+        repo_id, path, role, policy, expected = sys.argv[1:6]
+        print(json.dumps({"id":repo_id,"path":path,"role":role,"policy":policy,"expected_branch":expected,"exists":False,"class":"missing","recommended":"report-missing"}))
+        PY
+          exit 0
+        fi
+        if [ ! -d "$REPO/.git" ] && [ ! -f "$REPO/.git" ]; then
+          python3 - "$REPO_ID" "$REPO" "$ROLE" "$POLICY" "$EXPECTED_BRANCH" <<'PY'
+        import json, sys
+        repo_id, path, role, policy, expected = sys.argv[1:6]
+        print(json.dumps({"id":repo_id,"path":path,"role":role,"policy":policy,"expected_branch":expected,"exists":True,"is_git":False,"class":"not-git","recommended":"report-not-git"}))
+        PY
+          exit 0
+        fi
+        GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$REPO" fetch -q --prune "$EXPECTED_REMOTE" 2>/dev/null || true
+        python3 - "$REPO" "$REPO_ID" "$ROLE" "$POLICY" "$EXPECTED_BRANCH" "$EXPECTED_REMOTE" <<'PY'
+        import json, os, subprocess, sys
+        repo, repo_id, role, policy, expected_branch, remote = sys.argv[1:7]
+        def sh(*a):
+            r = subprocess.run(a, cwd=repo, capture_output=True, text=True)
+            return (r.stdout or '').strip()
+        branch = sh('git','branch','--show-current')
+        head = sh('git','rev-parse','--short','HEAD')
+        upstream = sh('git','rev-parse','--abbrev-ref','--symbolic-full-name','@{u}')
+        st = subprocess.run(['git','status','--porcelain'], cwd=repo, capture_output=True, text=True).stdout.splitlines()
+        tracked = [l for l in st if l and not l.startswith('??')]
+        untracked = [l for l in st if l.startswith('??')]
+        behind = ahead = None
+        if upstream:
+            b = sh('git','rev-list','--count',f'HEAD..{upstream}')
+            a = sh('git','rev-list','--count',f'{upstream}..HEAD')
+            behind = int(b) if b.isdigit() else None
+            ahead = int(a) if a.isdigit() else None
+        locks = []
+        for p in ['.git/index.lock','.git/MERGE_HEAD','.git/CHERRY_PICK_HEAD','.git/rebase-merge','.git/rebase-apply']:
+            if os.path.exists(os.path.join(repo,p)):
+                locks.append(p)
+        detached = (branch == '')
+        branch_mismatch = bool(expected_branch) and branch != expected_branch
+        diverged = (behind or 0) > 0 and (ahead or 0) > 0
+        tracked_n = len(tracked)
+        untracked_n = len(untracked)
+        # tracked changes block every mutation; untracked files are
+        # tolerated by auto-safe-pull (git-safe-pull renames collisions)
+        # and block auto-ff-only (a plain pull would just fail on them).
+        if detached:
+            klass = 'detached'
+        elif not upstream:
+            klass = 'no-upstream'
+        elif locks:
+            klass = 'locked-or-in-progress'
+        elif branch_mismatch:
+            klass = 'branch-mismatch'
+        elif diverged:
+            klass = 'diverged'
+        elif tracked_n > 0 and (behind or 0) > 0:
+            klass = 'dirty-behind'
+        elif tracked_n > 0:
+            klass = 'dirty'
+        elif (behind or 0) > 0:
+            klass = 'behind'
+        elif (ahead or 0) > 0:
+            klass = 'ahead-only'
+        else:
+            klass = 'current'
+
+        mutable = policy in ('auto-ff-only','auto-safe-pull')
+        common_ok = (not detached and upstream and not locks and not branch_mismatch and not diverged and tracked_n == 0)
+        gates_ok = common_ok and (untracked_n == 0 if policy == 'auto-ff-only' else True)
+        if klass == 'current':
+            recommended = 'none'
+        elif mutable and gates_ok and klass == 'behind':
+            recommended = 'auto-sync-eligible'
+        elif mutable and not gates_ok:
+            recommended = 'report-blocked-by-gate'
+        elif not mutable:
+            recommended = 'report-only'
+        else:
+            recommended = 'report-attention'
+
+        print(json.dumps({
+            "id": repo_id, "path": repo, "role": role, "policy": policy,
+            "expected_branch": expected_branch, "remote": remote,
+            "exists": True, "is_git": True,
+            "branch": branch or None, "detached": detached,
+            "head": head, "upstream": upstream or None,
+            "behind": behind, "ahead": ahead,
+            "dirty_files": tracked_n, "untracked_files": untracked_n,
+            "dirty_sample": (tracked + untracked)[:15],
+            "locks_or_in_progress": locks,
+            "branch_mismatch": branch_mismatch,
+            "class": klass,
+            "recommended": recommended,
+        }))
+        PY
+      args:
+        executable: /bin/bash
+      loop: "{{ repo_sync.repos | default([]) }}"
+      loop_control:
+        label: "{{ item.id | default(item.path) }}"
+      register: repo_probe
+      changed_when: false
+      failed_when: false
+      check_mode: no
+
+    - name: Build report
+      ansible.builtin.set_fact:
+        repo_sync_report:
+          host: "{{ inventory_hostname }}"
+          manifest: "{{ repo_sync_manifest }}"
+          updated: "{{ repo_sync.updated | default('unknown') }}"
+          repos: "{{ repo_probe.results | map(attribute='stdout') | map('from_json') | list }}"
+      when: repo_probe is defined
+
+    - name: Ensure local report dir exists
+      ansible.builtin.file:
+        path: "{{ repo_sync_report_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      run_once: false
+      check_mode: no
+
+    - name: Write per-host report
+      ansible.builtin.copy:
+        dest: "{{ repo_sync_report_dir }}/{{ inventory_hostname }}.yml"
+        mode: "0644"
+        content: |
+          {{ repo_sync_report | to_nice_yaml }}
+      delegate_to: localhost
+      when: repo_sync_report is defined
+      check_mode: no
+
+    - name: Show summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.id }}: class={{ item.class }} policy={{ item.policy }}
+          recommended={{ item.recommended }} dirty={{ item.dirty_files | default(0) }}
+          behind={{ item.behind | default('n/a') }} ahead={{ item.ahead | default('n/a') }}
+      loop: "{{ repo_sync_report.repos | default([]) }}"
+      loop_control:
+        label: "{{ item.id }}"
+      when: repo_sync_report is defined

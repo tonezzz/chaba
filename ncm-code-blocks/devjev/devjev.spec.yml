@@ -11,7 +11,7 @@
 
 schema_version: 1
 devjev_spec_version: "0.1.0"
-unit_registry_ref: devjev-units.yml        # NOT created yet (no units)
+unit_registry_ref: devjev-units.yml        # 2 registered units (2026-12-10)
 generated_from:
   - ncm-code-blocks/ncm-trained/packet-composition (composition lane; +0.4167)
   - ncm-code-blocks/ncm-trained/packet-rolecond (role->detail F1/produce)
@@ -36,8 +36,8 @@ identity:
 supported_task_families:
   - id: code-block-assemble
     title: Assemble one prepared block into a verified artifact
-    unit: null                              # NOT trained yet
-    status: hypothesis                      # P1 candidate (concept §17 step 4)
+    unit: devjev-code-block-assemble@v0r16a-temp-only
+    status: measured-watch                  # all gates pass; no promotion
     task: "Given a task + a pruned shortlist, choose the next prepared block,
       fill its typed parameters, render a verified artifact (pack.yml + code),
       emit verdict; escalate on uncertainty."
@@ -50,7 +50,39 @@ supported_task_families:
       replay_mismatches_max: 0              # clean replay
       contract_min: 0.90
       schema_valid_min: 0.99
-    measured_now: []                        # no DevJev-unit numbers yet
+    measured_now:                           # P1, grouped 5-fold CV, n=606
+      block_choice_accuracy: 0.6898         # majority 0.4554, chance 0.0769
+      param_fill_f1: 0.6994
+      ece: 0.0718
+      fetch_family_accuracy: 0.4569
+      whole_pack_exact: 0.5616              # greedy walk, 73 held-out packs
+      gates: all_pass
+      verdict: watch
+
+  - id: prefix-candidate-ranking
+    title: Score whether a candidate block is the correct next stage
+    unit: devjev-candidate-score@v0r24
+    status: measured-stop                   # gates FAIL (control); no claim
+    task: "Given requirement + assembled prefix + candidate block, return
+      P(candidate is the correct next stage); used to rank or repair."
+    gold: gold next stage from real pack.yml sequences
+    pre_registered_gates:
+      auc_min: 0.55
+      top1_accuracy_min: 0.50
+      ece_max: 0.10
+      shuffled_control_auc_max: 0.55
+      guard_max: 0
+      replay_mismatches_max: 0
+    measured_now:                           # P1 run 24, n=376 positions
+      auc: 0.904                            # CI95 0.883-0.924
+      top1_accuracy: 0.5665                 # choice head on same positions 0.6995
+      chooser_vs_scorer: "72 chooser-only vs 22 scorer-only, McNemar p=0.0"
+      repair_top1: 0.1947                   # 113 chooser-error positions
+      repair_top3: 0.5487
+      ece: 0.0828
+      shuffled_control_auc: 0.5689          # FAILS the 0.55 control bound
+      gates: fail_shuffled_control
+      verdict: stop
 
 # --- block catalog ---------------------------------------------------------
 block_catalog:

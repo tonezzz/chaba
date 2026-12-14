@@ -20,14 +20,17 @@ steps:
   8_spend_policy_validation: "Load daily AI budget threshold limits"
   9_spend_watchdog_audit: "Audit token/spend consumption logs against SSOT budget"
   10_webhook_notification_gate: "Dispatch JSON alert payloads to Slack/Discord/PagerDuty on breach"
----
+description: |
+  # SSOT Closed-Loop Control Pane Change Procedure
 
-# SSOT Closed-Loop Control Pane Change Procedure
+  This procedure governs how infrastructure changes, service recovery, cloud IaC sync, and budget watchdog audits flow through our centralized Ansible control pane (`ansible/playbooks/control-pane-eval.yml`).
 
-This procedure governs how infrastructure changes, service recovery, cloud IaC sync, and budget watchdog audits flow through our centralized Ansible control pane (`ansible/playbooks/control-pane-eval.yml`).
+  ## Operating Rules
+  1. **Never make ad-hoc changes** on live hosts or cloud consoles when a playbook or Terraform configuration exists.
+  2. **Verify via Check Mode First**: Always run playbooks with `--check --diff` before applying live changes.
+  3. **Drift Remediation**: If real-world state drifts from SSOT intent, let the control plane converge or auto-tune.
+  4. **Audit Trails**: Ensure all run metrics and violation reports are serialized to `docs/ssot/infrastructure/*-report.json`.
 
-## Operating Rules
-1. **Never make ad-hoc changes** on live hosts or cloud consoles when a playbook or Terraform configuration exists.
 2. **Every change flows through SSOT Intent** (`docs/ssot/infrastructure/`).
 3. **CI/CD enforces strict check mode** (`--check --diff`) on all Pull Requests to block unapproved drift.
 4. **Automated workflows** run full convergence and auto-tuning on a scheduled cadence, opening automated PRs for live baseline updates.

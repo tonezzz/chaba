@@ -171,3 +171,149 @@ sync_evidence:
     packs_list_sha256_match: true
     packs_list_sha256_method_note: manifest/playbook corrected to ls -1 *.yml|sort|sha256sum
       form; contents hash unchanged
+
+provisioning_con01_2026_12_04:
+  playbook: ncm-code-blocks/devjev/con01-p0-provision-sync.yml
+  controller: tony-dell (/home/tony/CascadeProjects/chaba)
+  target: con01 (100.72.146.39)
+  result: ok=14 changed=3 failed=0 (final run)
+  synced:
+    rolecond_model: /home/tony/ncm-code-blocks/ncm-trained/runs/rolecond/model.pt
+    rolecond_remote_sha256: 2b9f51f84a3180c345df7f9a9f1feab6a176dcef778d30a1c801c00f1a1c35b3
+    packs_count: 108
+    scripts: [assemble_one.py, composition_lane.py, structure_content.py, bestofk.py]
+    data_pack: [vocab.json, roles.json]
+    python_venv: /home/tony/ncm-code-blocks/venv (torch 2.15.0+cpu, numpy 2.5.5)
+    chaba_corpus_copy: /home/tony/ncm-code-blocks/corpus-chaba-packs
+    p0_replay_wrapper: /home/tony/ncm-code-blocks/ncm-trained/p0_replay.py
+    fair_baseline_reference: /home/tony/ncm-code-blocks/ncm-trained/p0-replay
+  corpus_pin:
+    local_source: /home/tony/CascadeProjects/chaba/scripts/colab/packs
+    pack_yml_count: 73
+    combined_sha256: 7711ad578f54ba36aeb6faf365b4cf2ff98bf4fe2b3ad2f44c69980cd0d63c5b
+    note: con01's own chaba checkout has 71 packs and differs; the exact local
+      corpus was synced to a staging dir and pinned via the wrapper instead of
+      mutating con01's chaba checkout.
+
+p0_replay_drycheck_con01_2026_12_04:
+  command: ../venv/bin/python p0_replay.py --from-live --tasks 36 --reps 3 --out p0-replay-run
+  providers_called: 0
+  replay: {rows: 108, mismatches: 0, ok: true}
+  per_rep: identical to packet-fair-baseline/results.json
+  per_rep_values:
+    - {seed: 42, lane: 0.6389, glue: 0.1389, advantage: 0.5}
+    - {seed: 7, lane: 0.6389, glue: 0.1389, advantage: 0.5}
+    - {seed: 13, lane: 0.6389, glue: 0.1389, advantage: 0.5}
+  median_advantage: 0.5
+  coverage: 0.963
+  contract_rate: 0.972
+  guard: 0
+  gates: {advantage: true, guard: true, coverage: true, contract: true, replay: true}
+  deviations:
+    - fair-baseline live.json lacks 'code_revision' (has 'code_revision_reference');
+      the replay copy was given code_revision = reference value (791a747f6fd80461)
+      before running; no other data changed.
+
+p0_no_spend_run_2026_12_05:
+  status: declared-before-run
+  approval:
+    p0_run_approved: true
+    scope: no-spend local-glue variant only
+    basis: user said "please proceed" (2026-12-05 session); spend stays unapproved
+    spend_approved: false
+  host: con01
+  quiet_host_gate_preregistered:
+    criteria:
+    - no shared GPU contention (P0 is CPU-only)
+    - 1-min loadavg < 2 x nproc (con01 nproc=8 -> 16)
+    - swap used < 1Gi
+    - MemAvailable >= 8Gi
+    measured_2026_12_05_0800_ICT:
+      loadavg: [10.16, 7.35, 5.91]
+      swap_used: 0B
+      mem_available: 18Gi
+      verdict: PASS (background services run on con01; accuracy metrics are load-insensitive;
+        latency is reported descriptively only)
+  glue_arm:
+    model: qwen3:8b
+    endpoint: http://100.72.146.39:11434/api/chat (con01 local Ollama)
+    provider: Ollama (local; no key; no spend)
+    deviation_from_pins:
+    - fair-baseline frontier glue anthropic/claude-sonnet-4.5 via OpenRouter is spend-gated
+      and NOT approved; qwen3:8b is the lane's documented original baseline glue.
+    - KK-Mac (100.108.217.17) is offline (tailscale last seen 11h ago), so composition_lane.py's
+      default MAC endpoint is unreachable; endpoint moved via wrapper p0_live.py.
+    host_change: 'ollama pull qwen3:8b on con01 (reversible: ollama rm qwen3:8b)'
+    unchanged: [GLUE_PROMPT, strict 7-key contract, 2-try retry, parse_strict, glue_tokens,
+      score, FORBIDDEN keys, seeds 42/7/13, 36 tasks, rolecond model]
+  choice_arm:
+    service: jevos-v5 on idc03
+    health_2026_12_05: ready, fingerprint d6c9958f24d8c5aa698625ae743cf93fadb22eba84ef7dde7580b7558e8bc94b
+  command: ../venv/bin/python p0_live.py --tasks 36 --reps 3 --out p0-run-con01-20261205
+  pre_registered_expectation_descriptive_only: original qwen3:8b run was lane 0.6389,
+    glue 0.2222, advantage +0.4167; gates remain lane_advantage > 0 etc.
+  known_gate_conflict: prereg contract_success >= 1.000 is stricter than the fair baseline's
+    measured 0.972 and the lane's implemented contract_min 0.90; gates are NOT changed,
+    the result is reported as measured.
+p0_no_spend_run_2026_12_05_progress:
+  smoke:
+    command: ../venv/bin/python p0_live.py --tasks 2 --reps 1 --out p0-smoke-con01-20261205
+    result: completed; jev=ok for both tasks; glue tries=2; contract=False; replay=True;
+      median advantage 1.0 (n=2; descriptive only)
+    note: weak contract with qwen3:8b is expected from the original 0.2222 glue pass;
+      no gates changed.
+  provisioning_fix: parent-level modules structure_content.py + bestofk.py synced to
+    /home/tony/ncm-code-blocks/ (code_revision reads ROOT.parent); playbook ok=15 changed=0 failed=0.
+  full_run_attempt1:
+    command: ../venv/bin/python p0_live.py --tasks 36 --reps 3 --out p0-run-con01-20261205
+    log_on_con01: /home/tony/ncm-code-blocks/p0-run.log
+    status: ABORTED 2026-12-05 ~10:35 ICT after 8/108 cells; no live.json written;
+      no gate claims.
+    reason: glue inference impractical on CPU hosts
+    measured_2026_12_05:
+    - con01 qwen3:8b > 5 min per call (curl --max-time 300 got no response; llama-server
+      ~185%% CPU, contended)
+    - idc03 llama3.2:3b ~20s for 11 tokens, ~2m55s for ~60 tokens (minutes per 160-token call)
+    - KK-Mac Ollama 100.108.217.17:11434 unreachable (tailscale offline, last seen 11h)
+    - omen-8777..8780 opencode servers not running (no /v1/models response)
+  full_run_attempt2_declared:
+    status: declared-before-run
+    glue_arm:
+      model: qwen3:4b
+      host: tony-macbook (100.77.76.112), Ollama on 127.0.0.1:11434
+      transport: ssh per call (macbook sshd prohibits port forwarding; measured
+        'administratively prohibited')
+      measured_speed: ~25s per full 160-token call (8 cores, lightly loaded)
+    deviation_from_pins: glue model qwen3:4b (same Qwen3 family, half the 8b size);
+      weak-glue variant only, NOT the fair-baseline frontier comparison.
+    unchanged: [GLUE_PROMPT, strict retry suffix, JSON contract, parse_strict,
+      glue_tokens, score, FORBIDDEN keys, seeds 42/7/13, 36 tasks, rolecond model]
+    command: ../venv/bin/python p0_live.py --tasks 36 --reps 3 --out p0-run-con01-20261205b
+
+p0_run_con01_20261205b_results:
+  status: COMPLETED (live run, no spend)
+  command: ../venv/bin/python p0_live.py --tasks 36 --reps 3 --out p0-run-con01-20261205b
+  host: con01; choice arm jevos-v5 on idc03; glue qwen3:4b on tony-macbook via ssh
+  per_rep:
+  - {seed: 42, lane: 0.6389, glue: 0.1944, advantage: 0.4444}
+  - {seed: 7, lane: 0.6389, glue: 0.1944, advantage: 0.4444}
+  - {seed: 13, lane: 0.6389, glue: 0.1944, advantage: 0.4444}
+  median_advantage: 0.4444
+  coverage: 0.991
+  contract_rate: 1.0
+  guard: 0
+  replay: {rows: 108, mismatches: 0, providers_called: 0, ok: true}
+  assembly_acceptance_rate: 0.6389
+  lane_gates: {advantage: true, guard: true, coverage: true, contract: true, replay: true}
+  p0_prereg_gate_check: 'PASS: advantage>0, contract>=1.0, guard=0, replay=0, secrets=0,
+    non-degeneracy, no invented blocks. FAIL: schema_valid 0.6389 < 0.99. UNVERIFIED:
+    heldout_unseen (declaration). NOT MEASURED: in_sample_check.
+    -> P0 PARTIAL/INCONCLUSIVE by the prereg letter; lane reproduction is EXACT
+    (0.6389 x 3 seeds matches the published lane).'
+  notes:
+  - lane 0.6389 per rep is exactly the published lane value (strong reproduction).
+  - glue 0.1944 vs original qwen3:8b 0.2222; advantage 0.4444 vs original 0.4167
+    (descriptive only).
+  - schema_valid equals the lane pass rate because lane recall limits the rendered
+    skeleton (empty artifacts when no produce token). No gate was changed.
+  no_promotion: true

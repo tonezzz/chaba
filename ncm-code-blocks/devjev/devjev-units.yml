@@ -1,0 +1,73 @@
+# devjev-units.yml -- registered DevJev units (one trained worker per task family).
+#
+# Registry per ncm-code-blocks/devjev-concept.md §7. Every number below is
+# MEASURED in this workspace (pre-registered runs, grouped 5-fold CV); no
+# aspiration, no adoption, no promotion. Private. No secrets.
+#
+# Units are served `zero-shot` vs `head:<name>`; a unit is never claimed
+# beyond its gates.
+
+schema_version: 1
+registry_version: "1.0.0"
+updated: "2026-12-10"
+spec_ref: devjev/devjev.spec.yml
+concept_ref: ncm-code-blocks/devjev-concept.md
+
+units:
+  - id: devjev-code-block-assemble
+    version: v0r16a-temp-only
+    task_family: code-block-assemble
+    base_model: none (frozen hashed token-bag encoder + MLP heads; no pretrained backbone)
+    encoder: hashed-token-bag (frozen, DIM 4096)
+    head: [block_choice (24-way), param_fill (6 typed slots)]
+    renderer_version: devjev/renderer.py (deterministic)
+    block_catalog_version: devjev/p1s5/block-catalog.json
+    dataset_version: p1s5 (606 stage examples, 71 packs, grouped 5-fold by pack)
+    measured:
+      block_choice_accuracy: 0.6898        # majority 0.4554, chance 0.0769
+      param_fill_f1: 0.6994
+      ece: 0.0718
+      fetch_family_accuracy: 0.4569
+      whole_pack_exact: 0.5616             # greedy walk, 73 held-out packs
+      walk_stage_accuracy: 0.7657
+      gates: all_pass
+      verdict: watch
+    known_failure_modes:
+      - rare fetch blocks (fetch-embeds, fetch-vo, fetch-final)
+      - long packs (8-19 stages): early mistake drifts into repeated run/emit
+      - single-stage accuracy capped by the 71-pack corpus and hashed features
+    limits: no OOD guarantee; verifier + human review required; no free-form code
+    license: private
+    guardrails: [no secrets, no authority keys, guard violations 0, no free-form code]
+    eval_packet: [devjev/p1v16a, devjev/p1v20, devjev/p1v21]
+
+  - id: devjev-candidate-score
+    version: v0r24
+    task_family: prefix-candidate-ranking
+    base_model: none (same frozen hashed encoder + binary MLP head)
+    encoder: hashed-token-bag (frozen, DIM 4096)
+    head: [candidate_score (binary P(candidate is the correct next stage))]
+    renderer_version: n/a (scorer; no rendering)
+    block_catalog_version: devjev/p1s5/block-catalog.json
+    dataset_version: "p1s5 stage rows, grouped 5-fold by pack, pairs 1 pos : 2 neg"
+    measured:                             # P1 run 24, 376 held-out positions
+      auc: 0.904                          # bootstrap CI95 0.883-0.924
+      top1_accuracy: 0.5665               # choice head on the same positions 0.6995
+      chooser_vs_scorer: "72 chooser-only vs 22 scorer-only, McNemar p=0.0"
+      repair_top1: 0.1947                 # 113 positions where the chooser erred
+      repair_top3: 0.5487
+      ece: 0.0828
+      shuffled_control_auc: 0.5689        # FAILS the pre-registered 0.55 bound
+      gates: fail_shuffled_control
+      verdict: stop
+    known_failure_modes:
+      - ranks the gold block well on average (AUC) but its top-1 loses to the choice head
+      - weak repair on the chooser's actual error states (top-1 0.19)
+      - eval AUC partly rewards block-frequency priors (control 0.57, not 0.50)
+    limits: no capability claim (gates fail); not wired into any decode loop
+    license: private
+    guardrails: [no secrets, no authority keys, no execution]
+    eval_packet: [devjev/p1v24]
+
+# A unit is promoted only after human review of its eval packet.
+promotion_policy: no_automatic_promotion

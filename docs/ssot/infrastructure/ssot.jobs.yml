@@ -5442,6 +5442,41 @@ jobs:
     ansible-audit-board lane. Declare + render only — install with
     render-jobs.py --host idc02 --ids local-bin-census --install after
     merge + repo-sync.'
+- id: ansible-repo-sync-audit
+  name: Daily repo-sync manifest audit (report-only) -> local report
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-repo-sync.yml'
+  exec: /usr/bin/ansible-playbook playbooks/audit-repo-sync.yml --limit idc02 -e ansible_connection=local
+  emit_run: true
+  note: 'Deployed 2026-12-09 (timer enabled on idc02). READ-ONLY manifest-driven
+    repo freshness audit for idc02 (docs/ssot/infrastructure/ssot.repo-sync.idc02.yml).
+    Classifies each declared repo (dirty/behind/diverged/no-upstream/detached/
+    locked/branch-mismatch/current) and writes reports/ansible-benchmark/repo-sync/<host>.yml.
+    Never pulls/rebases/resets. Pair: ansible-repo-sync-converge handles the gated
+    safe subset. Extend by adding per-host manifests.'
+- id: ansible-repo-sync-converge
+  name: Daily gated repo-sync converge (safe subset only)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 07:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-converge.yml'
+  exec: /usr/bin/ansible-playbook playbooks/repo-sync-converge.yml --limit idc02 -e ansible_connection=local -e recover=true
+  emit_run: true
+  note: 'Declared 2026-12-09. MUTATING-but-gated converge from the idc02 manifest.
+    Acts ONLY on class=behind + recommended=auto-sync-eligible + policy
+    auto-ff-only|auto-safe-pull (clean worktree, expected branch, upstream, no
+    locks/divergence). Never touches dirty/diverged/ahead-only/detached/no-upstream/
+    branch-mismatch/report-only repos. Runs after the 06:30 audit; per-host report
+    reports/ansible-benchmark/repo-sync/<host>.converge.yml. Disable the timer to
+    stop auto-sync without touching the manifest.'
 - id: gdrive-backup
   name: Daily GDrive backup offload (mddb dumps)
   host: idc02

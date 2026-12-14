@@ -1,0 +1,195 @@
+---
+# deploy-n8n-con01.yml — idempotent n8n (trial) deployment on con01.
+#
+# Manages n8n as a rootless Podman Quadlet user service on con01.
+# Replaces a manual `podman run` with a declarative unit + env file.
+#
+# SAFETY:
+#   - con01-only; refuses to run without --limit con01.
+#   - --check --diff is a simulation (mutating shell steps guarded).
+#   - Backs up changed files as <path>.<timestamp>~.
+#   - Restart/migration is gated by -e n8n_restart_ok=true (removing the
+#     old manual container and (re)starting the service causes brief downtime).
+#   - No secrets in this play; env file holds non-secret config only.
+#     The n8n encryption key lives in ~/n8n/data/config (created by n8n) —
+#     do NOT overwrite it.
+#
+# Usage:
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/deploy-n8n-con01.yml --check --diff --limit con01
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/deploy-n8n-con01.yml --limit con01 \
+#     -e n8n_restart_ok=true
+
+- name: Converge n8n (Podman Quadlet) on con01
+  hosts: con01
+  gather_facts: true
+  become: false
+
+  vars:
+    n8n_src_dir: "{{ playbook_dir }}/../files/con01/n8n"
+    n8n_data_dir: "{{ ansible_facts['user_dir'] }}/n8n/data"
+    n8n_config_dir: "{{ ansible_facts['user_dir'] }}/.config/n8n"
+    n8n_quadlet_dir: "{{ ansible_facts['user_dir'] }}/.config/containers/systemd"
+    n8n_env_file: "{{ n8n_config_dir }}/n8n.env"
+    n8n_quadlet_file: "{{ n8n_quadlet_dir }}/n8n.container"
+    n8n_service: n8n.service
+    n8n_health_url: "http://100.72.146.39:5678/"
+    n8n_restart_ok: false
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'con01'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: "deploy-n8n-con01 is con01-only; run with --limit con01"
+
+    - name: Verify source artifacts exist on the controller
+      ansible.builtin.stat:
+        path: "{{ n8n_src_dir }}/{{ item }}"
+      loop:
+        - n8n.container
+        - n8n.env
+      loop_control:
+        label: "{{ item }}"
+      register: n8n_sources
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Fail on missing source artifacts
+      ansible.builtin.assert:
+        that: n8n_sources.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          Missing source artifact(s) in ansible/files/con01/n8n/:
+          {{ n8n_sources.results | rejectattr('stat.exists') | map(attribute='item') | list | join(', ') }}
+
+    - name: Ensure n8n config/quadlet directories exist
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ n8n_config_dir }}", mode: "0700"}
+        - {path: "{{ n8n_quadlet_dir }}", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: Ensure n8n data directory exists
+      ansible.builtin.file:
+        path: "{{ n8n_data_dir }}"
+        state: directory
+      # mode/owner intentionally not forced: rootless podman (:U) remaps
+      # ownership to the container uid; chown/chmod would fail as tony.
+
+    - name: Deploy n8n env file (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ n8n_src_dir }}/n8n.env"
+        dest: "{{ n8n_env_file }}"
+        mode: "0600"
+        backup: true
+      register: n8n_env_copy
+
+    - name: Deploy n8n quadlet (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ n8n_src_dir }}/n8n.container"
+        dest: "{{ n8n_quadlet_file }}"
+        mode: "0644"
+        backup: true
+      register: n8n_quadlet_copy
+
+    - name: Check for existing n8n container
+      ansible.builtin.command: podman container exists n8n
+      register: n8n_container_exists
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Check n8n user service state
+      ansible.builtin.command: systemctl --user is-active {{ n8n_service }}
+      register: n8n_service_active
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show planned state
+      ansible.builtin.debug:
+        msg:
+          env_changed: "{{ n8n_env_copy.changed }}"
+          quadlet_changed: "{{ n8n_quadlet_copy.changed }}"
+          container_exists: "{{ n8n_container_exists.rc == 0 }}"
+          service_active: "{{ n8n_service_active.stdout | default('unknown') }}"
+          restart_ok: "{{ n8n_restart_ok | bool }}"
+
+    - name: Remove manually-run n8n container before quadlet adoption
+      ansible.builtin.command: podman rm -f n8n
+      when:
+        - n8n_restart_ok | bool
+        - n8n_container_exists.rc == 0
+        - n8n_service_active.stdout != 'active'
+        - not ansible_check_mode
+      register: n8n_manual_rm
+      changed_when: n8n_manual_rm.rc == 0
+
+    - name: Reload user systemd daemon when quadlet changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      when:
+        - n8n_restart_ok | bool
+        - (n8n_quadlet_copy.changed or (n8n_manual_rm is defined and n8n_manual_rm.changed))
+        - not ansible_check_mode
+      register: n8n_daemon_reload
+      changed_when: true
+
+    - name: Start n8n service
+      ansible.builtin.command: systemctl --user start {{ n8n_service }}
+      when:
+        - n8n_restart_ok | bool
+        - not ansible_check_mode
+        - n8n_service_active.stdout != 'active'
+      register: n8n_start
+      changed_when: true
+
+    - name: Restart n8n when config changed and service already active
+      ansible.builtin.command: systemctl --user restart {{ n8n_service }}
+      when:
+        - n8n_restart_ok | bool
+        - not ansible_check_mode
+        - n8n_service_active.stdout == 'active'
+        - (n8n_env_copy.changed or n8n_quadlet_copy.changed)
+      register: n8n_restart
+      changed_when: true
+
+    - name: Wait for n8n HTTP
+      ansible.builtin.uri:
+        url: "{{ n8n_health_url }}"
+        method: GET
+        status_code: [200, 302]
+        follow_redirects: none
+        timeout: 10
+      register: n8n_health
+      retries: 12
+      delay: 5
+      until: n8n_health.status in [200, 302]
+      when:
+        - n8n_restart_ok | bool
+        - not ansible_check_mode
+
+    - name: Verify n8n service active
+      ansible.builtin.command: systemctl --user is-active {{ n8n_service }}
+      register: n8n_service_verify
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - n8n_restart_ok | bool
+        - not ansible_check_mode
+
+    - name: Report result
+      ansible.builtin.debug:
+        msg:
+          service: "{{ n8n_service_verify.stdout | default('skipped (check mode or restart not approved)') }}"
+          http: "{{ n8n_health.status | default('skipped') }}"
+          url: "{{ n8n_health_url }}"
+          note: "Encryption key remains in ~/n8n/data/config (managed by n8n, not Ansible)."

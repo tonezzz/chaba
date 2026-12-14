@@ -1,0 +1,2821 @@
+{
+  "block_count": 24,
+  "blocks": [
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "final",
+        "report",
+        "shots",
+        "vo"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "assemble",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 5,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 5,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1200,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 1200,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "final",
+        "report",
+        "shots",
+        "vo"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "doc-assemble-ss1"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "assemble",
+      "summary": "Corpus-derived skeleton block for role assemble (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/assemble/final/",
+          "packs/assemble/report/",
+          "packs/assemble/shots/",
+          "packs/assemble/vo/"
+        ],
+        "consumes": [
+          "packs/assemble/final/",
+          "packs/assemble/report/",
+          "packs/assemble/shots/",
+          "packs/assemble/vo/"
+        ],
+        "name": "devjev-assemble-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: assemble v0'\n",
+        "produces": [
+          "packs/assemble/final/",
+          "packs/assemble/report/",
+          "packs/assemble/shots/",
+          "packs/assemble/vo/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: assemble v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "bench",
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "bench",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 40,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 8100,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 18000,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "bench",
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 6,
+        "packs": [
+          "colibri-bench",
+          "edu-agent-bench",
+          "img-gen-bench",
+          "img-gen-bench-t4",
+          "thonburian-bench",
+          "vyncx-v2-bench"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "bench",
+      "summary": "Corpus-derived skeleton block for role bench (6 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/bench/bench/",
+          "packs/bench/out/",
+          "packs/bench/report/"
+        ],
+        "consumes": [
+          "packs/bench/bench/",
+          "packs/bench/out/",
+          "packs/bench/report/"
+        ],
+        "name": "devjev-bench-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: bench v0'\n",
+        "produces": [
+          "packs/bench/bench/",
+          "packs/bench/out/",
+          "packs/bench/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: bench v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "bridge",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 1,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1200,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 1200,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "cline-kanban-nest-bridge"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "bridge",
+      "summary": "Corpus-derived skeleton block for role bridge (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/bridge/out/"
+        ],
+        "consumes": [
+          "packs/bridge/out/"
+        ],
+        "name": "devjev-bridge-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: bridge v0'\n",
+        "produces": [
+          "packs/bridge/out/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: bridge v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "final",
+        "report",
+        "shots",
+        "vo"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "delivery",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 8,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 8,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1800,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 1800,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "final",
+        "report",
+        "shots",
+        "vo"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "doc-v2-delivery"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "delivery",
+      "summary": "Corpus-derived skeleton block for role delivery (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/delivery/final/",
+          "packs/delivery/report/",
+          "packs/delivery/shots/",
+          "packs/delivery/vo/"
+        ],
+        "consumes": [
+          "packs/delivery/final/",
+          "packs/delivery/report/",
+          "packs/delivery/shots/",
+          "packs/delivery/vo/"
+        ],
+        "name": "devjev-delivery-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: delivery v0'\n",
+        "produces": [
+          "packs/delivery/final/",
+          "packs/delivery/report/",
+          "packs/delivery/shots/",
+          "packs/delivery/vo/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: delivery v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "embeds"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "embeds",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 30,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 30,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 3600,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 3600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "embeds"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 3,
+        "packs": [
+          "doc-embeds-ss1",
+          "kk-video-c9f99fee6146-embeds",
+          "nasa-embeds-ss1"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "embeds",
+      "summary": "Corpus-derived skeleton block for role embeds (3 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/embeds/embeds/"
+        ],
+        "consumes": [
+          "packs/embeds/embeds/"
+        ],
+        "name": "devjev-embeds-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: embeds v0'\n",
+        "produces": [
+          "packs/embeds/embeds/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: embeds v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "extract",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 1,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 300,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 300,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "s1-frames-extract"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "extract",
+      "summary": "Corpus-derived skeleton block for role extract (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/extract/report/"
+        ],
+        "consumes": [
+          "packs/extract/input/"
+        ],
+        "name": "devjev-extract-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: extract v0'\n",
+        "produces": [
+          "packs/extract/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: extract v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "final",
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "final",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 2,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 2,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1800,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 1800,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "final",
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "doc-static-final-v3"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "final",
+      "summary": "Corpus-derived skeleton block for role final (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/final/final/",
+          "packs/final/out/",
+          "packs/final/report/"
+        ],
+        "consumes": [
+          "packs/final/final/",
+          "packs/final/out/",
+          "packs/final/report/"
+        ],
+        "name": "devjev-final-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: final v0'\n",
+        "produces": [
+          "packs/final/final/",
+          "packs/final/out/",
+          "packs/final/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: final v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "embeds",
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "i2v",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 14,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 10,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 30,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 30,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 30,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 3600,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 3600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "embeds",
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 12,
+        "packs": [
+          "kk-mac-storyboard-i2v-fullshot01-20261030",
+          "kk-mac-storyboard-i2v-shot02-20261030",
+          "kk-mac-storyboard-i2v-shot03-20261030",
+          "kk-mac-storyboard-i2v-shot04-20261030",
+          "kk-mac-storyboard-i2v-shot05-20261030",
+          "kk-mac-storyboard-i2v-shot06-20261030",
+          "kk-mac-storyboard-i2v-shot07-20261030",
+          "kk-mac-storyboard-i2v-shot08-20261030",
+          "kk-mac-storyboard-i2v-shot09-20261030",
+          "kk-mac-storyboard-i2v-shot10-20261030",
+          "nasa-i2v",
+          "s1-i2v-chain"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "i2v",
+      "summary": "Corpus-derived skeleton block for role i2v (12 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/i2v/embeds/",
+          "packs/i2v/out/",
+          "packs/i2v/report/"
+        ],
+        "consumes": [
+          "packs/i2v/embeds/",
+          "packs/i2v/out/",
+          "packs/i2v/report/"
+        ],
+        "name": "devjev-i2v-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: i2v v0'\n",
+        "produces": [
+          "packs/i2v/embeds/",
+          "packs/i2v/out/",
+          "packs/i2v/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: i2v v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "bench",
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "misc",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 4,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 3,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 40,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 20,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 900,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 5400,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "bench",
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 9,
+        "packs": [
+          "devnest-qwen3-8b-hf-prestage",
+          "gaussian-splat-ply-orbit",
+          "kk-mac-llm-pack",
+          "kk-video-c9f99fee6146-pdf-image-audit",
+          "kk-video-c9f99fee6146-pdf-text-diff",
+          "kk-video-c9f99fee6146-source-image-use-approved",
+          "vyncx-v2-ada2-redo",
+          "vyncx-v2-ada9s",
+          "vyncx-v2-cer"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "misc",
+      "summary": "Corpus-derived skeleton block for role misc (9 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/misc/bench/",
+          "packs/misc/out/",
+          "packs/misc/report/"
+        ],
+        "consumes": [
+          "packs/misc/bench/",
+          "packs/misc/out/",
+          "packs/misc/report/"
+        ],
+        "name": "devjev-misc-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: misc v0'\n",
+        "produces": [
+          "packs/misc/bench/",
+          "packs/misc/out/",
+          "packs/misc/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: misc v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "model-slot",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 5,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 10,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 22,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 45,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 8,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 8,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 2700,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 3600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 2,
+        "packs": [
+          "devnest-model-slot-30m",
+          "devnest-model-slot-60m"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "model-slot",
+      "summary": "Corpus-derived skeleton block for role model-slot (2 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/model-slot/out/",
+          "packs/model-slot/report/"
+        ],
+        "consumes": [
+          "packs/model-slot/out/",
+          "packs/model-slot/report/"
+        ],
+        "name": "devjev-model-slot-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: model-slot v0'\n",
+        "produces": [
+          "packs/model-slot/out/",
+          "packs/model-slot/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: model-slot v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "final",
+        "out",
+        "report",
+        "vo"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "music",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 3,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 3,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 600,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "final",
+        "out",
+        "report",
+        "vo"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "doc-v2-music-bed"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "music",
+      "summary": "Corpus-derived skeleton block for role music (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/music/final/",
+          "packs/music/out/",
+          "packs/music/report/",
+          "packs/music/vo/"
+        ],
+        "consumes": [
+          "packs/music/final/",
+          "packs/music/out/",
+          "packs/music/report/",
+          "packs/music/vo/"
+        ],
+        "name": "devjev-music-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: music v0'\n",
+        "produces": [
+          "packs/music/final/",
+          "packs/music/out/",
+          "packs/music/report/",
+          "packs/music/vo/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: music v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "preflight",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 2,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 2,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 600,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 2,
+        "packs": [
+          "kk-video-c9f99fee6146-preflight",
+          "kk-video-c9f99fee6146-r4-preflight"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "preflight",
+      "summary": "Corpus-derived skeleton block for role preflight (2 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/preflight/report/"
+        ],
+        "consumes": [
+          "packs/preflight/input/"
+        ],
+        "name": "devjev-preflight-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: preflight v0'\n",
+        "produces": [
+          "packs/preflight/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: preflight v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "embeds",
+        "out",
+        "report",
+        "shots",
+        "vo"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "preview",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 14,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 14,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 30,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 35,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 12,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 9000,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 18000,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "embeds",
+        "out",
+        "report",
+        "shots",
+        "vo"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 3,
+        "packs": [
+          "kk-video-c9f99fee6146-preview",
+          "kk-video-c9f99fee6146-preview-mac",
+          "kk-video-c9f99fee6146-preview-v2"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "preview",
+      "summary": "Corpus-derived skeleton block for role preview (3 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/preview/embeds/",
+          "packs/preview/out/",
+          "packs/preview/report/",
+          "packs/preview/shots/",
+          "packs/preview/vo/"
+        ],
+        "consumes": [
+          "packs/preview/embeds/",
+          "packs/preview/out/",
+          "packs/preview/report/",
+          "packs/preview/shots/",
+          "packs/preview/vo/"
+        ],
+        "name": "devjev-preview-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: preview v0'\n",
+        "produces": [
+          "packs/preview/embeds/",
+          "packs/preview/out/",
+          "packs/preview/report/",
+          "packs/preview/shots/",
+          "packs/preview/vo/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: preview v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "embeds",
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "probe",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 14,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 14,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 30,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 30,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 30,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1500,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 3600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "embeds",
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 6,
+        "packs": [
+          "kk-mac-ltx-mps-probe-20261029",
+          "kk-mac-storyboard-i2v-probe-20261029",
+          "kk-video-c9f99fee6146-image-conditioning-probe",
+          "ltx-probe-77f",
+          "ltx-probe-81f",
+          "ltx-probe-97f"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "probe",
+      "summary": "Corpus-derived skeleton block for role probe (6 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/probe/embeds/",
+          "packs/probe/out/",
+          "packs/probe/report/"
+        ],
+        "consumes": [
+          "packs/probe/embeds/",
+          "packs/probe/out/",
+          "packs/probe/report/"
+        ],
+        "name": "devjev-probe-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: probe v0'\n",
+        "produces": [
+          "packs/probe/embeds/",
+          "packs/probe/out/",
+          "packs/probe/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: probe v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out",
+        "report",
+        "shots"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "qc",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 3,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 3,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 900,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 900,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out",
+        "report",
+        "shots"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "doc-v2-shot-qc"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "qc",
+      "summary": "Corpus-derived skeleton block for role qc (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/qc/out/",
+          "packs/qc/report/",
+          "packs/qc/shots/"
+        ],
+        "consumes": [
+          "packs/qc/out/",
+          "packs/qc/report/",
+          "packs/qc/shots/"
+        ],
+        "name": "devjev-qc-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: qc v0'\n",
+        "produces": [
+          "packs/qc/out/",
+          "packs/qc/report/",
+          "packs/qc/shots/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: qc v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "recon",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 8,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 8,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 6,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 6,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 8,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 8,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 3600,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 3600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "gaussian-splat-hibiscus-recon"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "recon",
+      "summary": "Corpus-derived skeleton block for role recon (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/recon/out/",
+          "packs/recon/report/"
+        ],
+        "consumes": [
+          "packs/recon/out/",
+          "packs/recon/report/"
+        ],
+        "name": "devjev-recon-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: recon v0'\n",
+        "produces": [
+          "packs/recon/out/",
+          "packs/recon/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: recon v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "embeds",
+        "out",
+        "report",
+        "shots"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "render",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 14,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 35,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 3600,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 9000,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "embeds",
+        "out",
+        "report",
+        "shots"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 5,
+        "packs": [
+          "doc-render-ss1",
+          "doc-v2-rerender-shots",
+          "kk-mac-image-render-poc",
+          "kk-mac-image-render-poc-20261126",
+          "kk-mac-image-render-poc-20261126b"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "render",
+      "summary": "Corpus-derived skeleton block for role render (5 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/render/embeds/",
+          "packs/render/out/",
+          "packs/render/report/",
+          "packs/render/shots/"
+        ],
+        "consumes": [
+          "packs/render/embeds/",
+          "packs/render/out/",
+          "packs/render/report/",
+          "packs/render/shots/"
+        ],
+        "name": "devjev-render-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: render v0'\n",
+        "produces": [
+          "packs/render/embeds/",
+          "packs/render/out/",
+          "packs/render/report/",
+          "packs/render/shots/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: render v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "score",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 2,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 2,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 900,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 900,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 3,
+        "packs": [
+          "thonburian-score",
+          "vyncx-v2-ada9s-score",
+          "vyncx-v2-score"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "score",
+      "summary": "Corpus-derived skeleton block for role score (3 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/score/out/",
+          "packs/score/report/"
+        ],
+        "consumes": [
+          "packs/score/out/",
+          "packs/score/report/"
+        ],
+        "name": "devjev-score-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: score v0'\n",
+        "produces": [
+          "packs/score/out/",
+          "packs/score/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: score v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "candidates",
+        "out"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "scout",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 1,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 300,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 300,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "candidates",
+        "out"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 2,
+        "packs": [
+          "kk-mac-thai-tts-scout",
+          "scout-thai-tts"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "scout",
+      "summary": "Corpus-derived skeleton block for role scout (2 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/scout/candidates/",
+          "packs/scout/out/"
+        ],
+        "consumes": [
+          "packs/scout/candidates/",
+          "packs/scout/out/"
+        ],
+        "name": "devjev-scout-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: scout v0'\n",
+        "produces": [
+          "packs/scout/candidates/",
+          "packs/scout/out/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: scout v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "shadow",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 1,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 2,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 2,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1800,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 1800,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 3,
+        "packs": [
+          "bge-hybrid-shadow",
+          "bge-hybrid-shadow-idc03",
+          "bge-hybrid-shadow-idc03-v2"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "shadow",
+      "summary": "Corpus-derived skeleton block for role shadow (3 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/shadow/out/"
+        ],
+        "consumes": [
+          "packs/shadow/out/"
+        ],
+        "name": "devjev-shadow-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: shadow v0'\n",
+        "produces": [
+          "packs/shadow/out/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: shadow v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "bench",
+        "out"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "smoke",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 1,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 120,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 120,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "bench",
+        "out"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 3,
+        "packs": [
+          "kk-mac-cpu-smoke",
+          "kk-mac-readonly-smoke",
+          "smoke"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "smoke",
+      "summary": "Corpus-derived skeleton block for role smoke (3 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/smoke/bench/",
+          "packs/smoke/out/"
+        ],
+        "consumes": [
+          "packs/smoke/bench/",
+          "packs/smoke/out/"
+        ],
+        "name": "devjev-smoke-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: smoke v0'\n",
+        "produces": [
+          "packs/smoke/bench/",
+          "packs/smoke/out/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: smoke v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "final",
+        "report"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "subs",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 4,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 4,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 1200,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 1200,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "final",
+        "report"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "doc-v2-subs"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "subs",
+      "summary": "Corpus-derived skeleton block for role subs (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/subs/final/",
+          "packs/subs/report/"
+        ],
+        "consumes": [
+          "packs/subs/final/",
+          "packs/subs/report/"
+        ],
+        "name": "devjev-subs-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: subs v0'\n",
+        "produces": [
+          "packs/subs/final/",
+          "packs/subs/report/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: subs v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "tts",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 0,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 1,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 0,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 120,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 120,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 1,
+        "packs": [
+          "kk-mac-thai-tts-shortlist"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "tts",
+      "summary": "Corpus-derived skeleton block for role tts (1 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/tts/out/"
+        ],
+        "consumes": [
+          "packs/tts/out/"
+        ],
+        "name": "devjev-tts-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: tts v0'\n",
+        "produces": [
+          "packs/tts/out/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: tts v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    },
+    {
+      "block_catalog_version": "p1-catalog-v0",
+      "compat": {
+        "produces_consumes_match": true
+      },
+      "consumes": [
+        "out",
+        "report",
+        "vo"
+      ],
+      "guards": [
+        "never set authority keys",
+        "writes verdict either way (success/failure both deliverable)",
+        "no network beyond declared egress",
+        "no secrets; secret names only"
+      ],
+      "id": "vo",
+      "kind": "skeleton",
+      "language": "mixed",
+      "params": [
+        {
+          "default": 3,
+          "dest": "needs.gpu_gb",
+          "kind": "resource",
+          "max": 14,
+          "min": 0,
+          "name": "gpu_gb",
+          "type": "integer"
+        },
+        {
+          "default": 4,
+          "dest": "needs.disk_gb",
+          "kind": "resource",
+          "max": 8,
+          "min": 0,
+          "name": "disk_gb",
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "dest": "needs.ram_gb",
+          "kind": "resource",
+          "max": 8,
+          "min": 0,
+          "name": "ram_gb",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "needs.egress_only_ok",
+          "kind": "flag",
+          "name": "egress_only_ok",
+          "type": "boolean"
+        },
+        {
+          "default": 3000,
+          "dest": "timeout_s",
+          "kind": "scalar",
+          "max": 3600,
+          "min": 60,
+          "name": "timeout_s",
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "dest": "venv",
+          "kind": "flag",
+          "name": "venv",
+          "type": "boolean"
+        }
+      ],
+      "produces": [
+        "out",
+        "report",
+        "vo"
+      ],
+      "provenance": {
+        "as_of": "2026-12-05",
+        "derived": "role, consumes/produces kinds, needs ranges, timeout, venv from real pack.yml; templates are non-executing skeletons",
+        "pack_count": 4,
+        "packs": [
+          "doc-v2-vo-earcheck",
+          "doc-vo-ss1",
+          "doc-vo-v3",
+          "kk-video-c9f99fee6146-voice-clone-probe"
+        ],
+        "source": "/home/tony/CascadeProjects/chaba/scripts/colab/packs"
+      },
+      "requires": [],
+      "role": "vo",
+      "summary": "Corpus-derived skeleton block for role vo (4 packs); parameter contract only, no real commands yet.",
+      "template": {
+        "artifacts": [
+          "packs/vo/out/",
+          "packs/vo/report/",
+          "packs/vo/vo/"
+        ],
+        "consumes": [
+          "packs/vo/out/",
+          "packs/vo/report/",
+          "packs/vo/vo/"
+        ],
+        "name": "devjev-vo-v0",
+        "needs": {
+          "disk_gb": "{{disk_gb}}",
+          "egress_only_ok": "{{egress_only_ok}}",
+          "gpu_gb": "{{gpu_gb}}",
+          "ram_gb": "{{ram_gb}}"
+        },
+        "prep": "set -eu\necho 'prepared block: vo v0'\n",
+        "produces": [
+          "packs/vo/out/",
+          "packs/vo/report/",
+          "packs/vo/vo/"
+        ],
+        "requires": [],
+        "run": "set -eu\necho 'skeleton only: vo v0; verifier gate before run'\n",
+        "timeout": "{{timeout_s}}"
+      },
+      "version": 1
+    }
+  ],
+  "catalog_version": "p1-catalog-v0",
+  "corpus_content_sha256": "7711ad578f54ba36aeb6faf365b4cf2ff98bf4fe2b3ad2f44c69980cd0d63c5b",
+  "schema": "devjev-block-catalog/v0"
+}

@@ -1,0 +1,153 @@
+---
+# con01-p0-provision-sync.yml — provisioning and artifact sync playbook for con01 P0 execution (Ansible-first)
+# Status: READY FOR CHECK / MUTATING EXECUTION UPON APPROVAL. No spend, no secrets printed.
+# Controller: tony-dell (/home/tony/CascadeProjects/chaba)
+# Target: con01 (100.72.146.39)
+# Reference: ncm-code-blocks/devjev/p0-run-manifest.draft.yml, ansible/playbooks/jevos-service.yml
+
+- name: Con01 P0 provisioning and artifact sync
+  hosts: con01
+  gather_facts: true
+  vars:
+    target_user: tony
+    user_home: "/home/{{ target_user }}"
+    jev_dir: "{{ user_home }}/jev-bench/jev"
+    ncm_dir: "{{ user_home }}/ncm-code-blocks/ncm-trained"
+    rolecond_local_src: "/home/tony/tony-projects/ncm-code-blocks/ncm-trained/runs/rolecond/model.pt"
+    packs_local_src: "/home/tony/tony-projects/ncm-code-blocks/ncm-trained/packet-fair-baseline/packs"
+    trained_src: "/home/tony/tony-projects/ncm-code-blocks/ncm-trained"
+    root_src: "/home/tony/tony-projects/ncm-code-blocks"
+
+  tasks:
+    - name: 01. Ensure target directories exist on con01
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0755'
+      loop:
+        - "{{ jev_dir }}"
+        - "{{ ncm_dir }}/runs/rolecond"
+        - "{{ ncm_dir }}/packet-fair-baseline/packs"
+        - "{{ ncm_dir }}/data-pack"
+        - "{{ ncm_dir }}/p0-replay"
+
+    - name: 02. Sync rolecond model to con01
+      ansible.builtin.copy:
+        src: "{{ rolecond_local_src }}"
+        dest: "{{ ncm_dir }}/runs/rolecond/model.pt"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+
+    - name: 03. Sync fair-baseline packs corpus to con01
+      ansible.builtin.synchronize:
+        src: "{{ packs_local_src }}/"
+        dest: "{{ ncm_dir }}/packet-fair-baseline/packs/"
+        delete: false
+        rsync_opts:
+          - "--include=*pack.yml"
+          - "--exclude=*"
+      delegate_to: "{{ inventory_hostname }}"
+
+    - name: 04a. Sync files from ncm-trained
+      ansible.builtin.copy:
+        src: "{{ trained_src }}/{{ item }}"
+        dest: "{{ ncm_dir }}/{{ item }}"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+      loop:
+        - assemble_one.py
+        - composition_lane.py
+
+    - name: 04b. Sync files from root ncm-code-blocks
+      ansible.builtin.copy:
+        src: "{{ root_src }}/{{ item }}"
+        dest: "{{ ncm_dir }}/{{ item }}"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+      loop:
+        - structure_content.py
+        - bestofk.py
+
+    - name: 04f. Sync parent-level modules required by code_revision
+      ansible.builtin.copy:
+        src: "{{ root_src }}/{{ item }}"
+        dest: "{{ user_home }}/ncm-code-blocks/{{ item }}"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+      loop:
+        - structure_content.py
+        - bestofk.py
+
+    - name: 04c. Sync data-pack vocab and roles
+      ansible.builtin.copy:
+        src: "{{ trained_src }}/data-pack/{{ item }}"
+        dest: "{{ ncm_dir }}/data-pack/{{ item }}"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+      loop:
+        - vocab.json
+        - roles.json
+
+    - name: 04d. Create python venv on con01
+      ansible.builtin.command:
+        cmd: python3 -m venv {{ user_home }}/ncm-code-blocks/venv
+        creates: "{{ user_home }}/ncm-code-blocks/venv/bin/python"
+
+    - name: 04e. Install numpy and CPU torch into venv
+      ansible.builtin.command:
+        cmd: "{{ user_home }}/ncm-code-blocks/venv/bin/pip install --quiet numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple"
+      register: pip_install
+      changed_when: "'Successfully installed' in pip_install.stdout"
+
+    - name: 07. Sync exact chaba pack corpus for replay to con01
+      ansible.builtin.synchronize:
+        src: /home/tony/CascadeProjects/chaba/scripts/colab/packs/
+        dest: "{{ user_home }}/ncm-code-blocks/corpus-chaba-packs/"
+        delete: false
+      delegate_to: "{{ inventory_hostname }}"
+
+    - name: 08. Stage fair-baseline recorded outputs for provider-free replay
+      ansible.builtin.copy:
+        src: "{{ trained_src }}/packet-fair-baseline/{{ item }}"
+        dest: "{{ ncm_dir }}/p0-replay/{{ item }}"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+      loop:
+        - live.json
+        - manifest.json
+        - results.json
+        - protocol.md
+
+    - name: 09. Sync P0 replay and live wrappers
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/{{ item }}"
+        dest: "{{ ncm_dir }}/{{ item }}"
+        owner: "{{ target_user }}"
+        group: "{{ target_user }}"
+        mode: '0644'
+      loop:
+        - p0_replay.py
+        - p0_live.py
+        - p0_verify.py
+
+    - name: 05. Verify con01 artifact sync status and checksum
+      ansible.builtin.stat:
+        path: "{{ ncm_dir }}/runs/rolecond/model.pt"
+        checksum_algorithm: sha256
+      register: rolecond_stat_check
+
+    - name: 06. Report provisioning summary
+      ansible.builtin.debug:
+        msg:
+          - "con01_provisioning_complete: true"
+          - "rolecond_model_synced: {{ rolecond_stat_check.stat.exists }}"
+          - "rolecond_remote_sha256: {{ rolecond_stat_check.stat.checksum | default('unknown') }}"
+          - "Next step: JevOS choice arm verification and provider slot setup."
