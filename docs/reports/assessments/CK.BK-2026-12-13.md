@@ -1,7 +1,7 @@
 ---
 sym: CK.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -63,8 +63,12 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
-- What would change my mind:
+- Decision: `[ ] buy`  `[x] watch`  `[ ] reject`
+- Size / entry plan: paper-track only — no position
+- What would change my mind: same trigger as SYNTEC — property/construction
+  order books improving at peers (AMATA, CPN, QH, STECON) AND interest
+  coverage back above 1.0 for two quarters. The leverage is the thing to
+  watch, not the headline P/E. (CK is infrastructure-heavy — MRT/airports —
+  so government capex cycle matters as much as the property cycle.)
 
 <!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
