@@ -127,25 +127,63 @@ def _meta_float(v):
         return None
 
 
+def _response_total(hdrs: dict):
+    """X-Total-Count from a /v1/search response (mddb >= 2.18), or None
+    on older servers / non-numeric values."""
+    for k in ("X-Total-Count", "x-total-count"):
+        v = hdrs.get(k)
+        if v is not None:
+            try:
+                return int(v)
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
 def iter_docs(page: int = PAGE, max_pages: int = MAX_PAGES,
               timeout: int = 60, meta_filter: dict | None = None):
     """Yield raw MDDB docs from the job-runs collection (offset paging).
     `meta_filter` maps to the /v1/search `filter` field — the server-side
     MetaFilter predicate (mddb >= 2.18; an unknown field on older
-    servers, where callers' client-side checks still apply)."""
+    servers, where callers' client-side checks still apply). Filtered
+    fetches also send sort=updatedAt desc: if the window ever exceeds
+    the MAX_PAGES ceiling, truncation keeps the NEWEST in-window docs
+    instead of an arbitrary key-order slice (unfiltered scans keep the
+    cheap key order — they should pass a window anyway). Hitting the
+    ceiling is loud: a stderr warning fires when X-Total-Count shows
+    unfetched docs remain (or when the header is absent and the last
+    page was full)."""
     offset = 0
+    total = None
     for _ in range(max_pages):
         body = {"collection": COLLECTION, "query": "", "limit": page,
                 "offset": offset}
         if meta_filter:
             body["filter"] = meta_filter
-        docs = mddb_post(_base(), "search", body, timeout=timeout)
+            body["sort"] = "updatedAt"
+            body["asc"] = False
+        hdrs: dict = {}
+        docs = mddb_post(_base(), "search", body, timeout=timeout,
+                         hdrs=hdrs)
+        if total is None:
+            total = _response_total(hdrs)
         if not docs:
             return
         yield from docs
         offset += len(docs)
         if len(docs) < page:
             return
+    if total is not None and offset < total:
+        print(f"warn: jobruns fetch truncated — {offset}/{total} docs "
+              f"in window (max_pages={max_pages} x page={page}); "
+              "tighten the window or raise JOBRUNS_MAX_PAGES",
+              file=sys.stderr)
+    elif total is None:
+        # Reaching here means the last page was full — more docs may
+        # exist and no X-Total-Count can prove otherwise.
+        print(f"warn: jobruns fetch hit max_pages={max_pages} without "
+              "X-Total-Count — result may be truncated",
+              file=sys.stderr)
 
 
 def fetch_runs(since=None, job_id: str | None = None,
