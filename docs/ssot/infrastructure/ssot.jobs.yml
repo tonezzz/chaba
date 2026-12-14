@@ -8809,6 +8809,53 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     fresh (21d cache TTL -> monthly refetch); expect ~1-1.5h. Output is
     a watchlist only — eToro spread drag (~0.5-1% stocks, ~1.5%+
     crypto) is disclosed in the report; nothing auto-trades.'
+- id: vi-us-paper-refresh
+  name: VI-US shadow book weekly refresh — score->select->mark->report+commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 60m
+  condition_path: '%h/CascadeProjects/chaba/scripts/vi-us-paper.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-us-paper.py refresh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-us-paper-commit.sh
+  note: 'card vi-us-shadow-book-start-accumulating-us-7dcd7a (OPS-2440,
+    Tony directive 2026-12-14 option 4). Weekly US shadow book —
+    mark-only evidence accumulation while the TH book runs quarters.
+    scripts/vi-us-paper.py scores the 85-name OPS-2425 overlap through
+    vi-us-score.py (EDGAR companyfacts 21d cache + Yahoo bars +
+    quoteSummary sector/shares fill; Financials neutral legs, REITs
+    excluded, Utilities degraded-FCF), applies TH gate semantics
+    (score>=60 & px<=0.77*IV, degenerate-flagged names ineligible,
+    top-quintile fallback <5 gated), and marks an equal-weight USD
+    hypothetical NAV (adjclose total return — dividends included)
+    plus an equal-weight scored-universe benchmark. NO promotion
+    path, NO cash/costs, NO TH book contamination; a future card
+    decides US weight. Output: docs/reports/vi-us-paper-<date>.{md,
+    json} + ledger docs/reports/vi-us-paper-ledger.json, committed by
+    vi-us-paper-commit.sh (vi-paper-commit.sh twin, pathspec
+    docs/reports/vi-us-paper-*, CHABA_ROLE_COMMIT_OK exec escape,
+    git-safe-push). ExecStart[1] runs only on refresh success.
+    DEGENERATE FLAGS (same card): vi-us-score.py degenerate_reasons()
+    marks iv/px outside [0.1,5], |ROE|>100%, div_yield>15% — flagged
+    names are gate-ineligible and excluded from selection; first pass
+    flagged 16/85 (BKNG the only raw gate-passer). TIMING: Sun 06:30
+    Asia/Bangkok, 30min after vi-paper-monitor. Persistent=true.
+    HOST: tony_dell exec checkout (market-data cluster, residential
+    Yahoo path — same as vi-paper-*). timeout 60m: first run is cold
+    (~85 EDGAR fetches + serial adjclose bars — Yahoo 429s on
+    parallel bursts, fetcher is serial with backoff); steady state is
+    facts-cached and much faster. condition_path guards the
+    not-yet-merged script — unit skips cleanly until chaba-repo-sync
+    lands it post-merge. No secrets — public SEC/Yahoo endpoints
+    only. Install via ansible jobs-units-converge (jobs_units_apply)
+    post-merge; runbook:
+    docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml'
+
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
