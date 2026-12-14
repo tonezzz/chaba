@@ -6365,15 +6365,19 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 30m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && python3 experiments/trading-strategy-eval/collect_set_intraday.py >> %h/set-eval/intraday-collect.log 2>&1'
-  note: 'Trading Strategy Evaluation Program slice 2 — forward intraday
-    evidence layer for H0/H1 SET work. Collects Yahoo chart API bars for
-    ^SET.BK, ^SET50.BK, TDEX.BK and all SET50 constituents at 5m/15m/1h
-    into data/set_intraday/<symbol>_<interval>.csv with epoch-UTC schema
-    ts,open,high,low,close,volume. Yahoo only exposes trailing intraday
-    windows (about 30d for 5m, 60d for 15m, 2y for 1h), so the point is
-    append/dedupe forward accumulation before history expires. 17:15 ICT
-    is after the 16:30 SET close; persistent=true catches missed days.
-    Research data collection only — no alerts or trading action.'
+  note: 'Trading Strategy Evaluation Program — forward intraday evidence
+    layer for H0/H1 SET work. Collects Yahoo chart API bars for ^SET.BK,
+    ^SET50.BK, ^SET100.BK, ^MAI.BK, TDEX.BK and the latest known SET100
+    constituent universe from tracked point-in-time constituent data at
+    5m/15m/1h into data/set_intraday/<symbol>_<interval>.csv with epoch-UTC
+    schema ts,open,high,low,close,volume. The collector also retains chart
+    metadata already present in the same responses as forward-accumulating
+    _quote_snapshots.csv plus latest/history market breadth summaries; no
+    extra endpoints or credentials are used. Yahoo only exposes trailing
+    intraday windows (about 30d for 5m, 60d for 15m, 2y for 1h), so the
+    point is append/dedupe forward accumulation before history expires.
+    17:15 ICT is after the 16:30 SET close; persistent=true catches missed
+    days. Research data collection only — no alerts or trading action.'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell

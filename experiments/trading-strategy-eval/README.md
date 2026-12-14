@@ -26,8 +26,11 @@ BEN-2373.
   canonical closed economic-position episodes chained across rebalances while
   the same ticker remains selected.
 - `collect_set_intraday.py` — stdlib-only Yahoo intraday collector for
-  ^SET.BK/^SET50.BK/TDEX.BK/SET50 constituents. It append/dedupes 5m/15m/1h
-  bars so intraday history survives after Yahoo's trailing window expires.
+  ^SET.BK/^SET50.BK/^SET100.BK/^MAI.BK/TDEX.BK plus the latest known SET100
+  constituent universe from the tracked point-in-time constituent file. It
+  append/dedupes 5m/15m/1h bars so intraday history survives after Yahoo's
+  trailing window expires, and also retains quote/market metadata already
+  present in the chart responses.
 
 ## Run
 
@@ -71,11 +74,27 @@ Collect SET intraday bars once manually:
 python3 experiments/trading-strategy-eval/collect_set_intraday.py
 ```
 
+The default symbol set is 5 reference series plus the current/latest-known
+100 SET100 constituents (105 symbols, 315 series at the default 5m/15m/1h
+intervals). Use `--symbols` or `--intervals` for smaller probes.
+
 The production forward-collection job is declared as `set-intraday-collect`
 in `docs/ssot/infrastructure/ssot.jobs.yml` and rendered to
 `systemd/generated/tony_dell/set-intraday-collect.{service,timer}`.
 
-Outputs:
+Intraday collector outputs under `data/set_intraday/`:
+
+- `<symbol>_<interval>.csv` — append/deduped bars, stable schema
+  `ts,open,high,low,close,volume`
+- `_quote_snapshots.csv` — one forward-accumulating row per symbol per run
+  with names, instrument type, official previous close, day open/high/low/volume,
+  52-week bounds, and regular-market metadata returned by the chart API
+- `_market_summary.json` — latest breadth/gainer/loser/index snapshot
+- `_market_summary.csv` — forward-accumulating one-line breadth history
+- `_manifest.json` — collection diagnostics, coverage/asof, errors, per-series
+  row counts
+
+Other outputs:
 
 - `wave1-scorecards.json` — machine-readable unified scorecard
 - `wave1-scorecards.md` — human review summary
