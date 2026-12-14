@@ -1,0 +1,54 @@
+id: deploy-map-conformance-report
+title: Daily deploy-map conformance report — catch the service a deploy would silently skip
+column: backlog
+updated: 2026-12-14 20:57
+brief: The Ada-1756 deploy skipped Michael's live instance on two consecutive runs while exiting 0, because deploy-ada.sh's
+  idc03 unit map named ada-ha-michael (which does not exist there) and omitted ada-ai-kraut (:8003), ada-ha-ada
+  (:8006), ada-chaba (:8008) and the mn Telegram relay. Nobody compares a deploy map to systemctl reality, so map
+  drift is invisible until a deploy does not deploy. The SSOT layer already has a daily diff (audit-hosts.py via
+  chaba-system-report, 06:45) — and it would not have caught this, because every unit involved was declared and
+  running. What is missing is the deploy-m
+priority: high
+tags:
+- deploy
+- inventory
+- host-hygiene
+- ops
+spec: "Goal: one daily, read-only report that answers \"would a deploy silently skip or corrupt a service on this
+  host?\" — and folds the checkout-origin question into the existing repo-sync report instead of creating a second
+  signal for it.\n\nEvidence (2026-12-14, all verified):\n1. scripts/deploy-ada.sh idc03 map listed ada-ha-michael.service
+  (LoadState=not-found on idc03) and omitted ada-ai-kraut.service (:8003, the real Michael backend), ada-ha-ada
+  (:8006), ada-chaba (:8008) and ada-tg-relay-mn. Fixed by PR #360 (b401a8b40b0: map correction + LoadState=not-found
+  \"MISSING\" guard) and PR #361 (2785b6076d7: last two units). Two deploys had already reported success while skipping
+  :8003 entirely.\n2. The deploy itself ran from a stale chaba checkout (/home/tony/tony-projects, branch disk-emergency-clean-t1,
+  2026-12-10), so even the fixed script was not the script that ran.\n3. Existing owners must be respected (one
+  signal per verdict):\n   - scripts/audit-hosts.py, run daily per host by the chaba-system-report job (06:45 on
+  con01), already diffs LIVE USER UNITS vs SSOT declared units and reports deltas. It cannot see deploy maps, and
+  this incident's units were all declared+running.\n   - ansible-repo-sync-report.timer (OPS-1737, daily 06:45 on
+  idc02, report-only; board card only on attention hosts) already reports stale/dirty/diverged checkouts. It does
+  not check origin canonicality daily; that was a one-off fleet audit (con01 was the only non-bare origin; fixed
+  2026-12-04).\n\nChanges to implement:\n1. New read-only auditor — scripts/deploy/deploy-map-audit.py (naming flexible)
+  — that parses each deploy path's declared unit map. Start with scripts/deploy-ada.sh (the only script with an
+  explicit hard-coded map today); then promote-lane.sh scope selectors and render-jobs.py declared jobs -> rendered
+  unit names. Keep the map parser tolerant (comments, heredocs, MISSING guard).\n2. On each deploy target host,
+  gather `systemctl --user list-unit-files` state + LoadState for the namespaced fleet units the maps cover (ada-*,
+  plus whatever each map scopes). Report three classes, owned here: MAPPED-MISSING (map claims a unit the host does
+  not have — a deploy would print MISSING or skip), LIVE-UNMAPPED (a live/enabled fleet unit no map mentions — deploys
+  neither update nor verify it), MAP-UNPARSEABLE (script changed shape, parser stale). Do NOT re-report live-vs-SSOT
+  drift; link to audit-hosts' report for that.\n3. Publish: quiet on clean; on drift, one card per host (deduped
+  like audit-hosts' emit_audit_card/sweep_audit_cards) plus a section on the system-report page. Same day as, or
+  shortly after, the 06:45 audits (e.g. 07:10 Asia/Bangkok) on the same host family as chaba-system-report so there
+  is one owner per verdict.\n4. Checkout-origin check: fold into the existing ansible-repo-sync-report job (OPS-1737)
+  as an extra finding — any runtime checkout whose `git remote get-url origin` is not the canonical GitHub repo
+  (git@github.com:tonezzz/chaba.git or the host's canonical repo) is an attention host. Do not start a second origin
+  report.\n5. Read-only only. Any remediation (removing a stale unit, fixing an origin) stays behind a separate
+  card/decision; nothing here touches hosts.\n\nDone-condition: a clean fleet run reports nothing and exits 0; a
+  synthetic drift (add a fake map entry, or enable one unmapped ada-* unit on mn-ha-dev) surfaces as a card on the
+  next cycle and names the exact unit and host; the repo-sync report flags a non-canonical origin without a second
+  job existing.\n\nOut of scope: removing stale units (that decision class belongs to host-hygiene cards), editing
+  deploy maps automatically, and anything that writes to a host."
+ref: OPS-2485
+comms:
+- at: 2026-12-14 20:57
+  from: tony
+  text: card captured via board-api
