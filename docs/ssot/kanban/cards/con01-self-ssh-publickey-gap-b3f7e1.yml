@@ -1,0 +1,30 @@
+id: con01-self-ssh-publickey-gap-b3f7e1
+title: con01 cannot ssh to itself - runner-tools-converge check fails (publickey denied)
+column: backlog
+updated: 2026-12-14 20:21
+brief: 'runner-tools-converge on con01 exits 1: deploy-runner-tools.yml targets con01 over ssh as tony@100.72.146.39
+  and gets Permission denied (publickey). Same class as the documented idc02 self-ssh issue. No runner-tool drift
+  is actually involved.'
+priority: medium
+tags:
+- ssh
+- fleet
+- runner
+spec: 'CONTEXT: found 2026-12-14 investigating job-auto-health-con01 (runner-tools-converge, consec-fail=3). Reproduce
+  on con01: cd ~/CascadeProjects/chaba/ansible && ansible-playbook playbooks/deploy-runner-tools.yml --check --diff
+  --limit con01 -> UNREACHABLE tony@100.72.146.39: Permission denied (publickey). The check-mode failure never reaches
+  the tool comparison, so the card''s ''runner tool drift'' framing is wrong for this host.
+
+
+  FIX: make con01''s ssh mesh reach itself the SSOT way - add the host key to its own authorized_keys through the
+  ssh-mesh playbook (guard: ansible-ssh-mesh-verify; do not hand-edit keys), or target localhost with -c local if
+  self-ssh is not meant to be part of the mesh. Verify by re-running the check and then: systemctl --user start
+  runner-tools-converge.service on con01 -> exit 0.
+
+
+  DONE WHEN: runner-tools-converge on con01 exits 0 and job-auto-health-con01 recovers the finding.'
+ref: OPS-2461
+comms:
+- at: 2026-12-14 20:21
+  from: tony
+  text: card captured via board-api
