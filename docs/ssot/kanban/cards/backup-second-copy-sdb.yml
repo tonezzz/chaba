@@ -1,0 +1,36 @@
+id: backup-second-copy-sdb
+title: Backups single-copy on degrading sdb — verify SMART + add off-host restic repo
+column: backlog
+updated: 2026-12-14 13:43
+brief: 'Weakpoint sweep 2026-12-14: /dell-backup = /dev/sdb1 (916G, 37% used) is the ONLY restic repo for tony-dell
+  critical+home tiers AND holds the lab data (experiments/gold-thb-usd-causality/data — gitignored, irreplaceable
+  history). The ''Drive tony-dell sdb degrading'' card was closed by Tony — but no second copy exists. If sdb dies,
+  both the live data AND its only backup go together.'
+priority: high
+tags:
+- backup
+- tony-dell
+spec: 'VERIFY FIRST: smartctl -H/-A /dev/sdb — is it actually degrading now or was the card closed after a fix/replacement?
+  Check restic snapshots freshness (dell-restic-backup.sh critical|home runs).\n\nWORK: add a second restic repository
+  OFF the failing disk — options: (a) idc02 or idc03 via restic over ssh/tailscale (mddb-backup-offload already
+  ships idc03->idc02, same pattern), (b) rclone to cloud if a remote exists in SSOT. Keep it simple: weekly restic
+  copy or restic copy snapshots to a second repo. Lab data dir specifically deserves inclusion (critical tier may
+  already cover ~/CascadeProjects — verify data/ isn''t excluded).\n\nDone-when: restic snapshots exist on a second
+  host AND a restore-test of one lab CSV is documented on the card.'
+ref: OPS-2402
+comms:
+- at: 2026-12-14 13:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 13:43
+  from: chaba
+  text: classified as devin (kw:experiment conf 1.00)
+- at: 2026-12-14 13:43
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: kw
+claim: {}

@@ -1,0 +1,22 @@
+id: news-feed-health-monitor
+title: Feed-health monitor — dead feeds currently die silently
+column: backlog
+updated: 2026-12-14 13:43
+brief: 'Weakpoint sweep: nothing watches whether news feeds actually return items. Lab JSONL (7d) shows thb/set
+  pools dominated by Facebook/aggregators (60 items/7d total, top source LINE TODAY=10); a feed can go dark and
+  sentiment quality degrades invisibly. WP fin-* feeds and market-news-feeds share the same blind spot.'
+priority: medium
+tags:
+- news
+- monitoring
+spec: 'Add a weekly (or daily-light) feed-health check: for each feed in scripts/ada/news-feeds.json + the lab Google-News
+  queries, count items produced in trailing 7d; flag feeds below floor (e.g. <3 items/wk for active feeds, or zero
+  for 3+ consecutive checks). Output: card comms or a section in an existing digest (fleet-jobs-report or market-report)
+  — NOT a new alert channel.\n\nAlso report source-diversity stats per asset (the Facebook/aggregator concentration
+  found in news_headlines_2026-12.jsonl) so relevance decay is visible, not just outages.\n\nDone-when: a deliberately-broken
+  test feed produces a visible flag within one check cycle; baseline report posted on card.'
+ref: AUD-2403
+comms:
+- at: 2026-12-14 13:43
+  from: tony
+  text: card captured via board-api

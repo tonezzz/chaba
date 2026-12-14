@@ -1,0 +1,22 @@
+id: idc03-capacity-review
+title: idc03 capacity ceiling — load 6-8 sustained, job timeouts cluster there
+column: backlog
+updated: 2026-12-14 13:43
+brief: 'Weakpoint sweep: idc03 runs board-api + 4 mddb instances + WP + netdata + the densest job set; load avg
+  6-8, mddbd ~90% CPU, runner-agent gates claims at load/core>0.7. The silent-timeout cluster (prune-old-docs, bge-shadow,
+  fleet-jobs-report, chaba-nag, job-run-distill) all died there. Capacity, not bugs, is the binding constraint.'
+priority: medium
+tags:
+- capacity
+- idc03
+spec: 'REVIEW (report-first, no moves without approval): inventory idc03''s CPU/memory consumers — which mddb banks,
+  which jobs, which services could relocate to con01/mn01 (both have headroom and already run dispatch work). Candidates:
+  mddb-panel (UI-only), some low-frequency jobs, netdata (can it poll remotely?). Deliverable: a table of top-10
+  CPU consumers + relocation candidates with estimated load relief, posted as card comment. Any actual unit migration
+  is a SEPARATE follow-up card after Tony picks.\n\nDone-when: capacity table on card + recommendation; no changes
+  made.'
+ref: OPS-2404
+comms:
+- at: 2026-12-14 13:43
+  from: tony
+  text: card captured via board-api
