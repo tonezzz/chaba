@@ -1,7 +1,7 @@
 id: merge-test-gate-timeout
 title: Merge test-gate smoke set outgrew its 240s budget — merges held on infra flake
 column: doing
-updated: 2026-12-14 15:28
+updated: 2026-12-14 15:29
 brief: 'Recurring ''test gate failed — merge held: suite timeout (240s)'' on OPS-2325, OPS-2402, OPS-2320 attempts.
   The chaba smoke set accreted ~9 test files since its ~70s/240s tuning (Nov) and now runs on loaded hosts (idc03
   ~94% CPU). Code comment already calls timeout ''infra flake, not a test verdict'' — but the gate still holds merges
@@ -39,6 +39,16 @@ comms:
 - at: 2026-12-14 15:28
   from: idc02
   text: claimed
+- at: 2026-12-14 15:29
+  from: chaba
+  text: started devin-task-20261214-152855-dispatch-repos-py-repo-tests-c on idc02 (dispatch)
+- at: 2026-12-14 15:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch merge-sweep "suite timeout (240s)" holds are infra flake, not test
+    verd; "suite timeout (240s)" on the chaba merge gate is load flake, not signal — the s; chaba merge test gate
+    (240s smoke set) times out on loaded idc03 even for doc-on; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; [test-embed-pool-render-stale-dead-hosts] primer injected 8 lesson(s): The
+    chaba; The chaba merge test gate runs a FIXED file list in dispatch_'
 action:
   type: dispatch
   status: running
@@ -47,5 +57,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261214-152855-dispatch-repos-py-repo-tests-c
 claim:
   since: 2026-12-14 15:28
+  session: 20261214-152855-dispatch-repos-py-repo-tests-c
