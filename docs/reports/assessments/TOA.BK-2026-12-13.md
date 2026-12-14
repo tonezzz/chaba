@@ -2,6 +2,8 @@
 sym: TOA.BK
 date: 2026-12-13
 verdict: "watch"
+verdict_date: 2026-12-13
+watch_price_below: 14.0
 generated_by: scripts/vi-assess.py
 ---
 

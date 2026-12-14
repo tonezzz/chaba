@@ -6190,7 +6190,7 @@ jobs:
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 1h
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label up >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label dn >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label abs2 >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
     stdlib-only, append-only dedupe), then analyze.py (returns.csv,
@@ -6225,11 +6225,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     newest month(s) (monthly walk-forward is deterministic), and
     walk-forward emits scores for the trailing label-NaN days so the
     newest bar is always scored. Log: ~/gold-eval/jump-hazard.log.
-    --leg thb --label {up,dn,abs2} (OPS-2340 / gold-jump-hazard-thb-leg)
-    runs the same three labels on the XAU/THB (THB-per-oz) leg —
-    thb_-namespaced outputs into data/jump_hazard_thb_*.csv, log
-    ~/gold-eval/jump-hazard-thb.log; needs data/xau_usd_spliced.csv +
-    data/usd_thb_x_full.csv (gitignored). Same observational tier.
     NOT a trading signal — no score_window/paper_trade/alert changes.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
@@ -8379,6 +8374,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper.py refresh
   - /bin/bash %h/CascadeProjects/chaba/scripts/vi-paper-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-verdict-report.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-verdict-commit.sh
   note: 'card vi-paper-quarterly-refresh-job-ssot-jobs-d71b35 (OPS-2286
     phase-3 follow-up). Quarterly refresh of the TH-scoped paper tracker
     (scripts/vi-paper.py): live vi-score.py scoring of the ~80-name SET
@@ -8411,7 +8408,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     refresh ~2.5min on idc03). Kill criteria are evaluated inside
     vi-paper.py and carried in the ledger + report — the job needs no
     extra wiring. No secrets required (public Yahoo/siamchart endpoints
-    only). Runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
+    only). VERDICT LOOP (card
+    vi-verdict-calibration-loop-watch-trigge-50757d, added
+    2026-12-14): ExecStart[2]/[3] run scripts/vi-verdict-report.py —
+    scans docs/reports/assessments/*.md for human verdicts
+    (front-matter `verdict:` + Decision checkbox), anchors each on its
+    verdict_date, and emits docs/reports/vi-verdict-report-<date>.{md,
+    json}: (a) verdict-vs-forward-return calibration off the
+    data/vi-backtest bar cache (adjclose, +3/6/12m horizons maturing
+    over time), (b) open watch-verdicts with machine-readable triggers
+    (watch_price_below/above front-matter, watch_peers + .BK tickers
+    in the change-my-mind text -> scorecard row + quarterly-NI
+    YoY/TTM trend from data/vi-verdicts/earnings/). Advisory only —
+    no auto-buy, nothing feeds scoring. Ordered AFTER vi-paper-commit
+    so a verdict-step failure can never strand uncommitted paper
+    artifacts; verdict steps run only if refresh+paper-commit
+    succeeded (oneshot chain). vi-verdict-commit.sh is the
+    vi-paper-commit.sh pathspec twin for docs/reports/vi-verdict-report-*
+    (CHABA_ROLE_COMMIT_OK exec escape + git-safe-push). Runbook:
+    docs/ssot/jobs/analysis/2026-12-14-vi-verdict-report.yml. Prior
+    runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
 
 
 - id: vi-paper-monitor
