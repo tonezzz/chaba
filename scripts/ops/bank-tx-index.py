@@ -1142,6 +1142,10 @@ def main():
         value_date TEXT, description TEXT, channel TEXT, counterparty TEXT,
         debit REAL, credit REAL, balance REAL, source TEXT, doc TEXT,
         UNIQUE(bank, posted_date, debit, credit, balance, doc))""")
+    prev = {}
+    if not (alerts_only or stmts_only):
+        prev = dict(con.execute(
+            "SELECT source, COUNT(*) FROM txns GROUP BY source").fetchall())
     con.execute("DELETE FROM txns")
     n_s = n_a = 0
     if not alerts_only:
@@ -1189,6 +1193,15 @@ def main():
     con.commit()
     total = con.execute("SELECT COUNT(*) FROM txns").fetchone()[0]
     print(f"txns.db: {n_s} statement rows + {n_a} alert rows -> {total} total")
+    # regression guard: a parser silently yielding nothing (the kasikorn
+    # generic-fallback bug went unnoticed for years) shows up as a source
+    # count collapse. Warn only on full rebuilds of sources with real data.
+    for src, was in prev.items():
+        now = con.execute(
+            "SELECT COUNT(*) FROM txns WHERE source=?", (src,)).fetchone()[0]
+        if was >= 50 and now < was * 0.7:
+            print(f"WARNING: {src} rows collapsed {was} -> {now} — "
+                  f"possible parser regression", file=sys.stderr)
 
 
 if __name__ == "__main__":
