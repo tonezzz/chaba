@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: backlog
-updated: 2026-12-14 08:46
+updated: 2026-12-14 09:24
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -299,6 +299,13 @@ comms:
     ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
     manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-173630-two-fixes-to-ansible-playbooks
     transcript if the work matters.'
+- at: 2026-12-14 09:24
+  from: devin
+  text: 'SALVAGE POINTER (sweep 2026-12-14): attempt-1 died post-work pre-commit (rate-limit exit). UNCOMMITTED
+    work survives on con01 at ~/CascadeProjects/dispatch-wt-20261213-163437-two-fixes-to-ansible-playbooks — ansible/playbooks/jobs-units-converge.yml
+    +175/-37 implementing BOTH spec items: (1) copy/activate contract split — ungated inert copy (new units auto-apply
+    via converge-check) + jobs_units_apply-gated enable/start; (2) single conditional daemon_reload replacing ~160
+    per-item reloads, plus a'
 action:
   type: dispatch
   status: failed
