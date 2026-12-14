@@ -360,8 +360,12 @@ def merge_series(fname, dry=False, bars=None):
                 n_fill += 1
             if n_fill:
                 added += n_fill
-                print(f"  {fname}: FRED {sid} filled {n_fill} missing "
-                      f"day(s) in trailing {FRED_FX_WINDOW_DAYS}d")
+                # stderr/WARN: a fill means the primary source missed a
+                # tradable day — self-healed but worth a human glance
+                print(f"  WARN {fname}: FRED {sid} filled {n_fill} "
+                      f"missing day(s) in trailing "
+                      f"{FRED_FX_WINDOW_DAYS}d — Yahoo gap, verify",
+                      file=sys.stderr)
             # reconciliation: every file row in the window vs fixing
             for d in sorted(x for x in rows
                             if cutoff <= x <= today_s):
