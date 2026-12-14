@@ -43,6 +43,32 @@ history is a seam between two different instruments.
 - Weekend/holiday rows are still AV spot prints carried forward —
   context, not fresh prices.
 - `collect.py` now sources BOTH `xau_usd.csv` and `xau_usd_ohlc.csv`
-  from GC=F, so new appends are single-instrument. A >15% single-day
-  jump warning guards against future bad prints (gold's worst real
-  day was ~12%, 2026-01-30).
+  from GC=F via ONE shared fetch, so new appends are single-instrument
+  and cannot diverge. The >15% single-day jump check REJECTS the row
+  for the xau pair (gold's worst real day ~12%, 2026-01-30) and stays
+  warn-only for other series (VIX/GDX/HG move that much legitimately).
+
+## usd_thb.csv / usd_eur.csv: Yahoo FX Friday hole -> FRED fixings (2026-12-14)
+
+- **Hole**: for every FX week 2026-08-28 -> 2026-10-23 (9 Fridays),
+  Yahoo served THB=X and EURUSD=X with NO Friday-session bar — and a
+  different timestamp convention (23:00 UTC same-day vs the usual
+  00:00 UTC), which also produced Sunday-dated rows for the
+  new-week-open session (kept: they are real bars, just not mergeable
+  with xau's calendar). Self-healed ~2026-10-24; cause unknown
+  (vendor-side).
+- **Impact before repair**: `load()` merges xau x thb on date, so all
+  9 Fridays dropped out of the eval df. Post-repair re-run of the full
+  `eval_mtf.py` variant grid (both fills): every variant's pnl/rt/trades
+  identical to pre-repair — the hole sat inside holding periods, never
+  on a signal date.
+- **Repair**: 9 Friday rows inserted per file from FRED fixings —
+  `usd_thb.csv` flat OHLC at DEXTHUS (THB per USD noon buying rate),
+  `usd_eur.csv` close = 1/DEXUSEU (file stores USD->EUR). FRED fixing
+  vs Yahoo ~7pm-ET close basis ~0.1-0.3%; treat these 9 rows as
+  FRED-sourced. `collect.py`'s append-only merge will never overwrite
+  them (existing rows frozen) and Yahoo has no conflicting bar to
+  append anyway.
+- **Guard gap**: the OPS-2336 reject guard catches bad prints, not
+  missing days — a repeating weekly hole is silent. Stale-file warning
+  added 2026-12-14; weekday-pattern coverage check carded as follow-up.
