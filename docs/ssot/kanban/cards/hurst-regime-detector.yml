@@ -1,0 +1,28 @@
+id: hurst-regime-detector
+title: Hurst exponent regime detector — trend vs mean-revert gate for all Gods
+column: backlog
+updated: 2026-12-14 20:47
+brief: 'Cross-cutting upgrade identified 2026-10-14: Hurst exponent (H<0.45 mean-reverting, ~0.5 random, >0.55 trending)
+  tells whether a series is in spring-mode or trend-mode — exactly the regime question every God faces. Current
+  regime gates are crude (sector-mom12 uses fixed 6m momentum >0). Build rolling Hurst (R/S + DFA) on our price
+  panel and test it AS a gate on existing strategies before adopting.'
+priority: high
+tags:
+- trading
+- regime
+spec: 'Build a rolling Hurst exponent feature and evaluate it as a regime gate. Data: experiments/gold-thb-usd-causality/data/*.csv
+  (xau_usd, usd_thb, set50, set100, mai) — compute log returns, rolling H via R/S analysis AND DFA (two methods,
+  report agreement; window ~126-252 days, min history respected). Deliverables: (a) hurst.py module in experiments/trading-strategy-eval/
+  producing per-date H series with regime labels (mean_reverting/random/trending at 0.45/0.55 thresholds); (b) descriptive
+  report — H distribution per asset, regime durations, transition frequency (is H stable or noisy?); (c) GATE TEST
+  — the actual value: apply H-gate to existing strategies and measure delta: sector-mom12-regime6m (does H<0.45
+  filter improve its -5.3%/yr bear-regime losses?), MAI dual-mom (does H improve the +75%/0.63?), mean-reversion
+  candidates from god-mean-reversion card if landed. Compare H-gate vs existing momentum-gate head-to-head. (d)
+  latency check — H is backward-looking; measure how stale the regime label can be before it misleads (regime-change
+  lag). Done-when: module + report + gate-test verdict (adopt-as-gate / useful-descriptor-only / reject) + wiki/registry
+  note if adopted. Cheap compute, honest elimination.'
+ref: OPS-2476
+comms:
+- at: 2026-12-14 20:47
+  from: tony
+  text: card captured via board-api
