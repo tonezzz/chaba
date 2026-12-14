@@ -1,7 +1,7 @@
 id: idc03-uncarded-failed-units
 title: 'idc03: 3 failed units with no timer-alert card — ada-jobs-verify, board-janitor, jev-lane-probe'
 column: doing
-updated: 2026-12-14 09:25
+updated: 2026-12-14 09:30
 brief: Timer-failure sweep 2026-12-13 found 3 failed services on idc03 that have NO timer-alert card (alert registry
   may not cover them). Diagnoses already in hand — triage each.
 priority: medium
@@ -177,6 +177,13 @@ comms:
   from: devin
   text: attempt 1 started on mn01 — investigating ada-jobs-verify, board-janitor merge-sweep timeout, jev-lane-probe,
     and timer-alert registry gap
+- at: 2026-12-14 09:30
+  from: devin
+  text: 'done: (1) ada-jobs-verify = transient board-api 502, self-healed. (2) board-janitor merge-sweep timeout
+    = real bug — OPS-2321 per-ref merge-base loop over ~1507 origin dispatch/* refs (>6min vs 180s cap); FIXED on
+    this branch with batched git branch --no-merged (~0.5s), diagnosis posted to timer-alert-idc03-board-janitor.
+    (3) jev-lane-probe = jevos :8017 wedged ~2h on 12-13, recovered (restarted 12-14 04:30); watch persistent fallbacks
+    ~72/84. Timer-alert coverage exists for all 3 — the no-card '
 action:
   type: dispatch
   status: running
