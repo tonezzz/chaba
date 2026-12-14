@@ -1,7 +1,7 @@
 id: timer-alert-idc03-gmail-mail-watch
 title: Timer gmail-mail-watch on idc03 failing
-column: backlog
-updated: 2026-12-14 19:39
+column: doing
+updated: 2026-12-14 19:40
 priority: high
 tags:
 - timer-alert
@@ -113,8 +113,11 @@ comms:
 - at: 2026-12-14 19:39
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 19:40
+  from: idc02
+  text: claimed
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -156,12 +159,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 only profile. | devin-task-timer-alert-idc03-gmail-mail-watch-1797160468.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-tas'
+  runner: idc02
 claim:
-  since: 2026-12-13 18:14
+  since: 2026-12-14 19:40
 spec: The goal is to investigate the timeout failure of `gmail-mail-watch.service` on `idc03` by inspecting its
   systemd journal via `journalctl --user -u gmail-mail-watch.service` and checking the CMS `timer-timeline-idc03`.
   The host is idc03 and the matching repo is chaba. Constraints include operating within read-only ops constraints
