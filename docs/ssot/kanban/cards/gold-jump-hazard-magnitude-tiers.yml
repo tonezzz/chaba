@@ -2,7 +2,7 @@ id: gold-jump-hazard-magnitude-tiers
 title: 'jump-hazard: magnitude term-structure (0.5/1.0/1.5/2.5%) + volume features — where does the edge live below
   the 2.5% tail?'
 column: backlog
-updated: 2026-12-14 19:15
+updated: 2026-12-14 19:40
 spec: 'Tony 2026-12-14: ''we have explored the big jumps, how about the mid-size and small size jumps? how can we
   classify and test our strategies this way too? also don''t forget the volume.''
 
@@ -54,3 +54,15 @@ comms:
     the top-5% of vol-standardized residuals (u~1.82); score = zeta cap whenever thr/rv20 < u. Measured cap fractions:
     thr0.5% -> 97% of days capped (flat score), 1.0% -> 78%, 1.5% -> 42%, 2.5% -> 11% (working regime). Result:
     lift 2.9-4.9 at 2.5% (reproduces production), lift=None/nan at 1'
+- at: 2026-12-14 19:40
+  from: devin
+  text: 'SYSTEMATIC TEST PROTOCOL (agreed with Tony 2026-12-14):
+
+
+    SCORERS: (1) evt-GPD production baseline; (2) evt-GPD @ EVT_Q 0.85/0.80 — lowers GPD threshold u, extends resolution
+    toward ~1.0-1.2%, nearly free, must-check first; (3) empirical residual CDF — score=h*freq(e_train>thr/rv20)+smoothing,
+    resolves any threshold; (4) LR/HGB feature walk-forward per threshold; (5) +-vol_ratio_d ablation (gc_f_daily_ohlcv.csv,
+    >=1000 floor, NaN pre-2000).
+
+
+    GRID: thr{0.5,1.0,1.5,2.5%} x dir{up,dn,abs} x h{1,5} x'
