@@ -46,7 +46,12 @@ host_config() {
     # wants-symlink only); real :8003 backend is ada-ai-kraut.service.
     # ada-ha-ada.service (:8006, lab) was live but omitted — added.
     # Verified 2026-12-14 via systemctl --user list-units/cat + ss -ltnp.
-    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-ha-tony.service|,,,8007,8003,8006,8002" ;;
+    # 2026-12-14 (follow-up): ada-tg-relay-mn.service (relay, no HTTP port,
+    # mn-ha/KrautMNBot, same ada-voice checkout) and ada-chaba.service
+    # (:8008, pwa_server, house/ops-brain LINE persona, same ada-voice
+    # checkout) were enabled+active but unmapped — added. Verified read-only
+    # on idc03 (systemctl cat/is-enabled/show + ss -ltnp).
+    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-tg-relay-mn.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-chaba.service,ada-ha-tony.service|,,,,8007,8003,8006,8008,8002" ;;
   esac
 }
 
