@@ -1,0 +1,20 @@
+id: bank-tx-nonkasikorn-statement-parsers
+title: 'bank-tx: extend statement parsers beyond kasikorn (bbl CreditAdvice, kkp DEP advices, thanachart-sec triage)'
+column: backlog
+updated: 2026-12-14 14:35
+brief: 'Verified 2026-12-14: pdf-index.db holds 519 ''ok'' non-kasikorn docs but bank-tx-index.py parse_statements()
+  is kasikorn-only (WHERE d.bank=''kasikorn''). Transaction-bearing subsets: bangkokbank CreditAdvice ~11 monthly
+  card statements, kkp DEP002/DEP008 ~20 monthly deposit advices, thanachart-sec 232 docs (mixed — TNS_* statement-ish
+  vs factsheets/research, needs triage). krungthai ''ok'' docs are mostly T&C/forms not statements. All ''ok'' docs
+  are already FTS-searchable; gap is structured txn rows only.'
+priority: medium
+spec: '1) Write parse_bbl_statements() for bangkokbank CreditAdvice PDFs and parse_kkp_statements() for kkp DEP
+  advices — same yield-dict contract as parse_statements(). 2) Triage thanachart-sec 232 docs: classify statement-bearing
+  vs research; parse only the former. 3) Route in main() stmt_iter chain. 4) Verify row counts + regression guard
+  stays quiet; add parser tests to tests/ops/test_bank_tx_index.py. Data: tony-dell ~/bank-harvest/pdf-index.db
+  (FTS text via fts join), docs table for bank/name/status.'
+ref: OPS-2413
+comms:
+- at: 2026-12-14 14:35
+  from: tony
+  text: card captured via board-api
