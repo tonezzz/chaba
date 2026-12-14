@@ -1,0 +1,22 @@
+id: info-find-fanout-convergence
+title: 'Converge find paths: info-find skill should route through fanout.py'
+column: backlog
+updated: 2026-12-14 16:40
+priority: high
+spec: 'Two parallel find systems exist and don''t talk: the info-find skill (.devin/skills/info-find/, what agents
+  actually follow) hand-rolls MDDB search_docs + SSOT grep + code grep, while scripts/search/fanout.py probes ALL
+  declared sources concurrently (mddb live-discovery, repo, board, gdrive, hotmail, pdf-index, alerts) but is invoked
+  by nothing — no timer, no skill step, agents must know to call it. The search-flow-converge card envisioned ''fanout.py
+  (or extend info-find.mjs)'' and never finished.
+
+
+  Fix: make fanout.py a first-class step in the info-find flow — either (a) skill step that runs fanout.py and merges
+  its hits with the planner''s MDDB/SSOT results, or (b) fold fanout''s source probes into info-find.mjs directly.
+  Prefer (a): fanout.py is already the tested read-side; the skill just needs to call it and dedupe/merge hits by
+  ref. Acceptance: an info-find query returns fanout hits (bank alerts, pdf-index, hotmail-meta) without the agent
+  knowing fanout exists; --quick mode still skips remote probes.'
+ref: OPS-2428
+comms:
+- at: 2026-12-14 16:40
+  from: tony
+  text: card captured via board-api
