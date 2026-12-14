@@ -1,7 +1,7 @@
 id: merge-test-gate-timeout
 title: Merge test-gate smoke set outgrew its 240s budget — merges held on infra flake
 column: doing
-updated: 2026-12-14 15:29
+updated: 2026-12-14 15:35
 brief: 'Recurring ''test gate failed — merge held: suite timeout (240s)'' on OPS-2325, OPS-2402, OPS-2320 attempts.
   The chaba smoke set accreted ~9 test files since its ~70s/240s tuning (Nov) and now runs on loaded hosts (idc03
   ~94% CPU). Code comment already calls timeout ''infra flake, not a test verdict'' — but the gate still holds merges
@@ -49,6 +49,12 @@ comms:
     (240s smoke set) times out on loaded idc03 even for doc-on; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
     primer injected 8 lesson(s): The; [test-embed-pool-render-stale-dead-hosts] primer injected 8 lesson(s): The
     chaba; The chaba merge test gate runs a FIXED file list in dispatch_'
+- at: 2026-12-14 15:35
+  from: devin
+  text: 'in progress: measured current 21-file smoke set on idc02 = 539 tests / 175s wall (load ~3.5). Per-file:
+    dispatch_close_out 60s, queue_time_classify 41s, merge_sweep 36s, stalled_claim_lifecycle 19s — other 17 files
+    ~16s total. Now measuring same set on idc03 under load ~7, then pruning to merge-critical core + load-aware
+    timeout.'
 action:
   type: dispatch
   status: running
