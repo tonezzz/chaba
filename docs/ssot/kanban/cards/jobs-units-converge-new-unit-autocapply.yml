@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: doing
-updated: 2026-12-14 09:40
+updated: 2026-12-14 09:45
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -332,6 +332,13 @@ comms:
     have no .json attr (con01 probe always fell back to all-files). Verified live: idc03 --check --diff rc=0 in
     10.6s flagging exactly the 2 new embed-pool-capacity-kk-mac files (was >420s timeout); mn01 rc=0 in 7.9s flagging
     3 enable-drifted timers; bulk path exercised. Committing next'
+- at: 2026-12-14 09:45
+  from: devin
+  text: 'DONE — shipped option (a) split contract + scale fix, commit f4e5c7ea912 on dispatch/25691214-092513-two-fixes-to-ansible-playbooks.
+    Merged both salvaged attempts (con01 hash-probe + mn01 batched probes/scope:user reload) and fixed a salvage
+    bug (.json attr does not exist on registered shell results — probe always fell back). Verified live: idc03 --check
+    --diff rc=0 in 10.6s flagging exactly the 2 new embed-pool-capacity-kk-mac files (was >420s timeout); mn01 rc=0
+    in 7.9s flagging 3 enable-drift'
 action:
   type: dispatch
   status: running
