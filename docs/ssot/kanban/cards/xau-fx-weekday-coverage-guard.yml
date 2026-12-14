@@ -1,7 +1,7 @@
 id: xau-fx-weekday-coverage-guard
 title: 'collect.py: weekday-coverage guard for FX series (weekly-hole class)'
 column: backlog
-updated: 2026-12-14 09:37
+updated: 2026-12-14 10:06
 brief: 'OPS-2336 follow-up. The 2026-08-28..10-23 Yahoo FX hole (every Friday missing from THB=X + EURUSD=X, self-healed)
   was invisible to all existing guards: rows kept appending Mon-Thu so the file never looked stale, the >15% print
   guard only catches bad values not absent days, and first_gap_start only triggers on >10-day holes. Repaired 9
@@ -34,3 +34,12 @@ comms:
 - at: 2026-12-14 09:37
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 10:06
+  from: devin
+  text: 'Implemented differently than spec''d — auto-repair instead of detect-only, landed master 6f6667ace27 (collect.py).
+
+
+    For usd_thb/usd_eur (the two series that actually hole), merge_series now: (1) FILLS any weekday missing in
+    the trailing 120d from FRED fixings (DEXTHUS / 1-DEXUSEU via convert(), flat OHLC for thb) — the Aug-Oct hole
+    class self-heals next run instead of needing manual repair; (2) RECONs every file row vs the fixing, WARN >1%
+    div (catches frozen bad prints too); (3) WARNs on stderr '
