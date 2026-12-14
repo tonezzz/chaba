@@ -1,7 +1,7 @@
 id: strategy-eval-holdout-registry-hygiene
 title: 'Strategy-eval hygiene: retire PIT-dead variants + enforce true holdout windows'
 column: doing
-updated: 2026-12-14 16:17
+updated: 2026-12-14 16:27
 brief: 'Follow-on to BEN-2373 slice-3 basket-oracle (merged e630f9ee48f). Two registry/schema gaps found 2026-12-14:
   (1) stock-level mom6/dualmom/trend variants are proven dead on true PIT universe (mom6: +183%->+28.9%, sharpe
   0.58->0.22, docs/reports/2026-12-13-set-momentum-pit-universe.md) but remain live entries in experiments/trading-strategy-eval/strategy-registry.json
@@ -45,6 +45,11 @@ comms:
     in chaba (unlike root `reports/`); prior-run JSON art; `secrets-converge --check -e secrets_apply=true --diff`
     is the zero-write way to; `~/var/chaba/reports/timeline.jsonl` is the report-event timeline (node/layer/st;
     ada-voice''s real per-tool surface lives in docs/kb/ada-tools-'
+- at: 2026-12-14 16:27
+  from: devin
+  text: dispatch started — registry has no mom6/dualmom/trend entries yet (card premise slightly stale); will register
+    them status=dead for provenance, add sector-mom12 as incubate-paper pilot, add holdout/verification discipline
+    to schema+scorer, re-score wave1.
 action:
   type: dispatch
   status: running
