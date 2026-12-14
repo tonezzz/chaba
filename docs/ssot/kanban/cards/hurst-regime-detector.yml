@@ -1,7 +1,7 @@
 id: hurst-regime-detector
 title: Hurst exponent regime detector — trend vs mean-revert gate for all Gods
-column: doing
-updated: 2026-12-14 21:05
+column: backlog
+updated: 2026-12-14 21:08
 brief: 'Cross-cutting upgrade identified 2026-10-14: Hurst exponent (H<0.45 mean-reverting, ~0.5 random, >0.55 trending)
   tells whether a series is in spring-mode or trend-mode — exactly the regime question every God faces. Current
   regime gates are crude (sector-mom12 uses fixed 6m momentum >0). Build rolling Hurst (R/S + DFA) on our price
@@ -83,14 +83,28 @@ comms:
   from: devin
   text: dispatch started on idc02 (worktree dispatch-wt-20261214-210523). Data dir present for xau_usd/usd_thb;
     checking set50/set100/mai availability, then building hurst.py + R/S + DFA.
+- at: 2026-12-14 21:08
+  from: idc02
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-210523-build-a-rolling-hurst-exponent.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:08
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-210523-build-a-rolling-hurst-exponent (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:08
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 21:38'
 action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
-  runner: idc02
+  status: queued
   attempts: 1
-  task_id: 20261214-210523-build-a-rolling-hurst-exponent
+  result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-210523-build-a-rolling-hurst-exponent.service:
+    Failed with result ''exit-code''. | devin-task-20261214-210523-build-a-rolling-hurst-exponent.service: Consumed
+    24.538s CPU time.'
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-210523-build-a-rolling-hurst-exponent.service:
+    Failed with result ''exit-code''. | devin-task-20261214-210523-build-a-rolling-hurst-exponent.service: Consumed
+    24.538s CPU time.'
 claim:
   since: 2026-12-14 21:04
-  session: 20261214-210523-build-a-rolling-hurst-exponent
