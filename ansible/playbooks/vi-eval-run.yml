@@ -136,7 +136,7 @@
       ansible.builtin.debug:
         msg: >-
           eval_rc={{ evalrun.rc | default('skipped') }}
-          commit={{ (commitrun.stdout_lines | default(['skipped']))[-1] }}
-          feedback={{ (fbrun.stdout_lines | default(['skipped']))[-1] }}
+          commit={{ (commitrun.stdout_lines | default(['skipped'])) | last }}
+          feedback={{ (fbrun.stdout_lines | default(['skipped'])) | last }}
           verify={{ verify.stdout | default('prep-only') }}
       when: vi_eval_apply | bool
