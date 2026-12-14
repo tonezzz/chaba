@@ -6231,6 +6231,23 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ~/gold-eval/jump-hazard-thb.log; needs data/xau_usd_spliced.csv +
     data/usd_thb_x_full.csv (gitignored). Same observational tier.
     NOT a trading signal — no score_window/paper_trade/alert changes.'
+- id: global-index-bars
+  name: Global index/macro bars — SPX/DJI/IXIC/RUT/VIX/DXY/US10Y daily refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:40:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
+  note: 'card OPS-2426 (global-index-macro-bars-ingest-regime-le-dbcdb1)
+    — daily bars for us_spx/us_dji/us_ixic/us_rut/us_vix/dxy/us10y
+    into the lab data dir (date,close, append-only dedupe, ~16y).
+    Sources: stooq CSV first (JS-PoW + Access-denied wall for
+    datacenter IPs as of 2026-12-14 — script solves PoW, falls back),
+    Yahoo chart API fallback. Yahoo edge 429s non-plain UAs — script
+    uses "User-Agent: Mozilla/5.0" for Yahoo only. Research/advisory
+    data only; no live trading logic consumes these files yet.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell
