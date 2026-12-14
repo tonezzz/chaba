@@ -1,0 +1,31 @@
+id: fund-index-trend-rule-eval
+title: Eval v1 trend rules on KAsset NAVs + SET indices — does portfolio_snapshot advice have edge?
+column: backlog
+updated: 2026-12-14 15:39
+priority: medium
+tags:
+- trading
+- eval
+- portfolio
+spec: 'portfolio_snapshot.py (master a8bf5509f95) gives daily HOLD/AVOID advice on 4 KAsset fund NAVs + TDX + SET/SET50/MAI
+  using invented v1 rules (close vs SMA50/SMA200, 20d ret, 52w drawdown). Same invented-param class as gold sm2-t15-mh730
+  — needs evidence before the advice is trusted.
+
+
+  Task: run the eval_mtf/paper_trade pattern against each series — in-sample trend-following variants (SMA50 cross,
+  SMA200 cross, dual-ma, time-series momentum) vs buy-and-hold benchmark, net of plausible costs (fund NAV ~0-25bps,
+  SET ETF ~15-25bps). Report per-asset: does ANY rule beat B&H after costs, or is the honest answer flat?
+
+
+  Data: k-*.csv NAVs + tdex-set50 + set/set50/mai indices already in experiments/gold-thb-usd-causality/data/ (served
+  checkout on tony-dell). K-Gold fund: confirm with Tony whether held before including.
+
+
+  Done: docs/reports/ note + comment here with per-asset verdict table. Null results are fine — they downgrade the
+  morning-brief advice to ''trend-state display'' honestly.'
+note: 'Follow-on to portfolio-morning-advice-brief (review). Parent program: trading-strategy-evaluation-program.'
+ref: OPS-2417
+comms:
+- at: 2026-12-14 15:39
+  from: devin
+  text: card captured via board-api

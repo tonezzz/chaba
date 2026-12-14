@@ -8,55 +8,10 @@ report:
   card: gold-jump-hazard-daily
   summary: |
     Two-part card, both landed on the dispatch branch:
-
-    1) research/jump_hazard.py generalized with --label {up,dn,abs2}
-       (default up). Per-label outputs coexist:
-       data/jump_hazard_{label}.csv, jump_hazard_report_{label}.json,
-       jump_hazard_preds_{label}_{set}_h{h}_{model}.csv. Labels were
-       already computed for all three families (y_up/y_dn/y_abs2);
-       --label selects which one the walk-forward models. dn event
-       study uses nsmallest returns; abs2 uses |xau_ret| nlargest.
-
-       Daily-mode properties (needed for live accumulation):
-       - walk_forward emits predictions for EVERY test day including
-         the trailing h days whose labels are not yet observable —
-         eval metrics (decile lift, Brier) are unchanged since they
-         dropna on the label. This is what makes the newest bar scored
-         daily instead of lagging h days.
-       - preds ckpts extend incrementally: an existing ckpt is extended
-         by refitting only from the month of its last covered date
-         onward (monthly walk-forward refits are deterministic, so the
-         refit is idempotent). First run per label = full ~6min;
-         subsequent daily runs = seconds of fitting.
-       - sticky primary: once jump_hazard_report_{label}.json exists,
-         its primary_choice is kept so the accumulating CSV does not
-         silently swap model definitions mid-series (model_h{h}
-         columns still record the choice per run).
-
-    2) ssot.jobs.yml gold-thb-usd-lab (06:30 chain on tony_dell) gained
-       three tail steps — jump_hazard.py --label up|dn|abs2, each
-       `|| true`, logging to ~/gold-eval/jump-hazard.log — plus the
-       regenerated systemd/generated/tony_dell/gold-thb-usd-lab.service.
-       Unit install flows through the normal jobs-units-converge path
-       after merge + exec-checkout sync; nothing was deployed by hand.
-
-    Runtime measured on tony-dell (2026-12-13): ~6min per label
-    bootstrap (features+kNN ~1min, 12 combo walk-forwards ~4min,
-    contribs+metrics ~1min); daily incremental runs are a small
-    fraction of that. Three labels ≈ +18min worst case inside the
-    job's 1h timeout.
-
-    Scope guard honored: observational only — no score_window gates,
-    paper_trade ledgers, or alert slots touched. The accumulating
-    jump_hazard_{up,dn,abs2}.csv series is the ~30-60d live-evidence
-    clock that gates any future alert decision (prior verdict:
-    informational slot only, alert on score>=0.90 sustained >=2d, h5).
-
-    Live state at dispatch end: jump_hazard_up.csv + report + 12 ckpts
-    already accumulated on the tony-dell exec checkout (bootstrap run
-    16:12-16:18); dn/abs2 bootstraps run in parallel same afternoon.
-    First chain-fired run: next 06:30 after merge+sync.
-
+    1) research/jump_hazard.py generalized with --label {up,dn,abs2}       (default up). Per-label outputs coexist:       data/jump_hazard_{label}.csv, jump_hazard_report_{label}.json,       jump_hazard_preds_{label}_{set}_h{h}_{model}.csv. dn event study       uses nsmallest returns; abs2 uses |xau_ret| nlargest.
+       Daily-mode properties (needed for live accumulation):       - walk_forward predicts EVERY test day including the trailing h         label-NaN days; eval metrics (decile lift, Brier) still dropna on         the label, so the newest bar is scored daily instead of lagging h.       - preds ckpts extend incrementally from the month of the last         covered date (monthly refits are deterministic -> idempotent).         First run per label ~6min; later daily runs take seconds.       - primary_choice is sticky once the report exists (no silent model         swap mid-series; model_h{h} columns record it per run).
+    2) ssot.jobs.yml gold-thb-usd-lab (06:30 chain on tony_dell) gained       three tail steps --label up|dn|abs2 (each `|| true`, logging to       ~/gold-eval/jump-hazard.log) plus the regenerated unit. Install       flows through jobs-units-converge after merge; nothing deployed by       hand.
+    Runtime on tony-dell: ~6min per label bootstrap, 3 labels ≈ +18min    worst case inside the 1h timeout. Scope guard honored: observational    only, no gates/ledgers/alerts touched; the accumulating series is the    ~30-60d live-evidence clock for any future alert decision. Live state    at dispatch end: up.csv + report + 12 ckpts already on the exec    checkout; first chain run next 06:30 after merge+sync.
   verification: |
     - python3 -m py_compile research/jump_hazard.py — OK
     - python3 scripts/render-jobs.py --check — OK (476 jobs, 8 hosts)
