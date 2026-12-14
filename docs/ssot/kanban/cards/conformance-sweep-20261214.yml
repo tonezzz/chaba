@@ -1,7 +1,7 @@
 id: conformance-sweep-20261214
 title: 'conformance-sweep 20261214: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-14 21:42
+column: backlog
+updated: 2026-12-14 21:44
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -39,10 +39,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
-  runner: idc02
+  status: queued
   attempts: 1
-  task_id: 20261214-214155-ssot-conformance-sweep-analyze
+  result: 'exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed with result ''exit-code''.
+    | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Consumed 12.450s CPU time, 355.3M memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed with result
+    ''exit-code''. | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Consumed 12.450s CPU time,
+    355.3M memory peak, 0B memory swap peak.'
 ref: AUD-2489
 comms:
 - at: 2026-12-14 21:34
@@ -117,6 +121,13 @@ comms:
   from: devin
   text: 'started: auditing 5 ansible playbooks (emergency-watchdog, env-key-set, fleet-health, fleet-repo-sync,
     fleet-restic) vs ansible-change-procedure/host-roles/host-software SSOT'
+- at: 2026-12-14 21:44
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:44
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-214155-ssot-conformance-sweep-analyze (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
 claim:
   since: 2026-12-14 21:41
-  session: 20261214-214155-ssot-conformance-sweep-analyze
