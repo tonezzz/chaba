@@ -1,0 +1,34 @@
+id: trading-data-quality-execution-realism
+title: Trading data quality — missing-close repair, re-score, and execution realism audit
+column: backlog
+updated: 2026-12-14 19:17
+brief: 'Foundation lane exposed by canonical basket-Oracle: quantify and repair legacy missing-close semantics,
+  re-score affected Wave-1/Oracle artifacts, and document execution-realism gaps before adding more strategy layers.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- data-quality
+- oracle
+- execution
+spec: 'Fix and audit the data-quality/execution-realism issues exposed by the canonical basket position Oracle.
+  Context: basket-position-schema v2 deliberately preserves close_used exactly as the legacy scorer saw it while
+  close_oracle fills explicit internal missing closes only for cleaner timing measurement. This exposed, but did
+  not fix, missing-close behavior. Scope: (1) audit missing/unexpected close rows across basket-position-paths.csv
+  and source panels; quantify affected lots/episodes and whether returns or Oracle capture change; (2) define one
+  explicit missing-close policy for scorer vs Oracle (what is carried forward, what is treated as untradable, what
+  is excluded) with rationale; (3) patch implementation with minimal change and regression checks; (4) re-run/re-score
+  affected Wave-1 ledgers, position episodes, and Oracle outputs; report before/after without hiding survivorship
+  bias; (5) audit execution realism gaps: liquidity cap, executable size, stale Yahoo/corporate-action effects,
+  dividend/total-return limitations; do not try to solve every gap in this card, but card remaining gaps precisely.
+  Requirements: do not change strategy rules or promote/demote any God based on this alone; preserve provenance
+  of old artifacts; no silent data rewriting. Deliverables: reproducible audit script if needed, updated canonical
+  artifacts or clearly versioned replacements, docs/reports/trading-strategy-eval/data-quality-execution-realism.md/json,
+  job evidence YAML, README/registry notes where needed. Done-when: missing-close policy is explicit, re-scored
+  impact is quantified, validation passes, and remaining execution gaps are either fixed or carded.'
+ref: OPS-2444
+comms:
+- at: 2026-12-14 19:17
+  from: devin
+  text: card captured via board-api
