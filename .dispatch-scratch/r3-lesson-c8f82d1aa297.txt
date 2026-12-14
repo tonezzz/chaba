@@ -1,0 +1,21 @@
+== Why a general English encoder lost to a hashed bag-of-words ==
+
+'''Question:''' why was the MiniLM encoder significantly worse (0.5726 vs 0.6898, McNemar 108 vs 37) on the DevJev block-assemble task?
+
+'''Core answer:''' a sentence encoder is trained to collapse surface differences into semantic similarity; this task depends on exactly those surface differences (block ids, need keys, exact counts, prefix facts). The hashed bag-of-tokens keeps every token as its own coordinate, so rare block names stay sharp features.
+
+=== Three mechanisms ===
+
+# '''Objective mismatch:''' paraphrase-style training makes "fetch count 2" and "fetch count 3" nearly identical vectors; the decision needs them apart.
+# '''Vocabulary mismatch:''' YAML/tool words (gpu_gb, egress_only_ok, emit-embeds) are rare or absent in general English web text, so they blur into generic meaning.
+# '''Capacity:''' 384 frozen dimensions for many rare tokens vs 4096 sparse hashed dimensions where collisions are rare and exact tokens dominate.
+
+=== Evidence ===
+
+* block choice 0.5726 vs 0.6898 (16a); fetch family 0.155 vs 0.457 -- the rare-token-dependent family collapses hardest.
+* shuffled control rose to 0.447, near the majority baseline 0.455: predictions became less informative.
+* param F1 unchanged (0.6975 vs 0.6977): parameter heads also see the one-hot block candidate, so they degrade less.
+
+=== What it does not prove ===
+
+Not that pretrained encoders are useless. A code-domain encoder or fine-tuning on this corpus are different, untested questions. For small domain-specific classification with sharp token identity, a sparse hashed representation is a strong baseline to beat.

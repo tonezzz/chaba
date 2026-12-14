@@ -1,0 +1,21 @@
+== VI-quant framework — full arc verdict (2026-12-13) ==
+
+'''What was built:''' ThaiVI-style value-investing screen -> quant ranking -> point-in-time backtest -> live paper track. Cards: DEV-2230 (Phase 0 scorecard), OPS-2268 (Phase 2 backtest), OPS-2286 (Phase 3 paper tracker), KNB-2294 (quarterly refresh job).
+
+=== Validated findings ===
+
+* '''TH universe only:''' top quintile of VI score beats equal-weight liquid-SET universe ~+7pp/yr gross at 12m (per-date Spearman +0.166, positive 13/14 dates, n=2283 obs over 14 quarterly score dates 2022-2026). US sleeve: NO edge (rho +0.04) — excluded.
+* '''Edge driver surprise:''' valuation + balance-sheet + dividend components carry it; profitability/moat/consistency pillars contributed ~nothing (consistency slightly negative). It's closer to "cheap, solvent, dividend-paying Thai names outperform" than "business quality predicts returns."
+* '''Decay warning:''' signal positive through 2024, dropped to +0.06 in 2025 — regime dependence or crowding. Kill criteria: 2 consecutive quarters trailing universe, or live score-vs-fwd Spearman <=0 for 2+ refreshes.
+* '''Layer-2 technical trigger rejected:''' VI+/VI- cross + 200d SMA + ADX band underperformed buy-and-hold on all 6 gated names — do NOT use as entry filter.
+* '''Gate leak found:''' RCL.BK passed mechanical gate but qualitative review rejected (154% orderbook, 16x earnings cyclicality) — cyclical penalty needed in scorer.
+
+=== Key methodology (reusable) ===
+
+* Point-in-time scoring: fundamentals-timeseries endpoint + 150-day publication lag; percentile-rank metrics cross-sectionally within date x region; forward returns on adjclose (total return).
+* Pitfalls: yfinance tz-aware timestamps; statement columns sort DESC (latest<=date = iloc[0] after dropna); ^SET.BK has no index history (use equal-weight universe); P/B = mktcap/totalEquity.
+* Two Phase-0 scorer implementations disagreed +/-10pts — rank-based backtest scoring is the validated semantics; absolute gate is for selection only.
+
+=== Current state ===
+
+Paper portfolio live: 6 equal-weight positions (RCL TOP AEONTS SIRI BBL SPALI) vs equal-weight TH universe, quarterly refresh (KNB-2294 installing the job). Report: docs/reports/vi-backtest-2026-12-13.md + vi-paper-*.json. Real-money decision gated on live quarters surviving kill criteria.

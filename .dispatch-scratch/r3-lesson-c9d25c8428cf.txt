@@ -1,0 +1,33 @@
+== VI edge decomposition + momentum check — two answers (2026-12-13) ==
+
+=== 1. What IS the edge? — ~60% price, ~40% dividends ===
+
+Decomposed the top-quintile excess return into dividend income vs price appreciation (1,113 obs, 12m horizon):
+
+Top score Q1Bottom score Q5Spread
+Total return+12.1%+2.2%+9.9%
+Dividend part+6.0%+2.0%+4.0%
+Price part+6.1%+0.2%+5.9%
+
+'''Dividends are 41% of the spread''' — same at 6m. The score predicts dividend income almost perfectly (Spearman 0.52 — dividend yield is a score component) but price return only weakly (0.12). Verdict: '''not a pure income strategy''' — price still dominates — but nearly half the edge is dividends, which matters for tax treatment, drawdown behavior (dividends cushion falls), and expectations.
+
+Notable detail: Q3/Q4 had ''negative'' price returns — their dividends masked price declines. "div/total >100%" means the dividend was the only reason those quintiles stayed positive.
+
+=== 2. Does momentum add to the VI score? — NO ===
+
+Tested 6m price momentum as a companion signal (1,332 obs):
+
+* Momentum alone: Spearman vs forward returns ≈ '''0.00''' — no signal in this universe/window
+* Top-score × top-momentum cell did NOT beat top-score × low-momentum (+5.2% vs +7.9% at 6m)
+* Momentum quintiles within top-score names: non-monotonic, lowest-momentum quintile actually best
+* Score+momentum combo ''diluted'' the signal (ρ 0.19 → 0.13 at 12m)
+
+'''Verdict: the classic value+momentum combo does not replicate here.''' Caveat: the separate SET50 momentum experiment uses different universe/rebalance — this doesn't disprove that one, just says momentum doesn't add inside the VI-score sleeve. The score is a value signal; momentum is orthogonal noise at this horizon.
+
+=== What this changes ===
+
+* '''Expect ~4pp/yr of the edge to be dividends''' — relevant for tax planning and for understanding drawdowns (income cushions but doesn't prevent them)
+* '''No momentum overlay''' — don't add it; it dilutes
+* '''Strategy identity clarified''': "cheap+solvent+dividend Thai large-caps" — a value-income hybrid, not a trader's momentum system
+
+''Reports: docs/reports/vi-div-decomp-2026-12-13.{md,json}, vi-mom-interact-2026-12-13.{md,json} — scripts vi-div-decomp.py, vi-mom-interact.py.''

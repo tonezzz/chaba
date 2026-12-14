@@ -1,0 +1,35 @@
+== Do flags predict dividend cuts? — div_coverage passes, the rest fail (2026-12-13) ==
+
+'''The question:''' the flags backtest showed forensic flags don't predict stock returns. But they were designed for a different target — financial distress events. This study tested the real question: '''do flags predict dividend cuts and earnings declines?''' 1,143 stock-quarters with full forward dividend windows, 936 with forward earnings.
+
+=== Base rates ===
+
+* Dividend cut or suspension in next 12m: '''15.9%''' of payer-observations
+* Next-FY earnings decline >20%: '''27.8%'''
+
+=== The one flag that works: div_coverage ===
+
+TargetFlagged rateClean rateLift
+Dividend cut/suspend19.3% (n=254)14.7% (n=754)+4.6pp
+NI decline >20%'''37.0%''' (n=216)25.0% (n=720)'''+12pp'''
+
+div_coverage measures exactly what it says: FCF ÷ dividends paid < 1.0 = the company pays out more cash than it generates. Of course it predicts dividend trouble — it IS the dividend-trouble metric. The surprise is it also predicts earnings declines (+12pp, statistically solid).
+
+=== Everything else: flat or inverted ===
+
+* '''fcf_conversion''': flagged names cut dividends at 5.0% vs 17.1% clean — strongly INVERTED
+* '''leverage_trend''': 3.1% vs 16.3% — inverted
+* '''earnings_volatility''': 7.6% vs 17.7% — inverted (cyclicals smooth dividends through cycles)
+* '''accruals_gap, wc_drift''': also lower cut rates when flagged
+* '''Severity & count''': no gradient — "high" severity cuts at the same rate as "clean"
+
+'''Why the inversions?''' Flags fire mostly on cyclicals and capital-intensive growth firms — exactly the companies that (a) smooth dividends through cycles and (b) have volatile-but-recovering earnings. The "clean" bucket contains the quiet value traps and stagnant firms whose dividends get cut without warning. The flags describe ''business character'', and character ≠ distress.
+
+=== Verdict — refined, not overturned ===
+
+* '''div_coverage is validated for its designed purpose''': use it as THE dividend-sustainability check in every deep-read ("is the payout covered by cash?"). It's the mechanized BANPU test — and it works.
+* '''Other flags remain diagnostic color''' — interesting context, no predictive power for returns OR distress events.
+* '''Flags still do NOT gate selection''' — nothing here changes the paper portfolio. A div_coverage flag on a holding means "verify the dividend in the deep-read," not "sell."
+* '''Practical use''': when assessing any stock, div_coverage HIGH = check dividend coverage manually before trusting the yield. That's the whole job.
+
+''Report: docs/reports/vi-flags-divstudy-2026-12-13.{md,json} — script scripts/vi-flags-divstudy.py. Closes the forensic-flags research arc: returns ✗, distress events ~ (one flag yes).''
