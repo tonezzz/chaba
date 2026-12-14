@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-healthcheck
 title: mddb-cms wedged silently — full accept backlog, no healthcheck restart; add auto-recovery
 column: doing
-updated: 2026-12-14 09:38
+updated: 2026-12-14 09:52
 brief: '2026-12-14 ~09:2x: mddb-cms (idc03:11027, chaba content store) stopped accepting connections — listen backlog
   8193/8192 full, all clients timing out — while systemd showed active(running). Manual restart fixed it in <1min.
   mddb-ops has a daily restart job for bbolt hygiene; mddb-cms has none, and nothing detects ''process alive but
@@ -56,6 +56,13 @@ comms:
     alert@2 fails, gated auto-restart@3 fails: backup-guard+20min cooldown+6/day cap+activating-skip), declared
     job mddb-cms-wedge-watchdog in ssot.jobs.yml, rendered units. Next: install on idc03 via jobs-units-converge
     + simulated-wedge drill.'
+- at: 2026-12-14 09:52
+  from: devin
+  text: 'DONE — commit 185e8074c50 on dispatch/25691214-093414-incident-mddb-cms-service-acti. (a) New job mddb-cms-wedge-watchdog
+    (idc03, every 2min): scripts/mddb/cms-wedge-watchdog.py probes :11027/health — deduped alert card mddb-cms-wedge-alert
+    at 2 fails (~4min), gated auto-restart mddb-cms.service at 3 fails (~6min; backup-guard + 20min cooldown + 6/day
+    cap + activating-skip), post-restart health poll + RECOVERED comment. INSTALLED + verified live: timer enabled/active,
+    natural runs rc=0. Simulate'
 action:
   type: dispatch
   status: running
