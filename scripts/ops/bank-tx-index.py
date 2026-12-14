@@ -417,6 +417,103 @@ def parse_kbank_legacy_alert(m):
     return []
 
 
+# ---- modern K-PLUS / K-Mobile Banking PLUS alerts (2013+) ----
+# Same bilingual Thai+English layout as the legacy cyber alerts but
+# different labels: ref = เลขที่รายการ / Transaction Number, balance =
+# ยอดถอนได้ / Available Balance (THB), masked accts like 'xxx-x-x6657-x'
+# or 'XXX-2-76657-X'. All observed modern alerts are outbound (debit) —
+# K-PLUS only mails Tony about actions he initiated.
+KB_PLUS_AMT = re.compile(
+    r"(?:จำนวนเงิน\s*\(บาท\)|Amount\s*\(THB\))\s*:?\s*([\d,]+\.\d{2})")
+KB_PLUS_FEE = re.compile(
+    r"(?:ค่าธรรมเนียม\s*\(บาท\)|Fee\s*\(THB\))\s*:?\s*([\d,]+\.\d{2})")
+KB_PLUS_BAL = re.compile(
+    r"(?:ยอดถอนได้\s*\(บาท\)|Available Balance\s*\(THB\))\s*:?\s*"
+    r"([\d,]+\.\d{2})")
+KB_PLUS_REF = re.compile(
+    r"(?:เลขที่รายการ|Transaction Number)\s*:?\s*([A-Z0-9]+)", re.I)
+KB_PLUS_DATE = re.compile(
+    r"(?:วันที่ทำรายการ|Transaction Date)\s*:?\s*"
+    r"(\d{1,2}/\d{1,2}/\d{4}(?:\s+\d{1,2}:\d{2}:\d{2})?)")
+KB_PLUS_FROM = re.compile(
+    r"(?:โอนเงินจากบัญชี|ชำระเงินจากบัญชี|เติมเงินจากบัญชี|"
+    r"Paid From Account|From Account)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_PLUS_TOBANK = re.compile(
+    r"(?:ธนาคารผู้รับเงิน|To Bank)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_PLUS_COMPANY = re.compile(
+    r"(?:เพื่อเข้าบัญชีบริษัท|Company Name)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_PLUS_TOACCT = re.compile(
+    r"(?:เพื่อเข้าบัญชี(?!บริษัท)|To Account)\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_PLUS_PAYEE = re.compile(
+    r"(?:ชื่อบัญชี|ชื่อผู้รับเงิน|ชื่อ Wallet|Account Name)"
+    r"\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+KB_PLUS_PP = re.compile(r"ให้รหัสพร้อมเพย์\s*:?\s*([^\n:]+)")
+KB_PLUS_WALLET = re.compile(r"Wallet ID\s*:?\s*(?![^\n:]{2,40}:)([^\n:]+)")
+# masked acct -> canonical account number. K-PLUS masks reveal only
+# trailing digits (xxx-x-x6657-x, XXX-2-76657-X), so match by suffix.
+KB_PLUS_ACCTS = {"76657": "340-2-76657-2", "08270": "340-2-08270-5",
+                 "21705": "686-2-21705-3", "01396": "340-2-01396-2"}
+
+
+def _kb_plus_acct(val):
+    """'xxx-x-x6657-x Name', 'XXX-2-76657-X', '340-2-76657-2 Name'
+    -> (canonical_acct, alias)."""
+    s = (val or "").strip()
+    parts = s.split(None, 1)
+    tok = parts[0] if parts else ""
+    alias = parts[1].strip() if len(parts) > 1 else ""
+    if re.fullmatch(r"\d+(?:-\d+)*", tok):
+        return tok, alias
+    vis = re.sub(r"\D", "", tok)
+    if vis:
+        for num, canon in KB_PLUS_ACCTS.items():
+            if num.endswith(vis) or vis.endswith(num):
+                return canon, alias
+    return tok, alias
+
+
+def parse_kbank_modern_alert(m):
+    """K-PLUS transaction alert -> txn dict (outbound debit only).
+
+    '(Success)' subjects only — failures moved no money, and non-txn
+    'Result of' mail (registrations, profile updates) lacks the required
+    date/ref/account/amount fields."""
+    subj = m.get("subject") or ""
+    if "Result of" not in subj or "Success" not in subj:
+        return []
+    t = m.get("text") or m.get("body") or ""
+    am = KB_PLUS_AMT.search(t)
+    rm = KB_PLUS_REF.search(t)
+    fm = KB_PLUS_FROM.search(t)
+    dm = KB_PLUS_DATE.search(t)
+    if not (am and rm and fm and dm):
+        return []
+    amt = num(am.group(1))
+    fee_m = KB_PLUS_FEE.search(t)
+    fee = num(fee_m.group(1)) if fee_m else 0.0
+    bal_m = KB_PLUS_BAL.search(t)
+    bal = num(bal_m.group(1)) if bal_m else None
+    acct, _alias = _kb_plus_acct(fm.group(1))
+    dts = _kb_al_dt(dm.group(1))
+    th = KB_AL_TH_SUBJ.search(t)
+    desc = re.sub(r"\s+", " ", th.group(1)).strip()[:200] if th else subj[:200]
+
+    def _fld(pat):
+        mm = pat.search(t)
+        return re.sub(r"\s+", " ", mm.group(1)).strip() if mm else ""
+
+    cp = " ".join(x for x in (
+        _fld(KB_PLUS_COMPANY), _fld(KB_PLUS_TOBANK), _fld(KB_PLUS_TOACCT),
+        _fld(KB_PLUS_PAYEE), _fld(KB_PLUS_PP), _fld(KB_PLUS_WALLET)) if x)
+    doc = f"kplusref:{rm.group(1)}" if rm else (m.get("msgid") or "")
+    return [{"bank": "kasikorn", "account": acct[:60],
+             "posted_date": dts[:10], "value_date": dts[:10],
+             "description": desc, "channel": "alert",
+             "counterparty": cp[:200], "debit": amt + fee,
+             "credit": 0.0, "balance": bal, "source": "alert",
+             "doc": doc, "period": ""}]
+
+
 def parse_ttb_alert(m):
     """TTB bank transfer-confirmation -> txn dicts (1 or 2 rows).
 
@@ -1113,10 +1210,16 @@ def parse_alerts():
             elif bank == "kbank-legacy":
                 cands = parse_kbank_legacy_alert(m)
             elif bank == "kasikorn":
-                # kasikorn.jsonl mixes K-Cyber legacy alerts (2013+) with
-                # modern K-PLUS ones — rich parser first, generic fallback
-                cands = parse_kbank_legacy_alert(m) or \
-                    _parse_generic_alert(m, bank)
+                # kasikorn.jsonl mixes K-Cyber legacy alerts (2013+),
+                # K-PLUS transaction alerts ('Result of ...'), and
+                # non-transactional mail — route each to its parser.
+                _subj = m.get("subject") or ""
+                if "cyber" in (m.get("text") or "").lower():
+                    cands = parse_kbank_legacy_alert(m)
+                elif "Result of" in _subj:
+                    cands = parse_kbank_modern_alert(m)
+                else:
+                    cands = _parse_generic_alert(m, bank)
             else:
                 cands = _parse_generic_alert(m, bank)
             for tx in cands:
@@ -1132,9 +1235,34 @@ def parse_alerts():
                 yield tx
 
 
+def _dedupe_txns(con):
+    """OPS-2365: collapse cross-doc duplicates — the same economic tx can be
+    indexed from overlapping statement PDFs or re-delivered alert emails.
+    Statements dedupe on the full tuple incl. balance (running balance keeps
+    legit same-day same-amount pairs distinct). Alerts carry no balance and
+    merge on the econ tuple, except rows with a bank reference
+    (kbref:/ktbref:/kplusref:/ref:) which only merge when the ref also
+    matches — different refs mean different txns. MIN(id) keeps the earliest
+    doc; statements insert before alerts so a statement row wins any tie."""
+    con.execute("""DELETE FROM txns WHERE source='statement' AND id NOT IN (
+        SELECT MIN(id) FROM txns WHERE source='statement'
+        GROUP BY bank, account, posted_date, value_date, debit, credit,
+                 balance, description)""")
+    con.execute("""DELETE FROM txns WHERE source='alert' AND id NOT IN (
+        SELECT MIN(id) FROM txns WHERE source='alert'
+        GROUP BY bank, account, posted_date, value_date, debit, credit,
+                 description,
+                 CASE WHEN doc LIKE 'kbref:%' OR doc LIKE 'ktbref:%'
+                           OR doc LIKE 'kplusref:%' OR doc LIKE 'ref:%'
+                      THEN doc ELSE '' END)""")
+
+
 def main():
     alerts_only = "--alerts-only" in sys.argv
     stmts_only = "--statements-only" in sys.argv
+    if alerts_only and stmts_only:
+        sys.exit("bank-tx-index: --alerts-only and --statements-only "
+                 "are mutually exclusive")
     OUT_DB.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(OUT_DB)
     con.execute("""CREATE TABLE IF NOT EXISTS txns(
@@ -1142,11 +1270,18 @@ def main():
         value_date TEXT, description TEXT, channel TEXT, counterparty TEXT,
         debit REAL, credit REAL, balance REAL, source TEXT, doc TEXT,
         UNIQUE(bank, posted_date, debit, credit, balance, doc))""")
+    # partial rebuilds delete only the source they rebuild — the other
+    # source's rows survive (previously --*-only wiped the whole table)
+    to_rebuild = ([s for s, skip in (("statement", alerts_only),
+                                     ("alert", stmts_only)) if not skip])
     prev = {}
-    if not (alerts_only or stmts_only):
+    if to_rebuild:
+        q = ",".join("?" * len(to_rebuild))
         prev = dict(con.execute(
-            "SELECT source, COUNT(*) FROM txns GROUP BY source").fetchall())
-    con.execute("DELETE FROM txns")
+            f"SELECT source, COUNT(*) FROM txns WHERE source IN ({q}) "
+            "GROUP BY source", to_rebuild).fetchall())
+        for src in to_rebuild:
+            con.execute("DELETE FROM txns WHERE source=?", (src,))
     n_s = n_a = 0
     if not alerts_only:
         stmt_iter = list(parse_statements() or [])
@@ -1172,36 +1307,34 @@ def main():
                  tx["debit"], tx["credit"], tx["balance"], tx["source"],
                  tx["doc"]))
             n_a += 1
-    # OPS-2365: collapse cross-doc duplicates — the same economic tx can be
-    # indexed from overlapping statement PDFs or re-delivered alert emails.
-    # Statements dedupe on the full tuple incl. balance (running balance keeps
-    # legit same-day same-amount pairs distinct). Alerts carry no balance and
-    # merge on the econ tuple, except rows with a bank reference
-    # (kbref:/ktbref:/ref:) which only merge when the ref also matches —
-    # different refs mean different txns. MIN(id) keeps the earliest doc;
-    # statements insert before alerts so a statement row wins any tie.
-    con.execute("""DELETE FROM txns WHERE source='statement' AND id NOT IN (
-        SELECT MIN(id) FROM txns WHERE source='statement'
-        GROUP BY bank, account, posted_date, value_date, debit, credit,
-                 balance, description)""")
-    con.execute("""DELETE FROM txns WHERE source='alert' AND id NOT IN (
-        SELECT MIN(id) FROM txns WHERE source='alert'
-        GROUP BY bank, account, posted_date, value_date, debit, credit,
-                 description,
-                 CASE WHEN doc LIKE 'kbref:%' OR doc LIKE 'ktbref:%'
-                           OR doc LIKE 'ref:%' THEN doc ELSE '' END)""")
+    _dedupe_txns(con)
     con.commit()
     total = con.execute("SELECT COUNT(*) FROM txns").fetchone()[0]
     print(f"txns.db: {n_s} statement rows + {n_a} alert rows -> {total} total")
     # regression guard: a parser silently yielding nothing (the kasikorn
     # generic-fallback bug went unnoticed for years) shows up as a source
-    # count collapse. Warn only on full rebuilds of sources with real data.
-    for src, was in prev.items():
+    # count collapse. Warn only for sources with real prior data.
+    for src in to_rebuild:
+        was = prev.get(src, 0)
         now = con.execute(
             "SELECT COUNT(*) FROM txns WHERE source=?", (src,)).fetchone()[0]
         if was >= 50 and now < was * 0.7:
             print(f"WARNING: {src} rows collapsed {was} -> {now} — "
                   f"possible parser regression", file=sys.stderr)
+    # cross-source dup watch: same economic tx in both a statement and an
+    # alert row double-counts for SUM consumers. Not auto-deduped — source
+    # provenance is kept — but surfaced for review.
+    cross = con.execute("""SELECT COUNT(*) FROM txns a JOIN txns s
+        ON s.bank=a.bank AND s.posted_date=a.posted_date
+        AND s.debit=a.debit AND s.credit=a.credit
+        AND s.description=a.description
+        AND s.source='statement' AND a.source='alert'
+        AND (s.account=a.account OR s.account='' OR a.account='')"""
+        ).fetchone()[0]
+    if cross:
+        print(f"WARNING: {cross} cross-source duplicate pairs "
+              f"(statement+alert same tx) — review dedupe policy",
+              file=sys.stderr)
 
 
 if __name__ == "__main__":

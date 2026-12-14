@@ -1,7 +1,7 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
 column: review
-updated: 2026-12-14 06:03
+updated: 2026-12-14 11:23
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
 priority: high
@@ -143,6 +143,20 @@ comms:
   from: devin
   text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (3b29264)
     [2026-12-13T07:06] — maps to KNB-2301'
+- at: 2026-12-14 11:10
+  from: chaba
+  text: 'KNB-2301 fleet-shared brake (design+PR, needs decision): local family brake (1f23d5fad26) stops only the
+    host that saw 429; fleet needs shared signal. Survey: no existing fleet-brake surface (board-api has /ready
+    state-file pattern but no /brake,/ops-event,/metrics; /publish is fan-out not poll-read; MDDB ops-events write-only/off
+    runner path; runner state is host-local). Recommendation Option A (needs approval, new endpoint): GET/POST /brake
+    on board-api (READY_LOCK, off-repo state, TTL capped '
+- at: 2026-12-14 11:23
+  from: chaba
+  text: 'KNB-2301 MERGED (squash) PR #362 -> 0cf9bb334652e1cf97b7dad6f6fe05ee4c51772f (CI green on exact head 2c9e77f3a241a5601a6fedb9f06e9e7cd39c55a2:
+    syntax+tooling-contracts SUCCESS https://github.com/tonezzz/chaba/actions/runs/49211199749). Option A landed
+    in code (NOT deployed): GET/POST /brake on board-api + runner-agent fleet-brake post/read/merge; per-family
+    (any family), TTL default 1800s cap 7200s; provenance in GET /brake (by/at/until/sig/ttl_s) and in runner claim-pass
+    log/defers/verdicts (ho'
 action:
   type: dispatch
   status: queued

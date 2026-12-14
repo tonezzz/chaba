@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: backlog
-updated: 2026-12-13 20:10
+updated: 2026-12-14 11:03
 priority: high
 tags:
 - timer-alert
@@ -595,6 +595,12 @@ comms:
     + ''MDDB write failed: Connection refused'' and mddb_error TimeoutError writing result (rc=1). Prior 12-12 18:24
     failed card-context-pack similarly during MDDB refusal; 12-12 12:23 all PASS but exit 1 on MDDB write. Root
     cause: transient MDDB unavailability/timeout (bridge ada_ssot_get r'
+- at: 2026-12-14 10:46
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-14 11:03
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
@@ -614,7 +620,7 @@ spec: 'Goal: Redeploy runner-agent from repository to idc02 via scp and resume t
   done-condition: runner-agent.py is successfully copied to idc02 and the system journal for ada-ocb-eval.service
   is investigated.'
 action:
-  status: done
+  status: failed
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -628,6 +634,7 @@ action:
     session_gone: 2026-12-05 17:01
   executor: devin
   runner: mn01
+  last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
 claim:
   since: 2026-12-12 19:25
 review_kind: verify

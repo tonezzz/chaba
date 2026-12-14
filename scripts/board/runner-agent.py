@@ -652,6 +652,20 @@ RATE_LIMIT_PAT = re.compile(
     r"\b429\b|\b529\b|resource.?exhaust|quota (?:exceeded|exhausted)|"
     r"exceed\w*.{0,25}quota|insufficient.?quota|overloaded_error|"
     r"throttl)", re.I)
+
+# --- fleet-shared rate-limit brake (KNB-2301, proposed) ---------------
+# Advisory shared signal via board-api /brake. A local 429 POSTs the
+# family so other runners stop probing; runners read (cached) and
+# merge with the local brake. Unreachable => behave exactly as today
+# (local-only) — never block claims on a dead advisory. Max TTL is
+# capped server-side; manual clear: POST /brake {host,family,clear:true}.
+FLEET_BRAKE_CACHE = STATE_DIR / "fleet-brake-cache.json"
+FLEET_BRAKE_CACHE_S = int(os.environ.get(
+    "RUNNER_FLEET_BRAKE_CACHE_S", "60"))
+FLEET_BRAKE_TIMEOUT_S = int(os.environ.get(
+    "RUNNER_FLEET_BRAKE_TIMEOUT_S", "10"))
+FLEET_BRAKE_ENABLED = os.environ.get(
+    "RUNNER_FLEET_BRAKE", "1") != "0"
 WD_ON = _env_on("RUNNER_GPU_WATCHDOG")
 WD_NICE = int(os.environ.get("RUNNER_WATCHDOG_NICE", "19"))
 WD_CPU_QUOTA = os.environ.get("RUNNER_WATCHDOG_CPU_QUOTA", "30%")
@@ -5196,6 +5210,10 @@ def ratelimit_record(unit: str, sig: str, family: str = "devin") -> None:
         RATELIMIT_FILE.write_text(json.dumps(log))
     except OSError:
         pass
+    # Fleet-shared signal (KNB-2301, advisory): best-effort POST so other
+    # runners slow this family without probing the wall. Failure degrades
+    # to local-only (today's behavior) — never blocks the finish path.
+    fleet_brake_post(family, sig, unit)
 
 
 def ratelimit_blocked() -> set:
@@ -5240,6 +5258,100 @@ def ratelimit_reason() -> str:
     mins = max(1, int((until - time.time()) / 60))
     return (f"provider rate-limited ({log.get('sig') or '?'} on "
             f"{log.get('last') or '?'}) — claims held ~{mins}m")
+
+
+def _fleet_brake_cache_read() -> dict:
+    try:
+        return json.loads(FLEET_BRAKE_CACHE.read_text())
+    except Exception:
+        return {}
+
+
+def _fleet_brake_cache_write(families: dict) -> None:
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        FLEET_BRAKE_CACHE.write_text(json.dumps({
+            "fetched_at": time.time(), "families": families,
+            "source": "board-api",
+        }))
+    except OSError:
+        pass
+
+
+def fleet_brake_post(family: str, sig: str, unit: str) -> None:
+    """Best-effort POST to board-api /brake (advisory). Never raises,
+    never blocks the finish path. Outside the card flock."""
+    if not FLEET_BRAKE_ENABLED:
+        return
+    body = {"host": HOST, "family": family, "sig": str(sig)[:120],
+            "ttl_s": RATELIMIT_COOLDOWN_S}
+    try:
+        req = urllib.request.Request(
+            API + "/brake", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=FLEET_BRAKE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if res.get("ok"):
+            # refresh local cache so this host sees its own signal fast
+            fams = res.get("families")
+            if isinstance(fams, dict):
+                _fleet_brake_cache_write(fams)
+            print(f"fleet brake armed: family={family} host={HOST} "
+                  f"sig={sig!r} (board-api)")
+        else:
+            print(f"warn: fleet brake POST rejected: "
+                  f"{str(res.get('error') or res)[:200]}")
+    except Exception as e:
+        print(f"warn: fleet brake POST failed ({type(e).__name__}: {e}) "
+              f"— local brake still active, behaving local-only")
+
+
+def fleet_brake_read() -> dict:
+    """Active fleet brake families from board-api (cached). On any
+    failure returns {} so callers behave exactly as today (local-only).
+    Never uses a stale/failed-refresh cache to block — dead advisory
+    must not stall claims."""
+    if not FLEET_BRAKE_ENABLED:
+        return {}
+    cache = _fleet_brake_cache_read()
+    fetched = float(cache.get("fetched_at") or 0)
+    if time.time() - fetched < FLEET_BRAKE_CACHE_S:
+        fams = cache.get("families")
+        return fams if isinstance(fams, dict) else {}
+    try:
+        req = urllib.request.Request(API + "/brake")
+        with urllib.request.urlopen(req, timeout=FLEET_BRAKE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        fams = res.get("families")
+        if not isinstance(fams, dict):
+            fams = {}
+        _fleet_brake_cache_write(fams)
+        return fams
+    except Exception as e:
+        print(f"warn: fleet brake read failed ({type(e).__name__}: {e}) "
+              f"— behaving local-only")
+        return {}
+
+
+def fleet_brake_blocked() -> set:
+    """Executor families blocked by an active fleet brake signal."""
+    now = time.time()
+    out = set()
+    for f, e in fleet_brake_read().items():
+        try:
+            if now < float((e or {}).get("until") or 0):
+                out.add(str(f))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def ratelimit_blocked_merged() -> tuple[set, set, set]:
+    """(merged, local, fleet) active blocked families. Fleet read is
+    cached/best-effort; on failure fleet is empty (local-only)."""
+    local = ratelimit_blocked()
+    fleet = fleet_brake_blocked()
+    return local | fleet, local, fleet
 
 
 def overloaded(pc: float | None = None) -> bool:
@@ -5487,17 +5599,44 @@ def _note_capacity_skip(cap: str, exempt: set | None = None) -> None:
 
 def claim_pass(st: dict) -> bool:
     cap = _capacity_reason(st)
-    rl_active = False
-    if cap and cap == ratelimit_reason():
-        # Executor-scoped brake (devin-lane-rate-limit-governance):
-        # a provider cooldown no longer freezes every lane — per-card
-        # family filtering below holds only the throttled provider's
-        # cards while the other lanes keep flowing.
-        rl_active = True
+    local_rl = bool(cap and cap == ratelimit_reason())
+    merged, local_fams, fleet_fams = (ratelimit_blocked_merged()
+                                      if (local_rl or FLEET_BRAKE_ENABLED)
+                                      else (set(), set(), set()))
+    rl_active = local_rl or bool(local_fams) or bool(fleet_fams)
+    if rl_active:
+        src = "+".join([s for s, on in (("local", bool(local_fams)),
+                                        ("fleet", bool(fleet_fams)))
+                        if on]) or "local"
+        detail_parts = []
+        if fleet_fams:
+            details = _fleet_brake_cache_read().get("families") or {}
+            for fam in sorted(fleet_fams):
+                e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                by = str((e or {}).get("by") or "?")
+                until = float((e or {}).get("until") or 0)
+                mins = max(0, int((until - time.time()) / 60))
+                exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                detail_parts.append(f"{fam}:host={by} expires={exp} (~{mins}m)")
+        if local_fams:
+            try:
+                log = json.loads(RATELIMIT_FILE.read_text())
+            except Exception:
+                log = {}
+            lfams = log.get("families") if isinstance(log.get("families"), dict) else {}
+            for fam in sorted(local_fams):
+                e = (lfams.get(fam) or {}) if fam != "*" else {}
+                until = float((e or {}).get("until") or log.get("until") or 0)
+                mins = max(0, int((until - time.time()) / 60))
+                exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                detail_parts.append(f"{fam}:host={HOST}(local) expires={exp} (~{mins}m)")
+        detail = (" " + "; ".join(detail_parts)) if detail_parts else ""
         print(f"claim pass: rate-limit brake active "
-              f"({sorted(ratelimit_blocked())}) — non-blocked "
+              f"({sorted(merged)}) source={src}{detail} — non-blocked "
               "lanes proceed")
-        cap = ""
+        if local_rl:
+            cap = ""  # local global-cap -> per-card family filter
+        # fleet-only brake: keep other capacity caps, filter per-card.
     allowed = _load_gate_classes(cap)
     if allowed is not None and not allowed:
         # every capacity reason that isn't the overload gate (cap,
@@ -5571,13 +5710,24 @@ def claim_pass(st: dict) -> bool:
         ex = claim_executor(card)
         cls = "remote" if ex in REMOTE_EXECUTORS else "local"
         if rl_active:
-            fams = ratelimit_blocked()
+            fams = merged
             if "*" in fams or _rl_family(ex) in fams:
+                fam = _rl_family(ex)
+                src = "fleet+local" if (fam in local_fams and fam in fleet_fams) \
+                    else ("fleet" if fam in fleet_fams else "local")
+                who = ""
+                if fam in fleet_fams:
+                    details = _fleet_brake_cache_read().get("families") or {}
+                    e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                    by = str((e or {}).get("by") or "?")
+                    until = float((e or {}).get("until") or 0)
+                    exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                    who = f" host={by} expires={exp}"
                 note_defer(
                     card, "ratelimit",
-                    f"provider rate-limited — {_rl_family(ex)} lane "
-                    "claims held while the cooldown runs; lanes on "
-                    "other providers keep flowing "
+                    f"provider rate-limited — {fam} lane "
+                    f"claims held (source={src}{who}) while the cooldown "
+                    "runs; lanes on other providers keep flowing "
                     "(devin-lane-rate-limit-governance)")
                 continue
         if allowed is not None and _claim_gate(typ, ex) not in allowed:
@@ -5993,12 +6143,17 @@ def verdict_pass(st: dict) -> None:
         # load gate is per-class (OPS-1182 script + OPS-1284 remote)
         # and the slot caps are per executor class
         cap = _capacity_reason(st)
-        rl_active = bool(cap and cap == ratelimit_reason())
-        if rl_active:
+        local_rl = bool(cap and cap == ratelimit_reason())
+        merged, local_fams, fleet_fams = (ratelimit_blocked_merged()
+                                          if (local_rl or FLEET_BRAKE_ENABLED)
+                                          else (set(), set(), set()))
+        rl_active = local_rl or bool(local_fams) or bool(fleet_fams)
+        if local_rl:
             cap = ""  # per-card family filter below, mirroring claim_pass
+        # fleet-only brake keeps other capacity caps; filter per-card.
         allowed = _load_gate_classes(cap)
         local_n, remote_n = _cap_counts(st)
-        rl_fams = ratelimit_blocked() if rl_active else set()
+        rl_fams = merged if rl_active else set()
         for c in cards:
             cid = c.get("id")
             if not cid or (_act(c)).get("status") != "queued":
@@ -6013,8 +6168,22 @@ def verdict_pass(st: dict) -> None:
             # gpu preflight
             ex = claim_executor(c)
             if rl_active and ("*" in rl_fams or _rl_family(ex) in rl_fams):
-                verdicts[cid] = {"ok": False,
-                                 "reason": ratelimit_reason()}
+                fam = _rl_family(ex)
+                if fam in fleet_fams and fam not in local_fams:
+                    details = _fleet_brake_cache_read().get("families") or {}
+                    e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                    by = str((e or {}).get("by") or "?")
+                    until = float((e or {}).get("until") or 0)
+                    exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                    reason = (f"provider rate-limited ({fam} lane, "
+                              f"fleet brake host={by} expires={exp}) — "
+                              f"claims held while the cooldown runs")
+                else:
+                    reason = ratelimit_reason() or (
+                        f"provider rate-limited ({fam} lane, "
+                        f"fleet brake) — claims held while the "
+                        f"cooldown runs")
+                verdicts[cid] = {"ok": False, "reason": reason}
                 continue
             if allowed is not None and \
                     (not allowed or

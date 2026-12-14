@@ -42,7 +42,16 @@ host_config() {
     # and every scenario unit targets ws://100.75.102.88; the idc03 copies
     # were localhost-only dead weight (~750MB) that `restart` resurrected on
     # every deploy. Re-add only if the bench lane moves back.
-    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-kk.service,ada-ha-michael.service,ada-ha-tony.service|,,,8007,8003,8002" ;;
+    # 2026-12-14: ada-ha-michael.service does not exist on idc03 (dangling
+    # wants-symlink only); real :8003 backend is ada-ai-kraut.service.
+    # ada-ha-ada.service (:8006, lab) was live but omitted — added.
+    # Verified 2026-12-14 via systemctl --user list-units/cat + ss -ltnp.
+    # 2026-12-14 (follow-up): ada-tg-relay-mn.service (relay, no HTTP port,
+    # mn-ha/KrautMNBot, same ada-voice checkout) and ada-chaba.service
+    # (:8008, pwa_server, house/ops-brain LINE persona, same ada-voice
+    # checkout) were enabled+active but unmapped — added. Verified read-only
+    # on idc03 (systemctl cat/is-enabled/show + ss -ltnp).
+    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-tg-relay-mn.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-chaba.service,ada-ha-tony.service|,,,,8007,8003,8006,8008,8002" ;;
   esac
 }
 
@@ -135,6 +144,11 @@ grep -qE '\.py$|requirements\.txt' <<< "$changed" && needs_restart=1
 i=0
 for svc in "${svcs[@]}"; do
   i=$((i+1)); port="${prts[$((i-1))]:-}"
+  load_state=$(systemctl --user show -p LoadState --value "$svc" 2>/dev/null || true)
+  if [[ "$load_state" == "not-found" ]]; then
+    echo "  $svc: MISSING — unit not found on host (stale/wrong deploy map?)"
+    continue
+  fi
   if [[ $needs_restart == 1 ]]; then
     if systemctl --user is-active --quiet "$svc"; then
       systemctl --user restart "$svc"
