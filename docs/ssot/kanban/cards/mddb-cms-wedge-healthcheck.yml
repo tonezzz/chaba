@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-healthcheck
 title: mddb-cms wedged silently — full accept backlog, no healthcheck restart; add auto-recovery
 column: backlog
-updated: 2026-12-14 09:28
+updated: 2026-12-14 09:33
 brief: '2026-12-14 ~09:2x: mddb-cms (idc03:11027, chaba content store) stopped accepting connections — listen backlog
   8193/8192 full, all clients timing out — while systemd showed active(running). Manual restart fixed it in <1min.
   mddb-ops has a daily restart job for bbolt hygiene; mddb-cms has none, and nothing detects ''process alive but
@@ -30,3 +30,15 @@ comms:
 - at: 2026-12-14 09:28
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 09:33
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-14 09:33
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+claim: {}
