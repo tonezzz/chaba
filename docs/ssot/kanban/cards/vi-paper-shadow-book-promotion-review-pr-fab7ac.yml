@@ -1,0 +1,44 @@
+id: vi-paper-shadow-book-promotion-review-pr-fab7ac
+title: vi-paper shadow-book promotion review — pre-registered criteria at quarterly refresh
+column: backlog
+updated: 2026-12-14 13:47
+priority: medium
+tags:
+- vi
+- shadow-books
+- governance
+spec: 'Gap identified 2026-12-14: 6 shadow variants now race the live book at each quarterly refresh (scorer-v2,
+  v1-cap2, v2-cap2, v1-top6, v3-nocheap, v3-top6 — OPS-2304/2331) but there is NO scheduled decision point for promotion
+  — variants could accumulate evidence forever with no path to live.
+
+
+  RECOMMENDED DESIGN (pre-registered BEFORE outcomes accumulate, to avoid data-snooping):
+
+  1. CRITERIA: a shadow becomes promotion-eligible after >=4 quarterly refreshes of live tracking AND (a) total
+  return ahead of live v1, (b) Sharpe not worse, (c) ahead in >=3 of 4 quarters (consistency, not one lucky quarter).
+
+  2. QUARTERLY REFRESH emits a promotion-review block once eligibility reached: per-variant NAV vs live, per-quarter
+  win record, maxDD, machine recommendation (promote-candidate / keep-racing / retire). RETIRE criterion: >15pp
+  behind live after 4 quarters -> drop from refresh output.
+
+  3. PROMOTION stays a human decision — refresh recommends, Tony approves; promoted variant becomes live selector
+  at the NEXT refresh, never mid-quarter.
+
+  4. Multiple-comparison honesty: 6 variants racing = winner''s curse is real — the consistency requirement (c)
+  is the guard; document in refresh narrative.
+
+
+  TASK: extend the vi-paper quarterly refresh job (KNB-2294) + render-narrative to emit the promotion-review block;
+  encode criteria as constants so they cannot drift.
+
+
+  DONE WHEN: next refresh after deploy emits the block even if all variants say keep-racing — machinery matters
+  now, not the outcome.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2409
+comms:
+- at: 2026-12-14 13:47
+  from: devin
+  text: card captured via board-api
