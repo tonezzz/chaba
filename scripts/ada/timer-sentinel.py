@@ -166,8 +166,18 @@ def _live_verify(cid, sweep):
         lines = [l.strip() for l in res.stdout.splitlines() if l.strip()]
         result = lines[0] if lines else ""
         enabled = lines[1] if len(lines) > 1 else ""
-        return (result in ("failed", "exit-code", "timeout")
-                or enabled in ("disabled", "masked"))
+        if enabled in ("disabled", "masked"):
+            return True
+        if result in ("failed", "exit-code", "timeout"):
+            # OPS-2335: a live exit-code is still contractual when the
+            # collector's journal verdict says the newest activation
+            # carried an alert marker — don't reopen on it.
+            tt = (((sweep or {}).get("timers") or {}).get(host)
+                  or {}).get(name) or {}
+            if tt.get("alert_exit") is True:
+                return False
+            return True
+        return False
     return None
 
 
@@ -245,8 +255,19 @@ def _heal_reason(cid, sweep, sweep_age_min):
         if not t:
             return None
         enabled = str(t.get("enabled") or "")
-        if not (t.get("result") == "success" and not t.get("failed_now")
-                and enabled not in ("disabled", "masked", "missing")):
+        if enabled in ("disabled", "masked", "missing"):
+            return None
+        # OPS-2335 / card timer-sentinel-expected-alert-exit-gap: a
+        # contractual expected_alert_exit run (collector journal verdict
+        # alert_exit=true) is not a failure — the job filed its own
+        # alert. failed_now stays true until the next activation, so this
+        # must be checked BEFORE the result==success requirement below,
+        # which a warn/crit run never meets.
+        if t.get("alert_exit") is True:
+            return (f"last run contractual alert-exit "
+                    f"(exit {t.get('exit') or '?'}) at "
+                    f"{t.get('last') or '?'}")
+        if not (t.get("result") == "success" and not t.get("failed_now")):
             return None
         # OPS-1761: Result=success is per-boot runtime state — a oneshot
         # that has not run since the last reboot reports the default
@@ -310,6 +331,23 @@ def _recent(last_us, now, hours=48):
         return False
     age = now.timestamp() - last_us / 1e6
     return age < hours * 3600
+
+
+def _timer_failing(t, now):
+    """Sweep-visible failure condition for one timer entry.
+
+    OPS-2335 / card timer-sentinel-expected-alert-exit-gap: jobs declaring
+    expected_alert_exit in ssot.jobs.yml exit nonzero BY CONTRACT on
+    warn/crit — they file their own alert — so the collector's journal
+    verdict (state.json t["alert_exit"]) suppresses the finding. A
+    nonzero exit WITHOUT the marker keeps alert_exit=False and still
+    fails; an absent verdict (old collector / undeclared job) keeps the
+    legacy behavior."""
+    if t.get("alert_exit") is True:
+        return False
+    return bool(t.get("failed_now") or (
+        t.get("result") in ("failed", "exit-code", "timeout")
+        and _recent(t.get("last_us"), now)))
 
 
 def expected_timers():
@@ -422,10 +460,7 @@ def main():
                         f"`{name}.timer` on `{host}` declared in audit "
                         f"census but unit is absent. See CMS "
                         f"`timer-timeline`."))
-                if t.get("failed_now") or (
-                        t.get("result") in ("failed", "exit-code",
-                                            "timeout") and
-                        _recent(t.get("last_us"), now)):
+                if _timer_failing(t, now):
                     when = t.get("last") or "?"
                     findings.append((
                         cid, f"Timer {name} on {host} failing",

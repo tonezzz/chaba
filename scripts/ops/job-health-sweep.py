@@ -60,6 +60,13 @@ except ImportError:  # pragma: no cover - all jobs hosts ship PyYAML
     sys.exit(2)
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+# expected_alert_exit contract lives in scripts/lib/alert_exit.py —
+# shared with the timer-timeline collector + timer-sentinel so all
+# watchdogs read the same markers (card timer-sentinel-expected-alert-
+# exit-gap). Re-exported names keep this module's surface unchanged.
+from alert_exit import (  # noqa: E402
+    ALERT_EXIT_MARKERS, alert_exit_grep, alert_exit_ok)
 MANIFEST = REPO / "docs" / "ssot" / "infrastructure" / "ssot.jobs.yml"
 UNIT_DIR = Path.home() / ".config" / "systemd" / "user"
 STATE = Path(os.environ.get(
@@ -76,14 +83,12 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
 WINDOW = os.environ.get("JOB_SWEEP_WINDOW", "7 days ago")
 
 CONSEC_MIN = 3
-# Some watch jobs (retry-storm-watch, netdata-nodes-watch) deliberately
-# exit 1 when they file an alert — that nonzero exit IS their alerting
+# Some watch jobs (retry-storm-watch, aihub-credit-usage-sweep) deliberately
+# exit nonzero when they file an alert — that nonzero exit IS their alerting
 # contract, not a broken activation. The newest activation ending in one
-# of these stdout markers counts as a successful completion for health
-# purposes; a failure without a marker still flags normally.
-ALERT_EXIT_MARKERS = (
-    "alert filed:", "alert muted", "recovered (silent)", "ok — checks=",
-)
+# of the shared ALERT_EXIT_MARKERS (scripts/lib/alert_exit.py) counts as a
+# successful completion for health purposes; a failure without a marker
+# still flags normally.
 SUMMARY_EVERY_S = 20 * 3600      # still-failing digest cadence (~daily)
 # OPS-1529: 60s was too tight for large per-unit JSON journals; a timeout
 # here is sweep-level blindness, not a job failure. Bounded headroom only.
@@ -180,11 +185,7 @@ def journal_marker_events(unit: str, since: str) -> tuple[list, str]:
     or an alert-contract line, so --grep emits ~1000x fewer lines; job
     stdout is refetched per-unit only for failing activations
     (enrich_last_error)."""
-    u = unit.replace(".", "\\.")
-    grep = (
-        rf"^(Starting|Started|Finished|Failed to start) {u}"
-        rf"|{u}: (Deactivated successfully|Succeeded|Failed with result)"
-        r"|alert filed:|alert muted|recovered \(silent\)|ok — checks=")
+    grep = alert_exit_grep(unit)
     base = ["journalctl", "--user", "-u", unit, "--since", since,
             "-o", "json", "--no-pager", "-q"]
     rc, out = sh(base[:4] + ["--grep", grep] + base[4:],
@@ -269,26 +270,6 @@ def _is_ok(msg: str, unit: str) -> bool:
 def _is_informative(msg: str) -> bool:
     s = msg.strip()
     return len(s) >= 4 and not BOILER_RE.match(s)
-
-
-def alert_exit_ok(unit: str, events: list) -> bool:
-    """Newest activation completed via the watcher's alert-exit contract.
-
-    Scans only the tail after the latest Starting/Started marker, so an
-    older alert cannot mask a newer crash. Callers gate this on the job's
-    `expected_alert_exit` SSOT declaration.
-    """
-    last_start = -1
-    for i, (_ts, msg) in enumerate(events):
-        if msg.startswith(f"Starting {unit}") or \
-                msg.startswith(f"Started {unit}"):
-            last_start = i
-    if last_start < 0:
-        return False
-    tail = [msg for _ts, msg in events[last_start + 1:]]
-    return any(marker in line
-               for line in tail
-               for marker in ALERT_EXIT_MARKERS)
 
 
 def analyze_unit(unit: str, events: list) -> dict:

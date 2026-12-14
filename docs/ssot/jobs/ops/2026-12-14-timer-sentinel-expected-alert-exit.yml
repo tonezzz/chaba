@@ -1,0 +1,82 @@
+title: timer-sentinel honors expected_alert_exit — shared alert_exit contract across watchdogs
+date: 2026-12-14
+dispatch: 20261214-163303-fix-timer-sentinel-ignoring-ex
+card: timer-sentinel-expected-alert-exit-gap
+ref: OPS-2335
+
+problem: |
+  ssot.jobs.yml `expected_alert_exit: true` declares that a job's nonzero
+  exit is its alerting contract (warn/crit findings) — the job files its
+  own board-api /inbox alert and prints one of job-health-sweep's
+  ALERT_EXIT_MARKERS. job-health-sweep honored the contract, but the
+  timer-timeline collector + timer-sentinel pair only read
+  `systemctl show -p Result` — every contractual exit-code re-opened or
+  re-commented the timer-alert card on every run
+  (timer-alert-tony-dell-aihub-credit-usage-sweep reopened 4x in 9 days;
+  diagnosis: docs/ssot/jobs/ops/2026-12-13-aihub-credit-usage-sweep-
+  exit-code-diagnosis.yml).
+
+change: |
+  - scripts/lib/alert_exit.py (new): single source for the contract —
+    ALERT_EXIT_MARKERS, alert_exit_ok(unit, events),
+    alert_exit_grep(unit) (journalctl --grep ERE), host_key()
+    (tony_dell -> tony-dell), expected_alert_exit_jobs(manifest) ->
+    {collector_host: {job_id}} for enabled dispatch:systemd jobs.
+  - scripts/ops/job-health-sweep.py: marker list + alert_exit_ok +
+    journal grep now imported from the lib (names re-exported; no
+    behavior change).
+  - scripts/ada/timer-timeline-update.py: collect_script() appends an
+    @@ALERT@@ section — one `journalctl --user -u <id>.service --since
+    -72h -o json --grep <contract>` per expected_alert_exit job on the
+    host; _parse_alert_events() + alert_exit_ok() stamp
+    timers[<id>]["alert_exit"] into the sweep dict, the ledger, and
+    state.json (via _state_timer, key present only when computed).
+  - scripts/ada/timer-sentinel.py: _timer_failing() suppresses the
+    failure finding when alert_exit is true; _live_verify returns False
+    (no reopen) for a live exit-code with a contractual verdict but
+    still reopens on disabled/masked; _heal_reason auto-closes open
+    timer-alert cards whose newest run was a contractual alert-exit
+    (checked before the result==success gate, which a warn/crit run
+    never meets — failed_now stays true until the next activation).
+
+semantics: |
+  alert_exit=true requires POSITIVE journal evidence — the newest
+  activation's tail (after the last Starting/Started marker) contains
+  an ALERT_EXIT_MARKER. Nonzero exit without a marker => alert_exit=
+  false => still a failure (a crashed watcher must keep alerting).
+  Absent verdict (old collector, undeclared job, journal fetch failed)
+  => legacy behavior. Jobs declaring the flag but emitting no markers
+  and having no other alert lane (nlm-queue-watch, aihub-devin-usage-
+  freshness — read-only checkers whose exit code IS the signal) are
+  unaffected: their exits still card.
+
+deployment: |
+  collector + sentinel are co-located on tony_omen (ssot.jobs.yml
+  timer-timeline-update / timer-sentinel) and both exec from the
+  per-host chaba checkout — they pick the change up via the normal
+  repo-sync; no unit changes, no render needed. Order-independent:
+  new sentinel + old collector = legacy behavior; new collector +
+  old sentinel = verdicts recorded but unused.
+
+verify: |
+  - python3 -m pytest -q tests/ops/test_alert_exit.py
+    tests/ops/test_timer_sentinel_alert_exit.py
+    tests/ops/test_timer_sentinel_heal.py
+    tests/ops/test_job_health_sweep.py  (64 passed)
+  - sentinel --dry-run against a synthetic state.json: exit-code +
+    alert_exit:true produces no finding; alert_exit:false / absent
+    verdict still fires.
+  - after repo-sync on tony-omen: next timer-timeline-update tick
+    writes alert_exit into state.json; timer-sentinel stops firing
+    timer-alert-*-aihub-credit-usage-sweep / retry-storm-watch and
+    auto-closes the open aihub card via _heal_reason.
+
+notes: |
+  - timer-timeline CMS rollup classify() intentionally unchanged — it
+    still shows raw Result/exit (truthful systemd state); the verdict
+    is a watchdog-layer concept. Optional follow-up if the 🔴 noise
+    bothers: surface alert_exit as a distinct rollup state.
+  - Pre-existing unrelated failure: tests/ops/test_render_jobs.py
+    GeneratedTree drift (portfolio-morning-advice missing,
+    set-factor-paper differs) exists on base — jobs.yml changed
+    without re-render; not this card's scope.
