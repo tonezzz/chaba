@@ -1,7 +1,7 @@
 id: backup-second-copy-sdb
 title: Backups single-copy on degrading sdb — verify SMART + add off-host restic repo
 column: doing
-updated: 2026-12-14 13:52
+updated: 2026-12-14 13:55
 brief: 'Weakpoint sweep 2026-12-14: /dell-backup = /dev/sdb1 (916G, 37% used) is the ONLY restic repo for tony-dell
   critical+home tiers AND holds the lab data (experiments/gold-thb-usd-causality/data — gitignored, irreplaceable
   history). The ''Drive tony-dell sdb degrading'' card was closed by Tony — but no second copy exists. If sdb dies,
@@ -103,6 +103,13 @@ comms:
     deployed to ~/.local/bin): direct restic backup of experiments/gold-thb-usd-causality/data -> idc03 repo, --tag
     lab-data, rides existing weekly timer, own prune group. FIRST SNAPSHOT: 73a77d66 on idc03, 2026-12-14 13:50,
     962MiB/6401 files. RESTORE-TEST: r'
+- at: 2026-12-14 13:55
+  from: devin
+  text: 'VERIFY done: sdb NOT actively degrading — 0 ATA/sdb errors in 14d kernel log, smartd 14d shows only temp(52-61C)/spin-up
+    variance, prior card hw-auto-tony-dell-sdb closed as false-positive. Restic fresh: home 12-13, critical daily.
+    GAP confirmed: home tier (incl. lab data/) has ZERO off-host copies — offsite-copy + gdrive mirror both copy
+    only tag=critical (restic copy latest always resolves to the daily critical snap). FIX: added lab tier — dell-restic-backup.sh
+    lab mode (daily 04:30, tag=lab) '
 action:
   type: dispatch
   status: running
