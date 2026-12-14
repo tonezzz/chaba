@@ -71,4 +71,17 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
   staying funded through the cycle. Inverted-sector score means the
   cheapness read is trusted least here.
 
+
+
+- UPDATE 2026-12-14 (OPS-2446 industry-linkage backtest, 483 pairs): the
+  original 'developers bloom -> construction follows' framing was tested
+  and is DEAD at group level — property_dev->construction partial-corr
+  ~0.01, the groups co-move (0.75) rather than sequence. Corrected lead
+  order per data: banks' credit growth -> property developers (pc +0.23),
+  construction materials/media -> developers (pc +0.18-0.20); contractors
+  move WITH the cycle, not after it. Revised watch triggers: (a) Thai
+  bank credit growth re-accelerating, (b) cement/steel/materials
+  order-book momentum, (c) property transactions/presales recovering.
+- Name-specific note: QH sits mid-chain: preceded by materials/media, followed by banks. Its own presales/transactions are the DOWNSTREAM confirmation, not the lead signal — watch materials orders + bank credit first.
+
 <!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
