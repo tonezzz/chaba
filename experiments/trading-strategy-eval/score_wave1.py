@@ -523,6 +523,87 @@ def evaluate_mai(data_dir, start="2015-06-01", end=None, write_ledgers=None):
     return metrics, ([sens] if sens else [])
 
 
+def evaluate_paper_summary(defn, paper_dir):
+    """Score a registry strategy from an existing paper-ledger summary JSON
+    (e.g. sector-mom12's mark-only ledger written by set_sector_paper.py).
+    The summary is the authoritative ledger output; this path surfaces it
+    in the unified scorecard without re-implementing the evaluator."""
+    paper_dir = Path(paper_dir).expanduser()
+    path = paper_dir / defn["paper_summary"]
+    if not path.exists():
+        raise FileNotFoundError(f"paper summary missing: {path}")
+    s = json.loads(path.read_text())
+    window = s.get("window") or [None, None]
+    total = s.get("total_ret_pct")
+    bench_ret = s.get("bench_ret_pct")
+    n_months = s.get("n_months")
+    invested = s.get("invested_months")
+    metrics = {
+        "window": window,
+        "total_ret_pct": total,
+        "cagr_pct": s.get("cagr_pct"),
+        "sharpe": s.get("sharpe"),
+        "maxdd_pct": s.get("maxdd_pct"),
+        "exposure_pct": r2(invested / n_months * 100)
+        if n_months and invested is not None else None,
+        "benchmark": {
+            "label": "SET index buy-hold",
+            "total_ret_pct": bench_ret,
+            "cagr_pct": None,
+            "sharpe": None,
+            "maxdd_pct": None,
+            "ew_all_pit_ret_pct": s.get("ew_ret_pct"),
+        },
+        "excess_total_vs_benchmark_pct": r2(total - bench_ret)
+        if total is not None and bench_ret is not None else None,
+        "cost_model": s.get("cost"),
+        "evidence_kind": "paper-ledger-summary",
+        "evidence_source": str(path),
+        "n_months": n_months,
+        "invested_months": invested,
+        "regime6m_gate": s.get("regime6m_gate"),
+        "paper_tag": s.get("tag"),
+    }
+    return metrics, []
+
+
+def holdout_fields(defn):
+    holdout = defn.get("holdout") or {}
+    return holdout.get("start"), holdout.get("end")
+
+
+def verification_for(defn, metrics):
+    """Holdout discipline (card strategy-eval-holdout-registry-hygiene):
+    a scorecard is 'verified' only if its evaluation window ends before
+    the strategy's registry registration date (a closed pre-registration
+    window) OR the strategy declares a frozen holdout window. Otherwise
+    the result is 'insample-only'."""
+    window_end = (metrics.get("window") or [None, None])[1]
+    registered = defn.get("registered")
+    hstart, hend = holdout_fields(defn)
+    reasons = []
+    verified = False
+    if registered and window_end and window_end < registered:
+        verified = True
+        reasons.append(
+            f"evaluation window ends {window_end}, before registry "
+            f"registration {registered}")
+    if hstart and hend:
+        verified = True
+        reasons.append(f"frozen holdout window declared: {hstart} -> {hend}")
+        if window_end and window_end < hend:
+            reasons.append(
+                f"scorecard window does not yet cover holdout end {hend}")
+    if not verified:
+        reasons.append(
+            "no closed pre-registration window and no frozen holdout; "
+            "result is in-sample only")
+    return {
+        "state": "verified" if verified else "insample-only",
+        "reasons": reasons,
+    }
+
+
 def verdict_for(defn, metrics, sensitivities):
     caveats = []
     if "universe" in defn and defn["universe"].get("survivorship_caveat"):
@@ -541,6 +622,10 @@ def verdict_for(defn, metrics, sensitivities):
     if defn["id"] == "mai-dual-momentum":
         state = "incubate"
         reasons.append("mild positive historical candidate, but execution proxy unresolved and forward OOS remains the deciding evidence")
+    elif defn["id"] == "sector-mom12":
+        state = "incubate"
+        reasons.append("weak-positive sector momentum conditioned on SET regime; mark-only sector-level evidence, gate selected in-sample, forward OOS accumulating via set-sector-paper")
+        caveats.append("regime6m gate and variant were selected on the same 2007->2026 window; in-sample selection bias applies")
     elif defn["id"] == "liquidity-gated-momentum" and excess is not None and excess <= 0:
         state = "incubate"
         reasons.append("primary SET100 test did not beat its benchmark; SET50 sensitivity is positive, so the universe effect must be understood before paper priority is justified")
@@ -562,11 +647,18 @@ def validate_scorecard(scorecard):
         if key not in scorecard:
             raise ValueError(f"missing top-level {key}")
     states = {"reject", "incubate", "paper", "pilot", "adopt", "retire"}
+    vstates = {"verified", "insample-only"}
     for st in scorecard["strategies"]:
         for key in ("id", "name", "wave", "horizon", "status",
-                    "definition_hash", "evidence", "verdict"):
+                    "definition_hash", "evidence", "verdict", "verification"):
             if key not in st:
                 raise ValueError(f"{st.get('id', '?')} missing {key}")
+        if st["verification"].get("state") not in vstates:
+            raise ValueError(f"{st['id']} bad verification state")
+        for key in ("registered", "holdout_start", "holdout_end"):
+            if key in st and st[key] is not None \
+                    and not isinstance(st[key], str):
+                raise ValueError(f"{st['id']} {key} must be a string or null")
         ev = st["evidence"]
         for key in ("window", "total_ret_pct", "cagr_pct", "sharpe",
                     "maxdd_pct", "benchmark"):
@@ -582,7 +674,7 @@ def validate_scorecard(scorecard):
 
 
 def md_table(rows):
-    headers = ["God", "window", "return", "benchmark", "excess", "CAGR", "Sharpe", "MaxDD", "verdict"]
+    headers = ["God", "window", "return", "benchmark", "excess", "CAGR", "Sharpe", "MaxDD", "verdict", "verification"]
     out = ["| " + " | ".join(headers) + " |",
            "|" + "---|" * len(headers)]
     for r in rows:
@@ -593,6 +685,7 @@ def md_table(rows):
             f"{ev.get('excess_total_vs_benchmark_pct')}%",
             f"{ev.get('cagr_pct')}%", str(ev.get("sharpe")),
             f"{ev.get('maxdd_pct')}%", r["verdict"]["state"],
+            r.get("verification", {}).get("state", "?"),
         ]) + " |")
     return "\n".join(out)
 
@@ -604,6 +697,9 @@ def main():
     ap.add_argument("--start-baskets", default="2016-01-04")
     ap.add_argument("--start-mai", default="2015-06-01")
     ap.add_argument("--end", default=None)
+    ap.add_argument("--paper-dir", default="~/set-eval/paper",
+                    help="directory holding paper-ledger summary JSONs "
+                         "for strategies that declare paper_summary")
     a = ap.parse_args()
     outdir = Path(a.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -616,9 +712,23 @@ def main():
     position_lot_frames = []
     position_path_frames = []
     position_episode_frames = []
-    for sid in registry["wave_1"]:
+    # Wave scoring covers registry["wave_1"] plus any strategy that
+    # declares a paper_summary evidence source. status=dead variants are
+    # listed for provenance but never scored.
+    score_ids = list(registry["wave_1"]) + [
+        s["id"] for s in registry["strategies"]
+        if s.get("paper_summary") and s["id"] not in registry["wave_1"]
+    ]
+    dead_ids = [s["id"] for s in registry["strategies"]
+                if s.get("status") == "dead"]
+    for sid in score_ids:
         defn = strategy_def(registry, sid)
-        if sid in ("neglect-liquidity", "liquidity-gated-momentum"):
+        if defn.get("status") == "dead":
+            continue
+        if defn.get("paper_summary"):
+            metrics, sens = evaluate_paper_summary(defn, a.paper_dir)
+            metrics["sensitivities"] = sens
+        elif sid in ("neglect-liquidity", "liquidity-gated-momentum"):
             primary_univ = defn["universe"]["primary"]
             metrics, lots, paths, episodes = evaluate_basket(
                 a.data, defn, primary_univ, start=a.start_baskets, end=a.end,
@@ -644,11 +754,15 @@ def main():
             metrics["sensitivities"] = sens
         else:
             raise ValueError(sid)
+        hstart, hend = holdout_fields(defn)
         strategies.append({
             "id": defn["id"], "name": defn["name"], "wave": defn["wave"],
             "horizon": defn["primary_horizon"], "status": defn["status"],
+            "registered": defn.get("registered"),
+            "holdout_start": hstart, "holdout_end": hend,
             "definition_hash": def_hash(defn), "evidence": metrics,
             "verdict": verdict_for(defn, metrics, metrics.get("sensitivities", [])),
+            "verification": verification_for(defn, metrics),
         })
 
     data_end = max(s["evidence"]["window"][1] for s in strategies)
@@ -660,7 +774,9 @@ def main():
             "notes": [
                 "SET stock data are current-constituent siamchart EOD CSVs; survivorship bias remains.",
                 "Generated by score_wave1.py; see strategy-registry.json for exact frozen rules.",
-            ],
+                "Holdout discipline: a scorecard is 'verified' only when its evaluation window ends before the strategy's registry registration date or a frozen holdout window is declared; otherwise 'insample-only'.",
+            ] + ([f"Excluded from wave scoring (status=dead, p-it-artifact): {', '.join(dead_ids)} — see docs/reports/2026-12-13-set-momentum-pit-universe.md."]
+               if dead_ids else []),
         },
         "strategies": strategies,
     }
@@ -703,7 +819,14 @@ def main():
     ]
     for s in strategies:
         lines.append(f"### {s['name']}")
-        lines.append(f"- verdict: `{s['verdict']['state']}`; definition `{s['definition_hash']}`")
+        lines.append(f"- verdict: `{s['verdict']['state']}`; verification: `{s['verification']['state']}`; definition `{s['definition_hash']}`")
+        if s.get("registered") or s.get("holdout_start") or s.get("holdout_end"):
+            lines.append(
+                f"- holdout: registered `{s.get('registered') or '—'}`, "
+                f"holdout `{s.get('holdout_start') or '—'}` → "
+                f"`{s.get('holdout_end') or '—'}`")
+        for reason in s["verification"]["reasons"]:
+            lines.append(f"- verification: {reason}")
         for reason in s["verdict"]["reasons"]:
             lines.append(f"- evidence: {reason}")
         for caveat in s["verdict"]["caveats"]:

@@ -13,6 +13,7 @@
       "name": "Neglect/Liquidity God",
       "wave": 1,
       "status": "paper-priority",
+      "registered": "2026-12-14",
       "asset_class": "thai-equities",
       "primary_horizon": "H3-months",
       "edge_hypothesis": "Neglected low-turnover Thai stocks earn a liquidity/neglect premium because fewer participants price them efficiently.",
@@ -43,6 +44,7 @@
       "name": "Liquidity-Gated Momentum God",
       "wave": 1,
       "status": "retire",
+      "registered": "2026-12-14",
       "asset_class": "thai-equities",
       "primary_horizon": "H3-months",
       "edge_hypothesis": "Momentum selection may work only after removing names too illiquid to trade honestly; raw momentum otherwise becomes a neglected-small-name proxy.",
@@ -84,6 +86,7 @@
       "name": "MAI Dual-Momentum God",
       "wave": 1,
       "status": "incubate-paper",
+      "registered": "2026-12-14",
       "asset_class": "thai-equity-index",
       "primary_horizon": "H2-weeks-to-H3-months",
       "edge_hypothesis": "MAI long exposure is favorable when MAI momentum is positive while USD/THB momentum is negative; the long-term trend filter avoids bear regimes.",
@@ -106,13 +109,109 @@
         "This is the D_dual_mom rule from research/set_backtest.py and live/set_paper_trade.py.",
         "MTF-gated variants are sensitivity candidates, not the base God."
       ]
+    },
+    {
+      "id": "stock-mom6",
+      "name": "Stock-Level Momentum Factor (mom6 top-10)",
+      "wave": null,
+      "status": "dead",
+      "status_reason": "p-it-artifact",
+      "asset_class": "thai-equities",
+      "primary_horizon": "H3-months",
+      "edge_hypothesis": "Past 6-month winners among SET50 stocks keep winning (momentum premium).",
+      "exact_rules": {
+        "source": "experiments/gold-thb-usd-causality/live/set_factor_paper.py --score mom6",
+        "selection": "top 10 of SET50 stocks by 126-trading-day close-to-close momentum, monthly rebalance, equal weight + drift",
+        "cost_model": "0.15% x portfolio turnover at rebalance"
+      },
+      "evidence": {
+        "report": "docs/reports/2026-12-13-set-momentum-pit-universe.md",
+        "finding": "True PIT universe cuts the basket from +183%/Sharpe 0.58 (current constituents) to +28.9%/Sharpe 0.22 (SET50 PIT) and +38.2%/0.25 (SET100 PIT); liquidity-gated variant ~flat (+10.1%). No stock-level factor survives PIT."
+      },
+      "execution_notes": [
+        "Retired 2026-12-14: kept listed for provenance only; excluded from wave scoring. Do not re-test on current-constituent data — the edge was a survivorship artifact."
+      ]
+    },
+    {
+      "id": "stock-dualmom",
+      "name": "Stock-Level Dual Momentum Basket",
+      "wave": null,
+      "status": "dead",
+      "status_reason": "p-it-artifact",
+      "asset_class": "thai-equities",
+      "primary_horizon": "H3-months",
+      "edge_hypothesis": "Per-stock dual-momentum timing (stock mom6m>0 AND USD/THB mom6m<0, exit below SMA200) beats buy-hold.",
+      "exact_rules": {
+        "source": "experiments/gold-thb-usd-causality/live/set_stock_paper.py --strategy dualmom",
+        "selection": "per-stock signal at close -> earns next day's return; capital split equally across LONG names",
+        "cost_model": "0.15% per side approximated on position flips"
+      },
+      "evidence": {
+        "report": "docs/reports/2026-12-13-set-momentum-pit-universe.md",
+        "finding": "Timing strategies (trend/dualmom baskets) both LOST to buy-hold insample (-19%/-36%, set-factor-paper job note); stock-level momentum family fails on true PIT universe."
+      },
+      "execution_notes": [
+        "Retired 2026-12-14: kept listed for provenance only; excluded from wave scoring."
+      ]
+    },
+    {
+      "id": "stock-trend",
+      "name": "Stock-Level Trend Basket",
+      "wave": null,
+      "status": "dead",
+      "status_reason": "p-it-artifact",
+      "asset_class": "thai-equities",
+      "primary_horizon": "H3-months",
+      "edge_hypothesis": "Per-stock trend timing (px>SMA200 & r5<=0 entry, r5>+3% or px<SMA200 exit) beats buy-hold.",
+      "exact_rules": {
+        "source": "experiments/gold-thb-usd-causality/live/set_stock_paper.py --strategy trend",
+        "selection": "per-stock signal at close -> earns next day's return; capital split equally across LONG names",
+        "cost_model": "0.15% per side approximated on position flips"
+      },
+      "evidence": {
+        "report": "docs/reports/2026-12-13-set-momentum-pit-universe.md",
+        "finding": "Timing strategies (trend/dualmom baskets) both LOST to buy-hold insample (-19%/-36%, set-factor-paper job note); stock-level momentum family fails on true PIT universe."
+      },
+      "execution_notes": [
+        "Retired 2026-12-14: kept listed for provenance only; excluded from wave scoring."
+      ]
+    },
+    {
+      "id": "sector-mom12",
+      "name": "SET Sector Momentum 12m + Regime Gate",
+      "wave": null,
+      "status": "incubate-paper",
+      "asset_class": "thai-equity-sectors",
+      "primary_horizon": "H1-month",
+      "edge_hypothesis": "Fine-level SET sector (industry-group) trailing-12m momentum predicts next-month sector returns, conditioned on the SET trailing-6m regime (momentum crashes when the market trend breaks).",
+      "universe": {
+        "primary": "union of SET50+SET100 PIT members (set_constituents_pit.csv)",
+        "classification": "set_pit_sectors.csv current snapshot; ~43 delisted UNKNOWNs excluded",
+        "execution_caveat": "Mark-only sector-level weights, NOT a tradable instrument ledger; sector ETFs are thin. Execution mapping decided only if OOS holds."
+      },
+      "exact_rules": {
+        "source": "experiments/gold-thb-usd-causality/live/set_sector_paper.py --tag sector-mom12 --regime6m",
+        "score": "mom12 = prod(1+r)-1 over trailing 12 monthly group returns",
+        "groups": "fine level = set.or.th sector code (~15 usable groups), EW member returns, >=2 members",
+        "pick": "top tercile of groups by score each month-end (>=6 groups), equal weight",
+        "gate": "flat month when SET trailing-6m return <= 0 (--regime6m)",
+        "cost_model": "0.15% x |dw| on group weights at each rebalance",
+        "benchmark": "SET index buy-hold + EW-all-PIT-members monthly"
+      },
+      "oos_start": "2026-12-14",
+      "paper_summary": "summary_sector_sector-mom12_mom12_regime6m.json",
+      "execution_notes": [
+        "In-sample 2007->2026-12-11: +358% total, CAGR 7.97%, Sharpe 0.55, maxDD -44% vs SET buy-hold +112%.",
+        "The regime6m gate was SELECTED on this same window (in-sample selection bias); the ungated fine mom12 (net 6.46%/yr spread) is the cleaner claim.",
+        "Monthly mark-only ledger accumulates forward OOS: ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv + summary_sector_*.json in ~/set-eval/paper on tony-dell; set-sector-paper job reruns monthly.",
+        "No registry registration date and no frozen holdout: scorecard is insample-only until forward OOS accumulates or a holdout is declared."
+      ]
     }
   ],
   "deferred_or_reference": [
     {"id": "gold-macro", "role": "reference implementation and benchmark control"},
     {"id": "session-intraday", "role": "requires SET intraday data build"},
     {"id": "vi-quality-value", "role": "months-years selection input"},
-    {"id": "set-sector-rotation", "role": "research queue"},
     {"id": "news-event", "role": "research queue"},
     {"id": "mean-reversion", "role": "research queue"}
   ]

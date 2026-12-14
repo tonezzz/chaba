@@ -18,9 +18,10 @@ leg the labels/features are computed on:
   usd (default): master = data/xau_usd.csv (2011-06+), thb_ret from
     data/usd_thb.csv — unchanged OPS-2300/2309 behavior and filenames.
   thb          : master = inner-join of data/xau_usd_spliced.csv
-    (1991+, GC=F after 2000-08) and data/usd_thb_extended.csv
-    (FRED DEXTHUS 1991-06..2003-11 + Yahoo THB=X after — reaches the
-    1997 baht crisis; falls back to usd_thb_x_full.csv 2003-12+)
+    (1991+, GC=F after 2000-08) and the merged USDTHB series —
+    usd_thb_extended.csv (FRED DEXTHUS 1991-06..2003-11 + THB=X,
+    reaches the 1997 baht crisis) or usd_thb_x_full.csv for history,
+    spliced under the daily-refreshed usd_thb.csv live tail —
     -> xau_thb = xau*thb on THB-per-oz-gold terms.
     Label target = xaut_ret (log returns of XAU/THB); recon showed
     +20% more h5 up-jump events than the USD leg on the overlap
@@ -208,14 +209,41 @@ def load_xau_returns(data):
     return pd.DataFrame({"xau_ret": r}).dropna()
 
 
+def load_usdthb_close(data):
+    """USDTHB close, max available history, live tail guaranteed fresh.
+
+    Splices the deep-history file (usd_thb_extended.csv — FRED DEXTHUS
+    1991+ head + THB=X tail snapshot; falls back to usd_thb_x_full.csv)
+    with the daily-refreshed usd_thb.csv (collect.py THB=X + FRED hole
+    fills) — live rows win on overlap, so the static files' frozen tail
+    can never stall the join while usd_thb.csv keeps updating.
+    """
+    parts = []
+    for name in ("usd_thb_extended.csv", "usd_thb_x_full.csv"):
+        p = data / name
+        if p.exists():
+            parts.append(
+                pd.read_csv(p, parse_dates=["date"])
+                .sort_values("date").drop_duplicates("date")
+                .set_index("date")["close"].astype(float))
+            break
+    live = data / "usd_thb.csv"
+    if live.exists():
+        parts.append(
+            pd.read_csv(live, parse_dates=["date"])
+            .sort_values("date").drop_duplicates("date")
+            .set_index("date")["close"].astype(float))
+    if not parts:
+        return None
+    s = pd.concat(parts).sort_index()
+    return s[~s.index.duplicated(keep="last")]
+
+
 def load_thb_returns(data, index):
     """USDTHB log returns mapped onto the XAU date index (NaN off-days)."""
-    p = data / "usd_thb.csv"
-    if not p.exists():
+    px = load_usdthb_close(data)
+    if px is None:
         return pd.Series(np.nan, index=index, name="thb_ret")
-    df = pd.read_csv(p, parse_dates=["date"])
-    px = (df.sort_values("date").drop_duplicates("date")
-          .set_index("date")["close"].astype(float))
     r = np.log(px).diff().rename("thb_ret")
     return r.reindex(index)
 
@@ -224,27 +252,22 @@ def load_thb_leg(data):
     """THB-leg master frame (OPS-2340): XAU/THB = xau * usdthb.
 
     Inner-joins data/xau_usd_spliced.csv (1991+, GC=F after 2000-08-30)
-    and the USDTHB series — data/usd_thb_extended.csv (FRED DEXTHUS
-    1991-06..2003-11 spliced to Yahoo THB=X, ~9,065 days incl. the
-    1997 baht crisis) when present, else data/usd_thb_x_full.csv
-    (2003-12+) — on date.
+    and load_usdthb_close() — deep history (usd_thb_extended.csv
+    FRED DEXTHUS 1991+ head, or usd_thb_x_full.csv fallback) spliced
+    under the live usd_thb.csv tail — on date.
       xau_ret  USD-gold log returns (feature leg)
       xaut_ret XAU/THB log returns — the --leg thb label target
       thb_ret  USDTHB log returns
       thb_px   USDTHB close (level, for drawdown features)
     """
     xau_f = data / "xau_usd_spliced.csv"
-    thb_f = data / "usd_thb_extended.csv"
-    if not thb_f.exists():
-        thb_f = data / "usd_thb_x_full.csv"
-    if not xau_f.exists() or not thb_f.exists():
+    thb = load_usdthb_close(data)
+    if thb is None or not xau_f.exists():
         raise SystemExit(
-            f"--leg thb needs {xau_f.name} and a usd_thb series "
-            f"(usd_thb_extended.csv or usd_thb_x_full.csv) in {data}")
+            f"--leg thb needs {xau_f.name} and a USDTHB series "
+            f"(usd_thb_extended.csv/usd_thb_x_full.csv + usd_thb.csv) "
+            f"in {data}")
     xau = (pd.read_csv(xau_f, parse_dates=["date"])
-           .sort_values("date").drop_duplicates("date")
-           .set_index("date")["close"].astype(float))
-    thb = (pd.read_csv(thb_f, parse_dates=["date"])
            .sort_values("date").drop_duplicates("date")
            .set_index("date")["close"].astype(float))
     j = pd.concat([xau.rename("x"), thb.rename("t")], axis=1,
