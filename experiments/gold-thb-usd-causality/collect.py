@@ -35,7 +35,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -207,6 +207,31 @@ XAU_PAIR = ("xau_usd.csv", "xau_usd_ohlc.csv")
 XAU_RET_LIMIT = 0.15   # gold never legitimately moves >15%/day
                        # (worst real day ~12%, 2026-01-30)
 
+# FX pairs get a FRED secondary source — Yahoo has failed this family
+# twice (the 2026-08-28..10-23 every-Friday hole; the stale-since-12-06
+# incident). FRED publishes official daily fixings for the same pairs.
+# Two uses, both in merge_series after the Yahoo merge:
+#  FILL: weekdays missing inside the trailing window get a row at the
+#        FRED fixing (flat OHLC for ohlc files; inv_close inverts).
+#        Fixing vs Yahoo ~7pm-ET close basis ~0.1-0.3% — see SEAM.md.
+#  RECON: file rows vs the fixing, |div| > 1% -> WARN. Fixing-vs-close
+#        timing alone produces ~0.3-0.5% on volatile days, so 1% is the
+#        noise floor; fires on frozen bad prints too (warn-only —
+#        existing rows can't be rewritten).
+FRED_FX = {
+    "usd_thb.csv": ("DEXTHUS", False),   # THB per USD, file direction
+    "usd_eur.csv": ("DEXUSEU", True),    # file stores USD->EUR = 1/x
+}
+FRED_FX_WINDOW_DAYS = 120
+FRED_RECON_TOL = 0.01
+_FRED_CACHE = {}
+
+
+def _fred_fx(sid):
+    if sid not in _FRED_CACHE:
+        _FRED_CACHE[sid] = fetch_fred(sid)
+    return _FRED_CACHE[sid]
+
 
 def first_gap_start(existing):
     """Earliest date preceding an internal hole > GAP_DAYS, else None."""
@@ -307,6 +332,51 @@ def merge_series(fname, dry=False, bars=None):
                       f"{jump * 100:+.1f}% vs {dates[i]} {prev} — "
                       f"suspect tick, verify source",
                       file=sys.stderr)
+
+    # FRED secondary source for FX pairs (see FRED_FX above). Runs
+    # after the Yahoo guards so REJECTed dates stay empty for FRED to
+    # consider — a rejected Yahoo print does NOT get silently replaced
+    # by the fixing (the reject means "don't trust today's source";
+    # FRED fill is for ABSENT days, not disputed ones).
+    if fname in FRED_FX:
+        sid, invert = FRED_FX[fname]
+        try:
+            fred = _fred_fx(sid)
+        except Exception as e:
+            fred = {}
+            print(f"ERROR {fname} FRED {sid}: {e}", file=sys.stderr)
+        if fred:
+            cutoff = (date.today()
+                      - timedelta(days=FRED_FX_WINDOW_DAYS)).isoformat()
+            today_s = date.today().isoformat()
+            n_fill = 0
+            for fd in sorted(fred):
+                if fd < cutoff or fd > today_s or fd in rows:
+                    continue
+                # pass the RAW fixing — convert() already handles the
+                # file's direction (inv_close inverts, ohlc flattens)
+                rows[fd] = convert({"o": fred[fd], "h": fred[fd],
+                                    "l": fred[fd], "c": fred[fd]})
+                n_fill += 1
+            if n_fill:
+                added += n_fill
+                print(f"  {fname}: FRED {sid} filled {n_fill} missing "
+                      f"day(s) in trailing {FRED_FX_WINDOW_DAYS}d")
+            # reconciliation: every file row in the window vs fixing
+            for d in sorted(x for x in rows
+                            if cutoff <= x <= today_s):
+                if d not in fred:
+                    continue
+                try:
+                    cur = float(rows[d][-1])
+                except (TypeError, ValueError, IndexError):
+                    continue
+                exp = fred[d] if not invert else 1.0 / fred[d]
+                if exp and abs(cur / exp - 1) > FRED_RECON_TOL:
+                    print(f"  WARN {fname}: {d} close {cur} diverges "
+                          f"{(cur / exp - 1) * 100:+.2f}% from FRED "
+                          f"{sid} {exp:.6g} — verify source",
+                          file=sys.stderr)
 
     status = "DRY " if dry else ""
     print(f"{status}{fname}: {symbol} last={last} fetched={len(bars)} "

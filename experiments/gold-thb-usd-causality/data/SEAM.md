@@ -72,3 +72,13 @@ history is a seam between two different instruments.
 - **Guard gap**: the OPS-2336 reject guard catches bad prints, not
   missing days — a repeating weekly hole is silent. Stale-file warning
   added 2026-12-14; weekday-pattern coverage check carded as follow-up.
+- **Auto-fill (2026-12-14, OPS-2366)**: `collect.py` now self-heals FX
+  holes — after the Yahoo merge, any weekday in the trailing 120d that
+  FRED has a fixing for but the file lacks gets a flat row
+  (FRED_FX map; usd_eur direction handled by `convert`). Every run also
+  reconciles file rows vs the fixing and WARNs on |div| > 1%
+  (FRED_RECON_TOL) — catches frozen bad prints too. Fills are NOT
+  guarded by the >15% jump check (fixings are reference-grade) and do
+  NOT displace Yahoo rows (existing rows stay frozen); a Yahoo row
+  rejected by the bad-print guard is not silently FRED-replaced —
+  absent-day fill only.
