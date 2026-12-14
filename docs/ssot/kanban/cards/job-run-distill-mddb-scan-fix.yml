@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-14 13:36
+updated: 2026-12-14 13:38
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -255,6 +255,13 @@ comms:
     separately carded mddb-cms-wedge-healthcheck; watchdog now live). Re-applying the lost dirty-worktree extras
     (X-Total-Count truncation warning + newest-first sort on filtered scans), then triggering the real unit on idc03
     to verify.'
+- at: 2026-12-14 13:38
+  from: devin
+  text: 'DONE+VERIFIED (commits 45d234cf7bc + e99f5bb51aa on dispatch branch). Core fix was already merged via 5100efb6
+    — verified live on idc03: manual job-run-distill.service run 13:37 finished rc=0/success in 14s (6809 runs via
+    server-side ts filter, 9 real regression cards filed, emit mddb 200). This morning''s 06:27 failure was the
+    mddb-cms accept-queue wedge (fleet-wide :11027 timeouts, separately carded + watchdog installed), NOT the scan.
+    Re-applied the lost dirty-worktree extras: filtered fetches'
 action:
   type: dispatch
   status: running
