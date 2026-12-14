@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: doing
-updated: 2026-12-14 09:25
+updated: 2026-12-14 09:40
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -325,6 +325,13 @@ comms:
     (landed same day) auto-installs committed systemd/genera; [market-news-feeds-collect] INSTALL GAP found + fixed
     2026-12-13 ~16:20 ICT: the; jobs-units-converge --check fails rc=2 on not-yet-installed manifest units (syst;
     render-jobs.py --install is LOCAL-ONLY (writes ~/.config/syst'
+- at: 2026-12-14 09:40
+  from: devin
+  text: 'attempt 4 (tony-dell): salvaged BOTH prior implementations — con01 hash-probe drift copy + mn01 batched
+    probes/scope:user reload — merged into one playbook. Fixed a latent bug in the salvage: registered shell results
+    have no .json attr (con01 probe always fell back to all-files). Verified live: idc03 --check --diff rc=0 in
+    10.6s flagging exactly the 2 new embed-pool-capacity-kk-mac files (was >420s timeout); mn01 rc=0 in 7.9s flagging
+    3 enable-drifted timers; bulk path exercised. Committing next'
 action:
   type: dispatch
   status: running
