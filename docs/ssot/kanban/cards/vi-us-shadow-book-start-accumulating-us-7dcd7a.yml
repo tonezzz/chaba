@@ -1,7 +1,7 @@
 id: vi-us-shadow-book-start-accumulating-us-7dcd7a
 title: 'VI-US shadow book: start accumulating US paper-track evidence + degenerate-score flags'
-column: doing
-updated: 2026-12-14 19:41
+column: review
+updated: 2026-12-14 19:43
 priority: medium
 tags:
 - vi
@@ -45,13 +45,16 @@ spec: 'Tony directive 2026-12-14 (picked option 4): start the US shadow book now
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: tony-dell
   attempts: 1
   task_id: 25691214-191604-tony-directive-2026-12-14-pick
+  result: 'exit=0 691214-191604-tony-directive-2026-12-14-pick/transcript.json | devin-task-25691214-191604-tony-directive-2026-12-14-pick.service:
+    Consumed 2min 3.082s CPU time over 25min 14.791s wall clock time, 998.7M memory peak, 692.4M memory swap peak.'
+  verified: true
 ref: OPS-2440
 comms:
 - at: 2026-12-14 19:14
@@ -100,6 +103,24 @@ comms:
     NAV, no promotion path) — ledger docs/reports/vi-us-paper-ledger.json seeded by full refresh (top-quintile rule,
     14 picks; only CMCSA/T gate-eligible post-flags); weekly job vi-us-paper-refresh declared in ssot.jobs.yml (Sun
     06:30 Asia/Bangkok tony_dell) + units rendered — install '
+- at: 2026-12-14 19:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 691214-191604-tony-directive-2026-12-14-pick/transcript.json | devin-task-25691214-191604-tony-directive-2026-12-'
+- at: 2026-12-14 19:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 19:43
+  from: chaba
+  text: pushed dispatch/25691214-191604-tony-directive-2026-12-14-pick to origin
+- at: 2026-12-14 19:43
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 19:43
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 93.8s)
 claim:
   since: 2026-12-14 19:15
-  session: 25691214-191604-tony-directive-2026-12-14-pick
+review_kind: verify
