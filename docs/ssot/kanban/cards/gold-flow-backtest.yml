@@ -1,7 +1,7 @@
 id: gold-flow-backtest
 title: 'Gold lab: institutional-flow backtest — GLD tonnage + COT positioning vs forward returns'
-column: doing
-updated: 2026-12-14 12:43
+column: review
+updated: 2026-12-14 12:47
 brief: 'Tony 2026-10-14: ''can we verify SPDR/Chinese/institutional buying-selling and backtest it?'' — the data
   already exists unexploited: gld_flows.csv (daily GLD tonnes/ounces/volume/premium since 2004), cot_gc.csv (weekly
   COT mm/swap/producer positioning since 2006), and score_window.py already has a cotgate variant stub. Extend the
@@ -80,15 +80,43 @@ comms:
     calls); flowz REJECTED (filtered out the better calls 53.8% vs 51.0%); flowfade underpowered (16 triggers/11.5y,
     no evidence). Standalone: ETF flows do NOT predict next-week gold (all spearman |rho|<0.02) — flows confirm,
     dont lead; ONE real signal: specs cutting mm_net -> +0.167%/wk v'
+- at: 2026-12-14 12:47
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-123436-data-all-on-tony-dell-experime/transcript.json
+    | devin-task'
+- at: 2026-12-14 12:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 12:47
+  from: chaba
+  text: pushed dispatch/20261214-123436-data-all-on-tony-dell-experime to origin
+- at: 2026-12-14 12:47
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-14 12:47
+  from: chaba
+  text: auto-merged 32a1c660 (dispatch/20261214-123436-data-all-on-tony-dell-experime) → origin/master
+- at: 2026-12-14 12:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-123436-data-all-on-tony-dell-experime,
+    branch dispatch/20261214-123436-data-all-on-tony-dell-experime'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: idc02
   repo: chaba
   attempts: 1
   task_id: 20261214-123436-data-all-on-tony-dell-experime
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-123436-data-all-on-tony-dell-experime/transcript.json
+    | devin-task-20261214-123436-data-all-on-tony-dell-experime.service: Consumed 1min 19.466s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-14 12:33
-  session: 20261214-123436-data-all-on-tony-dell-experime
+review_kind: verify
