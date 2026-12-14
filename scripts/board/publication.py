@@ -354,6 +354,19 @@ class _HtmlToWikitext(HTMLParser):
         elif tag == "blockquote":
             self._break(1)
             self.out.append(": ")
+        elif tag == "img":
+            # Off-wiki images can't be File:-registered — emit a labeled
+            # link on its own line so the media stays reachable from the
+            # Education: page instead of being silently dropped.
+            ad = dict(attrs)
+            src = (ad.get("src") or "").strip()
+            if src:
+                label = (ad.get("alt") or "").strip() or \
+                    src.rsplit("/", 1)[-1]
+                label = label.replace("[", "(").replace("]", ")")
+                self._break(1)
+                self.out.append(f"[{src} {label}]")
+                self._break(1)
 
     def handle_endtag(self, tag):
         if self._skip:
@@ -394,6 +407,16 @@ class _HtmlToWikitext(HTMLParser):
             self._break(2)
             self.out.append("----")
             self._break(2)
+        elif tag == "img":
+            ad = dict(attrs)
+            src = (ad.get("src") or "").strip()
+            if src:
+                label = (ad.get("alt") or "").strip() or \
+                    src.rsplit("/", 1)[-1]
+                label = label.replace("[", "(").replace("]", ")")
+                self._break(1)
+                self.out.append(f"[{src} {label}]")
+                self._break(1)
 
     def handle_data(self, data):
         if not self._skip:

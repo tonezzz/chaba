@@ -673,6 +673,15 @@ class HtmlToWikitextTest(unittest.TestCase):
         self.assertNotIn("bad()", wt)
         self.assertNotIn(".x{}", wt)
 
+    def test_img_becomes_labeled_link(self):
+        wt = pub.html_to_wikitext(
+            '<p>see<img src="https://x/y/chart.png" alt="cost chart">'
+            " below</p><img src='https://x/y/d.png'/>")
+        self.assertIn("[https://x/y/chart.png cost chart]", wt)
+        self.assertIn("[https://x/y/d.png d.png]", wt)
+        self.assertIn("see", wt)
+        self.assertIn("below", wt)
+
 
 class LessonWikiTitleTest(unittest.TestCase):
     def test_readable_title(self):
