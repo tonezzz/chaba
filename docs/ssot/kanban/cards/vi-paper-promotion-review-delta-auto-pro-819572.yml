@@ -158,9 +158,35 @@ comms:
   from: chaba
   text: 'auto-merge not done: merge: merge: dispatch/20261214-153326-ops-2409-merged-d776b04b-imple - not something
     we can merge — close will block until merged'
+- at: 2026-12-14 15:44
+  from: chaba
+  text: 'merge-sweep: dispatch/20261214-153229-ops-2409-merged-d776b04b-imple conflicts with origin/master: scripts/vi-paper.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-14 15:44
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261214-153229-ops-2409-merged-d776b04b-imple:
+    2 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-14 15:32
 auto_close:
   by: merge-sweep
   at: 2026-12-14 15:44
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-153326-ops-2409-merged-d776b04b-imple.md
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261214-153229-ops-2409-merged-d776b04b-imple: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/vi-paper.py. Merge con01: by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-14 15:44
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
