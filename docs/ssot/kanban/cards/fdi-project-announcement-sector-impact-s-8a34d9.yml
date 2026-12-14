@@ -1,0 +1,70 @@
+id: fdi-project-announcement-sector-impact-s-8a34d9
+title: FDI/project announcement -> sector impact study + cross-country expansion framework
+column: backlog
+updated: 2026-12-14 19:58
+priority: high
+tags:
+- set
+- fdi
+- macro
+- research
+- global
+spec: 'Tony directive 2026-12-14: ''Thai government announces many new foreign factories to be built in Thailand
+  (and vice versa), more employment. How will this affect each market sector? How can we expand and test it? This
+  can expand to cover every market US, EU, China, Vietnam etc — how can we expand and test systematically?''
+
+
+  CONCEPT: FDI/project announcements are events with a chain of sector impact: announcement -> industrial estates/landlords
+  first (AMATA/WHA/ROJNA-type) -> construction+materials -> fit-out/electrical -> operations phase: employment/wages
+  -> consumption, suppliers, logistics, utilities, banks. Vice versa (Thai outbound capex) affects the investing
+  companies + foreign markets. Events largely OVERLAP OPS-2449 contract-intel catalog (BOI promotions ARE foreign-factory
+  announcements) — CONSUME/extend that catalog, do not duplicate.
+
+
+  TH PHASE (build first):
+
+  1. EVENT CATALOG: extend the OPS-2449 schema with project_types: fdi_investment + lifecycle status field {announced|approved|under_construction|commissioned|cancelled}
+  + fields {investor_name, investor_home_country, value_thb, jobs_projected, target_sector, estate/location}. Seed
+  collectors: BOI promotions feed + SET announcements of foreign capex + reverse: Thai companies'' outbound projects
+  (CP/ThaiBev/PTT-type). If OPS-2449 not yet merged when this starts, note dependency and structure code to consume
+  its catalog format.
+
+  2. EVENT STUDY (the test for ''how does it affect each sector''): for each announcement with value/sector tags,
+  measure SET sector-index abnormal returns in windows [-5d,0,+5d,+20d,+3m] using the market model (SET as factor).
+  Sector indices from set_sector_rotation.py machinery. Output: which sectors react, sign, magnitude, decay.
+
+  3. ACTIVITY REGRESSION: aggregate monthly FDI-announcement value/count/jobs per sector-tag -> next-month sector
+  returns (same monthly harness as OPS-2369/2446). Does announcement ACTIVITY predict sector returns?
+
+  4. CHAIN-ORDERING TEST: regress sector returns on lagged announcement activity by chain position — do estates
+  react at lag-0/1 while consumption/suppliers react at lag 3-6m? That''s Tony''s ''follow with different pace and
+  size'' applied to investment cycles.
+
+
+  CROSS-COUNTRY FRAMEWORK (the systematic expansion):
+
+  5. GENERALIZE schema: {country, date, investor, home_country, target_sector, value, jobs, lifecycle, source}.
+  Per-market registry entries: {market, announcement_source, sector_index_proxy}. Sector proxies by market: US ->
+  sector ETFs (XLK/XLE/... or GICS-grouped returns), EU -> Stoxx sector indices, Vietnam -> VN sector indexes if
+  fetchable, China -> CSI sector indexes. PILOT on 1 market (US easiest — EDGAR/press releases, or Vietnam for the
+  FDI-shifting thesis — pick by data availability, document choice).
+
+  6. Same event-study + activity-regression harness runs per market — methodology is shared, only data plugs differ.
+
+
+  HONESTY NOTES: many announced projects never materialize (lifecycle status matters — cancelled/quiet events are
+  noise); announcements are news events with thin counts (statistical power is limited — report n per window honestly);
+  event-study alphas near zero are the common literature result — the ACTIVITY-REGRESSION and CHAIN-ORDERING tests
+  are more promising than single-event alphas.
+
+
+  DONE WHEN: TH event catalog seeded >=1 source, event-study + activity regression + chain-ordering results in docs/reports/fdi-sector-impact-<date>.{md,json},
+  cross-country schema + per-market registry committed with 1 pilot market documented; lesson updated. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2460
+comms:
+- at: 2026-12-14 19:58
+  from: devin
+  text: card captured via board-api
