@@ -1,0 +1,39 @@
+id: gold-lab-step-failure-visibility
+title: 'gold-thb-usd-lab: silent step failures — || true masking hid benchmark.py ModuleNotFoundError ~24h'
+column: backlog
+updated: 2026-12-14 16:14
+spec: 'Found 2026-12-14: the gold-thb-usd-lab ExecStart chains ~14 steps with `|| true` on the back half (collect_gld,
+  load_bars, benchmark, 6x jump_hazard, lesson-add). When ffb971cd moved eval_intraday/eval_structure into research/
+  without updating benchmark.py imports, the benchmark step died with ModuleNotFoundError in the Dec-14 06:30 run
+  — masked by || true, unit reported success, ~24h before manual detection. Same masking now covers all 6 hazard
+  steps: if jump_hazard.py breaks, CSVs silently stop accumulating and the ~30-60d evidence clock develops a hole
+  nobody sees until the alert decision.
+
+
+  Fix options (pick simplest that fits conventions):
+
+  (a) Per-step status manifest: wrap each || true step to append {step, rc, ts} to data/lab_run_status.json (or
+  ~/gold-eval/lab_run_status.json); one small runner script or bash trap.
+
+  (b) Freshness watchdog: extend gold-report-watchdog (or new check in job-health-sweep) asserting mtimes of data/benchmark.json
+  + jump_hazard_{,thb_}{up,dn,abs2}.csv < ~26h on tony-dell — catches ANY silent step death regardless of mechanism,
+  no chain changes needed.
+
+  (c) Both: (b) is the durable detector; (a) pinpoints WHICH step died.
+
+  Recommend (b) minimum, (a) if cheap.
+
+
+  Also consider a render-drift-adjacent guard for the OTHER failure mode found same day: ssot.jobs.yml exec-line
+  edits can be silently lost in manifest merges (the --leg thb steps were eaten by a dedup merge and only caught
+  because generated/ drifted; fixed in f022ba8897e). A CI/pre-commit check comparing jobs.yml exec checksums across
+  merges, or a ''recently-added-step'' assertion, would catch the class. Optional scope.
+
+
+  Verify: induce a failing step (or check last-run status), confirm watchdog/report surfaces it; confirm happy path
+  unchanged.'
+ref: OPS-2421
+comms:
+- at: 2026-12-14 16:14
+  from: tony
+  text: card captured via board-api
