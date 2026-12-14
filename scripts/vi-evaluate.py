@@ -418,6 +418,7 @@ def evaluate(strat_id: str, spec: dict, signals: dict, rows: list[dict],
                          if sd_ic else None)
             h["icir"] = (mean_ic / sd_ic) if sd_ic else None
             h["ic_pos_frac"] = sum(1 for v in ics if v > 0) / len(ics)
+            res.setdefault("_ic", {})[str(mo)] = per_date_ic
             h["ic_by_year"] = {}
             years: dict[str, list[float]] = {}
             for d, v, _ in per_date_ic:
@@ -501,6 +502,9 @@ def evaluate(strat_id: str, spec: dict, signals: dict, rows: list[dict],
             x *= 1.0 + r
             peak = max(peak, x)
             maxdd = min(maxdd, x / peak - 1.0)
+        res["_sim"] = {"dates": sim_dates, "port": port_series,
+                       "bench": bench_series,
+                       "mean_turnover": mean_to}
         sim.update({
             "first": sim_dates[0], "last": sim_dates[-1],
             "years": round(years, 2),
@@ -517,6 +521,194 @@ def evaluate(strat_id: str, spec: dict, signals: dict, rows: list[dict],
         sim["note"] = "INSUFFICIENT-DATA"
     res["portfolio_sim"] = sim
     return res
+
+
+# --------------------------------------------------------- stats layer --
+# Slice 2 (DEV-2430): bootstrap CIs, paired tests, deflated Sharpe.
+# stdlib only; NormalDist covers the normal CDF/inverse.
+
+import random as _random
+from statistics import NormalDist as _ND
+
+N_BOOT = 2000
+BOOT_SEED = 7
+EULER_GAMMA = 0.5772156649
+
+
+def _net_series(sim_raw: dict, cost: float) -> tuple[list, list]:
+    """(net port rets, bench rets) per period using the mean-turnover
+    drag consistent with the point-estimate sim."""
+    drag = (sim_raw.get("mean_turnover") or 0.5) * cost
+    return ([r - drag for r in sim_raw["port"]],
+            list(sim_raw["bench"]))
+
+
+def _cagr(series: list[float]) -> float | None:
+    if not series:
+        return None
+    x = 1.0
+    for r in series:
+        x *= 1.0 + r
+        if x <= 0:
+            return -1.0
+    years = len(series) * 0.25
+    return x ** (1.0 / years) - 1.0 if years > 0 else None
+
+
+def boot_excess_ci(net: list[float], bench: list[float],
+                   n_boot: int = N_BOOT, seed: int = BOOT_SEED
+                   ) -> dict | None:
+    """Bootstrap CI of net excess CAGR: resample period indices with
+    replacement, same indices for port and bench."""
+    n = len(net)
+    if n < MIN_SIM_DATES:
+        return None
+    rng = _random.Random(seed)
+    reps = []
+    for _ in range(n_boot):
+        idx = [rng.randrange(n) for _ in range(n)]
+        pc = _cagr([net[i] for i in idx])
+        bc = _cagr([bench[i] for i in idx])
+        if pc is not None and bc is not None:
+            reps.append(pc - bc)
+    if len(reps) < n_boot * 0.9:
+        return None
+    reps.sort()
+    def q(p):
+        return reps[min(len(reps) - 1, int(p * len(reps)))]
+    return {"p5": q(0.05), "p50": q(0.50), "p95": q(0.95),
+            "frac_pos": sum(1 for r in reps if r > 0) / len(reps)}
+
+
+def paired_diff(net_a: list[float], net_b: list[float],
+                dates_a: list[str], dates_b: list[str],
+                n_boot: int = N_BOOT, seed: int = BOOT_SEED) -> dict | None:
+    """Paired comparison on common dates: bootstrap CI of the CAGR diff
+    plus a two-sided sign test on per-period differences."""
+    common = [d for d in dates_a if d in set(dates_b)]
+    if len(common) < MIN_SIM_DATES:
+        return None
+    ia = {d: i for i, d in enumerate(dates_a)}
+    ib = {d: i for i, d in enumerate(dates_b)}
+    da = [net_a[ia[d]] for d in common]
+    db = [net_b[ib[d]] for d in common]
+    diffs = [a - b for a, b in zip(da, db)]
+    n = len(diffs)
+    wins = sum(1 for x in diffs if x > 0)
+    # two-sided sign test p-value (exact binomial, p=0.5)
+    from math import comb
+    k = min(wins, n - wins)
+    p_sign = min(1.0, 2.0 * sum(comb(n, i) for i in range(k + 1))
+                 / 2.0 ** n)
+    rng = _random.Random(seed + 1)
+    reps = []
+    for _ in range(n_boot):
+        idx = [rng.randrange(n) for _ in range(n)]
+        ca = _cagr([da[i] for i in idx])
+        cb = _cagr([db[i] for i in idx])
+        if ca is not None and cb is not None:
+            reps.append(ca - cb)
+    reps.sort()
+    def q(p):
+        return reps[min(len(reps) - 1, int(p * len(reps)))]
+    return {"diff_p5": q(0.05), "diff_p50": q(0.50),
+            "diff_p95": q(0.95), "sign_wins": wins, "sign_n": n,
+            "sign_p": p_sign,
+            "frac_pos": sum(1 for r in reps if r > 0) / len(reps)}
+
+
+def _moments(xs: list[float]) -> tuple[float, float, float]:
+    """(mean, skewness, kurtosis-nonexcess) of a return series."""
+    n = len(xs)
+    m = sum(xs) / n
+    m2 = sum((x - m) ** 2 for x in xs) / n
+    if m2 <= 0:
+        return m, 0.0, 3.0
+    m3 = sum((x - m) ** 3 for x in xs) / n
+    m4 = sum((x - m) ** 4 for x in xs) / n
+    return m, m3 / m2 ** 1.5, m4 / m2 ** 2
+
+
+def sharpe_stats(series_map: dict[str, list[float]]) -> dict[str, dict]:
+    """PSR + deflated Sharpe per strategy. series_map: id -> per-period
+    net returns. SR in per-period units throughout."""
+    nd = _ND()
+    srs, parts = {}, {}
+    for sid, xs in series_map.items():
+        T = len(xs)
+        if T < MIN_SIM_DATES:
+            continue
+        m, skew, kurt = _moments(xs)
+        var = sum((x - m) ** 2 for x in xs) / (T - 1)
+        if var <= 0:
+            continue
+        sd = math.sqrt(var)
+        sr = m / sd
+        srs[sid] = sr
+        parts[sid] = {"T": T, "sr_period": sr, "sr_ann": sr * 2.0,
+                      "skew": skew, "kurt": kurt}
+    n_trials = len(srs)
+    if n_trials < 2:
+        return parts
+    # cross-sectional variance of the trials' SR estimates
+    sv = list(srs.values())
+    mean_sr = sum(sv) / len(sv)
+    var_sr = sum((x - mean_sr) ** 2 for x in sv) / max(1, len(sv) - 1)
+    # expected max SR under the null (Bailey & Lopez de Prado)
+    z1 = nd.inv_cdf(1.0 - 1.0 / n_trials)
+    z2 = nd.inv_cdf(1.0 - 1.0 / (n_trials * math.e))
+    sr0_star = math.sqrt(var_sr) * ((1 - EULER_GAMMA) * z1
+                                    + EULER_GAMMA * z2)
+    for sid, st in parts.items():
+        T, sr = st["T"], st["sr_period"]
+        denom0 = math.sqrt(max(1e-12, 1 - st["skew"] * sr
+                               + (st["kurt"] - 1) / 4.0 * sr ** 2))
+        def psr(sr0):
+            return nd.cdf((sr - sr0) * math.sqrt(T - 1) / denom0)
+        st["psr_vs_zero"] = psr(0.0)
+        st["dsr"] = psr(sr0_star)
+    return {"n_trials": n_trials, "var_sr": var_sr,
+            "sr0_star": sr0_star, "per_strategy": parts}
+
+
+def run_stats_layer(results: list[dict]) -> dict:
+    """Compute bootstrap/paired/DSR stats across all evaluated strategies
+    and attach them into each result dict (in place)."""
+    cost = BASE_COST
+    raw = {}
+    for r in results:
+        sim = r.get("_sim")
+        if sim:
+            net, bench = _net_series(sim, cost)
+            raw[r["id"]] = {"net": net, "bench": bench,
+                            "dates": sim["dates"]}
+    for sid, rr in raw.items():
+        tgt = next(r for r in results if r["id"] == sid)
+        st = tgt.setdefault("stats", {})
+        st["boot_excess_ci"] = boot_excess_ci(rr["net"], rr["bench"])
+    for base in ("random-control", "vi-v1"):
+        if base not in raw:
+            continue
+        for sid, rr in raw.items():
+            if sid == base:
+                continue
+            d = paired_diff(rr["net"], raw[base]["net"],
+                            rr["dates"], raw[base]["dates"])
+            key = f"paired_vs_{base.replace('-', '_')}"
+            tgt = next(r for r in results if r["id"] == sid)
+            tgt.setdefault("stats", {})[key] = d
+    sr_map = {sid: rr["net"] for sid, rr in raw.items()}
+    dsr_all = sharpe_stats(sr_map)
+    per = (dsr_all or {}).get("per_strategy") or {}
+    for sid, st in per.items():
+        tgt = next((r for r in results if r["id"] == sid), None)
+        if tgt is not None:
+            tgt.setdefault("stats", {})["sharpe"] = {
+                k: v for k, v in st.items()}
+    return {"n_boot": N_BOOT, "boot_seed": BOOT_SEED,
+            "cost_basis": cost,
+            "dsr_meta": {k: v for k, v in (dsr_all or {}).items()
+                         if k != "per_strategy"}}
 
 
 # -------------------------------------------------------------- report --
@@ -610,6 +802,61 @@ def write_report(path_md: Path, payload: dict) -> None:
             f"{_pct(n15.get('excess'))} | {_pct(n30.get('excess'))} |")
     lines += [
         "",
+        "## Statistical confidence (slice 2 — DEV-2430)",
+        "",
+        "Bootstrap over quarterly periods (n=2000, paired indices) of "
+        f"net excess CAGR @{BASE_COST * 100:.2f}% cost. Sign test = "
+        "two-sided exact binomial on per-period paired diffs. PSR/DSR "
+        "per Bailey & Lopez de Prado: DSR >= 0.95 means the Sharpe "
+        "clears the expected best-of-N-trials null at 95%.",
+        "",
+        "| strategy | excess CI [p5, p95] | frac>0 | vs vi-v1 diff CI "
+        "| sign p | vs random diff CI | sign p | PSR | DSR | verdict |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in results:
+        st = r.get("stats") or {}
+        ci = st.get("boot_excess_ci") or {}
+        pv = st.get("paired_vs_vi_v1") or {}
+        pr = st.get("paired_vs_random_control") or {}
+        sh = st.get("sharpe") or {}
+        def ci_s(c, lo="diff_p5", hi="diff_p95"):
+            if not c:
+                return "—"
+            return f"[{_pct(c.get(lo))}, {_pct(c.get(hi))}]"
+        def psig(x):
+            if x is None:
+                return "—"
+            return f"{x:.3f}"
+        verdict = []
+        if ci and (ci.get("p5") or 0) > 0:
+            verdict.append("CI+")
+        if (sh.get("dsr") or 0) >= 0.95:
+            verdict.append("DSR-pass")
+        if pv and (pv.get("diff_p5") or -99) > 0:
+            verdict.append(">vi-v1")
+        lines.append(
+            f"| {r['id']} | "
+            + (f"[{_pct(ci.get('p5'))}, {_pct(ci.get('p95'))}]"
+               if ci else "—")
+            + f" | {_pct(ci.get('frac_pos'), 0) if ci else '—'} | "
+            + (ci_s(pv) if r['id'] != 'vi-v1' else "(baseline)")
+            + f" | {psig(pv.get('sign_p')) if r['id'] != 'vi-v1' else '—'}"
+            f" | {ci_s(pr) if r['id'] != 'random-control' else '(baseline)'}"
+            f" | {psig(pr.get('sign_p')) if r['id'] != 'random-control' else '—'}"
+            f" | {_f(sh.get('psr_vs_zero'), 2)} | {_f(sh.get('dsr'), 2)}"
+            f" | {' '.join(verdict) or '—'} |")
+    lines += [
+        "",
+        "Read: a strategy decision-grade positive needs CI p5 > 0 AND "
+        "DSR >= 0.95 AND a positive paired diff vs both baselines. "
+        "With overlapping quarterly windows the bootstrap understates "
+        "dependence — treat p5s as optimistic; slice 3+ can add block "
+        "bootstrap.",
+        "",
+    ]
+    lines += [
+        "",
         "## Caveats (inherited from vi-backtest method)",
         "",
         "- Survivorship-biased universe (today's liquid SET names).",
@@ -618,10 +865,10 @@ def write_report(path_md: Path, payload: dict) -> None:
         "t-stats optimistic; IC distribution + quintile spreads primary.",
         "- Portfolio sim compounds quarterly 3m forwards — no slippage "
         "beyond the flat cost drag, equal-weight assumption.",
-        "- NO multiple-testing correction yet (slice 2): with "
-        f"{len(results)} strategies on one dataset, the best result is "
-        "partly selection. Compare against random-control, and treat "
-        "small margins over it as noise.",
+        "- Multiple-testing correction now present (DSR above) but "
+        f"only across the {len(results)} strategies IN THIS RUN — every "
+        "variant ever tried informally also counts as a trial and is "
+        "not in N. Treat DSR as a floor on skepticism, not a ceiling.",
         "",
     ]
     path_md.write_text("\n".join(lines))
@@ -695,6 +942,19 @@ def main() -> int:
         print(f"  {sid}: IC12={_f(h12.get('ic_mean'))} "
               f"excess_net={_pct(net.get('excess'))}", flush=True)
 
+    stats_meta = run_stats_layer(results)
+    print('stats layer: bootstrap CIs + paired tests + DSR done', flush=True)
+
+    # relocate raw series out of result dicts into a compact payload slot
+    raw_series = {}
+    for r in results:
+        sim = r.pop("_sim", None)
+        ic = r.pop("_ic", None)
+        if sim or ic:
+            raw_series[r["id"]] = {"sim": sim,
+                                   "ic": {k: [[d, v] for d, v, _ in rows]
+                                          for k, rows in (ic or {}).items()}}
+
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "contract_version": 1,
@@ -704,7 +964,9 @@ def main() -> int:
         "cost_rates": list(COST_RATES), "base_cost": BASE_COST,
         "floors": {"min_per_date": MIN_PER_DATE, "min_obs": MIN_OBS,
                    "min_sim_dates": MIN_SIM_DATES},
+        "stats_meta": stats_meta,
         "results": results,
+        "raw_series": raw_series,
     }
     stamp = f"{datetime.now():%Y-%m-%d}"
     out_json = ROOT / "docs" / "reports" / f"{args.out_prefix}-{stamp}.json"
