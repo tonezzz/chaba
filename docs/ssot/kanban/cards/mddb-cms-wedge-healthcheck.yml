@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-healthcheck
 title: mddb-cms wedged silently — full accept backlog, no healthcheck restart; add auto-recovery
 column: doing
-updated: 2026-12-14 09:34
+updated: 2026-12-14 09:38
 brief: '2026-12-14 ~09:2x: mddb-cms (idc03:11027, chaba content store) stopped accepting connections — listen backlog
   8193/8192 full, all clients timing out — while systemd showed active(running). Manual restart fixed it in <1min.
   mddb-ops has a daily restart job for bbolt hygiene; mddb-cms has none, and nothing detects ''process alive but
@@ -49,6 +49,13 @@ comms:
     [job-health-sweep] NEW failure on idc03: fleet-jobs-repo; [timer-alert-idc03-chaba-bge-education-shadow] SWEEP
     diagnosis: killed by timeou; [log-shipper-timeout-fix] mddb-ops client budgets must exceed the server''s own
     M; `ops-daily-restart`''s backup-running guard can skip for hours'
+- at: 2026-12-14 09:38
+  from: devin
+  text: 'dispatch in progress: verified backup failure cause (cms leg hung 03:09->06:30 timeout vs usual ~14min
+    — wedge onset ~03:0x, ~6h before manual restart). Built scripts/mddb/cms-wedge-watchdog.py (probe /health 2min,
+    alert@2 fails, gated auto-restart@3 fails: backup-guard+20min cooldown+6/day cap+activating-skip), declared
+    job mddb-cms-wedge-watchdog in ssot.jobs.yml, rendered units. Next: install on idc03 via jobs-units-converge
+    + simulated-wedge drill.'
 action:
   type: dispatch
   status: running
