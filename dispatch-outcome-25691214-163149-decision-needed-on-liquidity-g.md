@@ -52,6 +52,14 @@ negative, so it fails the program's canonical judge in every spec.
 
 ## Changes (committed on dispatch branch, not pushed)
 
+- Merge `origin/master` into the dispatch branch resolved the anticipated
+  `strategy-registry.json` conflict with the parallel
+  `strategy-eval-holdout-registry-hygiene` merge: kept `status: "retire"`
+  plus their `"registered": "2026-12-14"` field; dead variants and
+  `sector-mom12` entries preserved. Master's regenerated wave1 scorecards
+  still list the retired strategy — they are dated run artifacts and will
+  refresh on the next scoring run; the registry is the source of truth.
+
 - `experiments/trading-strategy-eval/strategy-registry.json` —
   `liquidity-gated-momentum` removed from `wave_1`, `status: "retire"`,
   `decision` block + `execution_notes` pointer added; entry kept for
