@@ -13,6 +13,11 @@ Volume overlay: GC=F daily volume / 60d rolling median (min_periods=30);
   is unreliable pre-~2023 — sparse tiny values). vol5 = 5d mean ratio.
   Filters: --vol-buy-max X (buy only if vol5<=X), --vol-sell-min Y.
 
+Cost: --cost-rt (default 0.0012 = the measured YLG round-trip, see
+  docs/kb/gold-trading-ylg.md) is charged half per side: a BUY pays
+  entry*(1+rt/2), a SELL receives xau*(1-rt/2). 0 restores the old
+  frictionless ledger.
+
 Timing convention: signal computed at close of day d. Default
 fill="close" transacts at that close (entry_thb = px_bg). With
 fill="next-open" the signal pends and fills at the NEXT session's
@@ -128,8 +133,10 @@ def load(hyst=HYST_BUF):
 
 def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
         mtf_sell_max=None, fill="close", trail_pct=None,
-        max_hold_days=None):
+        max_hold_days=None, cost_rt=0.0):
     pos = "FLAT"
+    half = cost_rt / 2.0
+    pay, recv = 1 + half, 1 - half   # buy pays the spread half, sell nets it
     entry_thb = sell_xau = sell_date = conv_deadline = None
     entry_date = peak_px = None     # LONG-leg risk bounds state
     pending = None          # next-open: (kind, signal_date) awaiting fill
@@ -163,7 +170,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
             pending = None
             if kind == "BUY":
                 pos = "LONG"
-                entry_thb = float(r["bg_open"])
+                entry_thb = float(r["bg_open"]) * pay
                 entry_date, peak_px = d, px_bg
                 action = "BUY"
                 trades.append(dict(
@@ -172,7 +179,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                     thb=round(float(r["thb_open"]), 4)))
             elif kind == "SELL":
                 pos = "USD_LEG"
-                sell_xau = float(r["xau_open"])
+                sell_xau = float(r["xau_open"]) * recv
                 sell_date = d
                 conv_deadline = d + pd.Timedelta(days=CONV_DAYS)
                 action = "SELL->USD_LEG"
@@ -217,7 +224,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                         pending = ("BUY", d, "sig")
                 else:
                     pos = "LONG"
-                    entry_thb = px_bg
+                    entry_thb = px_bg * pay
                     entry_date, peak_px = d, px_bg
                     action = "BUY"
                     trades.append(dict(date=str(d.date()), side="BUY",
@@ -250,7 +257,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                         pending = ("SELL", d, trigger)
                 else:
                     pos = "USD_LEG"
-                    sell_xau = r["xau"]
+                    sell_xau = r["xau"] * recv
                     sell_date = d
                     conv_deadline = d + pd.Timedelta(days=CONV_DAYS)
                     action = "SELL->USD_LEG"
@@ -378,6 +385,7 @@ def _record_forecast(led, tag, args):
                 "trail_pct": args.trail_pct,
                 "max_hold_days": args.max_hold_days,
                 "hyst_buf": args.hyst,
+                "cost_rt": args.cost_rt,
             },
             dedupe_key=f"pt:{tag}:{last.get('date')}",
         )
@@ -411,6 +419,10 @@ def main():
     ap.add_argument("--max-hold-days", type=int, default=None,
                     help="exit LONG after this many calendar days held "
                          "(time stop; overrides --mtf-sell-max)")
+    ap.add_argument("--cost-rt", type=float, default=0.0012,
+                    help="round-trip cost as a fraction, charged half per "
+                         "side (default 0.0012 = measured YLG round-trip; "
+                         "0 = frictionless)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load(hyst=a.hyst)
@@ -426,7 +438,7 @@ def main():
     led, trades = run(df, a.start, a.vol_buy_max, a.vol_sell_min,
                       mtf_gate=a.mtf_gate, mtf_sell_max=a.mtf_sell_max,
                       fill=a.fill, trail_pct=a.trail_pct,
-                      max_hold_days=a.max_hold_days)
+                      max_hold_days=a.max_hold_days, cost_rt=a.cost_rt)
     tag = a.tag
     led.to_csv(OUT / f"ledger_{tag}.csv", index=False)
     with open(OUT / f"trades_{tag}.json", "w") as f:
@@ -437,6 +449,7 @@ def main():
     s["vol_buy_max"] = a.vol_buy_max
     s["vol_sell_min"] = a.vol_sell_min
     s["hyst_buf"] = a.hyst
+    s["cost_rt"] = a.cost_rt
     s["mtf_gate"] = a.mtf_gate
     s["mtf_sell_max"] = a.mtf_sell_max
     s["fill"] = a.fill
