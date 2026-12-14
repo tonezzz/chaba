@@ -1,7 +1,7 @@
 id: tony-dell-tmp-pressure
 title: tony-dell /tmp tmpfs 80% full — reaper needed + adobe-stock quota failures
 column: doing
-updated: 2026-12-14 09:26
+updated: 2026-12-14 09:28
 brief: 'Sweep 2026-12-13: /tmp on tony-dell is tmpfs 7.5G at 80% (6.0G used). Already breaking jobs (adobe-stock-reindex-sync
   ''Disk quota exceeded'' on reindex.json) and will break more. Needs a reaper job or size cap per host-hygiene
   rules.'
@@ -169,6 +169,12 @@ comms:
   from: devin
   text: 'claimed on tony-macbook (attempt 3). Prior 2 failures were provider rate-limits on con01, not task errors.
     Starting: verify tony-dell /tmp state + SSH access.'
+- at: 2026-12-14 09:28
+  from: devin
+  text: 'one-time reap DONE on tony-dell: /tmp 6.0G(80%) -> 790M(11%). Removed takeout-x-djhlr8ow 2.1G, chrome-main-cache
+    868M, pytest-of-tony 691M, chaba-sec1936+dispatch-merge worktrees (git worktree remove), pc-tree, bnb wheels,
+    misc stale tmp dirs. All verified 0 open files / no cwd before delete. devin-overflows-1000 left (live devin
+    sessions writing now). Now building durable tmp-reaper job.'
 action:
   type: dispatch
   status: running
