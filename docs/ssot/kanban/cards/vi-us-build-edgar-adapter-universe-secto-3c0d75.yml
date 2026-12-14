@@ -1,0 +1,48 @@
+id: vi-us-build-edgar-adapter-universe-secto-3c0d75
+title: 'VI-US build: EDGAR adapter + universe + sector overrides + validation (OPS-2407 GO)'
+column: backlog
+updated: 2026-12-14 16:27
+priority: medium
+tags:
+- vi
+- us-expansion
+- build
+spec: 'Tony approved the build 2026-12-14 (''build it''). Follows OPS-2407 design+pilot (docs/reports/vi-us-extension-2026-12-14.md
+  — READ IT FIRST, it has the full field mapping and pilot findings). GO recommendation was explicit.
+
+
+  SCOPE — 4 workstreams, ~3-4 dispatch units total, land as separate commits:
+
+  1. EDGAR ADAPTER (~1.5u): scripts/vi-us-edgar.py (or extend vi-us-edgar-pilot.py) — companyfacts fetcher with
+  filed-date PIT filtering, fp==''FY'' instant filter, CIK-resolution guard (verify 10-K filing entity), fallback
+  chains + missing-data flags for XBRL tag heterogeneity. Unit tests on 3-4 pilot names.
+
+  2. US UNIVERSE BUILDER (~0.5u): index constituents + dollar-volume filter via existing fetch_bars. PIT membership
+  is the hard part — candidate sources: archive.org Wayback snapshots of index constituent pages (CDX API, quarter-end
+  timestamps), or a static current-constituents file with disclosed survivorship caveat for v1. Document which was
+  used.
+
+  3. SECTOR-AWARE OVERRIDES (~1u): Financials -> NI-based IV + neutral balance-sheet/moat legs (or dedicated bank
+  subscore); REITs -> FFO-based variant or exclusion; Utilities -> accept degraded FCF leg. GICS sector labels needed
+  — Yahoo quoteSummary or EDGAR SIC->sector map.
+
+  4. VALIDATION (~0.5-1u): score ~85-name overlap vs run-2/Yahoo pilot, compare distributions; decide scorer-canonical
+  (master v1/v2 as paper-track truth per pilot note); shares-source fallback for tag-gap filers (Yahoo quoteSummary
+  sharesOutstanding/insider% secondary fill — also closes owner-alignment gap).
+
+
+  CONSTRAINTS: advisory pipeline only — NO changes to live vi-score.py gate/selection semantics, NO US names in
+  the paper book. US extension produces scores/reports only; promotion is a separate future decision. Rate-limit
+  EDGAR politely (~10 req/s max, cache aggressively — fundamentals move slowly, monthly/quarterly refresh OK).
+
+
+  DONE WHEN: vi-us scoring produces a committed report docs/reports/vi-us-scores-<date>.{md,json} for the pilot
+  universe; design-doc deltas vs OPS-2407 documented; explicit go/no-go for a future US paper-track card.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2425
+comms:
+- at: 2026-12-14 16:27
+  from: devin
+  text: card captured via board-api
