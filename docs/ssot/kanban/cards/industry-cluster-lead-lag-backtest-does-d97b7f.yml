@@ -1,0 +1,43 @@
+id: industry-cluster-lead-lag-backtest-does-d97b7f
+title: Industry-cluster lead-lag backtest — does leader-group strength predict follower returns? (Tony's sector-thesis)
+column: backlog
+updated: 2026-12-14 19:21
+priority: medium
+tags:
+- set
+- lead-lag
+- research
+- vi
+spec: "Tony directive 2026-12-14: 'how can we backtest this group so we have data to support our theory?' Theory
+  = his SYNTEC/CK verdict logic — economically-linked groups move in sequence: property developers bloom -> construction
+  orders/earnings follow with a lag ('different pace and size'). CK.BK verdict=watch committed 4ec51f8d14e with
+  this exact trigger.\n\nIMPORTANT CONTEXT: OPS-2369 H4 already tested cross-group lead-lag at market level and
+  found it mostly ARITHMETIC (observed 0.10 vs mechanical-expected 0.07 from own-momentum x co-movement). This card
+  tests the REFINED version: do ECONOMICALLY-CHOSEN linked pairs beat the arithmetic baseline and random pairs?\n\nDESIGN:\n1.
+  DATA: reuse set_sector_rotation.py machinery — monthly group return indices from set_pit_sectors.csv (~280 PIT
+  stocks, ~15 fine groups, no survivorship bias in membership). Extend group definitions if needed for cleaner economic
+  clusters.\n2. PAIRS — two tracks:\n   a) THEORY-DRIVEN linked pairs (define ~8-12 from input-output intuition):
+  property developers (AMATA/CPN/QH/SIRI/WHB-type) -> construction (STECON/CK/SYNTEC-type); banks -> insurers; upstream
+  energy (PTT/PTTEP) -> downstream transport/airlines; semiconductor/electronics chain; retailers -> consumer brands.
+  Document each pair's claimed channel.\n   b) ALL-PAIRS screen (~15 groups -> ~105 directed pairs) with multiple-testing
+  correction for reference.\n3. TEST: follower_ret[t+1..t+3] ~ leader_ret[t] controlling for (a) follower own trailing
+  momentum, (b) SET market return, (c) the H4 arithmetic baseline (expected lead-lag from own-mom x contemporaneous
+  corr). Report partial-corr/delta-R2 per pair at lag-1 and lag-2 (the 'different pace' part).\n4. THE DISCRIMINATING
+  TEST (this is what actually answers Tony's theory): compare linked-pair lead-lag distribution vs MATCHED RANDOM
+  pairs (same size, similar volatility, non-economic). If linked pairs show no excess over random -> the theory
+  is dead at group level regardless of individual hits. If they do -> which pairs, what lag, what size asymmetry.\n5.
+  EARNINGS VERSION (if data supports): quarterly earnings-momentum of leader group -> follower next-quarter return,
+  using Yahoo timeseries ~7Q depth — thin, recent-years only, disclose. Price lead-lag first; earnings is the deeper
+  test of the FUNDAMENTAL version of his thesis.\n\nCONSTRAINTS: research/advisory only; honest negative is a likely
+  and valid outcome — say so plainly if the linkage is arithmetic. Multiple-testing honesty throughout (~105 pairs
+  x lags).\n\nDONE WHEN: docs/reports/industry-linkage-<date>.{md,json} answers 'do economically-linked Thai groups
+  lead-lag each other beyond arithmetic and random chance, at what lag, and does it survive costs?' + verdict per
+  theory-pair + lesson update."
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2446
+comms:
+- at: 2026-12-14 19:21
+  from: devin
+  text: card captured via board-api
