@@ -1,7 +1,7 @@
 id: strategy-eval-holdout-registry-hygiene
 title: 'Strategy-eval hygiene: retire PIT-dead variants + enforce true holdout windows'
 column: doing
-updated: 2026-12-14 16:27
+updated: 2026-12-14 16:33
 brief: 'Follow-on to BEN-2373 slice-3 basket-oracle (merged e630f9ee48f). Two registry/schema gaps found 2026-12-14:
   (1) stock-level mom6/dualmom/trend variants are proven dead on true PIT universe (mom6: +183%->+28.9%, sharpe
   0.58->0.22, docs/reports/2026-12-13-set-momentum-pit-universe.md) but remain live entries in experiments/trading-strategy-eval/strategy-registry.json
@@ -50,6 +50,13 @@ comms:
   text: dispatch started — registry has no mom6/dualmom/trend entries yet (card premise slightly stale); will register
     them status=dead for provenance, add sector-mom12 as incubate-paper pilot, add holdout/verification discipline
     to schema+scorer, re-score wave1.
+- at: 2026-12-14 16:33
+  from: devin
+  text: DONE on dispatch branch (commit ebde817b306, not pushed). (a) mom6/dualmom/trend stock-level variants were
+    never registry entries — now registered status=dead reason=p-it-artifact w/ PIT-report pointer, wave=null, excluded
+    from scoring (noted in scorecard data.notes). (b) scorecard-schema.json + score_wave1.py emit registered/holdout_start/holdout_end
+    + required verification block; verified iff window ends before registration OR frozen holdout declared, else
+    insample-only. (c) wave1 scorecards r
 action:
   type: dispatch
   status: running
