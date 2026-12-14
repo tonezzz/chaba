@@ -1,7 +1,7 @@
 id: merge-test-gate-timeout
 title: Merge test-gate smoke set outgrew its 240s budget — merges held on infra flake
-column: doing
-updated: 2026-12-14 16:03
+column: review
+updated: 2026-12-14 16:11
 brief: 'Recurring ''test gate failed — merge held: suite timeout (240s)'' on OPS-2325, OPS-2402, OPS-2320 attempts.
   The chaba smoke set accreted ~9 test files since its ~70s/240s tuning (Nov) and now runs on loaded hosts (idc03
   ~94% CPU). Code comment already calls timeout ''infra flake, not a test verdict'' — but the gate still holds merges
@@ -69,15 +69,43 @@ comms:
     nightly chaba-pytest-suite). Added gate_timeout_s(): suite budget scales by loadavg1/ncpu clamped [240, min(720,600)]
     — the idc03 load-6-8 holds were budget exhaustion. Added SERVED_VENV_CHECKOUTS so idc03 resolves the served
     tree .venv (system python3 has no pytest there; '
+- at: 2026-12-14 16:11
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-152855-dispatch-repos-py-repo-tests-c/transcript.json
+    | devin-task'
+- at: 2026-12-14 16:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 16:11
+  from: chaba
+  text: pushed dispatch/20261214-152855-dispatch-repos-py-repo-tests-c to origin
+- at: 2026-12-14 16:11
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-14 16:11
+  from: chaba
+  text: auto-merged db1f8aba (dispatch/20261214-152855-dispatch-repos-py-repo-tests-c) → origin/master
+- at: 2026-12-14 16:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-152855-dispatch-repos-py-repo-tests-c,
+    branch dispatch/20261214-152855-dispatch-repos-py-repo-tests-c'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: idc02
   repo: chaba
   attempts: 1
   task_id: 20261214-152855-dispatch-repos-py-repo-tests-c
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-152855-dispatch-repos-py-repo-tests-c/transcript.json
+    | devin-task-20261214-152855-dispatch-repos-py-repo-tests-c.service: Consumed 7min 32.185s CPU time, 1.2G memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-14 15:28
-  session: 20261214-152855-dispatch-repos-py-repo-tests-c
+review_kind: verify
