@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
-column: doing
-updated: 2026-12-14 20:12
+column: backlog
+updated: 2026-12-14 20:13
 priority: high
 tags:
 - timer-alert
@@ -125,6 +125,17 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-tony-omen-superseded-branch-audit-1797253 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-14 20:13
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 20:13
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 20:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 21:13'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -132,7 +143,7 @@ spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` 
   applied in the `chaba` repository.'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -175,13 +186,12 @@ action:
   repo: chaba
   attempts: 2
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
-    denied_path:reports/ | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797252.service: Main
+    denied_path:reports/ | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797253.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-t'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
-    denied_path:reports/ | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797252.service: Main
+    denied_path:reports/ | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797253.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen'
   runner: idc02
   task_id: timer-alert-tony-omen-superseded-branch-audit-1797253
 claim:
   since: 2026-12-14 20:12
-  session: timer-alert-tony-omen-superseded-branch-audit-1797253
