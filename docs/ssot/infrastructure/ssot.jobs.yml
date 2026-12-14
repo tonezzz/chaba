@@ -6365,20 +6365,15 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 30m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && python3 experiments/trading-strategy-eval/collect_set_intraday.py >> %h/set-eval/intraday-collect.log 2>&1'
-  note: 'Trading Strategy Evaluation Program — forward intraday evidence
-    layer for H0/H1 SET work. Collects Yahoo chart API bars for ^SET.BK,
-    ^SET50.BK, ^SET100.BK, ^MAI.BK, TDEX.BK and the latest known SET100
-    constituent universe from tracked point-in-time constituent data, unioned
-    with additional stock tickers present in the local daily research panel,
-    at 5m/15m/1h into data/set_intraday/<symbol>_<interval>.csv with epoch-UTC
-    schema ts,open,high,low,close,volume. The collector also retains chart
-    metadata already present in the same responses as forward-accumulating
-    _quote_snapshots.csv plus latest/history market breadth summaries; no
-    extra endpoints or credentials are used. Yahoo only exposes trailing
-    intraday windows (about 30d for 5m, 60d for 15m, 2y for 1h), so the
-    point is append/dedupe forward accumulation before history expires.
-    17:15 ICT is after the 16:30 SET close; persistent=true catches missed
-    days. Research data collection only — no alerts or trading action.'
+  note: 'Trading Strategy Evaluation Program slice 2 — forward intraday
+    evidence layer for H0/H1 SET work. Collects Yahoo chart API bars for
+    ^SET.BK, ^SET50.BK, TDEX.BK and all SET50 constituents at 5m/15m/1h
+    into data/set_intraday/<symbol>_<interval>.csv with epoch-UTC schema
+    ts,open,high,low,close,volume. Yahoo only exposes trailing intraday
+    windows (about 30d for 5m, 60d for 15m, 2y for 1h), so the point is
+    append/dedupe forward accumulation before history expires. 17:15 ICT
+    is after the 16:30 SET close; persistent=true catches missed days.
+    Research data collection only — no alerts or trading action.'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell
@@ -8667,6 +8662,23 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     loss. Daily 04:30 sits between critical (03:30) and gdrive-mirror
     (~06:47). env contract same as critical/home (restic-dell.env).'
   env_file: -%h/.config/secrets/restic-dell.env
+- id: global-index-bars
+  name: Global index/macro bars — SPX/DJI/IXIC/RUT/VIX/DXY/US10Y daily refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:40:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
+  note: 'card OPS-2426 (global-index-macro-bars-ingest-regime-le-dbcdb1)
+    — daily bars for us_spx/us_dji/us_ixic/us_rut/us_vix/dxy/us10y
+    into the lab data dir (date,close, append-only dedupe, ~16y).
+    Sources: stooq CSV first (JS-PoW + Access-denied wall for
+    datacenter IPs as of 2026-12-14 — script solves PoW, falls back),
+    Yahoo chart API fallback. Yahoo edge 429s non-plain UAs — script
+    uses "User-Agent: Mozilla/5.0" for Yahoo only. Research/advisory
+    data only; no live trading logic consumes these files yet.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
