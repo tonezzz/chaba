@@ -1,0 +1,80 @@
+id: set-sector-rotation-eval-does-sector-mom-de7df9
+title: 'SET sector-rotation eval: does sector momentum predict forward sector returns?'
+column: backlog
+updated: 2026-12-14 10:00
+priority: medium
+tags:
+- set
+- sector-rotation
+- research
+spec: 'Tony directive 2026-12-14: evaluate sector rotation seriously — "maybe it match global, maybe it match sector
+  or group". Build a real eval + benchmark as a PILOT before the idea is forgotten.
+
+
+  HYPOTHESES (test all, honestly):
+
+  H1 SECTOR MOMENTUM: past 1/3/6/12m sector return predicts next-month sector return (classic rotation — winners
+  keep winning 1-3m)
+
+  H2 GLOBAL VS SECTOR: does overall SET market direction add signal beyond sector momentum, or do sectors rotate
+  independently? (test: sector-mom alone vs sector-mom + market-regime filter)
+
+  H3 GRANULARITY: SET industry GROUP (finer than sector) vs sector — which level carries the signal?
+
+  H4 LINKAGE/CLUSTER (Tony''s SYNTEC thesis generalized): do related groups move together — i.e. is there cross-group
+  lead-lag (leader group return predicts follower group return next month)?
+
+
+  DATA (all exists in experiments/gold-thb-usd-causality):
+
+  - data/set_constituents_pit.csv — PIT index membership back to 2005 (kills survivorship bias)
+
+  - data/set50_stocks/<T>.csv + live/fetch_set_pit_stocks.py — per-stock daily bars
+
+  - live/fetch_set_bulk.py + parse_set_factsheets.py — SET factsheet harvest = sector/industry per company
+
+  - data/set.csv, set50.csv, set100.csv, sethd.csv, mai.csv — index bars for benchmarks
+
+  - research/factor_test.py + live/set_factor_paper.py — existing momentum-factor framework + paper ledger pattern
+  to reuse
+
+
+  METHOD:
+
+  - Build monthly sector (and group) equal-weight return indices from PIT members — only include stocks with price
+  data; disclose coverage
+
+  - Cross-sectional sorts: top/bottom momentum quintile per month → next-month spread, hit rate, per-year consistency
+
+  - Benchmarks: buy-hold SET index, EW all-stocks, and the existing mom6 stock-level factor for comparison
+
+  - Costs 0.15% consistent with factor framework; walk-forward only, no in-sample tuning
+
+  - Multiple-testing honesty: 4 hypotheses × several lookbacks — report signs/hit-rates, not cherry-picked pp
+
+
+  DELIVERABLE: scripts/set-sector-rotation.py (or research/) + docs/reports/set-sector-rotation-<date>.{md,json}.
+  If a variant survives: wire as a ledger in set_factor_paper.py style (mark-only or full paper per precedent).
+
+
+  DONE WHEN: report answers H1-H4 with numbers; committed; verdict states which (if any) rotation signal is real
+  enough for a paper ledger.
+
+
+  NOTE: this is the market-level sibling of vi-mom-interact (which found momentum useless INSIDE the VI sleeve)
+  — different universe, different question: here momentum is applied to SECTORS not stocks.'
+action:
+  type: dispatch
+  repo: chaba
+  status: idle
+  lane: manual
+  lane_source: kw
+awaiting_action: true
+comms:
+- at: 2026-12-14 10:00
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-12-14 10:00
+  from: devin
+  text: card captured via board-api
+ref: OPS-2369
