@@ -1,0 +1,29 @@
+id: god-mean-reversion
+title: 'God: Mean-Reversion — OU half-life + ADF + Hurst gate + volume climax'
+column: backlog
+updated: 2026-12-14 20:46
+brief: 'Tony directive 2026-12-14: ''all downtrends eventually revert'' — evaluate honestly. Spec: Ornstein-Uhlenbeck
+  framework (deviation from mean pulled back at speed kappa, half-life=ln2/kappa), ADF stationarity pre-check (single
+  prices usually FAIL — spreads/cointegrated pairs are the honest venue), rolling Hurst regime gate (only trade
+  reversion when H<0.45), volume-climax confirmation (extreme volume + extreme z = exhaustion). Registry slot ''Mean-Reversion
+  God'' exists as unproven.'
+priority: high
+tags:
+- trading
+- mean-reversion
+spec: 'Evaluate the Mean-Reversion God under the standard contract (PIT, costs, Oracle, holdout). Universe candidates
+  in priority order: (a) SET100 PIT stock z-score reversion — bottom turnover names showed worst intraday drift,
+  maybe best reversion; use set_pit_stocks panel + members_on gates, z=(close-rolling_mean)/rolling_std with window
+  = 2x estimated half-life, enter |z|>2 fade, exit |z|<0.5, hard stop |z|>3.5; (b) cointegrated-pair variant if
+  (a) thin — find pairs via Engle-Granger on sector/related stocks; (c) index-level USD/THB and XAU reversion as
+  sensitivity (FX and gold have different microstructure). REQUIRED components: ADF test per series before trusting
+  (report which pass); OU half-life estimation via OLS Delta-y on y_lag (kappa=-slope; kappa<=0 = no reversion,
+  report honestly); rolling Hurst gate (coordinate with hurst-regime-detector card if it lands first, else implement
+  minimal R/S); volume-climax overlay test (does extreme-volume z-extremes revert MORE than quiet ones?); basket-Oracle
+  capture via existing machinery. ~30bp RT cost is the killer — report net-of-cost only, gross for reference. Done-when:
+  scorecard + Oracle capture + verdict (paper/incubate/reject) + registry/wiki updated. Research-only.'
+ref: OPS-2475
+comms:
+- at: 2026-12-14 20:46
+  from: tony
+  text: card captured via board-api
