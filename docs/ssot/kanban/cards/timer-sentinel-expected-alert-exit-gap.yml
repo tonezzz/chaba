@@ -1,6 +1,6 @@
 id: timer-sentinel-expected-alert-exit-gap
 title: timer-sentinel ignores expected_alert_exit — warn/crit jobs re-alert every run
-column: backlog
+column: doing
 updated: 2026-12-14 16:32
 priority: high
 tags:
@@ -151,21 +151,25 @@ comms:
 - at: 2026-12-14 16:32
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-14 16:32
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 ask-20261213-184745-timer-sentinel-ignores-expecte.service: Failed with result ''exit-code''.
     | devin-task-20261213-184745-timer-sentinel-ignores-expecte.service: Consumed 3.995s CPU time over 1min 37.896s
     wall clock time, 263.8M memory peak.'
   sweep:
     stale_running: 2026-12-13 18:47
     session_gone: 2026-12-13 18:47
+  runner: con01
 claim:
-  since: 2026-12-13 18:47
+  since: 2026-12-14 16:32
 spec: 'Fix timer-sentinel ignoring expected_alert_exit so warn/crit jobs do not re-alert every run in chaba. Target
   host: mn01 or wherever chaba fleet ops and timer-sentinel run. Constraints: honor ssot.jobs.yml expected_alert_exit
   for jobs like aihub-credit-usage-sweep so sentinel and _live_verify don''t treat contractual nonzero exits as
