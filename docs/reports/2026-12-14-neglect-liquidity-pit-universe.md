@@ -3,6 +3,16 @@
 Card: `neglect-pit-universe-rescore`. Date: 2026-12-14.
 Research-only — live OOS paper ledgers untouched.
 
+> **Update 2026-12-14 (card `trading-data-quality-execution-realism`,
+> missing-close policy v3):** this report's numbers were produced under
+> the legacy missing-close behavior. The PIT artifacts were re-scored
+> under `basket-position-ledger/v3` the same day: SET100 PIT
+> **−22.87%** / Sharpe −0.03 (was −23.54% / −0.04), SET50 PIT
+> **−1.22%** / 0.08 (unchanged), current-constituent SET100
+> **+586.87%** / 1.06 (was +650.5% / 1.11). **The collapse verdict is
+> unchanged** — see `docs/reports/trading-strategy-eval/
+> data-quality-execution-realism.md` and `pit-scorecard.json`.
+
 ## Question
 
 The Wave-1 Neglect/Liquidity God scorecard (current constituents only)
