@@ -199,8 +199,9 @@ indexes:
     location: "~/bank-alerts/*.jsonl + gdrive:bank-alerts/*.jsonl"
     contains: >-
       message BODIES of alert senders (kplus, cyberbanking, ktc, ktb,
-      ttb, bbl, set, thanachartsec, kkp, citi, etoro, paypal) —
-      per-domain JSONL, 13 domains, state.json done=6486 (2026-12-05)
+      ttb, bbl, set, thanachartsec, kkp, citi, etoro, paypal,
+      kasikornasset) — per-domain JSONL, 15 domains; txns/ subdir holds
+      bank-alert-parse.py structured output (Kasikorn family v1)
     producer: >-
       scripts/ops/bank-alert-index.py — MANUAL, no timer declared
       (run 2026-12-05 during OPS-1797 work); output mirrored to
@@ -212,6 +213,36 @@ indexes:
       pattern: "*.jsonl"
     slo_hours: 192
     status: manual
+
+  - id: bank-txns
+    title: Structured bank-transaction index (SQLite)
+    kind: sqlite
+    host: tony-dell
+    location: "~/bank-harvest/txns.db"
+    contains: >-
+      one row per transaction parsed from statement PDFs + alert bodies —
+      bank/account/dates/description/channel/counterparty/debit/credit/
+      balance/source/doc; ~8.9k rows (2026-12-14). Kasikorn deep history
+      2008->, other banks alert-sparse; bank refs in doc
+      (kbref:/kplusref:/ktbref:/ref:) are exact dedupe keys
+    producer: >-
+      scripts/ops/bank-tx-index.py inside bank-statement-harvest.timer
+      (monthly, 5th 04:00 +07) chained after bank-pdf-index.py; dedicated
+      parsers for kasikorn legacy+K-PLUS/krungthai/ttb/thanachart/bbl/
+      kkp/set alerts, generic fallback for the rest (OPS-2387, OPS-2422
+      tracks the unparsed remainder)
+    query: >-
+      ssh tony-dell scripts/ops/bank-tx.py income|expense|list|sql —
+      or sqlite3 ~/bank-harvest/txns.db directly
+    check:
+      type: sqlite
+      path: "~/bank-harvest/txns.db"
+      queries:
+        row_count: "SELECT COUNT(*) FROM txns"
+        newest_posting: "SELECT MAX(posted_date) FROM txns"
+        unattributed: "SELECT COUNT(*) FROM txns WHERE account=''"
+    slo_hours: 840
+    status: active
 
   - id: gmail-index
     title: Gmail bank-mail metadata index

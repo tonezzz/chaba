@@ -335,6 +335,41 @@ assets:
       finance source after statements).
     census: {probe: ssh_dir_stats, params: {path: "~/bank-alerts", pattern: "*.jsonl"}}
 
+  - id: bank-txns
+    title: Structured bank-transaction index (SQLite)
+    domain: finance
+    kind: sqlite
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=bank-txns]"
+    location: "tony-dell:~/bank-harvest/txns.db"
+    access: "ssh tony-dell scripts/ops/bank-tx.py income|expense|list|sql; sqlite3 ro"
+    schema:
+      grain: one row per bank transaction (statement PDF or alert body)
+      fields: [bank, account, posted_date, value_date, description, channel,
+               counterparty, debit, credit, balance, source(statement|alert), doc]
+      time_field: posted_date
+      dedupe: >-
+        statements on full tuple incl. balance; alerts on econ tuple —
+        bank-ref docs (kbref:/kplusref:/ktbref:/ref:) merge only on ref
+        match (OPS-2365)
+    volume: {hint: "~8.9k rows; kasikorn statements 2008-> + alerts; sparse elsewhere (2026-12-14)"}
+    sensitivity: confidential
+    producer: >-
+      scripts/ops/bank-tx-index.py inside bank-statement-harvest.timer
+      (monthly) after bank-pdf-index.py; per-source collapse + dup-growth
+      guards warn on stderr (2026-12-13)
+    consumers: [bank-tx.py queries, spending reports, fanout (registry only — not a fanout probe), agents]
+    report_use: >-
+      THE structured finance source — spending by counterparty/channel/
+      period, income tracking, reconciliation vs statements. Prefer over
+      raw alert JSONL or PDF FTS for any 'how much/when/how often' question.
+    census: {probe: ssh_sqlite_stats, params: {
+        path: "~/bank-harvest/txns.db",
+        queries: {
+          row_count: "SELECT COUNT(*) FROM txns",
+          newest_posting: "SELECT MAX(posted_date) FROM txns",
+          unattributed: "SELECT COUNT(*) FROM txns WHERE account=''",
+          per_source: "SELECT source, COUNT(*) FROM txns GROUP BY source"}}}
+
   # ---- agent / session plane -------------------------------------------
 
   - id: info-find-findings

@@ -8,10 +8,12 @@ and merges the hits with per-source freshness stamps, so a find trusts
 only indexes the weekly search-index-audit says are fresh.
 
 Sources (all read-only, stdlib only):
-  mddb      MDDB cross-search over the find-relevant collections — content
-            plane :11027 (chaba-*/kb-*/ada-cms-*) + primary :11023 (banks,
-            digests); :11023 copies of content collections are parked
-            pre-split residue (MEM-0545)
+  mddb      MDDB cross-search over live-discovered collections (each
+            plane's /v1/stats, minus test/scratch noise; static fallback
+            in MDDB_COLLECTIONS) — content plane :11027 (chaba-*/kb-*/
+            ada-cms-*) + primary :11023 (banks, digests); :11023 copies
+            of content collections are parked pre-split residue
+            (MEM-0545)
   repo      git grep over docs/ssot/** + docs/ada-memory/** in this checkout
   board     grep over docs/ssot/kanban/cards/*.yml (the card substrate)
   gdrive    rclone cat of gdrive:bank-statements/{_manifest,index/*.jsonl}
@@ -44,16 +46,25 @@ from pathlib import Path
 MDDB = os.environ.get("MDDB_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 MDDB_CMS = os.environ.get("MDDB_CMS_URL",
                           "http://100.102.134.91:11027/v1").rstrip("/")
-# base -> collections. Content-plane collections must query :11027 —
-# their :11023 copies are frozen pre-split residue. ada-ha-bank-* memory
-# banks and the digest collections live on the primary :11023; the ops
-# plane :11025 has no embedding provider so cross-search can't reach it.
+# base -> collections FALLBACK, used only when a plane's /v1/stats is
+# unreachable. Live discovery (mddb_collection_map) is the primary path:
+# the hardcoded map drifted to ~11 of ~56 collections and missed
+# ada-ha-bank-purchase, devin-lesson-bank, job-runs, infrastructure-ssot.
+# Content-plane collections must query :11027 — their :11023 copies are
+# frozen pre-split residue. ada-ha-bank-* memory banks and the digest
+# collections live on the primary :11023; the ops plane :11025 has no
+# embedding provider so cross-search can't reach it.
 MDDB_COLLECTIONS = {
     MDDB: ["ada-ha-bank-projects-tony", "ada-ha-bank-general",
            "ada-ha-bank-people", "yomi-digest", "ops-digests"],
     MDDB_CMS: ["ada-cms-pages", "chaba-lessons", "kb-operations",
                "kb-system", "kb-development", "kb-features"],
 }
+
+# Near-empty and probe/test collections never deserve a cross-search slot.
+MDDB_EXCLUDE = re.compile(
+    r"(^|[-_])(test|scratch|probe|capacity|verify)([-_]|$)", re.I)
+MDDB_MIN_DOCS = 3
 DELL = os.environ.get("FANOUT_DELL_HOST", "tony-dell")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", DELL]
 
@@ -116,9 +127,49 @@ def _cross_search(base, collections, query, limit, timeout):
     return data.get("results") or []
 
 
+def _stats_collections(base):
+    """Collection names holding >=MDDB_MIN_DOCS docs on one MDDB plane,
+    or None when /v1/stats is unreachable (caller falls back)."""
+    try:
+        req = urllib.request.Request(f"{base}/stats")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            stats = json.loads(r.read())
+    except Exception:
+        return None
+    out = set()
+    for c in stats.get("collections") or []:
+        name = c.get("name") or ""
+        if (c.get("documentCount") or 0) >= MDDB_MIN_DOCS \
+                and not MDDB_EXCLUDE.search(name):
+            out.add(name)
+    return out
+
+
+def mddb_collection_map():
+    """base -> collections for src_mddb, discovered live per plane.
+
+    New collections join finds without a code change. The CMS plane
+    (:11027) is canonical for content collections — any name it serves
+    is dropped from :11023, where frozen pre-split residue copies linger.
+    Each plane falls back to its static MDDB_COLLECTIONS slice when
+    /v1/stats is unreachable, so a stats outage never shrinks coverage
+    below the old hardcoded floor.
+    """
+    cms = _stats_collections(MDDB_CMS)
+    if cms is None:
+        return dict(MDDB_COLLECTIONS)
+    primary = _stats_collections(MDDB)
+    if primary is None:
+        primary = set()
+    primary = (primary | set(MDDB_COLLECTIONS.get(MDDB, []))) - cms
+    return {MDDB: sorted(primary), MDDB_CMS: sorted(cms)}
+
+
 def src_mddb(query, limit, timeout):
     results, errors = [], []
-    for base, collections in MDDB_COLLECTIONS.items():
+    for base, collections in mddb_collection_map().items():
+        if not collections:
+            continue
         try:
             results.extend(_cross_search(base, collections, query,
                                          limit, timeout))
