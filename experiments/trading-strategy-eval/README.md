@@ -37,6 +37,16 @@ BEN-2373.
   append/dedupes 5m/15m/1h bars so intraday history survives after Yahoo's
   trailing window expires, and also retains quote/market metadata already
   present in the chart responses.
+- `session_intraday_baseline.py` — Session/Intraday God baseline
+  (card trading-session-intraday-god-baseline): builds a per-symbol-day
+  feature panel from `data/set_intraday/*_1h.csv` under the explicit
+  SET session calendar (ICT 10:00–12:30 / ~14:30–16:30 + auctions) and
+  tests the seven intraday hypotheses (morning→afternoon, breadth
+  conditioning, jump continuation/fade, close→next-day, liquidity
+  tiers, global overnight, Oracle-vs-rules) with split-half IS/OOS,
+  day-level stats, and the registry 0.15%/side cost model. Outputs
+  `session-intraday-baseline.{json,md}` +
+  `session-intraday-day-panel.csv` in `docs/reports/trading-strategy-eval/`.
 - `shadow_alerts.py` — daily shadow/paper alert lane for the Wave 1 Gods.
   Upserts `data/set100_stocks` from the siamchart current-year EOD zip,
   recomputes the registry wave_1 signals through the `score_wave1.py`
@@ -76,6 +86,22 @@ summary JSONs for registry strategies that declare `paper_summary`
 (currently `sector-mom12`, written by `live/set_sector_paper.py` via the
 `set-sector-paper` job). Strategies with `status: dead` are listed in the
 registry for provenance but are never scored.
+
+Run the intraday baseline (needs the gitignored `data/set_intraday`
+archive plus `data/set100_stocks/` and the daily index/global CSVs —
+copy from the tony-dell lab data dir or re-run the collectors):
+
+```bash
+uv run --no-project --with pandas --with numpy \
+  python experiments/trading-strategy-eval/session_intraday_baseline.py \
+  --data experiments/gold-thb-usd-causality/data \
+  --out docs/reports/trading-strategy-eval \
+  --panel-csv docs/reports/trading-strategy-eval/session-intraday-day-panel.csv
+```
+
+Omit `--panel-csv` on the first run to rebuild the day panel from the
+1h bars; pass it afterwards for ~30 s reruns. Requires pandas/numpy
+only — no scipy (Spearman is computed via ranks).
 
 Run the Oracle replay after the ledgers exist:
 
