@@ -89,6 +89,13 @@ comms:
   from: devin
   text: 'attempt 2 on con01: found existing dell-restic-offsite job (critical-tag -> sftp:idc03:restic-offsite).
     Verifying sdb SMART + snapshot freshness now; checking whether lab data (home tier) is covered off-host.'
+- at: 2026-12-14 13:50
+  from: devin
+  text: 'verify: sdb NOT actively degrading — 0 kernel ATA/sdb errors in 30d, smartd shows only routine temp/spin-up
+    variance (30d), consistent with closed hw-auto card verdict (interface_crc_errors flag is interface-level).
+    restic freshness: critical daily OK thru 12-13 (today 03:30 run FAILED on transient /tmp tmpfs-full EDQUOT —
+    next run tomorrow), home weekly OK 12-13. FOUND: offsite second repo ALREADY EXISTS (dell-restic-offsite ->
+    sftp:tony@idc03:restic-offsite, weekly, 40 snaps fresh 12-13) but o'
 action:
   type: dispatch
   status: running
