@@ -1,7 +1,7 @@
 id: etoro-universe-instrument-catalog-evalua-7b8e56
 title: 'eToro universe: instrument catalog + evaluation coverage for account return'
-column: doing
-updated: 2026-12-14 19:28
+column: review
+updated: 2026-12-14 19:30
 priority: medium
 tags:
 - etoro
@@ -51,13 +51,16 @@ spec: 'Tony directive 2026-12-14: ''add stocks and other markets from eToro so I
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: mn01
   attempts: 1
   task_id: 20261214-184517-tony-directive-2026-12-14-add-
+  result: 'exit=0 e/devin-dispatch/tasks/20261214-184517-tony-directive-2026-12-14-add-/transcript.json | devin-task-20261214-184517-tony-directive-2026-12-14-add-.service:
+    Consumed 3min 2.218s CPU time over 43min 20.242s wall clock time, 709.6M memory peak.'
+  verified: true
 ref: OPS-2433
 comms:
 - at: 2026-12-14 18:44
@@ -106,6 +109,32 @@ comms:
     (FOX/FOXA/BKNG/ERIE flagged IV-outliers); 78 crypto stats from new Binance fetcher; ~8.4k non-US/FX/derivatives
     cataloged-but-uncovered (disclosed). Weekly jobs declared+rendered: etoro-bars-refresh@tony_dell, etoro-universe-scan@idc03
     (report lands in served checkout for kan'
+- at: 2026-12-14 19:30
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261214-184517-tony-directive-2026-12-14-add-/transcript.json
+    | devin-task-20261214-18451'
+- at: 2026-12-14 19:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 19:30
+  from: chaba
+  text: pushed dispatch/20261214-184517-tony-directive-2026-12-14-add- to origin
+- at: 2026-12-14 19:30
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 19:30
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 71.2s)
+- at: 2026-12-14 19:30
+  from: chaba
+  text: auto-merged 79e49b08 (dispatch/20261214-184517-tony-directive-2026-12-14-add-) → origin/master
+- at: 2026-12-14 19:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-184517-tony-directive-2026-12-14-add-,
+    branch dispatch/20261214-184517-tony-directive-2026-12-14-add-'
 claim:
   since: 2026-12-14 18:44
-  session: 20261214-184517-tony-directive-2026-12-14-add-
+review_kind: verify
