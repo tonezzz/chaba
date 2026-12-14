@@ -3,7 +3,7 @@ subtitle: Card trading-strategy-evaluation-program — SET100 universe, MAI/SET1
 icon: database
 
 report:
-  status: in_progress
+  status: completed
   completed_at: "2026-12-14"
   card: trading-strategy-evaluation-program
   summary: |
@@ -32,11 +32,11 @@ report:
     for full-market breadth.
 
   deployment: |
-    Code and SSOT job documentation are prepared on branch
-    devin/trading-strategy-intraday-expand. The systemd command does not
-    change; deployment is repo sync on tony_dell. Post-merge production
-    timer verification is still pending at the time of this initial
-    evidence file.
+    Merged to master through branch head/merge commit 794a5c0f09c
+    (implementation commits 0d01a84471a and 30dfcf0ee0d). The systemd
+    command does not change; deployment is repo sync on tony_dell. The
+    tony-dell job checkout advanced to 4460871da728 and git merge-base
+    confirms it contains 794a5c0f09c before the first scheduled run.
 
   verification: |
     - Jev code-decision consulted twice. Both rounds chose the narrow
@@ -64,6 +64,23 @@ report:
       partial custom probes are marked partial_universe.
     - node scripts/ssot-validate-all.mjs — 0 errors, 92 pre-existing
       warnings.
+    - First unattended production timer fire on tony-dell:
+      set-intraday-collect.timer fired 2026-12-14 17:18:23 +07;
+      service finished 17:20:22 +07 with Result=success and
+      ExecMainStatus=0 after 1m59s.
+    - Production runtime manifest: 318/318 series OK, zero errors,
+      106 symbols attempted, partial_universe=false; universe source
+      SET100 PIT asof 2026-12-14 with 100 PIT names plus research-panel-only
+      JTS and stale THCOM explicitly excluded.
+    - Production metadata artifacts verified: 106 quote snapshot rows;
+      market summary breadth 76 up / 15 down / 10 flat across 101 equity
+      quotes, mean +1.1373%, median +0.838%, total volume 1,926,530,726;
+      318 non-underscore per-series CSV files present.
+    - Production index quotes captured: SET 1450.43 (+1.003%), SET50
+      988.69 (+0.966%), SET100 2128.11 (+1.019%), MAI 205.74 (-0.131%),
+      TDEX 9.84 (+0.614%).
+    - Job emission verified in the user journal: service_result=success,
+      rc=0, mddb 200 at 2026-12-14 17:20:23 +07.
 
 lessons:
   - The hardcoded SET50 collector universe had already drifted from the
