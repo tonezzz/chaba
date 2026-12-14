@@ -1,6 +1,6 @@
 id: bank-tx-residual-cross-source-dupes
 title: 'bank-tx-index: residual cross-source txn duplicates (alerts + overlapping statements + same-PDF anchors)'
-column: backlog
+column: done
 updated: 2026-12-14 09:53
 brief: 'Found while verifying a6cc6b90200 (stmt period dedupe + acct 686-2-21705-3) on tony-dell txns.db 2026-12-14.
   The dedupe works for its target class (same acct+period doc suffix variants). Residual: 176 full-row dupe groups
@@ -17,3 +17,15 @@ comms:
 - at: 2026-12-14 09:53
   from: devin
   text: test connectivity
+- at: 2026-12-14 09:53
+  from: devin
+  text: 'DONE — root cause found + fixed (commit 6b412d94b49 on master). ROOT CAUSE (worse than carded): kasikorn.jsonl
+    mixes K-Cyber legacy alerts (2013+, 786 msgs) with modern K-PLUS alerts, but dispatch sent ALL kasikorn.jsonl
+    through the generic fallback parser -> account='''', doc=msgid-only, description=subject-only. That lossy parse
+    is what made distinct txns look like dupes AND hid real refs. FIX 1 — dispatch: cyber bodies now route to parse_kbank_legacy_alert
+    (generic fallback kept for K-PLUS). Ro'
+- at: 2026-12-14 09:53
+  from: devin
+  text: closed by devin
+action:
+  status: done
