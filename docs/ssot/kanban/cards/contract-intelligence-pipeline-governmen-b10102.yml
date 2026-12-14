@@ -1,7 +1,7 @@
 id: contract-intelligence-pipeline-governmen-b10102
 title: 'Contract-intelligence pipeline: government bids + SET material disclosures -> catalog, match, watch'
-column: doing
-updated: 2026-12-14 19:36
+column: backlog
+updated: 2026-12-14 19:56
 priority: high
 tags:
 - set
@@ -66,12 +66,16 @@ spec: 'Tony directive 2026-12-14: ''construction companies price could go up whe
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: queued
   lane: paid_frontier
   lane_source: kw
-  runner: mn01
   attempts: 1
-  task_id: 20261214-193637-tony-directive-2026-12-14-cons
+  result: 'exit=1 k-20261214-193637-tony-directive-2026-12-14-cons.service: Failed with result ''exit-code''. |
+    devin-task-20261214-193637-tony-directive-2026-12-14-cons.service: Consumed 41.215s CPU time over 19min 11.410s
+    wall clock time, 811.4M memory peak.'
+  last_failure: 'exit=1 k-20261214-193637-tony-directive-2026-12-14-cons.service: Failed with result ''exit-code''.
+    | devin-task-20261214-193637-tony-directive-2026-12-14-cons.service: Consumed 41.215s CPU time over 19min 11.410s
+    wall clock time, 811.4M memory peak.'
 ref: OPS-2449
 comms:
 - at: 2026-12-14 19:35
@@ -110,6 +114,13 @@ comms:
     primer injected 8 lesson(s): T; [news-retention-prune] DONE — both policies live as jobs-as-code. Commit 96cb566;
     editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>` ; systemd/generated/ + docs/ssot/generated
     are committed render'
+- at: 2026-12-14 19:56
+  from: mn01
+  text: 'finished (failed): exit=1 k-20261214-193637-tony-directive-2026-12-14-cons.service: Failed with result
+    ''exit-code''. | devin-task-20261214-1 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-193637-tony-directive-2026-12-14-cons (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
 claim:
   since: 2026-12-14 19:35
-  session: 20261214-193637-tony-directive-2026-12-14-cons
