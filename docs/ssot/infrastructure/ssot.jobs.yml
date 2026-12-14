@@ -7667,6 +7667,25 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     history from the ~102MB full archive (hence the 25m timeout;
     normal runs are ~1min). Analysis on demand:
     experiments/gold-thb-usd-causality/analyze_thai.py.'
+- id: portfolio-morning-advice
+  name: Portfolio morning advice — per-asset snapshot -> Education:Portfolio-Morning-Review
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:00:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python portfolio_snapshot.py && python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Portfolio-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext --format wikitext || true"
+  note: 'card portfolio-morning-advice-brief — daily per-asset buy/sell
+    advice lines for every tracked holding -> Education:Portfolio-Morning-Review
+    (wikitext with PORTFOLIO| parse block), consumed by ada morning-brief
+    portfolio_status() into the 07:35 TG brief. Runs 07:00 after
+    thai-assets-lab (06:50 fund NAV/SET refresh) and gold-paper-trade
+    (06:45 ledgers). V1 rules only — close vs SMA50/SMA200 trend state
+    per asset (funds on KAsset NAV, indices/ETF on close), gold =
+    OOS-ledger pos + step_advisor bias + spot vs GATA floor, USD/THB vs
+    30.90/34.85 bands. Monitoring surface, not validated alpha —
+    stock-level picks excluded per PIT verdict (OPS-2388).'
 - id: gmail-statement-index
   name: Gmail bank-mail index — daily incremental metadata -> gdrive JSONL
   host: tony_dell

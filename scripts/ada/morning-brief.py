@@ -70,6 +70,7 @@ GOLD_TOPIC = "Gold-Morning-Review"
 GOLD_SLUG = "lesson-733a046818c1"  # fallback if topic lookup misses
 AIR_TOPIC = "Air-Quality-Morning-Review"
 AIR_SLUG = "lesson-94e2616bc1a5"   # deterministic topic slug
+PORTFOLIO_TOPIC = "Portfolio-Morning-Review"
 
 _LOCAL = datetime.datetime.now().astimezone().tzinfo
 
@@ -186,6 +187,42 @@ def air_status() -> dict | None:
         return None
 
 
+def portfolio_status(rows: list | None) -> dict | None:
+    """Per-asset advice line parsed from the
+    Education:Portfolio-Morning-Review lesson PORTFOLIO| blocks
+    (experiments/gold-thb-usd-causality/portfolio_snapshot.py —
+    card portfolio-morning-advice-brief). Returns None on any failure —
+    supplementary, never blocks the brief."""
+    try:
+        slug = None
+        for r in rows or []:
+            if r.get("topic") == PORTFOLIO_TOPIC and r.get("slug"):
+                slug = r["slug"]
+                break
+        if not slug:
+            return None  # lesson not filed yet — no line, no warn
+        req = urllib.request.Request(
+            f"{API_BASE}/lesson",
+            data=json.dumps({"op": "get", "source": "wiki",
+                             "slug": slug}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            d = json.load(r)
+        items = []
+        for m in re.finditer(r"PORTFOLIO\|([^\n]+)", d.get("content") or ""):
+            parts = [p.strip() for p in m.group(1).split("|")]
+            if len(parts) >= 4 and parts[0] not in ("PORTFOLIO-DATA",
+                                                    "PORTFOLIO-END"):
+                items.append({"key": parts[0], "state": parts[1],
+                              "advice": parts[2]})
+        # skip the PORTFOLIO| pseudo-rows (they carry key PORTFOLIO|...)
+        items = [i for i in items if i["key"] != "PORTFOLIO"]
+        return {"items": items} if items else None
+    except Exception as e:
+        print(f"warn: portfolio status failed ({e})", file=sys.stderr)
+        return None
+
+
 def load_cards() -> list[dict]:
     req = urllib.request.Request(f"{API_BASE}/cards")
     with urllib.request.urlopen(req, timeout=15) as r:
@@ -280,9 +317,26 @@ def health_flags() -> list[str]:
 
 # ---------------------------------------------------------------- render
 
+def _portfolio_tg(pf: dict) -> str:
+    """Compact 'K-FA↑ K-WP→ TDX↓ …' segment list for the TG line."""
+    arrows = {"up": "↑", "dn": "↓", "mix": "→", "warm": "·",
+              "sig": "·", "n/a": "?"}
+    seg = []
+    for it in pf["items"]:
+        k = it["key"]
+        if k == "GOLD":
+            seg.append(f"GOLD {it['advice'][:12]}")
+        elif k == "FX":
+            seg.append(f"FX {it['advice'][:10]}")
+        else:
+            seg.append(f"{k} {arrows.get(it['state'], it['state'])}")
+    return " · ".join(seg)
+
+
 def render(edu: dict, reqs: list, outcomes: dict,
            flags: list[str], gold: dict | None = None,
-           air: dict | None = None) -> str:
+           air: dict | None = None,
+           portfolio: dict | None = None) -> str:
     today = datetime.date.today().strftime("%a %Y-%m-%d")
     lines = [f"[ada] morning brief — {today}"]
 
@@ -327,6 +381,9 @@ def render(edu: dict, reqs: list, outcomes: dict,
             aqi, band, tr = p[c].split("/")
             seg.append(f"{names[c]} {aqi} {band} {arrows.get(tr, tr)}")
         lines.append(("Air: " + " · ".join(seg))[:120])
+
+    if portfolio:
+        lines.append(("Portfolio: " + _portfolio_tg(portfolio))[:160])
 
     if flags:
         lines.append("Health: " + "; ".join(flags[:TOP_N]))
@@ -376,8 +433,10 @@ def main() -> int:
     flags = health_flags()
     gold = gold_status(edu.get("_rows") if isinstance(edu, dict) else None)
     air = air_status()
+    portfolio = portfolio_status(
+        edu.get("_rows") if isinstance(edu, dict) else None)
 
-    text = render(edu, reqs, outcomes, flags, gold, air)
+    text = render(edu, reqs, outcomes, flags, gold, air, portfolio)
     if a.print_only:
         print(f"--- -> {SEND_URL} ---\n{text}")
         return 0
