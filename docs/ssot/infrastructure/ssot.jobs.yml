@@ -8347,6 +8347,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper.py refresh
   - /bin/bash %h/CascadeProjects/chaba/scripts/vi-paper-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-verdict-report.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-verdict-commit.sh
   note: 'card vi-paper-quarterly-refresh-job-ssot-jobs-d71b35 (OPS-2286
     phase-3 follow-up). Quarterly refresh of the TH-scoped paper tracker
     (scripts/vi-paper.py): live vi-score.py scoring of the ~80-name SET
@@ -8379,7 +8381,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     refresh ~2.5min on idc03). Kill criteria are evaluated inside
     vi-paper.py and carried in the ledger + report — the job needs no
     extra wiring. No secrets required (public Yahoo/siamchart endpoints
-    only). Runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
+    only). VERDICT LOOP (card
+    vi-verdict-calibration-loop-watch-trigge-50757d, added
+    2026-12-14): ExecStart[2]/[3] run scripts/vi-verdict-report.py —
+    scans docs/reports/assessments/*.md for human verdicts
+    (front-matter `verdict:` + Decision checkbox), anchors each on its
+    verdict_date, and emits docs/reports/vi-verdict-report-<date>.{md,
+    json}: (a) verdict-vs-forward-return calibration off the
+    data/vi-backtest bar cache (adjclose, +3/6/12m horizons maturing
+    over time), (b) open watch-verdicts with machine-readable triggers
+    (watch_price_below/above front-matter, watch_peers + .BK tickers
+    in the change-my-mind text -> scorecard row + quarterly-NI
+    YoY/TTM trend from data/vi-verdicts/earnings/). Advisory only —
+    no auto-buy, nothing feeds scoring. Ordered AFTER vi-paper-commit
+    so a verdict-step failure can never strand uncommitted paper
+    artifacts; verdict steps run only if refresh+paper-commit
+    succeeded (oneshot chain). vi-verdict-commit.sh is the
+    vi-paper-commit.sh pathspec twin for docs/reports/vi-verdict-report-*
+    (CHABA_ROLE_COMMIT_OK exec escape + git-safe-push). Runbook:
+    docs/ssot/jobs/analysis/2026-12-14-vi-verdict-report.yml. Prior
+    runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
 
 
 - id: vi-paper-monitor

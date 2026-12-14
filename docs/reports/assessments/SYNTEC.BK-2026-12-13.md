@@ -2,6 +2,8 @@
 sym: SYNTEC.BK
 date: 2026-12-13
 verdict: "watch"
+verdict_date: 2026-12-14
+watch_peers: [AMATA.BK, CPN.BK, QH.BK, SIRI.BK, WHA.BK, STECON.BK, CK.BK]
 generated_by: scripts/vi-assess.py
 ---
 
