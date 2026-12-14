@@ -1,7 +1,7 @@
 id: ssot-jobs-stale-dupe-render
 title: ssot.jobs.yml stale dual-host dupes — mail-* tony_dell copies of idc03-canonical jobs still in manifest
 column: backlog
-updated: 2026-12-14 15:33
+updated: 2026-12-14 16:13
 spec: 'Found 2026-12-14 during gold-jump-hazard work: render-jobs.py --host tony_dell emitted units for 14 manifest
   jobs never before rendered/committed; committed as render catch-up (1c49f7a). Several are DUPLICATES: gmail-mail-watch/hotmail-mail-watch/gmail-mail-archive/hotmail-mail-archive/mail-finance-digest
   exist as host:idc03 (canonical, notes say "tony_dell copy removed" per OPS-2274 dedup) AND host:tony_dell entries
@@ -16,3 +16,10 @@ comms:
 - at: 2026-12-14 15:33
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 16:13
+  from: devin
+  text: 'Update 2026-12-14: master already resolved the manifest side — OPS-2367 re-dedup (670d22afc00) + merges
+    left gmail-mail-watch etc. as single idc03 entries; origin/master systemd/generated/tony_dell/ has 258 units
+    and NONE of the 14 stray-job units. My earlier render catch-up was committed on a stale branch and never landed
+    on master — no latent enablement risk from it. Residual scope shrinks to: (a) orphan unit FILES physically installed
+    on tony-dell ~/.config/systemd/user/ from the non-apply co'
