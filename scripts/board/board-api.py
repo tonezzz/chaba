@@ -4033,6 +4033,19 @@ READY_STALE_S = int(os.environ.get("BOARD_API_READY_STALE_S", "900"))
 READY_HOST_TTL_S = int(os.environ.get("BOARD_API_READY_HOST_TTL_S",
                                       str(7 * 86400)))
 
+# --- fleet rate-limit brake (KNB-2301, proposed) ----------------------
+# Shared, advisory, short-lived signal: a runner that observed a
+# provider 429 POSTs the throttled family so other runners slow
+# devin-family claims without each probing the wall. Off-repo state
+# under READY_LOCK (same cheap flock discipline as /ready — no card
+# files, no render). Server caps TTL so a bad/forgotten brake cannot
+# stall the fleet forever; manual clear via POST clear/clear_all.
+BRAKE_FILE = READY_STATE_DIR / "fleet-brake.json"
+FLEET_BRAKE_DEFAULT_TTL_S = int(os.environ.get(
+    "BOARD_API_FLEET_BRAKE_DEFAULT_TTL_S", "1800"))
+FLEET_BRAKE_MAX_TTL_S = int(os.environ.get(
+    "BOARD_API_FLEET_BRAKE_MAX_TTL_S", "7200"))
+
 # --- backup-producer heartbeats (backup-freshness-heartbeat) -------------
 # Push model: every backup producer POSTs its own outcome after each run
 # (ExecStartPost success leg + ExecStopPost failure leg via
@@ -7192,6 +7205,92 @@ def do_ready(body: dict) -> str:
     return f"readiness recorded for {host} ({len(verdicts)} verdicts)"
 
 
+def _brake_load() -> dict:
+    try:
+        return json.loads(BRAKE_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _brake_save(state: dict) -> None:
+    READY_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = READY_STATE_DIR / "fleet-brake.json.tmp"
+    tmp.write_text(json.dumps(state, ensure_ascii=False))
+    tmp.replace(BRAKE_FILE)
+
+
+def _brake_active(state: dict, now_ts: float | None = None) -> dict:
+    """Non-expired fleet brake families (prunes expired in-memory)."""
+    now_ts = time.time() if now_ts is None else now_ts
+    fams = state.get("families")
+    if not isinstance(fams, dict):
+        state["families"] = {}
+        return {}
+    out = {}
+    for fam, e in list(fams.items()):
+        if not isinstance(e, dict):
+            fams.pop(fam, None)
+            continue
+        try:
+            until = float(e.get("until") or 0)
+        except (TypeError, ValueError):
+            fams.pop(fam, None)
+            continue
+        if now_ts < until:
+            out[str(fam)] = e
+        else:
+            fams.pop(fam, None)
+    return out
+
+
+def do_brake(body: dict) -> dict:
+    """/brake — fleet-shared, advisory rate-limit signal (KNB-2301).
+
+    POST {host,family,sig?,ttl_s?} arms/extends a family brake (TTL
+    capped server-side). POST {host,family,clear:true} clears one
+    family; {host,clear_all:true} clears all. Returns active families.
+    Off-repo state, no card writes, no render."""
+    host = str(body.get("host") or "").strip()
+    if not dr.HOST_ID_RE.match(host):
+        raise ValueError("host must be a valid host id")
+    clear_all = bool(body.get("clear_all"))
+    clear = bool(body.get("clear"))
+    family = str(body.get("family") or "").strip()
+    if not clear_all and not family:
+        raise ValueError("family is required (or set clear_all:true)")
+    if family and (len(family) > 40 or not re.match(r"^[A-Za-z0-9_.-]+$", family)):
+        raise ValueError("family must be a short id")
+    now_ts = time.time()
+    state = _brake_load()
+    if not isinstance(state, dict):
+        state = {}
+    active = _brake_active(state, now_ts)
+    if clear_all:
+        state["families"] = {}
+        active = {}
+        msg = f"fleet brake cleared (all) by {host}"
+    elif clear:
+        (state.get("families") or {}).pop(family, None)
+        active = _brake_active(state, now_ts)
+        msg = f"fleet brake cleared for {family} by {host}"
+    else:
+        try:
+            ttl = int(body.get("ttl_s", FLEET_BRAKE_DEFAULT_TTL_S))
+        except (TypeError, ValueError):
+            ttl = FLEET_BRAKE_DEFAULT_TTL_S
+        ttl = max(1, min(ttl, FLEET_BRAKE_MAX_TTL_S))
+        sig = str(body.get("sig") or "")[:120]
+        ent = {"until": now_ts + ttl, "sig": sig, "by": host,
+               "at": now_ts, "ttl_s": ttl}
+        state.setdefault("families", {})[family] = ent
+        active = _brake_active(state, now_ts)
+        msg = (f"fleet brake armed for {family} by {host} "
+               f"(ttl={ttl}s, sig={sig or '?'})")
+    _brake_save(state)
+    sys.stderr.write("board-api brake: %s\n" % msg)
+    return {"message": msg, "families": active, "now": now_ts}
+
+
 def _backup_hb_load() -> dict:
     try:
         return json.loads(BACKUP_HB_FILE.read_text())
@@ -7857,6 +7956,28 @@ class H(BaseHTTPRequestHandler):
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
         if path == "/backup-heartbeat":
             return self._send(200, backup_heartbeat_view())
+        if path == "/brake":
+            try:
+                got = acquire_lock(READY_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "ready lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    state = _brake_load()
+                    if not isinstance(state, dict):
+                        state = {}
+                    now_ts = time.time()
+                    active = _brake_active(state, now_ts)
+                    # prune expired entries from disk opportunistically
+                    _brake_save(state)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "families": active,
+                                        "now": now_ts})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
         if path.startswith("/board/"):
             return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
@@ -8066,6 +8187,28 @@ class H(BaseHTTPRequestHandler):
                     lf.close()
                 return self._send(200, {"ok": True, "message": msg,
                                         "via": ident})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+
+        # fleet rate-limit brake (KNB-2301, proposed) — advisory shared
+        # signal, off-repo state under READY_LOCK; no card writes, no
+        # render. Degrades safely: runners fall back to local-only on
+        # any error/unreachable.
+        if path == "/brake":
+            try:
+                got = acquire_lock(READY_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "ready lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    res = do_brake(body)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "via": ident, **res})
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
             except Exception as e:

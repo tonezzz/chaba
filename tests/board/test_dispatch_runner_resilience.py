@@ -206,7 +206,11 @@ class RunnerRateLimitTest(unittest.TestCase):
         self._saved = {k: getattr(m, k) for k in (
             "STATE_DIR", "RATELIMIT_FILE", "RATELIMIT_COOLDOWN_S",
             "RETRY_FILE", "RETRY_MAX", "HOST", "CAP", "MAX_LOAD_PC",
-            "WAITING_GATE")}
+            "WAITING_GATE") if hasattr(m, k)}
+        for k in ("FLEET_BRAKE_CACHE", "FLEET_BRAKE_ENABLED",
+                  "FLEET_BRAKE_CACHE_S", "FLEET_BRAKE_TIMEOUT_S"):
+            if hasattr(m, k):
+                self._saved[k] = getattr(m, k)
         self._tmpdir = tempfile.TemporaryDirectory()
         m.STATE_DIR = Path(self._tmpdir.name)
         m.RATELIMIT_FILE = m.STATE_DIR / "ratelimit.json"
@@ -217,6 +221,10 @@ class RunnerRateLimitTest(unittest.TestCase):
         m.CAP = 2
         m.MAX_LOAD_PC = 0
         m.WAITING_GATE = "off"
+        if hasattr(m, "FLEET_BRAKE_ENABLED"):
+            m.FLEET_BRAKE_ENABLED = False
+        if hasattr(m, "FLEET_BRAKE_CACHE"):
+            m.FLEET_BRAKE_CACHE = m.STATE_DIR / "fleet-brake-cache.json"
         self.posts = []
         self._saved_api = m.api
         m.api = lambda path, body=None: (
