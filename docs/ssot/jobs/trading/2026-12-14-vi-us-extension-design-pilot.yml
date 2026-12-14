@@ -1,0 +1,57 @@
+title: 'VI-US extension — EDGAR design + pilot scoring (vi-us-extension-design-pilot-scoring)'
+subtitle: docs/reports/vi-us-extension-2026-12-14.md — design doc + 12-name pilot + go/no-go
+icon: chart-line
+
+decision:
+  summary: >
+    Design-first/pilot-second card (no production scoring built, no gate
+    changes, US names stay out of the paper book). Deliverable:
+    docs/reports/vi-us-extension-2026-12-14.md + pilot scorer
+    scripts/vi-us-edgar-pilot.py (imports vi-score.py score()/IV
+    unmodified; fundamentals from SEC EDGAR companyfacts) + pilot JSONs
+    docs/reports/vi-us-edgar-pilot-v{1,2}-2026-12-14.json.
+    RECOMMENDATION: GO — file a build card (~3-4 dispatch units): EDGAR
+    adapter, US liquidity universe, sector-aware overrides for
+    Financials/REITs/Utilities, shares-source fallback, validation vs
+    run-2 overlap.
+  data_findings: >
+    (1) EDGAR companyfacts is free/keyless/PIT-capable (per-fact 'filed'
+    dates) and covers ~10y annual + quarterly for all US filers — better
+    than the Yahoo path (crumb fragility, ~5 pts/series cap, no .BK-style
+    gaps but gutted modules). (2) XBRL tag heterogeneity is the main
+    cost: filers migrate tags (prefer most-recent-FY candidate), instant
+    facts need fp=='FY' filtering (quarterly BS dates pollute), DPS
+    per-share tags are unreliable (quarterly rate tagged on FY facts —
+    derive DPS from PaymentsOfDividends/shares instead), share counts
+    have gaps (V: no wavg/EPS tag, stale 2010 dei — needed manual
+    override). (3) company_tickers.json can map a ticker to a non-filing
+    holdco (XOM -> CIK 2115436 files only Form 4s; financials at CIK
+    34088) — build must verify the CIK files 10-K/10-Q. (4) Sector map:
+    keep Yahoo quoteType labels (consistent with run-2/vi-assess); EDGAR
+    has no sector, GICS not worth a paid source now. (5) Currency:
+    scores are unitless ratios — USD scoring needs no FX conversion;
+    USD/THB is a portfolio-level sleeve decision, not a score input.
+    (6) Subscores with NO clean US equivalent: insider ownership % (no
+    free source; stays neutral 0.3), bank/financial semantics for
+    net-debt/EBITDA/FCF/interest-coverage, REIT FFO-vs-FCF, utility
+    capex tagging gaps (NEE).
+  pilot_results: >
+    12 names (JPM BAC CAT HON MSFT WMT KO JNJ XOM NEE PLD V) scored with
+    master v1: 0/12 gated — consistent with efficient US large-cap
+    valuations (run-2 had 5/84 US gate-pass under a different scorer).
+    Sanity: ROE/PE/PB/div-yield within street range for all names;
+    divergences exactly at flagged legs (banks' balance-sheet/FCF ~0.1,
+    REIT book metrics). V flipped 80.9->69.7 after the share-count fix —
+    fallback chain matters. v2 scorer runs 6-14 pts lower (same
+    direction as TH); canonical-scorer decision deferred to build card.
+  cost_estimate: >
+    ~3-4 dispatch units: EDGAR adapter+tests ~1.5, US universe+liquidity
+    ~0.5, sector overrides ~1, validation/calibration ~0.5-1. Ongoing
+    ~$0 (free data; ~600 names x ~1s, monthly/quarterly refresh).
+  caveats: >
+    Advisory only — live vi-score.py gate/selection untouched; US names
+    remain out of the paper book pending a separate promotion decision.
+    run-2 scorecard used a different scorer variant (8% flat req yield)
+    — its US scores are directional, not comparable point-for-point.
+    Insider-ownership gap caps owner_alignment at neutral for ALL US
+    names (uniform, low ranking distortion).
