@@ -1,0 +1,28 @@
+id: gdrive-s2g-mirror-copies-only-latest-sna-ab6210
+title: gdrive s2g mirror copies only latest snapshot — home tier (65G) never leaves sdb
+column: backlog
+updated: 2026-12-14 13:58
+brief: 'Found during backup-second-copy-sdb (OPS-2402): restic-gdrive-mirror leg S2G runs `restic copy latest` per
+  repo — latest always resolves to the DAILY critical snapshot (03:30), so the weekly home snapshot (Sun 02:00,
+  ~65GiB = all of $HOME minus excludes) is NEVER mirrored to rclone:gdrive:chaba-restic/tony-dell. Same reason dell-restic-offsite-copy
+  only tag=critical. Lab data now covered via new lab tier -> idc03, but the rest of home tier remains single-copy
+  on aging sdb.'
+priority: high
+tags:
+- backup
+- tony-dell
+- gdrive
+spec: 'VERIFY: on tony-dell, `restic -r rclone:gdrive:chaba-restic/tony-dell snapshots` shows only critical-tagged
+  snaps (confirmed 2026-12-14 — 1 snapshot, 870MiB).
+
+
+  OPTIONS: (a) gdrive: change RESTIC_GDRIVE_COPY_SPEC or add per-tag copy legs so home snapshots also mirror — needs
+  gdrive storage headroom check + weekly 65G egress; (b) idc03: extend dell-restic-offsite-copy.sh to copy --tag
+  home latest-N — idc03 has ~105G free, one home snapshot ~66G fits but leaves little headroom; (c) hybrid: home
+  tier stays sdb-only accepted-risk, rely on lab-tier pattern for other critical subsets. Recommend (a) if gdrive
+  quota allows — infrastructure already exists, just needs copy-spec/tag coverage.'
+ref: OPS-2410
+comms:
+- at: 2026-12-14 13:58
+  from: devin
+  text: card captured via board-api
