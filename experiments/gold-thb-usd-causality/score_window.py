@@ -23,6 +23,25 @@ direction) are scored walk-forward, monthly-recalibrated like walkforward.py:
     threshold signal stands.
   - sentsolo: pure sentiment signal -- sign(sentiment) on strong-news
     days, flat otherwise; isolates whether sentiment alone predicts.
+  - flowgate: threshold variant suppressed when CFTC managed-money net
+    positioning is at a trailing-3y extreme -- identical rule to
+    cotgate, named for the gold-flow-backtest card's variant table.
+  - flowz: threshold variant kept only when the signal AGREES with at
+    least one available flow read -- 5d GLD tonnage delta z-score
+    (|z|>=FLOW_Z_MIN gives a direction) or managed-money net
+    positioning direction (sign of mm_net change over the last
+    COT_DIR_WEEKS reports). No flow info -> threshold stands.
+  - flowfade: CONTRARIAN blow-off fade -- when the threshold signal
+    chases an extreme (5d tonnes z beyond +/-FLOW_Z_EXT AND mm_net
+    pctile beyond the cotgate tails), the call is flipped against the
+    crowded side. Signals already pointing against the extreme are
+    left alone (they are already the fade).
+
+Flow data timing (no-lookahead): gld_flows.csv rows are treated as
+usable the day AFTER their date (SPDR archive assumed next-morning
+publication); cot_gc.csv reports usable +4d (existing convention).
+GLD holiday rows carry tonnes=NaN and are dropped before differencing,
+so a post-holiday delta correctly spans the closure.
 
 Sentiment coverage started 2026-12-05 (~30d needed for a real read,
 ~2027-01-04). Days before coverage carry no sentiment -> all three
@@ -68,6 +87,10 @@ OUT_PREDS = os.environ.get("OUT_PREDS", str(DATA / "predictions.csv"))
 # sentgate/sentaug/sentsolo variants. Pre-registered placeholder —
 # retune only once ~30d of news_sentiment.csv history exists.
 SENT_FLOOR = float(os.environ.get("SENT_FLOOR", "0.10"))
+# Flow-variant params (gold-flow-backtest card).
+FLOW_Z_MIN = float(os.environ.get("FLOW_Z_MIN", "0.5"))   # |z5| floor for a directional flow read
+FLOW_Z_EXT = float(os.environ.get("FLOW_Z_EXT", "2.0"))   # |z5| extreme for flowfade blow-off
+COT_DIR_WEEKS = int(os.environ.get("COT_DIR_WEEKS", "4"))  # mm_net change lookback (reports)
 
 
 def load():
@@ -112,6 +135,69 @@ def cot_pctile_at(cot_s, date):
         return np.nan
     i = cot_s.index.searchsorted(pd.Timestamp(date), side="right") - 1
     return float(cot_s.iloc[i]) if i >= 0 else np.nan
+
+
+def load_gld_flow():
+    """GLD tonnage-flow features from data/gld_flows.csv, indexed by
+    AVAILABILITY date (row date + 1d -- the SPDR archive is assumed to
+    publish next morning; +1d keeps the backtest lookahead-free).
+    Columns: tonnes_dt5 = 5-observation tonnes delta, tonnes_z5 = its
+    rolling z-score vs the trailing 252 obs. Holiday rows (tonnes NaN)
+    are dropped BEFORE differencing so a post-holiday delta spans the
+    closure correctly. Returns None when the file is absent."""
+    p = DATA / "gld_flows.csv"
+    if not p.exists():
+        return None
+    g = pd.read_csv(p, parse_dates=["date"]).set_index("date").sort_index()
+    g = g.dropna(subset=["tonnes"])
+    dt5 = g["tonnes"].diff(5)
+    mu = dt5.rolling(252, min_periods=60).mean()
+    sd = dt5.rolling(252, min_periods=60).std()
+    out = pd.DataFrame({
+        "tonnes_dt5": dt5,
+        "tonnes_z5": (dt5 - mu) / sd,
+    }).dropna(subset=["tonnes_dt5"])
+    out.index = out.index + pd.Timedelta(days=1)  # availability lag
+    return out.sort_index()
+
+
+def load_cot_mmnet():
+    """Managed-money net positioning + direction, indexed by COT
+    availability date (report_date + 4d, same convention as
+    load_cot_pctile). mm_dir = sign(mm_net minus its value
+    COT_DIR_WEEKS reports earlier) -- are specs adding or cutting.
+    Returns None when cot_gc.csv is absent."""
+    p = DATA / "cot_gc.csv"
+    if not p.exists():
+        return None
+    cot = pd.read_csv(p, parse_dates=["report_date"])
+    cot = cot.sort_values("report_date").reset_index(drop=True)
+    cot["mm_net"] = (pd.to_numeric(cot["mm_long"], errors="coerce")
+                     - pd.to_numeric(cot["mm_short"], errors="coerce"))
+    cot["mm_dir"] = np.sign(cot["mm_net"] - cot["mm_net"].shift(COT_DIR_WEEKS))
+    cot["avail"] = cot["report_date"] + pd.Timedelta(days=4)
+    return (cot.dropna(subset=["mm_net"])
+            .set_index("avail")[["mm_net", "mm_dir"]].sort_index())
+
+
+def build_flow_frame():
+    """Union of GLD-flow and COT-positioning features on a daily spine,
+    forward-filled so exact-date lookups return the latest value KNOWN
+    on that date. Returns None when neither source file exists."""
+    parts = [d for d in (load_gld_flow(), load_cot_mmnet()) if d is not None]
+    if not parts:
+        return None
+    flow = pd.concat(parts, axis=1).sort_index()
+    idx = pd.date_range(flow.index.min(), flow.index.max(), freq="D")
+    return flow.reindex(idx).ffill()
+
+
+def flow_at(flow, date):
+    """ffill lookup into the daily flow spine; None before coverage."""
+    if flow is None:
+        return None
+    i = flow.index.searchsorted(pd.Timestamp(date), side="right") - 1
+    return flow.iloc[i] if i >= 0 else None
 
 
 def load_sentiment():
@@ -247,6 +333,7 @@ def main():
     df = load()
     cot_s = load_cot_pctile()
     sent_s = load_sentiment()
+    flow = build_flow_frame()
     months = df.index.to_period("M").unique()
 
     rows = []
@@ -280,6 +367,30 @@ def main():
                 sig_sentaug = sgn
                 if sig_thr != 0 and np.sign(sent) == -np.sign(sig_thr):
                     sig_sentgate = 0.0  # news flow fights the THB hint
+            # --- flow variants (gold-flow-backtest card) ---
+            f = flow_at(flow, date)
+            tonnes_z5 = float(f["tonnes_z5"]) if f is not None and pd.notna(f["tonnes_z5"]) else np.nan
+            mm_dir = float(f["mm_dir"]) if f is not None and pd.notna(f["mm_dir"]) else np.nan
+            t_dir = (float(np.sign(tonnes_z5))
+                     if pd.notna(tonnes_z5) and abs(tonnes_z5) >= FLOW_Z_MIN else 0.0)
+            c_dir = float(np.sign(mm_dir)) if pd.notna(mm_dir) and mm_dir != 0 else 0.0
+            sig_flowgate = sig_cot  # identical rule to cotgate
+            sig_flowz = sig_thr
+            if sig_thr != 0:
+                informed = (t_dir != 0) or (c_dir != 0)
+                agree = (t_dir == sig_thr) or (c_dir == sig_thr)
+                if informed and not agree:
+                    sig_flowz = 0.0  # flow reads disagree -> sit out
+            sig_flowfade = sig_thr
+            if sig_thr != 0:
+                blow_long = (pd.notna(tonnes_z5) and tonnes_z5 > FLOW_Z_EXT
+                             and pd.notna(cp) and cp > 0.9)
+                blow_short = (pd.notna(tonnes_z5) and tonnes_z5 < -FLOW_Z_EXT
+                              and pd.notna(cp) and cp < 0.1)
+                if blow_long and sig_thr > 0:
+                    sig_flowfade = -1.0  # fade the chase into a long blow-off
+                elif blow_short and sig_thr < 0:
+                    sig_flowfade = 1.0   # fade the chase into a short blow-off
             rows.append({
                 "date": date,
                 "month": str(month),
@@ -291,7 +402,12 @@ def main():
                 "signal_sentgate": sig_sentgate,
                 "signal_sentaug": sig_sentaug,
                 "signal_sentsolo": sig_sentsolo,
+                "signal_flowgate": sig_flowgate,
+                "signal_flowz": sig_flowz,
+                "signal_flowfade": sig_flowfade,
                 "cot_mm_pctile": None if pd.isna(cp) else round(float(cp), 4),
+                "tonnes_z5": None if pd.isna(tonnes_z5) else round(float(tonnes_z5), 4),
+                "mm_dir": None if pd.isna(mm_dir) else float(mm_dir),
                 "sent_score": None if pd.isna(sent) else round(float(sent), 4),
                 "actual_xau_ret": float(row["xau_t1"]),
             })
@@ -307,6 +423,9 @@ def main():
     sentgate = score(pred.rename(columns={"signal_sentgate": "signal", "actual_xau_ret": "actual_ret"}), "sentgate")
     sentaug = score(pred.rename(columns={"signal_sentaug": "signal", "actual_xau_ret": "actual_ret"}), "sentaug")
     sentsolo = score(pred.rename(columns={"signal_sentsolo": "signal", "actual_xau_ret": "actual_ret"}), "sentsolo")
+    flowgate = score(pred.rename(columns={"signal_flowgate": "signal", "actual_xau_ret": "actual_ret"}), "flowgate")
+    flowz = score(pred.rename(columns={"signal_flowz": "signal", "actual_xau_ret": "actual_ret"}), "flowz")
+    flowfade = score(pred.rename(columns={"signal_flowfade": "signal", "actual_xau_ret": "actual_ret"}), "flowfade")
 
     # Merge per-day correctness for the CSV log
     pred["correct_threshold"] = np.nan
@@ -321,9 +440,12 @@ def main():
     pred.loc[sentaug["predictions"].index, "correct_sentaug"] = sentaug["predictions"]["correct"]
     pred["correct_sentsolo"] = np.nan
     pred.loc[sentsolo["predictions"].index, "correct_sentsolo"] = sentsolo["predictions"]["correct"]
+    for tag, res in (("flowgate", flowgate), ("flowz", flowz), ("flowfade", flowfade)):
+        pred[f"correct_{tag}"] = np.nan
+        pred.loc[res["predictions"].index, f"correct_{tag}"] = res["predictions"]["correct"]
     pred.to_csv(OUT_PREDS, index=False)
 
-    for r in (thr, alw, cot, sentgate, sentaug, sentsolo):
+    for r in (thr, alw, cot, sentgate, sentaug, sentsolo, flowgate, flowz, flowfade):
         w = r["window"]
         print(f"=== {r['variant']} model ===")
         print(f"  OOS predictions: {r['oos_days_with_prediction']} "
@@ -353,6 +475,19 @@ def main():
         "always_model": {k: v for k, v in alw.items() if k != "predictions"},
         "cotgate_model": {k: v for k, v in cot.items() if k != "predictions"},
         "cot_gate_rule": "suppress threshold signal when mm_net pctile(3y) >0.9 or <0.1; report usable +4d",
+        "flow_variants": {
+            "params": {"flow_z_min": FLOW_Z_MIN, "flow_z_ext": FLOW_Z_EXT,
+                       "cot_dir_weeks": COT_DIR_WEEKS,
+                       "gld_availability_lag_days": 1},
+            "flowgate_model": {k: v for k, v in flowgate.items() if k != "predictions"},
+            "flowz_model": {k: v for k, v in flowz.items() if k != "predictions"},
+            "flowfade_model": {k: v for k, v in flowfade.items() if k != "predictions"},
+            "rules": {
+                "flowgate": "identical to cotgate: suppress when mm_net pctile(3y) >0.9 or <0.1",
+                "flowz": "keep threshold signal only if it agrees with tonnes_z5 direction (|z5|>=flow_z_min) OR mm_net 4-report direction; uninformed days keep signal",
+                "flowfade": "flip threshold signal against the crowd when tonnes_z5 beyond +/-flow_z_ext AND mm_net pctile beyond 0.9/0.1 tails (blow-off contrarian)",
+            },
+        },
         "sentiment": {
             "source": f"{SENTIMENT_CSV} (default data/news_sentiment.csv = news_sentiment.py lexicon; alternate = GDELT backfill)",
             "floor": SENT_FLOOR,
