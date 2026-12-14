@@ -1,7 +1,7 @@
 ---
 sym: BBL.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -69,8 +69,10 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
-- What would change my mind:
-
-<!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
+- Decision: `[ ] buy`  `[x] watch`  `[ ] reject`
+- Size / entry plan: paper-track only — no position
+- What would change my mind: credit growth re-accelerating system-wide
+  (the trigger in my other verdicts — BBL is the source of that signal)
+  + NIM stabilizing. Gate-passing, non-inverted sector, 5.6% dividend —
+  strongest machine case in the verdict set so far. BBLs loan book IS
+  the macro signal the other watch verdicts are waiting on.
