@@ -6,50 +6,11 @@ report:
   status: completed
   completed_at: 2026-12-13
   summary: |
-    Card mtf-trend-overlay-gold-strategy was already implemented and
-    deployed by the 2026-12-12 dispatch (commits 7ad7ac21a4a mtf.py +
-    paper_trade.py flags, b67c800f08a jobs.yml --mtf-log). This dispatch
-    was a verification pass — the card comms table truncated the results
-    mid-sentence, so the full eval table is preserved here.
-
-    Implementation (experiments/gold-thb-usd-causality/live/mtf.py):
-    daily xau_thb_bg resampled W-FRI/ME/QE/YE; per-TF state = mean of
-    close-vs-SMA and momentum signals in {-1,0,+1} with dead-band;
-    weighted vote {w:1, m:1.5, q:2, y:3} -> mtf_score -7.5..+7.5.
-    CORRECTNESS verified: every HTF series is ffilled to daily then
-    shifted one trading day — resampled bars are usable only AFTER their
-    period closes. Empirical check: 0/612 Mondays mismatch between
-    mtf_w and the last completed W-FRI week's state
-    (eval_mtf.py assertion).
-
-    In-sample eval 2015-06-01 -> 2026-10-31 (unit = 1 baht-weight bar,
-    THB; reproduced exactly by eval_mtf.py in this worktree — all seven
-    rows match ~/gold-eval/paper/summary_insample-*.json to the cent):
-
-      variant        rt  trades  pnl_thb      win   final_mtm   pos
-      baseline       15    16    47,767.66   0.800   -2,304.71  LONG
-      mtf-log        15    16    47,767.66   0.800   -2,304.71  LONG
-      mtf-gate 0     15    16    47,152.77   0.800   -2,304.71  LONG
-      mtf-gate -1.5  15    16    47,598.10   0.800   -2,304.71  LONG
-      mtf-gate +2    15    16    45,303.26   0.800   -2,304.71  LONG
-      mtf-sellmax 2   1     2        -8.05   0.000   43,348.80  LONG
-      mtf-sellmax 5   3     4    46,580.32   0.667   -2,304.71  LONG
-      buy-hold xau_thb_bg return: +228.57%
-
-    VERDICT: no gated variant beats baseline on realized P&L. Buy-gates
-    cost 170-2,464 THB — they delay/block capitulation buys, which are
-    the strategy's edge. sellmax-2 strangles exits (1 roundtrip realized,
-    +43k unrealized still open — cannot claim a win). sellmax-5 realizes
-    46.6k on 3 roundtrips vs 15 — less P&L, worse win rate, same open
-    position.
-
-    DECISION: per spec, live OOS ledger stays untouched — the deployed
-    gold-paper-trade units already run --mtf-log observe-only (ledger
-    cols mtf_w/m/q/y/score/voters, zero gate change; verified
-    end-to-end 2026-12-12 with tag oos-mtf-verify). No winner -> no v2
-    spec -> nothing for Tony to veto. Revisit only if the OOS ledger
-    shows the MTF columns carrying signal the gates aren't capturing.
-
+    Card mtf-trend-overlay-gold-strategy was already implemented and    deployed by the 2026-12-12 dispatch (7ad7ac21a4a mtf.py +    paper_trade.py flags, b67c800f08a --mtf-log); this dispatch was a    verification pass (card comms truncated the eval table, preserved    here).
+    Implementation: daily xau_thb_bg resampled W-FRI/ME/QE/YE; per-TF    state = mean of close-vs-SMA and momentum in {-1,0,+1} with    dead-band; weights {w:1, m:1.5, q:2, y:3} -> mtf_score -7.5..+7.5.    CORRECTNESS verified: HTF series ffilled to daily, shifted one    trading day; 0/612 Mondays mismatch (eval_mtf.py assertion).
+    In-sample eval 2015-06-01 -> 2026-10-31 (reproduced by eval_mtf.py,    matching ~/gold-eval/paper/summary_insample-*.json to the cent):
+      variant        trades  pnl_thb     win   final_mtm      baseline       16      47,767.66   0.800  -2,304.71      mtf-log        16      47,767.66   0.800  -2,304.71      mtf-gate 0     16      47,152.77   0.800  -2,304.71      mtf-gate -1.5  16      47,598.10   0.800  -2,304.71      mtf-gate +2    16      45,303.26   0.800  -2,304.71      mtf-sellmax 2   2      -8.05       0.000  43,348.80      mtf-sellmax 5   4      46,580.32   0.667  -2,304.71      buy-hold xau_thb_bg return: +228.57%
+    VERDICT: no gated variant beats baseline on realized P&L (buy gates    delay capitulation buys, the edge; sellmax-2 strangles exits;    sellmax-5 realizes less with a worse win rate on the same open    position). DECISION: OOS ledger untouched; deployed units keep    --mtf-log observe-only (verified 2026-12-12, tag oos-mtf-verify). No    winner -> no v2 spec -> nothing for Tony to veto. Revisit if the OOS    MTF columns show signal the gates aren't capturing.
   verification: |
     cd <repo root>
     UV_CACHE_DIR=$PWD/.eval-tmp/uv-cache uv run --no-project \
