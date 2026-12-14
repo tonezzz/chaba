@@ -6526,6 +6526,34 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ts (>75min stale = silent). Alerts Tony Ada DM via ada-tg-relay
     :8911 localhost. Alerts once per incident-set, re-arms on recovery
     or window close. State ~/.local/state/gold-ext-watchdog.json.'
+- id: kasset-ext-watchdog
+  name: KAsset/My-pages external dead-man — idc03-side alert when tony-dell bank+page jobs die
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/kasset-fund-recon/live/kasset_ext_watchdog.py
+  note: 'card kasset-timer-watchdog (2026-12-14) — sibling of
+    gold-ext-watchdog for the KAsset side. Every 30min SSHes tony-dell
+    and checks the freshness signals behind Education:My-Funds-Portfolio
+    + Education:My-Portfolio: FAST 100min — kasset_summary.json mtime
+    (recon rewrites every kasset-my-page run), my_funds.log /
+    my_portfolio.log / ylg_email_sync.log mtimes; DAILY 26h —
+    cash_summary.json + cash_positions.log (portfolio-cash-harvest
+    06:45); WEEKLY 8d — newest ~/bank-harvest/kasset-search/kasset_*.json
+    (kasset-trade-harvest Sun 05:30 --search refreshes caches even with
+    no new mail; kasset_trades.jsonl is merge-gated so NOT a cadence
+    signal); STATE 120h — my_funds_state.json / my_portfolio_state.json
+    .at (sha1-gated, only advances on a successful board-api /lesson
+    post — proves the page updated, not just that the timer fired).
+    Gold-eval window set (gold_tg_report_state/watch_state/
+    my_gold_state, 75min, YLG window + Mon<09:00 grace) re-checked here
+    as mutual dead-man. Alerts Tony Ada DM via ada-tg-relay :8911
+    localhost; once per incident-set, re-arms on recovery. State
+    ~/.local/state/kasset-ext-watchdog.json. Install after merge +
+    repo-sync: render-jobs.py --host idc03 --ids kasset-ext-watchdog
+    --install.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
