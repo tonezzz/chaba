@@ -6471,6 +6471,32 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     zone/floor/stale changes. ladder_trend bias + live hysteresis THB
     state; self-SKIPs when GC=F stale >3h. Position/asks from
     ~/gold-eval/gold_position.json.'
+- id: gold-forecast-eval
+  name: Gold forecast ledger — resolve matured predictions + daily benchmark report
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:10:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
+  note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
+    approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
+    reporter for the forecast-vs-reality ledger. forecast_resolve.py
+    scores matured predictions at +12h/1d/3d/5d/10d/21d/63d from lab
+    CSVs (daily closes; 1h bars for 12h) and appends resolution records;
+    stale/missing outcomes mark invalid after a 4d grace. 
+    forecast_report.py writes ~/gold-eval/forecast/report.{md,json},
+    upserts ada-cms-pages market-theory-benchmark via board-api /report,
+    and sends a compact hash-gated TG summary via tg_send (gold bot ->
+    relay fallback). Producers (gold_tg_report 30m, tech_snapshot daily,
+    paper_trade variants) freeze predictions into
+    ~/gold-eval/forecast/predictions.jsonl at advice time; Postgres
+    mirror forecast_predictions/forecast_resolutions is best-effort via
+    docker exec chaba-postgres-16 (FORECAST_PG=0 disables). Advisory
+    only — no promotion/automation. 08:10 ICT sits after the 06:30 lab
+    collect + 06:45 paper-trade refresh; persistent=true catches missed
+    days. Log: ~/gold-eval/forecast/cron.log.'
 - id: gold-report-watchdog
   name: Gold report dead-man switch — DM alert when reporter goes silent
   host: tony_dell
