@@ -237,6 +237,46 @@ def main():
     else:
         lines.append("SUGGEST HOLD — no ladder armed.")
 
+    # forecast ledger (OPS-2434): freeze this advice as an immutable
+    # prediction — deduped on the same change-signature, HOLD included.
+    try:
+        import forecast_ledger as fl
+        conf, _, _ = conf_label(acc_g if b == "ACCUMULATE"
+                                else dis_g if b == "DISTRIBUTE"
+                                else acc_g + dis_g)
+        fl.record_prediction(
+            theory_id="gold-bias-ladder-trend",
+            variant_id="gold-tg-30m",
+            producer="gold_tg_report.py",
+            asset="XAU_THB_BG",
+            action=b,
+            confidence_label=conf,
+            decision_timeframe="30m",
+            horizons=["12h", "1d", "3d", "5d"],
+            input_snapshot={
+                "xau": round(xau_now, 2),
+                "usd_thb": round(thb_now, 4),
+                "usd_bg": round(usd_bg, 2),
+                "thb_bg": round(thb_bg, 0),
+                "r5_live": round(r5_live, 4)
+                if r5_live == r5_live else None,
+                "thb_state": thb_st,
+                "lab_last_date": str(lab_last),
+                "lab_age_d": lab_age,
+                "xau_vs_sma200_pct": round(xau_vs_sma, 2)
+                if xau_vs_sma == xau_vs_sma else None,
+                "zone": zone_,
+            },
+            forecast_extra={
+                "invalidation": "thb_state flip or r5 regime change",
+                "bias_signature": sig,
+            },
+            dedupe_key=f"gtg:{sig}",
+            created_ts=now,
+        )
+    except Exception as e:
+        print(f"forecast ledger skip: {e}", file=sys.stderr)
+
     msg = "\n".join(lines)
     resp = send_tg(msg, edit_message_id=edit_id)
     mode = "edit" if edit_id is not None else "post"
