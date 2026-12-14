@@ -1,7 +1,7 @@
 id: strategy-eval-holdout-registry-hygiene
 title: 'Strategy-eval hygiene: retire PIT-dead variants + enforce true holdout windows'
-column: doing
-updated: 2026-12-14 16:33
+column: review
+updated: 2026-12-14 16:35
 brief: 'Follow-on to BEN-2373 slice-3 basket-oracle (merged e630f9ee48f). Two registry/schema gaps found 2026-12-14:
   (1) stock-level mom6/dualmom/trend variants are proven dead on true PIT universe (mom6: +183%->+28.9%, sharpe
   0.58->0.22, docs/reports/2026-12-13-set-momentum-pit-universe.md) but remain live entries in experiments/trading-strategy-eval/strategy-registry.json
@@ -57,15 +57,40 @@ comms:
     from scoring (noted in scorecard data.notes). (b) scorecard-schema.json + score_wave1.py emit registered/holdout_start/holdout_end
     + required verification block; verified iff window ends before registration OR frozen holdout declared, else
     insample-only. (c) wave1 scorecards r
+- at: 2026-12-14 16:35
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691214-161736-in-experiments-trading-strateg/transcript.json | devin-task-25691214-161736-in-experiments-tradin'
+- at: 2026-12-14 16:35
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 16:35
+  from: chaba
+  text: pushed dispatch/25691214-161736-in-experiments-trading-strateg to origin
+- at: 2026-12-14 16:35
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 86.9s)
+- at: 2026-12-14 16:35
+  from: chaba
+  text: auto-merged 5794f4a5 (dispatch/25691214-161736-in-experiments-trading-strateg) → origin/master
+- at: 2026-12-14 16:35
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691214-161736-in-experiments-trading-strateg,
+    branch dispatch/25691214-161736-in-experiments-trading-strateg'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: tony-dell
   repo: chaba
   attempts: 1
   task_id: 25691214-161736-in-experiments-trading-strateg
+  result: 'exit=0 25691214-161736-in-experiments-trading-strateg/transcript.json | devin-task-25691214-161736-in-experiments-trading-strateg.service:
+    Consumed 3min 9.144s CPU time over 15min 46.832s wall clock time, 1.2G memory peak, 668.5M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-14 16:17
-  session: 25691214-161736-in-experiments-trading-strateg
+review_kind: verify
