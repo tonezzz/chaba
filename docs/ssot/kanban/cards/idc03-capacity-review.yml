@@ -1,7 +1,7 @@
 id: idc03-capacity-review
 title: idc03 capacity ceiling — load 6-8 sustained, job timeouts cluster there
 column: doing
-updated: 2026-12-14 13:44
+updated: 2026-12-14 13:45
 brief: 'Weakpoint sweep: idc03 runs board-api + 4 mddb instances + WP + netdata + the densest job set; load avg
   6-8, mddbd ~90% CPU, runner-agent gates claims at load/core>0.7. The silent-timeout cluster (prune-old-docs, bge-shadow,
   fleet-jobs-report, chaba-nag, job-run-distill) all died there. Capacity, not bugs, is the binding constraint.'
@@ -59,6 +59,16 @@ comms:
 - at: 2026-12-14 13:44
   from: idc02
   text: claimed
+- at: 2026-12-14 13:45
+  from: chaba
+  text: started devin-task-20261214-134536-review-report-first-no-moves-w on idc02 (dispatch executor=devin)
+- at: 2026-12-14 13:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca;
+    [timer-alert-idc03-chaba-bge-education-shadow] SWEEP diagnosis: killed by timeou; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; tony-dell runner gates heavy claims at 5m load/core > 0.85 ("script claims only"; [ansible-fleet-service-drift]
+    RE-AUDIT 2026-11-27 ~15:20 (idc'
 action:
   type: dispatch
   status: running
@@ -68,5 +78,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261214-134536-review-report-first-no-moves-w
 claim:
   since: 2026-12-14 13:44
+  session: 20261214-134536-review-report-first-no-moves-w
