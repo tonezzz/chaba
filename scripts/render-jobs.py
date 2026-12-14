@@ -29,6 +29,26 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "docs/ssot/infrastructure/ssot.jobs.yml"
 
+# Job ids legitimately declared once per host (fleet-shared jobs — each
+# host runs its own instance: repo sync, log shipping, restic, telemetry
+# emitters...). Adjudicated set as of OPS-2274/OPS-2367. Any OTHER id
+# appearing on multiple hosts is a singleton that must be deduped to its
+# canonical host — merge resurrections of stale copies have now happened
+# twice (OPS-2274, OPS-2367).
+FLEET_SHARED_IDS = frozenset("""
+cam-wall-pull-vps chaba-fleet-status chaba-kb-audit chaba-render-memory
+chaba-repo-sync chaba-system-report chrome-sw-cache-gc devin-cleanup
+devin-dispatch-watch devin-session-hide devin-session-prune
+devin-taskdir-prune devin-watchdog dispatch-wt-clean findings-sync
+fleet-restic-backup job-health-sweep kk-mac-model-status log-shipper
+log-shipper-severe mddb-backup mddb-pre-upgrade-prune
+memory-recall-ablation nest-orphan-reaper nest-worker-gc
+opencode-models-sync opencode-models-verify retry-storm-watch
+runner-tools-converge staleness-sentinel superseded-branch-audit
+takeout-nest-pack-worker tool-events-emit-ada tool-events-emit-ada-ocb
+tool-events-emit-devin tool-events-emit-opencode
+""".split())
+
 DUR_RE = re.compile(r"^(\d+)(min|s|m|h|d)?$")
 UNIT_S = {"s": 1, "m": 60, "min": 60, "h": 3600, "d": 86400}
 
@@ -117,6 +137,23 @@ def validate(man):
                 int(slb)
             except (ValueError, TypeError):
                 errs.append(f"{jid}: bad start_limit values {sli!r}/{slb!r}")
+    # uniqueness: an id may repeat only for fleet-shared jobs, and never
+    # twice on the same host. Catches merge-resurrected stale copies of
+    # singleton jobs (OPS-2274, OPS-2367) before they double-schedule.
+    from collections import Counter
+    pairs = Counter((j.get("id"), j.get("host")) for j in man.get("jobs", []))
+    for (jid, host), n in pairs.items():
+        if n > 1:
+            errs.append(f"{jid}@{host}: declared {n}x — duplicate entries")
+    idc = Counter(j.get("id") for j in man.get("jobs", []))
+    for jid, n in idc.items():
+        if n > 1 and jid not in FLEET_SHARED_IDS:
+            hosts = sorted({j.get("host") for j in man.get("jobs", [])
+                            if j.get("id") == jid})
+            errs.append(
+                f"{jid}: declared on multiple hosts {hosts} — dedup to the "
+                "canonical host, or add to FLEET_SHARED_IDS if per-host "
+                "declarations are intended")
     return errs
 
 
