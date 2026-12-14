@@ -913,6 +913,8 @@ def main() -> int:
                          "parallel-track sensitivity: +ni_swing in "
                          "consistency, mid-cycle earnings_yield for "
                          "cyclicals (card ...-b1266f)")
+    ap.add_argument("--no-us", action="store_true",
+                    help="TH universe only (skip the ~89-name US leg)")
     args = ap.parse_args()
 
     global LAG_DAYS
@@ -920,7 +922,7 @@ def main() -> int:
 
     viscore = _load("vi_score", ROOT / "scripts" / "vi-score.py")
     thai = viscore.thai_universe(args.thai, args.refresh)
-    us = list(viscore.US_TICKERS)
+    us = [] if args.no_us else list(viscore.US_TICKERS)
     universe = ([(s, "TH") for s in thai]
                 + [(s, "US") for s in us])
     if args.limit:
