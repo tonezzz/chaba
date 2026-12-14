@@ -1,7 +1,7 @@
 id: neglect-pit-universe-rescore
 title: Neglect/Liquidity God — re-score on true PIT universe (survivorship audit)
-column: doing
-updated: 2026-12-14 18:54
+column: review
+updated: 2026-12-14 18:56
 brief: Neglect is the Wave-1 leader (+650.5% vs +18.3% bench, Sharpe 1.11, Oracle capture 24.02% pure / 86.56% constrained)
   but EVERY number is on the current-constituent universe — the same survivorship bias that deflated mom6 from +183%
   to +28.9% on true PIT (docs/reports/2026-12-13-set-momentum-pit-universe.md). The basket-Oracle caveat says 'compare
@@ -62,9 +62,32 @@ comms:
     Mechanism verified: lookahead through non-membership (JTS +19158% episode ran while non-member until 2025-01).
     Deliverables: docs/reports/2026-12-14-neglect-liquidity-pit-universe.md + docs/reports/neglect-liquidity-pit-universe-2026-12-14/
     artifacts; wave1-scorecards regenerated with '
+- at: 2026-12-14 18:56
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261214-184426-re-run-the-neglect-liquidity-s/transcript.json
+    | devin-task-'
+- at: 2026-12-14 18:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 18:56
+  from: chaba
+  text: pushed dispatch/20261214-184426-re-run-the-neglect-liquidity-s to origin
+- at: 2026-12-14 18:56
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 100.8s)
+- at: 2026-12-14 18:56
+  from: chaba
+  text: auto-merged c777b573 (dispatch/20261214-184426-re-run-the-neglect-liquidity-s) → origin/master
+- at: 2026-12-14 18:56
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-184426-re-run-the-neglect-liquidity-s,
+    branch dispatch/20261214-184426-re-run-the-neglect-liquidity-s'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -72,9 +95,12 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261214-184426-re-run-the-neglect-liquidity-s
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261214-184426-re-run-the-neglect-liquidity-s/transcript.json
+    | devin-task-20261214-184426-re-run-the-neglect-liquidity-s.service: Consumed 2min 9.082s CPU time, 696.6M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-14 18:43
-  session: 20261214-184426-re-run-the-neglect-liquidity-s
 requests:
 - id: neglect-liquidity-pit-rescore-collapsed-85b1cd
   ask: 'Neglect/Liquidity PIT rescore COLLAPSED: +650.5%/Sharpe 1.11 (current constituents) -> -23.5%/-0.04 SET100
@@ -89,3 +115,4 @@ requests:
   - Keep paper-priority but flag PIT-collapsed (forward OOS decides)
   - Respec first (e.g. PIT-native liquidity premium across ALL listed names, not index members)
   suggested: Retire neglect-liquidity (status=retire, remove from wave_1 like liq-momentum)
+review_kind: verify
