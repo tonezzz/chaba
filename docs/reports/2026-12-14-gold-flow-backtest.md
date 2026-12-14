@@ -41,10 +41,10 @@ Target: next-5-session gold return. Full table in `data/flow_eval.json`.
 | `tonnes_dt5` | −0.011 (0.43) | −0.136%/wk (p=0.16) | no lead; slight contrarian tilt |
 | `tonnes_z5` | −0.016 (0.25) | −0.074%/wk (p=0.41) | nothing |
 | `mm_pctile` | −0.002 (0.89) | +0.029%/wk (p=0.73) | nothing |
-| `mm_dir` (specs adding vs cutting mm_net) | — | **+0.128%/wk when cutting (p=0.020)** | the one real signal |
+| `mm_dir` (specs adding vs cutting mm_net) | — | **+0.128%/wk when cutting (p=0.020)** | rejected on multiple-testing validation (see below) |
 
 - **ETF tonnage flows do not predict next-week gold returns.** Quintile up-rates are 0.49–0.55 everywhere; both extreme tails (z5>+2 creations *and* z5<−2 redemptions) show *positive* mean fwd returns (+0.41%/+0.54% per week) — gold's upward drift dominates any flow effect. Extreme creations actually had the higher up-rate (0.588): flow chases price, confirming the honest prior.
-- **mm_dir is the interesting find:** when managed money is *cutting* net longs, next-week gold return averages +0.167% vs +0.038% when adding (t=−2.33, p=0.020). Spec de-grossing precedes better gold returns — consistent with the contrarian/smart-money-divergence hypothesis. One test on 15y of data; treat as suggestive, worth a dedicated card if it survives a proper multiple-testing pass.
+- **mm_dir is the interesting find:** when managed money is *cutting* net longs, next-week gold return averages +0.167% vs +0.038% when adding (t=−2.33, p=0.020). Spec de-grossing precedes better gold returns — consistent with the contrarian/smart-money-divergence hypothesis. RESOLVED 2026-12-14 (gold-cot-mm-dir-signal): REJECTED — p=0.020 fails multiple-testing correction across the 25-test family (Bonferroni p≈1.0, BH q=0.49); non-overlapping per-report test p=0.46; effect concentrated in 2011–2016; no tradable rule beats buy-and-hold. See `2026-12-14-mm-dir-signal-validation.md`.
 - `mm_pctile` level (crowdedness) has zero unconditional power — crowdedness only mattered as a *gate* on existing signals (flowgate), not as a signal itself.
 
 ## Honest priors — confirmed
