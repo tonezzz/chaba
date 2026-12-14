@@ -1,7 +1,7 @@
 id: global-markets-wave-2-china-japan-india-b8d2e8
 title: 'Global markets wave-2: China/Japan/India/Europe/Korea/Taiwan + FX — wide-net correlation & lead-lag screen'
-column: doing
-updated: 2026-12-14 16:39
+column: done
+updated: 2026-12-14 17:10
 priority: medium
 tags:
 - macro
@@ -64,13 +64,16 @@ spec: 'Tony directive 2026-12-14: ''chinese, japanese, india, europe market? hel
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: idc02
   attempts: 1
   task_id: 20261214-163932-tony-directive-2026-12-14-chin
+  sweep:
+    stale_running: 2026-12-14 17:02
+  verified: true
 ref: OPS-2427
 comms:
 - at: 2026-12-14 16:38
@@ -98,6 +101,49 @@ comms:
     auto-merge not done: push rejected after 3 attem; [market-report-research-ingest] primer injected 8 lesson(s):
     idc02''s kanban-disp; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s): i; no chaba-audit.service/chaba-audit-full.service
     entries exist'
+- at: 2026-12-14 16:47
+  from: devin
+  text: 'started: OPS-2426 sibling still in-flight on con01 (fetch_global_indexes.py not yet on master) — building
+    wave-2 as standalone live/fetch_global_indexes_wave2.py + research/global_markets_wave2.py to avoid a same-path
+    race; Yahoo probe OK for all ~20 candidate symbols (stooq now serving JS PoW challenge from this host)'
+- at: 2026-12-14 17:01
+  from: devin
+  text: 'DONE: wave-2 screen complete. 24 series ingested (CN/HK/JP/IN/EU/UK/KR/TW/BR + MSCI proxies + 5 FX) via
+    new live/fetch_global_indexes_wave2.py (Yahoo chunked; stooq PoW-blocked; set.csv bootstrapped from siamchart
+    since ^SET.BK is monthly-only). Verdict: BOVESPA is the primary non-US survivor — lag-1 corr 0.20, edge ~38bps
+    t=12.5, delta-R2 +0.0085 beyond SPX+SET, holds in both trend regimes; msci_em/ftse secondary candidates. Asian
+    indexes: high same-day corr but ZERO lead — honest negative (the'
+- at: 2026-12-14 17:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-163932-tony-directive-2026-12-14-chin no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 17:03
+  from: chaba
+  text: 'merge-sweep: merged 4460871d (dispatch/20261214-163932-tony-directive-2026-12-14-chin from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-163932-tony-directive-2026-12-14-chin.md)
+    — auto-closed'
+- at: 2026-12-14 17:03
+  from: local
+  text: 'pub milestone: card verified: global-markets-wave-2-china-japan-india-b8d2e8 on idc03 — merged 4460871d
+    (dispatch/20261214-163932-tony-directive-2026-12-14-chin from idc02) -> origin/master — verified — auto- — merged
+    4460871d (dispatch/20261214-163932-tony-directive-2026-12-14-chin from idc02) -> origin/master — verified —
+    auto-closed [evt-82f675819f44c67d]'
+- at: 2026-12-14 17:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-163932-tony-directive-2026-12-14-chin,
+    branch dispatch/20261214-163932-tony-directive-2026-12-14-chin on idc02'
+- at: 2026-12-14 17:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 17:10
+  from: chaba
+  text: pushed dispatch/20261214-163932-tony-directive-2026-12-14-chin to origin
+- at: 2026-12-14 17:10
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
 claim:
   since: 2026-12-14 16:38
-  session: 20261214-163932-tony-directive-2026-12-14-chin
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 17:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-163932-tony-directive-2026-12-14-chin.md

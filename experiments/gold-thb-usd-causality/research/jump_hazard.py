@@ -4,8 +4,8 @@ Card: gold-lab-jump-hazard (OPS-2300). Framing: hazard, not timing —
 estimate P(an up-jump occurs within h days | current state). Success =
 precision@top-decile lift vs base rate + calibration (Brier), NOT Sharpe.
 
-Labels on data/xau_usd.csv daily log returns (GC=F-rebuilt close,
-OPS-2298); --label picks which family is modeled (up/dn/abs2):
+Labels on XAU daily log returns (xau_usd_spliced 1991+ under the live
+xau_usd.csv GC=F tail, OPS-2298); --label picks which family is modeled (up/dn/abs2):
   up-jump primary : r > +2.5%
   variants        : down-jump r < -2.5%, top-2% |r| (descriptive base rates)
 Horizons h in {1,5}: y_h(t) = 1{max(r[t+1..t+h]) > thr}.
@@ -15,8 +15,10 @@ files are written, so up/dn/abs2 hazard CSVs coexist.
 
 --leg {usd,thb} (gold-jump-hazard-thb-leg, OPS-2340) picks the price
 leg the labels/features are computed on:
-  usd (default): master = data/xau_usd.csv (2011-06+), thb_ret from
-    data/usd_thb.csv — unchanged OPS-2300/2309 behavior and filenames.
+  usd (default): master = data/xau_usd_spliced.csv (1991+, Perth
+    spot -> GC=F) spliced under the live data/xau_usd.csv GC=F tail
+    (same merge discipline as the THB leg), thb_ret from the merged
+    USDTHB series — output filenames unchanged (no suffix).
   thb          : master = inner-join of data/xau_usd_spliced.csv
     (1991+, GC=F after 2000-08) and the merged USDTHB series —
     usd_thb_extended.csv (FRED DEXTHUS 1991-06..2003-11 + THB=X,
@@ -200,11 +202,39 @@ FEATURE_SETS = {
 
 
 # ---------------------------------------------------------------- loaders
+def load_xau_close(data):
+    """XAU/USD close, max history, live tail guaranteed fresh.
+
+    xau_usd_spliced.csv (Perth spot 1991-06..2000-08 + GC=F after —
+    static snapshot) carries the deep history; xau_usd.csv (GC=F,
+    2011-06+, daily-refreshed by collect.py) wins on overlap so the
+    splice's frozen tail can never stall the series. Falls back to
+    xau_usd.csv alone when the splice is absent.
+    """
+    parts = []
+    spliced = data / "xau_usd_spliced.csv"
+    if spliced.exists():
+        parts.append(
+            pd.read_csv(spliced, parse_dates=["date"])
+            .sort_values("date").drop_duplicates("date")
+            .set_index("date")["close"].astype(float))
+    live = data / "xau_usd.csv"
+    if live.exists():
+        parts.append(
+            pd.read_csv(live, parse_dates=["date"])
+            .sort_values("date").drop_duplicates("date")
+            .set_index("date")["close"].astype(float))
+    if not parts:
+        return None
+    s = pd.concat(parts).sort_index()
+    return s[~s.index.duplicated(keep="last")]
+
+
 def load_xau_returns(data):
-    """Daily log returns of XAU (GC=F-rebuilt close). Master index."""
-    df = pd.read_csv(data / "xau_usd.csv", parse_dates=["date"])
-    df = df.sort_values("date").drop_duplicates("date")
-    px = df.set_index("date")["close"].astype(float)
+    """Daily log returns of XAU (35y splice + live GC=F tail). Master index."""
+    px = load_xau_close(data)
+    if px is None:
+        raise SystemExit(f"no xau price file in {data}")
     r = np.log(px).diff()
     return pd.DataFrame({"xau_ret": r}).dropna()
 

@@ -6356,6 +6356,35 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     from pilot start 2026-12-14. Ledgers:
     ~/set-eval/paper/ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv
     + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
+- id: trading-shadow-alerts
+  name: Trading-strategy shadow alerts — Wave-1 God journal + staged TG/wiki alerts
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:45:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/shadow_alerts.py --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/shadow-alerts.log 2>&1'
+  note: 'Trading Strategy Evaluation Program shadow-alerts lane (card
+    trading-strategy-evaluation-program, Tony-approved 2026-12-14
+    16:32) — paper/advisory only, no real-money execution. Daily:
+    (1) upserts data/set100_stocks from the siamchart current-year EOD
+    zip (same convention as set-stock-screen); (2) recomputes the wave_1
+    registry signals via score_wave1.py engines (neglect-liquidity
+    monthly basket, mai-dual-momentum flips) — no re-implemented rules;
+    (3) diffs state and on material transitions appends
+    trading-opportunity-journal/v1 records to
+    ~/set-eval/shadow-alerts/journal.jsonl (entry/exit records share
+    journal_id, latest wins) and POSTs a staged alert to board-api
+    /publish kind=milestone (fans to Telegram ''SET stocks'' topic via
+    project=set-stocks + board + json ledger); (4) rebuilds wiki page
+    Reports:Trading-Strategy-Evaluation-Program/Journal via /wiki/page
+    when the fold changed. Bootstrap semantics: first run captures
+    state + opens journal entries for already-held positions but emits
+    NO alerts. 07:45 ICT sits after the 07:20 set-stock-screen year-zip
+    warm and the 07:30 factor refresh; persistent=true catches missed
+    days. State/journal: ~/set-eval/shadow-alerts/{state.json,
+    journal.jsonl}; log ~/set-eval/shadow-alerts.log.'
 - id: set-intraday-collect
   name: SET intraday collector — Yahoo 5m/15m/1h forward accumulation
   host: tony_dell
@@ -8662,6 +8691,23 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     loss. Daily 04:30 sits between critical (03:30) and gdrive-mirror
     (~06:47). env contract same as critical/home (restic-dell.env).'
   env_file: -%h/.config/secrets/restic-dell.env
+- id: global-index-bars
+  name: Global index/macro bars — SPX/DJI/IXIC/RUT/VIX/DXY/US10Y daily refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:40:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
+  note: 'card OPS-2426 (global-index-macro-bars-ingest-regime-le-dbcdb1)
+    — daily bars for us_spx/us_dji/us_ixic/us_rut/us_vix/dxy/us10y
+    into the lab data dir (date,close, append-only dedupe, ~16y).
+    Sources: stooq CSV first (JS-PoW + Access-denied wall for
+    datacenter IPs as of 2026-12-14 — script solves PoW, falls back),
+    Yahoo chart API fallback. Yahoo edge 429s non-plain UAs — script
+    uses "User-Agent: Mozilla/5.0" for Yahoo only. Research/advisory
+    data only; no live trading logic consumes these files yet.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
