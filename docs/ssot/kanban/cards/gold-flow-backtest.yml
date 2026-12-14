@@ -1,7 +1,7 @@
 id: gold-flow-backtest
 title: 'Gold lab: institutional-flow backtest — GLD tonnage + COT positioning vs forward returns'
 column: doing
-updated: 2026-12-14 12:35
+updated: 2026-12-14 12:43
 brief: 'Tony 2026-10-14: ''can we verify SPDR/Chinese/institutional buying-selling and backtest it?'' — the data
   already exists unexploited: gld_flows.csv (daily GLD tonnes/ounces/volume/premium since 2004), cot_gc.csv (weekly
   COT mm/swap/producer positioning since 2006), and score_window.py already has a cotgate variant stub. Extend the
@@ -73,6 +73,13 @@ comms:
   text: dispatch started on idc02 worktree. Live data confirmed on tony-dell (gld_flows.csv since 2004-11, cot_gc.csv
     since 2006-06, xau_usd.csv post-OPS-2298 through 12-13). Setting up local venv + pulling data, then implementing
     flowgate/flowz/flowfade variants in score_window.py.
+- at: 2026-12-14 12:43
+  from: devin
+  text: 'DONE (dispatch 20261214-123436, branch dispatch/20261214-123436-data-all-on-tony-dell-experime, commit
+    505be6a). Verdicts: flowgate=cotgate weak-positive overlay (OOS acc 0.528 vs 0.521, suppressed days were worse
+    calls); flowz REJECTED (filtered out the better calls 53.8% vs 51.0%); flowfade underpowered (16 triggers/11.5y,
+    no evidence). Standalone: ETF flows do NOT predict next-week gold (all spearman |rho|<0.02) — flows confirm,
+    dont lead; ONE real signal: specs cutting mm_net -> +0.167%/wk v'
 action:
   type: dispatch
   status: running
