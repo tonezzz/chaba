@@ -1,0 +1,79 @@
+title: 'Lab: news-sentiment overlay/gate eval — verdict on sentiment as regime filter'
+subtitle: GDELT hist 2021->2026; vol-regime weak-positive (xau/set); divergence hint (thb/mai); gates null — context-only
+icon: flask
+
+decision:
+  summary: >
+    Card god-news-event-overlay (OPS-2456), dispatch attempt 2 on
+    tony-macbook 2026-12-14. Prior card sentiment-backfill-backtest
+    (OPS-2290) answered "is sentiment a directional signal?" — NO on
+    SET, weak-n.s. on gold. This eval asked the overlay question:
+    regime gate / sizing filter / divergence-reversal on top of
+    existing Gods. Script:
+    experiments/gold-thb-usd-causality/research/
+    sentiment_overlay_eval.py (new, committed); ran on tony-dell exec
+    venv against live data dir (worktrees lack the gitignored CSVs);
+    raw output docs/reports/news-sentiment-overlay-eval-2026-12-14.json,
+    human report docs/reports/news-sentiment-overlay-eval-2026-12-14.md.
+  data: >
+    news_sentiment_{xau,thb,set}_hist.csv GDELT timeline-tone backfill
+    2021-01-01->2026-12-13 (~1400-2100 covered days/asset). n_headlines==0
+    rows masked as missing (no coverage != neutral — 22-34 days/series,
+    clustered in GDELT degradation windows). Lookahead: ffill + shift(1),
+    T usable for T+1 only (set_backtest.load_sentiment convention).
+    CONSTRUCT SEAM: GDELT global tone != live Google-News lexicon
+    series — results are construct-specific.
+  test_a_vol_regime: >
+    Forward realized vol (std of next 5/10/21d log returns) conditioned
+    on sentiment state, covered days only, n_episodes = run count.
+    xau: bottom-decile-vs-trailing-year sentiment -> fwd vol +20-25%
+    (ratios 1.20/1.26/1.20 at h5/10/21, Welch p<=1e-5, ~84 episodes);
+    z<-1 similar (+14-20%, p<=2e-5); top-decile -> vol -7% (p<=5e-3) —
+    symmetric, independently re-verified with a separate pandas pass.
+    Absolute-negative states untestable on xau (series never <= -0.10).
+    set: abs_neg10 (score<=-0.10, 33 episodes) -> +35%/+20%/+17% vol at
+    h5/10/21 (p=0.0007/0.005/0.002); relative states n.s. thb: relative
+    states +6-10% at h10/21 (p~3e-5) but abs_neg10 INVERTS to calmer vol
+    (n=33/12ep — noise). mai: null. VERDICT: weak-positive vol-regime
+    association for gold + SET index — candidate sizing context, NOT a
+    signal; needs live-construct re-test.
+  test_b_divergence: >
+    Aligned-10d-momentum vs sentiment divergence (aligned = sentiment-
+    bullish direction; thb uses baith-strength 1/USDTHB). thb: up_bear
+    -> fwd -0.20%/-0.55% at h10/21 vs +0.17%/+0.10% agreeing-base
+    (p=0.0015/0.001, 81ep); dn_bull -> shallower losses vs bearish-
+    agreeing base (p~0.0005, 130ep) — divergence resolves toward
+    SENTIMENT both directions. mai: up_bear -> -0.60%/-0.72%/-0.80% vs
+    +0.71%/+0.99%/+1.19% base at h5/10/21 (p~0/0.0004, 66ep) — strongest
+    equity result. set: all n.s. xau: untestable (sentiment never
+    <=0; dn_bull base n=2-3 degenerate). In-sample only.
+  test_c_gates: >
+    MAI dual-mom, covered window 2021-01-05->2026-12-11 (1437d, fresh
+    flat start; cross-checked vs OPS-2290 numbers, machinery verified):
+    D +60.3%/sharpe0.86/maxdd-20.9 vs buy-hold -39.4%. F_sentgate.10
+    HURTS (-7.7pp, consistent with prior floor-sensitivity collapse);
+    F.20/entry_veto_tail20 neutral (+1.3pp); divgate_sent_nonneg +7.6pp
+    ret/+3.7pp maxdd/sharpe0.95 (18 trades) — the ONLY positive, but a
+    post-hoc single variant chosen after seeing test-b; size_sent wash
+    (-6.2pp ret/+1.5pp maxdd, exposure 0.229). sector-mom12: SET
+    sentiment is a trailing-7d mean — gate binds only 2-6 of 263 months
+    and doesn't help (cov regime6m -8.5% vs +sentgate10 -12.1%; full
+    279.0 vs 263.9). NULL at monthly frequency.
+  verdict: >
+    CONTEXT-ONLY. Sentiment does not earn God status and should not be
+    wired into set_paper_trade / set_sector_paper / score_window live
+    variants on this evidence. The vol-regime association (a) is the
+    only multiple-comparison survivor — plausible sizing/regime context
+    for gold — and the MAI up_bear divergence (b) is corroborated by
+    the C1 divgate variant; both are in-sample GDELT-construct reads.
+    Market-page/wiki-digest context surface remains the right home.
+  followups:
+    - "Re-run this eval + score_window.py/set_backtest.py on the LIVE
+      news_sentiment_{xau,thb,set}.csv lexicon series once ~30d+
+      coverage exists (~2027-01, per sentiment-backfill-backtest
+      followup). Carry forward two hypotheses: (1) sentiment -> forward
+      vol regime for gold sizing; (2) MAI/THB divergence -> reversal."
+    - "If the live-construct vol-regime result replicates, a sizing
+      overlay (not a signal) is the first candidate — register it as a
+      new strategy variant then, with the same pre-registration
+      discipline."
