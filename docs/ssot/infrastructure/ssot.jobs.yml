@@ -669,6 +669,45 @@ jobs:
     'podman restart' — same banks, adds post-restart verification.
     Skips while mddb-backup runs. Complements mddb-ops-daily-restart
     (daily 04:30, ops bank only).
+- id: mddb-cms-wedge-watchdog
+  name: mddb-cms wedge watchdog (:11027 health probe -> alert + gated auto-restart)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  timeout: 8m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/cms-wedge-watchdog.py
+  env:
+    BOARD_API: http://127.0.0.1:8787
+  note: >-
+    Card mddb-cms-wedge-healthcheck (2026-12-14 incident, MEM-2364):
+    mddb-cms.service stayed active(running) ~28h with a full TCP accept
+    queue — every :11027 client timed out, detected only via job
+    mddb_error URLErrors; the 02:30 mddb-backup cms leg burned 3h20m and
+    hit the 4h cap. Manual restart recovered <1min. This watchdog probes
+    /health every 2min; after 2 consecutive failures (~4min) it posts a
+    deduped alert to board-api card mddb-cms-wedge-alert, and after 3
+    (~6min) it auto-restarts mddb-cms.service — gated by the same
+    mddb-backup active/activating guard as restart-with-health.sh /
+    ops-daily-restart.sh, a 20min cooldown, a 6/day restart budget, and a
+    skip while the unit is activating/reloading (bbolt replay + vector
+    rebuild ~1-3min). Post-restart it polls /health 90s and comments the
+    outcome; recovery posts RECOVERED. Unlike litellm-liveliness-watchdog
+    (alert-only), auto-restart is enabled per this card's done-when —
+    bounded by the gates above. A wedge overlapping the backup window
+    alerts immediately but defers restart until mddb-backup.service
+    exits (worst case its 4h cap) — same deferral contract as the other
+    mddb restart paths. Daily-restart parity for cms (bbolt
+    freelist/RSS hygiene like mddb-ops-daily-restart) considered and
+    deferred: the weekly mddb-restart already covers all four banks, this
+    was the first observed cms wedge, and a daily restart costs a
+    guaranteed ~1-3min cms outage — revisit if the watchdog fires
+    repeatedly. Env overrides: MDDB_CMS_HEALTH_URL, MDDB_CMS_PROBE_TIMEOUT_S,
+    MDDB_CMS_ALERT_AFTER, MDDB_CMS_RESTART_AFTER, MDDB_CMS_RESTART_COOLDOWN_S,
+    MDDB_CMS_MAX_RESTARTS_PER_DAY, MDDB_CMS_POST_RESTART_WAIT_S,
+    MDDB_CMS_WATCHDOG_STATE, MDDB_CMS_WATCHDOG_UNIT, MDDB_CMS_BACKUP_UNIT,
+    BOARD_API. Install after merge: scripts/ansible-run.sh
+    playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact
   name: MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868)
   host: tony_dell
