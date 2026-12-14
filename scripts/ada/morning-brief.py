@@ -215,9 +215,14 @@ def portfolio_status(rows: list | None) -> dict | None:
                                                     "PORTFOLIO-END"):
                 items.append({"key": parts[0], "state": parts[1],
                               "advice": parts[2]})
-        # skip the PORTFOLIO| pseudo-rows (they carry key PORTFOLIO|...)
-        items = [i for i in items if i["key"] != "PORTFOLIO"]
-        return {"items": items} if items else None
+        # lesson repeats each PORTFOLIO| row in prose + PORTFOLIO-DATA
+        # block — dedupe by key, first occurrence wins
+        seen, deduped = set(), []
+        for it in items:
+            if it["key"] not in seen:
+                seen.add(it["key"])
+                deduped.append(it)
+        return {"items": deduped} if deduped else None
     except Exception as e:
         print(f"warn: portfolio status failed ({e})", file=sys.stderr)
         return None
