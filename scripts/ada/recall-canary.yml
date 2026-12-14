@@ -33,9 +33,9 @@ canaries:
     banks: [general, inbox]
     expect_key: facebook-login-checkpoint-2026-09
 
-  - q: "what port does mddb use"
-    banks: [infrastructure-ssot, kb-system]
-    expect_text: "11023"
+  - q: "which mddb port serves the ops telemetry plane"
+    banks: [kb-features]
+    expect_key: mddb-ops-split.md
 
   - q: "anker 737 power bank"
     banks: [purchase]
@@ -50,8 +50,13 @@ canaries:
     expect_any: true
 
   - q: "restart devin desktop after a crash"
-    banks: [devin-kb]
-    expect_key: devin-desktop-crash-runbook.md
+    # devin-kb docs are search_mode=keyword meta-only stubs (content lives
+    # in the ~/devin-kb git repo) — stamped 2026-11-25 with Tony's approval
+    # (card mddb-cms-11027-embed-coverage-gap), so they can NEVER
+    # vector-match. The devin session bank carries the same knowledge as
+    # embedded session summaries — that is the recall surface that works.
+    banks: [devin]
+    expect_text: "devin desktop"
 
   - q: "backup operations runbook"
     banks: [chaba-docs]

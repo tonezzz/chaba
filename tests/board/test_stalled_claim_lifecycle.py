@@ -110,6 +110,40 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["action"]["status"], "done")
         self.assertEqual(c["column"], "review")
 
+    # -- merge_pending (dispatch-merge-reconcile) ---------------------
+    def test_finish_merge_pending_marks_unconfirmed(self):
+        # runner close-out finished ok but the merge is unconfirmed —
+        # the durable 'merge not confirmed' marker merge-sweep's origin
+        # dispatch/* reconcile owns.
+        c = self.card()
+        self.api.do_finish(c, {"host": "idc02", "ok": True,
+                               "merge_pending": True})
+        a = c["action"]
+        self.assertEqual(a["status"], "done")
+        self.assertTrue(a.get("merge_pending"))
+
+    def test_finish_verified_clears_merge_pending(self):
+        # a merge verdict supersedes the pending marker either way —
+        # True means landed, False means a checked failure owns it.
+        for verdict in (True, False):
+            c = self.card()
+            c["action"]["merge_pending"] = True
+            self.api.do_finish(c, {"host": "idc02", "ok": True,
+                                   "verified": verdict})
+            self.assertNotIn("merge_pending", c["action"], verdict)
+
+    def test_finish_merge_pending_ignored_on_failure(self):
+        # ok=False owns the card through the requeue/park path — a
+        # stray merge_pending flag must not be stamped, and a stale one
+        # from the dead attempt is cleared with the rest of its state.
+        c = self.card()
+        c["action"]["attempts"] = 2
+        c["action"]["merge_pending"] = True
+        self.api.do_finish(c, {"host": "idc02", "ok": False,
+                               "result": "died",
+                               "merge_pending": True})
+        self.assertNotIn("merge_pending", c["action"])
+
     # -- do_claim -----------------------------------------------------
     def test_claim_bumps_attempts_and_stamps_since(self):
         c = {"id": "lc-claim", "column": "backlog", "comms": [],

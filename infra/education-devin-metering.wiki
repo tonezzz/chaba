@@ -1,0 +1,36 @@
+== Question ==
+A cloud session was launched while the account still had 71% of its daily allowance, but the Console percentage did not move. Why, and how is usage actually calculated?
+
+== The two meters ==
+Self-serve plans (Free/Pro/Max/Teams) have **two separate budgets**:
+
+# **Included quota** — a daily and weekly token-based allowance shared by Devin cloud sessions, Devin CLI and Devin Desktop. It refreshes on calendar dates; the daily allowance is deliberately larger than one seventh of the weekly one so weekend work can still use the full week. Models marked *Free* do not count against it.
+# **On-demand credits** — prepaid dollar balance, drawn only after the included quota is exhausted, priced per token at API list rates for the model in use. Paid models in Desktop/CLI can draw it even while quota remains, which is why "quota not used" and "money spent" can happen at the same time.
+
+Quota limits never cap on-demand usage; they only bound the included allowance.
+
+== How cloud work is metered ==
+Cloud usage is based on **work actually performed**, not wall-clock time:
+
+* planning, context gathering, task execution, browser actions and code execution count;
+* virtual-machine time is typically a small fraction of the total;
+* **no usage accrues while waiting for a user response, waiting for a test suite, or setting up/cloning repositories**;
+* an idle session sleeps after about five minutes and consumes nothing while asleep;
+* Windows sessions consume roughly 9% more than Linux; macOS currently matches Linux.
+
+Therefore a session that opened a PR and is sitting in `waiting_for_user` can show almost no consumption. Weather, task complexity, prompt specificity, context size, number of files touched, session length and back-and-forth all change the final number.
+
+== Where to read it ==
+* **Settings → Usage & limits** is authoritative for daily/weekly quota and on-demand balance.
+* **Session insights** (session menu → Session insights) shows per-session usage after completion; quota accounts see *On-demand usage* in dollars there, while Enterprise sees ACUs. Large sessions get automatic analysis at teardown; small ones can be generated on demand.
+* The v3 API fields `acus_consumed` and `on_demand_usage` are **not reliable on Pro**: ACU is an Enterprise unit and reported as 0.0, and on-demand is null. Do not infer "no cost" from those fields.
+
+== Practical rules ==
+1. Measure after a session completes, not while it is waiting or sleeping.
+2. Keep sessions focused; split large projects into several small sessions, run in parallel where the plan allows.
+3. Put all context upfront — fewer user messages and fewer retries mean less usage for the same result.
+4. Keep local agents on free SWE-2 variants during their promo windows; those tokens do not count against quota at all.
+5. Treat the on-demand balance as a separate budget with its own floor and alert; quota headroom is not protection against spend.
+
+== Verification ==
+A live session sitting in `waiting_for_user` with an open PR reported zero usage through the API and no visible meter movement, consistent with the documented no-charge states (waiting, setup, idle). Session insights is the correct place to read the final figure once the session ends.

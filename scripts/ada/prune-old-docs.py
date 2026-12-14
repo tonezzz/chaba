@@ -44,6 +44,13 @@ OPS_MDB = os.environ.get("MDDB_OPS_URL",
 # MDDB_OPS_URL pin can't misroute the ada sweep.
 ADA_OPS_MDB = os.environ.get("MDDB_ADA_OPS_URL",
                              "http://100.123.163.11:11025/v1").rstrip("/")
+# CMS plane — job-runs run ledger + ada-cms-pages etc. on :11027
+# (ssot.mddb-write-door.yml mddb_banks.cms; card
+# job-run-distill-mddb-scan-fix added the first retention sweep here).
+CMS_MDB = os.environ.get(
+    "MDDB_CMS_URL",
+    os.environ.get("MDDB_BASE",
+                   "http://100.102.134.91:11027/v1")).rstrip("/")
 
 # host-logs is ~260k+ docs across both DBs — 100-doc pages made the list
 # phase alone take ~30min (0.7s/page). mddb 2.18.x caps /search limit at
@@ -121,7 +128,8 @@ POLICY_FILE = (Path(__file__).resolve().parents[2]
                / "ssot.mddb-retention.yml")
 # bank name (ssot.mddb-retention.yml banks:) -> resolved base URL.
 # Env overrides are already baked into the constants above.
-BANK_URLS = {"leader": MDDB, "ops": OPS_MDB, "ada_ops": ADA_OPS_MDB}
+BANK_URLS = {"leader": MDDB, "ops": OPS_MDB, "ada_ops": ADA_OPS_MDB,
+             "cms": CMS_MDB}
 
 
 def _ssot_entries() -> list | None:

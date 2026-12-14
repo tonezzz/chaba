@@ -1,0 +1,22 @@
+---
+- name: Phase 1 - Load Spend Control SSOT Policy
+  block:
+    - name: Read Spend Control SSOT configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/spend-control-ssot.yml"
+        name: ssot_spend_policy
+
+    - name: Assert spend policy is valid
+      ansible.builtin.assert:
+        that:
+          - ssot_spend_policy.max_daily_spend_usd is defined
+          - ssot_spend_policy.monitored_ledgers is defined
+        fail_msg: "Spend Control SSOT validation failed: missing required policy limits."
+
+    - name: Announce Spend Control policy loaded
+      ansible.builtin.debug:
+        msg: "Spend Control Phase 1 PASSED: Max daily budget set to ${{ ssot_spend_policy.max_daily_spend_usd }}"
+  rescue:
+    - name: Fail on Spend Control SSOT error
+      ansible.builtin.fail:
+        msg: "Spend Control Phase 1 FAILED: Invalid spend policy intent."

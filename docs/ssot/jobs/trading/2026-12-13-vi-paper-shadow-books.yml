@@ -1,0 +1,50 @@
+title: 'vi-paper shadow books — parallel rule-variant tracking (OPS-2304 / card vi-paper-shadow-book-run-rule-variants-i-b1cbb8)'
+subtitle: mark-only shadow selections accumulate comparative evidence every refresh; live track untouched
+icon: chart-line
+
+decision:
+  summary: >
+    scripts/vi-paper.py refresh now runs SHADOW_VARIANTS alongside the
+    live gate selection. Each variant re-scores the same TH universe
+    under an alternative rule and accumulates a mark-only hypothetical
+    NAV under ledger['shadow'][variant_id] — equal-weight reset each
+    refresh, period return = mean total return of last refresh's picks
+    (same convention as the benchmark), NO cash accounting and NO
+    costs. First variants: scorer-v2 (DEV-2296 cyclical penalty +
+    moat fix + mid-cycle valuation), scorer-v2+sector-cap2, and
+    scorer-v1+sector-cap2 (max 2 names per Yahoo quoteType sector).
+    The structure is a list — adding a variant is one dict entry.
+    Motivation: converts "don't change rules mid-experiment / wait 2
+    quarters then decide" into accumulated comparative evidence every
+    refresh; a variant beating live for 3-4 refreshes is an
+    evidence-based promotion, not a guess.
+  mechanics: >
+    fetch_scores computes the live v1 score/gate/IV exactly as before
+    and additionally stores row['alt'][scorer] = {score, iv, gate} for
+    each non-v1 scorer a variant needs (compute_metrics(rec, 'v2') +
+    score/intrinsic_value with scorer='v2'; v1 metrics deliberately
+    NOT reused for v2 because compute_metrics v2 resolves revenue
+    differently — live v1 scores stay byte-identical). Selection is
+    genericised: _select_from_view applies the card's gate->top-quintile
+    rule to any {sym,score,gate} view; shadow_select adds an optional
+    greedy per-sector cap (score-desc order, unknown sector -> unique
+    bucket so the cap never blocks on missing data). Sectors come from
+    a lazy Yahoo quoteType fetch cached ~1y at
+    data/vi-paper/sectors.json (only fetched when a variant declares
+    sector_cap). Report: period JSON gains period['shadow']{id: names,
+    weight, nav, period_ret, cum_ret, vs_live diff}; the .md gains a
+    "Shadow books — rule variants (mark-only)" section plus a
+    shadow-vs-live line in the OPS-2303 narrative; `status` prints
+    each shadow NAV. Live positions/cash/kill state are never touched
+    by variant logic.
+  evidence: >
+    Unit-verified in-worktree (no network): variant_view projection,
+    sector-cap greedy drop, update_shadow baseline + second-refresh
+    mark-to-market (period_ret = mean adjclose return of prior picks,
+    NAV compounds), and write_report .md rendering of the shadow
+    section. First real picks land with the next scheduled refresh
+    (quarterly cadence; card notes Feb-15 refresh or the one after).
+  relates:
+    - DEV-2296 / vi-score-v2-cyclical-penalty-moat-pillar-b1266f (scorer v2 source)
+    - OPS-2303 vi-paper narrative (shadow-vs-live line added)
+    - vi-paper-quarterly-refresh-job (the refresh that will emit these)

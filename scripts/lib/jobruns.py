@@ -19,9 +19,17 @@ producer's local spool, not a query surface.
 
 /v1/search has offset paging but no keyset/cursor (see
 docs/ssot/jobs/mddb/2026-11-26-sweep-pagination-keyset.yml) — scans
-are bounded by max_pages*page_size and filtered client-side. Doc keys
-embed a sortable timestamp (<job_id>/<YYYYMMDDTHHMMSS>p<P>) but search
-order is not contractual, so `since` filtering parses ts_end.
+are bounded by max_pages*page_size. Doc keys embed a sortable
+timestamp (<job_id>/<YYYYMMDDTHHMMSS>p<P>) but search order is not
+contractual. `since` is pushed server-side as the /v1/search `filter`
+MetaFilter {ts:{gte:...}} (mddb >= 2.18; silently ignored on older
+servers, where the client-side ts_end check still applies) —
+job-emit stamps meta.ts=ts_end(UTC) on every doc, so a windowed fetch
+touches only in-window docs instead of materializing the whole
+collection per page (~60s/page on 327k docs before the filter,
+card job-run-distill-mddb-scan-fix). Docs predating the ts meta are
+invisible to filtered fetches — the window refills organically, no
+backfill. The client-side ts_end parse still runs on returned docs.
 
 Legacy note (timeline.jsonl wrinkle): config.results /
 ~/var/chaba/reports/timeline.jsonl is a DIFFERENT contract —
@@ -55,8 +63,11 @@ if not MDDB.endswith("/v1"):
     MDDB += "/v1"
 
 PAGE = 1000
-MAX_PAGES = 40          # 40k docs ceiling per scan — job-runs is days
-                        # old; raise deliberately if it outgrows this.
+MAX_PAGES = 40          # 40k docs ceiling per scan. since=-filtered
+                        # fetches are server-side bounded by the window;
+                        # this cap only limits since=None full scans
+                        # (collection passed 327k docs 2026-12-13 —
+                        # unfiltered callers should pass a window).
 _FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
 
 
@@ -117,13 +128,18 @@ def _meta_float(v):
 
 
 def iter_docs(page: int = PAGE, max_pages: int = MAX_PAGES,
-              timeout: int = 60):
-    """Yield raw MDDB docs from the job-runs collection (offset paging)."""
+              timeout: int = 60, meta_filter: dict | None = None):
+    """Yield raw MDDB docs from the job-runs collection (offset paging).
+    `meta_filter` maps to the /v1/search `filter` field — the server-side
+    MetaFilter predicate (mddb >= 2.18; an unknown field on older
+    servers, where callers' client-side checks still apply)."""
     offset = 0
     for _ in range(max_pages):
-        docs = mddb_post(_base(), "search", {
-            "collection": COLLECTION, "query": "", "limit": page,
-            "offset": offset}, timeout=timeout)
+        body = {"collection": COLLECTION, "query": "", "limit": page,
+                "offset": offset}
+        if meta_filter:
+            body["filter"] = meta_filter
+        docs = mddb_post(_base(), "search", body, timeout=timeout)
         if not docs:
             return
         yield from docs
@@ -137,11 +153,20 @@ def fetch_runs(since=None, job_id: str | None = None,
                max_pages: int = MAX_PAGES, timeout: int = 60) -> list[dict]:
     """All parseable envelopes matching the filters, sorted by ts_end
     ascending. `since` accepts a datetime or ISO string; docs without a
-    parseable ts are kept only when since is None."""
+    parseable ts are kept only when since is None. When `since` is set
+    it is also sent as filter={ts:{gte:<UTC ISO>}} so the server only
+    materializes in-window docs (meta.ts is stamped by job-emit;
+    pre-meta docs are excluded — see module docstring)."""
     if isinstance(since, str):
         since = _parse_ts(since)
+    meta_filter = None
+    if since is not None:
+        sdt = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
+        meta_filter = {"ts": {"gte": sdt.astimezone(timezone.utc)
+                              .isoformat(timespec="seconds")}}
     out = []
-    for doc in iter_docs(max_pages=max_pages, timeout=timeout):
+    for doc in iter_docs(max_pages=max_pages, timeout=timeout,
+                         meta_filter=meta_filter):
         env = parse_envelope(doc)
         if env is None:
             continue

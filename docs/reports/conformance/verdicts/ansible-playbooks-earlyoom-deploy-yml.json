@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/earlyoom-deploy.yml",
+  "purpose": "Install + arm the earlyoom userspace OOM daemon (fleet-parity '-r 3600'), default host idc03",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Textbook prep-plan-apply-verify: approval + card_id/card_ref gate, --limit discipline ('ALWAYS --limit' in header), serial:1 + any_errors_fatal for fleet safety",
+    "Smart exemption-preservation guard: refuses to run against idc02/tony-dell unless earlyoom_args carries their --avoid/--prefer flags or earlyoom_args_override=true — prevents the exact footgun of a blind fleet-default run stripping host exemptions",
+    "Idempotent converge: apt state=present, whole-file copy of /etc/default/earlyoom with backup:true, systemd enable+start only when the unit probe sees the unit (clean --check on not-yet-installed hosts)",
+    "Verify lane complete: sh -n syntax check, is-active assert, pgrep argv assert against configured args, journal tail captured as armed evidence",
+    "Declared-or-dead satisfied: ssot.audit.hosts.yml idc03 expected_services carries earlyoom.service with the exact EARLYOOM_ARGS='-r 3600' note and card ref (OPS-1782); job SSOT docs/ssot/jobs/infrastructure/2026-12-05-idc03-earlyoom-parity.yml exists",
+    "Victim-selection rationale (OOMScoreAdjust tiers, no --prefer/--avoid needed on idc03) documented in both playbook header and SSOT note"
+  ],
+  "drift_or_risk": [
+    "Same fleet-coverage gap as earlyoom-avoid-devin-desktop: earlyoom.service is only declared for idc03 in ssot.audit.hosts.yml although the playbook header asserts every host runs it — the other hosts' installs/exemptions are audit-invisible (tracked via the card filed from the sibling verdict)"
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read (238 lines); ssot.audit.hosts.yml idc03 expected_services earlyoom.service entry verified (~line 2055); jobs doc 2026-12-05-idc03-earlyoom-parity.yml present; yaml.safe_load OK"
+}

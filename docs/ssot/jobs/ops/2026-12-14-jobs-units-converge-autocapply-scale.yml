@@ -1,0 +1,129 @@
+title: jobs-units-converge — new-unit auto-apply contract + scale fix (OPS-2320)
+subtitle: Card jobs-units-converge-new-unit-autocapply — copy stays whitelist-safe ungated converge; ONE user-scope daemon-reload; sha256 drift probe + delta/bulk copy + batched probes fit converge-check's 420s
+icon: wrench
+version: 1
+
+card: jobs-units-converge-new-unit-autocapply
+date: 2026-12-14
+dispatch: 25691214-092513-two-fixes-to-ansible-playbooks
+
+finding: |
+  Three stacked defects kept jobs-units-converge from self-healing new
+  units, all surfaced by the 2026-12-13 market-news-refresh /
+  wp-news-retention incident (units sat ~5h dark after merge; the
+  market:news CMS block only existed via a manual run):
+
+  1. CHECK-MODE rc=2 (fixed earlier same day, aa54a3b1827 /
+     idc02-unit-drift-converge-4-emit-jobs-un): in --check the copy
+     task writes nothing, so the enable loop hit 'Could not find the
+     requested service' on manifest units absent on the host ->
+     status=error -> classify_apply refused. The stat probe now
+     filters to installed files.
+
+  2. PER-ITEM daemon_reload + WRONG-SCOPE conditional reload: the
+     'Enable and start rendered timers' task ran daemon_reload on all
+     ~160 items (~160 user-manager reloads/run); the manual idc03
+     apply took 15min wall and died once on 'Reload daemon failed:
+     Method call timed out'. Worse, the conditional
+     'Reload user systemd when unit files changed' task had NO
+     scope:user — default scope=system reloads the SYSTEM manager and
+     never sees ~/.config/systemd/user, so the ~160 per-item
+     scope:user reloads were the only real reloads all along.
+
+  3. CHECK TIMEOUT on the big manifests (found via converge-check
+     state + journal while verifying): at the 07:21 daily run EVERY
+     jobs-units pair errored — rc=2 on the small hosts (defect 1,
+     pre-fix playbook), and 'timed out (>420s)' on idc03 (324 files)
+     and con01. Per-item loops (~320 copy + ~160 stat + ~160 systemd
+     module execs, each a separate remote exec) cannot finish inside
+     converge-check's 420s run_check timeout on loaded hosts —
+     status=error -> auto-apply never fires regardless of defects 1-2.
+     The real-apply side had the same shape: APPLY_TIMEOUT=600s vs a
+     measured 15min apply on idc03.
+
+action: |
+  Shipped option (a) from the card — the split contract, no event
+  trigger needed once the check path actually completes. This run
+  merged the two salvaged attempts (con01's hash-probe drift copy +
+  mn01's batched probes/reload) into one playbook:
+
+  - Copy stays UNGATED and whitelist-safe: a manifest unit absent on
+    the host surfaces as a copy-task change -> classify_apply
+    approves -> the daily converge-check auto-apply lands files +
+    enable/start in one pass. New units self-heal within ~24h with
+    no manual install; the enable/start delta stays gated on
+    jobs_units_apply (which converge-check passes, so auto-apply
+    activates too — strictly better than the card's minimum).
+
+  - File drift is computed by ONE remote python probe (sha256 +
+    mode/owner vs a controller-side `sha256sum` map) instead of
+    per-file copy stat round-trips. Small drift (<=30 files, the
+    common case) copies per-file for fast checks + per-file diffs;
+    large drift or probe failure falls back to ONE recursive copy
+    task — bounded single exec either way. Probe failure can never
+    read as 'clean': fallback is the full manifest.
+
+  - daemon_reload: ONE `systemctl --user daemon-reload` per apply
+    run, scope:user (fixed — was system scope, a no-op for user
+    units), gated on jobs_units_apply only (not copy-changed) so a
+    prior copy-then-died run can't leave systemd stale on an
+    all-ok-copy retry. Reports changed=false under --check so it
+    never inflates drift digests. Per-item daemon_reload removed.
+
+  - Enable delta: ONE batched shell probe returns only timers whose
+    file exists AND systemd reports not-enabled/not-active; the
+    systemd enable loop iterates that delta — zero module calls on a
+    converged host. Read-only probes never report changed so their
+    module class is irrelevant to classify_apply; every task that
+    CAN report changed remains whitelisted (copy/file/systemd).
+
+rule: |
+  converge-check auto-apply needs ALL of: playbook --check exits 0
+  inside 420s, every changed task maps to a whitelisted module, no
+  MANUAL_PATTERNS diff path, <=25 changed tasks, and the real apply
+  finishes inside 600s. Per-item ansible loops over ~100+ remote
+  units break the first and last bounds on loaded hosts — batch
+  remote work into single module/shell calls and pre-filter action
+  loops to the delta. For user units, daemon-reload MUST be
+  scope:user; the systemd module default (scope=system) silently
+  reloads the wrong manager. And registered shell results carry no
+  .json attribute — parse stdout | from_json explicitly.
+
+verification: |
+  --check --diff -e jobs_units_apply=true --limit idc03 (REAL new-unit
+  drift: embed-pool-capacity-kk-mac.service/.timer absent on host,
+  the only 2 drifted of 324 manifest files): rc=0 in 10.6s —
+  delta copy flagged exactly the 2 new files (new-file diffs),
+  bulk skipped, enable loop correctly empty (absent units invisible
+  in check mode), reload ok/changed=false. Changed task =
+  'Install rendered job units (delta)' -> copy module -> whitelisted
+  -> auto-apply eligible. Same run pre-fix shape: recursive-copy
+  variant took 6m13s; original per-item playbook never finished
+  (>420s converge-check timeout, 15min manual apply).
+
+  --check --diff --limit mn01 (enable-state drift: 3
+  tool-events-emit-* pairs installed as files but timers
+  not-enabled/not-active): rc=0 in 7.9s — both copy tasks skipped
+  (probe: 0 file drift), enable loop changed exactly the 3 flagged
+  timers -> systemd module -> whitelisted -> auto-apply eligible.
+
+  Bulk path exercised via -e jobs_units_copy_loop_max=-1 on mn01:
+  recursive copy ran clean (ok, converged), rest of play normal —
+  41.9s total for the 32-file manifest.
+
+  Baseline evidence: pre-change idc03 --check never got past the copy
+  loop in >15min (killed); scheduled 07:21 run timed out at 420s.
+  Manual apply evidence (card): first run FAILED at per-item
+  daemon_reload timeout, retry 15min02s wall '160 timers; 0 problems'.
+
+followups: |
+  - idc03's embed-pool-capacity-kk-mac pair and mn01's 3
+    tool-events-emit-* timers are pending auto-apply NOW — the next
+    converge-check run (with this merged) should land+enable them;
+    verify `systemctl --user list-timers` on both hosts tomorrow.
+  - converge-check.py CONVERGES comment updated to describe the new
+    contract; classifier whitelist unchanged (copy/file/systemd were
+    already the only changed-task modules).
+  - If a future manifest grows past ~500 files, re-check the 420s
+    budget — the probes are O(files) remote reads, still cheap, but
+    the bulk-copy fallback cost scales with manifest size.

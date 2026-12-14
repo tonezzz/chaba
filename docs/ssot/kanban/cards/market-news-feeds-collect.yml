@@ -1,7 +1,7 @@
 id: market-news-feeds-collect
 title: Market news feeds -> WP news CPT + market-report news block
 column: done
-updated: 2026-12-13 11:07
+updated: 2026-12-13 16:26
 brief: 'Tony 2026-12-13: collect financial news for the trade project (gold lab + SET trading). WP news CPT already
   reserves finance{gold,markets} categories but no feeds feed them; market-report CMS page has prices + broker research
   but no news flow. Design agreed in session: one canonical collection (news-feeds.json -> WP news CPT), derived
@@ -116,6 +116,13 @@ comms:
   from: chaba
   text: 'auto-merge not done: merge: merge: dispatch/20261213-104318-two-parts-one-card-a-feeds-add - not something
     we can merge — close will block until merged'
+- at: 2026-12-13 16:26
+  from: devin
+  text: 'INSTALL GAP found + fixed 2026-12-13 ~16:20 ICT: the market-news-refresh units were committed to systemd/generated/idc03/
+    but never installed to ~/.config/systemd/user/ — the dispatch rendered but did not install, so the job never
+    ran on schedule (the market:news block on the CMS page was written once by a manual run at 15:56). Fix: ansible
+    playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true via scripts/ansible-run.sh (first attempt
+    hit a transient daemon-reload timeout whil'
 action:
   type: dispatch
   status: done

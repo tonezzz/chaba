@@ -114,7 +114,16 @@ card_schema:
     review_by: "YYYY-MM-DD — promote/retire decision due"
     outcome: "promote | retire | extend — written when decided"
   # optional — hands-off execution (the Start button)
-  spec: "full task text — what gets dispatched; be self-contained"
+  spec: "full task text — what gets dispatched; be self-contained.
+         Job cards (spec adds/changes ssot.jobs.yml entries or
+         systemd/ units): the spec's done-when MUST require install
+         verification on the target host — unit file under
+         ~/.config/systemd/user, timer enabled+active with a next
+         elapse, first service run rc=0 or a documented reason it
+         hasn't fired. 'Merged to master' alone is not done
+         (2026-12-13 gap: market-news-refresh + wp-news-retention
+         merged+done, never installed). See
+         docs/ssot/templates/card.yml 'job cards'."
   action:
     type: "dispatch | manual | container | script   # dispatch => devin-dispatch
            start; container => podman run; script => git-sync + shell cmd

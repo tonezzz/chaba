@@ -945,6 +945,30 @@ def _artifact_dir_for(art: str, dirs: tuple) -> str | None:
     return None
 
 
+def _staged_code_intent(card: dict[str, Any],
+                        provided: dict[str, Any]) -> bool:
+    """True when the card reads as branch/code-class work — such cards
+    can never be served by a staged read_only/report envelope: the
+    lane's writable roots are evals/opencode-lane/out/ + reports/ and
+    branch-code is status:disabled below S5
+    (classifier-staging-impossible-envelopes, OPS-2338). Mirrors the
+    queue-time gate in dispatch_repos._lane_envelope_plan; lazy import
+    keeps this module loadable where dispatch_repos isn't, and a
+    missing module fails OPEN here because this draft path writes
+    nothing — the queue path is the hard gate."""
+    try:
+        import dispatch_repos as dr
+        fn = getattr(dr, "lane_code_intent", None)
+    except Exception:
+        fn = None
+    if fn is None:
+        return False
+    text = " ".join(str(x) for x in (
+        card.get("title"), card.get("brief"), card.get("spec"),
+        card.get("note"), provided.get("prompt")) if x)
+    return bool(fn(text))
+
+
 def build_staged_action(card: dict[str, Any],
                         provided: dict[str, Any],
                         ) -> tuple[dict[str, Any], list[str], list[str]]:
@@ -994,6 +1018,14 @@ def build_staged_action(card: dict[str, Any],
             problems.append(
                 f"profile {profile or '(none)'} is not admitted for "
                 f"staged dispatch — admitted: {admitted_profiles()}")
+        elif _staged_code_intent(card, provided):
+            problems.append(
+                "work-type gate: the card reads as branch/code-class "
+                "work — a staged envelope only admits read_only/report "
+                "artifacts under evals/opencode-lane/out/ + reports/ "
+                "and branch-code is disabled below S5, so no envelope "
+                "is possible at any current stage; route it "
+                "executor=devin or a branch_code profile instead")
         else:
             merged.setdefault("type", "dispatch")
             model = str(merged.get("model")

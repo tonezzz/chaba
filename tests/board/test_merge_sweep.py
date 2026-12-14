@@ -840,6 +840,74 @@ class Case(unittest.TestCase):
         self.assertEqual(c["action"].get("repo"), "chaba")
         self.assertIs(c["action"].get("verified"), True)
 
+    def test_gone_session_lands_via_origin_branch_synth(self):
+        # OPS-2291/dispatch-merge-reconcile: the runner pushed
+        # dispatch/<tid>, auto-merge lost the non-FF race, then the
+        # worktree+meta were GC'd — the old sweep reported 'no
+        # session/worktree found ... may be gone' while the branch sat
+        # pushed-but-unmerged on origin. resolve_repo now synthesizes
+        # the probe from the origin ref and the normal merge lane
+        # lands it.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        gone = {"meta": {}, "task_dir": False,
+                "branch": f"dispatch/{TID}", "runner": "",
+                "worktree": "", "wt_exists": False, "repo_name": "",
+                "repo_root": "", "exit_code": None, "unit": {},
+                "journal_result": ""}
+        card = self.write_card()
+        # repos() -> {} keeps _merge_candidates to SERVED only — the
+        # builtin entries would ls-remote real checkouts (network)
+        with mock.patch.object(ms, "session_probe", return_value=gone), \
+                mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card()
+        self.assertIs(c["action"].get("verified"), True)
+
+    def test_stranded_branch_scan_lands_comms_mapped_card(self):
+        # the reconcile pass: session identity is gone entirely (no
+        # task_id on the card) but comms still name the pushed branch
+        # — sweep_stranded_branches finds the unmerged origin ref and
+        # lands it through the same _merge_head lane.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(
+            cid="stranded-scan",
+            action={"type": "dispatch", "status": "done",
+                    "repo": "chaba"},
+            comms=[{"at": "2026-12-13 10:00", "from": "devin",
+                    "text": f"pushed dispatch/{TID} to origin — "
+                            "work complete"}])
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card("stranded-scan")
+        self.assertIs(c["action"].get("verified"), True)
+
+    def test_stranded_branch_scan_ignores_unmapped_branch(self):
+        # an origin dispatch/* ref that maps to no in-scope card is
+        # left alone — the scan never guesses a landing card.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(
+            cid="other-card",
+            action={"type": "dispatch", "status": "done",
+                    "repo": "chaba"},
+            comms=[{"at": "2026-12-13 10:00", "from": "devin",
+                    "text": "finished — nothing to merge"}])
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertFalse(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertFalse(self.remote_has("master", "feature.py"))
+
     def test_branch_repo_ambiguity_holds_for_human(self):
         # two known repos' origins carry the same branch ref — the
         # sweep must NOT guess which repo to land into.

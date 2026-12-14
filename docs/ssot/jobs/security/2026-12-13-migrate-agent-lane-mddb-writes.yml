@@ -1,0 +1,76 @@
+job: migrate-agent-lane-mddb-writes-to-board-2c3e91
+title: Migrate chaba-side agent-lane mddb writes to board-api /memory (SEC-2236)
+date: 2026-12-13
+domain: security
+card: migrate-agent-lane-mddb-writes-to-board-2c3e91
+ref: SEC-2236
+summary: >-
+  Owner decision (card request the-card-requests-migrating-ag-cb82cf):
+  repo chaba on host tony-dell — update the board-api memory door
+  routes. This dispatch migrated every chaba-repo writer of a
+  door-managed collection off direct mddb /v1/add onto POST /memory:
+
+  - devin-handoff job ledger (ada-ha-bank-devin-handoff, registry bank
+    devin-handoff, write_policy=confirmed): devin-dispatch.sh,
+    devin-dispatch-watch.sh, claude-dispatch.sh, job-run.sh
+    mddb_job(); runner-agent.py job_ledger_write();
+    devin-dispatch-ledger-repair.py memory_put(). All send
+    op=put + confirmed:true + tool=<writer> + from=chaba.
+  - devin-lesson-bank (collections: door=required, ops=[put],
+    actors devin/chaba/tony): dispatch_repos.bank_outcome_lessons now
+    posts lesson/<tid>/<n> via memory_door.put(collection=...).
+  - chaba-lessons (collections: door=required, ops=[put,delete]):
+    lesson-mddb-backfill.py routes its adds through {api}/memory
+    (--mddb flag kept but deprecated — writes no longer target it).
+  - New shared client scripts/lib/memory_door.py (api_base from
+    BOARD_API/RUNNER_API, post_memory, put).
+
+  Reads stay direct per policy (mddb /get, /search untouched).
+findings:
+  - >-
+    write_policy=confirmed gates EVERY actor, not just ada — service
+    ledger writers must assert confirmed:true. The door records the
+    assertion; the confirm_token tier stays in-lane until the signed
+    actor envelope (nesttools-lane-identity-contract).
+  - >-
+    job-run.sh propagates BOARD_API into its systemd-run unit env
+    (replacing MDDB_URL) so emit_done's mddb_job reaches the door.
+  - >-
+    Residual direct write: devin-dispatch-watch.sh mddb_add() writes
+    session-outcome notes to ada-ha-bank-devin-tony — registry bank
+    `devin` is writable=false, so /memory refuses it. Migrating would
+    need an owner decision (writable bank vs different collection);
+    flagged on the card.
+  - >-
+    Deliberately NOT migrated (service plane, not agent-lane):
+    sync-ada-memory-to-mddb.py vault sync, cms-*/telemetry writers
+    (door none/optional collections), ada-ha-events-* ops telemetry
+    (accepted-risk), host-logs/device-telemetry shippers.
+artifacts:
+  - scripts/lib/memory_door.py (new shared /memory client)
+  - scripts/board/dispatch_repos.py (bank_outcome_lessons via door)
+  - scripts/board/runner-agent.py (job_ledger_write via door)
+  - scripts/board/lesson-mddb-backfill.py (adds via door)
+  - scripts/devin/devin-dispatch-ledger-repair.py (repair writes via door)
+  - scripts/devin/{devin-dispatch,devin-dispatch-watch,claude-dispatch,job-run}.sh
+  - tests/board/test_dispatch_close_out.py, test_runner_job_lifecycle.py
+verification: >-
+  python3 -m unittest tests.board.test_dispatch_close_out
+  tests.board.test_runner_job_lifecycle tests.board.test_board_api_memory
+  — all pass except test_gate_skips_venv_without_pytest, a pre-existing
+  environmental failure (uv on PATH selects the uv gate runner; unrelated
+  to this diff). bash -n clean on all four edited scripts; py_compile
+  clean on all edited python.
+followups:
+  - >-
+    ada-voice lane (ada_remember/ada_forget/asset_save/conv_journal/
+    track_device/ops) still writes mddb direct — lives in the
+    ada-voice repo, outside this card's chaba scope; guest memory
+    collection name still needs pinning from ada-voice source for a
+    collections: rule.
+  - >-
+    devin-dispatch-watch mddb_add -> ada-ha-bank-devin-tony residual
+    (writable=false bank) — owner decision needed.
+  - >-
+    Post-migration (unchanged): scope mddb API keys per caller so
+    door-managed collections refuse non-door writes at the mddb layer.

@@ -1,0 +1,62 @@
+title: KAsset Recon — Consolidated Statements Are ABPIF-Account, Not Era-A Anchors
+subtitle: Card kasset-recon-harvest-10-monthly-consolid-4a6881 (OPS-2276)
+  — premise corrected, ABPIF monthly snaps parsed, 2026-12-13
+icon: check
+
+report:
+  status: completed
+  completed_at: "2026-12-13"
+  summary: |
+    Card spec (from OPS-2256) assumed the 10 monthly "Consolidated
+    Statement" emails (ka.enews@kasikornasset.com, national-ID-encrypted
+    PDFs) were position snapshots of the K-Cyber trading account
+    000006865051954 and would add ~16 era-A anchors past the last
+    2016-12 snap.
+
+    Verified on tony-dell ~/bank-harvest/kasset-stmts/ (pdf+txt pairs
+    already harvested/decrypted 2026-12-12): ALL 10 consolidated
+    statements — plus the Jun-2017 "Statement of Outstanding Units"
+    (gmail id 15d4899a) — are account 000004025199969-000, the ABPIF
+    structured fund (กองทุนรวมโครงสร้าง). Single position, ABPIF only.
+    The trading account 000006865051954 appears in NONE of them
+    (grep-verified across all 11 txt extracts).
+
+    Consequence: era A cannot be extended by these PDFs. The 2017→2024
+    trading-account gap stays uncovered (no KAsset statement emails for
+    that account after May-2018, confirmed in the gmail-bank.jsonl
+    index). The prior "~16 extra monthly anchors" estimate was wrong.
+
+    Delivered instead:
+    - trading_account_snaps.json: abpif_account upgraded from a prose
+      note to a structured 11-month snap series (2017-06-30 →
+      2018-04-30) in the same {date, nav_date, funds{ABPIF{units,nav,
+      value}, total}} shape as the trading-account snaps. Trading-account
+      snaps[] untouched. ABPIF NAV is struck quarterly — footnote (a)
+      gives the NAV as-of date (Mar/Jun/Sep/Dec quarter-ends).
+    - README.md known-gaps corrected: consolidated statements documented
+      as harvested-but-ABPIF; era A anchor status stated plainly.
+    - Recon re-run standalone (BANK_HARVEST_DIR=tmp inside worktree):
+      era A realized -390,084.61, K-GOLD -409,018.59 (confirm
+      -155,129.53 + est -253,889.07), n_snaps=5 — byte-identical to the
+      pre-change baseline. Era B empty here (no pdf-index.db on
+      tony-macbook — known pitfall; era B verified on tony-dell only).
+
+    ABPIF series highlights: units 2,000 through Jul-2017, +1,000
+    subscribed Aug-2017 (3,000 flat after); NAV 9.7282 → 9.5659 →
+    9.1189 → 8.9589 across the four quarterly strikes; value
+    ฿19,456.40 → ฿28,697.70 → ฿27,356.70 → ฿26,876.70.
+
+    Note: abpif_account is metadata — kasset-recon.py does not consume
+    it (era_a_anchored reads only top-level snaps[]). No consumer
+    changes needed.
+
+files:
+  - experiments/kasset-fund-recon/inputs/kasset-stmts/trading_account_snaps.json
+  - experiments/kasset-fund-recon/README.md
+
+verify: |
+  cd experiments/kasset-fund-recon
+  BANK_HARVEST_DIR=$(mktemp -d) python3 kasset-recon.py
+  # expect eraA realized total: -390,084.61 (unchanged); era B zeros
+  # on hosts without ~/bank-harvest/pdf-index.db.
+  python3 -c "import json;d=json.load(open('inputs/kasset-stmts/trading_account_snaps.json'));print(len(d['snaps']),len(d['abpif_account']['snaps']))"  # 5 11

@@ -1,0 +1,120 @@
+title: recall-canary 4/12 chronic misses — per-case diagnosis and fixes
+subtitle: 2026-12-13 dispatch — three distinct root causes (meta-only docs,
+  keyword-only stubs, stale vectors), one case retuned, two live repairs applied
+icon: search
+
+card: recall-canary-chronic-misses-202612
+date: 2026-12-13
+dispatch: 20261213-163339-recall-canary-4-12-chronic-mis (tony-macbook)
+status: DONE — full canary re-run from tony-macbook verifies 12/12
+  (100%). Two live repairs (purchase backfill, projects-tony force
+  reindex), one case retune (devin-kb -> devin bank); chaba-docs miss
+  self-healed as the CMS embed queue drained
+
+# ------------------------------------------------------------- context
+context: |
+  Card brief: live recall-canary run on idc03 (d9540b1bb23) went 8/12.
+  Misses: mouse-stuttering-fix (weak 0.45), anker-737-power-bank (no hits),
+  restart-devin-desktop-after-crash (no hits), backup-operations-runbook
+  (hits but expect unmatched). All cases query memory-plane banks; routing
+  verified correct post-split — misses are content/threshold drift.
+
+  Reproduced live from tony-macbook against the same endpoints the canary
+  uses (:11023 leader for ada-ha-bank-*, :11027 CMS plane for kb-*/chaba-*/
+  devin-kb per _base_for() in scripts/ada/recall-canary.py).
+
+# ------------------------------------------------------------- findings
+findings: |
+  MISS 1 — mouse-stuttering-fix (bank tony-projects -> ada-ha-bank-projects-tony):
+    Expected doc tony-projects/tony-omen-mouse-stuttering EXISTS, status=active,
+    content intact — but never appears in vector-search even at topK=30,
+    threshold=0.0. Collection stats: 164 docs / 163 embedded. Non-force
+    POST /v1/vector-reindex skipped all 164 (content-hash match) — the doc
+    carries a recorded content-hash but its vector is missing or stale, so
+    the cheap reindex path can never repair it. Doc was re-written by the
+    vault sync today (updatedAt 2026-12-13) during an embed-pool degraded
+    window — embed job almost certainly dropped. Fix applied: FORCE
+    reindex of the collection (job reindex_55a0041d6d7e0234 — 154
+    embedded, 9 chunk 504-failures during pool-degraded windows; a
+    follow-up non-force sweep skipped all 164 because content-hash was
+    already recorded, so those 9 may retain stale vectors until a future
+    force pass or content change — minor residual). Verified: doc now
+    ranks #1 at 0.703. Case unchanged — it correctly caught real drift.
+
+  MISS 2 — anker-737-power-bank (bank purchase -> ada-ha-bank-purchase):
+    Both check docs exist, status=active, subject=check-anker-737-power-bank
+    — but contentMd is EMPTY. Vector embeddings are content-derived, so
+    meta-only docs can never match. Collection-wide: exactly 13/49 docs
+    have empty contentMd and exactly 13/49 are unembedded — perfect
+    correlation. The 11 empty check/* docs (all 2026-09-21..24, early
+    decision_check writer) plus criteria/alternatives + criteria/shop-rating
+    (seeder-originals from 2026-09-21 that stored empty bodies).
+    Repairs applied live on :11023:
+      - scripts/ada/seed-purchase-criteria.py --force — canonical SSOT seed
+        text restored (the 4 healthy criteria docs were byte-identical to
+        SSOT, so --force was a no-op for them; declared idempotent path).
+      - Faithful meta->contentMd backfill for the 11 check docs via
+        /v1/add preserving full existing meta — body carries product,
+        verdict, mode, checked_by, date verbatim from doc meta plus a
+        backfill note. No invented facts; MDDB revision history retains
+        the prior (empty) revision.
+    Case unchanged — it caught a real recall gap ("didn't I check this
+    before?" was broken for every September purchase check).
+
+  MISS 3 — restart-devin-desktop-after-crash (bank devin-kb -> :11027):
+    devin-kb collection: 9 docs, 0 embedded, 0 chunks — ALL docs have
+    contentMd="" and meta search_mode=keyword. This is DELIBERATE: the
+    2026-11-25 embed-coverage-gap dispatch stamped 83 meta-only stubs
+    keyword-only with Tony's approved answer (pointer/index docs; content
+    lives in git repos). The canary case demanded vector recall from a
+    surface that was intentionally removed — a bad case, not bank drift.
+    Retuned scripts/ada/recall-canary.yml: banks [devin-kb] -> [devin]
+    (session-summary bank — raw transcripts for the crash sessions are
+    status=superseded and filtered, but active session digests like
+    devin-session/flying-galliform surface at ~0.69), expect_key ->
+    expect_text "devin desktop" (verified: flying-galliform contains the
+    phrase; "devin desktop crash" as an exact phrase does NOT appear in
+    any active doc — the digest says "Devin desktop on tony-dell
+    crashed").
+
+  MISS 4 — backup-operations-runbook (bank chaba-docs -> :11027):
+    runbooks/backup-system-operations.md EXISTS with 11.4KB content, no
+    search_mode=keyword stamp, counted in embedded_documents=25 — yet it
+    never appeared in vector-search at threshold=0.0 topK=40 during the
+    degraded window (~09:45 UTC), while only ~10 of 25 content docs
+    returned at all. By the verification run (~10:15 UTC) it surfaced at
+    0.71 as the top hit — the vector materialized as the saturated CMS
+    embed queue (pinned 4000/4000, dropped=13, flapping since 2026-12-08
+    per ops-events) drained pending jobs. Self-healed; no case change.
+    NOTE: non-force reindex skips content-hash-unchanged docs, so if a
+    doc's vector was dropped rather than merely queued, only a FORCE
+    pass heals it — the 2026-11-25 gap card established this pattern.
+    If this miss recurs, run:
+      MDDB_BASE_URL=http://100.102.134.91:11027 \
+        python3 scripts/mddb/vector-reindex.py --collection chaba-docs
+    (force is the default in reindex.py) once the queue is healthy.
+
+# ------------------------------------------------------------- systemic note
+systemic: |
+  The CMS-plane embed queue saturates repeatedly (ops-events show CRIT at
+  09:32 +07 today, WARN/CRIT flapping since 2026-12-08; dropped docs lose
+  vectors silently until a reindex). embed-probe already alerts; the gap
+  is that non-force reindex treats content-hash match as "embedded" even
+  when the vector is missing or stale-space — two canary misses today are
+  exactly that blind spot. Consider: (a) force reindex on a slower cadence
+  for the small kb-*/chaba-* collections, or (b) mddb-side check that
+  content-hash skip also verifies a live vector exists.
+
+# ------------------------------------------------------------- verification
+verify: |
+  Full canary re-run executed from tony-macbook with a locally-rendered
+  banks file (ADA_MEMORY_BANKS_FILE=/tmp/memory-banks.json — idc03's
+  ~/.config/ada/memory-banks.json is not present on this host):
+  `ADA_MEMORY_BANKS_FILE=/tmp/memory-banks.json python3
+  scripts/ada/recall-canary.py --json /tmp/canary-result.json`
+  -> 12/12 PASS (100%), zero ops-event emitted.
+  Per-case scores: mouse 0.703 (#1), anker 0.677 x2, devin-crash
+  (retuned) flying-galliform 0.692 + ff3bbc 0.733, backup 0.71 (#1).
+  On idc03 the next weekly ada-recall-canary.timer run should also go
+  12/12 — the retuned case reads banks from the rendered registry where
+  `devin` resolves to ada-ha-bank-devin-tony identically.

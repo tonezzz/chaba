@@ -1,7 +1,7 @@
 id: converge-digest-tony-dell
 title: Ansible converge digest — tony-dell drift (--check --diff)
 column: review
-updated: 2026-12-13 08:30
+updated: 2026-12-14 07:48
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -80,5 +80,17 @@ comms:
   text: 'sweep 2026-12-13: bge-m3 declared as known_extra in ssot.ollama-models.yml (f5828a3 — presumed :11435 embed-proxy
     fallback; remove if unintended). search-index-converge + tony-dell-base ''no verdict'' errors covered by converge-check
     patch.'
+- at: 2026-12-14 07:48
+  from: chaba
+  text: '[converge-check 2026-12-14 07:21] auto-apply results on tony-dell:
+
+    - auto-apply FAILED jobs-units-converge.yml@tony-dell rc=2 — left on digest'
+- at: 2026-12-14 07:48
+  from: chaba
+  text: "[converge-check 2026-12-14 07:21] tony-dell — 4 playbook(s) would change:\n- systemd-governance.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/adobe-"
 action:
   status: done

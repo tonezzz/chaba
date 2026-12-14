@@ -1,0 +1,98 @@
+title: job-runs ts meta + server-side filter — stop the 327k-doc full scan
+subtitle: 2026-12-13 — job-run-distill timed out at 600s paging all 327k
+  job-runs docs; meta.ts + /v1/search filter={ts:{gte}} makes windowed
+  reads touch only in-window docs
+icon: database
+
+card: job-run-distill-mddb-scan-fix
+date: 2026-12-13
+dispatch: 20261213-175105-job-run-distill-add-ts-meta-se (tony-macbook)
+status: merged-ready (worktree commit; lands via dispatch close-out +
+  chaba-repo-sync — job-emit is ExecStopPost code on every host's exec
+  checkout, jobruns.py is read by idc03 jobs)
+parent: timer-alert-idc03-job-run-distill (OPS-2244 diagnosis)
+
+# ------------------------------------------------------------- context
+context: |
+  job-run-distill.service on idc03 was SIGTERM'd at TimeoutStartSec=600
+  on 2026-12-13 06:34. Diagnosis (card comms 17:25/17:30): jobruns.
+  fetch_runs did an UNFILTERED offset-paged scan of the whole MDDB
+  job-runs collection on mddb-cms :11027 — up to 40 pages x 1000 docs,
+  `since` applied client-side only. The collection is ~327.8k docs
+  (~3 weeks old, ~15k docs/day fleet-wide inflow, no retention bound).
+  Each /v1/search materializes+sorts the whole collection server-side:
+  ~51-95s PER PAGE measured live, so 40 pages needs ~35-55min vs the
+  600s cap. The prior day finished in 8m38s only because it hit the
+  same 40k ceiling at ~13s/page before the mddb-cms embedding backlog
+  inflated page cost.
+
+# ------------------------------------------------------------- change
+change: |
+  1. scripts/ops/job-emit.py — _mirror_mddb now stamps meta.ts =
+     ts_end normalized to UTC ISO (+00:00). Meta values string-compare
+     in mddb MetaFilter/deleteWhere predicates, so the offset MUST be
+     normalized — a +07:00 ts_end would sort wrong against +00:00
+     cutoffs. All job-runs writers funnel through this one function
+     (systemd ExecStopPost emit + ansible-ledger bridge).
+  2. scripts/lib/jobruns.py — fetch_runs(since=...) now sends
+     filter={"ts": {"gte": <since as UTC ISO>}} on every /v1/search
+     page (iter_docs gained meta_filter=). since=None keeps the old
+     unfiltered scan. Client-side ts_end filtering is unchanged —
+     on mddb <2.18 the unknown `filter` field is silently ignored and
+     behavior degrades to exactly the old full scan.
+  3. docs/ssot/infrastructure/ssot.mddb-retention.yml — new `cms`
+     bank (:11027, matches ssot.mddb-write-door.yml mddb_banks.cms)
+     and a job-runs sweep: ts_key=ts, max_age_days=30, path=auto
+     (deleteWhere; falls back to /v1/search enumeration). 30d ~= 2x
+     the distill's 14d window; covers job-runs.py stats (7d) and
+     fleet-jobs-report (24h) with margin. job-runs carved out of the
+     not_pruned cms-collections line.
+  4. scripts/ada/prune-old-docs.py — BANK_URLS gains "cms" ->
+     MDDB_CMS_URL/MDDB_BASE -> http://100.102.134.91:11027/v1 (first
+     sweep ever on the cms bank).
+  5. scripts/ops/job-run-distill.py — zero-runs guard: an empty
+     fetch window now skips ALL board mutations (no mass-RECOVERED
+     comments / auto-closes) because 0 envelopes is no evidence.
+     Covers the transition gap where the reader filters on meta.ts
+     but no emit has stamped it yet.
+  6. tests/ops/test_jobruns.py + test_job_emit.py — pin the filter
+     payload shape (UTC normalization, no-since => no filter key),
+     the /v1/search body filter field, _utc_iso edge cases, and
+     meta.ts in the /v1/add body.
+
+# ------------------------------------------------------------- verified
+verification: |
+  - uv run --with pytest --with pyyaml pytest tests/ops/test_jobruns.py
+    tests/ops/test_job_emit.py -> 23 passed
+  - LIVE: python3 scripts/ops/job-runs.py stats --since 24h ->
+    "0 job(s), 0 run(s)" in 0.218s (was ~60s/page x N before; the
+    filter returns instantly because no docs carry meta.ts yet —
+    correct per design, window refills organically post-deploy)
+  - LIVE: curl /v1/search {"filter":{"ts":{"gte":...}}} on :11027 ->
+    [] in <1s vs the unfiltered page-0 probe still grinding >10s
+    (confirms missing-field docs do not match — legacy docs are
+    invisible to filtered reads AND to the sweep)
+  - LIVE: prune-old-docs.py --dry-run --only job-runs ->
+    "job-runs: expired 0, would delete 0 (>30d on ts
+    @100.102.134.91:11027, deleteWhere)" — bank resolves, endpoint
+    live, 0 expired is correct pre-ts-meta
+  - entries() parse check: job-runs -> :11027/v1 ts 30 auto; all
+    pre-existing sweeps unchanged
+  - py_compile clean on all touched scripts; retention YAML parses
+
+known_residuals: |
+  - ~328k pre-change docs have NO meta.ts: they are permanent bounded
+    residue — invisible to filtered reads, unmatched by the sweep
+    (missing field fails the predicate). Documented in the sweep note.
+    A one-off purge would need export + contentMd ts_end parse; only
+    worth it if residue itself becomes a problem.
+  - Card brief item "(4) optional sto..." was truncated at source —
+    likely an optional stop-gap (e.g. TimeoutStartSec bump); not
+    implemented, flag for Tony if he meant something specific.
+  - fetch_runs(since=None) still full-scans (job-runs.py `last`,
+    ad-hoc queries) — bounded by MAX_PAGES=40k docs as before; callers
+    should pass a window. Extending server-side filter to job_id/host
+    meta was out of card scope.
+  - First ~day post-deploy the 14d distill window holds only
+    post-change docs — thin baselines, fewer (not wrong) findings;
+    refills organically. Empty-window guard prevents false recoveries.

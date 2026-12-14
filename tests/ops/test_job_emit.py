@@ -82,3 +82,40 @@ def test_manifest_pilot_jobs_emit_run():
     man = je._manifest_job("mddb-ops-growth-check", "idc02")
     assert man.get("emit_run") is True
     assert "db_size_gib" in (man.get("emit_metrics") or [])
+
+
+def test_utc_iso_normalizes_offset():
+    assert (je._utc_iso("2026-12-13T17:00:00+07:00")
+            == "2026-12-13T10:00:00+00:00")
+    assert (je._utc_iso("2026-12-13T10:00:00+00:00")
+            == "2026-12-13T10:00:00+00:00")
+    # naive timestamps are treated as UTC, never local
+    assert (je._utc_iso("2026-12-13T10:00:00")
+            == "2026-12-13T10:00:00+00:00")
+    # unparseable input degrades to now-UTC, still filter-comparable
+    assert je._utc_iso("garbage").endswith("+00:00")
+
+
+def test_mirror_mddb_meta_carries_ts_utc(monkeypatch):
+    """meta.ts = ts_end normalized to UTC — the key the jobruns fetch
+    filter and the mddb-retention sweep compare as strings."""
+    captured = {}
+
+    class R:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        captured["body"] = json.loads(req.data)
+        return R()
+
+    monkeypatch.setattr(je.urllib.request, "urlopen", fake_urlopen)
+    env = je._envelope_manual("j", "h", {"rc": 0})
+    env["ts_end"] = "2026-12-13T17:00:00+07:00"
+    assert je._mirror_mddb(env) == "mddb 200"
+    assert captured["body"]["meta"]["ts"] == ["2026-12-13T10:00:00+00:00"]

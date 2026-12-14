@@ -1,39 +1,18 @@
 {
-  "_comment": "market-news-update.py feed map — CMS page slug -> {feeds: [[name, rss-url], ...], require, interval_min, since_hours, max_items}. Renders a <!-- market:news --> managed block into the ada-cms-pages market-report page (en+th), disjoint from <!-- market:auto --> (market-report-update.py) and <!-- market:research --> (market-research-update.py). Feeds mirror the fin-* entries in news-feeds.json (WP news CPT) — same Google News queries + kaohoon direct RSS; change both together. Run state lives in the ada-cms-automation registry doc keyed '<page>:news' (enabled/interval_min/run_now/last_run) — disjoint from market-report-update's 'market-report' registry doc.",
+  "_comment": "market-news-update.py page map — CMS page slug -> {feeds: [feed-name, ...], require, interval_min, since_hours, max_items, langs}. Renders a <!-- market:news --> managed block into the ada-cms-pages market-report page (en+th), disjoint from <!-- market:auto --> (market-report-update.py) and <!-- market:research --> (market-research-update.py). Feed URLs are NOT stored here — names resolve against the canonical registry scripts/ada/news-feeds.json (feeds flagged \"market\": true; card news-feed-registry-single-source). Legacy [name, url] pairs are still accepted for backward compat (old configs + MDDB registry overrides + --feed). Run state lives in the ada-cms-automation registry doc keyed '<page>:news' (enabled/interval_min/run_now/last_run) — disjoint from market-report-update's 'market-report' registry doc.",
   "_require_default": "ทอง|ค่าเงินบาท|หุ้น(?!ธุรกิจ)|ตลาดหลักทรัพย์|ตลาดหุ้น|ดัชนี|เศรษฐกิจ|น้ำมัน|ธนาคาร|อัตราแลกเปลี่ยน|ปันผล|งบการเงิน|\\bgolds?\\b|bullion|\\bxau\\b|usd.?thb|\\bbahts?\\b|set50|set\\s*index|\\bset\\b\\s*(index|จุด|market|close|open|gain|fall|rise|drop)|\\bstocks?\\b|\\bmarkets?\\b|dxy|\\bdollars?\\b|\\bfed\\b|fomc|interest rate|\\boils?\\b|wti|brent|crude|forex|currency|etf|\\bbonds?\\b|yield|inflation|gdp|cpi|tariff|opec|equity|stock exchange",
   "market-report": {
     "interval_min": 60,
     "since_hours": 48,
     "max_items": 10,
     "feeds": [
-      [
-        "gn-fin-gold-en",
-        "https://news.google.com/rss/search?q=gold%20price%20OR%20XAU%20OR%20bullion&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "gn-fin-thb-en",
-        "https://news.google.com/rss/search?q=USD%2FTHB%20OR%20%22Thai%20baht%22&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "gn-fin-set-en",
-        "https://news.google.com/rss/search?q=SET%20index%20OR%20SET50%20OR%20%22Thai%20stock%20market%22&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "gn-fin-dollar-en",
-        "https://news.google.com/rss/search?q=DXY%20OR%20%22dollar%20index%22%20OR%20%22Fed%20rate%22&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "gn-fin-oil-en",
-        "https://news.google.com/rss/search?q=oil%20price%20OR%20WTI%20OR%20Brent&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "gn-fin-th-th",
-        "https://news.google.com/rss/search?q=%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B8%B2%E0%B8%97%E0%B8%AD%E0%B8%87%20OR%20%E0%B8%84%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99%E0%B8%9A%E0%B8%B2%E0%B8%97%20OR%20%E0%B8%AB%E0%B8%B8%E0%B9%89%E0%B8%99%E0%B9%84%E0%B8%97%E0%B8%A2&hl=th&gl=TH&ceid=TH:th"
-      ],
-      [
-        "kaohoon-finance",
-        "https://www.kaohoon.com/feed"
-      ]
+      "gn-fin-gold-en",
+      "gn-fin-thb-en",
+      "gn-fin-set-en",
+      "gn-fin-dollar-en",
+      "gn-fin-oil-en",
+      "gn-fin-th-th",
+      "kaohoon-finance"
     ]
   }
 }

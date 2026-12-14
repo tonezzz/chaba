@@ -55,6 +55,24 @@ if [ -n "$SW_TOP" ] \
     fi
 fi
 
+# --- MDDB plane guard (card MEM-2264 follow-up) -----------------------------
+# Warn-only: flags staged files that reference :11023 alongside migrated
+# (content/ops/logs-plane) collections without any plane-routing marker —
+# the straggler shape that refilled :11023 residue after the split.
+# Advisory here; the hard gate is --strict inside the weekly chaba-audit.
+if [ -f "$SW_TOP/scripts/audit/mddb-plane-guard.py" ] 2>/dev/null \
+   || [ -f "scripts/audit/mddb-plane-guard.py" ]; then
+    PLANE_GUARD_OUT="$(cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" \
+        && python3 scripts/audit/mddb-plane-guard.py --staged 2>&1)" || true
+    if printf '%s\n' "$PLANE_GUARD_OUT" | grep -q '^FLAG '; then
+        echo "⚠️  mddb-plane-guard: staged files reference :11023 near migrated" >&2
+        echo "   collections with no plane routing — likely a straggler default." >&2
+        printf '%s\n' "$PLANE_GUARD_OUT" | grep '^FLAG ' | sed 's/^/   /' >&2
+        echo "   Route via MDDB_OPS_URL/MDDB_CMS_URL/MDDB_LOGS_URL or" >&2
+        echo "   plane_base_for(); see docs/kb/mddb-ops-split.md." >&2
+    fi
+fi
+
 # --- Checkout-role guard (card stale-non-served-clones-dell-cascadeproj) ---
 # Per-worktree marker file `<gitdir>/chaba-role` (written by
 # scripts/install-hooks.sh --role) marks non-writer checkouts. Deliberately

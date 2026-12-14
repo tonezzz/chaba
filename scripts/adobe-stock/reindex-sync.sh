@@ -5,7 +5,11 @@
 # builder next to publish-previews.py. Idempotent; safe to run on a timer.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-WORK="$(mktemp -d)"
+# Scratch off tmpfs: /tmp is a 7.5G tmpfs on tony-dell and a full tmpfs
+# failed this job with EDQUOT (OPS-2344). ~/var/tmp is disk-backed.
+WORK_ROOT="${ADOBE_REINDEX_WORK_ROOT:-$HOME/var/tmp}"
+mkdir -p "$WORK_ROOT"
+WORK="$(mktemp -d "$WORK_ROOT/adobe-reindex.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 python3 "$HERE/publish-previews.py" --reindex-only \

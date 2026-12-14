@@ -14,7 +14,8 @@ Design notes:
     for the state value, raw kept as an attribute.
 
 Env:
-  TELEMETRY_MDBB     default http://100.102.134.91:11023/v1
+  TELEMETRY_MDBB     default http://100.102.134.91:11026/v1 (logs plane —
+                     device-telemetry lives there since the mddb split)
   TELEMETRY_DEVICES  default "macbook" — comma list of beacon device names
   HA_URL             default https://tony-omen.taila0626a.ts.net:8123
   HA_TOKEN_FILE      default ~/.config/secrets/home-assistant-token.env
@@ -36,7 +37,7 @@ import urllib.request
 from pathlib import Path
 
 MDDB = os.environ.get("TELEMETRY_MDBB",
-                      "http://100.102.134.91:11023/v1").rstrip("/")
+                      "http://100.102.134.91:11026/v1").rstrip("/")
 DEVICES = [d.strip() for d in os.environ.get(
     "TELEMETRY_DEVICES", "macbook").split(",") if d.strip()]
 HA_URL = os.environ.get(

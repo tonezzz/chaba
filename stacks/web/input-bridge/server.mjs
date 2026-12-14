@@ -494,8 +494,10 @@ function readBody(req, limit = 65536) {
 // ---------------------------------------------------------------------------
 const NODES_FILE = process.env.ENROLL_REGISTRY ||
   path.join(path.dirname(REGISTRY_FILE), "nodes.json");
+// ada-ha-events-* is ops-plane (:11025) since the mddb split — :11023 is
+// memory-plane only and would silently park these docs as residue.
 const ENROLL_MDDB = (process.env.ENROLL_MDDB_URL ||
-  "http://100.102.134.91:11023/v1").replace(/\/+$/, "");
+  "http://100.123.163.11:11025/v1").replace(/\/+$/, "");
 const ENROLL_COLLECTION =
   process.env.ENROLL_COLLECTION || "ada-ha-events-tony";
 // Re-posts of the same host+tailnet inside this window update the registry

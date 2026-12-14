@@ -1,0 +1,71 @@
+title: 'VI replay underperformance decomposition — which score component drives the -22.6pp gap (OPS-2327)'
+subtitle: scripts/vi-paper-replay.py --ablate flags; 13-variant sweep over the OPS-2308 PIT replay
+icon: chart-line
+
+decision:
+  summary: >
+    Card vi-replay-underperformance-decomposition (OPS-2327). Extended
+    scripts/vi-paper-replay.py with ablation flags — --gate-score,
+    --no-mos, --force-quintile, --cap-n, --neutral-comp <component>,
+    --reports-dir (plus existing --neutral-owner) — reusing the same
+    PIT obs and the real viscore.score()/intrinsic_value() so formulas
+    cannot drift. --neutral-comp re-scores with one component set to
+    neutral 0.5 (score' = total + w*(0.5 - c_k), weights mirrored in
+    WEIGHTS). 13 variants run over the OPS-2308 replay; report at
+    docs/reports/vi-replay-ablation-2026-12-13.md, variant JSONs in
+    /tmp/vi-ablate/ on tony-macbook (regenerate via the flags).
+    VERDICT: the drag is diffuse but concentrated — not one bug.
+    The gate machinery works (quintile-only -36.4pp, no-MOS -32.4pp,
+    earnings_consistency protective at -37.1pp when neutralized)
+    while owner_alignment and valuation components carry the
+    anti-predictive weight (-12.9pp each when neutralized to 0.5).
+    Concentration helps: cap-n=6 is the best variant (-6.5pp,
+    selFwd +3.37%/qtr ~= universe +3.28%). Gate threshold 50/60/70 is
+    non-monotonic noise (-11.1/-22.6/-14.2) — do not tune on this
+    sample. Two cheap shadow-rule candidates: cap-n=6, and
+    reweight/neutralize owner_alignment+valuation.
+  findings: >
+    Baseline (live rule): +46.1% vs +68.7% bench = -22.6pp,
+    selFwd +2.70%/qtr vs universe +3.28%/qtr. Component ablations
+    (neutralize -> 0.5): earnings_consistency is the ONLY protective
+    component (-37.1pp when removed); owner_alignment and valuation
+    each recover ~10pp when neutralized but widen avgN 7.4->10.8/13.4
+    so part of the recovery is breadth. Gate-leg ablations: dropping
+    MOS collapses to -32.4pp with avgN 31.6 (score>=60 alone too
+    loose); force-quintile worst at -36.4pp — absolute gate adds
+    ~14pp over pure ranking. cap-n=6 (top-6 gated by score) recovers
+    ~16pp to -6.5pp and is the single best variant. Multiple-
+    comparison caution: 13 variants x 17 quarterly obs — trust signs
+    not exact pp.
+  provenance: >
+    The implementation + report were authored in parallel on
+    origin/feat/vi-replay-ablate (commit 9a9d37a658b, "Devin Fleet",
+    2026-12-13 16:48 +0700) in worktree wt-vi-ablate which was removed
+    before merge; this dispatch cherry-picked it (8eb447e88cb) so the
+    standard dispatch merge path lands it. Independently re-verified
+    on tony-macbook: baseline, --cap-n 6, --neutral-comp valuation,
+    and --no-mos --force-quintile all reproduce the published table
+    exactly using data/vi-paper/owner-snapshot.json (copied from
+    /tmp/vi-owner-snap.json; gitignored, host-local).
+  caveats: >
+    Same PIT caveats as OPS-2308 (survivorship-biased universe,
+    obs-universe selection bias, current-snapshot owner fields =
+    mild look-ahead, fwd_3 ~ quarter edge). Ablations change the
+    gated set composition AND breadth simultaneously — component
+    effects are not pure signal-quality measurements. 17 quarterly
+    observations is thin for 13 variants.
+  files:
+    - scripts/vi-paper-replay.py
+    - docs/reports/vi-replay-ablation-2026-12-13.md
+    - docs/ssot/jobs/trading/2026-12-13-vi-replay-ablation.yml
+  note: >
+    Regenerate any variant:
+    python3 scripts/vi-paper-replay.py --cap-n 6 --reports-dir /tmp/x
+    --out-prefix ab-cap6   (needs data/vi-paper/owner-snapshot.json;
+    absent -> runs neutral-owner-equivalent). Sweep = loop over the
+    13 flag combos; see report table for the list.
+  verify: >
+    python3 scripts/vi-paper-replay.py --reports-dir /tmp/v --out-prefix
+    vbase -> expect 'portfolio +46.1% vs bench +68.7% (excess -22.6pp)'
+    with data/vi-paper/owner-snapshot.json present; without it the
+    baseline lands at the neutral-owner +58.5%/-10.2pp.

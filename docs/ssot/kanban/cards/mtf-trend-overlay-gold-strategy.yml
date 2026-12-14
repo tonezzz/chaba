@@ -1,7 +1,7 @@
 id: mtf-trend-overlay-gold-strategy
 title: MTF trend overlay for gold strategy (weekly/monthly/quarterly/yearly bias)
 column: done
-updated: 2026-12-13 13:25
+updated: 2026-12-14 09:38
 brief: 'Tony 2026-12-12: compare market trend across hour/day/week/month/3-month/year for the trade strategy — use
   established MTFA techniques, not invented. Lesson: Education:Multi-Timeframe Trend Analysis (MTFA).'
 priority: medium
@@ -159,6 +159,68 @@ comms:
     \      +42,628   (rt=14, was rt=15)\n  mtf-g0       +39,407       +42,031\n  mtf-g-1.5    +39,802       +42,512\n
     \ mtf-g2       +37,390       +40,457\n  sellmax2     +151          -14       (rt=1, mtm +43.4k)\n  sellmax5
     \    +47,458       +47,211   (rt=5, win=1.0)\n\nvs pre-rebuild: "
+- at: 2026-12-13 14:30
+  from: devin
+  text: 'Giveback-bounded sell-cap grid landed (master 5bfb30c2520). New flags: --trail-pct (exit LONG on >N% giveback
+    from peak close) and --max-hold-days (time stop); bounds OVERRIDE --mtf-sell-max, SELL_GOLD trades carry trigger
+    labels (sig/trail/maxhold combos). eval_mtf.py runs an 8-variant grid under both fills.
+
+
+    In-sample 2015->2026-10, clean xau_usd. Realized P&L / roundtrips / sell triggers:
+
+
+    close-fill:      base +40,023 rt14 {sig:14} | sellmax5 +47,458 rt5 | sm2-t15-mh730 +45,832 rt6 {trail:2,'
+- at: 2026-12-13 15:38
+  from: devin
+  text: 'raised request v2-spec-veto-needed-sell-cap-2-0-trail-1-101941: v2 spec veto needed: sell-cap 2.0 + trail
+    15% + max-hold 730d (sm2-t15-mh730). In-sample keeps ~96% of unbounded sellmax'
+- at: 2026-12-13 16:31
+  from: tony
+  text: 'answered v2-spec-veto-needed-sell-cap-2-0-trail-1-101941: defer-for-oos'
+- at: 2026-12-13 17:07
+  from: devin
+  text: 're-answered v2-spec-veto-needed-sell-cap-2-0-trail-1-101941: APPROVED in chat 2026-12-13 (~17:0x ICT, supersedes
+    earlier board answer defer-for-oos) — deploy as parallel OOS paper ledger oos-sm2t15mh730. Paper-only forward
+    evidence.'
+- at: 2026-12-13 17:10
+  from: devin
+  text: 'v2 APPROVED in chat ~17:0x ICT (supersedes board defer-for-oos — noted for the record). DEPLOYED: ssot.jobs.yml
+    gold-paper-trade now runs 3 ledgers (master 4a2aa1a159d); unit reinstalled on tony-dell, smoke-tested — ledger_oos-sm2t15mh730.csv
+    live from 2026-11-01, currently LONG -3.4k MTM. First daily refresh tomorrow 06:45.
+
+
+    Sensitivity grid around approved point (sm2/t15/mh730), clean data, both fills — plateau check PASSED, not a
+    lucky spike:
+
+    - sellmax {1,2,3,5}: 45.8k/45.8k/49.5k/38.5k close'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ed3b3f1) [2026-12-13T10:09]
+    — maps to OPS-2214'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4a2aa1a) [2026-12-13T10:09]
+    — maps to OPS-2214'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (054f2d7) [2026-12-13T08:45]
+    — maps to OPS-2214'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ab93faf) [2026-12-13T03:39]
+    — maps to OPS-2214'
+- at: 2026-12-14 09:38
+  from: devin
+  text: 'COST OVERLAY + DATA-HOLE FINDING (2026-12-14, commits 4e27a9e3506 + 7a924077528 on master)
+
+
+    1) cost_overlay.py shipped — post-hoc per-leg cost replay on trades_*.json (gold: net(c)=P(1-c)^2-E(1+c) on
+    CONVERT records; SET: re-gross pnl_pct from baked 15bps/side). eval_mtf.py gained --dump=DIR. Ledgers stay raw
+    — cost is a vehicle property, not a signal property.
+
+
+    2) RESULT: costs AMPLIFY the sell-cap advantage, they don''t erode it. Turnover is the cost driver — sellmax5
+    (5 rt) drags ~0.7k THB at '
 action:
   type: dispatch
   status: done
@@ -176,3 +238,18 @@ auto_close:
   by: merge-sweep
   at: 2026-12-13 10:37
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-102925-design-practitioner-canon-htf-.md
+requests:
+- id: v2-spec-veto-needed-sell-cap-2-0-trail-1-101941
+  ask: 'v2 spec veto needed: sell-cap 2.0 + trail 15% + max-hold 730d (sm2-t15-mh730). In-sample keeps ~96% of unbounded
+    sellmax5 upside with a real exit floor. Params invented — approve as v2 paper-ledger variant, tune params, or
+    keep accumulating oos-mtf-g0 evidence first?'
+  status: answered
+  at: 2026-12-13 15:38
+  from: devin
+  options:
+  - approve-as-v2
+  - tune-params
+  - defer-for-oos
+  suggested: defer-for-oos
+  answer: APPROVED in chat 2026-12-13 (~17:0x ICT, supersedes earlier board answer defer-for-oos) — deploy as parallel
+    OOS paper ledger oos-sm2t15mh730. Paper-only forward evidence.

@@ -371,7 +371,10 @@ class TestWarmupOverlap(ConsoleSandbox):
         prep = subprocess.Popen(["sleep", "60"])
         self.addCleanup(lambda: prep.poll() is None and prep.kill())
         dt = self.exec_warmup(("restore-hf-cache", None, prep), 0.05, 0.5)
-        self.assertLess(dt, 5)
+        # Bound is MAX_S + one tick; ticks are 2k iters but a saturated
+        # host can still stretch one tick — 15s still proves the warmup
+        # did not wait out the 60s prep sleep.
+        self.assertLess(dt, 15)
 
 
 class TestEndToEndDrain(ConsoleSandbox):

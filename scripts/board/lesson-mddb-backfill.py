@@ -5,7 +5,9 @@ Reads every lesson through board-api /lesson {op:list|get,
 source:wiki} (--source wp for the frozen WP CPT), builds the SAME
 chaba-lessons doc the capture-time dual-write produces
 (board_api.lesson_mddb_doc — imported so shapes can't drift), and
-POSTs it to MDDB /v1/add. Idempotent: MDDB upserts by
+POSTs it through the board-api /memory write door (op=put,
+collection=chaba-lessons — door:required in
+ssot.mddb-write-door.yml, SEC-2236). Idempotent: MDDB upserts by
 key=lesson-<md5(topic)>; re-running refreshes modified pages.
 
 Why (card assessments-to-education-split-ssot-keep-113ca4): lessons
@@ -16,11 +18,12 @@ surface for the assessments-to-Education split; without this mirror
 research moved from bloated-but-findable to thin-and-invisible.
 
 Usage:
-  lesson-mddb-backfill.py [--source wiki|wp] [--mddb URL] [--api URL]
+  lesson-mddb-backfill.py [--source wiki|wp] [--api URL]
                           [--only SLUG] [--limit N] [--dry-run]
 
-Defaults match the door: api = tailnet board-api, mddb = the content
-plane (mddb-cms, MDDB_BASE_URL).
+Defaults match the door: api = tailnet board-api; writes go through
+its /memory endpoint (the --mddb flag is kept for old invocations but
+no longer selects a write target).
 """
 import argparse
 import importlib.util
@@ -38,7 +41,7 @@ try:
 except Exception:
     API = "https://idc03.taila0626a.ts.net:10000"
 
-MDDB = "http://100.102.134.91:11027/v1"
+MDDB = "http://100.102.134.91:11027/v1"  # legacy --mddb default; unused
 
 
 def _board_api():
@@ -59,7 +62,8 @@ def _post(url: str, body: dict, timeout: int = 120) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default="wiki", choices=["wiki", "wp"])
-    ap.add_argument("--mddb", default=MDDB)
+    ap.add_argument("--mddb", default=MDDB,
+                    help="deprecated — writes route via --api /memory")
     ap.add_argument("--api", default=API)
     ap.add_argument("--only", default="")
     ap.add_argument("--limit", type=int, default=0)
@@ -113,7 +117,13 @@ def main():
             ok += 1
             continue
         try:
-            _post(f"{a.mddb}/add", doc, timeout=60)
+            _post(f"{a.api}/memory", {
+                "op": "put", "collection": doc["collection"],
+                "key": doc["key"], "lang": doc.get("lang") or "en",
+                "contentMd": doc.get("contentMd") or "",
+                "meta": doc.get("meta") or {},
+                "from": "chaba", "tool": "lesson-mddb-backfill"},
+                timeout=60)
             print(f"ADD  {slug} {doc['meta']['topic'][0]!r}")
             ok += 1
         except Exception as e:

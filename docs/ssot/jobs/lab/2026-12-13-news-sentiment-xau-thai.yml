@@ -1,0 +1,118 @@
+title: 'Lab: news sentiment xau Thai coverage — TH:th gold feed merged into xau pool, retail-price lexicon'
+subtitle: OPS-2323 — xau pool now mixes Thai retail gold-price reports; seam lands one cycle after thb/set
+icon: flask
+
+depends_on:
+  - docs/ssot/jobs/lab/2026-12-13-news-sentiment-thai-coverage.yml  # OPS-2291 feeds-list structure this builds on
+
+decision:
+  summary: >
+    Card news-sentiment-xau-thai (OPS-2323), dispatch 2026-12-13 on
+    idc02. OPS-2291's branch was still UNMERGED at session start
+    (auto-merge rejected non-fast-forward, merge-sweep found no
+    session) — merged origin/dispatch/20261213-131131-... into this
+    worktree first so xau builds directly on the feeds-list
+    structure; whichever branch merges last wins cleanly. Then added
+    a second feed to ASSETS['xau']: hl=th&gl=TH&ceid=TH:th query
+    'ราคาทอง OR ทองคำ OR สมาคมทองคำ' merged into the same headline
+    pool, plus BULL/BEAR_XAU_TH lexicons (same substring-on-raw-title
+    mechanism as OPS-2291).
+  sequencing_note: >
+    Card spec said SEQUENCE AFTER OPS-2291 merges. It hadn't — the
+    work was done on top of its unmerged branch via a merge commit
+    instead of waiting. If OPS-2291's branch merges first this is a
+    clean fast-forward-ish merge; if THIS branch merges first it
+    carries OPS-2291's commits along (its own merge becomes a no-op).
+  feed_design: >
+    Query 'ราคาทอง OR ทองคำ OR สมาคมทองคำ' (task-suggested shape)
+    verified against live Google News RSS: ~26 items/30h, dense —
+    multiple retail shop-price updates daily (Sanook, thansettakij,
+    Thairath, MATOM, Vietnam.vn gold wires). require_any =
+    [ทอง, gold, xau]: ทอง substring-covers ทองคำ/ราคาทอง/ทองแท่ง/
+    ทองรูปพรรณ/สมาคมทองคำ/บาททองคำ so every gold term admits;
+    gold/xau catch English-titled strays. Known harmless false
+    positive: แม่ทองคำ (Golden Mother goddess shrine news) admits but
+    scores 0.
+  lookback_decision: >
+    Kept lookback_h=30 (did NOT widen like thb/set's 120/168h): the
+    Thai gold feed is dense, not thin — ~26 items/30h vs thb/set's
+    trickle. The merged pool (en ~14 + th ~26 candidates) saturates
+    MAX_HEADLINES=30 sorted by recency, so Thai retail reports
+    dominate the post-seam pool (~20/30 observed). Consequence:
+    xau's daily score becomes predominantly Thai-retail sentiment;
+    en gold-macro items enter only when fresh. Documented as the
+    intended local signal, flagged for the eval.
+  lexicon_design: >
+    BULL/BEAR_XAU_TH verified against a 7-day live sample (89 items
+    after require/drop; score dist 0:34, +1:24, -1:31). Choices:
+    - Direction words over topic mentions: คงที่/ไม่ขยับ/ทรงตัว/
+      ผันผวน score 0 by absence — most Thai gold headlines are
+      shop-price reports whose only content is a price level.
+    - Bare ขึ้น/ลง EXCLUDED (tested both ways): bare ขึ้น fires inside
+      every up-compound AND systematically cancelled Fed-hike items
+      (ขึ้นดอกเบี้ย -1 vs ขึ้น +1 -> 0 instead of -1, observed on 4
+      live headlines); bare ลง has the ลงทุน ("investment")
+      false-friend. Compound + gold-anchored forms carry signal:
+      เพิ่มขึ้น/สูงขึ้น/ปรับขึ้น/ดีดขึ้น/พุ่งขึ้น, ทองร่วง/ทองดิ่ง/ทองลบ,
+      ลดลง/ปรับลด/ราคาลด, session wraps เปิดตลาดบวก/ปิดตลาดร่วง etc.
+    - บาทอ่อน/บาทแข็ง EXCLUDED: THB-asset terms; vs USD-XAU their sign
+      is ambiguous and in local-price reports they usually explain
+      the baht-price move rather than oppose it. ดอลลาร์อ่อน/แข็ง
+      IS used — dollar-vs-gold direction is unambiguous.
+    - Rate phrases UNGATED (unlike thb's th_rules): for gold any-CB
+      easing is bullish / tightening bearish — Fed cut -> gold bull,
+      BOT cut -> gold bull via global liquidity; no inversion.
+    - dollar/yield terms (ดอลลาร์อ่อน/แข็ง, ยีลด์ร่วง/ขึ้น,
+      ผลตอบแทนลด/เพิ่ม), safe-haven (เงินเฟ้อ/วิกฤต/สงคราม/ตึงเครียด),
+      CB gold demand (ซื้อทอง/กว้านซื้อ/สะสมทอง/ธนาคารกลางซื้อทอง),
+      profit-taking (ขายทอง/ทำกำไร) rounds out coverage.
+  feed_filters: >
+    drop_title_re on the th feed removes two false-signal classes
+    found in live data: (a) direction-neutral stats roundups —
+    'เช็คสถิติการปรับขึ้น-ลง' puts both directions in one title and
+    thansettakij publishes it daily (regex
+    ขึ้น[-–—]?ลง|ลง[-–—]?ขึ้น); (b) exchange-listing items —
+    'ทองคำขึ้นทะเบียน' would false-bull via anchored ทองคำขึ้น
+    (ขึ้นทะเบียน|ลงทะเบียน|จดทะเบียน). require keeps gold context;
+    no require_re needed (unlike set's foreign-wrap problem — the
+    gold query doesn't pull equity-market wraps).
+  residual_approximations: >
+    Same class as the en lexicon's: Thai negation is invisible to
+    substring matching — 'ไม่ปรับตัวสูงขึ้น' (did NOT rise as
+    expected) scored +1 in testing; 'ทองแทบไม่ขยับ หลังดีดตัว…น้ำมัน
+    ร่วง' mixes instruments (oil's ร่วง counted). Both are single-
+    headline noise inside a ~30-item daily average; the LLM scorer
+    resolves them when enabled. Also observed (pre-existing, en
+    side): 'once again' contains substring 'gain' -> false +1 on
+    'Dollar Strength Challenges XAU/USD'.
+  seam: >
+    xau's series construct changes at THIS merge — pre-seam rows
+    English-only, post-seam rows mix en+th (JSONL lang field marks
+    Thai; pub field gives point-in-time splits). xau seam lands one
+    dispatch-cycle after the thb/set seam (OPS-2291) — merge dates
+    may differ by a day or coincide since this branch carries those
+    commits. The ~2027-01-04 sentiment eval must split xau at the
+    first CSV row written after this reaches tony-dell. Same seam
+    discipline as the pending scorer flip — both recorded.
+  verification: >
+    python3 news_sentiment.py --dry-run on idc02 2026-12-13: xau
+    n=30 scorer=lexicon score=+0.133 with 20 th + 10 en items; Thai
+    titles score non-zero both directions (ทองคำทะยาน +1, เฟดขึ้น
+    ดอกเบี้ย -1, ปิดตลาดปรับขึ้น +1, ทองร่วง -1). thb/set dry-run
+    unchanged from OPS-2291 evidence (n=27/-0.111, n=30/-0.400) —
+    no regression. Unit checks: retail down/up reports -> -1/+1;
+    เฟดลดดอกเบี้ย ทองคำพุ่ง -> +1; คงที่/ผันผวน/topic-only -> 0;
+    บาทอ่อน+ดอลลาร์แข็ง+ทองคำร่วง -> -1 (บาท ignored); drop_title_re
+    verified dropping both stats-roundup and listing titles.
+
+followups:
+  - First live run after merge on tony-dell writes the xau seam row —
+    record merge date in ~2027-01-04 eval notes; JSONL lang=th
+    identifies Thai records for pre/post splits.
+  - Watch xau n_headlines + score variance for a week — if Thai
+    retail dominance makes the series noisy vs USD spot, options are
+    a per-feed cap or reverting to en-only for xau; card it then.
+  - Pre-existing en-lexicon substring artifacts ('again'->'gain',
+    'fell' not covered) observed during testing — candidate for a
+    small lexicon-hygiene card, not fixed here (would move the en
+    scoring seam).

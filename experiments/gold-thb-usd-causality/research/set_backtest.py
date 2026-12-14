@@ -14,6 +14,22 @@ THB-denominated, long-only, ~0.15% cost per side (ETF-like friction):
                       return < 0 (SET up + baht weak = foreign inflow)
   E) buy-hold       : benchmark
 
+Sentiment variants (card sentiment-backfill-backtest, PRE-REGISTERED
+before scoring — multiple-comparison discipline). Sentiment series =
+data/news_sentiment_set_hist.csv (GDELT backfill, date,score,n_headlines;
+score in [-1,+1] trailing-window mean). --sentiment PATH loads it;
+SENT_FLOOR env (default 0.10, same as score_window.py). LOOKAHEAD:
+the sentiment row dated T is shifted one trading day before joining —
+decisions at close of day i see sentiment dated <= i-1 (sentiment day
+T usable for T+1 decisions only).
+
+  F) dual_mom_sentgate : D entry vetoed when sent < -floor (bearish
+                      news blocks new entries); D exit unchanged.
+  G) dual_mom_sentaug  : |sent| >= floor -> sentiment calls it
+                      (long if sent>0 else flat); else dual-mom stands.
+  H) sent_solo         : long when sent >= floor else flat — isolates
+                      whether sentiment alone beats buy-hold.
+
 Runs on each index csv present in data/ (set, set50, set100, sethd,
 mai, tdex-set50). Prints a table + writes data/set_backtest_results.json.
 
@@ -21,6 +37,7 @@ Run on tony-dell: .venv/bin/python set_backtest.py
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -33,11 +50,27 @@ SPIKE = 0.03           # +3% 5d spike -> take profit (gold convention)
 DIP = 0.0              # r5 <= 0 dip buy
 OVERSOLD = -0.03       # mean-reversion trigger
 MAX_HOLD_MR = 10       # mean-reversion max hold (days)
+SENT_FLOOR = float(os.environ.get("SENT_FLOOR", "0.10"))
 
 
 def load(fn, col="close"):
     df = pd.read_csv(DATA / fn, parse_dates=["date"], index_col="date")
     return df[col].astype(float).sort_index()
+
+
+def load_sentiment(path, index):
+    """Sentiment CSV (date,score,n_headlines) -> Series on the trading-day
+    index, ffilled, then shifted one trading day: the row dated T is
+    usable for T+1 decisions only (lookahead guard). NaN before first
+    covered day = neutral (variants degenerate to base)."""
+    if not path or not Path(path).exists():
+        return None
+    s = pd.read_csv(path, parse_dates=["date"])
+    if s.empty:
+        return None
+    s = (s.dropna(subset=["score"])
+         .set_index("date")["score"].astype(float).sort_index())
+    return s.reindex(index, method="ffill").shift(1)
 
 
 def prep(px, thb=None, opn=None):
@@ -142,6 +175,23 @@ def _mtf_ok(r, gate):
     return float(s) >= gate
 
 
+def _sent_col(df):
+    """Row-level sentiment accessor; NaN-safe."""
+    def f(r):
+        s = r.get("sent")
+        return np.nan if s is None else float(s)
+    return f
+
+
+def _sent_ok(sent, floor=-SENT_FLOOR):
+    """No bearish-news veto: NaN (pre-coverage) counts as neutral."""
+    return pd.isna(sent) or sent >= floor
+
+
+def _sent_strong(sent):
+    return pd.notna(sent) and abs(sent) >= SENT_FLOOR
+
+
 def strategies(df, mtf_gate=None, fill="close"):
     out = {}
     out["A_trend_pullback"] = simulate(
@@ -168,6 +218,31 @@ def strategies(df, mtf_gate=None, fill="close"):
                        and r.get("thb_mom6m", 0) < 0),
             lambda r, h: r["px"] < r["sma200"],
             fill=fill)
+        # --- pre-registered sentiment variants (see module docstring) ---
+        if "sent" in df.columns:
+            sv = _sent_col(df)
+            dm_entry = lambda r: (not np.isnan(r.get("mom6m", np.nan))
+                                  and r["mom6m"] > 0
+                                  and r.get("thb_mom6m", 0) < 0)
+            out["F_dual_mom_sentgate"] = simulate(
+                df,
+                lambda r: dm_entry(r) and _sent_ok(sv(r)),
+                lambda r, h: r["px"] < r["sma200"]
+                or not _sent_ok(sv(r)),
+                fill=fill)
+            out["G_dual_mom_sentaug"] = simulate(
+                df,
+                lambda r: (_sent_strong(sv(r)) and sv(r) > 0)
+                or (not _sent_strong(sv(r)) and dm_entry(r)
+                    and _sent_ok(sv(r))),
+                lambda r, h: (_sent_strong(sv(r)) and sv(r) < 0)
+                or r["px"] < r["sma200"],
+                fill=fill)
+            out["H_sent_solo"] = simulate(
+                df,
+                lambda r: _sent_strong(sv(r)) and sv(r) > 0,
+                lambda r, h: not (_sent_strong(sv(r)) and sv(r) > 0),
+                fill=fill)
     # buy-hold on same window
     px = df["px"]
     yrs = (df.index[-1] - df.index[0]).days / 365.25
@@ -213,7 +288,12 @@ def main():
                     default="close",
                     help="execution convention: signal-close fill (default, "
                          "mildly optimistic) or next-session open (PIT)")
+    ap.add_argument("--sentiment", default=None,
+                    help="sentiment CSV (date,score,n_headlines) enabling "
+                         "F/G/H variants; default "
+                         "data/news_sentiment_set_hist.csv when present")
     a = ap.parse_args()
+    sent_path = a.sentiment or str(DATA / "news_sentiment_set_hist.csv")
     thb = load("usd_thb.csv") if (DATA / "usd_thb.csv").exists() else None
     results = {}
     for fn in ["set.csv", "set50.csv", "set100.csv", "sethd.csv",
@@ -225,6 +305,14 @@ def main():
         px = load(fn)
         opn = load(fn, "open") if a.fill == "next-open" else None
         df = prep(px, thb, opn)
+        sent = load_sentiment(sent_path, df.index)
+        cov_start = None
+        if sent is not None:
+            df["sent"] = sent
+            n_cov = int(sent.notna().sum())
+            cov_start = sent.first_valid_index()
+            print(f"   sentiment: {sent_path} covered_days={n_cov} "
+                  f"floor={SENT_FLOOR} cov_start={cov_start.date()}")
         if a.mtf_gate is not None:
             sys.path.insert(0, str(Path(__file__).parent.parent / "live"))
             import mtf as mtf_mod
@@ -235,6 +323,12 @@ def main():
         res["full"] = strategies(df, mtf_gate=a.mtf_gate, fill=a.fill)
         df10 = df[df.index >= df.index[-1] - pd.DateOffset(years=10)]
         res["y10"] = strategies(df10, mtf_gate=a.mtf_gate, fill=a.fill)
+        if cov_start is not None:
+            # covered-window eval: rows retain indicators computed on
+            # full history (no warmup loss); simulate starts flat —
+            # apples-to-apples vs D/E on the same sentiment-covered span
+            dfc = df[df.index >= cov_start]
+            res["cov"] = strategies(dfc, mtf_gate=a.mtf_gate, fill=a.fill)
         results[name] = res
         print(f"== {name} ({df.index[0].date()} -> {df.index[-1].date()})")
         for strat, m in res["y10"].items():
@@ -242,6 +336,14 @@ def main():
                   "maxdd=%6.1f%% n=%d" %
                   (strat, m["ret"] * 100, (m["cagr"] or 0) * 100,
                    m["sharpe"], m["maxdd"] * 100, m["trades"]))
+        if "cov" in res:
+            print(f"   -- covered window {cov_start.date()} -> "
+                  f"{df.index[-1].date()}")
+            for strat, m in res["cov"].items():
+                print("   %-18s ret=%6.1f%% cagr=%5.1f%% sharpe=%5s "
+                      "maxdd=%6.1f%% n=%d" %
+                      (strat, m["ret"] * 100, (m["cagr"] or 0) * 100,
+                       m["sharpe"], m["maxdd"] * 100, m["trades"]))
     (DATA / "set_backtest_results.json").write_text(
         json.dumps(results, indent=2))
     print("wrote data/set_backtest_results.json")

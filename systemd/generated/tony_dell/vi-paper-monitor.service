@@ -1,0 +1,10 @@
+[Unit]
+Description=VI paper-trade weekly monitor — mark-to-market anomaly alerts only (job:vi-paper-monitor, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-paper-monitor.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper-monitor.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job vi-paper-monitor --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

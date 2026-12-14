@@ -1,0 +1,63 @@
+# AbuseFilter draft rules - wiki.h3.gizmo-thailand.com
+# Date: 2026-11-23
+# Status: DRAFT. Test in Special:AbuseFilter/tools before enabling.
+# Rollout: add as tag-only/logging first, inspect hits, then escalate to disallow/block.
+
+## Rule 1 - Anon new main-namespace page with external links
+# Actions: tag (initial), escalate to disallow
+# Notes: Matches observed spam campaign shape.
+
+action === "edit" &
+article_namespace === 0 &
+old_wikitext === "" &
+user_editcount === 0 &
+length(added_links) > 0
+
+## Rule 2 - Observed spam title patterns
+# Actions: disallow, tag
+# Notes: Narrow patterns from 2026-11-23 audit.
+
+action === "edit" &
+article_namespace === 0 &
+old_wikitext === "" &
+(
+  page_title rlike "(?i)\\bReference\\s+[0-9a-f]{6}\\b" |
+  page_title rlike "(?i)Wayforge\\s+Quantitative\\s+Telemetry\\s+Corpus" |
+  page_title rlike "(?i)\\bBest\\s+IPTV\\b" |
+  page_title rlike "(?i)\\bOTT\\s+TV\\b" |
+  page_title rlike "(?i)Online\\s+Casino\\s+Review" |
+  page_title rlike "(?i)\\bTechnical\\s+Reference\\s+[0-9a-f]{6,}\\b"
+)
+
+## Rule 3 - Anon new page with suspicious external-link volume
+# Actions: warn, tag; escalate to disallow after tuning
+
+action === "edit" &
+old_wikitext === "" &
+user_editcount === 0 &
+(
+  length(added_links) >= 3 |
+  (new_size > 500 & length(added_links) >= 2)
+)
+
+## Rule 4 - No anonymous edits in main namespace (CONFIRMED 2026-11-23)
+# Actions: disallow, tag
+# Decision confirmed: anon editing disabled. Keep this as defense-in-depth.
+
+action === "edit" &
+article_namespace === 0 &
+user_editcount === 0
+
+## Rule 5 - New account creating link-heavy new page
+# Actions: warn, tag; escalate to disallow
+
+action === "edit" &
+old_wikitext === "" &
+user_editcount < 5 &
+user_age < 7*24*3600 &
+length(added_links) >= 2
+
+## Rule 6 - StopForumSpam blocked IP (requires Extension:StopForumSpam)
+# Actions: disallow, tag
+
+sfs_blocked === true

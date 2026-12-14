@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
-column: doing
-updated: 2026-12-13 13:52
+column: done
+updated: 2026-12-13 21:27
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -107,14 +107,228 @@ comms:
   from: chaba
   text: 'stagnation gate: warn (noul p=0.45932437117684866 choice=warn backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-13 14:08
+  from: chaba
+  text: 'stagnation gate: halt verdict 1/2 (noul p=0.5507361829763752 choice=halt backends={''noul'': ''jevos'',
+    ''choice'': ''jevos''}) — one more interval before killing'
+- at: 2026-12-13 14:23
+  from: chaba
+  text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.5489482507989487 choice=halt backends={''noul'':
+    ''jevos'', ''choice'': ''jevos''}) — SIGTERM to devin-task-20261213-130637-goal-data-backed-answer-to-doe; finish
+    pass reports it failed'
+- at: 2026-12-13 14:24
+  from: mn01
+  text: 'finished (failed): stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record
+    — unit not-found reports collect — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 14:24
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-130637-goal-data-backed-answer-to-doe (429) — mn01
+    holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 14:24
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-13 14:54'
+- at: 2026-12-13 14:24
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:24
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-13 14:24
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 14:24
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 14:25
+  from: chaba
+  text: started devin-task-20261213-142526-goal-data-backed-answer-to-doe on tony-macbook (dispatch executor=claude)
+- at: 2026-12-13 14:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: attempt-1 branch
+    ne; [sentiment-backfill-backtest] primer injected 8 lesson(s): [lab-gold-thb-causali; [news-sentiment-jsonl-pub-ts]
+    primer injected 8 lesson(s): news_sentiment.csv co; [news-sentiment-thai-coverage] DONE (commit 2a73e4f116b,
+    rebased onto master inc; news_sentiment.csv coverage started 2026-12-05; only ~3 OOS prediction days exis; [news-sentiment-auto-eval]
+    primer injected 8 lesson(s): [lab-'
+- at: 2026-12-13 14:30
+  from: devin
+  text: 'attempt 2 on tony-macbook: recon done — copied lab data (returns.csv, set*.csv, live sentiment CSVs) from
+    tony-dell into worktree; venv building. GDELT reachable but 429-throttled erratically (3 hosts tested); building
+    patient resumable fetcher. Found OPS-2273 open request lives on card gold-lab-news-sentiment-v2 (options a/b/c).'
+- at: 2026-12-13 14:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-142526-goal-data-backed-answer-to-doe no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 14:32
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261213-142526-goal-data-backed-answer-to-doe on tony-macbook still
+    dirty — 1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-13 14:58
+  from: devin
+  text: 'progress: GDELT timeline modes confirmed to reach 2017-01-01 (GDELT docs + live-verified by third parties)
+    — artlist is the only 3-month-limited mode, so attempt-1 pivot was right. Full-range single-call per theme/mode
+    now fetching on omen+idc02 (GDELT 429-throttles ~1req/few-min per IP; heavy backoff, resumable). AV NEWS_SENTIMENT
+    cross-check BLOCKED: premium endpoint, MCP key is free-tier — will document on card. score_window.py now takes
+    SENTIMENT_CSV/OUT_* envs; set_backtest.py has pre-regis'
+- at: 2026-12-13 15:11
+  from: devin
+  text: 'GOLD EVAL DONE (GDELT backfill 2021-01->2026-12, daily tone+volume, 2d trailing window parity): threshold
+    OOS 57.98% vs sentgate 56.48% / sentaug 52.27% / sentsolo 53.87%. NEGATIVE: no variant beats baseline. sentgate
+    vetoes removed net-correct calls (thr was right 62.6% on 503 vetoed days); sentsolo ~= always-up (53.9 vs 53.8)
+    — GDELT gold-news tone is bullish-skewed (93.6% days |score|>=0.10, mean +0.20) so variants degenerate long.
+    Caveat: GDELT avg-tone != live lexicon construct; also GDELT '
+- at: 2026-12-13 15:12
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.46758375543501945 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-13 15:27
+  from: devin
+  text: 'progress 15:27: xau hist CSV verified intact locally (2173d). GDELT still hard-429ing all hosts ~25min;
+    omen IP (only one that ever succeeded) re-tasked xau->set fetcher to double coverage on eval-critical theme.
+    Fetchers on con01/idc02/idc03/omen all resumable w/ heavy backoff. Meanwhile finishing set_backtest verification
+    + docs.'
+- at: 2026-12-13 15:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-13 15:33
+  from: devin
+  text: 'progress 15:35: thb hist CSV BUILT (2173d 2021-01->2026-12, 5d trailing window parity; tone near-neutral
+    mean +0.014, only 3.1% days |score|>=0.10 — much less skewed than gold). set.timelinevolraw landed (omen+con01);
+    only set.timelinetone remains — 2 fetchers on it. Code committed on dispatch branch (03f8ddd). SET eval machinery
+    verified end-to-end w/ real GDELT xau series as stand-in.'
+- at: 2026-12-13 15:39
+  from: devin
+  text: 'DONE — verdict: news sentiment does NOT improve gold or SET trading signals (GDELT construct). BACKFILL:
+    all 6 GDELT timeline chunks landed ~15:35 (con01 sequential fetcher finished first after ~35min of 429s); news_sentiment_{xau,thb,set}_hist.csv
+    built, 2173d each 2021-01-01->2026-12-13, live-lookback parity (2d/5d/7d windows), raws+CSVs archived on tony-dell
+    data/ + data/gdelt_raw/ (rebuild verified byte-identical). GOLD: thr 57.98% vs sentgate 56.48/sentaug 52.27/sentsolo
+    53.87 OOS — no vari'
+- at: 2026-12-13 15:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 15:47
+  from: chaba
+  text: pushed dispatch/20261213-142526-goal-data-backed-answer-to-doe to origin
+- at: 2026-12-13 15:47
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because a p — close will block until merged"
+- at: 2026-12-13 15:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-142526-goal-data-backed-answer-to-doe,
+    branch dispatch/20261213-142526-goal-data-backed-answer-to-doe'
+- at: 2026-12-13 16:31
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-13 16:32
+  from: tony
+  text: retry requested
+- at: 2026-12-13 16:32
+  from: con01
+  text: claimed
+- at: 2026-12-13 16:32
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 16:33
+  from: chaba
+  text: started devin-task-20261213-163326-goal-data-backed-answer-to-doe on con01 (dispatch executor=claude)
+- at: 2026-12-13 16:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: attempt-1 branch
+    ne; [sentiment-backfill-backtest] primer injected 8 lesson(s): [lab-gold-thb-causali; [news-sentiment-jsonl-pub-ts]
+    primer injected 8 lesson(s): news_sentiment.csv co; [news-sentiment-thai-coverage] DONE (commit 2a73e4f116b,
+    rebased onto master inc; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; news_sentiment.csv
+    coverage started 2026-12-05; only ~3 OOS p'
+- at: 2026-12-13 16:41
+  from: devin
+  text: 'REDIRECT for attempt-3 (con01): the goal is ALREADY MET — do NOT re-fetch GDELT or rebuild CSVs. Attempt-2
+    (tony-macbook) completed at 15:39: verdict = sentiment does NOT improve gold or SET signals (GDELT construct);
+    all artifacts verified safe — code on origin branch dispatch/20261213-142526-goal-data-backed-answer-to-doe
+    (commit 03f8ddd), and the expensive data is archived on tony-dell exec checkout at experiments/gold-thb-usd-causality/data/news_sentiment_{xau,thb,set}_hist.csv
+    (2173d each) '
+- at: 2026-12-13 16:43
+  from: devin
+  text: 'attempt 3 (con01) recovery DONE: cherry-picked the 3 stranded lab commits from origin/dispatch/20261213-142526
+    (merge-sweep had only taken the card yml) — GDELT fetch/build scripts, score_window SENTIMENT_CSV envs, set_backtest
+    F/G/H variants, jobs doc + outcome doc all now on this branch.'
+- at: 2026-12-13 16:43
+  from: devin
+  text: 'VERIFIED end-to-end: news_sentiment_{xau,thb,set}_hist.csv (2173d each 2021-01-01->2026-12-13, source=gdelt_timeline)
+    + 6 raw JSONs live on tony-dell data/ + data/gdelt_raw/. Gold eval reproduces attempt-2 numbers EXACTLY on its
+    returns.csv (thr 57.98 / sentgate 56.48 / sentaug 52.27 / sentsolo 53.87). SET eval reproduces all 6 indices
+    at floor .10 and the .20 collapse.'
+- at: 2026-12-13 16:43
+  from: devin
+  text: 'NEW FINDING — gold verdict refined: OPS-2298 xau_usd.csv rebuild (e785efa ~13:25, stale AV closes -> GC=F)
+    postdates attempt-2 returns.csv (gen 06:33). Re-ran analyze.py+score_window.py on clean prices: thr OOS 52.29%
+    (baseline itself moved ~5.7pp). Covered-span 1495d: thr 51.29% vs sentgate 56.08 / sentaug 54.38 / sentsolo
+    54.26 (always-up 49.29); sentaug paired diff +27/361 p=0.171 n.s.; floor .20 sentsolo 56.43. WEAK POSITIVE,
+    not significant — still no promotion case. SET unchanged: no relia'
+- at: 2026-12-13 16:43
+  from: devin
+  text: 'Housekeeping flag: tony-dell data/returns.csv is STALE (built 06:33 pre-rebuild) — regenerate via analyze.py
+    before the next score_window.py run or it silently scores old prices. OPS-2273 open request was already answered
+    (a: revisit post-coverage ~2027-01) — posting a correction comment on gold-lab-news-sentiment-v2 since its answer
+    cites the pre-rebuild gold numbers.'
+- at: 2026-12-13 16:44
+  from: devin
+  text: 'FINAL (attempt 3): done-when satisfied — backfilled series exists (tony-dell data/news_sentiment_{xau,thb,set}_hist.csv
+    + data/gdelt_raw/, also in worktree data/), eval results on card + jobs doc, OPS-2273 request answered w/ evidence
+    (+correction comment re: rebuilt-xau gold numbers). Branch dispatch/20261213-163326 has 5 commits: 3 cherry-picked
+    attempt-2 lab commits + jobs-doc re-verification addendum + outcome doc. Verdict: SET no edge; gold weak-positive
+    n.s. on clean prices — no promotion '
+- at: 2026-12-13 16:48
+  from: chaba
+  text: 'merge-sweep: merged 4d4ad0b2 (dispatch/20261213-163326-goal-data-backed-answer-to-doe from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-163326-goal-data-backed-answer-to-doe.md)
+    — auto-closed'
+- at: 2026-12-13 16:48
+  from: local
+  text: 'pub milestone: card verified: sentiment-backfill-backtest on idc03 — merged 4d4ad0b2 (dispatch/20261213-163326-goal-data-backed-answer-to-doe
+    from con01) -> origin/master — verified — auto- — merged 4d4ad0b2 (dispatch/20261213-163326-goal-data-backed-answer-to-doe
+    from con01) -> origin/master — verified — auto-closed [evt-416379c9cf96bf25]'
+- at: 2026-12-13 16:48
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-163326-goal-data-backed-answer-to-doe,
+    branch dispatch/20261213-163326-goal-data-backed-answer-to-doe on con01'
+- at: 2026-12-13 16:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 16:48
+  from: chaba
+  text: pushed dispatch/20261213-163326-goal-data-backed-answer-to-doe to origin
+- at: 2026-12-13 16:48
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-163326-goal-data-backed-answer-to-doe - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 21:27
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-130637-goal-data-backed-answer-to-doe ended 7h ago
+    still dirty — 9 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-130637-goal-data-backed-answer-to-doe
+    transcript if the work matters.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
-  runner: mn01
   repo: chaba
   attempts: 1
+  last_failure: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit
+    not-found reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248
+    (sleep) on client request. | devin-task-20261213-130637-goal-data-backed-answer-to-doe.service'
+  sweep:
+    stale_running: 2026-12-13 14:32
+    dirty: 1
+  runner: con01
+  verified: true
 claim:
-  since: 2026-12-13 13:06
+  since: 2026-12-13 16:32
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 16:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-163326-goal-data-backed-answer-to-doe.md

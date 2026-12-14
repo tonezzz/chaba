@@ -1,0 +1,100 @@
+title: 'Lab: news sentiment Thai coverage — thb/set en+th merged feeds, Thai lexicon + BOT-gated rate rule'
+subtitle: OPS-2291 — thb/set pools now mix Thai-language Google News; seam for ~2027-01-04 eval
+icon: flask
+
+decision:
+  summary: >
+    Card news-sentiment-thai-coverage (OPS-2291), dispatch 2026-12-13
+    on tony-macbook. Reworked
+    experiments/gold-thb-usd-causality/news_sentiment.py: ASSETS now
+    carry a "feeds" list (query/hl/gl/ceid/lang/require_any/
+    require_re/drop_title_re per feed) instead of one query. thb and
+    set each merge the existing en feed (gl=TH&ceid=TH:en) with a new
+    th feed (hl=th&gl=TH&ceid=TH:th, same shape as gn-fin-th-th in
+    scripts/ada/news-feeds.json) into ONE headline pool — sentiment is
+    about the asset, not the language (design option a; option b
+    separate-assets rejected as file/consumer doubling). Scoring
+    handles Thai via compact Thai finance lexicons
+    (BULL/BEAR_{THB,SET}_TH) matched as substrings on the raw
+    lowercased title, summed with the English pass and clipped to
+    [-1,+1]. Chosen over llm-required so lexicon mode keeps working
+    unattended; the LLM scorer already reads Thai natively (prompt
+    now notes mixed en/th input). JSONL records gained an additive
+    "lang" field (en|th) for seam forensics.
+  thai_lexicon_design: >
+    Thai has no case and no intra-word spaces, so phrases substring-
+    match the raw lowercased title (norm_title's [a-z- ] reduction
+    would erase Thai). Direction anchors mirror the English lists:
+    thb bull = baht appreciates (บาทแข็ง, บาท/ดอลลาร์ลด,
+    ดอลลาร์อ่อน, BOT tightening); set bull = index up (หุ้นพุ่ง,
+    ปิดบวก, ต่างชาติซื้อสุทธิ, BOT easing). Bare ขึ้น/ลง deliberately
+    unused — collide with ขึ้นทะเบียน/ลงทะเบียน (exchange listing);
+    verified 0-score on those traps. Wrap-style phrases included
+    (ปิดร่วง/เปิดร่วง/ปิดดิ่ง/ปิดบวก/เปิดบวก/ย่อตัวลง/ย่อตัวขึ้น,
+    บาทกลับมาแข็ง, เทขาย).
+  context_gated_rate_rule: >
+    thb BOT rate phrases are gated by th_rules if_re (กนง |
+    ธนาคารแห่งประเทศไทย | แบงก์ชาติ-not-followed-by-foreign-country)
+    because unanchored ลดดอกเบี้ย/ขึ้นดอกเบี้ย would score Fed,
+    mortgage-ad and แบงก์ชาติฮ่องกง/ญี่ปุ่น news with INVERTED
+    direction for the baht. set rate phrases stay unconditional —
+    any-CB tightening is equity-bearish anyway. Verified: เฟดลดดอกเบี้ย
+    and แบงก์ชาติฮ่องกงขึ้นดอกเบี้ย score 0 under thb; กนง.ลดดอกเบี้ย
+    scores -1.
+  require_filtering: >
+    Per-feed require kept because fuzzy-match spam differs by
+    language. thb-th require_any = บาท|ค่าเงิน|แบงก์ชาติ|
+    ธนาคารแห่งประเทศไทย|กนง (every term implies baht/BOT context;
+    bare อัตราแลกเปลี่ยน/ดอกเบี้ย would admit DXY/mortgage/bond items).
+    set-th require_re demands a THAILAND anchor — หุ้นไทย,
+    ตลาดหุ้นไทย, ตลาดหลักทรัพย์, หุ้นในประเทศ, SET50/SET,
+    ตลาด.set, set.co.th, plus generic ดัชนีหุ้น/ตลาดหุ้น with a
+    foreign-region/exchange lookahead (เอเชีย|ยุโรป|อเมริกา|โตเกียว|
+    ฮ่องกง|เซี่ยงไฮ้|ออสเตรเลีย|...|ต่างประเทศ) and BOT anchors for
+    fuzzy-matched rate headlines. Bare หุ้น/ดัชนี/ตลาดหุ้น were
+    rejected: first dry-run let ตลาดหุ้นยุโรป/ลอนดอน wraps score -1
+    via ปิดลบ — foreign-market pollution of the SET series.
+  query_flood_finding: >
+    Adding BOT terms (กนง./ดอกเบี้ยนโยบาย) to the set-th QUERY was
+    tried and reverted same-session: Google RSS relevance-fills the
+    ~100-item snapshot with evergreen rate-decision articles (all
+    Feb-Nov 2026, zero within the 168h window) and fresh stock news
+    is crowded out — n collapsed 30 -> 2. Documented inline so it
+    isn't retried. thb query keeps ดอกเบี้ย|แบงก์ชาติ (needed to
+    surface BOT decisions; require+date filter copes).
+  seam: >
+    Adding the th feeds changed the thb/set series construct.
+    Pre-seam rows (through the last CSV write before this merge
+    reaches tony-dell) are English-only; post-seam rows mix en+th.
+    The ~2027-01-04 sentiment eval must split the series at the first
+    post-merge CSV row; JSONL "lang" marks which records are Thai.
+    Same seam discipline as the pending scorer flip — both seams are
+    independent and both must be recorded.
+  pub_ts_coordination: >
+    Card news-sentiment-jsonl-pub-ts landed on origin/master
+    (970234c0a43) WHILE this dispatch ran — fetch_headlines keeps the
+    parsed publish datetime (sorted desc on real dt) and emits "pub"
+    ISO-8601; append_jsonl writes pub per record. This branch rebased
+    onto it and merged both additive fields: JSONL records now carry
+    {date,asset,title,source,score,pub,lang}; fetch_feed carries dt +
+    lang through the merge/dedupe. Verified post-rebase: pub ISO
+    timestamps and lang both populate on live fetches.
+  verification: >
+    python3 news_sentiment.py --dry-run on tony-macbook 2026-12-13:
+    xau n=17 (unchanged), thb n=27 (21 th + 6 en, score -0.111),
+    set n=30 (29 th + 1 en, score -0.400). Thai headlines score
+    non-zero in both directions (บาทกลับมาแข็ง +1, หุ้นไทยเช้านี้เปิดร่วง
+    -1, กนง.ลดดอกเบี้ย -1 under thb). Unit checks: ขึ้นทะเบียน/
+    ลงทะเบียน traps score 0; foreign-exchange wraps all rejected by
+    require_re; lexicon fallback path exercised (scorer=lexicon, no
+    LLM needed — never stalls).
+
+followups:
+  - First live run after merge on tony-dell writes the seam row —
+    record the date in the ~2027-01-04 eval notes (JSONL lang field
+    identifies Thai records).
+  - If thb/set n_headlines stay thin after a week of mixed feeds,
+    consider kaohoon-finance RSS (already in scripts/ada/
+    news-feeds.json) as a third feed — card it then.
+  - LLM scorer upgrade path unchanged; Thai titles flow into the
+    same batch prompt when NEWS_SENTIMENT_SCORER=llm.

@@ -199,7 +199,11 @@ def main():
         os.makedirs(args.workdir, exist_ok=True)
         work = tempfile.mkdtemp(prefix='x-', dir=args.workdir)
     else:
-        work = tempfile.mkdtemp(prefix='takeout-x-')
+        # Default scratch off tmpfs — a Takeout zip is ~2GB and /tmp is a
+        # small tmpfs on some hosts (OPS-2344). ~/var/tmp is disk-backed.
+        default_work = os.path.expanduser('~/var/tmp')
+        os.makedirs(default_work, exist_ok=True)
+        work = tempfile.mkdtemp(prefix='takeout-x-', dir=default_work)
     zin = os.path.join(work, 'in.zip')
     out = os.path.join(work, 'out')
     os.makedirs(os.path.join(out, 'photos'), exist_ok=True)

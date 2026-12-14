@@ -100,12 +100,14 @@ _load_repos
 _slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | tr -cs 'a-z0-9' '-' | sed 's/^-//;s/-$//' | cut -c1-30; }
 
 # job/<id> doc in the devin-handoff bank — the shared job ledger Ada's
-# devin_pending and the Report tab's dispatch layer read. Best-effort.
+# devin_pending and the Report tab's dispatch layer read. Posted through
+# the board-api /memory write door (SEC-2236): write_policy=confirmed,
+# so the service writer asserts confirmed. Best-effort.
 mddb_job() { # id status summary question
   local id="$1" st="$2" summ="${3:-}" q="${4:-}"
   ID="$id" ST="$st" SUMM="$summ" Q="$q" HOSTN="$(hostname)" python3 - <<'PY' \
     | curl -sf -m 15 -X POST -H "Content-Type: application/json" -d @- \
-      "${MDDB_URL:-http://100.102.134.91:11023/v1}/add" >/dev/null 2>&1
+      "${BOARD_API:-https://idc03.taila0626a.ts.net:10000}/memory" >/dev/null 2>&1
 import json, os
 from datetime import datetime, timezone
 meta = {"kind": ["job"], "status": [os.environ["ST"]],
@@ -121,9 +123,11 @@ if os.environ.get("Q"):
     body += f"\n\nNeeds input: {os.environ['Q']}"
 if os.environ.get("SUMM"):
     body += f"\n\n{os.environ['SUMM']}"
-print(json.dumps({"collection": "ada-ha-bank-devin-handoff",
+print(json.dumps({"op": "put", "bank": "devin-handoff",
                   "key": "job/" + os.environ["ID"], "lang": "en",
-                  "contentMd": body, "meta": meta}))
+                  "contentMd": body, "meta": meta,
+                  "confirmed": True, "tool": "claude-dispatch",
+                  "from": "chaba"}))
 PY
   return 0
 }

@@ -173,6 +173,20 @@ stamped only on the all-pass path; the merged-but-failed case
 withholds the stamp for a human rather than auto-closing
 (dispatch-empty-closeout-verification-gap).
 
+Job cards carry one extra leg (2026-12-13,
+job-install-verify-donewhen): for specs that add/change
+`ssot.jobs.yml` entries or systemd units, "verified" includes the
+install state on the target host — unit file present, timer
+enabled+active, first run rc=0 or a documented reason it hasn't
+fired. Merge alone proved nothing: market-news-refresh and
+wp-news-retention sat merged+done while never installed. The
+`auto_done_when` vocabulary already expresses this
+(`file_exists:systemd/generated/<host>/<id>.timer` +
+`service_active:<id>.timer@<ssh-alias>` — see
+`docs/ssot/templates/card.yml`), and `jobs-render-drift.py` FAILs
+daily on declared-but-uninstalled or unarmed timers as the audit
+backstop.
+
 ## Gaps and tensions found in the audit
 
 Recorded for future cards — none block this standard:

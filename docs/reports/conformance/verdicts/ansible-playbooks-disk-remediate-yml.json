@@ -1,0 +1,29 @@
+{
+  "unit": "ansible/playbooks/disk-remediate.yml",
+  "purpose": "Assess -> verify -> fix disk pressure idempotently; dry-run default, T1-only apply gated on --limit + disk_remediate_apply=true",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Dry-run by default; apply requires BOTH -e disk_remediate_apply=true AND --limit (assert guard), matching the change-procedure target_policy 'never a blanket all: run'",
+    "Tier policy enforced in-playbook: disk_cleanup_tier must be 1 for auto-apply; T2/T3 report/human only — matches documented policy (2026-12-06)",
+    "Thresholds sourced from SSOT: max_root_disk_percent read live from docs/ssot/infrastructure/ssot.audit.hosts.yml via lookup, with 15 GiB floor shared with the mddb-backup guard",
+    "macOS member hosts get a read-only audit play (kk-mac excluded from fix lanes) — respects host-roles member-device boundary",
+    "Idempotent, pressure-based T1 cleanup of rebuildable caches only; volumes and disabled snap revisions deliberately report-only after the 2026-10-13-class loss lesson",
+    "Normalized status JSON written to reports/ansible-benchmark/disk/<host>.status.json per the prep-plan-apply-verify artifact contract",
+    "Well-documented incident trail (command-instead-of-shell silent-gate bug, lsof dedup, orphaned pull-staging dirs)"
+  ],
+  "drift_or_risk": [
+    "LOST HANDLERS: PR #342 (d65337b47ec, 2026-12-10) rewrote this playbook and silently dropped the OPS-2013 part-C handlers added by PR #328 (f904ae9a395) + 7cc8b6ce09c — the Chrome Service-Worker CacheStorage probe+sweep (disk_chrome_sw_cap_gib), the devin sessions.db VACUUM double-gate, and the dell devin prune parity are all gone from the current file (grep: no chrome task, no sessions.db task, no disk_chrome_sw_cap_gib var)",
+    "Consumer docs still believe the sweep exists: scripts/ops/chrome-sw-cache-gc.py header says 'disk-remediate.yml already has a Chrome SW sweep' and 'CHROME_SW_CAP_GIB (5 — matches disk-remediate disk_chrome_sw_cap_gib)'; docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-cache-gc.yml and 2026-12-06-disk-response-playbooks.yml repeat the claim — the 'reactive backstop' it describes no longer exists",
+    "Minor: play not in ssot.ansible-change-procedure.yml playbook_registry (curated, non-exhaustive — informational only); not in converge-check CONVERGES (correct — remediation must never auto-apply)"
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "MED-2351 / disk-remediate-yml-lost-ops-2013-part-c-ffe98f", "note": "restore or formally retire the OPS-2013 part-C handlers (Chrome SW sweep / sessions.db VACUUM / devin prune) and reconcile consumer docs"}
+  ],
+  "children": [],
+  "evidence": "full read (634 lines); git log -S 'chrome'/'disk_chrome_sw_cap_gib' archaeology (f904ae9 added, d65337b #342 removed); grep of scripts/ops/chrome-sw-cache-gc.py + jobs docs; yaml.safe_load OK; converge-check.py CONVERGES grep (absent, correct)"
+}

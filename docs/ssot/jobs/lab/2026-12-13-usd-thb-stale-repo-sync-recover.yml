@@ -1,0 +1,77 @@
+title: 'Lab: usd_thb.csv "stale since 12-06" was repo-sync-recover reverting tracked job-output CSVs — not a source lag'
+subtitle: Yahoo THB=X was fine; the exec checkout's dirty appends get rescued to rescue/* branches and master resets to the last committed snapshot
+icon: flask
+
+card: lab-usd-thb-stale-since-1206
+date: 2026-12-13
+host: tony-dell (exec checkout ~/CascadeProjects/chaba)
+
+decision:
+  summary: >
+    Card suspected the THB source (Yahoo THB=X) was lagging or the
+    fetch was silently failing. Neither: collect.py fetches THB=X
+    cleanly through 2026-12-11 (Fri) — verified live. The real cause
+    is git hygiene: the lab's market CSVs under
+    experiments/gold-thb-usd-causality/data/ are TRACKED files that
+    collect.py appends to daily, leaving the exec checkout perpetually
+    dirty (wip-behind class). When ansible repo-sync-recover probes a
+    wip-behind exec checkout it commits ALL tracked WIP to
+    rescue/<host>-wip-<epoch>, checks out master and fast-forwards —
+    reverting the CSVs to the last committed snapshot. On 2026-12-13
+    07:02 that snapshot was the 2026-12-07 "job outputs" commit
+    (26b8848fb29) whose usd_thb.csv ends 2026-12-06, so the live file
+    showed a 5-session gap even though Yahoo had the data all along.
+  evidence: >
+    - journal gold-thb-usd-lab 2026-12-13 06:33: "usd_thb.csv: THB=X
+      last=2026-12-11 fetched=30 added=0" — file was fresh at job time.
+    - File mtime 07:02:06 = reflog "checkout: moving from
+      rescue/tony-dell-wip-1797120121 to master" + "merge origin/master:
+      Fast-forward"; rescue commit 25610bb604e (author Ansible
+      RepoSyncRecover) holds the fresh rows through 12-11.
+    - git show HEAD:.../usd_thb.csv ends 2026-12-06; working file was
+      clean (=HEAD) while collect had appended through 12-11.
+    - Same reset hit usd_eur.csv (also ends 12-06 upstream; analyze.py
+      uses it for aligned.csv/returns.csv). xau_usd.csv survived only
+      because OPS-2298's rebuild commit (e785efa4242) had already
+      landed fresh bars upstream.
+    - collect.py rc is always 0 and per-series errors go to stderr —
+      a red herring; there was no fetch failure at all.
+  resolution: >
+    Fresh rows were never lost — they lived on
+    rescue/tony-dell-wip-1797120121 (pushed to origin) and in retained
+    autostashes stash@{0..2}. A later run refreshed the live files
+    (usd_thb/usd_eur through 2026-12-11; analyze.py regenerated
+    aligned.csv/returns.csv/results.json; score_window.py rewrote
+    predictions.csv/scored_window.json — all verified ending 12-11).
+    This dispatch commits the refreshed tracked CSVs so origin carries
+    a fresh baseline: after merge, tony-dell's next repo-sync pulls a
+    HEAD that already ends 12-11, so even if recover fires again the
+    revert lands on fresh data instead of 12-06.
+  recurrence: >
+    WILL recur: every day collect.py dirties the tracked CSVs; every
+    wip-behind probe resets them to the last committed snapshot. The
+    gap a consumer sees = (today - last job-outputs commit date). It
+    only looks broken when the committed snapshot is stale — which is
+    most of the time, since job-output commits are sporadic
+    (kanban-bot sweeps / dispatch merges). Durable fixes are a
+    follow-up card: gitignore the mutable series, teach
+    repo-sync-recover to exclude append-only job outputs, or have the
+    writer commit daily job outputs.
+
+verification: >
+  ssh tony-dell: tail data/usd_thb.csv -> 2026-12-11 row present
+  (34.060001,34.07,33.860001,34.07); aligned.csv/returns.csv end
+  2026-12-11; collect.py dry run reports added=0 (nothing newer —
+  Sunday). Rescue branch commit 25610bb604e shows the same rows were
+  preserved pre-reset. This branch's diff vs master is exactly the
+  refreshed CSVs (+jobs doc + README note).
+
+followups:
+  - >-
+    Card filed for the durable fix of tracked mutable job-output CSVs
+    vs repo-sync-recover (untrack / recover-exclude / daily writer
+    commit). Until then expect the live files to snap back to the
+    last committed snapshot after each recover probe.
+  - >-
+    usd_eur.csv had the identical staleness (analyze.py consumes it
+    for aligned.csv) — refreshed in the same commit.

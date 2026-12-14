@@ -1,0 +1,9 @@
+/handoff Card KNB-0243, Phase 1 of KNB-0180 option 2 (answer-sweep auto-compose). Repo: chaba.
+
+Goal: in answer-sweep.py detect the state where all open requests on a card are answered/executed, awaiting_action is still set, action.type=dispatch, but the card has no spec/prompt. Raise exactly ONE consolidated request with id "spec-compose-<YYYYMMDD>" that inlines the answered asks and answers, and mark it so it never re-raises. Do NOT auto-arm dispatch (spec quality bar unresolved) and do NOT implement Phase 2 template composition.
+
+Reference spec: docs/ssot/jobs/kanban/2026-11-19-answer-sweep-dead-letters.yml (option 2_auto_compose_spec).
+
+Work in a fresh worktree; never edit the live checkout. Add tests in tests/board/test_answer_sweep.py covering: raises once, id format, inlined answers present, no re-raise on subsequent sweeps, no dispatch arming. Card mutations only through board-api, never card-YAML edits. Push via scripts/git-safe-push.sh and open a PR; let CI gate. No secrets in chat or commits.
+
+Done when: pytest tests/board/test_answer_sweep.py green, tool-lint green, PR open with the diff plus a short note of the exact state predicate. Stop at the PR — do not deploy or mutate the live board.

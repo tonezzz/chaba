@@ -1,0 +1,48 @@
+---
+- name: Apply OpenCode Configuration & Tiers
+  hosts: pc
+  gather_facts: true
+  tasks:
+    - name: Ensure OpenCode config directory exists
+      file:
+        path: "{{ ansible_facts['env']['HOME'] }}/.config/opencode"
+        state: directory
+        mode: '0755'
+
+    - name: Deploy OpenCode configuration template
+      copy:
+        dest: "{{ ansible_facts['env']['HOME'] }}/.config/opencode/opencode.json"
+        content: |
+          {
+            "$schema": "https://opencode.ai/config.json",
+            "model": "openrouter/free",
+            "providers": {
+              "openrouter": {
+                "options": {
+                  "apiKey": "{env:OPENROUTER_API_KEY}"
+                }
+              }
+            }
+          }
+        mode: '0644'
+      register: opencode_config_file
+
+    - name: Ensure workspace opencode.json symlink or copy exists if needed
+      copy:
+        dest: "{{ playbook_dir }}/../../opencode.json"
+        content: |
+          {
+            "$schema": "https://opencode.ai/config.json",
+            "model": "openrouter/free",
+            "providers": {
+              "openrouter": {
+                "options": {
+                  "apiKey": "{env:OPENROUTER_API_KEY}"
+                }
+              }
+            }
+          }
+        mode: '0644'
+      delegate_to: localhost
+      become: false
+      when: opencode_config_file.changed or true

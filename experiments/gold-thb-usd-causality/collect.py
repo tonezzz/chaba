@@ -35,7 +35,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -203,6 +203,36 @@ def write_csv(path, header, rows):
             w.writerow([d] + rows[d])
 
 
+XAU_PAIR = ("xau_usd.csv", "xau_usd_ohlc.csv")
+XAU_RET_LIMIT = 0.15   # gold never legitimately moves >15%/day
+                       # (worst real day ~12%, 2026-01-30)
+
+# FX pairs get a FRED secondary source — Yahoo has failed this family
+# twice (the 2026-08-28..10-23 every-Friday hole; the stale-since-12-06
+# incident). FRED publishes official daily fixings for the same pairs.
+# Two uses, both in merge_series after the Yahoo merge:
+#  FILL: weekdays missing inside the trailing window get a row at the
+#        FRED fixing (flat OHLC for ohlc files; inv_close inverts).
+#        Fixing vs Yahoo ~7pm-ET close basis ~0.1-0.3% — see SEAM.md.
+#  RECON: file rows vs the fixing, |div| > 1% -> WARN. Fixing-vs-close
+#        timing alone produces ~0.3-0.5% on volatile days, so 1% is the
+#        noise floor; fires on frozen bad prints too (warn-only —
+#        existing rows can't be rewritten).
+FRED_FX = {
+    "usd_thb.csv": ("DEXTHUS", False),   # THB per USD, file direction
+    "usd_eur.csv": ("DEXUSEU", True),    # file stores USD->EUR = 1/x
+}
+FRED_FX_WINDOW_DAYS = 120
+FRED_RECON_TOL = 0.01
+_FRED_CACHE = {}
+
+
+def _fred_fx(sid):
+    if sid not in _FRED_CACHE:
+        _FRED_CACHE[sid] = fetch_fred(sid)
+    return _FRED_CACHE[sid]
+
+
 def first_gap_start(existing):
     """Earliest date preceding an internal hole > GAP_DAYS, else None."""
     ds = sorted(existing)
@@ -214,19 +244,21 @@ def first_gap_start(existing):
     return None
 
 
-def merge_series(fname, dry=False):
+def merge_series(fname, dry=False, bars=None):
     symbol, kind, _ = SERIES[fname]
     path = DATA / fname
     header, existing = load_csv(path)
     last = max(existing) if existing else None
 
-    if last is None:
-        bars = fetch_bars(symbol, since="2014-01-01")  # match aligned range
-    else:
-        # widen the tail window when stale so multi-week outages self-heal
-        stale = (date.today() - date.fromisoformat(last)).days
-        days = max(40, stale + 15)
-        bars = fetch_bars(symbol, days=days)
+    if bars is None:
+        if last is None:
+            bars = fetch_bars(symbol, since="2014-01-01")
+        else:
+            # widen the tail window when stale so multi-week outages
+            # self-heal
+            stale = (date.today() - date.fromisoformat(last)).days
+            days = max(40, stale + 15)
+            bars = fetch_bars(symbol, days=days)
 
     # internal holes: one deep fetch from the earliest gap start covers
     # every later gap too (merge below dedupes by date)
@@ -260,14 +292,14 @@ def merge_series(fname, dry=False):
         rows[d] = convert(b)
         added += 1
 
-    status = "DRY " if dry else ""
-    print(f"{status}{fname}: {symbol} last={last} fetched={len(bars)} "
-          f"added={added} total={len(rows)}")
-
-    # Bad-print guard (OPS-2298): warn when an appended close jumps
-    # >15% vs the prior close — gold's worst real day was ~12%
-    # (2026-01-30), so this only fires on suspect ticks. Rows stay
-    # frozen either way; the warning is the reconciliation hook.
+    # Bad-print guards (OPS-2298 warn / OPS-2336 reject):
+    #  - xau pair: |close/prev-1| > 15% is impossible for gold
+    #    (worst real day ~12%, 2026-01-30) -> drop the row. Frozen
+    #    rows are permanent, so warn-only is too late for these.
+    #    The two xau files share ONE GC=F fetch (see main()), so a
+    #    one-sided glitch can't diverge them.
+    #  - other series: warn-only >15% — VIX/GDX/oil move that much
+    #    legitimately, so rejection would lose real data.
     if added:
         dates = sorted(rows)
         closes = {}
@@ -283,24 +315,127 @@ def merge_series(fname, dry=False):
             if i < 0 or d not in closes:
                 continue
             prev, cur = closes[dates[i]], closes[d]
-            if prev and abs(cur / prev - 1) > 0.15:
+            if not prev:
+                continue
+            jump = cur / prev - 1
+            if fname in XAU_PAIR and abs(jump) > XAU_RET_LIMIT:
+                del rows[d]
+                closes.pop(d, None)  # don't let the bad tick poison
+                                    # the next day's prev-close check
+                added -= 1
+                print(f"  REJECT {fname}: {d} close {cur} is "
+                      f"{jump * 100:+.1f}% vs {dates[i]} {prev} — "
+                      f"impossible for gold, not appended",
+                      file=sys.stderr)
+            elif abs(jump) > 0.15:
                 print(f"  WARN {fname}: {d} close {cur} is "
-                      f"{(cur / prev - 1) * 100:+.1f}% vs {dates[i]} "
-                      f"{prev} — suspect tick, verify source",
+                      f"{jump * 100:+.1f}% vs {dates[i]} {prev} — "
+                      f"suspect tick, verify source",
                       file=sys.stderr)
 
+    # FRED secondary source for FX pairs (see FRED_FX above). Runs
+    # after the Yahoo guards so REJECTed dates stay empty for FRED to
+    # consider — a rejected Yahoo print does NOT get silently replaced
+    # by the fixing (the reject means "don't trust today's source";
+    # FRED fill is for ABSENT days, not disputed ones).
+    if fname in FRED_FX:
+        sid, invert = FRED_FX[fname]
+        try:
+            fred = _fred_fx(sid)
+        except Exception as e:
+            fred = {}
+            print(f"ERROR {fname} FRED {sid}: {e}", file=sys.stderr)
+        if fred:
+            cutoff = (date.today()
+                      - timedelta(days=FRED_FX_WINDOW_DAYS)).isoformat()
+            today_s = date.today().isoformat()
+            n_fill = 0
+            for fd in sorted(fred):
+                if fd < cutoff or fd > today_s or fd in rows:
+                    continue
+                # pass the RAW fixing — convert() already handles the
+                # file's direction (inv_close inverts, ohlc flattens)
+                rows[fd] = convert({"o": fred[fd], "h": fred[fd],
+                                    "l": fred[fd], "c": fred[fd]})
+                n_fill += 1
+            if n_fill:
+                added += n_fill
+                # stderr/WARN: a fill means the primary source missed a
+                # tradable day — self-healed but worth a human glance
+                print(f"  WARN {fname}: FRED {sid} filled {n_fill} "
+                      f"missing day(s) in trailing "
+                      f"{FRED_FX_WINDOW_DAYS}d — Yahoo gap, verify",
+                      file=sys.stderr)
+            # reconciliation: every file row in the window vs fixing
+            for d in sorted(x for x in rows
+                            if cutoff <= x <= today_s):
+                if d not in fred:
+                    continue
+                try:
+                    cur = float(rows[d][-1])
+                except (TypeError, ValueError, IndexError):
+                    continue
+                exp = fred[d] if not invert else 1.0 / fred[d]
+                if exp and abs(cur / exp - 1) > FRED_RECON_TOL:
+                    print(f"  WARN {fname}: {d} close {cur} diverges "
+                          f"{(cur / exp - 1) * 100:+.2f}% from FRED "
+                          f"{sid} {exp:.6g} — verify source",
+                          file=sys.stderr)
+
+    status = "DRY " if dry else ""
+    print(f"{status}{fname}: {symbol} last={last} fetched={len(bars)} "
+          f"added={added} total={len(rows)}")
+    # stale-series warning: even after merge, a file ending >7 days ago
+    # means the source is likely dead. Catches silent stalls the
+    # append-only merge can't see (the 2026 FX Friday hole kept
+    # appending Mon-Thu rows while every Friday was absent).
+    if rows:
+        try:
+            last_dt = date.fromisoformat(max(rows))
+            stale_d = (date.today() - last_dt).days
+            if stale_d > 7:
+                print(f"  WARN {fname}: file ends {last_dt} "
+                      f"({stale_d}d stale) — source may be dead",
+                      file=sys.stderr)
+        except ValueError:
+            pass
     if not dry and added:
         write_csv(path, header, rows)
     return added
+
+
+def _xau_shared_bars():
+    """One GC=F fetch shared by xau_usd.csv + xau_usd_ohlc.csv.
+
+    Both files previously fetched GC=F independently — a transient
+    glitch in one response could write divergent closes for the same
+    date (OPS-2336). Sharing one fetch makes divergence impossible;
+    the window covers whichever file is staler.
+    """
+    lasts = []
+    for fname in XAU_PAIR:
+        _, ex = load_csv(DATA / fname)
+        lasts.append(max(ex) if ex else None)
+    if any(l is None for l in lasts):
+        return fetch_bars("GC=F", since="2014-01-01")
+    stale = max((date.today() - date.fromisoformat(l)).days
+                for l in lasts)
+    return fetch_bars("GC=F", days=max(40, stale + 15))
 
 
 def main():
     dry = "--dry-run" in sys.argv
     DATA.mkdir(exist_ok=True)
     total = 0
+    xau_bars = None
     for fname in SERIES:
         try:
-            total += merge_series(fname, dry=dry)
+            if fname in XAU_PAIR:
+                if xau_bars is None:
+                    xau_bars = _xau_shared_bars()
+                total += merge_series(fname, dry=dry, bars=xau_bars)
+            else:
+                total += merge_series(fname, dry=dry)
         except Exception as e:
             print(f"ERROR {fname}: {e}", file=sys.stderr)
     for fname in FRED_SERIES:

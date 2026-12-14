@@ -1,0 +1,60 @@
+title: 'vi-paper refresh narrative — one-page plain-English layer (OPS-2303 / KNB-2294 follow-up)'
+subtitle: scripts/vi-paper.py emits a Narrative section on top of the refresh tables
+icon: chart-line
+
+decision:
+  summary: >
+    Card vi-paper-refresh-add-one-page-narrative-eb69aa (OPS-2303).
+    Extended scripts/vi-paper.py rather than adding a pass to
+    vi-paper-commit.sh: the narrative needs the in-memory refresh
+    state (period returns, marks, score rows, bars_map for dividend
+    events), and the .md is already committed by the existing
+    docs/reports/vi-paper-* pathspec — zero changes to the commit
+    helper or the systemd unit.
+  content: >
+    New build_narrative() renders "## Narrative — the quarter in
+    plain words" between the header bullets and the Selected-names
+    table: (1) what moved — period + cumulative portfolio vs
+    equal-weight TH universe, a per-holding period-return /
+    ~THB-moved / score-delta table, biggest contributor/laggard by
+    THB contribution; (2) thesis check per holding — score delta vs
+    the previous refresh (ledger.scores) plus forensic-flag
+    fired/cleared deltas computed from the newest pair of
+    docs/reports/vi-flags-*.json; (3) what to watch — next quarter's
+    results-due window (quarter-end + ~45d), each holding's last
+    dividend event from the bar record's divs, and a macro line
+    (BOT MPC / Fed / SET foreign flows); (4) kill-criteria status
+    line with streak counters.
+  flags_source: >
+    vi-flags.py has NO scheduled job (manual runs only), so the
+    narrative reads whatever vi-flags-<date>.json pair exists and
+    prints the report date + a staleness note when it isn't today.
+    Flag "fired"/"cleared" requires two flags reports; with only
+    one on disk the per-holding line falls back to listing active
+    flags as "first flags baseline". First real deltas appear at
+    the Q1-2027 refresh if someone runs vi-flags.py again before
+    then — cheap (~80 names, cached timeseries).
+  edge_cases: >
+    Baseline refresh (no prior NAV/scores) prints a baseline
+    sentence instead of deltas; missing bars or missing flags
+    reports degrade to "—" cells and an explicit "run
+    scripts/vi-flags.py" hint rather than failing the refresh.
+    total_return_since() gives period returns since the previous
+    refresh date — same adjclose re-base caveat as mark-to-market,
+    handled by the always-refetched bars_map.
+  verification: >
+    py_compile clean; build_narrative exercised with synthetic
+    period/ledger/rows/bars_map + a two-report flags fixture
+    (fired/cleared/persist/no-flags paths all render correctly)
+    and against the real vi-paper-2026-12-13.json payload +
+    vi-flags-2026-12-13.json. First live appearance: the scheduled
+    vi-paper-refresh run on 2027-02-15 05:30 Asia/Bangkok —
+    narrative lands inside docs/reports/vi-paper-<date>.md, picked
+    up by the unchanged vi-paper-commit.sh pathspec commit.
+
+related_files:
+- scripts/vi-paper.py
+- scripts/vi-flags.py
+- scripts/vi-paper-commit.sh
+- docs/ssot/infrastructure/ssot.jobs.yml (job: vi-paper-refresh)
+- docs/reports/vi-paper-2026-12-13.md

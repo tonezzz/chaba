@@ -15,6 +15,13 @@ SERVED="tony-dell:CascadeProjects/chaba-tony-dell/reports"
 "$@"
 rc=$?
 
+# mddb plane guard — advisory sweep for :11023 literals near migrated
+# collections (MEM-2264). Findings land in reports/audits/ so they ship
+# to the served checkout with the rest of the audit metas. Never fails
+# the audit run itself.
+python3 "$REPO/scripts/audit/mddb-plane-guard.py" --strict \
+  > "$REPO/reports/audits/mddb-plane-guard.txt" 2>&1 || true
+
 # audits/ tree (metas + summaries) + top-level meta.*.yml files.
 rsync -a "$REPO/reports/audits/" "$SERVED/audits/" 2>/dev/null || true
 rsync -a --include='meta.*.yml' --include='meta.yml' --exclude='*' \

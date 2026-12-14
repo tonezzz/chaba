@@ -815,13 +815,14 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 
 ## MDDB / chaba-glossary
 
+- MDDB is **plane-split** (2026-12): pick the port by collection — memory/banks `:11023`, ops telemetry `:11025`, host-logs/device-telemetry `:11026`, content (`chaba-*`, `kb-*`, `ada-cms-*`, `infrastructure-ssot`, `chaba-lessons`) `:11027`. Bases `http://100.102.134.91:<port>/v1` (idc03) / `http://100.123.163.11:11025/v1` (idc02 ops). Full map: `docs/kb/mddb-ops-split.md` top section; mddb MCP `:9000` fronts :11023 only.
 - Sync: `python3 scripts/sync-ssot-to-mddb.py` creates `chaba-glossary` from `ssot.values.yml` and `infrastructure-ssot` from all SSOT YAML.
 - Timer: `systemctl --user status ssot-mddb-sync.timer` (daily)
-- Exact values: query `chaba-glossary` (uses plain-English value statements).
-- Topic search: query `infrastructure-ssot` (raw SSOT YAML).
+- Exact values: query `chaba-glossary` (uses plain-English value statements) — **content plane :11027**.
+- Topic search: query `infrastructure-ssot` (raw SSOT YAML) — **content plane :11027**.
 - Example:
   ```bash
-  curl -sS -X POST http://127.0.0.1:11023/v1/search \
+  curl -sS -X POST http://100.102.134.91:11027/v1/search \
     -H "Content-Type: application/json" \
     -d '{"collection":"chaba-glossary","query":"Tailscale IP of tony-dell","limit":1}'
   ```
@@ -956,7 +957,7 @@ Rule of thumb, project-wide: **Ansible = mechanism, SSOT = catalog, kanban
 
 Money/transaction questions ("income over X", "what did I pay Y") are answered from `~/bank-harvest/` on **tony-dell** — NEVER raw-mail/Graph searches:
 
-- `txns.db` — structured rows (date/account/desc/debit/credit/balance/source), rebuilt by `scripts/ops/bank-tx-index.py` from `pdf-index.db` (decrypted statement FTS) + `~/bank-alerts/*.jsonl` (KPLUS + TTB transfer-confirmation bodies, near-real-time; TTB rows are `bank='ttb'`, masked accts XX####, flow only — no balances).
+- `txns.db` — structured rows (date/account/desc/debit/credit/balance/source), rebuilt by `scripts/ops/bank-tx-index.py` from `pdf-index.db` (decrypted statement FTS) + `~/bank-alerts/*.jsonl` (alert bodies, near-real-time; parsers for kasikorn/KPLUS generic, ttb, thanachart, krungthai NEXT, bangkokbank/Bualuang, kkp, set/TNS-settlement — own-account sets are per-bank, third-party same-bank accounts stay counterparties).
 - Query: `python3 ~/bank-harvest/bank-tx.py income --min 20000 --bank kasikorn` (or `expense`/`list`/`sql`). Repo copies: `scripts/ops/bank-tx{,-index}.py`.
 - Refresh: monthly via `bank-statement-harvest` job chain (hotmail-scan → bank-harvest → bank-pdf-index → bank-tx-index); run `bank-tx-index.py` manually any time for a rebuild.
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        

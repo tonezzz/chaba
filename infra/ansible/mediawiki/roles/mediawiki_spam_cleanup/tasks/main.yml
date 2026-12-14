@@ -1,0 +1,31 @@
+---
+- name: Load cleanup manifest
+  ansible.builtin.include_vars:
+    file: "{{ mw_cleanup_manifest }}"
+    name: spam_manifest
+
+- name: Show cleanup mode
+  ansible.builtin.debug:
+    msg: "dry_run={{ mw_cleanup_dry_run }} pages={{ spam_manifest.pages | length }} suspicious={{ spam_manifest.suspicious_review | length }}"
+
+# Preferred implementation: call a narrow board-api cleanup endpoint that owns
+# MW credentials and audit logging. See docs/board-api-wiki-spam-cleanup-spec.md.
+#
+# Fallback (draft): MW API delete with bot credentials from ansible-vault.
+# Requires CSRF token login flow; implement before real use.
+- name: Dry-run summary (no deletions performed)
+  ansible.builtin.debug:
+    msg:
+      - "DRY RUN - no pages deleted"
+      - "Confirmed pages: {{ spam_manifest.pages | map(attribute='title') | list }}"
+      - "Suspicious review only: {{ spam_manifest.suspicious_review | map(attribute='title') | list }}"
+  when: mw_cleanup_dry_run
+
+- name: Fail if real run requested but MW API delete flow is not implemented
+  ansible.builtin.fail:
+    msg: >-
+      Real deletion is intentionally not enabled in this draft. Implement
+      board-api wiki.spam_cleanup (preferred) or complete MW API CSRF+delete
+      flow with vault credentials and audit logging before setting
+      mw_cleanup_dry_run=false.
+  when: not mw_cleanup_dry_run

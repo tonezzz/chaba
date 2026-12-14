@@ -1,0 +1,59 @@
+---
+- name: Assert required paths are set
+  ansible.builtin.assert:
+    that:
+      - mediawiki_root is defined
+      - mediawiki_localsettings is defined
+      - mediawiki_hardening_file is defined
+      - mediawiki_hardening_src is defined
+
+- name: Check LocalSettings.php exists
+  ansible.builtin.stat:
+    path: "{{ mediawiki_localsettings }}"
+  register: localsettings_stat
+
+- name: Fail if LocalSettings.php is missing
+  ansible.builtin.fail:
+    msg: "LocalSettings.php not found at {{ mediawiki_localsettings }}"
+  when: not localsettings_stat.stat.exists
+
+- name: Backup LocalSettings.php
+  ansible.builtin.copy:
+    src: "{{ mediawiki_localsettings }}"
+    dest: "{{ mediawiki_localsettings }}.bak.{{ ansible_date_time.iso8601_basic_short }}"
+    remote_src: true
+    owner: "{{ mediawiki_web_user }}"
+    group: "{{ mediawiki_web_group }}"
+    mode: "0640"
+  when: mediawiki_hardening_backup
+
+- name: Deploy H3 hardening include file
+  ansible.builtin.copy:
+    src: "{{ mediawiki_hardening_src }}"
+    dest: "{{ mediawiki_hardening_file }}"
+    owner: "{{ mediawiki_web_user }}"
+    group: "{{ mediawiki_web_group }}"
+    mode: "0640"
+    backup: true
+
+- name: Ensure LocalSettings.php includes H3 hardening file
+  ansible.builtin.blockinfile:
+    path: "{{ mediawiki_localsettings }}"
+    marker: "# {mark} ANSIBLE H3 MEDIAWIKI HARDENING"
+    insertafter: EOF
+    block: |
+      require_once __DIR__ . '/LocalSettings.h3-hardening.php';
+
+- name: PHP lint LocalSettings.php
+  ansible.builtin.command: "{{ mediawiki_php_bin }} -l {{ mediawiki_localsettings }}"
+  changed_when: false
+
+- name: PHP lint hardening include
+  ansible.builtin.command: "{{ mediawiki_php_bin }} -l {{ mediawiki_hardening_file }}"
+  changed_when: false
+
+# Optional: run update.php when extension/config changes require it.
+# - name: Run MediaWiki update.php
+#   ansible.builtin.command: "{{ mediawiki_php_bin }} {{ mediawiki_root }}/maintenance/run.php update.php --quick"
+#   args:
+#     chdir: "{{ mediawiki_root }}"

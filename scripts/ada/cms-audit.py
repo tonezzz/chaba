@@ -33,7 +33,18 @@ from the baseline — the ratchet only moves toward zero).
 """
 import datetime, json, os, re, sys, urllib.request
 
-MDDB = os.environ.get("MDDB_BASE_URL", "http://100.102.134.91:11027/v1")
+def _mddb_base() -> str:
+    """ada-cms-pages lives on the CMS/content plane (:11027). Units set
+    MDDB_CMS_URL (no /v1 suffix) and MDDB_BASE(_URL) for the memory plane
+    (:11023) — prefer CMS so a --publish under a mixed env can't write the
+    parked plane. Fall back to MDDB_BASE_URL, then the :11027 default."""
+    base = (os.environ.get("MDDB_CMS_URL")
+            or os.environ.get("MDDB_BASE_URL")
+            or "http://100.102.134.91:11027").rstrip("/")
+    return base if base.endswith("/v1") else base + "/v1"
+
+
+MDDB = _mddb_base()
 STALE_DAYS = int(os.environ.get("CMS_AUDIT_STALE_DAYS", "14"))
 # Living pages exempt from C2 staleness — point-in-time reports are
 # SUPPOSED to be dated. Opt out by keeping a -report/-assessment/-proposal

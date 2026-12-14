@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """market-news-update.py — finance news RSS -> market-report CMS block.
 
-Card market-news-feeds-collect (part B). Pulls the finance feeds in
-market-news-feeds.json (Google News queries + direct Thai finance RSS —
-the same feeds that feed the WP `news` CPT via news-feeds.json fin-*
-entries), dedups by normalized title, and renders a <!-- market:news -->
-managed block into the ada-cms-pages `market-report` page (en+th).
+Card market-news-feeds-collect (part B). Pulls the finance feeds named in
+market-news-feeds.json (a page->feed-name map; URLs resolve against the
+canonical registry news-feeds.json — the same feeds that feed the WP
+`news` CPT via its fin-* entries), dedups by normalized title, and renders
+a <!-- market:news --> managed block into the ada-cms-pages `market-report`
+page (en+th).
 
 Sibling blocks on the same page: <!-- market:auto --> owned by
 market-report-update.py (daily snapshot) and <!-- market:research -->
@@ -13,9 +14,12 @@ owned by market-research-update.py (broker research mail). All three
 marker pairs are disjoint and insertion is managed-block-aware
 (mru.first_heading_pos), so the jobs never clobber each other.
 
-The block embeds an md5 of the item set (<!-- market:news-md5:... -->);
-when the digest is unchanged the MDDB write is skipped entirely — safe
-to run on an hourly timer without churning page revisions.
+The block embeds an md5 of the item set plus the market-sentiment
+snapshot (<!-- market:news-md5:... -->); when both are unchanged the
+MDDB write is skipped entirely — safe to run on an hourly timer without
+churning page revisions. The sentiment line comes from the gold lab's
+ada-cms-automation/market-sentiment doc and is labelled "news
+sentiment" because the scorer is lexicon-based.
 
 Run by the market-news-refresh timer on idc03 (hourly at :05 — clear of
 the market-report-update 06:45 and market-research-ingest 14:45 windows).
@@ -29,7 +33,8 @@ Usage:
 
 Env:
     MDDB_BASE_URL      default http://100.102.134.91:11027/v1
-    MARKET_NEWS_FEEDS  path to feeds config (default: market-news-feeds.json)
+    MARKET_NEWS_FEEDS  path to page->feed config (default: market-news-feeds.json)
+    NEWS_FEEDS         path to the canonical feed registry (default: news-feeds.json)
 """
 import argparse
 import email.utils
@@ -62,10 +67,24 @@ PAGE = "market-report"
 BLOCK_BEGIN = "<!-- market:news -->"
 BLOCK_END = "<!-- /market:news -->"
 MD5_RE = re.compile(r"<!--\s*market:news-md5:([0-9a-f]{8,32})\s*-->")
+# Daily per-asset news-sentiment scores published by the gold lab
+# (experiments/gold-thb-usd-causality/news_sentiment.py on tony_dell)
+# into the automation registry — card market-report-sentiment-line.
+# Lexicon-scored, so the line is labelled "news sentiment", not
+# "market sentiment" (OPS-2290 backtest pending).
+SENTIMENT_KEY = "market-sentiment"
+SENTIMENT_STALE_DAYS = 2
+SENTIMENT_ASSETS = ("xau", "thb", "set")
+SENTIMENT_LABELS = {"xau": ("gold", "ทอง"), "thb": ("baht", "บาท"),
+                    "set": ("SET", "SET")}
 FEEDS_CONFIG = os.environ.get(
     "MARKET_NEWS_FEEDS",
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
                  "market-news-feeds.json"))
+FEED_REGISTRY = os.environ.get(
+    "NEWS_FEEDS",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                 "news-feeds.json"))
 BLOCK_RE = re.compile(
     re.escape(BLOCK_BEGIN) + r".*?" + re.escape(BLOCK_END), re.S)
 
@@ -80,6 +99,63 @@ def _as_int(v, default, name, page=None):
 
 
 # ---------- feeds ----------
+
+def load_feed_registry(path=None):
+    """Canonical feed registry (news-feeds.json) -> {name: url}.
+
+    Feeds flagged "market": true are the finance desk shared with the WP
+    news CPT; name resolution accepts any entry so a page config can
+    legitimately point at a non-market feed."""
+    path = path or FEED_REGISTRY
+    try:
+        cfg = json.load(open(path))
+    except FileNotFoundError:
+        return {}
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"error: cannot load feed registry {path}: {e}")
+    return {f["name"]: f["url"] for f in cfg.get("feeds") or []
+            if isinstance(f, dict) and f.get("name") and f.get("url")}
+
+
+def resolve_feeds(feeds, feed_urls):
+    """Normalize a feeds list to [(name, url), ...].
+
+    Entries may be a bare feed name (resolved via the news-feeds.json
+    registry), a legacy [name, url] pair, or a {name, url} dict — the
+    latter two cover old configs, MDDB registry overrides, and --feed."""
+    out = []
+    for f in feeds or []:
+        if isinstance(f, str):
+            url = feed_urls.get(f)
+            if url:
+                out.append((f, url))
+            else:
+                print(f"warn: unknown feed name {f!r} — not in {FEED_REGISTRY}",
+                      file=sys.stderr)
+        elif isinstance(f, dict):
+            if f.get("name") and f.get("url"):
+                out.append((f["name"], f["url"]))
+            else:
+                print(f"warn: bad feed entry {f!r}", file=sys.stderr)
+        elif isinstance(f, (list, tuple)) and len(f) == 2:
+            out.append((f[0], f[1]))
+        else:
+            print(f"warn: bad feed entry {f!r}", file=sys.stderr)
+    return out
+
+
+def canonical_declared(resolved, feed_urls):
+    """Write-back form of resolved feeds for the MDDB registry doc:
+    entries matching a registry feed collapse to its bare name so the
+    doc stores names, not frozen URLs — news-feeds.json edits keep
+    propagating. True ad-hoc pairs stay pairs."""
+    url2name = {u: n for n, u in feed_urls.items()}
+    out = []
+    for name, url in resolved:
+        canon = name if feed_urls.get(name) == url else url2name.get(url)
+        out.append(canon if canon else [name, url])
+    return out
+
 
 def fetch_feed(name, url, timeout=20):
     """RSS items -> [{title, link, pub, source, desc}] (flood-news shape)."""
@@ -153,9 +229,89 @@ def items_md5(items):
     return h.hexdigest()[:12]
 
 
+# ---------- sentiment line ----------
+
+def sentiment_payload(doc):
+    """market-sentiment registry doc -> {"date":..., "assets":{...}}.
+
+    Doc shape (published by news_sentiment.py): flat top-level asset
+    keys xau/thb/set -> {score, n, scorer} plus date/published_at.
+    Returns None when absent or malformed — the block then renders
+    without a sentiment line rather than showing a broken one."""
+    if not doc:
+        return None
+    try:
+        data = json.loads(doc.get("contentMd") or "{}")
+    except json.JSONDecodeError:
+        return None
+    assets = {a: data[a] for a in SENTIMENT_ASSETS
+              if isinstance(data.get(a), dict)}
+    if not assets:
+        return None
+    return {"date": data.get("date"), "assets": assets}
+
+
+def sentiment_is_stale(sent, now_ict):
+    """True when the scoring date is older than ~SENTIMENT_STALE_DAYS
+    (or missing/unparseable — an undated doc can't prove freshness)."""
+    raw = (sent or {}).get("date")
+    try:
+        d = datetime.strptime(str(raw)[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return True
+    age = (now_ict.date() - d).days
+    return age > SENTIMENT_STALE_DAYS or age < -1
+
+
+def sentiment_sig(sent, stale):
+    """Lang-neutral digest input — a sentiment change must alter the
+    block md5 so the hourly md5 gate lets the page update (and an
+    unchanged sentiment+news set still skips the write)."""
+    if not sent:
+        return ""
+    parts = [str(sent.get("date") or ""), "stale" if stale else "fresh"]
+    for a in SENTIMENT_ASSETS:
+        v = sent["assets"].get(a)
+        if v:
+            parts.append(f"{a}={v.get('score')}:{v.get('n')}:{v.get('scorer')}")
+    return "|".join(parts)
+
+
+def render_sentiment_line(sent, stale, lang):
+    """One-line header above the headline list, inside the managed
+    block. Label stays 'news sentiment' — lexicon-scored day-1
+    coverage for thb/set must not read as a market-sentiment claim."""
+    if not sent:
+        return None
+    th = lang == "th"
+    scorers = {str(v.get("scorer") or "?") for v in sent["assets"].values()}
+    scorer = scorers.pop() if len(scorers) == 1 else "mixed"
+    parts = []
+    for a in SENTIMENT_ASSETS:
+        v = sent["assets"].get(a)
+        if not v:
+            continue
+        try:
+            score = float(v.get("score"))
+        except (TypeError, ValueError):
+            continue
+        label = SENTIMENT_LABELS[a][1 if th else 0]
+        parts.append(f"{label} {score:+.2f} ({v.get('n', '?')})")
+    if not parts:
+        return None
+    date = sent.get("date") or "?"
+    head = (f"เซนติเมนต์ข่าว {date} ({scorer})" if th
+            else f"News sentiment {date} ({scorer})")
+    line = f"*{head} — {' · '.join(parts)}*"
+    if stale:
+        line += f" ({'ข้อมูลเก่า' if th else 'stale'})"
+    return line
+
+
 # ---------- render ----------
 
-def render_block(items, now_ict, since_hours, cfg, lang, digest):
+def render_block(items, now_ict, since_hours, cfg, lang, digest,
+                 sent=None, sent_stale=False):
     stamp = now_ict.strftime("%Y-%m-%d %H:%M")
     feed_names = [n for n, _ in (cfg or {}).get("feeds") or []]
     th = lang == "th"
@@ -164,6 +320,9 @@ def render_block(items, now_ict, since_hours, cfg, lang, digest):
              (f"## ข่าวตลาด — ดึงเมื่อ {stamp} น. (ICT)" if th
               else f"## Market news — fetched {stamp} ICT"),
              ""]
+    sent_line = render_sentiment_line(sent, sent_stale, lang)
+    if sent_line:
+        lines += [sent_line, ""]
     for i in items:
         pub = (i["pub"].astimezone(ICT).strftime("%Y-%m-%d %H:%M") if i["pub"]
                else ("ไม่ทราบเวลา" if th else "unknown time"))
@@ -202,13 +361,16 @@ def block_digest(body):
 # ---------- MDDB / registry ----------
 
 def list_registry():
-    """Automation registry docs keyed '<page>:news'. MDDB down -> {}."""
+    """Automation registry docs. Returns (news_cfgs, up, docs) —
+    news_cfgs holds '<page>:news' config docs; docs is the raw list so
+    callers can also pick up non-config keys like 'market-sentiment'.
+    MDDB down -> ({}, False, [])."""
     try:
         docs = mru._search_all(REGISTRY)
     except Exception as e:
         print(f"warn: automation registry unreachable ({e}) — seed config only",
               file=sys.stderr)
-        return {}, False
+        return {}, False, []
     out = {}
     for d in docs:
         key = d.get("key") or ""
@@ -218,7 +380,7 @@ def list_registry():
             out[key] = json.loads(d.get("contentMd") or "{}")
         except json.JSONDecodeError as e:
             print(f"warn: bad registry doc {d.get('id')}: {e}", file=sys.stderr)
-    return out, True
+    return out, True, docs
 
 
 def save_registry_doc(registry_key, cfg):
@@ -282,8 +444,10 @@ def seed_entry(config, page):
     return {}
 
 
-def effective_config(page, seed, reg, overrides):
-    """Merged switches/knobs for one page — registry wins over seed."""
+def effective_config(page, seed, reg, overrides, feed_urls):
+    """Merged switches/knobs for one page — registry wins over seed.
+    Feed entries resolve to (name, url) pairs via the news-feeds.json
+    registry; bare names, legacy pairs, and {name,url} dicts all work."""
     cfg = {"enabled": True, "interval_min": 0, "run_now": False}
     cfg.update(seed)
     if reg:
@@ -293,7 +457,10 @@ def effective_config(page, seed, reg, overrides):
     feeds = cfg.get("feeds")
     if not feeds or not isinstance(feeds, list):
         return cfg, False
-    cfg["feeds"] = [tuple(f) for f in feeds]
+    cfg["feeds"] = resolve_feeds(feeds, feed_urls)
+    if not cfg["feeds"]:
+        return cfg, False
+    cfg["_feeds_declared"] = canonical_declared(cfg["feeds"], feed_urls)
     return cfg, True
 
 
@@ -318,7 +485,8 @@ def _gated(cfg, now, force, page):
     return None
 
 
-def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
+def update_page(page, cfg, args, now, now_ict, registry_up, require_default,
+                sent=None):
     registry_key = f"{page}:news"
     why = _gated(cfg, now, args.force, page)
     if why:
@@ -331,6 +499,9 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
         if args.dry_run or not registry_up:
             return
         st = dict(cfg)
+        # Persist declared feed names (not resolved URL pairs) so the
+        # registry doc never freezes URLs — see canonical_declared.
+        st["feeds"] = st.pop("_feeds_declared", st.get("feeds"))
         st.update({"run_now": False, "last_run": now.isoformat(timespec="seconds"),
                    "last_status": status, "last_count": count,
                    "last_duration_s": round(time.monotonic() - started, 1)})
@@ -350,7 +521,10 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
                         args.max_items, "max_items", page)
         items = collect(cfg["feeds"], since, limit,
                         cfg.get("require") or require_default)
-        digest = items_md5(items)
+        sent_stale = sentiment_is_stale(sent, now_ict)
+        digest = hashlib.md5(
+            (items_md5(items) + "|" + sentiment_sig(sent, sent_stale))
+            .encode()).hexdigest()[:12]
         print(f"== {page}: {len(items)} finance items within {since}h "
               f"(md5 {digest})" + (" [run_now]" if cfg.get("run_now") else ""))
         for i in items:
@@ -380,7 +554,8 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
         for doc in docs:
             lang = doc.get("lang") or "en"
             print(f"\n--- {page} [{lang}] ---")
-            print(render_block(items, now_ict, since, cfg, lang, digest))
+            print(render_block(items, now_ict, since, cfg, lang, digest,
+                               sent=sent, sent_stale=sent_stale))
         return 0
 
     try:
@@ -392,7 +567,8 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default):
                 print(f"  skip {doc.get('id') or doc.get('key')} — block unchanged")
                 continue
             new_body = apply_block(body, render_block(
-                items, now_ict, since, cfg, lang, digest))
+                items, now_ict, since, cfg, lang, digest,
+                sent=sent, sent_stale=sent_stale))
             if new_body == body:
                 print(f"  skip {doc.get('id') or doc.get('key')} — body unchanged")
                 continue
@@ -435,8 +611,12 @@ def main():
     if args.config:
         FEEDS_CONFIG = args.config
     config = load_config()
+    feed_urls = load_feed_registry()
     overrides = [parse_feed_override(f) for f in args.feed] or None
-    registry, registry_up = list_registry()
+    registry, registry_up, reg_docs = list_registry()
+    sent_doc = next((d for d in reg_docs if d.get("key") == SENTIMENT_KEY),
+                    None)
+    sent = sentiment_payload(sent_doc)
 
     now = datetime.now(timezone.utc)
     now_ict = now.astimezone(ICT)
@@ -448,13 +628,14 @@ def main():
     for page in pages:
         reg_key = f"{page}:news"
         cfg, ok = effective_config(
-            page, seed_entry(config, page), registry.get(reg_key), overrides)
+            page, seed_entry(config, page), registry.get(reg_key), overrides,
+            feed_urls)
         if not ok:
             print(f"== {page}: skipped (no feeds configured)")
             continue
         try:
             rc = update_page(page, cfg, args, now, now_ict, registry_up,
-                             config.get("_require_default")) or rc
+                             config.get("_require_default"), sent=sent) or rc
         except SystemExit:
             raise
         except Exception as e:

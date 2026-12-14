@@ -1,0 +1,53 @@
+title: aihub-credit-usage-sweep exit-code — by-design warn/crit exits read as unit failures by timer-sentinel
+date: 2026-12-13
+dispatch: 20261213-171734-the-goal-is-to-investigate-the
+card: timer-alert-tony-dell-aihub-credit-usage-sweep
+ref: OPS-1736
+
+verified: |
+  - journalctl --user -u aihub-credit-usage-sweep.service on tony-dell
+    (read-only over ssh). User-journal retention starts 2026-12-10 —
+    the card's original 12-04 14:42 run is rotated out; card evidence
+    captured 12-05 13:00 shows ExecMainStatus=2 (exit 2 = crit).
+  - Retained journal shows two distinct exit modes:
+    * 12-10 → 12-11 (6 runs): status=3 — report JSON
+      `"error": "timed out waiting for extension to consume 4 command(s)"`,
+      capture_wait_seconds=420.1, all four sweep-* ids stuck. Chrome
+      browser had been closed ~55h; the LXQt session stayed up so the
+      extension's 1-min alarm never fired. Script comment documents this
+      exact streak and adds a chrome self-heal (systemd-run relaunch).
+    * 12-12 → 12-13 (5 runs, incl. 12-13 14:44): status=1 — all four
+      captures succeed (~100s wait); sole non-ok check is
+      `devin_usage: warn` with findings remaining_balance_usd=3.55,
+      on_demand_usage_usd=6.97. eval_devin_usage warns when balance <$5
+      (crit <$1). Journal prints `alert filed: devin_usage:warn`.
+  - CMS timer-timeline-tony-dell (ada-cms-pages, updated
+    2026-12-13T10:10Z) corroborates: `aihub-credit-usage-sweep |
+    enabled | 12-13 14:46 | exit-code | 1`.
+  - Exit contract: scripts/ops/aihub-credit-usage-sweep.py exits
+    0/1/2/3 = ok/warn/crit/error; ssot.jobs.yml job
+    aihub-credit-usage-sweep declares `expected_alert_exit: true`.
+
+diagnosis: |
+  The unit is not crashing — every nonzero exit is the sweep's declared
+  alerting contract (warn/crit findings exit 1/2; infra error exits 3).
+  The 12-04 crit was real signal: Devin remaining balance $3.55 (and the
+  Gemini prepaid depletion tracked on gemini-prepaid-depleted-20261204).
+  Today's exit-1 runs are the same finding muted to warn.
+
+  The recurring card churn is a watchdog disagreement, not a service
+  fault: job-health-sweep honors expected_alert_exit via
+  ALERT_EXIT_MARKERS ("alert filed:", "alert muted",
+  "recovered (silent)", "ok — checks=") and stays green, but
+  timer-sentinel's suspicion/`_live_verify` path only reads
+  `systemctl show -p Result` — any Result=exit-code reopens/comments
+  the card every 6h run regardless of the job's declared contract.
+
+decision: |
+  Read-only investigation per card spec — no system state changed.
+  Follow-up (carded separately): teach timer-sentinel (and the
+  timer-timeline collector's classify()) the expected_alert_exit
+  contract, or stamp SuccessExitStatus-style metadata the sentinel can
+  read; alternatively have the sweep exit 0 and let the /inbox alert
+  carry severity. Until then this card will keep reopening on every
+  warn/crit run — safe to close as diagnosed.

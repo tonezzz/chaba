@@ -2,7 +2,7 @@ title: MDDB Retention Policy
 subtitle: Per-collection doc-count bounds for the MDDB banks — declared here, enforced by scripts/ada/prune-old-docs.py (job:prune-old-docs, idc03 daily 09:30)
 icon: database
 version: 1
-last_updated: "2026-12-06"
+last_updated: "2026-12-13"
 card: mddb-ops-host-logs-retention (MEM-1741, MEM-1701 option b);
   compaction cadence mddb-ops-compaction-cadence (MEM-1868)
 
@@ -81,6 +81,10 @@ banks:
     url_env: MDDB_ADA_OPS_URL
     url: "http://100.123.163.11:11025/v1"
     role: mddb-ops on idc02 — ada-ha-* telemetry split off the leader
+  cms:
+    url_env: MDDB_CMS_URL
+    url: "http://100.102.134.91:11027/v1"
+    role: mddb-cms on idc03 — CMS plane (job-runs run ledger, ada-cms-pages, chaba-lessons; bank name matches ssot.mddb-write-door.yml mddb_banks.cms)
 
 sweeps:
   - collection: host-logs
@@ -169,6 +173,33 @@ sweeps:
     ts_key: ts
     max_age_days: 180
     path: auto
+  # job-runs (card job-run-distill-mddb-scan-fix, 2026-12-13): the
+  # job-run metadata plane grew to ~328k docs in ~3 weeks unbounded —
+  # job-run-distill's unfiltered offset scan hit its 600s timeout.
+  # job-emit now stamps meta.ts=ts_end(UTC) on every doc and
+  # jobruns.fetch_runs pushes filter={ts:{gte:since}} server-side.
+  # Docs predating the ts meta carry no ts and are NOT swept-matched
+  # (they also can't be filtered out of reads — they simply age out of
+  # every window organically; no backfill per the card). 30d ~= 2x the
+  # distill's 14d window and covers job-runs.py stats (7d) /
+  # fleet-jobs-report (24h) with margin.
+  - collection: job-runs
+    banks: [cms]
+    ts_key: ts
+    max_age_days: 30
+    path: auto
+    note: >-
+      Append-only run ledger, ~15k docs/day inflow fleet-wide. deleteWhere
+      re-evaluates the meta filter per call (~fixed cost on a ~500k-doc
+      collection) but deletes up to 1000/call — daily expiry (~15k) drains
+      in tens of minutes inside the 3h job cap. First sweep on the cms
+      bank — BANK_URLS.cms resolves MDDB_CMS_URL/MDDB_BASE -> :11027.
+      KNOWN RESIDUE: the ~328k docs written before meta.ts existed have
+      no ts field, so neither the read filter nor this sweep matches
+      them — they are permanent bounded residue (no backfill per
+      job-run-distill-mddb-scan-fix). A one-off purge would need an
+      export+contentMd-ts_end-parse pass; only worth it if the residue
+      itself becomes a problem.
 
 external_enforcement:
   - collection: device-telemetry
@@ -195,8 +226,11 @@ not_pruned:
       bounded by maxRevisions=10 fleet policy, not doc age — EXCEPT
       ada-ha-bank-devin-handoff, whose job//answer//lesson/ ledger
       prefixes ARE age-swept above (maxRevisions caps revs/doc, not doc
-      count; the ledger classes grew the collection to 251k docs).
-      Memory/spec keys in that collection remain unswept.
+      count; the ledger classes grew the collection to 251k docs),
+      and job-runs, whose meta.ts IS age-swept above (append-only run
+      ledger grew to ~328k docs and timed out its reader, 2026-12-13).
+      Memory/spec keys in ada-ha-bank-devin-handoff and every other cms
+      collection remain unswept.
 
 enforcement:
   job: prune-old-docs

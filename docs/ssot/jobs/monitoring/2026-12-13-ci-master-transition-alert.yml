@@ -1,0 +1,82 @@
+job: ci-master-transition-watch
+title: Master CI red/green transition alerting (stop per-push noise)
+date: 2026-12-13
+domain: monitoring
+card: ci-alerting-operating-model-red-transiti-511f12
+ref: OPS-2228
+lesson: lesson-c9264eea67c2
+summary: >-
+  SSOT CI sat red ~4 days (Dec-8 to Dec-12) unnoticed while GitHub's
+  per-push failure emails produced a 161-message inbox flood. Assessment
+  fix (1) of 3: alert on the master red/green TRANSITION only — one
+  notification each way, never per push. Implemented as a new scheduled
+  watcher + ssot.jobs.yml timer on tony_omen (same host and gh-token
+  resolution as ada-gh-runs-watch).
+root_causes:
+  - >-
+    Alert channel was per-push email with no consumer; a check nobody
+    sees does not exist. gh-runs-watch already dedupes per-workflow
+    inbox alerts but nothing collapsed the repo-level state into a
+    single transition signal.
+changes:
+  - >-
+    scripts/audits/ci-master-transition-watch.py (new) — polls
+    `gh run list -R tonezzz/chaba --branch master`, reduces runs to each
+    workflow's LATEST completed run, derives repo state red|green (red
+    iff any workflow's latest completed conclusion is failure /
+    timed_out / startup_failure; cancelled/action_required/stale are
+    NOT red so concurrency cancels cannot flap the state). State file
+    ~/.local/state/chaba/ci-master-transition.json diffs consecutive
+    observations; an alert fires only on a flip. First observation:
+    green baseline is silent, red baseline sends ONE "is RED" alert.
+    Notifications are best-effort: board_notify push (default HA
+    iPhone channel) + durable board-api POST /inbox. Job checkout is
+    never written.
+  - >-
+    docs/ssot/infrastructure/ssot.jobs.yml — new job
+    ci-master-transition-watch, host tony_omen, dispatch systemd,
+    every 15m, persistent, timeout 5m, emit_run true. Rendered units
+    committed under systemd/generated/tony_omen/.
+  - >-
+    tests/ops/test_ci_master_transition_watch.py (new) — 11 unit tests
+    over derive_state/plan_alert/state-file roundtrip.
+verification:
+  - >-
+    python3 -m unittest tests.ops.test_ci_master_transition_watch —
+    11 tests OK.
+  - >-
+    End-to-end smoke with a stubbed `gh` on PATH and dead BOARD_API:
+    green baseline silent -> steady green silent -> red flip fired one
+    ALERT enter_red -> steady red silent -> green flip fired one ALERT
+    enter_green. Exactly one notification per transition; no per-push
+    alerts possible (state diff, not run diff).
+  - >-
+    python3 scripts/render-jobs.py --check — OK 487 jobs; rendered
+    tony_omen units inspected (OnUnitActiveSec=15min, ExecStopPost
+    job-emit wired).
+  - >-
+    NOT yet verified live: first real run happens on tony_omen after
+    merge + jobs-units-converge apply. Check `journalctl --user -u
+    ci-master-transition-watch` and the state file on omen; job-runs
+    envelope lands via emit_run.
+followups:
+  - >-
+    Assessment fixes (2) run fast validators at write time and (3) daily
+    CI-health card after 24h red are NOT in this card — transition
+    alerting only, per the card's testable done-condition.
+  - >-
+    GitHub-side per-push failure emails are a repo notification setting
+    outside this repo; if the flood resumes, disable Actions failure
+    emails in GitHub notification settings.
+  - >-
+    Pre-existing drift noticed while rendering: manifest still carries
+    host: tony_omen entries for ada-tg-webhook-watch /
+    devin-dispatch-tg-watch although commit d24583d removed the omen
+    generated units — render --host tony_omen re-emits them. Left
+    untouched (unrelated to this card); worth a drift card if the
+    removal was meant to be manifest-level.
+lessons:
+  - >-
+    render-jobs.py --host <h> rewrites ALL of that host's generated
+    units — unrelated stale manifest entries resurface as untracked
+    files; stage only the units for your job.

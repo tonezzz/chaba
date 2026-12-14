@@ -127,9 +127,11 @@ def load(hyst=HYST_BUF):
 
 
 def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
-        mtf_sell_max=None, fill="close"):
+        mtf_sell_max=None, fill="close", trail_pct=None,
+        max_hold_days=None):
     pos = "FLAT"
     entry_thb = sell_xau = sell_date = conv_deadline = None
+    entry_date = peak_px = None     # LONG-leg risk bounds state
     pending = None          # next-open: (kind, signal_date) awaiting fill
     trades = []
     rows = []
@@ -157,11 +159,12 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
         # next-open: yesterday's signal fills at THIS session's open.
         # pos/mtm then reflect the true economic state all along.
         if fill == "next-open" and pending is not None:
-            kind, sig_d = pending
+            kind, sig_d, trig = pending
             pending = None
             if kind == "BUY":
                 pos = "LONG"
                 entry_thb = float(r["bg_open"])
+                entry_date, peak_px = d, px_bg
                 action = "BUY"
                 trades.append(dict(
                     date=str(d.date()), sig_date=str(sig_d.date()),
@@ -178,7 +181,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                     side="SELL_GOLD", xau=round(sell_xau, 2),
                     thb=round(float(r["thb_open"]), 4),
                     xau_thb_bg=round(float(r["bg_open"]), 2),
-                    note="convert within 21d"))
+                    trigger=trig, note="convert within 21d"))
             elif kind == "CONVERT":
                 conv_thb = float(r["thb_open"])
                 proceeds_thb = sell_xau * BG_OZ * conv_thb
@@ -192,7 +195,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                     pnl_thb=round(pnl, 2),
                     pnl_pct=round(pnl / entry_thb * 100, 2)))
                 pos = "FLAT"
-                entry_thb = None
+                entry_thb = entry_date = peak_px = None
                 action = "CONVERT->FLAT"
 
         weak = thb > REGIME_HI
@@ -211,26 +214,40 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
             if buy_ok:
                 if fill == "next-open":
                     if fillable(r, "bg_open"):
-                        pending = ("BUY", d)
+                        pending = ("BUY", d, "sig")
                 else:
                     pos = "LONG"
                     entry_thb = px_bg
+                    entry_date, peak_px = d, px_bg
                     action = "BUY"
                     trades.append(dict(date=str(d.date()), side="BUY",
                                        xau_thb_bg=round(px_bg, 2), thb=round(thb, 4),
                                        vol5=round(v5, 2) if v5 is not None else None))
 
         elif pos == "LONG":
-            sell_ok = (r["r5_xau"] > SPIKE and r["thb_state"] == "above"
-                       and not weak and not strong and vol_ok("SELL", v5))
+            peak_px = max(peak_px, px_bg)
+            signal_sell = (r["r5_xau"] > SPIKE and r["thb_state"] == "above"
+                           and not weak and not strong and vol_ok("SELL", v5))
+            cap_ok = True
             if mtf_sell_max is not None:
                 ms = r.get("mtf_score")
                 if not (ms is None or (isinstance(ms, float) and np.isnan(ms))):
-                    sell_ok = sell_ok and float(ms) <= mtf_sell_max
+                    cap_ok = float(ms) <= mtf_sell_max
+            # giveback bounds OVERRIDE the sell-cap: trail from peak
+            # close, or time-stop — the whole point of the bound
+            bound = ""
+            if trail_pct is not None and px_bg <= peak_px * (1 - trail_pct / 100):
+                bound = "trail"
+            if max_hold_days is not None and (d - entry_date).days > max_hold_days:
+                bound = bound + "+maxhold" if bound else "maxhold"
+            sell_ok = (signal_sell and cap_ok) or bool(bound)
             if sell_ok:
+                parts = (["sig"] if signal_sell and cap_ok else []) + \
+                        ([bound] if bound else [])
+                trigger = "+".join(parts)
                 if fill == "next-open":
                     if fillable(r, "xau_open"):
-                        pending = ("SELL", d)
+                        pending = ("SELL", d, trigger)
                 else:
                     pos = "USD_LEG"
                     sell_xau = r["xau"]
@@ -241,13 +258,14 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                                        xau=r["xau"], thb=round(thb, 4),
                                        xau_thb_bg=round(px_bg, 2),
                                        vol5=round(v5, 2) if v5 is not None else None,
+                                       trigger=trigger,
                                        note="convert within 21d"))
 
         elif pos == "USD_LEG":
             if r["thb_state"] == "above" or d >= conv_deadline:
                 if fill == "next-open":
                     if fillable(r, "thb_open"):
-                        pending = ("CONVERT", d)
+                        pending = ("CONVERT", d, "sig")
                 else:
                     proceeds_thb = sell_xau * BG_OZ * thb   # USD proceeds -> THB per BG
                     pnl = proceeds_thb - entry_thb
@@ -260,7 +278,7 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                         pnl_thb=round(pnl, 2),
                         pnl_pct=round(pnl / entry_thb * 100, 2)))
                     pos = "FLAT"
-                    entry_thb = None
+                    entry_thb = entry_date = peak_px = None
                     action = "CONVERT->FLAT"
 
         if pos == "LONG":
@@ -327,6 +345,12 @@ def main():
                     default="close",
                     help="execution convention: signal-close fill (default) "
                          "or next-session open (PIT; needs xau_usd_ohlc.csv)")
+    ap.add_argument("--trail-pct", type=float, default=None,
+                    help="exit LONG if px_bg drops this %% below peak close "
+                         "(giveback bound; overrides --mtf-sell-max)")
+    ap.add_argument("--max-hold-days", type=int, default=None,
+                    help="exit LONG after this many calendar days held "
+                         "(time stop; overrides --mtf-sell-max)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load(hyst=a.hyst)
@@ -341,7 +365,8 @@ def main():
                  "(run collect.py first)")
     led, trades = run(df, a.start, a.vol_buy_max, a.vol_sell_min,
                       mtf_gate=a.mtf_gate, mtf_sell_max=a.mtf_sell_max,
-                      fill=a.fill)
+                      fill=a.fill, trail_pct=a.trail_pct,
+                      max_hold_days=a.max_hold_days)
     tag = a.tag
     led.to_csv(OUT / f"ledger_{tag}.csv", index=False)
     with open(OUT / f"trades_{tag}.json", "w") as f:
@@ -354,6 +379,8 @@ def main():
     s["mtf_gate"] = a.mtf_gate
     s["mtf_sell_max"] = a.mtf_sell_max
     s["fill"] = a.fill
+    s["trail_pct"] = a.trail_pct
+    s["max_hold_days"] = a.max_hold_days
     s["end"] = a.end or str(df.index[-1].date())
     with open(OUT / f"summary_{tag}.json", "w") as f:
         json.dump(s, f, indent=2)

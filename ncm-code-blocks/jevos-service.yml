@@ -1,0 +1,110 @@
+---
+# jevos-service.yml — supervise the JevOS v5 decision lane on idc03.
+#
+# Context: JevOS (feder-cr/jev release, jevos-v5-openvino-int8) has been an
+# ad-hoc `./jev serve` from ~/jev-bench/jev since 2026-11-23, with no unit.
+# This play installs a user systemd unit, swaps the ad-hoc process for the
+# supervised service, and verifies /v1/systemone health on 127.0.0.1:8017.
+#
+# Card: OPS-1325 (NCM code-block composer) — Choice lane for the P2′ rerun.
+# Controller: any host with chaba + ansible-playbook (tony-dell canonical).
+#
+# Usage:
+#   ansible-playbook playbooks/jevos-service.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/jevos-service.yml --limit idc03
+#
+# Restart effect: the ad-hoc `jev serve` process is stopped and replaced by
+# the systemd unit; in-flight Choice calls during the swap will fail. Linger
+# is already enabled for tony on idc03 (verified 2026-11-26).
+# Rollback: `systemctl --machine=tony@.host --user disable --now jevos.service`,
+# delete ~/.config/systemd/user/jevos.service, then from ~/jev-bench/jev run
+# `nohup ./jev serve &` to restore the previous ad-hoc state.
+
+- name: Supervise JevOS decision lane
+  hosts: idc03
+  gather_facts: false
+
+  vars:
+    unit_dest: /home/tony/.config/systemd/user/jevos.service
+    workdir: /home/tony/jev-bench/jev
+
+  tasks:
+    - name: Ensure user systemd config directory exists
+      ansible.builtin.file:
+        path: /home/tony/.config/systemd/user
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0700"
+      tags: [unit]
+
+    - name: Install JevOS user unit
+      ansible.builtin.copy:
+        dest: "{{ unit_dest }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (jevos-service.yml). Do not edit on host.
+          [Unit]
+          Description=JevOS v5 OpenVINO /v1/systemone decision lane
+          After=network-online.target
+
+          [Service]
+          Type=simple
+          WorkingDirectory={{ workdir }}
+          ExecStart={{ workdir }}/jev serve
+          Restart=on-failure
+          RestartSec=5
+
+          [Install]
+          WantedBy=default.target
+      tags: [unit]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command:
+        cmd: systemctl --machine=tony@.host --user daemon-reload
+      become: true
+      changed_when: false
+      tags: [unit]
+
+    - name: Stop the ad-hoc jev serve process (if any)
+      ansible.builtin.command:
+        cmd: pkill -u tony -x jev
+      failed_when: false
+      changed_when: false
+      register: adhoc_stop
+      tags: [service]
+
+    - name: Enable and start the supervised JevOS unit
+      ansible.builtin.command:
+        cmd: systemctl --machine=tony@.host --user enable --now jevos.service
+      become: true
+      changed_when: false
+      tags: [service]
+
+    - name: Verify /v1/systemone health
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8017/health
+        method: GET
+        status_code: 200
+        use_proxy: false
+        timeout: 10
+      register: jevos_health
+      retries: 10
+      delay: 3
+      until: jevos_health.status == 200
+      tags: [verify]
+
+    - name: Show unit state
+      ansible.builtin.command:
+        cmd: systemctl --machine=tony@.host --user show jevos.service -p LoadState -p ActiveState -p MainPID
+      become: true
+      changed_when: false
+      register: unit_state
+      tags: [verify]
+
+    - name: Report unit state
+      ansible.builtin.debug:
+        var: unit_state.stdout_lines
+      tags: [verify]

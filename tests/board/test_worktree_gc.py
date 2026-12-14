@@ -317,7 +317,7 @@ class Case(unittest.TestCase):
         commit(self.wt, "work.py", "x=1\n", "session work")
         card = {"id": "c", "expected_goals": None,
                 "action": {"type": "dispatch", "repo": "chaba"}}
-        verified, notes = ra.close_out_merge("c", {"tid": TID}, card)
+        verified, notes, _mp = ra.close_out_merge("c", {"tid": TID}, card)
         self.assertIs(verified, True)
         self.assertTrue(self.remote_has("master", "work.py"))
         self.assertFalse(self.wt.is_dir())

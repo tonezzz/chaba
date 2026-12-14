@@ -58,6 +58,12 @@ LOOKBACK = int(os.environ.get("LOOKBACK", "252"))
 TREND_WINDOW = int(os.environ.get("TREND_WINDOW", "1"))
 WINDOW = int(os.environ.get("WINDOW", "30"))
 MIN_TRAIN = 126
+# Alternate sentiment source (e.g. GDELT backfill hist CSV) and output
+# paths — used by the sentiment-backfill-backtest eval so the live
+# scored_window.json/predictions.csv artifacts are not clobbered.
+SENTIMENT_CSV = os.environ.get("SENTIMENT_CSV", str(DATA / "news_sentiment.csv"))
+OUT_JSON = os.environ.get("OUT_JSON", str(DATA / "scored_window.json"))
+OUT_PREDS = os.environ.get("OUT_PREDS", str(DATA / "predictions.csv"))
 # |sentiment| at/above this counts as a strong-news day for the
 # sentgate/sentaug/sentsolo variants. Pre-registered placeholder —
 # retune only once ~30d of news_sentiment.csv history exists.
@@ -110,11 +116,12 @@ def cot_pctile_at(cot_s, date):
 
 def load_sentiment():
     """Daily gold-news sentiment score in [-1,+1] from news_sentiment.py
-    (data/news_sentiment.csv: date,score,n_headlines). Returns a Series
-    indexed by score date, or None when the file is absent/empty.
-    Lookup ffills at query time, so a missed collector day carries the
-    prior score forward; dates before coverage start return NaN."""
-    p = DATA / "news_sentiment.csv"
+    (data/news_sentiment.csv: date,score,n_headlines; override path via
+    SENTIMENT_CSV env for backfill evals). Returns a Series indexed by
+    score date, or None when the file is absent/empty. Lookup ffills at
+    query time, so a missed collector day carries the prior score
+    forward; dates before coverage start return NaN."""
+    p = Path(SENTIMENT_CSV)
     if not p.exists():
         return None
     s = pd.read_csv(p, parse_dates=["date"])
@@ -314,7 +321,7 @@ def main():
     pred.loc[sentaug["predictions"].index, "correct_sentaug"] = sentaug["predictions"]["correct"]
     pred["correct_sentsolo"] = np.nan
     pred.loc[sentsolo["predictions"].index, "correct_sentsolo"] = sentsolo["predictions"]["correct"]
-    pred.to_csv(DATA / "predictions.csv", index=False)
+    pred.to_csv(OUT_PREDS, index=False)
 
     for r in (thr, alw, cot, sentgate, sentaug, sentsolo):
         w = r["window"]
@@ -347,7 +354,7 @@ def main():
         "cotgate_model": {k: v for k, v in cot.items() if k != "predictions"},
         "cot_gate_rule": "suppress threshold signal when mm_net pctile(3y) >0.9 or <0.1; report usable +4d",
         "sentiment": {
-            "source": "data/news_sentiment.csv (news_sentiment.py, lexicon scorer; LLM scorer gated on gemini proxy)",
+            "source": f"{SENTIMENT_CSV} (default data/news_sentiment.csv = news_sentiment.py lexicon; alternate = GDELT backfill)",
             "floor": SENT_FLOOR,
             "coverage_start": str(sent_s.index.min().date()) if sent_s is not None and len(sent_s) else None,
             "coverage_days": int(len(sent_s)) if sent_s is not None else 0,
@@ -366,8 +373,8 @@ def main():
         "monthly_thresholds": month_log,
         "note": "First scored window for lab-gold-thb-causality. Research only.",
     }
-    (DATA / "scored_window.json").write_text(json.dumps(summary, indent=2))
-    print("Saved: data/predictions.csv, data/scored_window.json")
+    Path(OUT_JSON).write_text(json.dumps(summary, indent=2))
+    print(f"Saved: {OUT_PREDS}, {OUT_JSON}")
 
 
 if __name__ == "__main__":

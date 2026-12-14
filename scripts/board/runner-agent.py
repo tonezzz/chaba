@@ -1606,14 +1606,21 @@ def wt_sweep_module():
 
 def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     """Local merge step for a finished dispatch claim. Returns
-    (verified: bool|None, comms notes: list[str])."""
+    (verified: bool|None, comms notes: list[str], merge_pending: bool).
+
+    merge_pending=True means the session finished ok but its merge into
+    origin/<base> is UNCONFIRMED (push race exhausted, fetch error,
+    session refs gone, automerge off) — the finish body carries it so
+    board-api can stamp action.merge_pending, the durable 'merge not
+    confirmed' marker merge-sweep's reconcile owns
+    (dispatch-merge-reconcile)."""
     tid = ent.get("tid") or ""
     if not tid:
         unit = ent.get("unit") or ""
         tid = (unit[len("devin-task-"):]
                if unit.startswith("devin-task-") else "")
     if not tid:
-        return None, []
+        return None, [], False
     taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
     try:
         meta = json.loads((taskdir / "meta.json").read_text())
@@ -1621,13 +1628,17 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
         meta = {}
     if meta.get("executor") == "opencode:profile-run":
         ocp = oc_profiles_module()
-        return finish_profile_dispatch(cid, taskdir, meta, card, ocp) if ocp else (False, ["profile verifier unavailable"])
+        if ocp:
+            v, n = finish_profile_dispatch(cid, taskdir, meta, card, ocp)
+        else:
+            v, n = False, ["profile verifier unavailable"]
+        return v, n, False
     if os.environ.get("KANBAN_AUTOMERGE", "1") == "0":
-        return None, []
+        return None, [], True
     dr = dr_module()
     if dr is None:
         return None, ["auto-merge skipped: dispatch_repos module not "
-                      "found on this host — merge by hand"]
+                      "found on this host — merge by hand"], True
     a = _act(card)
     pseudo = {"id": cid,
               "expected_goals": card.get("expected_goals"),
@@ -1645,12 +1656,14 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     if gc:
         notes += gc(res)
     if res.get("merged"):
-        return True, notes
+        return True, notes, False
     if res.get("conflicts") or res.get("test_failures") \
             or res.get("shadows") or (
             res.get("gate") and not res["gate"]["ok"]):
-        return False, notes
-    return None, notes
+        return False, notes, False
+    # transient outcome — the branch may sit unmerged on origin; a noop
+    # session produced nothing to merge, so no marker for it
+    return None, notes, not res.get("noop")
 
 
 def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
@@ -2822,8 +2835,10 @@ def needs_input_question(ent: dict, unit: str = "") -> str:
 
 def _job_doc(job_id: str, status: str, question: str = "",
              detail: str = "") -> dict:
-    """MDDB /add payload — mirrors scripts/devin/job-run.sh exactly
-    (every meta value is a list; the bank's schema expects that shape)."""
+    """Ledger doc fields (collection/key/lang/contentMd/meta) — the
+    shape job-run.sh's mddb_job produces; posted through the board-api
+    /memory write door (SEC-2236). Every meta value is a list; the
+    bank's schema expects that shape."""
     now = datetime.now(timezone.utc).isoformat()
     meta = {"kind": ["job"], "status": [status], "job_id": [job_id],
             "host": [HOST], "ts": [now], "subject": ["job-" + job_id],
@@ -2842,15 +2857,23 @@ def _job_doc(job_id: str, status: str, question: str = "",
 
 def job_ledger_write(job_id: str, status: str, question: str = "",
                      detail: str = "") -> bool:
-    """Best-effort upsert of job/<id> in the dispatch bank. Returns False
-    on failure — never raises, never blocks the lane."""
+    """Best-effort upsert of job/<id> in the dispatch bank via the
+    board-api /memory write door (migrate-agent-lane-mddb-writes,
+    SEC-2236 — ada-ha-bank-devin-handoff is registry-governed
+    write_policy=confirmed, so the service writer asserts confirmed).
+    Returns False on failure — never raises, never blocks the lane."""
     if not JOB_LIFECYCLE_ON or not job_id:
         return False
     try:
-        payload = json.dumps(
-            _job_doc(job_id, status, question, detail)).encode()
+        doc = _job_doc(job_id, status, question, detail)
+        body = {"op": "put", "collection": doc["collection"],
+                "key": doc["key"], "lang": doc["lang"],
+                "contentMd": doc["contentMd"], "meta": doc["meta"],
+                "confirmed": True, "tool": "runner-agent",
+                "from": "chaba"}
+        payload = json.dumps(body).encode()
         req = urllib.request.Request(
-            DISPATCH_JOB_MDDB + "/add", data=payload,
+            API + "/memory", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=10) as resp:
             return 200 <= resp.status < 300
@@ -4838,7 +4861,7 @@ def finish_pass(st: dict) -> bool:
                 ok = True
                 result = ("kk_mac executor exited 0; collected unit was "
                           "already reaped; using durable verdict evidence")
-        verified, notes = None, []
+        verified, notes, merge_pending = None, [], False
         if not ok and ent.get("type") == "dispatch":
             # OPS-2200: a staged-profile unit refused by lane_gate.admit()
             # exits 2 and collect() can only see systemd's
@@ -4927,7 +4950,8 @@ def finish_pass(st: dict) -> bool:
                     may_merge, nlm_notes = finish_nlm_lane(cid, ent, card)
                     notes += nlm_notes
                 if may_merge:
-                    verified, merge_notes = close_out_merge(cid, ent, card)
+                    verified, merge_notes, merge_pending = \
+                        close_out_merge(cid, ent, card)
                     notes += merge_notes
                 else:
                     verified = False
@@ -4942,6 +4966,8 @@ def finish_pass(st: dict) -> bool:
                 "ok": ok, "result": extra + result}
         if verified is not None:
             body["verified"] = verified
+        if merge_pending:
+            body["merge_pending"] = True
         if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch":
             # Close the ledger too — otherwise the Report Dispatch layer
             # and Ada's devin_jobs show a stale 'running' doc forever.
@@ -5865,6 +5891,19 @@ def claim_pass(st: dict) -> bool:
                             "ok": False, "result": f"start failed: {err}"})
             retry_record_failure(cid, card)
             continue
+        if tid:
+            # board-api-session-delivery-task-id: stamp the session
+            # binding at claim — action.task_id + claim.session are
+            # what _deliver_to_session and merge-sweep.task_id_for
+            # resolve first; without them every mid-flight answer
+            # skipped delivery. Best-effort: the comms/state.json
+            # fallbacks still cover a lost stamp, so a failed POST
+            # never fails an already-launched claim.
+            sresp = api("/action", {"id": cid, "do": "session",
+                                    "host": HOST, "task_id": tid})
+            if sresp.get("error"):
+                print(f"{cid}: session stamp failed: "
+                      f"{sresp['error'][:160]}")
         detail = typ
         if ex_decl:
             # comms carry the executor contract that ran the card

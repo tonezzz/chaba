@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devjev.local/block.schema.json",
+  "title": "DevJev prepared code block",
+  "description": "Versioned data block (concept §4); superset of pack.yml; pack.yml is the executable subset. Template slots {{name}} (or {name} alias) bind to parameters.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["id", "version", "role", "template"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "version": { "type": ["integer", "string"], "minimum": 1 },
+    "role": { "type": "string" },
+    "kind": { "enum": ["code-block", "pack", "skeleton"], "default": "code-block" },
+    "summary": { "type": "string" },
+    "language": { "enum": ["python", "shell", "mixed", "none"], "default": "shell" },
+    "consumes": { "type": "array", "items": { "type": "string" } },
+    "produces": { "type": "array", "items": { "type": "string" } },
+    "requires": {
+      "type": "array",
+      "items": { "type": ["string", "object"] },
+      "description": "Ordering preconditions (pack names or {role:...}); deterministic compat, not model-scored."
+    },
+    "parameters": {
+      "type": "array",
+      "items": { "$ref": "parameter.schema.json" }
+    },
+    "template": {
+      "type": "object",
+      "description": "Rendered pack.yml subset + code; slots bound to parameters.",
+      "additionalProperties": true
+    },
+    "guards": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Invariants the renderer + verifier enforce (e.g. no authority keys; verdict either way; no network beyond egress)."
+    },
+    "compat": { "type": "object", "additionalProperties": true },
+    "provenance": { "type": "object", "additionalProperties": true },
+    "block_catalog_version": { "type": "string" }
+  }
+}

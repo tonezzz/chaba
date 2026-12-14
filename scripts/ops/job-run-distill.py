@@ -316,6 +316,17 @@ def run(days: float, dry_run: bool, no_alert: bool,
         REPORT.write_text(json.dumps(stats, indent=1))
         return 0
 
+    if not runs:
+        # An empty window is no evidence either way — e.g. the ts-meta
+        # transition gap where the reader filters on meta.ts but emits
+        # haven't stamped it yet. Never let it mass-"recover" or
+        # auto-close live regression cards.
+        stats["board"] = "skipped-empty-window"
+        REPORT.parent.mkdir(parents=True, exist_ok=True)
+        REPORT.write_text(json.dumps(stats, indent=1))
+        print("job-run-distill: 0 runs in window — board writes skipped")
+        return 0
+
     st = load_state()
     keys_state = st.setdefault("keys", {})
     now_ts = time.time()

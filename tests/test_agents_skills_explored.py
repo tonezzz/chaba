@@ -24,6 +24,7 @@ EXPLORED_SKILLS = {
     "auto-kb",
     "code-decision",
     "docker-restart",
+    "gemini-api-dev",
     "git-status",
     "health-check",
     "info-find",

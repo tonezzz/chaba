@@ -1,0 +1,41 @@
+---
+terraform_intent_version: "1.0"
+enabled: true
+environments:
+  - name: production
+    default_region: us-central1
+    declared_resources:
+      - name: "ai-hub-instance"
+        resource_type: "google_compute_instance"
+        region: "us-central1"
+        machine_type: "e2-standard-4"
+        min_replicas: 1
+        max_replicas: 3
+        tags:
+          - "ai-hub"
+          - "production"
+        labels:
+          purpose: "ai-hub-serving"
+        # Expected labels and constraints
+        required_labels:
+          - "environment=production"
+      - name: "board-api-instance"
+        resource_type: "google_compute_instance"
+        region: "us-central1"
+        machine_type: "e2-medium"
+        min_replicas: 1
+        max_replicas: 2
+        tags:
+          - "board-api"
+        required_labels:
+          - "environment=production"
+      - name: "ada-ocb-instance"
+        resource_type: "google_compute_instance"
+        region: "us-central1"
+        machine_type: "e2-standard-2"
+        min_replicas: 1
+        max_replicas: 1
+        tags:
+          - "ada-ocb"
+        required_labels:
+          - "environment=production"

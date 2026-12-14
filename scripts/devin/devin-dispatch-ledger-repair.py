@@ -26,7 +26,9 @@ Usage:
   python3 scripts/devin/devin-dispatch-ledger-repair.py            # dry-run
   python3 scripts/devin/devin-dispatch-ledger-repair.py --apply    # write
 
-Env: MDDB_URL (default http://100.102.134.91:11023/v1),
+Env: MDDB_URL (default http://100.102.134.91:11023/v1) — reads only,
+     BOARD_API (default https://idc03.taila0626a.ts.net:10000) — writes
+     go through the /memory door (SEC-2236),
      DISPATCH_DIR (default ~/.local/share/devin-dispatch).
 """
 
@@ -49,12 +51,33 @@ def mddb_base() -> str:
         "MDDB_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 
 
-def post(path: str, payload: dict, timeout: int = 30):
+def board_api() -> str:
+    return os.environ.get(
+        "BOARD_API",
+        "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+
+
+def post(path: str, payload: dict, timeout: int = 30,
+         base: str | None = None):
     req = urllib.request.Request(
-        mddb_base() + path, data=json.dumps(payload).encode(),
+        (base or mddb_base()) + path, data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read() or b"{}")
+
+
+def memory_put(doc: dict, timeout: int = 60):
+    """Upsert a ledger doc through the board-api /memory write door
+    (migrate-agent-lane-mddb-writes, SEC-2236). ada-ha-bank-devin-handoff
+    is registry-governed write_policy=confirmed — the repair writer
+    asserts confirmed like the other service ledger writers."""
+    return post("/memory", {
+        "op": "put", "collection": doc["collection"], "key": doc["key"],
+        "lang": doc.get("lang") or "en",
+        "contentMd": doc.get("contentMd") or "",
+        "meta": doc.get("meta") or {},
+        "confirmed": True, "tool": "devin-dispatch-ledger-repair",
+        "from": "chaba"}, timeout=timeout, base=board_api())
 
 
 def get_job(key: str):
@@ -166,11 +189,12 @@ def main() -> int:
 
         if args.apply:
             try:
-                post("/add", repair_doc(jid, status, meta), timeout=60)
+                memory_put(repair_doc(jid, status, meta), timeout=60)
                 counts["repaired"] += 1
             except Exception as exc:
                 counts["errors"] += 1
-                print(f"ERR {jid}: add failed: {exc}", file=sys.stderr)
+                print(f"ERR {jid}: memory write failed: {exc}",
+                      file=sys.stderr)
                 continue
             time.sleep(0.1)
         else:

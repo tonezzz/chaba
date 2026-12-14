@@ -1,0 +1,90 @@
+job: nlm-queue-watch-idc03-notebooklm-rest-outage-20261213
+title: nlm-queue-watch exit-code alerts on idc03 — notebooklm-rest dead ~21.5h after idc02 mass-stop churn
+card: timer-alert-idc03-nlm-queue-watch
+ref: OPS-2151
+date: 2026-12-13
+domain: ops
+host_investigated: idc03 (watcher) / idc02 (notebooklm-rest)
+summary: >-
+  timer-alert-idc03-nlm-queue-watch fired twice: 12-10 06:22 (rc=1 warn)
+  and 12-13 06:21 (rc=2 crit, auto-reopened after a premature
+  auto-resolve on 12-12). The 12-13 crit is a TRUE POSITIVE, not a
+  watcher bug: notebooklm-rest on idc02 was SIGTERMed at 2026-12-12
+  12:09:17 +07 during the fleet-wide user-service stop/restart churn
+  already documented in
+  docs/ssot/jobs/ops/2026-12-12-idc02-mddb-ops-down-eval-smoke-failures.yml
+  (same window killed mddb-ops and gev-cmd-relay, which stayed dead ~7h).
+  notebooklm-rest's quadlet has Restart=on-failure, which does NOT fire
+  on a clean SIGTERM stop — the container sat dead ~21.5h until it was
+  started again 2026-12-13 09:42 +07. The watcher correctly reported
+  rest_health=crit ("/health unreachable: Connection refused") and
+  dead_queue probe failing ("no container with name or ID
+  notebooklm-rest"). systemd's status=2/INVALIDARGUMENT label is
+  cosmetic — the script exits 2 by design on crit.
+
+  The 12-10/12-11 rc=1 runs were warn-level (exit 1 = warn: dead-queue
+  delta, consumer symptom lines, or a degraded probe). idc03's user
+  journal only retains ~1 day, so the exact warn detail is rotated;
+  job-runs.jsonl confirms rc=1 on both days vs rc=0 on 12-09/12-12.
+  timer-sentinel files a card for ANY non-zero exit, so warn runs page
+  as "failing" — that is existing sentinel semantics, not a defect
+  introduced here.
+
+evidence:
+  - 'idc03 journalctl --user -u nlm-queue-watch.service 12-13 06:21:
+    status=crit, rest_health "/health unreachable: <urlopen error
+    [Errno 111] Connection refused>", dead_queue probe rc=125 "no
+    container with name or ID notebooklm-rest found".'
+  - 'idc02 journalctl --user -u notebooklm-rest.service: clean
+    "Shutting down" 12-12 12:09:17, podman container stop 12:09:19,
+    container remove 12:10:16; next "Starting" only 12-13 09:42:05,
+    Uvicorn up 09:42:08.'
+  - 'idc02 podman inspect notebooklm-rest: StartedAt
+    2026-12-13T09:42:06+07, restarts=0; /health and /health/auth return
+    ok/auth=ok (verified from both idc02 localhost and idc03 over
+    tailscale http://idc02:3011).'
+  - 'idc03 manual run 2026-12-13 ~17:17 +07: rc=0, all 5 checks ok;
+    dead_queue 1350 letters (baseline 1343, +7 lifetime drift), newest
+    dead_at 2026-12-10 — ZERO new dead letters during the ~21.5h
+    outage (writes failed client-side or were not attempted; live
+    queue empty).'
+  - 'Quadlet ~/.config/containers/systemd/notebooklm-rest.container on
+    idc02: [Service] Restart=on-failure — clean stop stays dead.'
+
+root_cause:
+  - 'Primary (this card): notebooklm-rest left dead after the 12-12
+    mass-stop event; watcher crit is correct behaviour.'
+  - 'Systemic (pre-existing, already documented): user units with
+    Restart=on-failure never recover from clean SIGTERM stops; nothing
+    health-watches :3011, so the outage ran ~21.5h until manual start.'
+  - 'Secondary noise: timer-sentinel treats rc=1 (warn) the same as
+    rc=2 (crit) — 12-10/12-11 warns paged as failures.'
+
+remediation_plan:
+  - 'DONE: service restored — notebooklm-rest active since 12-13
+    09:42, auth ok, watcher rc=0. No data loss (no new dead letters).'
+  - 'RECOMMENDED (needs approval — production quadlet change on idc02):
+    set Restart=always in
+    ~/.config/containers/systemd/notebooklm-rest.container [Service]
+    (and audit the other always-on quadlets hit by the 12-12 churn:
+    mddb-ops, gev-cmd-relay, web, weaviate, caddy-edge) so clean stops
+    self-heal. Follow host-hygiene rules: repo+restart change, state
+    rollback (Restart=on-failure).'
+  - 'ALTERNATIVE: add a liveness check (e.g. fold :3011 /health into
+    the existing health-sweep / job-health surface) so a dead
+    always-on container pages within minutes instead of at the next
+    06:20 watcher run.'
+  - 'OPTIONAL (sentinel semantics): have timer-sentinel distinguish
+    rc=1 warn vs rc=2 crit for jobs whose contract is 0/1/2 — would
+    have prevented the 12-10 warn-page. Separate card if wanted.'
+  - 'OPEN (carried from the 12-12 ops doc): identify what issued the
+    12:08-12:10 mass stop — still unexplained; correlate with
+    ansible-repo-sync-converge / dispatch-scheduler if it recurs.'
+
+verification:
+  - 'ssh idc02: systemctl --user is-active notebooklm-rest.service ->
+    active; curl http://localhost:3011/health -> {"ok":true}'
+  - 'ssh idc03: python3 ~/CascadeProjects/chaba/scripts/ada/
+    nlm-queue-watch.py -> rc=0 (run 2026-12-13 17:17 +07)'
+  - 'Next scheduled run 2026-12-14 06:20 should exit 0; if it crits
+    again, notebooklm-rest died again — check idc02 journal first.'

@@ -1,0 +1,321 @@
+id: kkmac-ollama-04017-upgrade
+title: kk-mac Ollama upgrade to >=0.40.17 (MLX auto-parallel) — needs KK sudo
+column: done
+updated: 2026-12-14 04:23
+brief: 'kk-mac runs ollama 0.40.8 via /Library/LaunchDaemons/net.adanest.ollama.plist. >=0.40.17 makes the MLX engine
+  auto-pick 1/2/4/8 parallel slots from free memory; <0.40.17 MLX serializes requests regardless of OLLAMA_NUM_PARALLEL
+  (upstream ollama/ollama#17280, PR #17317 still open for full continuous batching).'
+priority: low
+tags:
+- ollama
+- kk-mac
+- member-device
+spec: 'BLOCKED on KK (member device, needs his sudo). When KK is available: (1) upgrade ollama on kk-mac to latest
+  (verify install method via launchctl print system/net.adanest.ollama); (2) optionally set OLLAMA_NUM_PARALLEL
+  in the plist EnvironmentVariables (unset = auto-pick since 0.40.17); (3) keep the 0.0.0.0 bind question separate
+  (kkmac-ollama-durable-bind card). Bench before/after with scripts/bench/ollama-parallel-probe.py --base-url http://100.108.217.17:11434
+  (tailnet-direct works). qwen3:8b is the lane default (~60 tok/s warm per kkmac-ollama-lane.md).'
+ref: OPS-1750
+comms:
+- at: 2026-12-04 20:07
+  from: tony
+  text: carded from Devin session — follow-up to BEN-1734/SYS-1749
+- at: 2026-12-05 07:20
+  from: chaba
+  text: classified as free_lane (kw:launch conf 1.00)
+- at: 2026-12-05 07:20
+  from: chaba
+  text: queued for processing
+- at: 2026-12-05 07:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.73 > 0.7)'
+- at: 2026-12-05 07:21
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:21
+  from: chaba
+  text: '[auto-dispatch] wave 47 (2026-12-05 07:21): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-05 07:22
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:25
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.92 > 1.5)'
+- at: 2026-12-05 07:25
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 07:29
+  from: devin
+  text: 'PROGRESS (Devin session, 2026-12-05 ~07:40) — Tony approved proceed.
+
+
+    FINDINGS:
+
+    - kk-mac is OFFLINE (tailscale last seen ~10h ago, ssh timeout) — nothing executable live right now.
+
+    - Install path confirmed from scripts/ops/kk-mac-onboard.sh: ollama is Homebrew-managed at /opt/homebrew/bin/ollama;
+    daemon is /Library/LaunchDaemons/net.adanest.ollama.plist (root:wheel, system domain) running `ollama serve`
+    as adanest.
+
+    - Plist ALREADY carries OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_CACHE_TYPE=q8_0 + NU'
+- at: 2026-12-05 07:35
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 07:51
+  from: devin
+  text: 'PR #312 MERGED (squash 66129610) — script now on master; kk-mac repo-sync picks it up on next wake. Card
+    stays queued: execution still needs kk-mac online + KK sudo for the LaunchDaemon kickstart.'
+- at: 2026-12-05 08:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.95 > 1.0)'
+- at: 2026-12-05 08:22
+  from: con01
+  text: claimed
+- at: 2026-12-05 08:24
+  from: chaba
+  text: started devin-task-20261205-082414-blocked-on-kk-member-device-ne on con01 (dispatch)
+- at: 2026-12-05 08:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/kkmac-ollama-lane.md: docs/kb/kkmac-ollama-lane.md — The kk-mac
+    ; member-device lanes (kk-mac) sleep without warning — bench gates fail closed; sc; `launchctl print system/<label>`
+    + `plutil -p` on `/Library/LaunchDaemons/*.plis; [ollama-fleet-tune-bench-ansible] Gated apply COMPLETE on all
+    4 hosts, verify gr; [wp-board-cpt-comments-open] primer injected 8 lesson(s): member-device lanes (k; KK-Mac
+    free memory oscillates (80%↔30%) as external consumers'
+- at: 2026-12-05 08:24
+  from: devin
+  text: 'PROGRESS (Devin dispatch 2026-12-05 ~08:30) — still BLOCKED on KK. kk-mac offline on tailnet (last seen
+    ~11h ago, ping 100.108.217.17 100% loss, :11434 no answer). SSH key seeding still pending KK sign-off so no
+    remote path. All prep is done: scripts/ops/kk-mac-ollama-upgrade.sh committed (66129610a) — preflight/upgrade/plist-env/restart/verify/parallel-env
+    steps; only `restart` needs KK sudo. When KK is at the machine: `ssh -t kkkakk@kk-mac ''bash -s'' < scripts/ops/kk-mac-ollama-upgrade.sh
+    resta'
+- at: 2026-12-05 08:25
+  from: chaba
+  text: 'raised request job-input-kkmac-ollama-04017-upgrade-1796433935: Job needs your input: kk-mac is offline
+    and needs KK at the machine with sudo — can KK run the upgrade when available?'
+- at: 2026-12-05 08:25
+  from: chaba
+  text: 'needs input: kk-mac is offline and needs KK at the machine with sudo — can KK run the upgrade when available?'
+- at: 2026-12-05 08:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-082414-blocked-on-kk-member-device-ne no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 08:34
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261205-082414-blocked-on-kk-member-device-ne on con01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-05 13:00
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=0; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 13:01
+  from: con01
+  text: claimed
+- at: 2026-12-05 13:02
+  from: chaba
+  text: started devin-task-20261205-130242-blocked-on-kk-member-device-ne on con01 (dispatch)
+- at: 2026-12-05 13:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kkmac-ollama-04017-upgrade] primer injected 8 lesson(s): runbook docs/kb/kkmac-;
+    runbook docs/kb/kkmac-ollama-lane.md: docs/kb/kkmac-ollama-lane.md — The kk-mac ; member-device lanes (kk-mac)
+    sleep without warning — bench gates fail closed; sc; `launchctl print system/<label>` + `plutil -p` on `/Library/LaunchDaemons/*.plis;
+    [ollama-fleet-tune-bench-ansible] Gated apply COMPLETE on all 4 hosts, verify gr; [wp-board-cpt-comments-open]
+    primer injected 8 lesson(s): mem'
+- at: 2026-12-05 13:03
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=0; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-05 13:03
+  from: devin
+  text: 'PROGRESS (Devin dispatch attempt 2/2, 2026-12-05 ~13:10) — still BLOCKED on KK. kk-mac offline on tailnet
+    (ping 100.108.217.17 100% loss, :11434 silent, ssh timeout). All prep remains on master: scripts/ops/kk-mac-ollama-upgrade.sh
+    (PR #312). This run committed a runbook section in docs/kb/kkmac-ollama-lane.md with the exact KK sudo commands
+    + NUM_PARALLEL decision + bench pointer (dispatch branch 079f1e9e). When KK is at the machine: ssh -t kkkakk@kk-mac
+    ''bash -s'' < scripts/ops/kk-mac-ollama-up'
+- at: 2026-12-05 13:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-130242-blocked-on-kk-member-device-ne,
+    branch dispatch/20261205-130242-blocked-on-kk-member-device-ne'
+- at: 2026-12-05 13:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 13:17
+  from: chaba
+  text: 'auto-merge not done: no session repo for 20261205-130242-blocked-on-kk-member-device-ne — close will block
+    until merged'
+- at: 2026-12-05 13:51
+  from: tony
+  text: 'answered job-input-kkmac-ollama-04017-upgrade-1796433935: answer — Answer — reply in chat'
+- at: 2026-12-05 13:51
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-05 14:00
+  from: chaba
+  text: 'answer-sweep: ''answer — Answer — reply in chat'' resolves job-input-kkmac-ollama-04017-upgrade-1796433935
+    — no board action (option ''answer'' action=none)'
+- at: 2026-12-05 16:35
+  from: tony
+  text: retry requested
+- at: 2026-12-05 16:36
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 16:36
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.00 > 1.0)'
+- at: 2026-12-05 16:36
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.17 > 1.5)'
+- at: 2026-12-05 16:36
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 16:36
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-05 16:37
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 16:47
+  from: mn01
+  text: claimed
+- at: 2026-12-05 16:49
+  from: devin
+  text: 'PROGRESS (Devin dispatch attempt 3, 2026-12-05 ~16:55, mn01) — still BLOCKED on KK. kk-mac offline on tailnet
+    (tailscale last seen 19h ago, ping 100% loss, :11434 silent). No remote path: SSH key seeding still pending
+    KK sign-off. All prep is on master: scripts/ops/kk-mac-ollama-upgrade.sh + runbook section in docs/kb/kkmac-ollama-lane.md
+    (committed 66129610a / PR #312). This run added a dated recheck log to the runbook and will commit it on the
+    dispatch branch. When KK is at the machine: ssh -t'
+- at: 2026-12-05 16:49
+  from: devin
+  text: 'raised request kk-mac-has-been-offline-19h-and-3-dispat-c65048: kk-mac has been offline >19h and 3 dispatch
+    attempts found it asleep — the upgrade needs KK at the machine with sudo. Pa'
+- at: 2026-12-05 16:49
+  from: devin
+  text: 'FINAL (attempt 3): still BLOCKED — kk-mac offline >19h, no remote path (SSH seeding pending KK). Committed
+    on dispatch branch 8b41680648b: runbook recheck log (all 3 attempts offline) + dispatch-outcome doc. Raised
+    board request asking to park card until KK confirms availability. All upgrade prep remains ready on master (scripts/ops/kk-mac-ollama-upgrade.sh);
+    when KK is at the machine run: ssh -t kkkakk@kk-mac ''bash -s'' < scripts/ops/kk-mac-ollama-upgrade.sh preflight
+    upgrade plist-env restart v'
+- at: 2026-12-05 16:50
+  from: chaba
+  text: started devin-task-20261205-164839-blocked-on-kk-member-device-ne on mn01 (dispatch)
+- at: 2026-12-05 16:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kkmac-ollama-04017-upgrade] primer injected 8 lesson(s): runbook docs/kb/kkmac-;
+    [kkmac-ollama-04017-upgrade] primer injected 8 lesson(s): [kkmac-ollama-04017-up; runbook docs/kb/kkmac-ollama-lane.md:
+    docs/kb/kkmac-ollama-lane.md — The kk-mac ; member-device lanes (kk-mac) sleep without warning — bench gates
+    fail closed; sc; `launchctl print system/<label>` + `plutil -p` on `/Library/LaunchDaemons/*.plis; [ollama-fleet-tune-bench-ansible]
+    Gated apply COMPLETE on all'
+- at: 2026-12-05 16:56
+  from: mn01
+  text: 'finished (ok): exit=0 l/share/devin-dispatch/tasks/20261205-164839-blocked-on-kk-member-device-ne/transcript.json
+    | devin-task-20261205'
+- at: 2026-12-05 16:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:56
+  from: chaba
+  text: pushed dispatch/20261205-164839-blocked-on-kk-member-device-ne to origin
+- at: 2026-12-05 16:56
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 9f29d7d6d20)
+
+    Updating files:   3% (916/23817)
+
+    Updating files:   4% (953/23817)
+
+    Updating files:   5% (1191/23817)
+
+    Updating files:   6% (1430/23817)
+
+    Updating files:   7 — close will block until merged'
+- at: 2026-12-05 16:56
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 17:00
+  from: chaba
+  text: 'merge-sweep: merged 2d68e7a3 (dispatch/20261205-164839-blocked-on-kk-member-device-ne from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-164839-blocked-on-kk-member-device-ne.md)
+    — held in review (open request(s) [''kk-mac-has-been-offline-19h-an''] block close)'
+- at: 2026-12-05 17:00
+  from: local
+  text: 'pub milestone: card verified: kkmac-ollama-04017-upgrade on idc03 — merged 2d68e7a3 (dispatch/20261205-164839-blocked-on-kk-member-device-ne
+    from mn01) -> origin/master — verified — held i — merged 2d68e7a3 (dispatch/20261205-164839-blocked-on-kk-member-device-ne
+    from mn01) -> origin/master — verified — held in review (open request(s) [''kk-mac-has-b [evt-6559ed11a7f32eaf]'
+- at: 2026-12-05 17:00
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-164839-blocked-on-kk-member-device-ne,
+    branch dispatch/20261205-164839-blocked-on-kk-member-device-ne on mn01'
+- at: 2026-12-05 17:03
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''kk-mac-has-been-offline-19h-an''] block close)'
+- at: 2026-12-06 05:00
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-06 15:36
+  from: tony
+  text: 'answered kk-mac-has-been-offline-19h-and-3-dispat-c65048: proceed'
+- at: 2026-12-06 15:36
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 15:45
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-14 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 08:34
+    dirty: 1
+    zero_commit: 2026-12-05 13:03
+    close_held: 2026-12-05 17:03
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
+  model: swe-2-flash-medium
+  runner: mn01
+  repo: chaba
+  result: 'exit=0 l/share/devin-dispatch/tasks/20261205-164839-blocked-on-kk-member-device-ne/transcript.json |
+    devin-task-20261205-164839-blocked-on-kk-member-device-ne.service: Consumed 4.783s CPU time over 1min 16.621s
+    wall clock time, 279.6M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-05 16:47
+requests:
+- id: job-input-kkmac-ollama-04017-upgrade-1796433935
+  ask: 'Job needs your input: kk-mac is offline and needs KK at the machine with sudo — can KK run the upgrade when
+    available?'
+  status: answered
+  at: 2026-12-05 08:25
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  answer: answer — Answer — reply in chat
+  executed: 2026-12-05 none
+- id: kk-mac-has-been-offline-19h-and-3-dispat-c65048
+  ask: kk-mac has been offline >19h and 3 dispatch attempts found it asleep — the upgrade needs KK at the machine
+    with sudo. Park this card until KK confirms availability, or keep auto-retrying?
+  status: answered
+  at: 2026-12-05 16:49
+  from: devin
+  options:
+  - proceed
+  - hold
+  escalated_at: 2026-12-06 05:00
+  answer: proceed
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 15:45
+  note: verified — evidence checks green, closing itself

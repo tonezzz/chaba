@@ -1,0 +1,58 @@
+title: VI assessment drafter — 5-block template, machine fills blocks 1-4
+subtitle: card vi-assess-automated-5-block-assessment-d-105d45
+icon: clipboard-check
+version: 1
+
+card: vi-assess-automated-5-block-assessment-d-105d45
+date: 2026-12-13
+host: mn01 (dispatch worktree)
+status: done
+summary: >
+  scripts/vi-assess.py emits the VI 5-block human-assessment template for
+  any ticker. Blocks 1-4 are machine-filled from committed caches/reports;
+  block 5 (verdict) stays blank for the human. Advisory only — no wiring
+  into vi-score.py / vi-paper.py.
+script: scripts/vi-assess.py
+outputs:
+  drafts: docs/reports/assessments/<sym>-<date>.md
+  index: docs/reports/assessments/index-<date>.md
+sources:
+  scorecard_primary: docs/reports/2026-12-12-vi-score-phase0-run2.json
+    # score/gate/subscores/sector/industry (TH+US universe)
+  scorecard_supplement: docs/reports/2026-12-12-vi-score-phase0.json
+    # run-1: earnings_yield, price_book, market_cap, components (0-1 fracs)
+  flags: docs/reports/vi-flags-2026-12-13.json  # per-name flags + ledger overlay
+  flags_backtest: docs/reports/vi-flags-backtest-2026-12-13.json
+  sector_decay: docs/reports/vi-sector-decay-2026-12-13.json
+    # sectors with spearman<0 = inverted (TH universe only)
+  ledger: docs/reports/vi-paper-ledger.json     # --holdings positions
+  obs_fallback: docs/reports/vi-backtest*.json  # latest PIT obs per sym
+  bars: data/vi-backtest/bars/<sym>.json        # cache-first, fetch on miss
+  meta: data/vi-score/fundamentals/<sym>.json   # longBusinessSummary;
+    # else live quoteSummary assetProfile+quoteType+defaultKeyStatistics+price
+    # (read-only: live results are NOT written back to caches)
+usage: |
+  python3 scripts/vi-assess.py BBL.BK [TOP.BK ...]
+  python3 scripts/vi-assess.py --symbols FILE
+  python3 scripts/vi-assess.py --gate            # all gate-passers (22 on 2026-12-13)
+  python3 scripts/vi-assess.py --holdings        # vi-paper ledger positions
+  python3 scripts/vi-assess.py --gate --holdings --no-network
+decisions:
+  - "Gate for run-1-only names computed as score>=60 AND mos_flag (the
+     published run-1 gate; phase0.json rows carry no gate field)."
+  - "Inverted-sector annotation restricted to .BK names — vi-sector-decay
+     is a TH-universe study; its spearman<0 verdict does not transfer to
+     US names sharing Yahoo sector labels."
+  - "Front-matter is YAML (sym/date/verdict) so a tiny aggregator can
+     later join verdicts vs subsequent returns — same calibration method
+     as vi-flags-backtest."
+verified:
+  - "BBL.BK single-symbol draft complete (all 5 blocks populated)."
+  - "--holdings produced 6 drafts + index; --gate --holdings produced
+     24 drafts + index-2026-12-13.md."
+  - "SIRI.BK correctly flagged as inverted-sector (Real Estate) gated
+     holding with extra-skepticism note; US names not inverted-marked."
+followups:
+  - "Tiny aggregator script: parse verdict: front-matter in
+     docs/reports/assessments/*.md, join vs forward returns (flags-backtest
+     method) once enough human verdicts accumulate."

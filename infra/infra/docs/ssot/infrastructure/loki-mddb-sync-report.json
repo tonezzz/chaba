@@ -1,0 +1,47 @@
+{
+  "timestamp": 1796380559.638055,
+  "enabled": true,
+  "loki_endpoint": "http://localhost:3100",
+  "query_window_hours": 24,
+  "synced_entries": 3,
+  "entries": [
+    {
+      "title": "Terraform GPU Instance Drift Detected",
+      "summary": "Terraform plan shows 1 new google_compute_instance (gemini_gpu) pending creation. Drift detected in infra-drift profile.",
+      "root_cause": "Infrastructure SSOT declares GPU instance but it has not been applied yet.",
+      "fix": "Run terraform apply or enable auto-heal profile to converge.",
+      "tags": [
+        "terraform",
+        "drift",
+        "gpu",
+        "auto-heal"
+      ],
+      "loki_query_url": "http://localhost:3100/query?query={component=\"terraform\"}"
+    },
+    {
+      "title": "Web Apps: ai-hub-extension Classified as Chrome Extension",
+      "summary": "Audit identified ai-hub-extension as a Chrome extension (manifest.json, background.js) not an HTTP service. Marked reachable_expected=false.",
+      "root_cause": "Web apps catalog included non-HTTP artifacts.",
+      "fix": "SSOT updated with type=chrome-extension; audit now skips correctly.",
+      "tags": [
+        "web-apps",
+        "catalog",
+        "classification"
+      ],
+      "loki_query_url": "http://localhost:3100/query?query={component=\"web-apps\"}"
+    },
+    {
+      "title": "Helm App Archived After Unreachable Detection",
+      "summary": "helm app returned connection refused. Moved to apps-archived/helm-20261204 and SSOT marked archived=true.",
+      "root_cause": "Legacy static app no longer served.",
+      "fix": "Archived with reason; audit skips. Can be restored if needed.",
+      "tags": [
+        "web-apps",
+        "archive",
+        "cleanup"
+      ],
+      "loki_query_url": "http://localhost:3100/query?query={component=\"web-apps\"}"
+    }
+  ],
+  "status": "synced"
+}

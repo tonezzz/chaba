@@ -1,0 +1,56 @@
+title: VI value panel + first SET50 screens — Phase 0/1/2
+subtitle: >-
+  Dispatch 2026-12-13 (card vi-value-investor): point-in-time
+  fundamentals+valuation panel over audited SET filings, six VI
+  screens, first backtest vs buy-hold.
+icon: chart
+
+context:
+  card: vi-value-investor
+  files:
+    - experiments/gold-thb-usd-causality/research/vi_value_panel.py
+    - experiments/gold-thb-usd-causality/research/vi_screen_backtest.py
+    - docs/reports/2026-12-13-vi-value-panel-set50.md
+  data: >-
+    tony-dell exec checkout
+    experiments/gold-thb-usd-causality/data/set50_factsheets/
+    (gitignored): vi_value_panel.jsonl (2960 rows, 51 tickers x
+    month-ends 2022-01..2026-11), vi_value_panel.validation.jsonl,
+    vi_screen_backtest.json.
+
+report:
+  status: done
+  completed_at: "2026-12-13"
+  summary: >-
+    Phase 0: vi_value_panel.py emits one PIT row per ticker x
+    month-end — price, shares (paidupCapital/par, verified), TTM
+    np/rev/ocf solved from mixed Thai filing conventions
+    (single-quarter Q1-Q4, YTD 6M/9M, FY Q9@Dec, Q9-fallback
+    disambiguated by revenue plausibility), latest BS, DPS-TTM from
+    divhist, and derived pe/ey/pb/book_yield/bvps/dy/roe_ttm/
+    roa_ttm/lev/ocf_to_ni/rev_growth_yoy. Validated vs Wayback
+    official ratios: PE med|err| 8.9% (n=142), PB 6.0% (n=156),
+    DY 3.8% (n=139). Phase 1+2: five percentile-rank VI screens +
+    equal-weight control, month-end rebalance, 0.15% cost, window
+    2023-02..2026-11. cheap_triple (ey>=p66 & pb<=p34 & dy>=p66) and
+    div_cash (dy>=p66 & dy>=3% & ocf_to_ni>=0.8) beat SET50 buy-hold
+    (+50.2%/+42.3% vs +0.3%, Sharpe 0.83/0.75 vs 0.08) but the edge
+    is concentrated in 2025; cheap_book alone is a value trap.
+    Full writeup: docs/reports/2026-12-13-vi-value-panel-set50.md.
+
+verification: |
+  cd experiments/gold-thb-usd-causality
+  python3 research/vi_value_panel.py --from 2022-01-01 --validate
+  # -> writes data/set50_factsheets/vi_value_panel.jsonl +
+  #    .validation.jsonl; expect pe med err ~9%, pb ~6%, dy ~4%
+  python3 research/vi_screen_backtest.py --json /tmp/bt.json
+  # -> screen table; cheap_triple ~+50%, div_cash ~+42%, SET50 ~+0.3%
+  #    over 2023-02..2026-11 (requires pandas; tony-dell .venv or
+  #    /tmp/vi-venv locally)
+
+caveats:
+  - Survivorship: universe = current 51 SET50 names (set-pit-constituents backlog).
+  - Window ~3.8y single regime; edge concentrated in 2025.
+  - Shares constant over history — no corporate-action adjustment.
+  - CCET filings mix consolidated/separate scopes — exclude pending parser fix.
+  - Data lives in gitignored data dir on tony-dell; scripts are the durable artifact.

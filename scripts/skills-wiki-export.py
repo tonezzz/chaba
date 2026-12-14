@@ -35,6 +35,7 @@ USAGE = {
     "ansible-first": "Check existing Ansible playbooks for idempotent execution before writing ad-hoc shell/SSH commands.",
     "code-decision": "Jev decision door for code changes involving construct/template/library/replacement choice.",
     "docker-restart": "Restart the chaba web stack, with confirmation; verify localhost:8080/8081 after.",
+    "gemini-api-dev": "Writing or migrating code that calls the Gemini API (SDK usage, models, structured output, TTS).",
     "git-status": "Quick branch / dirty-tree / diff / recent-commit summary when editing ada-ocb.",
     "health-check": "Deprecated: use the MCP health tools (check_health, get_alerts, restart_service) instead.",
     "info-find": "Unified retrieval across SSOT, code, MDDB, health, MCP and web, with citations.",

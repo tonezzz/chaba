@@ -1,0 +1,121 @@
+---
+# swapfile-deploy.yml — add a disk-backed overflow swapfile BEHIND zram.
+#
+# idc02 (2026-12-10): 16 GiB RAM, only the 8 GiB zstd zram device as swap.
+# zram filled to ~93% and itself consumes ~3.3 GiB of RAM in compressed
+# pages, so a memory spike had nowhere to go before earlyoom picked a
+# victim. A plain disk swapfile at a LOWER priority (10) than zram (100)
+# is pure overflow: the kernel still prefers the compressed device, and
+# the file only absorbs what zram cannot hold. Disk has 63 GiB free.
+#
+# Target host is opt-in (default idc02), sizing via vars:
+#   ansible-playbook playbooks/swapfile-deploy.yml --check --diff --limit idc02
+#   ansible-playbook playbooks/swapfile-deploy.yml -e swapfile_hosts=idc02 --limit idc02
+#   ansible-playbook playbooks/swapfile-deploy.yml -e swapfile_enabled=false --limit idc02
+#
+# Rollback: -e swapfile_enabled=false (swapoff + fstab line + file removed),
+# or on the host: swapoff /swapfile && sed -i '/^\/swapfile /d' /etc/fstab && rm /swapfile
+
+- name: Deploy overflow swapfile behind zram
+  hosts: "{{ swapfile_hosts | default('idc02') }}"
+  gather_facts: true
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    swapfile_enabled: true
+    swapfile_path: /swapfile
+    swapfile_size_mb: 8192
+    swapfile_priority: 10
+
+  tasks:
+    - name: Read active swap devices
+      ansible.builtin.command: swapon --show=NAME,TYPE,SIZE,USED,PRIO
+      register: swap_before
+      changed_when: false
+      check_mode: false
+
+    - name: Stat the overflow swapfile
+      ansible.builtin.stat:
+        path: "{{ swapfile_path }}"
+      register: swapfile_stat
+
+    # --- disabled: unwind the swapfile -----------------------------------
+    - name: Remove the overflow swapfile
+      when: not (swapfile_enabled | bool)
+      block:
+        - name: Deactivate the swapfile
+          ansible.builtin.command: swapoff {{ swapfile_path }}
+          when:
+            - swapfile_path in swap_before.stdout
+            - not ansible_check_mode
+
+        - name: Remove the swapfile from fstab
+          ansible.builtin.lineinfile:
+            path: /etc/fstab
+            regexp: '^{{ swapfile_path | regex_escape }}\s'
+            state: absent
+
+        - name: Delete the swapfile
+          ansible.builtin.file:
+            path: "{{ swapfile_path }}"
+            state: absent
+
+    # --- enabled: create/activate the swapfile ---------------------------
+    - name: Ensure the overflow swapfile exists and is active
+      when: swapfile_enabled | bool
+      block:
+        - name: Create the swapfile
+          ansible.builtin.command: fallocate -l {{ swapfile_size_mb }}M {{ swapfile_path }}
+          args:
+            creates: "{{ swapfile_path }}"
+          register: swapfile_created
+
+        - name: Set swapfile permissions
+          ansible.builtin.file:
+            path: "{{ swapfile_path }}"
+            mode: "0600"
+          when: swapfile_stat.stat.exists or not ansible_check_mode
+
+        - name: Initialise the swap area
+          ansible.builtin.command: mkswap {{ swapfile_path }}
+          when:
+            - swapfile_created.changed
+            - not ansible_check_mode
+          changed_when: true
+
+        - name: Register the swapfile in fstab below zram
+          ansible.builtin.lineinfile:
+            path: /etc/fstab
+            regexp: '^{{ swapfile_path | regex_escape }}\s'
+            line: "{{ swapfile_path }} none swap sw,pri={{ swapfile_priority }} 0 0"
+
+        - name: Activate the swapfile
+          ansible.builtin.command: swapon --priority {{ swapfile_priority }} {{ swapfile_path }}
+          when:
+            - swapfile_path not in swap_before.stdout
+            - not ansible_check_mode
+
+        - name: Read active swap devices after convergence
+          ansible.builtin.command: swapon --show=NAME,TYPE,SIZE,USED,PRIO
+          register: swap_after
+          changed_when: false
+          check_mode: false
+          when: not ansible_check_mode
+
+        - name: Assert the swapfile is active behind zram
+          ansible.builtin.assert:
+            that:
+              - swapfile_path in swap_after.stdout
+            fail_msg: "{{ swapfile_path }} missing from swapon --show after convergence"
+          when: not ansible_check_mode
+
+    - name: Preview the plan in check mode
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: check mode — would ensure
+          {{ swapfile_path }} ({{ swapfile_size_mb }} MiB, pri={{ swapfile_priority }})
+          is {{ (swapfile_enabled | bool) | ternary('active behind zram', 'absent') }};
+          current swap: {{ swap_before.stdout_lines | join('; ') }}
+      when: ansible_check_mode

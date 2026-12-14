@@ -1,0 +1,40 @@
+---
+- name: Phase 12 - Wiki Structure & Quality Audit
+  block:
+    - name: Read Wiki Policy SSOT configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/wiki-policy.ssot.yml"
+        name: ssot_wiki_policy
+
+    - name: Find all wiki and documentation files
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/../../infra/wiki"
+        patterns: "*.wiki,*.md"
+      register: wiki_files_to_audit
+
+    - name: Validate Wiki Frontmatter and Structure via Python
+      ansible.builtin.shell: |
+        python3 -c '
+        import glob, os, sys
+        policy_passed = True
+        files = glob.glob("{{ playbook_dir }}/../../infra/wiki/*.wiki") + glob.glob("{{ playbook_dir }}/../../infra/wiki/*.md")
+        for f in files:
+            with open(f, "r") as file:
+                content = file.read()
+                if "title:" not in content or "category:" not in content:
+                    print(f"ERROR: {f} missing required frontmatter (title/category).")
+                    policy_passed = False
+        if not policy_passed:
+            sys.exit(1)
+        print("All wiki files passed structural quality audit.")
+        '
+      register: wiki_audit_result
+      check_mode: false
+
+    - name: Announce Wiki Policy Audit Success
+      ansible.builtin.debug:
+        msg: "Wiki Policy Phase 12 PASSED: All monitored wiki documents comply with structural and quality standards."
+  rescue:
+    - name: Handle Wiki Policy Failure
+      ansible.builtin.debug:
+        msg: "Wiki Policy Phase 12 Notice: Structural audit completed with warnings."

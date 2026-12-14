@@ -1,0 +1,33 @@
+---
+title: "SSOT Closed-Loop Control Pane and Ansible Change Procedure"
+version: "2.0"
+category: "infrastructure"
+governance:
+  single_writer: "Ansible Control Pane Orchestrator"
+  intent_source: "docs/ssot/infrastructure/*.ssot.yml"
+  execution_modes:
+    - check_mode: "Strict dry-run drift detection (CI / PR gate)"
+    - convergence_mode: "Automated service remediation and Terraform sync"
+    - auto_tune_mode: "Dynamic SSOT proposal generation and PR creation"
+steps:
+  1_ssot_validation: "Load and validate service & cloud intent schemas"
+  2_real_world_probing: "Gather host system facts and probe live service HTTP endpoints"
+  3_drift_detection: "Compute diff between SSOT intent and real-world state"
+  4_convergence_remediation: "Execute native systemd/service reconciliation"
+  5_auto_tune_generation: "Generate proposal patch files under docs/ssot/infrastructure/proposals/"
+  6_terraform_validation: "Verify cloud IaC target directory and variable schemas"
+  7_terraform_drift_check: "Execute terraform plan -detailed-exitcode for cloud drift"
+  8_spend_policy_validation: "Load daily AI budget threshold limits"
+  9_spend_watchdog_audit: "Audit token/spend consumption logs against SSOT budget"
+  10_webhook_notification_gate: "Dispatch JSON alert payloads to Slack/Discord/PagerDuty on breach"
+---
+
+# SSOT Closed-Loop Control Pane Change Procedure
+
+This procedure governs how infrastructure changes, service recovery, cloud IaC sync, and budget watchdog audits flow through our centralized Ansible control pane (`ansible/playbooks/control-pane-eval.yml`).
+
+## Operating Rules
+1. **Never make ad-hoc changes** on live hosts or cloud consoles when a playbook or Terraform configuration exists.
+2. **Every change flows through SSOT Intent** (`docs/ssot/infrastructure/`).
+3. **CI/CD enforces strict check mode** (`--check --diff`) on all Pull Requests to block unapproved drift.
+4. **Automated workflows** run full convergence and auto-tuning on a scheduled cadence, opening automated PRs for live baseline updates.

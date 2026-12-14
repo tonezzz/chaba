@@ -1,7 +1,7 @@
 id: ci-alerting-operating-model-red-transiti-511f12
 title: ci-alerting-operating-model-red-transition-notify
-column: review
-updated: 2026-12-13 11:02
+column: done
+updated: 2026-12-13 17:48
 note: 'SSOT CI was red ~4 days (Dec-8→12) unnoticed until 161 GitHub failure-notification emails flooded the inbox
   — alert channel = per-push email, no consumer. Checks themselves are good (policy engine over ~10k machine-written
   YAML files); the operating model is broken. Three fixes from assessment (lesson-c9264eea67c2): (1) alert on master
@@ -98,6 +98,17 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-20261213-104942-goal-implement-master-red-gree on
     tony-macbook — if the work was never pushed it may be gone'
+- at: 2026-12-13 17:48
+  from: chaba
+  text: 'merge-sweep: merged aecc1bc2 (dispatch/20261213-104942-goal-implement-master-red-gree from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-104942-goal-implement-master-red-gree.md)
+    — auto-closed'
+- at: 2026-12-13 17:48
+  from: local
+  text: 'pub milestone: card verified: ci-alerting-operating-model-red-transiti-511f12 on idc03 — merged aecc1bc2
+    (dispatch/20261213-104942-goal-implement-master-red-gree from tony-macbook) -> origin/master — verified — merged
+    aecc1bc2 (dispatch/20261213-104942-goal-implement-master-red-gree from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-e93325d5edd5bec8]'
 spec: 'Goal: implement master red/green transition alerting to stop per-push notification floods, comparing last-run
   conclusion via scheduled job. Host/repo: chaba (fleet ops, SSOT docs, ansible, dashboards, host services, scripts).
   Constraints: implement transition-only alerts (one notification each way, not per-push) based on the three fixes
@@ -117,6 +128,11 @@ action:
     Consumed 41.487s CPU time over 3min 23.756s wall clock time, 443.2M memory peak.'
   sweep:
     session_gone: 2026-12-13 11:02
+  verified: true
 claim:
   since: 2026-12-13 10:49
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-104942-goal-implement-master-red-gree.md

@@ -354,6 +354,19 @@ class _HtmlToWikitext(HTMLParser):
         elif tag == "blockquote":
             self._break(1)
             self.out.append(": ")
+        elif tag == "img":
+            # Off-wiki images can't be File:-registered — emit a labeled
+            # link on its own line so the media stays reachable from the
+            # Education: page instead of being silently dropped.
+            ad = dict(attrs)
+            src = (ad.get("src") or "").strip()
+            if src:
+                label = (ad.get("alt") or "").strip() or \
+                    src.rsplit("/", 1)[-1]
+                label = label.replace("[", "(").replace("]", ")")
+                self._break(1)
+                self.out.append(f"[{src} {label}]")
+                self._break(1)
 
     def handle_endtag(self, tag):
         if self._skip:
@@ -394,6 +407,16 @@ class _HtmlToWikitext(HTMLParser):
             self._break(2)
             self.out.append("----")
             self._break(2)
+        elif tag == "img":
+            ad = dict(attrs)
+            src = (ad.get("src") or "").strip()
+            if src:
+                label = (ad.get("alt") or "").strip() or \
+                    src.rsplit("/", 1)[-1]
+                label = label.replace("[", "(").replace("]", ")")
+                self._break(1)
+                self.out.append(f"[{src} {label}]")
+                self._break(1)
 
     def handle_data(self, data):
         if not self._skip:
@@ -427,6 +450,16 @@ def lesson_wiki_title(topic: str, prefix: str = "Education:") -> str:
                          for seg in w.split("-"))
         words.append(w)
     return prefix + " ".join(words)
+
+
+_DESK_BAD = re.compile(r"[^A-Za-z0-9 _-]+")
+
+
+def _desk_category(meta: dict) -> str:
+    """Category-safe desk name for News/Desks/<Desk> — meta.desk wins,
+    DevNest stays the default so pre-desk events keep their category."""
+    desk = _DESK_BAD.sub("", str((meta or {}).get("desk") or "")).strip()
+    return desk or "DevNest"
 
 
 def _topic_slug(topic: str) -> str:
@@ -667,7 +700,7 @@ class MediaWikiSink(Sink):
             f"|status={meta.get('status', 'review' if ev['visibility'] == 'private' else 'published')}",
             f"|visibility={ev['visibility']}",
             f"|confidence={ev['confidence']}",
-            f"|desk={meta.get('desk', 'DevNest')}",
+            f"|desk={_desk_category(meta)}",
             f"|geo_scope={meta.get('geo_scope', '')}",
             f"|country={meta.get('country', '')}",
             f"|region={meta.get('region', '')}",
@@ -682,7 +715,7 @@ class MediaWikiSink(Sink):
         ]
         lines.extend(f"* [{url} {url}]" for url in ev["evidence"])
         categories = [] if ev["visibility"] == "private" else [
-            "News", "News/Desks/DevNest"]
+            "News", f"News/Desks/{_desk_category(meta)}"]
         geo_scope = str(meta.get("geo_scope") or "").strip()
         if categories and geo_scope == "world":
             categories.append("News/Geography/World")

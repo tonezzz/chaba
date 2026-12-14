@@ -41,10 +41,22 @@ VARIANTS = [
     ("mtf-g2",      {"gate": 2.0}),
     ("mtf-sellmax2", {"sell_max": 2.0}),
     ("mtf-sellmax5", {"sell_max": 5.0}),
+    # giveback-bounded sell-cap grid (v2 spec candidates, invented
+    # params — flag for Tony veto before any live use)
+    ("sm2-trail15",  {"sell_max": 2.0, "trail": 15.0}),
+    ("sm2-trail25",  {"sell_max": 2.0, "trail": 25.0}),
+    ("sm2-mh730",    {"sell_max": 2.0, "maxhold": 730}),
+    ("sm5-trail15",  {"sell_max": 5.0, "trail": 15.0}),
+    ("sm5-mh730",    {"sell_max": 5.0, "maxhold": 730}),
+    ("base-trail15", {"trail": 15.0}),
+    ("base-trail25", {"trail": 25.0}),
+    ("sm2-t15-mh730", {"sell_max": 2.0, "trail": 15.0, "maxhold": 730}),
 ]
 
 
 FILL = sys.argv[1] if len(sys.argv) > 1 else "close"  # or "next-open"
+DUMP = next((a.split("=", 1)[1] for a in sys.argv[2:]
+             if a.startswith("--dump=")), None)
 
 
 def main():
@@ -58,9 +70,17 @@ def main():
         led, trades = pt.run(d, START,
                              mtf_gate=kw.get("gate"),
                              mtf_sell_max=kw.get("sell_max"),
-                             fill=FILL)
+                             fill=FILL,
+                             trail_pct=kw.get("trail"),
+                             max_hold_days=kw.get("maxhold"))
         s = pt.summarize(led, trades)
         results[name] = s
+        if DUMP:
+            import json
+            out = Path(DUMP)
+            out.mkdir(parents=True, exist_ok=True)
+            (out / f"trades_{name}-{FILL}.json").write_text(
+                json.dumps(trades, indent=1, default=float))
         print(f"{name:14s} rt={s['n_roundtrips']:3d} "
               f"trades={s['n_trades']:3d} pnl={s['total_pnl_thb']:>12,.2f} "
               f"win={s['win_rate']} mtm={s['final_mtm_thb']:>12,.2f} "

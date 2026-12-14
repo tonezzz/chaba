@@ -1,0 +1,22 @@
+---
+- name: Phase 4b - Auto-Tune SSOT (Reverse Adaptation)
+  block:
+    - name: Ensure proposals directory exists
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/proposals"
+        state: directory
+        mode: '0755'
+
+    - name: Generate SSOT adjustment proposal based on live discovery
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/ssot-adjustment-patch.j2"
+        dest: "{{ playbook_dir }}/../../docs/ssot/infrastructure/proposals/patch-{{ ansible_date_time.epoch }}.yml"
+      when: auto_tune_enabled | default(false) | bool
+
+    - name: Announce auto-tune evaluation
+      ansible.builtin.debug:
+        msg: "SSOT auto-tune check completed. Adjustment proposals stored in docs/ssot/infrastructure/proposals/ if enabled."
+  rescue:
+    - name: Auto-tune notice
+      ansible.builtin.debug:
+        msg: "Auto-tune patch generation skipped or bypassed."

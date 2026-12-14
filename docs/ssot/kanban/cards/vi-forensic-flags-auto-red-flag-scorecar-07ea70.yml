@@ -1,7 +1,7 @@
 id: vi-forensic-flags-auto-red-flag-scorecar-07ea70
 title: 'vi forensic flags: auto red-flag scorecard per scored name (Layer 1.5)'
 column: done
-updated: 2026-12-13 13:53
+updated: 2026-12-14 08:46
 spec: 'Implement the machine half of the Financial-Statement Deep-Read layer (lesson-c6c510b1be5c, Tony-approved
   2026-12-13).
 
@@ -175,6 +175,27 @@ comms:
   from: chaba
   text: 'auto-merge not done: merge: merge: dispatch/25691213-134755-implement-the-machine-half-of- - not something
     we can merge — close will block until merged'
+- at: 2026-12-13 14:28
+  from: devin
+  text: 'Flag-vs-outcome evaluation done EARLY via historical backtest (did not wait for 2 live quarters): scripts/vi-flags-backtest.py
+    recomputes flags point-in-time (150d pub lag) on the Phase-2 obs set — 1377 TH obs x 78 syms. VERDICT: flags
+    do NOT predict underperformance — severity non-monotonic (clean -3.2% fwd12/-14.1%xs WORST, medium +18.0% best,
+    high +10.0%), only leverage_trend has intended sign, wc_drift inverted (+25.6% flagged). Report docs/reports/vi-flags-backtest-2026-12-13.{md,json},
+    les'
+- at: 2026-12-13 15:15
+  from: devin
+  text: 'Follow-up study done (scripts/vi-flags-divstudy.py, docs/reports/vi-flags-divstudy-2026-12-13.{md,json},
+    lesson-ce930cae6672): tested flags vs dividend cuts + NI declines — the targets they were designed for. RESULT:
+    div_coverage is the ONE validated flag (19.3% vs 14.7% cut rate; 37% vs 25% NI-decline rate — intended direction
+    on both). All other flags flat or inverted (cyclicals smooth dividends through cycles; clean bucket holds the
+    quiet value traps). Severity/count show no gradient. REFINED'
+- at: 2026-12-14 08:46
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-132341-implement-the-machine-half-of- ended 19h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-132341-implement-the-machine-half-of-
+    transcript if the work matters.'
 action:
   type: dispatch
   status: done

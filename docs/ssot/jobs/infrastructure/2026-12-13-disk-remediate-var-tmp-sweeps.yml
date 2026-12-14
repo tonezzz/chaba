@@ -14,26 +14,26 @@ context: >-
   c128579383a covers graphroot images on /home only; pull-staging leaks
   on / are a different class.
 
-changes (ansible/playbooks/disk-remediate.yml):
-  vars:
-    - disk_podman_pulltmp_max_age_days: 7   # staging dir older than this = orphaned pull
-    - disk_pytest_keep_newest: 3            # pytest-N basetemps kept per pytest-of-* dir
-  report-only probes (always run, incl. --check):
-    - "Probe stale podman pull-staging dirs": count+KiB of
-      /var/tmp/container_images_storage* older than the age gate
-    - "Probe disabled snap revisions" (become): count+KiB of
-      /var/lib/snapd/snaps/<name>_<rev>.snap for `snap list --all`
-      disabled revisions — surfaced in the assessment debug line
-  T1 deletes (needs_fix + disk_remediate_apply + not check_mode, tags [fix]):
-    - "Remove stale podman pull-staging dirs": find -mtime +7d
-      -exec rm -rf; age-gate makes in-flight pulls safe (live staging
-      dir mtime is fresh); tmpfiles R! already cleans on boot so 7d is
-      conservative
-    - "Prune stale pytest basetemps inside pytest-of-* dirs": keeps
-      pytest-current symlink (untouched — find -type d never matches it)
-      + newest N pytest-* dirs by mtime per pytest-of-* dir; complements
-      the existing whole-dir 14d age-gate which never reached inside
-      still-fresh pytest-of-* dirs
+changes (ansible/playbooks/disk-remediate.yml): |
+    vars:
+      - disk_podman_pulltmp_max_age_days: 7   # staging dir older than this = orphaned pull
+      - disk_pytest_keep_newest: 3            # pytest-N basetemps kept per pytest-of-* dir
+    report-only probes (always run, incl. --check):
+      - "Probe stale podman pull-staging dirs": count+KiB of
+        /var/tmp/container_images_storage* older than the age gate
+      - "Probe disabled snap revisions" (become): count+KiB of
+        /var/lib/snapd/snaps/<name>_<rev>.snap for `snap list --all`
+        disabled revisions — surfaced in the assessment debug line
+    T1 deletes (needs_fix + disk_remediate_apply + not check_mode, tags [fix]):
+      - "Remove stale podman pull-staging dirs": find -mtime +7d
+        -exec rm -rf; age-gate makes in-flight pulls safe (live staging
+        dir mtime is fresh); tmpfiles R! already cleans on boot so 7d is
+        conservative
+      - "Prune stale pytest basetemps inside pytest-of-* dirs": keeps
+        pytest-current symlink (untouched — find -type d never matches it)
+        + newest N pytest-* dirs by mtime per pytest-of-* dir; complements
+        the existing whole-dir 14d age-gate which never reached inside
+        still-fresh pytest-of-* dirs
 
 posture: >-
   Consistent with existing tasks — deletes are pressure-gated

@@ -34,6 +34,9 @@ import pandas as pd
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 sys.path.insert(0, str(ROOT))
+# eval_intraday/eval_structure moved to research/ in ffb971cd but are
+# still production deps of this daily-job scorecard — keep them importable.
+sys.path.append(str(ROOT / "research"))
 
 # Canonical point-in-time rules live in the eval_* modules; this
 # harness re-scores them (their main()s are __main__-guarded).

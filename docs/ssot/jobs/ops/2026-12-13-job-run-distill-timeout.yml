@@ -1,0 +1,78 @@
+title: job-run-distill timeout on idc03 — full-collection MDDB offset scan exceeds 10m TimeoutStartSec under CMS load
+date: 2026-12-13
+dispatch: 20261213-172626-investigate-why-the-user-syste
+card: timer-alert-idc03-job-run-distill
+
+verified: |
+  - journalctl --user -u job-run-distill.service on idc03 (read-only
+    over ssh). Unit: oneshot, TimeoutStartSec=600, exec
+    `python3 ~/CascadeProjects/chaba/scripts/ops/job-run-distill.py
+    --days 14`, rendered from ssot.jobs.yml (job timeout: 10m,
+    on_calendar 06:20 Asia/Bangkok).
+  - 2026-12-12 run (the last success): started 06:22:23, findings
+    printed 06:30:58, finished 06:31:01 — 8m38s wall, 2.9s CPU. It
+    scanned "40000 run(s) in 14.0d window" — exactly the
+    MAX_PAGES(40) x PAGE(1000) ceiling of scripts/lib/jobruns.py.
+  - 2026-12-13 run: started 06:24:51, killed by systemd at 06:34:51
+    (status=15/TERM, "start operation timed out"), 3.0s CPU, 97.8M
+    RSS. ZERO stdout/stderr from the script itself — it never
+    reached the post-fetch print, so it died inside
+    jobruns.fetch_runs().
+  - CMS timer-timeline-idc03 (ada-cms-pages, fetched live via
+    POST /v1/get on :11027) corroborates: `job-run-distill | enabled
+    | 12-13 06:34 | timeout | 15`.
+  - Live probe 2026-12-13 ~17:28 +07: a SINGLE
+    POST /v1/search {collection: job-runs, limit:1000, offset:0}
+    took 95.7s and returned 860KB. fetch_runs needs ~40 sequential
+    pages of that size to cover the 14d window.
+  - mddb-cms journal 06:00-07:00 shows the bank under embedding
+    backlog: "database statistics computed" taking 3m36s-4m29s every
+    ~5min cycle, and at 06:35:26 an embedding attempt for a
+    job-runs doc failed (`ollama API error (status 504): no upstream
+    answered in time`) — job-runs docs were actively being embedded
+    during/after the distill window.
+
+diagnosis: |
+  Not a hang on a dead host and not a code bug — a capacity
+  mismatch. job-run-distill does a full-collection offset-paged scan
+  of MDDB collection "job-runs" (scripts/lib/jobruns.py iter_docs:
+  up to 40 sequential POST /v1/search calls, page=1000, offset
+  paging, no cursor — see the 2026-11-26 sweep-pagination-keyset
+  note). Each page is a heavy search+embed-aware read on mddb-cms;
+  measured 95s for page 0 under current load, ~13s/page average on
+  the 12-12 run. The job sits exactly at its 10m TimeoutStartSec
+  boundary: 8m38s on a good day, >10m when mddb-cms is digesting an
+  embedding backlog (which it was — job-runs is itself an embedding
+  target, so the distill's own output feeds the congestion that slows
+  its next run; a self-reinforcing loop).
+
+  Contributing factors:
+  - mddb_http.post gives each page up to 6 attempts x 60s timeout +
+    ~62s backoff (~6min worst case per page) — a couple of slow pages
+    alone can consume the whole unit budget. No warn lines appeared in
+    the 06:24-06:34 journal, so pages were completing under 60s but
+    simply too slowly in aggregate.
+  - MAX_PAGES*PAGE = 40k doc ceiling: the collection already exceeds
+    the window's needs, so the scan always runs the full 40 pages and
+    truncates — there is no server-side `since`/meta filter to shrink
+    it (job-runs.py filters ts_end client-side).
+
+options: |
+  A. Raise `timeout:` for job-run-distill in ssot.jobs.yml (10m ->
+     20-30m) and re-render/install the unit — cheapest, buys headroom,
+     but the scan keeps growing with the collection.
+  B. Bound the scan: add a server-side meta/time filter to
+     /v1/search (or a dedicated job-runs endpoint) so only the 14d
+     window is read — real fix, needs mddb work.
+  C. Reduce page count client-side: raise PAGE toward the API max or
+     fetch meta-only fields; still O(collection) but fewer round
+     trips.
+  D. Both A (immediate) + B (structural) — recommended.
+
+decision: |
+  Read-only investigation per card spec — no system state changed.
+  Recommendation: land A now (one-line ssot.jobs.yml timeout bump +
+  render-jobs.py --install on idc03) and card B as follow-up. Until
+  then expect intermittent timeouts whenever mddb-cms has an
+  embedding backlog; the job is otherwise healthy (last good run
+  produced correct findings: 6 groups, 3 cards).

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily market-news digest -> wiki News/Desks/Markets (07:30 ICT) (job:wiki-market-news-digest, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/wiki-market-news-digest.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job wiki-market-news-digest --host idc03 --unit %n
+Environment="BOARD_API=http://127.0.0.1:8787"

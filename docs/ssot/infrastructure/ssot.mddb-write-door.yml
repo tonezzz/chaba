@@ -2,8 +2,29 @@ title: MDDB Write Door Policy
 subtitle: Per-collection bank write policy enforced server-side by board-api POST /memory — declared here, enforced in scripts/board/board-api.py do_memory()
 icon: database
 version: 1
-last_updated: "2026-12-12"
+last_updated: "2026-12-13"
 card: nesttools-door-mddb-writes (SEC-1911, finding SEC-1901)
+
+lane_migration:
+  at: "2026-12-13"
+  card: migrate-agent-lane-mddb-writes-to-board-2c3e91 (SEC-2236)
+  note: >-
+    Chaba-side agent-lane writers migrated to POST /memory: the
+    devin-dispatch job-ledger writers (devin-dispatch.sh,
+    devin-dispatch-watch.sh, claude-dispatch.sh, job-run.sh,
+    runner-agent job_ledger_write, devin-dispatch-ledger-repair.py)
+    now upsert job/<id> in ada-ha-bank-devin-handoff via
+    bank/collection=devin-handoff with confirmed:true (the bank is
+    write_policy=confirmed; service writers assert it), and
+    dispatch_repos.bank_outcome_lessons + lesson-mddb-backfill.py
+    write devin-lesson-bank / chaba-lessons through the door. Shared
+    client: scripts/lib/memory_door.py. Residual direct writes:
+    devin-dispatch-watch mddb_add -> ada-ha-bank-devin-tony (bank
+    `devin` is writable=false — /memory refuses it; needs an owner
+    decision on whether service notes belong in a writable bank or a
+    different collection), and service-plane syncs
+    (sync-ada-memory-to-mddb, cms-*/telemetry writers) which are not
+    agent-lane surfaces.
 
 doctrine: |
   docs/kb/agent-tool-federation.md — "policy enforcement stays at the

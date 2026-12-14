@@ -1,0 +1,16 @@
+---
+gitops_version: "1.0"
+trigger_events:
+  - "pull_request"
+  - "push"
+  - "schedule"
+auto_labeling_enabled: true
+auto_comment_pr: true
+profile_routing:
+  - file_pattern: "infra/docs/ssot/infrastructure/**/*.yml"
+    profile: "full"
+  - file_pattern: "infra/wiki/**/*.wiki"
+    profile: "fast-lint"
+  - file_pattern: "gemini-colab-iac/**/*.tf"
+    profile: "infra-drift"
+default_profile: "auto-heal"

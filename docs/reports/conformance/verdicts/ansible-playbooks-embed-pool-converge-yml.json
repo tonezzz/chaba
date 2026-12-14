@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/embed-pool-converge.yml",
+  "purpose": "Converge embed-pool-shim.service env drop-ins (and the canonical unit file) to docs/ssot/infrastructure/ssot.embed-pool.yml via scripts/embed-pool-render.py",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Registered in ssot.ansible-change-procedure.yml playbook_registry (line ~65) with accurate one-line contract — the only one of these five units that is",
+    "SSOT-driven converge done right: desired state rendered from ssot.embed-pool.yml by scripts/embed-pool-render.py (exists), legacy hand-managed drop-ins removed on apply, canonical unit file deployed from ansible/files/<host>/user-units/",
+    "Targets the dedicated embed_pool_shim inventory group (idc03 only, mirrors ssot.embed-pool.yml pool.shim.host) — narrow scope, no blanket run; end_host skips non-shim hosts",
+    "Apply-gated (embed_pool_apply=true) with report-mode default; converge-check runs --check --diff so drift shows without writing; .d/ paths correctly keep auto-apply blocked per MANUAL_PATTERNS",
+    "Consumer-grade verify: asserts live shim /health upstreams + defer_upstreams match the rendered plan after flush_handlers — producer AND consumer proof per verification_standard",
+    "Declared in ssot.audit.hosts.yml (embed-pool-shim.service note references this playbook + renderer + legacy drop-in removal); handlers (user daemon-reload + restart) fire only on real change",
+    "Header documents the stateless-shim restart tradeoff and rollback path"
+  ],
+  "drift_or_risk": [
+    "Minor: no explicit approval/card_id gate like the *_approved pattern — but this is a converge playbook (copy+notify), consistent with deploy-mcp-scripts.yml 'the copy IS the converge' precedent; apply var + human-review-by-design (.d/ MANUAL_PATTERNS) is the declared gate. Not drift."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read (141 lines); inventory embed_pool_shim group verified (hosts.yml ~line 135); playbook_registry entry verified; ssot.embed-pool.yml + scripts/embed-pool-render.py + ansible/files/idc03/user-units/embed-pool-shim.service presence implied by code paths; yaml.safe_load OK"
+}

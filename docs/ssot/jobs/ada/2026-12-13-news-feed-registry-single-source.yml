@@ -1,0 +1,66 @@
+title: News feed registry — single source for feed URLs
+subtitle: card news-feed-registry-single-source — news-feeds.json is the canonical feed registry
+icon: newspaper
+version: 1
+
+card: news-feed-registry-single-source
+date: 2026-12-13
+dispatch: 20261213-164224-today-verified-2026-12-13-scri
+
+question: |
+  scripts/ada/news-feeds.json fin-* entries and scripts/ada/market-news-feeds.json
+  'feeds' arrays carried the SAME 7 URLs (gn-fin-{gold,thb,set,dollar,oil}-en,
+  gn-fin-th-th, kaohoon-finance) with a 'change both together' comment —
+  two copies of truth = guaranteed drift (e.g. a OPS-2323 Thai xau feed
+  would need editing both).
+
+deliverable: |
+  * scripts/ada/news-feeds.json — canonical registry. The 7 fin feeds gained
+    "market": true; _comment documents the registry role. Schema otherwise
+    unchanged — news-fetch.py ignores unknown keys, WP ingest untouched.
+  * scripts/ada/market-news-feeds.json — shrunk to a page->feed-name map:
+    market-report.feeds is now a list of 7 feed NAMES, no URLs. Still carries
+    interval_min/since_hours/max_items/_require_default per page.
+  * scripts/ada/market-news-update.py — loads the registry via load_feed_registry()
+    (env NEWS_FEEDS, default sibling news-feeds.json) and resolve_feeds()
+    normalizes entries to (name, url) pairs. Accepts bare names, legacy
+    [name, url] pairs, and {name, url} dicts — so old configs, the live
+    MDDB 'market-report:news' registry doc (which stored pairs), --feed
+    overrides, and MARKET_NEWS_FEEDS env override all keep working.
+  * Registry write-back canonicalization (canonical_declared): the MDDB doc
+    now stores feed NAMES when they match registry entries, not frozen URL
+    pairs — otherwise the doc's pair-override would have beaten the seed
+    forever and news-feeds.json URL edits would never reach the market block.
+    Ad-hoc pairs not in the registry stay pairs (deliberate overrides still work).
+  * docs/ssot/infrastructure/ssot.jobs.yml — market-news-refresh note updated.
+
+not_done: |
+  * experiments/gold-thb-usd-causality/news_sentiment.py ASSETS queries remain a
+    THIRD copy of similar Google News queries — intentionally left alone: it
+    builds URLs from query+gl+ceid (not copied URLs), needs per-asset
+    lookback/require_any/drop_title_re knobs the feed schema lacks, and lab
+    point-in-time autonomy justifies its own copy. Optional future
+    consolidation: a shared query->URL builder, not a shared feed list.
+
+verify: |
+  * python3 -m py_compile market-news-update.py news-fetch.py; both JSONs parse.
+  * resolve/effective_config unit-checked in-process: 7 names -> 7 URLs;
+    legacy pairs pass through; pairs matching registry collapse to names in
+    declared write-back; ad-hoc pair preserved.
+  * news-fetch.py --dry-run (all 25 feeds): fin-* feeds fetch + filter fine;
+    gn-fin-thb-en '0 kept of 100' is correct — all require-matching items are
+    >48h old (freshest 12-10, cutoff 12-11); recent items are Bybit converter
+    spam the regex rejects. gn-fin-set-en 0 items = weekend-thin, known.
+  * market-news-update.py --dry-run --force: resolved all 7 names, fetched live
+    RSS (gn-fin-th-th hit a transient Google 429 — warn+continue by design),
+    rendered en+th <!-- market:news --> blocks, footer lists feed names.
+    MDDB registry read worked; dry-run wrote nothing.
+
+notes: |
+  * Deploy note (per repo convention): hosts need the new files via their
+    chaba checkout sync (chaba-repo-sync.timer) — market-news-refresh runs on
+    idc03 from ~/CascadeProjects/chaba. market:true feeds also flow to WP via
+    the unchanged hourly wp-news-fetch.
+  * First post-merge run self-heals the live registry doc: its stored URL
+    pairs resolve, then write_state stores names — from run 2 onward the doc
+    carries names only.

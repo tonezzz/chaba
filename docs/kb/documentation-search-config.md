@@ -4,6 +4,26 @@ category: operations
 
 # Related Documentation
 
+> **Current access (2026-12-13)** — everything below predates the MDDB
+> plane split and host migrations (`chaba-kbman`, `tony-omen.local`,
+> docker-compose, port 3002 are all historical). MDDB is now tailnet
+> quadlets with per-collection planes — pick by collection, not by
+> "the" endpoint:
+>
+> | plane | port | collections |
+> |---|---|---|
+> | memory/primary | :11023 | `ada-ha-bank-*`, `devin-lesson-bank` |
+> | ops | :11025 | `ada-ha-events-*`, `ada-ha-actions-*`, `ada-ha-snapshots-*`, `ada-ha-recall-summary-*`, `ada-ha-scenario-reports`, `yomi-digest` |
+> | logs | :11026 | `host-logs`, `device-telemetry`, `host-logs-state`, `ops-digests` |
+> | content/CMS | :11027 | `ada-cms-*`, `chaba-*`, `kb-*`, `documents`, `infrastructure-ssot`, `chaba-lessons` |
+>
+> Bases: `http://100.102.134.91:<port>/v1` (memory/logs/content on
+> idc03) and `http://100.123.163.11:11025/v1` (ops on idc02). Full map
+> + routing helpers: `docs/kb/mddb-ops-split.md` (top section) and
+> ada-voice `backend/mddb_planes.py`. The mddb MCP (`:9000`) fronts
+> the memory plane only (MEM-2249) — for kb-*/chaba-*/ada-cms-*
+> collections use REST on :11027, not MCP.
+
 - **MDDB Implementation**: docs/kb/mddb-implementation-complete.md
 - **Multi-Project Implementation**: docs/kb/mddb-multi-project-implementation.md
 - **SSOT-MDDB Integration**: docs/kb/ssot-mddb-integration-assessment.md
@@ -115,7 +135,7 @@ curl -X POST http://tony-omen.local:11023/v1/vector-reindex \
 
 **When performing documentation searches:**
 
-1. **Primary choice**: Use MDDB semantic search via MCP (`mcp_call_tool mddb semantic_search`)
+1. **Primary choice**: Plane-aware MDDB search — content collections (`kb-*`, `chaba-*`, `ada-cms-*`, `infrastructure-ssot`) via REST `vector-search` on **:11027**; memory banks via MCP/REST on :11023. The mddb MCP fronts :11023 only, so it cannot reach content collections (MEM-2249)
 2. **Secondary choice**: Use SSOT pattern matching (via ssot-search skill) for exact YAML searches
 3. **Tertiary choice**: Fall back to the MCP docs server (`@devista/docs-mcp`) only if MDDB is unavailable or fails, with user confirmation per Service Failure and Fallback Procedures
 4. **Traditional tools**: Only use grep/read/find after attempting the above and identifying the specific issue

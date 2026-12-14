@@ -1,0 +1,11 @@
+---
+webhook_enabled: true
+# Set via environment variable WEBHOOK_URL or GitHub Actions Secret
+webhook_url: "{{ lookup('env', 'CONTROL_PANE_WEBHOOK_URL') | default('', true) }}"
+notify_on:
+  - terraform_drift
+  - spend_threshold_exceeded
+  - convergence_failure
+slack_channel_override: "#infra-alerts"
+discord_embed_color: 15158332 # Red / Danger
+pagerduty_severity: "warning"

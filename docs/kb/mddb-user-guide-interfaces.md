@@ -2,13 +2,23 @@
 category: operations
 ---
 
+> **Current access (2026-12-13)** — the `tony-omen.local`/`:3002`/`:9001`
+> endpoints below are pre-split/pre-migration (the :3002 web UI is
+> retired). MDDB is now tailnet quadlets with per-collection planes —
+> memory `:11023` (`ada-ha-bank-*`), ops `:11025` (`ada-ha-*` telemetry,
+> scenario-reports), logs `:11026` (`host-logs`, `device-telemetry`),
+> content `:11027` (`kb-*`, `chaba-*`, `ada-cms-*`, `infrastructure-ssot`).
+> REST base `http://<plane-host>:<port>/v1` — plane table in
+> `docs/kb/mddb-ops-split.md`. The mddb MCP (`:9000`) fronts the memory
+> plane only; content collections need REST on :11027 (MEM-2249).
+
 # Web UI: Open browser and use search interface
 
 # MCP Integration: Use via AI assistants
 
-curl -X POST http://tony-omen.local:11023/v1/vector-search \
+curl -X POST http://100.102.134.91:11027/v1/vector-search \
 -H "Content-Type: application/json" \
--d '{"query":"mcp infrastructure configuration","limit":5,"collection":"ssot-infrastructure"}'
+-d '{"query":"mcp infrastructure configuration","limit":5,"collection":"infrastructure-ssot"}'
 
 ````
 
@@ -32,7 +42,7 @@ curl -X POST http://tony-omen.local:11023/v1/vector-search \
 
 ### MCP Integration
 
-**Server**: mddb (http://localhost:9001)
+**Server**: mddb MCP `:9000` — fronts the memory plane (:11023) only; content collections (`kb-*`, `chaba-*`, `ada-cms-*`) are NOT reachable via MCP, use REST :11027 (MEM-2249)
 
 **Tools Available**:
 - `vector_search`: Semantic search across collections
@@ -68,7 +78,7 @@ mcp_call_tool("mddb", "list_collections", {})
 
 ### REST API
 
-**Endpoint**: http://tony-omen.local:11023/
+**Endpoint**: plane-aware — `http://<plane-host>:<port>/v1`; memory/content examples below use :11023/:11027 respectively (see banner)
 
 **Key Endpoints**:
 

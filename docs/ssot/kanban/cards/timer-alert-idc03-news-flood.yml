@@ -1,7 +1,7 @@
 id: timer-alert-idc03-news-flood
 title: Timer news-flood on idc03 failing
 column: done
-updated: 2026-12-12 21:16
+updated: 2026-12-14 10:37
 priority: high
 tags:
 - timer-alert
@@ -41,5 +41,31 @@ comms:
 - at: 2026-12-12 21:16
   from: tony
   text: closed by tony
+- at: 2026-12-13 19:17
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 19:17
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 19:05) of `news-flood.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u news-flood.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 19:27
+  from: devin
+  text: '[still suspicious] Last run (12-13 19:05) of `news-flood.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u news-flood.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 01:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-14 10:37
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-14 10:04 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-14 10:37
+  from: tony
+  text: closed by tony
 action:
   status: done
+spec: Investigate why the user-level systemd timer service `news-flood.service` on host `idc03` failed with a non-zero
+  exit code during its last run on 2026-12-13 19:05, using `journalctl --user -u news-flood.service` as indicated
+  in the fleet ops repository chaba. The host is idc03 and the repo is chaba, which covers systemd services and
+  timers for fleet ops. The done-condition is verified when the root cause in the journal logs is identified and
+  documented or resolved, ensuring subsequent timer runs execute successfully without exit-code failures. No other
+  hosts or repositories are involved.
