@@ -13,6 +13,22 @@ All three label families are always computed (add_labels/base_rates);
 --label only selects which one the walk-forward models and which output
 files are written, so up/dn/abs2 hazard CSVs coexist.
 
+--leg {usd,thb} (gold-jump-hazard-thb-leg, OPS-2340) picks the price
+leg the labels/features are computed on:
+  usd (default): master = data/xau_usd.csv (2011-06+), thb_ret from
+    data/usd_thb.csv — unchanged OPS-2300/2309 behavior and filenames.
+  thb          : master = inner-join of data/xau_usd_spliced.csv
+    (1991+, GC=F after 2000-08) and data/usd_thb_x_full.csv (Yahoo
+    THB=X, 2003-12+) -> xau_thb = xau*thb on THB-per-oz-gold terms.
+    Label target = xaut_ret (log returns of XAU/THB); recon showed
+    +20% more h5 up-jump events than the USD leg on the overlap
+    window. Adds baht-stress features (extended USDTHB vol/momentum
+    + thb_dd52 drawdown-from-high) and xaut_* engineered features;
+    B_credit_fred is identical so credit-leg transfer is directly
+    comparable. Output files are suffixed thb_: jump_hazard_thb_{label}.csv,
+    jump_hazard_report_thb_{label}.json,
+    jump_hazard_preds_thb_{label}_*.csv.
+
 Features (existing collectors only, all point-in-time):
   gold leg : realized vol 5/20/60d + vol-of-vol, rv5/rv60, momentum 5/20d
   thb leg  : USDTHB realized vol 20/60d + 5d momentum (data/usd_thb.csv)
@@ -74,6 +90,7 @@ Usage:
     .venv/bin/python research/jump_hazard.py                 # up label
     .venv/bin/python research/jump_hazard.py --label dn      # down-jumps
     .venv/bin/python research/jump_hazard.py --label abs2    # |r| jumps
+    .venv/bin/python research/jump_hazard.py --leg thb       # THB leg
     .venv/bin/python research/jump_hazard.py --skip-fred     # phase 1 only
     .venv/bin/python research/jump_hazard.py --refresh-fred  # refetch FRED
 """
@@ -129,6 +146,21 @@ PHASE1_FEATURES = [
     "gld_premium", "gld_tonnes_chg5",
     "knn_dist_pct",
 ]
+PHASE1_THB_FEATURES = [
+    # XAU/THB (THB per oz gold) local dynamics — the label target leg
+    "xaut_rv5", "xaut_rv20", "xaut_rv60", "xaut_vov", "xaut_rv_ratio",
+    "xaut_mom5", "xaut_mom20",
+    # USD-gold component still drives the THB-leg price
+    "xau_rv20", "xau_mom5",
+    # baht leg: USDTHB vol/momentum + depreciation depth (thb_dd52)
+    "thb_rv5", "thb_rv20", "thb_rv60", "thb_rv_ratio",
+    "thb_mom5", "thb_mom20", "thb_dd52",
+    # shared aux features (same PIT conventions as the USD leg)
+    "cot_mm_pctile",
+    "sent_xau", "sent_thb",
+    "gld_premium", "gld_tonnes_chg5",
+    "knn_dist_pct",
+]
 PHASE2_FEATURES = [
     "fred_hy_oas", "fred_hy_oas_d20",
     "fred_baa10y", "fred_baa10y_d20",
@@ -139,9 +171,16 @@ PHASE2_FEATURES = [
     "fred_stlfsi", "fred_stlfsi_d20",
 ]
 FEATURE_SETS = {
-    "A_gold_local": PHASE1_FEATURES,
-    "B_credit_fred": PHASE2_FEATURES,
-    "AB_combined": PHASE1_FEATURES + PHASE2_FEATURES,
+    "usd": {
+        "A_gold_local": PHASE1_FEATURES,
+        "B_credit_fred": PHASE2_FEATURES,
+        "AB_combined": PHASE1_FEATURES + PHASE2_FEATURES,
+    },
+    "thb": {
+        "A_thb_local": PHASE1_THB_FEATURES,
+        "B_credit_fred": PHASE2_FEATURES,
+        "AB_thb_combined": PHASE1_THB_FEATURES + PHASE2_FEATURES,
+    },
 }
 
 
@@ -165,6 +204,39 @@ def load_thb_returns(data, index):
           .set_index("date")["close"].astype(float))
     r = np.log(px).diff().rename("thb_ret")
     return r.reindex(index)
+
+
+def load_thb_leg(data):
+    """THB-leg master frame (OPS-2340): XAU/THB = xau * usdthb.
+
+    Inner-joins data/xau_usd_spliced.csv (1991+, GC=F after 2000-08-30)
+    and data/usd_thb_x_full.csv (Yahoo THB=X, 2003-12+) on date — the
+    recon overlap window (~5,084 days). Columns:
+      xau_ret  USD-gold log returns (feature leg)
+      xaut_ret XAU/THB log returns — the --leg thb label target
+      thb_ret  USDTHB log returns
+      thb_px   USDTHB close (level, for drawdown features)
+    """
+    xau_f = data / "xau_usd_spliced.csv"
+    thb_f = data / "usd_thb_x_full.csv"
+    if not xau_f.exists() or not thb_f.exists():
+        raise SystemExit(
+            f"--leg thb needs {xau_f.name} and {thb_f.name} in {data}")
+    xau = (pd.read_csv(xau_f, parse_dates=["date"])
+           .sort_values("date").drop_duplicates("date")
+           .set_index("date")["close"].astype(float))
+    thb = (pd.read_csv(thb_f, parse_dates=["date"])
+           .sort_values("date").drop_duplicates("date")
+           .set_index("date")["close"].astype(float))
+    j = pd.concat([xau.rename("x"), thb.rename("t")], axis=1,
+                  sort=True).dropna()
+    xaut = j["x"] * j["t"]
+    df = pd.DataFrame(index=j.index)
+    df["xau_ret"] = np.log(j["x"]).diff()
+    df["xaut_ret"] = np.log(xaut).diff()
+    df["thb_ret"] = np.log(j["t"]).diff()
+    df["thb_px"] = j["t"]
+    return df.dropna(subset=["xaut_ret"])
 
 
 def load_cot_pctile(data, index):
@@ -294,20 +366,22 @@ def load_fred_features(data, index, refresh=False):
 
 
 # ------------------------------------------------------- kNN anomaly dist
-def knn_dist_percentile(df, months_eval):
+def knn_dist_percentile(df, months_eval, pair=("thb_ret", "xau_ret")):
     """PIT k-NN neighbor-distance percentile per trended_anomaly.py.
 
-    Feature vector = trailing KNN_WINDOW daily (thb_ret, xau_ret) pairs
-    flattened (2*KNN_WINDOW dims). For each eval month, scaler+kNN are fit
-    on the trailing KNN_LOOKBACK feature rows before the month; the test
-    day's distance to its KNN_K-th neighbor is expressed as a percentile
-    of the training distances (0-1, bounded, regime-relative).
+    Feature vector = trailing KNN_WINDOW daily returns pairs flattened
+    (2*KNN_WINDOW dims; default (thb_ret, xau_ret) — the USD-leg
+    convention; --leg thb passes ("thb_ret", "xaut_ret")). For each
+    eval month, scaler+kNN are fit on the trailing KNN_LOOKBACK feature
+    rows before the month; the test day's distance to its KNN_K-th
+    neighbor is expressed as a percentile of the training distances
+    (0-1, bounded, regime-relative).
     """
-    need = ["xau_ret", "thb_ret"]
+    need = list(pair)
     sub = df[need].dropna()
     if len(sub) < KNN_WINDOW + KNN_K + 30:
         return pd.Series(np.nan, index=df.index, name="knn_dist_pct")
-    rets = sub[["thb_ret", "xau_ret"]].values
+    rets = sub[list(pair)].values
     dates = sub.index
     X = []
     xdates = []
@@ -345,9 +419,9 @@ def knn_dist_percentile(df, months_eval):
 
 
 # ------------------------------------------------------------------ labels
-def add_labels(df):
+def add_labels(df, ret_col="xau_ret"):
     """Forward-looking jump labels; NaN where the horizon is truncated."""
-    r = df["xau_ret"]
+    r = df[ret_col]
     n = len(r)
     out = pd.DataFrame(index=df.index)
     for h in HORIZONS:
@@ -645,21 +719,37 @@ def main():
     ap.add_argument("--data", default=str(DATA))
     ap.add_argument("--skip-fred", action="store_true")
     ap.add_argument("--refresh-fred", action="store_true")
-    ap.add_argument("--sets", default="A_gold_local,B_credit_fred,AB_combined")
     ap.add_argument("--models", default="lr,hgb")
     ap.add_argument("--label", default="up", choices=["up", "dn", "abs2"])
+    ap.add_argument("--leg", default="usd", choices=["usd", "thb"])
+    ap.add_argument("--sets", default=None,
+                    help="comma list; default = all sets for --leg")
     args = ap.parse_args()
     LABEL = args.label
+    LEG = args.leg
+    # output tag: usd leg keeps the OPS-2309 filenames verbatim so the
+    # accumulating daily series is undisturbed; thb leg is suffixed.
+    TAG = LABEL if LEG == "usd" else f"thb_{LABEL}"
+    RET_COL = "xau_ret" if LEG == "usd" else "xaut_ret"
 
     data = Path(args.data)
-    sets = [s.strip() for s in args.sets.split(",") if s.strip()]
+    fsets = FEATURE_SETS[LEG]
+    sets = ([s.strip() for s in args.sets.split(",") if s.strip()]
+            if args.sets else list(fsets))
+    bad = [s for s in sets if s not in fsets]
+    if bad:
+        raise SystemExit(
+            f"unknown sets for leg {LEG}: {bad} (valid: {list(fsets)})")
     models = [m.strip() for m in args.models.split(",") if m.strip()]
 
-    print(f"[jump_hazard] data={data}")
-    df = load_xau_returns(data)
-    print(f"  xau returns: {len(df)} days "
+    print(f"[jump_hazard] leg={LEG} label={LABEL} data={data}")
+    if LEG == "usd":
+        df = load_xau_returns(data)
+        df["thb_ret"] = load_thb_returns(data, df.index)
+    else:
+        df = load_thb_leg(data)
+    print(f"  returns: {len(df)} days "
           f"{df.index.min().date()}..{df.index.max().date()}")
-    df["thb_ret"] = load_thb_returns(data, df.index)
     df = df.join(load_cot_pctile(data, df.index))
     df = df.join(load_sentiment(data, df.index))
     df = df.join(load_gld_basis(data, df.index))
@@ -678,6 +768,25 @@ def main():
     df["thb_rv60"] = t.rolling(60, min_periods=45).std()
     df["thb_mom5"] = t.rolling(5, min_periods=3).sum()
 
+    if LEG == "thb":
+        # XAU/THB engineered features (mirror the xau_* block) +
+        # extended baht-leg features. thb_dd52 = USDTHB drawdown from
+        # its trailing-52w high (<=0; 0 = baht at cyclical weakness).
+        rt = df["xaut_ret"]
+        df["xaut_rv5"] = rt.rolling(5).std()
+        df["xaut_rv20"] = rt.rolling(20).std()
+        df["xaut_rv60"] = rt.rolling(60).std()
+        df["xaut_vov"] = df["xaut_rv20"].rolling(60).std()
+        df["xaut_rv_ratio"] = df["xaut_rv5"] / df["xaut_rv60"]
+        df["xaut_mom5"] = rt.rolling(5).sum()
+        df["xaut_mom20"] = rt.rolling(20).sum()
+        df["thb_rv5"] = t.rolling(5, min_periods=4).std()
+        df["thb_rv_ratio"] = df["thb_rv5"] / df["thb_rv60"]
+        df["thb_mom20"] = t.rolling(20, min_periods=15).sum()
+        df["thb_dd52"] = (df["thb_px"]
+                          / df["thb_px"].rolling(
+                              252, min_periods=126).max() - 1.0)
+
     # ---- phase-2 FRED features ----
     fred_df = pd.DataFrame(index=df.index)
     if not args.skip_fred:
@@ -693,17 +802,20 @@ def main():
     print("  computing kNN anomaly distance (monthly walk-forward)...")
     months_all = pd.Series(df.index).dt.to_period("M").unique()
     # only need it for months that will be predicted; compute for all
-    df["knn_dist_pct"] = knn_dist_percentile(df, months_all)
+    knn_pair = ("thb_ret", "xau_ret") if LEG == "usd" \
+        else ("thb_ret", "xaut_ret")
+    df["knn_dist_pct"] = knn_dist_percentile(df, months_all, pair=knn_pair)
     print(f"  knn_dist_pct coverage: {df['knn_dist_pct'].notna().mean():.2f}")
 
     # ---- labels ----
-    df = df.join(add_labels(df))
+    df = df.join(add_labels(df, RET_COL))
 
     report = {
         "generated_at": str(pd.Timestamp.now()),
         "data_span": [str(df.index.min().date()), str(df.index.max().date())],
         "n_days": int(len(df)),
-        "params": {"label": LABEL, "train_days": TRAIN_DAYS,
+        "params": {"leg": LEG, "label": LABEL, "ret_col": RET_COL,
+                   "train_days": TRAIN_DAYS,
                    "min_train_days": MIN_TRAIN_DAYS,
                    "min_pos": MIN_POS, "up_jump": UP_JUMP,
                    "knn_window": KNN_WINDOW, "knn_k": KNN_K},
@@ -714,9 +826,8 @@ def main():
     all_preds = {}
     oos = df.copy()
     for sname in sets:
-        fcols = [c for c in FEATURE_SETS[sname]
-                 if c in df.columns]
-        missing = [c for c in FEATURE_SETS[sname] if c not in df.columns]
+        fcols = [c for c in fsets[sname] if c in df.columns]
+        missing = [c for c in fsets[sname] if c not in df.columns]
         if missing:
             print(f"  set {sname}: MISSING cols {missing}")
         for h in HORIZONS:
@@ -724,7 +835,7 @@ def main():
             for mk in models:
                 key = f"{sname}|h{h}|{mk}"
                 ckpt = (data /
-                        f"jump_hazard_preds_{LABEL}_{sname}_h{h}_{mk}.csv")
+                        f"jump_hazard_preds_{TAG}_{sname}_h{h}_{mk}.csv")
                 if ckpt.exists():
                     p_old = pd.read_csv(ckpt, parse_dates=["date"]
                                         ).set_index("date").iloc[:, 0]
@@ -780,7 +891,7 @@ def main():
     # exists, keep its primary_choice so jump_hazard_{label}.csv does not
     # silently swap model definitions mid-series (all combos are still
     # reported; model_h* columns record the choice per run).
-    report_path = data / f"jump_hazard_report_{LABEL}.json"
+    report_path = data / f"jump_hazard_report_{TAG}.json"
     if report_path.exists():
         try:
             prev = json.loads(report_path.read_text())
@@ -795,16 +906,19 @@ def main():
             print(f"  WARN sticky-primary load failed: {e}",
                   file=sys.stderr)
 
-    # ---- jump_hazard_{label}.csv ----
+    # ---- jump_hazard_{tag}.csv ----
     out = pd.DataFrame(index=df.index)
     out["xau_ret"] = df["xau_ret"]
+    if LEG == "thb":
+        out["xaut_ret"] = df["xaut_ret"]
+        out["thb_ret"] = df["thb_ret"]
     for h in HORIZONS:
         if best[h]:
             # key format: set|h<h>|<model>
             parts = best[h].split("|")
             pcol = f"p_{parts[0]}_h{parts[1][1:]}_{parts[2]}"
-            out[f"p_{LABEL}_h{h}"] = oos[pcol]
-            out[f"score_h{h}"] = trailing_pct(out[f"p_{LABEL}_h{h}"])
+            out[f"p_{TAG}_h{h}"] = oos[pcol]
+            out[f"score_h{h}"] = trailing_pct(out[f"p_{TAG}_h{h}"])
             out[f"model_h{h}"] = best[h]
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
@@ -819,7 +933,7 @@ def main():
             contrib_note.append(
                 f"h{h}: primary {key} is not LR — no additive contributions")
             continue
-        fcols = [c for c in FEATURE_SETS[sname] if c in df.columns]
+        fcols = [c for c in fsets[sname] if c in df.columns]
         contrib, stats = lr_walk_contribs(df, fcols, f"y_{LABEL}_h{h}")
         out[f"top_pos_h{h}"] = contrib["top_pos"]
         out[f"top_neg_h{h}"] = contrib["top_neg"]
@@ -829,8 +943,8 @@ def main():
     if contrib_note:
         out.attrs["contrib_note"] = "; ".join(contrib_note)
 
-    out.to_csv(data / f"jump_hazard_{LABEL}.csv")
-    print(f"  wrote {data / f'jump_hazard_{LABEL}.csv'} ({len(out)} rows)")
+    out.to_csv(data / f"jump_hazard_{TAG}.csv")
+    print(f"  wrote {data / f'jump_hazard_{TAG}.csv'} ({len(out)} rows)")
 
     # ---- event study on primary score ----
     event = {}
@@ -840,12 +954,13 @@ def main():
             d["_score_pct"] = d[f"score_h{h}"]
             if LABEL == "abs2":
                 # abs2 jumps are the largest |r| days, not signed returns
-                d["_jump_ret"] = d["xau_ret"].abs()
+                d["_jump_ret"] = d[RET_COL].abs()
                 event[f"h{h}"] = event_study(d, "_score_pct",
                                              jump_ret_col="_jump_ret")
             else:
                 event[f"h{h}"] = event_study(
-                    d, "_score_pct", ascending=(LABEL == "dn"))
+                    d, "_score_pct", jump_ret_col=RET_COL,
+                    ascending=(LABEL == "dn"))
     report["event_study"] = event
     report["primary_choice"] = {f"h{h}": best[h] for h in HORIZONS}
     report["contrib_note"] = contrib_note
