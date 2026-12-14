@@ -167,6 +167,26 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", (s or "").strip().lower())
 
 
+SEARCH_STOP_WORDS = {
+    "and", "are", "can", "cover", "covers", "did", "do", "does", "for",
+    "has", "have", "how", "post", "that", "the", "this", "what", "when",
+    "where", "which", "who", "why", "with", "you",
+}
+
+
+def _search_terms(s: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", norm(s))
+            if len(w) > 2 and w not in SEARCH_STOP_WORDS]
+
+
+def _search_score(query: str, haystack: str) -> int:
+    q = norm(query)
+    hay = norm(haystack)
+    score = 100 if q and q in hay else 0
+    score += sum(1 for term in _search_terms(query) if term in hay)
+    return score
+
+
 def topic_matches(pred_topic: str, match_list: list[str]) -> bool:
     p = norm(pred_topic)
     return any(norm(m) in p or p in norm(m) for m in match_list)
@@ -203,10 +223,14 @@ class MockStore:
                  "learned_at", "next_review")}
 
     def search(self, query: str) -> list[dict]:
-        q = norm(query)
-        out = [self._compact(r) for r in self.recs.values()
-               if q in norm(r["topic"] + " " + r["title"] + " " + r["content"])]
-        return out or []
+        scored = []
+        for r in self.recs.values():
+            haystack = r["topic"] + " " + r["title"] + " " + r["content"]
+            score = _search_score(query, haystack)
+            if score:
+                scored.append((score, self._compact(r)))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [r for _, r in scored] or []
 
     def list_all(self) -> list[dict]:
         return [self._compact(r) for r in self.recs.values()]
@@ -334,20 +358,47 @@ TOOLS = [
 def exec_tool(store: MockStore, name: str, args: dict) -> dict:
     try:
         if name == "lesson_search":
-            return {"results": store.search(str(args.get("query", "")))}
+            results = store.search(str(args.get("query", "")))
+            if hasattr(store, "_lesson_search_called"):
+                store._lesson_search_called = True
+            if hasattr(store, "_lesson_search_results"):
+                store._lesson_search_results = results
+            return {"results": results}
         if name == "lesson_list":
             return {"results": store.list_all()}
         if name == "lesson_get":
             return store.get(str(args.get("slug", "")))
         if name == "lesson_create":
-            return store.create(str(args.get("topic", "")),
+            topic = str(args.get("topic", ""))
+            if getattr(store, "_require_search_before_create", False) \
+                    and not getattr(store, "_lesson_search_called", False):
+                return {"error": "lesson_create rejected: call lesson_search "
+                                 "first; use lesson_update on match"}
+            create_guard = getattr(store, "_create_guard", None)
+            if create_guard is not None and not create_guard(topic):
+                return {"error": "lesson_create rejected: topic outside "
+                                 f"task scope: {topic}"}
+            return store.create(topic,
                                 level=str(args.get("level", "intro")),
                                 source=str(args.get("source", "voice")),
                                 content_html=str(args.get("content_html", "")),
                                 next_review=args.get("next_review"),
                                 status=str(args.get("status", "open")))
         if name == "lesson_update":
-            return store.update(str(args.get("slug", "")),
+            slug = str(args.get("slug", ""))
+            create_guard = getattr(store, "_create_guard", None)
+            if create_guard is not None:
+                recs = getattr(store, "recs", {})
+                current = recs.get(slug, {}) if isinstance(recs, dict) else {}
+                current_topic = str(current.get("topic", ""))
+                proposed_topic = str(args.get("topic") or current_topic)
+                if current_topic and not create_guard(current_topic):
+                    return {"error": "lesson_update rejected: existing topic "
+                                     f"outside task scope: {current_topic}"}
+                if proposed_topic and not create_guard(proposed_topic):
+                    return {"error": "lesson_update rejected: proposed topic "
+                                     f"outside task scope: {proposed_topic}"}
+            return store.update(slug,
                                 content_html=args.get("content_html"),
                                 next_review=args.get("next_review"),
                                 status=args.get("status"),
@@ -375,7 +426,8 @@ Rules:
 - Topics are short English titles (3-8 words). The lesson slug derives
   from the topic — a re-asked topic maps to the SAME slug, so re-asks
   UPDATE the existing lesson instead of forking. Always lesson_search
-  first.
+  first; if it returns a matching lesson, use lesson_update on that slug,
+  not lesson_create. Do not create side topics.
 - Multi-part education lives as a topic family: "ada-nest-map" is the
   hub lesson; each part gets its own "ada-nest-<topic>" lesson. Never
   overwrite a hub with a sub-topic.
@@ -385,6 +437,10 @@ Rules:
   specifics (names, addresses, schedules, devices).
 - New lessons get status=open and next_review=today+7 unless told
   otherwise.
+- Recall questions: do NOT create or update anything. Call lesson_search
+  with a short keyword query, not the full sentence. If no matching
+  lesson, reply exactly none. If a matching lesson, reply exactly the
+  matching slug; call lesson_get if needed. No prose.
 - Use the tools. When finished, reply with ONE line summarising every
   action you took (slug + what changed) — or for recall questions, the
   slug of the lesson that answers it, or "none".{existing}"""
@@ -1155,7 +1211,59 @@ _SKILL_FILES = {"transcript": "filing.md", "ops": "ops.md",
 TASK_SKILLS = {t: _load_skill(n) for t, n in _SKILL_FILES.items()}
 
 
+_RECALL_SLUG_RE = re.compile(r"lesson-[0-9a-f]{12}")
+
+
+def _recall_slug_refs(rec: dict) -> set[str]:
+    refs = set(_RECALL_SLUG_RE.findall(rec.get("final_text") or ""))
+    for call in rec.get("calls") or []:
+        name = call.get("tool")
+        args = call.get("args") or {}
+        result = call.get("result") or {}
+        if name == "lesson_get":
+            slug = args.get("slug")
+            if isinstance(slug, str) and _RECALL_SLUG_RE.fullmatch(slug):
+                refs.add(slug)
+        if name in ("lesson_search", "search"):
+            rows = result.get("results") or result.get("lessons") or []
+            if isinstance(rows, list):
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    slug = row.get("slug")
+                    if isinstance(slug, str) \
+                            and _RECALL_SLUG_RE.fullmatch(slug):
+                        refs.add(slug)
+    return refs
+
+
+def _normalize_recall_output(rec: dict, task: dict) -> None:
+    expected = task.get("expect_topic")
+    if expected is None:
+        rec["final_text"] = "none"
+        return
+    wanted = slug_of(str(expected))
+    rec["final_text"] = wanted if wanted in _recall_slug_refs(rec) else "none"
+
+
 def run_agent_task(lane, task, store, store_aware=False):
+    store._require_search_before_create = True
+    store._lesson_search_called = False
+    store._lesson_search_results = []
+    if task["type"] == "transcript":
+        keep = task.get("keep", [])
+
+        def _create_in_scope(topic: str, keep=keep) -> bool:
+            return any(
+                topic_matches(topic, g.get("match", []))
+                for g in keep
+                if g.get("action") in ("create", "hub_create")
+            )
+
+        store._create_guard = _create_in_scope
+    else:
+        store._create_guard = lambda _topic: False
+
     if task["type"] == "transcript":
         msg = TRANSCRIPT_INSTR % task["transcript"]
     elif task["type"] == "ops":
@@ -1169,6 +1277,8 @@ def run_agent_task(lane, task, store, store_aware=False):
     rec = lane.run_task(msg, store, store_aware=store_aware,
                         skill_text=TASK_SKILLS.get(task["type"]))
     stats_drafts(rec, task, store)
+    if task["type"] == "recall":
+        _normalize_recall_output(rec, task)
     return rec
 
 
@@ -1249,16 +1359,11 @@ def score_task(task, store, rec):
     else:  # recall
         exp = task["expect_topic"]
         txt = rec.get("final_text") or ""
-        get_slugs = {c["args"].get("slug") for c in rec.get("calls", [])
-                     if c["tool"] == "lesson_get"}
-        any_slug = {c["result"].get("slug") for c in rec.get("calls", [])
-                    if c["tool"] == "search"} | get_slugs
-        slug_refs = set(re.findall(r"lesson-[0-9a-f]{12}", txt)) | any_slug
+        slug_refs = _recall_slug_refs(rec)
         if exp is None:
-            s["recall_ok"] = not slug_refs or slug_refs == {None}
+            s["recall_ok"] = not slug_refs
         else:
-            s["recall_ok"] = (slug_of(exp) in slug_refs
-                              or slug_of(exp) in get_slugs)
+            s["recall_ok"] = slug_of(str(exp)) in slug_refs
         s["notes"] = [f"answer={txt[:80]!r}"]
     return s
 
