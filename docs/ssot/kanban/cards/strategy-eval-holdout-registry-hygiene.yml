@@ -1,0 +1,25 @@
+id: strategy-eval-holdout-registry-hygiene
+title: 'Strategy-eval hygiene: retire PIT-dead variants + enforce true holdout windows'
+column: backlog
+updated: 2026-12-14 16:13
+brief: 'Follow-on to BEN-2373 slice-3 basket-oracle (merged e630f9ee48f). Two registry/schema gaps found 2026-12-14:
+  (1) stock-level mom6/dualmom/trend variants are proven dead on true PIT universe (mom6: +183%->+28.9%, sharpe
+  0.58->0.22, docs/reports/2026-12-13-set-momentum-pit-universe.md) but remain live entries in experiments/trading-strategy-eval/strategy-registry.json
+  — risk of re-burning compute re-testing them; (2) sector-mom12 insample window runs through today (2007->2026-12-11)
+  so it has NO true OOS holdout — every strategy needs a frozen post-registration window before its scorecard counts'
+priority: medium
+tags:
+- trading
+- benchmark
+spec: 'In experiments/trading-strategy-eval/: (a) mark mom6/dualmom/trend stock-level variants status=dead with
+  reason=p-it-artifact + pointer to the PIT report, keep them listed for provenance but exclude from wave scoring;
+  (b) add holdout discipline to scorecard-schema.json + score_wave1.py: a scorecard is only ''verified'' if its
+  evaluation window ends before the strategy''s registry registration date OR a declared frozen holdout window exists;
+  surface holdout_start/holdout_end fields; (c) re-score wave1 with the hygiene applied and diff the scorecards
+  — expected: dead variants drop out, sector-mom12 flagged insample-only. Done-when: registry marks dead variants,
+  schema enforces holdout, wave1 scorecards re-generated with verified/insample-only status per strategy.'
+ref: BEN-2418
+comms:
+- at: 2026-12-14 16:13
+  from: tony
+  text: card captured via board-api
