@@ -1,7 +1,7 @@
 id: news-feed-health-monitor
 title: Feed-health monitor — dead feeds currently die silently
 column: doing
-updated: 2026-12-14 13:56
+updated: 2026-12-14 13:57
 brief: 'Weakpoint sweep: nothing watches whether news feeds actually return items. Lab JSONL (7d) shows thb/set
   pools dominated by Facebook/aggregators (60 items/7d total, top source LINE TODAY=10); a feed can go dark and
   sentiment quality degrades invisibly. WP fin-* feeds and market-news-feeds share the same blind spot.'
@@ -163,6 +163,13 @@ comms:
     | ok |\n| gn-ai-3d | 11 | 0 | ok |\n| gn-ai-chip | 87 | 0 | ok |\n| gn-ai-local | 19 | 0 | ok |\n| gn-ai-models
     | 14 | 0 | ok |\n| gn-ai-video | 38 | 0 | ok |\n| gn-fin-dollar-en | 35 | 0 | ok |\n| gn-fin-gold-en | 33 |
     0 | ok |\n| gn-fin-oil-en | 41 | 0 | ok |\n| gn-fin-set-en | 1 | 0 | \U0001F7E1 lo"
+- at: 2026-12-14 13:57
+  from: devin
+  text: 'done-when evidence — deliberately-broken test feed flags within one check cycle. Test config (/tmp/nfh-test/feeds.json:
+    good feed + dead GN query + refused conn + empty RSS + stale-only RSS) run via scripts/ada/news-feed-health.py
+    --no-lab --no-jsonl produced: test-dead-url FLAG low-yield 0<3 + empty-feed; test-broken FLAG fetch-error connection
+    refused; test-empty FLAG low-yield+empty-feed; test-old (pubDate 2026-11-01) FLAG low-yield 0<3. All flags visible
+    in a single run; event_driven feeds w'
 action:
   type: dispatch
   status: running
