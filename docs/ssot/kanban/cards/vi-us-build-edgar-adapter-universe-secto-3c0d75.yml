@@ -1,7 +1,7 @@
 id: vi-us-build-edgar-adapter-universe-secto-3c0d75
 title: 'VI-US build: EDGAR adapter + universe + sector overrides + validation (OPS-2407 GO)'
-column: doing
-updated: 2026-12-14 16:55
+column: review
+updated: 2026-12-14 16:58
 priority: medium
 tags:
 - vi
@@ -41,7 +41,7 @@ spec: 'Tony approved the build 2026-12-14 (''build it''). Follows OPS-2407 desig
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   task_class: summary
   executor: kk_mac_local
   runner: idc03
@@ -50,6 +50,10 @@ action:
   sweep:
     stale_running: 2026-12-14 16:32
     session_gone: 2026-12-14 16:32
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261214-163024-tony-approved-the-build-2026-1/transcript.json
+    | devin-task-20261214-163024-tony-approved-the-build-2026-1.service: Consumed 1min 25.945s CPU time, 810.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
 ref: OPS-2425
 comms:
 - at: 2026-12-14 16:27
@@ -95,6 +99,32 @@ comms:
   text: 'DONE (attempt 2). 3 commits: vi-us-edgar.py adapter, vi-us-universe.py (518 names), vi-us-score.py+validate.
     85/85 scored, 3 gates, rho 0.55 vs run-2. Reports + trail doc committed. GO for future US paper-track card;
     advisory only.'
+- at: 2026-12-14 16:58
+  from: idc03
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261214-163024-tony-approved-the-build-2026-1/transcript.json
+    | devin-task-2'
+- at: 2026-12-14 16:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 16:58
+  from: chaba
+  text: pushed dispatch/20261214-163024-tony-approved-the-build-2026-1 to origin
+- at: 2026-12-14 16:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 16:58
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba-tony-dell/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 70.9s)
+- at: 2026-12-14 16:58
+  from: chaba
+  text: auto-merged 3c8e07e9 (dispatch/20261214-163024-tony-approved-the-build-2026-1) → origin/master
+- at: 2026-12-14 16:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-163024-tony-approved-the-build-2026-1,
+    branch dispatch/20261214-163024-tony-approved-the-build-2026-1'
 claim:
   since: 2026-12-14 16:28
-  session: vi-us-build-edgar-adapter-universe-secto-3c0d75-17972
+review_kind: verify
