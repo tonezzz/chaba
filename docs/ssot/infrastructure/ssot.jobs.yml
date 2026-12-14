@@ -8539,6 +8539,44 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     runbook: docs/ssot/jobs/analysis/2026-12-13-vi-paper-refresh-job.yml'
 
 
+- id: vi-eval-refresh
+  name: VI eval scoreboard monthly refresh — evaluate+commit+feedback
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-16 07:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 45m
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-evaluate.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-eval-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-eval-feedback.py
+  note: 'card trading-skill-gym-tools-for-clawbot-herm-2eef71 (DEV-2430
+    slice 3, added 2026-12-14). Monthly refresh of the multi-strategy
+    evaluation scoreboard (scripts/vi-evaluate.py): 13 declarative
+    strategies x ~80-name TH universe x quarterly PIT score dates,
+    metrics-contract output (IC/ICIR/by-year decay, quintiles, portfolio
+    sim net of cost, bootstrap CIs, paired tests, DSR) ->
+    docs/reports/vi-eval-<date>.{md,json}. ExecStart[1]
+    vi-eval-commit.sh pathspec-commits docs/reports/vi-eval-*
+    (CHABA_ROLE_COMMIT_OK exec-role escape, vi-paper-commit.sh twin)
+    and pushes via git-safe-push.sh. ExecStart[2] vi-eval-feedback.py
+    diffs the newest two runs and posts a board-api comment to the
+    program card ONLY on material deltas (ranking change, CI p5 zero
+    crossings, decision-grade bar pass/fail, production IC sign flips,
+    decay alerts) — silence is the correct default. CADENCE: monthly
+    on the 16th 07:30 — a day after vi-paper-refresh (quarterly, 15th
+    05:30) so refreshed fundamentals caches are shared in quarterly
+    months; in other months the run matures open forward windows
+    (score dates are fixed quarter-ends, so more frequent runs add no
+    information). Shares data/vi-backtest caches with vi-backtest.py/
+    vi-paper.py — first cold run is the slow one. On-demand/dispatch
+    runs go through ansible playbooks/vi-eval-run.yml (the actuator
+    layer: freshness assert + run + artifact verification). No secrets
+    required (public Yahoo/siamchart endpoints only).'
+
+
 - id: vi-paper-monitor
   name: VI paper-trade weekly monitor — mark-to-market anomaly alerts only
   host: tony_dell
