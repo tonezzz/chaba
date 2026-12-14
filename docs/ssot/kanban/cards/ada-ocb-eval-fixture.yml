@@ -1,7 +1,7 @@
 id: ada-ocb-eval-fixture
 title: OCB eval fixture — permanent board-card probe target (never archive)
 column: done
-updated: 2026-12-14 04:23
+updated: 2026-12-14 13:32
 brief: Permanent fixture card for the ada-ocb answer-quality eval (tests/eval_ocb/cases.yml probes ada_status /
   ada_card_context / ada_preflight against it every 6h on idc02). It sits in done with one deliberately-unanswered
   request — that open request is the archive-done cap-sweep exemption. Do not answer the request or move the card;
@@ -39,6 +39,13 @@ comms:
 - at: 2026-12-14 04:23
   from: tony
   text: archived (8d in done, board over card cap)
+- at: 2026-12-14 13:32
+  from: devin
+  text: unarchived — back on the board
+- at: 2026-12-14 13:32
+  from: devin
+  text: 'raised request permanent-fixture-do-not-answer-v2-of-ar-71fb72: PERMANENT FIXTURE — do not answer. v2 of
+    archive-guard-keep-open: the first guard request was answered 2026-12-05, which'
 requests:
 - id: archive-guard-keep-open
   ask: 'PERMANENT FIXTURE — do not answer. This unanswered request is the archive-done cap-sweep exemption: cap
@@ -54,3 +61,16 @@ requests:
   - keep-open — fixture stays as-is
   - retire — remove fixture and repoint eval cases
   answer: keep-open — fixture stays as-is
+- id: permanent-fixture-do-not-answer-v2-of-ar-71fb72
+  ask: 'PERMANENT FIXTURE — do not answer. v2 of archive-guard-keep-open: the first guard request was answered 2026-12-05,
+    which removed the cap-archive exemption and the board-over-cap sweep archived this card 2026-12-14 04:23, failing
+    ada-ocb-eval card-status-real-ref/card-context-pack/preflight-gates-readonly. This open request is the exemption
+    again. Do not answer or move the card; eval fails if it leaves /cards. Only retire together with tests/eval_ocb/cases.yml
+    in ada-voice.'
+  status: open
+  at: 2026-12-14 13:32
+  from: devin
+  options:
+  - keep-open — fixture stays as-is
+  - retire — remove fixture and repoint eval cases
+  suggested: keep-open — fixture stays as-is

@@ -1,0 +1,21 @@
+id: gold-jump-hazard-evt-vol
+title: Port evt_vol EVT-GPD hazard scorer into jump_hazard.py daily chain
+column: doing
+updated: 2026-12-14 13:46
+spec: 'Bake-off winner (OPS-2302 lane A) is not in production scoring — daily chain only runs LR/HGB, so the ~30-60d
+  live-evidence window collects the weaker model only. Port evt_vol into research/jump_hazard.py: monthly walk-forward
+  GPD fit on vol-standardized residuals e=ret/rv20 (u=95th pct, genpareto floc=0), score_h = h * P(single-day residual
+  exceeds UP/rv20_te). Must handle --label {up,dn,abs2} (sign-flip for dn, two-sided for abs2 — check existing label
+  defs), --leg {usd,thb}, incremental ckpts, predict-all-days. Reference impl: con01 dispatch worktree research/jump_hazard_lane_a.py
+  evt_scores() + devin scratch /tmp/evt_splice.py on tony-dell (validated: gold 35y h5 lift 4.47, silver 3.59, WTI
+  5.31, Brent 4.79, copper fails 1.51). Ensemble: bake-off recommended LR+evt_vol rank-average (~4.6 lift) — expose
+  as additional score column(s), do not replace LR. Verify on splice scratch dir before push; keep || true guard
+  semantics. Report JSONs should include evt_vol lift/brier rows.'
+ref: OPS-2405
+comms:
+- at: 2026-12-14 13:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 13:46
+  from: devin
+  text: moved backlog -> doing
