@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-run-distill
 title: Timer job-run-distill on idc03 failing
 column: backlog
-updated: 2026-12-14 06:47
+updated: 2026-12-14 08:46
 priority: high
 tags:
 - timer-alert
@@ -168,6 +168,13 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-14 06:27) of `job-run-distill.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 08:46
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-171919-investigate-why-the-user-syste ended 15h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-171919-investigate-why-the-user-syste
+    transcript if the work matters.'
 spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during the last
   run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd services, and timers
   is `chaba`. Constraints include running the investigation via SSH on `idc03` using `journalctl --user -u job-run-distill.service`
