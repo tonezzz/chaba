@@ -1,0 +1,8 @@
+[Unit]
+Description=SET intraday collector — Yahoo 5m/15m/1h forward accumulation (job:set-intraday-collect, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba && python3 experiments/trading-strategy-eval/collect_set_intraday.py >> %h/set-eval/intraday-collect.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-intraday-collect --host tony_dell --unit %n
