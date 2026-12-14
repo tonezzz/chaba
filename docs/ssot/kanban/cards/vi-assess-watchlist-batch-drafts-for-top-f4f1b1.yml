@@ -1,0 +1,45 @@
+id: vi-assess-watchlist-batch-drafts-for-top-f4f1b1
+title: vi-assess watchlist batch — drafts for top scored non-held names
+column: backlog
+updated: 2026-12-14 16:22
+priority: medium
+tags:
+- vi
+- assessments
+- verdicts
+spec: 'Tony directive 2026-12-14: broaden human-verdict coverage cheaply — the score fails in mid-caps but the ASSESSMENT
+  layer (machine facts + human judgment) does not. Current state: 24 drafts in docs/reports/assessments/, 79-name
+  Thai universe scored, only 6 held.
+
+
+  TASK: generate ~20 new assessment drafts covering the most interesting NON-HELD scored names. Selection (deterministic,
+  document the list in the index):
+
+  1. PRIMARY: top names by vi-score among scored universe excluding current holdings and names already drafted —
+  take top ~15.
+
+  2. SECONDARY: ~5 ''near-miss'' names — highest score among gate-FAILURES (score>=50 but MOS/price leg failed)
+  since those are the ''good company, wrong price'' cases where a human verdict adds most information.
+
+  3. Skip names with existing drafts (TOA, SYNTEC, BBL, etc. — check the assessments dir).
+
+
+  IMPLEMENTATION: use scripts/vi-assess.py per-ticker mode (it exists and works — OPS-2326); add a --watchlist or
+  --top-n batch selector only if trivial, otherwise loop the per-ticker mode. For names outside the ~78-name sector
+  map, emit the draft with sector: unclassified — do NOT skip them.
+
+
+  CONSTRAINTS: advisory only — drafts feed Tony''s verdicts, touch nothing in selection/gate/paper book. US names:
+  include at most 2-3 if scored data exists (EDGAR pilot names OK), Thai first.
+
+
+  DONE WHEN: ~20 new docs/reports/assessments/<T>-<date>.md files committed + index updated + the selection list
+  (with scores/gate status) documented so verdicts can be prioritized.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2423
+comms:
+- at: 2026-12-14 16:22
+  from: devin
+  text: card captured via board-api
