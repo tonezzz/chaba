@@ -1,0 +1,60 @@
+id: deploy-prove-code-landed-20261214
+title: Deploys report success without deploying — prove the code landed (guards + leftovers from the Ada-1756 deploy)
+column: backlog
+updated: 2026-12-14 20:16
+brief: 'Shipping the ADA-1756 fix to the live Ada assistants took three attempts and every one exited 0. Four separate
+  silent failures: idc03''s ada-voice checkout pulled from a stale peer checkout on tony-dell (not GitHub), deploy-ada.sh''s
+  idc03 map named a unit that does not exist and omitted the real ones, two live ada-voice services were in no deploy
+  map at all, and the deploy script that ran was itself a stale copy. Each reported success.'
+priority: high
+tags:
+- deploy
+- verification
+- host-hygiene
+- ada
+spec: 'Goal: make a deploy that did not deploy impossible to mistake for one that did, and clean up what this incident
+  left behind.
+
+
+  Evidence (2026-12-14, all verified read-only):
+
+  1. idc03 ~/CascadeProjects/ada-voice origin was ssh://tony-dell/home/tony/CascadeProjects/ada-voice at a7ac89a
+  (a non-bare peer checkout), so `git pull --ff-only` was a no-op while deploy-ada.sh exited 0. Repointed to GitHub
+  + ff a7ac89a->c68d877 inline (no ansible playbook governs that checkout - checked playbooks + host_vars).
+
+  2. scripts/deploy-ada.sh idc03 map listed ada-ha-michael.service (absent on idc03) and omitted ada-ai-kraut.service
+  (:8003, the real Michael backend), ada-ha-ada (:8006), ada-chaba (:8008), ada-tg-relay-mn. Fixed: PR #360 b401a8b40b0
+  (map + LoadState=not-found ''MISSING'' guard), PR #361 2785b6076d7 (added the last two).
+
+  3. The deploy was run from /home/tony/tony-projects/scripts/deploy-ada.sh - a chaba checkout on branch disk-emergency-clean-t1
+  (5931b54, 2026-12-10, dirty), i.e. a stale copy of the deploy script itself. Rule adopted: pull the chaba exec
+  checkout and run from it.
+
+
+  Changes to implement:
+
+  1. Post-deploy assertion in deploy-ada.sh: after restart, compare the RUNNING service''s loaded code identity
+  (installed file sha256 or unit ExecStart working tree HEAD) against the sha the deploy intended, and fail loudly
+  on mismatch (''deployed <want>, running <have>''). A deploy that changed nothing must say ''already at <sha>''
+  explicitly, never just exit 0.
+
+  2. Unit-map self-check (daily job or --check mode): compare systemctl --user list-units ''ada-*'' + enabled unit
+  files on each deploy target against that host''s map in deploy-ada.sh AND the SSOT declared units; report unmapped-live
+  and mapped-missing. The map drift survived multiple deploys precisely because nothing compared it to reality.
+
+  3. Checkout-origin audit: flag any runtime checkout whose origin is not the canonical GitHub repo (this caught
+  idc03 only by accident). Same class as card ansible-stale-checkouts.
+
+  4. Hygiene leftovers from this incident: remove the dangling ~/.config/systemd/user/default.target.wants/ada-ha-michael.service
+  symlink (-> a unit that does not exist, from 2026-09-21) on idc03; decide whether ada-ha-michael should exist
+  anywhere (repo copy lives at stacks/mn01/ada-ha-michael.service) or the leftover should be archived.
+
+
+  Done-condition: a deliberately-no-op deploy exits non-zero; an unmapped live unit is reported daily; each deploy
+  target''s map matches systemctl reality and the SSOT; the dangling symlink is gone and the ada-ha-michael naming
+  question is settled.'
+ref: ADA-2461
+comms:
+- at: 2026-12-14 20:16
+  from: tony
+  text: card captured via board-api
