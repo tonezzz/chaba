@@ -10,8 +10,11 @@ BEN-2373.
 ## Files
 
 - `strategy-registry.json` — exact Wave 1 strategy definitions, universe,
-  costs, horizons, caveats, and deferred Gods.
-- `scorecard-schema.json` — JSON Schema for the unified scorecard artifact.
+  costs, horizons, caveats, deferred Gods, retired (`status: dead`)
+  stock-level variants kept for provenance, and pilot strategies that
+  declare a `paper_summary` evidence source (e.g. `sector-mom12`).
+- `scorecard-schema.json` — JSON Schema for the unified scorecard artifact,
+  including holdout/verification discipline.
 - `score_wave1.py` — reproducible scorer using the existing SET daily-data
   conventions from `research/liquidity_premium_test.py` and
   `live/set_paper_trade.py`.
@@ -43,8 +46,15 @@ without the gold-lab venv checked out, `uv` is enough:
 uv run --no-project --with pandas --with numpy \
   python experiments/trading-strategy-eval/score_wave1.py \
   --data experiments/gold-thb-usd-causality/data \
-  --out docs/reports/trading-strategy-eval
+  --out docs/reports/trading-strategy-eval \
+  --paper-dir ~/set-eval/paper
 ```
+
+`--paper-dir` (default `~/set-eval/paper`) supplies the paper-ledger
+summary JSONs for registry strategies that declare `paper_summary`
+(currently `sector-mom12`, written by `live/set_sector_paper.py` via the
+`set-sector-paper` job). Strategies with `status: dead` are listed in the
+registry for provenance but are never scored.
 
 Run the Oracle replay after the ledgers exist:
 
@@ -98,3 +108,19 @@ Outputs:
   required before any pilot.
 - Oracle is hindsight only: it is an upper-bound teacher/regret measure and
   must never become a live model input.
+
+## Holdout / verification discipline (2026-12-14)
+
+Each scorecard strategy carries `registered` (the date its exact rules
+were frozen into `strategy-registry.json`), optional `holdout_start` /
+`holdout_end` (a declared frozen holdout window), and a `verification`
+block. A scorecard is `verified` only when its evaluation window ends
+before the registry registration date (a closed pre-registration
+window) or a frozen holdout window is declared; otherwise it is
+`insample-only`. `sector-mom12` is the current `insample-only` case: its
+2007→data-end window was produced by an in-sample eval that selected
+the variant on the same window, and its forward OOS ledger only started
+2026-12-14. The stock-level `mom6`/`dualmom`/`trend` variants are
+`status: dead` (`p-it-artifact`) per
+`docs/reports/2026-12-13-set-momentum-pit-universe.md` and are excluded
+from wave scoring.
