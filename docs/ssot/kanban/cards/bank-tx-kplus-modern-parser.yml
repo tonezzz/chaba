@@ -1,7 +1,7 @@
 id: bank-tx-kplus-modern-parser
 title: 'bank-tx: dedicated parser for modern K-PLUS kasikorn alerts (~2700 rows on generic fallback)'
-column: backlog
-updated: 2026-12-14 10:46
+column: done
+updated: 2026-12-14 10:56
 brief: 'OPS-2365 follow-up. kasikorn.jsonl post-2013 modern K-PLUS alerts still parse via _parse_generic_alert:
   account='''', doc=msgid-only, description=subject-only. Amounts/dates correct but no account attribution, no bank
   ref, thin descriptions — and msgid docs vary per folder delivery so dedupe relies on econ-tuple matching (can
@@ -17,3 +17,15 @@ comms:
 - at: 2026-12-14 10:46
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 10:56
+  from: devin
+  text: 'DONE — parse_kbank_modern_alert shipped (master, tests included). kasikorn.jsonl ''Result of'' subjects
+    now route to a dedicated parser: kplusref: docs from เลขที่รายการ, masked accts resolved by suffix (xxx-x-x6657-x/XXX-2-76657-X
+    -> 340-2-76657-2, xxx-x-x1705-x -> 686-2-21705-3), amt+fee debit, Available Balance populated, bilingual counterparty.
+    ''(Success)'' gate drops failures + non-txn mail; dispatch no longer falls through to generic for that domain.
+    VERIFIED on tony-dell: kasikorn alert acct'
+- at: 2026-12-14 10:56
+  from: devin
+  text: closed by devin
+action:
+  status: done
