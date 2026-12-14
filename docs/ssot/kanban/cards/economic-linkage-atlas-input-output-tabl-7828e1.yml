@@ -1,0 +1,66 @@
+id: economic-linkage-atlas-input-output-tabl-7828e1
+title: Economic-linkage atlas — input-output tables + disclosures to discover group pairs (feeds industry lead-lag
+  test)
+column: backlog
+updated: 2026-12-14 19:25
+priority: medium
+tags:
+- set
+- linkage
+- research
+- io-tables
+spec: 'Tony directive 2026-12-14: ''how can we expand this test to other groups? how can we find more groups that
+  match this idea? web search?'' Companion to OPS-2446 (tests lead-lag on ~8-12 theory pairs + all-pairs screen).
+  This card builds the LINKAGE ATLAS — a systematic map of economically-connected groups, replacing intuition with
+  measured linkages.
+
+
+  SOURCES (ranked by rigor):
+
+  1. INPUT-OUTPUT TABLES (primary): Thailand NESDB publishes I-O tables (coefficients: which sectors buy from which
+  — e.g. construction''s inputs from cement/steel/transport). US BEA ~400-industry I-O tables free. Extract the
+  strongest forward-linkages (supplier sector -> buying sector) for our ~15 SET groups. Web-search NESDB I-O table
+  latest release + BEA I-O table; if tables are PDF/Excel, parse what''s feasible, else hand-build the top linkages
+  with citations.
+
+  2. COMPANY DISCLOSURES: SET annual reports ''major customers/suppliers'' sections + US 10-K customer concentration
+  — firm-level linkages finer than sector. Sample ~20 names across key sectors (property, construction, banks, energy,
+  retail) from docs/reports/assessments or fetch_set_factsheets data.
+
+  3. CORRELATION-DISCOVERY: run lagged-correlation screen across all group pairs (reuse set_sector_rotation.py outputs)
+  — flag pairs with unusual lead-lag, THEN web-search for a mechanism. Data proposes, mechanism disposes.
+
+  4. WEB SEARCH (validation layer): sector-rotation research, Thai supply-chain reporting, analyst cluster notes
+  — use to validate candidates from 1-3, NOT as primary discovery.
+
+
+  DELIVERABLE: docs/reports/linkage-atlas-<date>.{md,json} — a table of group pairs scored by linkage strength (I-O
+  coefficient where available, else disclosure evidence, else correlation+mechanism note), each with claimed transmission
+  channel + confidence. This becomes the pair list for a FOLLOW-UP lead-lag test card (or feeds OPS-2446 if it finishes
+  first).
+
+
+  CONSTRAINTS: research/advisory only; cite sources per linkage; honest ''no data'' where tables are unreachable
+  — partial atlas beats none. Distinguish measured linkages (I-O/disclosures) from inferred ones (correlation) explicitly.
+
+
+  DONE WHEN: atlas committed with >=15 scored group pairs covering the major Thai clusters; top pairs cross-checked
+  against OPS-2446 results if available; lesson updated.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: structured_extract
+  executor: kk_mac_local
+ref: OPS-2447
+comms:
+- at: 2026-12-14 19:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:25
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=structured_extract)
+- at: 2026-12-14 19:25
+  from: devin
+  text: queued for processing
+claim: {}
