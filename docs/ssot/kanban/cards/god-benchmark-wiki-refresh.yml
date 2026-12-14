@@ -1,0 +1,29 @@
+id: god-benchmark-wiki-refresh
+title: God benchmark wiki refresh — keep strategy-registry ↔ wiki benchmark in sync automatically
+column: backlog
+updated: 2026-12-14 19:48
+brief: 'Tony directive 2026-12-14: ''keep them update''. The wiki benchmark (Reports:Trading-Strategy-Evaluation-Program)
+  is currently hand-updated per slice — it already drifted once today (Neglect retirement needed a manual edit).
+  Registry statuses change via dispatches; the wiki table should reflect them without manual edits. Build the refresh
+  path: score_wave1.py/registry → generated benchmark section → wiki edit via existing publication/sink machinery,
+  on a schedule (daily or post-merge trigger).'
+priority: medium
+tags:
+- trading
+- wiki
+- jobs
+spec: 'Automate the wiki benchmark refresh so registry/scorecard state never drifts from the wiki page. Constraints:
+  (a) the master page has hand-written narrative sections — only the machine-owned blocks (master benchmark table,
+  Wave-1 table verdict cells, per-God stub contents) should be auto-generated; use markers or a template region
+  so hand edits elsewhere are preserved; (b) publish via board-api /publish → WikiReportSink or the MediaWikiSink
+  path already used by wiki-market-news-digest — follow ssot.mediawiki-news.yml conventions; (c) cadence: daily
+  timer after scorecard regeneration, or post-merge hook on strategy-registry.json/scorecard changes — pick the
+  simpler reliable one; (d) include verified-on timestamp + source commit in the generated block; (e) failure must
+  be loud (job-run alert), never silently stale — the page already has a ''verified 2026-12-14'' footer pattern.
+  Done-when: a scheduled job regenerates the benchmark block(s) on the wiki and a test merge of a registry status
+  change shows up on the page without human edit.'
+ref: BEN-2458
+comms:
+- at: 2026-12-14 19:48
+  from: tony
+  text: card captured via board-api
