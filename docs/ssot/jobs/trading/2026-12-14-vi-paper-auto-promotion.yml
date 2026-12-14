@@ -1,0 +1,62 @@
+title: 'vi-paper auto-promotion — OPS-2409 delta: fired PROMO_* bar switches the live selector automatically (Tony directive 2026-12-14)'
+subtitle: scripts/vi-paper.py — AUTO_PROMOTE + live_variant override + selector rollback + 3-channel event notify
+icon: chart-line
+
+decision:
+  summary: >
+    Supersedes the human-gate in
+    docs/ssot/jobs/trading/2026-12-14-vi-paper-promotion-review.yml
+    ("promotion has NO code path"). Tony directive 2026-12-14 on
+    OPS-2409: AUTO-PROMOTION, hands-off, notify clearly. Card
+    vi-paper-promotion-review-delta-auto-pro-819572.
+  what_changed: >
+    scripts/vi-paper.py only; PROMO_* criteria values UNCHANGED
+    (pre-registered — only the action on a fired bar changed).
+    (1) apply_promotion_decisions() runs at the TOP of refresh on
+    completed history (periods through last refresh) so a fired bar
+    is live for THAT refresh's selection. Best qualifier by
+    risk-adjusted return (Sharpe desc, cum_gap_pp tiebreak) becomes
+    ledger['live_variant']; multiple qualifiers -> top one only.
+    (2) Kill-switch: VI_AUTO_PROMOTE=0 env (or AUTO_PROMOTE=False)
+    -> recommend-only, pre-delta behaviour. (3) Rollback:
+    `python3 scripts/vi-paper.py selector v1` clears the override and
+    adds the reverted variant to ledger['auto_suppress'] so it can't
+    silently re-promote; `selector` (no arg) shows state, `selector
+    <vid>` pins manually. LIVE_VARIANT_ID="v1" is the built-in
+    constant/default; a retired override falls back to v1.
+    (4) Notify on promotion/retirement events only: Telegram via
+    experiments/gold-thb-usd-causality/live/tg_send.py (gold-bot
+    direct, ssh-idc03 relay :8919/thread 287 fallback), card comms on
+    OPS-2409 + DEV-2230 via board-api /comment (tailnet URL, loopback
+    fallback), and a '## Promotion event' section in
+    docs/reports/vi-paper-<date>.md (+ narrative EVENT line). Non-events
+    send nothing.
+  semantics: >
+    The post-append promotion_review(ledger) still runs for the report
+    (now includes today) but is display-only — actions are decided
+    once at refresh top. Retire flags therefore drop a variant from
+    the SAME refresh whose top-of-run review fired (drop refresh
+    unchanged vs old post-append flagging). A variant crossing a bar
+    only due to today's marks is flagged + notified at the NEXT
+    refresh top. While a variant is live its own shadow keeps
+    mark-only tracking (gap vs itself ~0, so it can't re-qualify);
+    other variants are now scored against the CURRENT live book, not
+    v1 specifically — the bar's "ahead of live" follows whatever is live.
+  verify: >
+    `python3 scripts/vi-paper.py --promo-test` — forced-criteria
+    dry-run pushes synthetic promote+retire events through the real
+    pipeline (verified 2026-12-14: Telegram relay ok message_id=441,
+    OPS-2409+DEV-2230 comms ok, section rendered to
+    data/vi-paper/vi-paper-promo-dryrun-<date>.md — gitignored).
+    Unit-level: synthetic ledger with 2 qualifiers + 1 retire ->
+    top-by-Sharpe promoted only, retire flagged, idempotent second
+    run, VI_AUTO_PROMOTE=0 -> no switch. No ledger/report writes in
+    dry-run; NOT a real promotion.
+  rollback: >
+    `python3 scripts/vi-paper.py selector v1` on the job host
+    (tony-dell, ~/CascadeProjects/chaba) — takes effect next refresh;
+    all variants keep mark-only books so evidence continues either way.
+    Emergency one-refresh override without touching the ledger:
+    none needed — selector cmd is the door; VI_AUTO_PROMOTE=0 only
+    stops FUTURE auto-switches, it does not revert an existing
+    live_variant (use `selector v1` for that).
