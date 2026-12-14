@@ -1,0 +1,40 @@
+id: schedule-set-sector-paper-py-monthly-rer-95dd93
+title: Schedule set_sector_paper.py monthly rerun (sector-rotation pilot ledger)
+column: backlog
+updated: 2026-12-14 10:55
+priority: medium
+tags:
+- set
+- sector-rotation
+- jobs
+spec: 'Gap found 2026-12-14: OPS-2369 delivered live/set_sector_paper.py (fine-sector mom12 top-tercile + trailing-6m
+  SET regime gate, mark-only) and the in-sample eval was strong (+358% vs SET +112%, Sharpe 0.55, 2007->2026) —
+  but ssot.jobs.yml has NO scheduled entry for it, unlike set_paper_trade.py and set_factor_paper.py which both
+  run insample/oos tags. Without a monthly job the ledger never accumulates forward OOS evidence and the pilot dies
+  silently.
+
+
+  TASK: add a monthly job to docs/ssot/infrastructure/ssot.jobs.yml (follow the set_factor_paper.py entry pattern
+  ~line 6302, host tony_dell, exec checkout path %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality, .venv
+  python, log to %h/set-eval/paper/cron.log). Cadence monthly (month-end or 1st of month — match how set_factor_paper
+  oos tags are scheduled). Then run render-jobs/install per the ssot.jobs.yml process (see KNB-2294 precedent for
+  vi-paper refresh job install).
+
+
+  DONE WHEN: systemctl --user list-timers shows the new job on tony-dell and one manual run produces/updates ledger_sector_sector-mom12_mom12_regime6m.csv
+  + summary json under ~/set-eval/paper/.'
+action:
+  type: dispatch
+  repo: chaba
+  status: idle
+  lane: manual
+  lane_source: kw
+awaiting_action: true
+comms:
+- at: 2026-12-14 10:55
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-12-14 10:55
+  from: devin
+  text: card captured via board-api
+ref: OPS-2389
