@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tonezzz/chaba/experiments/trading-strategy-eval/scorecard-schema.json",
+  "title": "Trading Strategy Scorecard v1",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "data", "strategies"],
+  "properties": {
+    "schema_version": {"const": "trading-strategy-scorecard/v1"},
+    "generated_at": {"type": "string"},
+    "data": {
+      "type": "object",
+      "required": ["path", "end"],
+      "properties": {
+        "path": {"type": "string"},
+        "end": {"type": "string"},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "strategies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "wave", "horizon", "status", "definition_hash", "evidence", "verdict"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "wave": {"type": "integer"},
+          "horizon": {"type": "string"},
+          "status": {"type": "string"},
+          "definition_hash": {"type": "string"},
+          "evidence": {
+            "type": "object",
+            "required": ["window", "total_ret_pct", "cagr_pct", "sharpe", "maxdd_pct", "benchmark"],
+            "properties": {
+              "window": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2},
+              "total_ret_pct": {"type": ["number", "null"]},
+              "cagr_pct": {"type": ["number", "null"]},
+              "sharpe": {"type": ["number", "null"]},
+              "maxdd_pct": {"type": ["number", "null"]},
+              "exposure_pct": {"type": ["number", "null"]},
+              "benchmark": {"type": "object"},
+              "sensitivities": {"type": "array"}
+            }
+          },
+          "verdict": {
+            "type": "object",
+            "required": ["state", "reasons", "caveats"],
+            "properties": {
+              "state": {"enum": ["reject", "incubate", "paper", "pilot", "adopt", "retire"]},
+              "reasons": {"type": "array", "items": {"type": "string"}},
+              "caveats": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "schema_version": "strategy-registry/v1",
+  "updated": "2026-12-14",
+  "program": "trading-strategy-evaluation-program",
+  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
+  "wave_1": [
+    "neglect-liquidity",
+    "liquidity-gated-momentum",
+    "mai-dual-momentum"
+  ],
+  "strategies": [
+    {
+      "id": "neglect-liquidity",
+      "name": "Neglect/Liquidity God",
+      "wave": 1,
+      "status": "paper-priority",
+      "asset_class": "thai-equities",
+      "primary_horizon": "H3-months",
+      "edge_hypothesis": "Neglected low-turnover Thai stocks earn a liquidity/neglect premium because fewer participants price them efficiently.",
+      "universe": {
+        "primary": "set100_stocks",
+        "sensitivity": ["set50_stocks"],
+        "benchmarks": {"set100_stocks": "set100.csv", "set50_stocks": "set50.csv"},
+        "survivorship_caveat": "Current constituents only; delisted names absent. Treat absolute returns as an upper bound until the point-in-time universe layer lands."
+      },
+      "exact_rules": {
+        "liquidity_measure": "trailing median daily turnover in THB, turnover = close * volume",
+        "turnover_window_trading_days": 252,
+        "turnover_min_periods": 126,
+        "selection": "at each month-end close, rank eligible stocks ascending by trailing median turnover and select the bottom 10",
+        "weighting": "equal weight across selected names",
+        "rebalance": "month-end close; new weights earn returns from the next trading day",
+        "drift": "weights drift with prices between rebalances",
+        "cost_model": "0.15% times portfolio turnover at each rebalance",
+        "cash_policy": "flat before the first rebalance and whenever fewer than one eligible name exists"
+      },
+      "execution_notes": [
+        "Selection alpha and execution alpha must be reported separately in later slices.",
+        "The current price CSVs do not include bid/ask spread; liquidity cap is approximated with turnover."
+      ]
+    },
+    {
+      "id": "liquidity-gated-momentum",
+      "name": "Liquidity-Gated Momentum God",
+      "wave": 1,
+      "status": "paper-priority",
+      "asset_class": "thai-equities",
+      "primary_horizon": "H3-months",
+      "edge_hypothesis": "Momentum selection may work only after removing names too illiquid to trade honestly; raw momentum otherwise becomes a neglected-small-name proxy.",
+      "universe": {
+        "primary": "set100_stocks",
+        "sensitivity": ["set50_stocks"],
+        "benchmarks": {"set100_stocks": "set100.csv", "set50_stocks": "set50.csv"},
+        "survivorship_caveat": "Current constituents only; delisted names absent. Treat absolute returns as an upper bound until the point-in-time universe layer lands."
+      },
+      "exact_rules": {
+        "momentum_measure": "close-to-close 126-trading-day return (mom6)",
+        "liquidity_measure": "trailing median daily turnover in THB, turnover = close * volume",
+        "turnover_window_trading_days": 252,
+        "turnover_min_periods": 126,
+        "liquidity_floor_thb_per_day": 50000000,
+        "selection": "at each month-end close, keep only stocks whose trailing median turnover is at least the floor, rank survivors by mom6 descending, select top 10",
+        "weighting": "equal weight across selected names",
+        "rebalance": "month-end close; new weights earn returns from the next trading day",
+        "drift": "weights drift with prices between rebalances",
+        "cost_model": "0.15% times portfolio turnover at each rebalance",
+        "cash_policy": "flat before the first rebalance and whenever no names pass the gate"
+      },
+      "execution_notes": [
+        "The 50M THB/day floor is the existing OOS ledger convention from card set-factor-paper-liqgate.",
+        "The floor is point-in-time: the trailing window ends at the rebalance date."
+      ]
+    },
+    {
+      "id": "mai-dual-momentum",
+      "name": "MAI Dual-Momentum God",
+      "wave": 1,
+      "status": "incubate-paper",
+      "asset_class": "thai-equity-index",
+      "primary_horizon": "H2-weeks-to-H3-months",
+      "edge_hypothesis": "MAI long exposure is favorable when MAI momentum is positive while USD/THB momentum is negative; the long-term trend filter avoids bear regimes.",
+      "universe": {
+        "primary": "mai.csv",
+        "benchmark": "mai.csv buy-and-hold",
+        "execution_caveat": "MAI index is not directly tradable. This is signal-quality evidence only until an executable proxy is chosen."
+      },
+      "exact_rules": {
+        "momentum_window_trading_days": 126,
+        "entry": "long when mom6m(MAI) > 0 and mom6m(USD/THB) < 0",
+        "exit": "exit when MAI close < SMA200(MAI)",
+        "sma_window_trading_days": 200,
+        "fill_convention": "signal at close transitions position at that close; new position earns from the next close-to-close return",
+        "cost_model": "0.15% per side",
+        "position_sizing": "100% long or 100% flat; no leverage",
+        "start_window": "2015-06-01 because usable USD/THB history begins 2014-11 and momentum warmup consumes about six months"
+      },
+      "execution_notes": [
+        "This is the D_dual_mom rule from research/set_backtest.py and live/set_paper_trade.py.",
+        "MTF-gated variants are sensitivity candidates, not the base God."
+      ]
+    }
+  ],
+  "deferred_or_reference": [
+    {"id": "gold-macro", "role": "reference implementation and benchmark control"},
+    {"id": "session-intraday", "role": "requires SET intraday data build"},
+    {"id": "vi-quality-value", "role": "months-years selection input"},
+    {"id": "set-sector-rotation", "role": "research queue"},
+    {"id": "news-event", "role": "research queue"},
+    {"id": "mean-reversion", "role": "research queue"}
+  ]
+}
