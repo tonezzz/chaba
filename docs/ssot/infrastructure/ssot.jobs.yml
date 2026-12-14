@@ -8766,6 +8766,49 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     drawdown reduction is the hypothesis being tracked. Ledgers:
     ~/set-eval/paper/ledger_sector_global-overlay{,-oos}_mom12_regime6m_global.csv
     + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
+- id: etoro-bars-refresh
+  name: eToro catalog + crypto bars weekly refresh (advisory)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Mon *-*-* 07:05:00 Asia/Bangkok
+  persistent: true
+  timeout: 1h
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/etoro-catalog.py --refresh >> %h/gold-eval/etoro-catalog.log 2>&1; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_crypto_bars.py --years 5 >> %h/gold-eval/crypto-fetch.log 2>&1 || true"
+  note: 'card etoro-universe-instrument-catalog-evalua-7b8e56 (Tony
+    directive 2026-12-14). Refreshes the eToro instrument catalog from
+    the public en-markets sitemap (15.3k slugs -> data/etoro/
+    instruments.csv, committed) and pulls Binance USDT daily bars for
+    ~100 crypto bases into the lab data dir (data/*_usdt.csv,
+    gitignored). Advisory only — no trading integration. Runs on
+    tony_dell exec checkout where the lab data dir lives; the scan
+    report job runs separately on idc03 served.'
+- id: etoro-universe-scan
+  name: eToro universe scan -> docs/reports/etoro-scan (advisory)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - edgar_scored
+  - edgar_gated
+  - crypto
+  - lab
+  emit_metrics_from: '%h/CascadeProjects/chaba-tony-dell/data/etoro/scan-latest.json'
+  on_calendar: Mon *-*-* 08:30:00 Asia/Bangkok
+  persistent: true
+  timeout: 3h
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/etoro-scan.py
+  note: 'card etoro-universe-instrument-catalog-evalua-7b8e56. Weekly
+    advisory scan: rebuilds catalog if absent, scores the S&P500+NDX100
+    ∩ eToro US names through the unmodified vi-score.py gate (EDGAR +
+    Yahoo), computes crypto trend/vol stats from lab bars, and writes
+    docs/reports/etoro-scan-<date>.{md,json} in the SERVED checkout so
+    kanban-commit persists them. First run fetches ~500 companyfacts
+    fresh (21d cache TTL -> monthly refetch); expect ~1-1.5h. Output is
+    a watchlist only — eToro spread drag (~0.5-1% stocks, ~1.5%+
+    crypto) is disclosed in the report; nothing auto-trades.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

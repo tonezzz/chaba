@@ -1,0 +1,51 @@
+title: 'eToro universe catalog + advisory scan (etoro-universe-instrument-catalog-evalua-7b8e56)'
+subtitle: >
+  Tony directive 2026-12-14 — catalog eToro-tradeable instruments and
+  scan them through existing pipelines so a watchlist is ready when
+  account access returns. Advisory only; nothing trades.
+icon: chart-line
+
+decision:
+  summary: >
+    Catalog built from eToro's PUBLIC en-markets XML sitemap
+    (app/en-markets-sitemap.xml -> /markets/<slug> pages, ~15.3k
+    instruments, unauthenticated). eToro's internal market-data API is
+    auth-walled — the sitemap is the only full enumeration found.
+    Slug suffix encodes venue/session (.rth/.24-7/.us/.eur = US-facing;
+    .l/.de/.pa/... = non-US exchanges; .fut/dated = derivatives).
+    Deliverables: data/etoro/instruments.csv (15,315 rows, committed via
+    .gitignore carve-out), scripts/etoro-catalog.py,
+    scripts/etoro-scan.py,
+    experiments/gold-thb-usd-causality/live/fetch_crypto_bars.py
+    (Binance USDT daily klines -> lab data dir), first scan
+    docs/reports/etoro-scan-2026-12-14.{md,json}.
+  coverage: >
+    Honest partial coverage, disclosed in the report: 6,892 US-facing
+    equity candidates; EDGAR-scored = S&P500+NDX100 ∩ eToro (~516 names,
+    the liquid core). 166 crypto instruments get Binance bars +
+    trend/vol stats only — NO crypto VI score pipeline exists.
+    Commodities/indices/FX covered only where lab bars already exist.
+    ~8.2k non-US stocks + FX + derivatives are cataloged but 'uncovered'
+    (no fundamentals source in v1).
+  cost_reality: >
+    eToro charges spread-not-commission: ~0.5-1% round-trip on stock
+    CFDs, ~1.5%+ on crypto, plus overnight/weekend financing. The VI
+    gate's MOS (px <= 0.77*IV) clears the drag for long holds; short-
+    horizon trades need proportionally larger edge. Report flags this
+    per asset class.
+  jobs: >
+    Weekly refresh declared in ssot.jobs.yml: etoro-bars-refresh
+    (tony_dell Mon 07:05 — catalog + crypto bars into exec checkout lab
+    dir) and etoro-universe-scan (idc03 Mon 08:30 — full scan, report
+    lands in served checkout so kanban-commit persists it; 3h timeout,
+    first run ~1-1.5h cold cache).
+  pitfalls: >
+    - Root data/ is gitignored; committing data/etoro/instruments.csv
+      needed anchored carve-outs (/data/, !/data/, /data/*,
+      !/data/etoro/, ...) — bare 'data/*' is root-anchored and would
+      have un-ignored experiments/*/data dirs.
+    - Crypto tickers collide with equity tickers (w, amp, dash, uni,
+      link...): classification is suffix-aware but bare slugs carry a
+      'verify on eToro page' note; Binance misses surface as errors.
+    - eToro slug != Yahoo symbol for share classes (.b -> -B) and
+      session variants (.rth/.24-7/.us/.eur dedupe to one underlying).

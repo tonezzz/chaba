@@ -1,0 +1,9 @@
+[Unit]
+Description=eToro catalog + crypto bars weekly refresh (advisory) (job:etoro-bars-refresh, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=3600
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/etoro-catalog.py --refresh >> %h/gold-eval/etoro-catalog.log 2>&1; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_crypto_bars.py --years 5 >> %h/gold-eval/crypto-fetch.log 2>&1 || true"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job etoro-bars-refresh --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
