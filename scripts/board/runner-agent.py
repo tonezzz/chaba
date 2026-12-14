@@ -5582,8 +5582,31 @@ def claim_pass(st: dict) -> bool:
         src = "+".join([s for s, on in (("local", bool(local_fams)),
                                         ("fleet", bool(fleet_fams)))
                         if on]) or "local"
+        detail_parts = []
+        if fleet_fams:
+            details = _fleet_brake_cache_read().get("families") or {}
+            for fam in sorted(fleet_fams):
+                e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                by = str((e or {}).get("by") or "?")
+                until = float((e or {}).get("until") or 0)
+                mins = max(0, int((until - time.time()) / 60))
+                exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                detail_parts.append(f"{fam}:host={by} expires={exp} (~{mins}m)")
+        if local_fams:
+            try:
+                log = json.loads(RATELIMIT_FILE.read_text())
+            except Exception:
+                log = {}
+            lfams = log.get("families") if isinstance(log.get("families"), dict) else {}
+            for fam in sorted(local_fams):
+                e = (lfams.get(fam) or {}) if fam != "*" else {}
+                until = float((e or {}).get("until") or log.get("until") or 0)
+                mins = max(0, int((until - time.time()) / 60))
+                exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                detail_parts.append(f"{fam}:host={HOST}(local) expires={exp} (~{mins}m)")
+        detail = (" " + "; ".join(detail_parts)) if detail_parts else ""
         print(f"claim pass: rate-limit brake active "
-              f"({sorted(merged)}) source={src} — non-blocked "
+              f"({sorted(merged)}) source={src}{detail} — non-blocked "
               "lanes proceed")
         if local_rl:
             cap = ""  # local global-cap -> per-card family filter
@@ -5663,14 +5686,21 @@ def claim_pass(st: dict) -> bool:
         if rl_active:
             fams = merged
             if "*" in fams or _rl_family(ex) in fams:
-                src = "fleet+local" if (_rl_family(ex) in local_fams and
-                                        _rl_family(ex) in fleet_fams) \
-                    else ("fleet" if _rl_family(ex) in fleet_fams
-                          else "local")
+                fam = _rl_family(ex)
+                src = "fleet+local" if (fam in local_fams and fam in fleet_fams) \
+                    else ("fleet" if fam in fleet_fams else "local")
+                who = ""
+                if fam in fleet_fams:
+                    details = _fleet_brake_cache_read().get("families") or {}
+                    e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                    by = str((e or {}).get("by") or "?")
+                    until = float((e or {}).get("until") or 0)
+                    exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                    who = f" host={by} expires={exp}"
                 note_defer(
                     card, "ratelimit",
-                    f"provider rate-limited — {_rl_family(ex)} lane "
-                    f"claims held ({src} brake) while the cooldown "
+                    f"provider rate-limited — {fam} lane "
+                    f"claims held (source={src}{who}) while the cooldown "
                     "runs; lanes on other providers keep flowing "
                     "(devin-lane-rate-limit-governance)")
                 continue
@@ -6101,9 +6131,14 @@ def verdict_pass(st: dict) -> None:
             if rl_active and ("*" in rl_fams or _rl_family(ex) in rl_fams):
                 fam = _rl_family(ex)
                 if fam in fleet_fams and fam not in local_fams:
+                    details = _fleet_brake_cache_read().get("families") or {}
+                    e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                    by = str((e or {}).get("by") or "?")
+                    until = float((e or {}).get("until") or 0)
+                    exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
                     reason = (f"provider rate-limited ({fam} lane, "
-                              f"fleet brake) — claims held while the "
-                              f"cooldown runs")
+                              f"fleet brake host={by} expires={exp}) — "
+                              f"claims held while the cooldown runs")
                 else:
                     reason = ratelimit_reason() or (
                         f"provider rate-limited ({fam} lane, "
