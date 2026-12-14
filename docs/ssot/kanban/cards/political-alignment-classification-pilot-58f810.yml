@@ -1,0 +1,119 @@
+id: political-alignment-classification-pilot-58f810
+title: 'Political-alignment classification pilot: revealed-reaction clustering + ownership validation'
+column: backlog
+updated: 2026-12-14 20:29
+priority: medium
+tags:
+- set
+- politics
+- research
+- event-study
+spec: 'Tony directive 2026-12-14: ''how about adding politic groups/sides relations, how can we classify them based
+  on political positions? by stock holder? by news or how they act on news?''
+
+
+  CONCEPT: Thai business groups have documented political alignments (academic literature on politically-connected
+  firms is Thailand-heavy — connected firms'' valuations moved materially around coups/elections/court rulings).
+  When regimes change, favored/disfavored groups diverge. If we can classify stocks by alignment, we get (a) regime-rotation
+  signals, (b) event-risk flags (sudden crashes on adverse rulings), (c) governance-quality input.
+
+
+  THREE CLASSIFICATION METHODS — pilot tests all, ranked by objectivity:
+
+  1. REVEALED REACTION (primary — objective, no subjective labeling): build a curated political-event calendar ~2005-2025
+  (elections 2007/2011/2019/2023, coups 2006/2014, PM changes, party dissolutions, major court rulings — ~20-30
+  events, manually curated CSV with event type + which side benefited). For each universe stock compute abnormal
+  returns in [-1,+3] day windows around each event (market model vs SET). CLUSTER stocks by reaction patterns —
+  groups emerge endogenously: who rallied when Thaksin-side won, who fell when Move Forward won the 2023 election
+  (documented: big-cap conglomerates CPALL/ADVANC/energy dropped on monopoly-crackdown fear). No prior assumptions
+  — price data reveals alignment.
+
+  2. SHAREHOLDER/BOARD MAPPING (structural, validates the clusters): Form 56-1 annual disclosures carry major shareholders
+  + board composition. Families/individuals/directors with political backgrounds (ex-ministers, ex-generals, political
+  family members). Harvest for top-80 universe — even a coarse owner-family tag per stock validates what the clusters
+  found.
+
+  3. NEWS CO-MENTION (weakest alone — use for refinement only): frequency/pattern of company appearing in political
+  news. Thai-language NLP is hard; note as v2.
+
+
+  TESTS once classified: (a) regime-rotation — after elections does the winning-side basket outperform forward 3-12m,
+  or is it priced within days? (b) event-risk — do high-alignment stocks show fatter tail crashes on adverse rulings
+  (they should per the literature)? (c) interaction with VI score — does political alignment explain any of the
+  inverted-sector behavior we already found?
+
+
+  OUTPUTS: event calendar CSV, per-stock reaction matrix + cluster assignments with confidence, validation vs ownership,
+  regime-rotation test results, report docs/reports/political-alignment-<date>.{md,json}.
+
+
+  CONSTRAINTS: INTERNAL/RESEARCH use only — political classification in Thailand is legally sensitive (lese-majeste/defamation);
+  reports stay in-repo private, never published externally. Use neutral cluster labels (cluster-A/B/C) in outputs,
+  with mapping documented separately and minimally. Honest power note: 20-30 events x ~80 stocks is thin — report
+  uncertainty, treat clusters as Bayesian hints not truth. Cross-country expansion is a LATER card (US sector reactions
+  to elections are well-documented) — Thailand first where effect is strongest.
+
+
+  DONE WHEN: calendar + reaction matrix + clusters committed, ownership validation attempted, regime-rotation test
+  verdict in report. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/political-alignment-classification-pilot-58f810.json
+  target_host: idc02
+  lane_envelope:
+    id: political-alignment-classification-pilot-58f810
+    card: political-alignment-classification-pilot-58f810
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/political-alignment-classification-pilot-58f810.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+ref: OPS-2463
+comms:
+- at: 2026-12-14 20:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:29
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-14 20:29
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-14 20:29
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.62 > 1.5)'
+claim: {}
