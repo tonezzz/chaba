@@ -1,7 +1,7 @@
 ---
 sym: SYNTEC.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -64,8 +64,9 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
+- Decision: `[ ] buy`  **[x] watch**  `[ ] reject`
+- Size / entry plan: n/a (watch — no position)
+- What would change my mind: I'd buy if related businesses are blooming so we can expect them to follow — i.e. property/construction/hotel end-markets turning up first (order book leads earnings). Also need: 2 more quarters of steady profits + receivables stabilizing (wc_drift flag). Reject if real-money size needs larger caps. (Tony verdict 2026-12-14 — agreed with Devin suggestion, refined the trigger to a sector read-across.)
 - What would change my mind:
 
 <!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
