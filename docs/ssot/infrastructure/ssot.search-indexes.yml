@@ -283,6 +283,11 @@ indexes:
 
 notes:
   - >-
+    MDDB ops plane :11025 has no embedding provider — cross-search /
+    semantic_search cannot reach it. Treat it as keyword/FTS-only
+    (full_text_search, /v1/search term matching); do not route semantic
+    finds there. fanout.py probes :11023 + :11027 only.
+  - >-
     Producer gaps flagged 2026-12-05: bank-pdf-index and bank-alert-index
     have no declared timer (manual runs only); gmail-index is pilot pending
     card gmail-statement-service. The audit's slo_hours on those entries is

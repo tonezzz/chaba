@@ -20,6 +20,8 @@ Sources (all read-only, stdlib only):
   hotmail   ssh tony-dell grep over ~/hotmail-meta.jsonl (Graph sweep)
   pdf-index ssh tony-dell sqlite3 FTS5 over ~/bank-harvest/pdf-index.db
   alerts    ssh tony-dell grep over ~/bank-alerts/*.jsonl (body index)
+  bank-txns ssh tony-dell sqlite3 LIKE probe over ~/bank-harvest/txns.db
+            (structured txn rows — description/counterparty/channel/doc)
 
 Remote sources degrade gracefully: unreachable host / missing tool marks
 the source `error`, never kills the run. Sources are threads; each has
@@ -407,6 +409,54 @@ print(json.dumps({"age_hours": age_h, "hits": hits}))
                           "age_hours": data.get("age_hours")}}
 
 
+def src_bank_txns(query, limit, timeout):
+    terms = [t.lower() for t in terms_of(query)]
+    code = _sub(r'''
+import json, os, sqlite3, time
+terms = __TERMS__
+lim = __LIMIT__
+db = os.path.expanduser("~/bank-harvest/txns.db")
+age_h = None
+try:
+    age_h = round((time.time() - os.stat(db).st_mtime) / 3600, 1)
+except OSError:
+    pass
+hits = []
+err = None
+try:
+    con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    hay = ("lower(bank || ' ' || coalesce(account,'') || ' ' || "
+           "coalesce(description,'') || ' ' || coalesce(counterparty,'')"
+           " || ' ' || coalesce(channel,'') || ' ' || coalesce(doc,''))")
+    where = " AND ".join(hay + " LIKE ?" for _ in terms)
+    rows = con.execute(
+        "SELECT id, bank, posted_date, description, counterparty,"
+        " debit, credit, channel, doc FROM txns WHERE " + where
+        + " ORDER BY posted_date DESC LIMIT ?",
+        tuple("%" + t + "%" for t in terms) + (lim,)).fetchall()
+    con.close()
+    for r in rows:
+        amt = ("%.2f" % r[5]) if r[5] else ("-%.2f" % r[6] if r[6] else "")
+        desc = (r[3] or "")[:80]
+        cpty = r[4] or ""
+        hits.append({
+            "ref": "txns:%d" % r[0],
+            "title": ("%s %s %s" % (r[1], r[2], cpty or desc))[:120],
+            "snippet": ("%s %s | %s" % (r[2], amt, desc))[:200],
+            "date": str(r[2] or "")})
+except Exception as e:
+    err = str(e)[:160]
+print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))
+''', TERMS=terms, LIMIT=limit)
+    data = json.loads(_remote_python(code, timeout))
+    if data.get("error"):
+        raise RuntimeError(data["error"])
+    return {"hits": data.get("hits") or [],
+            "freshness": {"kind": "sqlite",
+                          "path": "tony-dell:~/bank-harvest/txns.db",
+                          "age_hours": data.get("age_hours")}}
+
+
 SOURCES = {
     "mddb": src_mddb,
     "repo": src_repo,
@@ -415,6 +465,7 @@ SOURCES = {
     "hotmail": src_hotmail,
     "pdf-index": src_pdf_index,
     "alerts": src_alerts,
+    "bank-txns": src_bank_txns,
 }
 
 
