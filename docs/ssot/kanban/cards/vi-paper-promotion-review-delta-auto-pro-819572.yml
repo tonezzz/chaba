@@ -1,0 +1,44 @@
+id: vi-paper-promotion-review-delta-auto-pro-819572
+title: 'vi-paper promotion review DELTA: auto-promote + notify (OPS-2409 follow-up)'
+column: backlog
+updated: 2026-12-14 15:31
+priority: high
+tags:
+- vi
+- shadow-books
+- governance
+spec: 'OPS-2409 merged d776b04b implementing the ORIGINAL spec — promotion-review block + PROMO_* constants + ''promote-candidate''
+  recommendation, but promotion stayed HUMAN-ONLY (scripts/vi-paper.py ~line 153: ''Promotion itself stays a HUMAN'').
+  Tony directive 2026-12-14 (comm on OPS-2409) supersedes: AUTO-PROMOTION, hands-off, notify clearly.
+
+
+  DELTA TO IMPLEMENT on top of merged machinery:
+
+  1. AUTO-PROMOTE: at a quarterly refresh, if >=1 variant meets the existing PROMO_* bar (>=4 refreshes tracked,
+  ahead on return, Sharpe not worse, ahead >=3/4 quarters), the best by risk-adjusted return becomes the live selector
+  for that refresh automatically. Multiple qualifiers -> promote top one only.
+
+  2. KILL-SWITCH: VI_AUTO_PROMOTE=0 (env or constant in vi-paper.py) -> recommend-only mode, no auto-switch.
+
+  3. ROLLBACK built-in: all variants keep running mark-only regardless; revert = selector constant back to v1. Include
+  exact revert command in every notice.
+
+  4. NOTIFY on promotion/retirement events via ALL of: (a) Telegram via experiments/gold-thb-usd-causality/live/tg_send.py
+  (ChabaGold group; ssh-idc03 relay fallback works from any host) — plain language: which variant, numbers vs live
+  v1, effective date, rollback command; (b) card comm on OPS-2409 + DEV-2230; (c) ''Promotion event'' section in
+  docs/reports/vi-paper-<date>.md. Non-events: NO Telegram (report only).
+
+  5. DONE WHEN adds: forced-criteria dry-run verified to emit all 3 notification channels (unit-level check, NOT
+  a real promotion).
+
+
+  CONSTRAINT: do not change the PROMO_* criteria values — they were pre-registered; only the action taken when they
+  fire changes.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2415
+comms:
+- at: 2026-12-14 15:31
+  from: devin
+  text: card captured via board-api
