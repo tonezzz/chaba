@@ -98,10 +98,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--series", default=None,
+                    help="comma-separated override of SERIES "
+                         "(e.g. gc_f_1h)")
     a = ap.parse_args()
     d = Path(a.data)
+    series = (a.series.split(",") if a.series else SERIES)
     all_rows = []
-    for name in SERIES:
+    for name in series:
         p = d / f"{name}.csv"
         if not p.exists():
             print(f"  !! missing {p}")
