@@ -1,7 +1,7 @@
 id: neglect-pit-universe-rescore
 title: Neglect/Liquidity God — re-score on true PIT universe (survivorship audit)
 column: doing
-updated: 2026-12-14 18:47
+updated: 2026-12-14 18:54
 brief: Neglect is the Wave-1 leader (+650.5% vs +18.3% bench, Sharpe 1.11, Oracle capture 24.02% pure / 86.56% constrained)
   but EVERY number is on the current-constituent universe — the same survivorship bias that deflated mom6 from +183%
   to +28.9% on true PIT (docs/reports/2026-12-13-set-momentum-pit-universe.md). The basket-Oracle caveat says 'compare
@@ -51,6 +51,10 @@ comms:
   text: 'PIT rescore machinery ready: score_wave1_pit.py reuses score_wave1 loaders + position-episode builders
     with members_on+liveness gates (same as set_pit_factor_paper mom6 run). Running compute on tony-dell where set_pit_stocks
     lives.'
+- at: 2026-12-14 18:54
+  from: devin
+  text: 'raised request neglect-liquidity-pit-rescore-collapsed-85b1cd: Neglect/Liquidity PIT rescore COLLAPSED:
+    +650.5%/Sharpe 1.11 (current constituents) -> -23.5%/-0.04 SET100 PIT, -1.2%/0.'
 action:
   type: dispatch
   status: running
@@ -64,3 +68,17 @@ action:
 claim:
   since: 2026-12-14 18:43
   session: 20261214-184426-re-run-the-neglect-liquidity-s
+requests:
+- id: neglect-liquidity-pit-rescore-collapsed-85b1cd
+  ask: 'Neglect/Liquidity PIT rescore COLLAPSED: +650.5%/Sharpe 1.11 (current constituents) -> -23.5%/-0.04 SET100
+    PIT, -1.2%/0.08 SET50 PIT; Oracle capture +24.0% -> -21.8% median. Mechanism verified: lookahead through non-membership
+    (JTS +19158% episode ran while non-member). Same p-it-artifact family as stock-mom6. How should the registry
+    status change?'
+  status: open
+  at: 2026-12-14 18:54
+  from: devin
+  options:
+  - Retire neglect-liquidity (status=retire, remove from wave_1 like liq-momentum)
+  - Keep paper-priority but flag PIT-collapsed (forward OOS decides)
+  - Respec first (e.g. PIT-native liquidity premium across ALL listed names, not index members)
+  suggested: Retire neglect-liquidity (status=retire, remove from wave_1 like liq-momentum)
