@@ -6,10 +6,10 @@ Two evidence tiers are intentionally kept separate:
 * MAI round-trips use the underlying MAI price series recorded in the
   ledger. This is the first canonical Oracle replay: actual signal entry/exit
   versus pure-hindsight and constrained-menu best entry/exit.
-* Basket ledgers do not yet contain per-position entries/exits or raw
-  constituent price paths. Their rebalance-window output is a coarse
-  timing diagnostic over the resulting equity curve, useful for spotting
-  regret but not promotion-grade Oracle evidence.
+* Basket strategies use continuous economic position episodes emitted by
+  score_wave1.py. Episodes chain rebalance allocation lots while the same
+  ticker remains selected, so entry means joining the basket and exit means
+  leaving it. Oracle replay runs over the chained raw constituent close path.
 """
 import argparse
 import json
@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
 DEFAULT_REPORT_DIR = REPO / "docs" / "reports" / "trading-strategy-eval"
 COST_MAI_SIDE = 0.0015
+COST_BASKET_SIDE = 0.0015
 
 
 def r2(x, nd=2):
@@ -127,6 +128,28 @@ def window_episode(df, start_i, end_i, price_col, episode_id, kind,
     return out
 
 
+def apply_roundtrip_cost(ep, net_actual, cost_side):
+    """Convert gross actual/oracle fields in ep to like-for-like net fields."""
+    ep["actual_return_pct"] = r2(net_actual, 4)
+    for prefix in ("hindsight", "constrained"):
+        gross = ep.get(f"{prefix}_return_pct")
+        if gross is None:
+            continue
+        ep[f"{prefix}_gross_return_pct"] = gross
+        net_oracle = ((1 + gross / 100) * (1 - cost_side) ** 2 - 1) * 100
+        if net_oracle <= 0:
+            ep[f"{prefix}_return_pct"] = None
+            ep[f"{prefix}_capture_pct"] = None
+            ep[f"{prefix}_regret_pp"] = None
+            ep[f"{prefix}_entry_date"] = None
+            ep[f"{prefix}_exit_date"] = None
+            continue
+        ret_pct = r2(net_oracle, 4)
+        ep[f"{prefix}_return_pct"] = ret_pct
+        ep[f"{prefix}_capture_pct"] = r2(net_actual / ret_pct * 100, 2)
+        ep[f"{prefix}_regret_pp"] = r2(ret_pct - net_actual, 4)
+
+
 def mai_episodes(df):
     eps = []
     open_i = None
@@ -187,6 +210,59 @@ def basket_episodes(df, strategy_id, universe):
     return eps
 
 
+def chained_position_path(row, path_groups):
+    """Rebuild one continuous episode path from its referenced lot paths."""
+    pieces = []
+    last_date = None
+    for lot_id in str(row.lot_ids).split(";"):
+        if not lot_id or lot_id == "nan":
+            continue
+        g = path_groups.get(lot_id)
+        if g is None or g.empty:
+            continue
+        if last_date is not None:
+            g = g[g["date"] > last_date]
+        if g.empty:
+            continue
+        last_date = g["date"].max()
+        pieces.append(g)
+    if not pieces:
+        return None
+    return pd.concat(pieces, ignore_index=True).sort_values("date").reset_index(drop=True)
+
+
+def basket_position_episodes(position_episodes, paths):
+    """Canonical closed economic-position Oracle episodes for baskets."""
+    groups = {k: g.sort_values("date").reset_index(drop=True)
+              for k, g in paths.groupby("lot_id", sort=False)}
+    eps = []
+    for row in position_episodes.itertuples(index=False):
+        if str(row.status) != "closed":
+            continue
+        w = chained_position_path(row, groups)
+        if w is None or len(w) < 2:
+            continue
+        ep = window_episode(
+            w, 0, len(w) - 1, "close_oracle", row.episode_id,
+            "canonical-position-episode-oracle", row.strategy_id, row.ticker)
+        if not ep:
+            continue
+        ep["universe"] = row.universe
+        ep["ticker"] = row.ticker
+        ep["entry_weight"] = float(row.entry_weight)
+        ep["n_lots"] = int(row.n_lots)
+        ep["lot_ids"] = str(row.lot_ids)
+        ep["end_reason"] = str(row.end_reason)
+        ep["n_missing_close_days"] = int(row.n_missing_close_days)
+        gross_actual = ep["actual_return_pct"]
+        net_actual = ((1 + gross_actual / 100) *
+                      (1 - COST_BASKET_SIDE) ** 2 - 1) * 100
+        ep["actual_gross_return_pct"] = gross_actual
+        apply_roundtrip_cost(ep, net_actual, COST_BASKET_SIDE)
+        eps.append(ep)
+    return eps
+
+
 def aggregate(episodes):
     def vals(key):
         return np.array([e[key] for e in episodes if e.get(key) is not None], dtype=float)
@@ -214,7 +290,9 @@ def aggregate(episodes):
                      key=lambda e: e["hindsight_regret_pp"], reverse=True)
     out["top_hindsight_regret"] = [
         {"episode_id": e["episode_id"], "start_date": e["start_date"],
-         "end_date": e["end_date"], "actual_return_pct": e["actual_return_pct"],
+         "end_date": e["end_date"], "ticker": e.get("ticker"),
+         "universe": e.get("universe"),
+         "actual_return_pct": e["actual_return_pct"],
          "oracle_return_pct": e["hindsight_return_pct"],
          "regret_pp": e["hindsight_regret_pp"]}
         for e in regrets[:5]
@@ -245,7 +323,7 @@ def write_outputs(all_episodes, summaries, outdir):
             "pure_hindsight_oracle": "best positive long entry/exit inside each closed signal window; flat is allowed when no positive pair exists",
             "constrained_oracle": "same search restricted to entries in the first edge slice and exits in the last edge slice of the window",
             "mai": "canonical round-trip replay over ledger px series; actual and oracle returns are net of the same 0.15%-per-side cost model",
-            "baskets": "coarse diagnostic over portfolio equity because current ledgers lack per-position raw paths",
+            "baskets": "canonical closed economic-position replay over chained constituent close_oracle paths when basket-position artifacts exist; positions remain open across rebalances while the ticker stays selected. Actual and oracle returns are net of the same simple 0.15%-per-side timing-cost model. Portfolio-equity windows remain only a fallback diagnostic.",
         },
         "summaries": summaries,
     }
@@ -266,9 +344,11 @@ def write_outputs(all_episodes, summaries, outdir):
         "",
         f"Generated: `{payload['generated_at']}`",
         "",
-        "Pure-hindsight Oracle is an upper-bound teacher, never a live signal. Basket rows are coarse diagnostics until per-position raw-path ledgers exist. Medians are shown because capture ratios are skewed when actual returns cross zero.",
+        "Pure-hindsight Oracle is an upper-bound teacher, never a live signal. Basket rows are canonical closed economic-position episodes: positions stay open across rebalances while the same ticker remains selected. Medians are shown because capture ratios are skewed when actual returns cross zero.",
         "",
         md_table(rows),
+        "",
+        "Basket aggregate rows use the primary SET100 lane only; SET50 sensitivity aggregates are nested in `wave1-oracle-replay.json` so overlapping sensitivity positions do not double-count in the headline medians.",
         "",
         "See `wave1-oracle-replay.json` for aggregate detail and `wave1-oracle-episodes.csv` for every episode.",
         "",
@@ -291,15 +371,33 @@ def main():
     all_eps.extend(eps)
     summaries["mai-dual-momentum"] = aggregate(eps)
 
-    for sid in ("neglect-liquidity", "liquidity-gated-momentum"):
-        combined = []
-        for universe in ("set100_stocks", "set50_stocks"):
-            path = report_dir / f"ledger_{sid}_{universe}.csv"
-            df = load_ledger(path)
-            eps = basket_episodes(df, sid, universe)
-            combined.extend(eps)
-            all_eps.extend(eps)
-        summaries[sid] = aggregate(combined)
+    episodes_path = report_dir / "basket-position-episodes.csv"
+    paths_path = report_dir / "basket-position-paths.csv"
+    if episodes_path.exists() and paths_path.exists():
+        position_episodes = pd.read_csv(episodes_path)
+        paths = pd.read_csv(paths_path, parse_dates=["date"])
+        pos_eps = basket_position_episodes(position_episodes, paths)
+        all_eps.extend(pos_eps)
+        for sid in ("neglect-liquidity", "liquidity-gated-momentum"):
+            rows = [e for e in pos_eps if e["strategy_id"] == sid]
+            primary = [e for e in rows if e.get("universe") == "set100_stocks"]
+            agg = aggregate(primary)
+            agg["primary_universe"] = "set100_stocks"
+            agg["sensitivities"] = {
+                "set50_stocks": aggregate(
+                    [e for e in rows if e.get("universe") == "set50_stocks"])
+            }
+            summaries[sid] = agg
+    else:
+        for sid in ("neglect-liquidity", "liquidity-gated-momentum"):
+            combined = []
+            for universe in ("set100_stocks", "set50_stocks"):
+                path = report_dir / f"ledger_{sid}_{universe}.csv"
+                df = load_ledger(path)
+                eps = basket_episodes(df, sid, universe)
+                combined.extend(eps)
+                all_eps.extend(eps)
+            summaries[sid] = aggregate(combined)
 
     payload = write_outputs(all_eps, summaries, args.outdir)
     print(json.dumps({"ok": True, "episodes": len(all_eps),

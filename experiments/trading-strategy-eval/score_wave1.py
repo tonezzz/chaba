@@ -78,11 +78,13 @@ def load_stock_panel(data_dir, stocks_sub, bench_csv):
     bench = pd.read_csv(data_dir / bench_csv, parse_dates=["date"])
     bench = bench.set_index("date")["close"].astype(float).sort_index()
     cal = bench.index
-    P = pd.DataFrame(px).sort_index().reindex(cal, method="ffill")
+    base_close = pd.DataFrame(px).sort_index()
+    P = base_close.reindex(cal, method="ffill")
+    raw_close = base_close.reindex(cal)
     T = pd.DataFrame(tv).sort_index()
     L = T.rolling(TURNOVER_WIN, min_periods=TURNOVER_MIN_PERIODS).median()
     L = L.reindex(cal, method="ffill").reindex(columns=P.columns)
-    return P, L, bench
+    return P, L, bench, raw_close
 
 
 def run_monthly_score(P, bench, score, start, end=None, topn=TOPN,
@@ -131,6 +133,210 @@ def run_monthly_score(P, bench, score, start, end=None, topn=TOPN,
     return pd.DataFrame(rows), eq, picks
 
 
+def build_position_lots(P, raw_close, picks, strategy_id, universe, end):
+    """Rebalance-to-rebalance allocation lots plus raw constituent paths.
+
+    A lot is the unit the strategy actually allocates at a rebalance close:
+    entry is the selection-date close, exit is the next rebalance close (or
+    the data end for the still-open final lot). This deliberately does not
+    change portfolio scoring semantics; it exposes the per-position evidence
+    those portfolio returns were built from.
+    """
+    lot_cols = [
+        "lot_id", "strategy_id", "universe", "ticker", "status",
+        "entry_date", "exit_date", "exit_rebalance_date", "entry_close",
+        "exit_close", "entry_weight", "trading_days", "actual_gross_return_pct",
+        "actual_net_return_pct", "mfe_pct", "mae_pct", "continues_next",
+        "n_missing_close_days", "source_file",
+    ]
+    path_cols = [
+        "lot_id", "strategy_id", "universe", "ticker", "date", "day_index",
+        "close_raw", "close_used", "close_oracle", "is_ffilled", "ret_since_entry_pct",
+    ]
+    if not picks:
+        return pd.DataFrame(columns=lot_cols), pd.DataFrame(columns=path_cols)
+    end_ts = pd.Timestamp(end) if end else P.index[-1]
+    rebal_dates = sorted(pd.Timestamp(d) for d in picks)
+    lots, paths = [], []
+    lot_no = 0
+    for ri, entry_d in enumerate(rebal_dates):
+        if entry_d > end_ts or entry_d not in P.index:
+            continue
+        next_rebal = rebal_dates[ri + 1] if ri + 1 < len(rebal_dates) else None
+        if next_rebal is not None and next_rebal <= end_ts:
+            exit_d = next_rebal
+            status = "closed"
+            exit_rebal = str(next_rebal.date())
+        else:
+            exit_d = min(end_ts, P.index[-1])
+            status = "open"
+            exit_rebal = ""
+        if exit_d <= entry_d or exit_d not in P.index:
+            continue
+        names = picks.get(str(entry_d.date()), [])
+        if not names:
+            continue
+        dates = P.index[(P.index >= entry_d) & (P.index <= exit_d)]
+        if len(dates) < 2:
+            continue
+        next_names = set(picks.get(str(next_rebal.date()), [])) if next_rebal is not None else set()
+        for ticker in names:
+            if ticker not in P.columns:
+                continue
+            close_used = P.loc[dates, ticker].astype(float)
+            close_oracle = close_used.ffill()
+            entry_close = float(close_oracle.iloc[0])
+            if not np.isfinite(entry_close) or entry_close <= 0:
+                continue
+            lot_no += 1
+            lot_id = f"{strategy_id}-{universe}-l{lot_no:05d}"
+            exit_close = float(close_oracle.iloc[-1])
+            gross = (exit_close / entry_close - 1) * 100
+            net = ((1 + gross / 100) * (1 - COST_BASKET) ** 2 - 1) * 100
+            rel = close_oracle / entry_close - 1
+            if ticker in raw_close.columns:
+                raw = raw_close.reindex(dates)[ticker].astype(float)
+            else:
+                raw = pd.Series(np.nan, index=dates)
+            missing = int(raw.isna().sum())
+            lots.append({
+                "lot_id": lot_id,
+                "strategy_id": strategy_id,
+                "universe": universe,
+                "ticker": ticker,
+                "status": status,
+                "entry_date": str(entry_d.date()),
+                "exit_date": str(exit_d.date()),
+                "exit_rebalance_date": exit_rebal,
+                "entry_close": round(entry_close, 6),
+                "exit_close": round(exit_close, 6),
+                "entry_weight": round(1.0 / len(names), 8),
+                "trading_days": int(len(dates)),
+                "actual_gross_return_pct": round(gross, 6),
+                "actual_net_return_pct": round(net, 6),
+                "mfe_pct": round(float(rel.max()) * 100, 6),
+                "mae_pct": round(float(rel.min()) * 100, 6),
+                "continues_next": bool(ticker in next_names),
+                "n_missing_close_days": missing,
+                "source_file": f"{universe}/{ticker}.csv",
+            })
+            for di, d in enumerate(dates):
+                used = float(close_used.loc[d]) if pd.notna(close_used.loc[d]) else np.nan
+                oracle = float(close_oracle.loc[d])
+                rawv = raw.loc[d]
+                rawv = float(rawv) if pd.notna(rawv) else np.nan
+                paths.append({
+                    "lot_id": lot_id,
+                    "strategy_id": strategy_id,
+                    "universe": universe,
+                    "ticker": ticker,
+                    "date": str(d.date()),
+                    "day_index": int(di),
+                    "close_raw": round(rawv, 6) if np.isfinite(rawv) else "",
+                    "close_used": round(used, 6) if np.isfinite(used) else "",
+                    "close_oracle": round(oracle, 6),
+                    "is_ffilled": int(not np.isfinite(rawv)),
+                    "ret_since_entry_pct": round((oracle / entry_close - 1) * 100, 6),
+                })
+    return pd.DataFrame(lots, columns=lot_cols), pd.DataFrame(paths, columns=path_cols)
+
+
+def build_position_episodes(lots, paths):
+    """Continuous economic position episodes assembled from allocation lots.
+
+    Lots are the executable rebalance windows. This layer chains lots while
+    the same ticker remains selected, producing the actual entry/exit episodes
+    a researcher means by "the strategy held this stock". Paths are not
+    duplicated; episode rows carry lot_ids that reference
+    basket-position-paths.csv.
+    """
+    ep_cols = [
+        "episode_id", "strategy_id", "universe", "ticker", "status",
+        "entry_date", "exit_date", "exit_rebalance_date", "entry_close",
+        "exit_close", "entry_weight", "trading_days", "n_lots", "lot_ids",
+        "actual_gross_return_pct", "actual_net_return_pct", "mfe_pct",
+        "mae_pct", "n_missing_close_days", "end_reason", "source_file",
+    ]
+    if lots.empty or paths.empty:
+        return pd.DataFrame(columns=ep_cols)
+    path_groups = {k: g.copy() for k, g in paths.groupby("lot_id", sort=False)}
+    counters = {}
+    episodes = []
+
+    def flush_chain(chain):
+        if not chain:
+            return
+        first, last = chain[0], chain[-1]
+        key = (first.strategy_id, first.universe)
+        counters[key] = counters.get(key, 0) + 1
+        episode_id = (f"{first.strategy_id}-{first.universe}-{first.ticker}"
+                      f"-e{counters[key]:05d}")
+        pieces = []
+        last_date = None
+        for lot in chain:
+            g = path_groups.get(lot.lot_id)
+            if g is None or g.empty:
+                continue
+            g = g.copy()
+            g["dt"] = pd.to_datetime(g["date"])
+            if last_date is not None:
+                g = g[g["dt"] > last_date]
+            if g.empty:
+                continue
+            last_date = g["dt"].max()
+            pieces.append(g)
+        if not pieces:
+            return
+        path = pd.concat(pieces, ignore_index=True).sort_values("dt")
+        close = path["close_oracle"].astype(float)
+        entry_close = float(close.iloc[0])
+        exit_close = float(close.iloc[-1])
+        if not np.isfinite(entry_close) or entry_close <= 0:
+            return
+        gross = (exit_close / entry_close - 1) * 100
+        net = ((1 + gross / 100) * (1 - COST_BASKET) ** 2 - 1) * 100
+        rel = close / entry_close - 1
+        status = str(last.status)
+        episodes.append({
+            "episode_id": episode_id,
+            "strategy_id": first.strategy_id,
+            "universe": first.universe,
+            "ticker": first.ticker,
+            "status": status,
+            "entry_date": str(first.entry_date),
+            "exit_date": str(last.exit_date),
+            "exit_rebalance_date": str(last.exit_rebalance_date or ""),
+            "entry_close": round(entry_close, 6),
+            "exit_close": round(exit_close, 6),
+            "entry_weight": float(first.entry_weight),
+            "trading_days": int(len(path)),
+            "n_lots": int(len(chain)),
+            "lot_ids": ";".join(str(lot.lot_id) for lot in chain),
+            "actual_gross_return_pct": round(gross, 6),
+            "actual_net_return_pct": round(net, 6),
+            "mfe_pct": round(float(rel.max()) * 100, 6),
+            "mae_pct": round(float(rel.min()) * 100, 6),
+            "n_missing_close_days": int(path["is_ffilled"].astype(int).sum()),
+            "end_reason": "data-end" if status == "open" else "not-reselected",
+            "source_file": str(first.source_file),
+        })
+
+    for _key, df in lots.groupby(["strategy_id", "universe", "ticker"], sort=True):
+        df = df.sort_values(["entry_date", "lot_id"])
+        chain = []
+        prev = None
+        for lot in df.itertuples(index=False):
+            if prev is not None and bool(prev.continues_next) \
+                    and str(prev.exit_date) == str(lot.entry_date):
+                chain.append(lot)
+            else:
+                flush_chain(chain)
+                chain = [lot]
+            prev = lot
+        flush_chain(chain)
+    return pd.DataFrame(episodes, columns=ep_cols)
+
+
 def equity_metrics(led, final_eq, picks=None):
     eq = pd.Series(led["eq"].astype(float).values,
                    index=pd.to_datetime(led["date"]))
@@ -171,13 +377,14 @@ def equity_metrics(led, final_eq, picks=None):
 
 def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
                     end=None, write_ledgers=None):
-    P, L, bench = load_stock_panel(data_dir, stocks_sub,
-                                   defn["universe"]["benchmarks"][stocks_sub])
+    P, L, bench, raw_close = load_stock_panel(
+        data_dir, stocks_sub, defn["universe"]["benchmarks"][stocks_sub])
     # Same two-year warmup convention as liquidity_premium_test.py.
     warm_start = pd.Timestamp(start) - pd.DateOffset(years=2)
     P = P[P.index >= warm_start]
     L = L[L.index >= warm_start]
     bench = bench[bench.index >= warm_start]
+    raw_close = raw_close[raw_close.index >= warm_start]
     mom6 = P.pct_change(MOM_N)
     if defn["id"] == "neglect-liquidity":
         score = -L
@@ -206,7 +413,13 @@ def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
             "median": r2(np.median(l_at_pick) / 1e6, 1),
             "p10": r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
-    return metrics
+    lots, paths = build_position_lots(
+        P, raw_close, picks, defn["id"], stocks_sub, end)
+    episodes = build_position_episodes(lots, paths)
+    metrics["position_lots"] = int(len(lots))
+    metrics["position_episodes"] = int(len(episodes))
+    metrics["position_path_rows"] = int(len(paths))
+    return metrics, lots, paths, episodes
 
 
 def load_mai(data_dir):
@@ -400,18 +613,27 @@ def main():
 
     registry = load_registry()
     strategies = []
+    position_lot_frames = []
+    position_path_frames = []
+    position_episode_frames = []
     for sid in registry["wave_1"]:
         defn = strategy_def(registry, sid)
         if sid in ("neglect-liquidity", "liquidity-gated-momentum"):
             primary_univ = defn["universe"]["primary"]
-            metrics = evaluate_basket(a.data, defn, primary_univ,
-                                      start=a.start_baskets, end=a.end,
-                                      write_ledgers=write_ledgers)
+            metrics, lots, paths, episodes = evaluate_basket(
+                a.data, defn, primary_univ, start=a.start_baskets, end=a.end,
+                write_ledgers=write_ledgers)
+            position_lot_frames.append(lots)
+            position_path_frames.append(paths)
+            position_episode_frames.append(episodes)
             sens = []
             for univ in defn["universe"].get("sensitivity", []):
-                sm = evaluate_basket(a.data, defn, univ,
-                                     start=a.start_baskets, end=a.end,
-                                     write_ledgers=write_ledgers)
+                sm, slots, spaths, seps = evaluate_basket(
+                    a.data, defn, univ, start=a.start_baskets, end=a.end,
+                    write_ledgers=write_ledgers)
+                position_lot_frames.append(slots)
+                position_path_frames.append(spaths)
+                position_episode_frames.append(seps)
                 sm["label"] = f"sensitivity:{univ}"
                 sens.append(sm)
             metrics["sensitivities"] = sens
@@ -446,6 +668,19 @@ def main():
     json_path = outdir / "wave1-scorecards.json"
     json_path.write_text(json.dumps(scorecard, indent=2) + "\n")
 
+    artifact_paths = [json_path, outdir / "wave1-scorecards.md"]
+    if position_lot_frames:
+        lots_df = pd.concat(position_lot_frames, ignore_index=True)
+        paths_df = pd.concat(position_path_frames, ignore_index=True)
+        lots_path = outdir / "basket-position-lots.csv"
+        paths_path = outdir / "basket-position-paths.csv"
+        episodes_df = pd.concat(position_episode_frames, ignore_index=True)
+        episodes_path = outdir / "basket-position-episodes.csv"
+        lots_df.to_csv(lots_path, index=False)
+        paths_df.to_csv(paths_path, index=False)
+        episodes_df.to_csv(episodes_path, index=False)
+        artifact_paths.extend([lots_path, paths_path, episodes_path])
+
     lines = [
         "# Wave 1 strategy scorecards — baseline daily evidence",
         "",
@@ -459,6 +694,7 @@ def main():
         "",
         "- Basket universes are current constituents only; survivorship bias inflates absolute returns.",
         "- Basket scores use the existing month-end close rebalance convention, not a full intraday execution model.",
+        "- Basket position lots are rebalance-to-rebalance allocation windows; basket position episodes chain those lots while the same ticker remains selected, so episodes are the economic entry/exit evidence layer.",
         "- MAI dual-momentum is signal-quality evidence only because MAI index is not directly tradable.",
         "- These are baseline scorecards for comparison and paper prioritization, not real-money promotion decisions.",
         "",
@@ -493,7 +729,7 @@ def main():
         lines.append("")
     (outdir / "wave1-scorecards.md").write_text("\n".join(lines))
     print(json.dumps({
-        "wrote": [str(json_path), str(outdir / "wave1-scorecards.md")],
+        "wrote": [str(p) for p in artifact_paths],
         "strategies": {s["id"]: {
             "return": s["evidence"]["total_ret_pct"],
             "benchmark": s["evidence"]["benchmark"]["total_ret_pct"],

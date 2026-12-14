@@ -1,0 +1,75 @@
+title: Trading strategy basket Oracle — canonical per-position evidence layer
+subtitle: Card trading-strategy-evaluation-program — entries/exits, raw constituent paths, and primary-universe Oracle medians
+icon: chart-scatter
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-strategy-evaluation-program
+  summary: |
+    Tony answered the slice-3 gate with basket-oracle. This job upgraded the
+    Wave 1 basket evidence model from coarse portfolio-equity rebalance
+    windows to explicit per-position evidence while preserving the baseline
+    portfolio scorecards exactly.
+
+    New/changed canonical artifacts under docs/reports/trading-strategy-eval/:
+
+    - basket-position-lots.csv — 3,475 rebalance-to-rebalance allocation lots
+      across the two basket Gods and their SET100/SET50 sensitivity lanes.
+    - basket-position-episodes.csv — 809 continuous economic position episodes
+      assembled by chaining lots while the same ticker remains selected; 769
+      closed episodes feed canonical Oracle replay and 40 final episodes remain
+      open at the 2026-12-11 data end.
+    - basket-position-paths.csv — 108,073 committed daily constituent path rows
+      with close_raw, legacy close_used, close_oracle, and missing-print flags.
+      This file is intentionally large because the underlying market-data CSVs
+      are gitignored runtime data; the committed path artifact is the durable
+      evidence subset.
+    - basket-position-schema.json — v2 contract defining lot, episode, path,
+      cost, and missing-data semantics.
+
+    oracle_replay.py now uses closed continuous economic episodes for baskets,
+    not portfolio-equity windows. Headline basket aggregates use only the
+    primary SET100 lane; overlapping SET50 sensitivity results remain nested
+    in JSON rather than double-counting in headline medians. MAI replay is
+    unchanged.
+
+    Primary SET100 canonical Oracle medians:
+    - Neglect/Liquidity: 59 closed episodes; actual +10.78%, hindsight Oracle
+      +59.52%, hindsight capture 24.02%, constrained capture 86.56%.
+    - Liquidity-Gated Momentum: 363 closed episodes; actual -2.39%, hindsight
+      Oracle +13.05%, hindsight capture -20.66%, constrained capture 61.27%.
+    - MAI unchanged: 54 canonical round-trips; actual -0.10%, Oracle +0.20%,
+      capture 100% among positive-cost opportunities.
+
+  verification: |
+    - Baseline scorecards preserved exactly after regeneration:
+      neglect/liquidity +650.5% / Sharpe 1.11, liquidity-gated momentum
+      +15.98% / Sharpe 0.18, MAI +75.09% / Sharpe 0.63.
+    - Position artifact structure validated: 3,475 unique lots, 809 unique
+      episodes, 108,073 path rows; every lot is referenced exactly once by
+      episode lot_ids; close_oracle has no nulls.
+    - Oracle output validated: 823 total episodes (54 MAI round-trips plus
+      769 closed basket episodes), zero null actual returns, zero constrained
+      oracle > hindsight oracle violations across 498 paired rows.
+    - Python compile passed for score_wave1.py and oracle_replay.py.
+    - Jev code-decision was consulted twice. It selected both-layers first,
+      then lots-only on re-proposal, but Noul gates failed both times. Human
+      review rejected lots-only as semantically incomplete because 76.8% of
+      lots continue at the next rebalance; both verdicts were recorded in
+      evals/results/jev/code-decision-live.jsonl.
+
+lessons:
+  - Rebalance lots are not economic positions when a ticker remains selected;
+    using lots alone would manufacture artificial exits. Continuous episodes
+    are the canonical entry/exit layer, while lots remain useful audit units.
+  - Headline evidence must not combine primary and sensitivity universes as
+    if independent; overlapping SET50 positions otherwise double-count.
+  - The legacy basket scorer preserves reindex(method=ffill) behavior and
+    does not fill explicit internal missing closes the same way. The scoring
+    baseline was not changed, but close_oracle now makes that data-quality
+    issue visible for later correction.
+  - Per-position evidence makes outcome quality much clearer — neglect has
+    positive median episode returns but low pure-Oracle capture, while the
+    liquidity-gated momentum median episode is negative even before execution
+    refinement.

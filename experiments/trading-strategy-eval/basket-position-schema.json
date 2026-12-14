@@ -1,0 +1,37 @@
+{
+  "schema_version": "basket-position-ledger/v2",
+  "updated": "2026-12-14",
+  "purpose": "Canonical per-position evidence layer for Wave-1 basket Oracle replay. These artifacts expose the stock-level windows behind the monthly portfolio scorecards without changing the existing portfolio scoring engine.",
+  "artifacts": {
+    "basket-position-lots.csv": {
+      "grain": "one row per selected ticker per rebalance-to-next-rebalance allocation lot",
+      "lot_id": "stable deterministic identifier referenced by basket-position-paths.csv and episode lot_ids",
+      "entry_semantics": "entry_date is the rebalance/selection close; the position starts earning close-to-close returns after that close",
+      "exit_semantics": "exit_date is the next rebalance close for closed lots, or the final data date for open lots",
+      "cost_semantics": "actual_net_return_pct applies a simple 0.15% timing cost at entry and exit to the position-level gross return. This is a like-for-like Oracle comparison convention, not exact portfolio-level cost attribution across partial rebalances.",
+      "continues_next": "true when the same ticker is selected again at the next rebalance; therefore closed/reopened lot boundaries are analytical allocation windows, not necessarily economic exits"
+    },
+    "basket-position-episodes.csv": {
+      "grain": "one row per continuous economic position episode per strategy/universe/ticker",
+      "construction": "allocation lots are chained while the same ticker remains selected at consecutive rebalances; entry means joining the basket and exit means leaving it or reaching the data end",
+      "lot_ids": "semicolon-separated lot_id references used to reconstruct the episode path from basket-position-paths.csv without duplicating path rows",
+      "status": "closed when the episode ended because the ticker was not reselected; open when still held at the data end",
+      "cost_semantics": "same simple 0.15%-per-side timing-cost convention as lots. Intervening rebalance weight-reset costs are portfolio-level and are not exactly attributed to the individual economic episode."
+    },
+    "basket-position-paths.csv": {
+      "grain": "one row per allocation lot per trading day inside its entry/exit window",
+      "close_raw": "close printed in the constituent source CSV for that date; blank when no row exists on the benchmark calendar",
+      "close_used": "legacy forward-filled close used by the existing daily scoring engine; blank when the legacy source has an explicit missing close",
+      "close_oracle": "analysis close used for position/Oracle returns: close_used with internal missing values forward-filled inside the lot so suspended/missing prints do not corrupt timing measurement",
+      "is_ffilled": "1 when close_raw is absent and close_used is carried forward",
+      "ret_since_entry_pct": "close_oracle / entry close_oracle - 1, in percent"
+    }
+  },
+  "important_caveats": [
+    "The portfolio engine's current month-end convention is preserved exactly; these artifacts are an evidence overlay, not a scoring change.",
+    "Episodes are the canonical economic entry/exit layer for Oracle replay. Lots are lower-level allocation windows and are retained for auditability.",
+    "The legacy scorer uses reindex(..., method=ffill), which can carry a source-date close even when that source date is absent from the benchmark calendar. This behavior is preserved for score compatibility and is visible through close_raw versus close_used. Separately, explicit missing closes inside source rows are not filled by the legacy scorer; close_oracle fills them within each lot only for position-timing analysis.",
+    "Universes remain current constituents only, so survivorship bias still applies.",
+    "Raw source CSVs are local gitignored market data; these path artifacts are the durable committed evidence subset used by Oracle replay."
+  ]
+}

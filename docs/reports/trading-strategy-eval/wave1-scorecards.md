@@ -1,6 +1,6 @@
 # Wave 1 strategy scorecards — baseline daily evidence
 
-Generated: `2026-12-14T04:24:42+00:00`
+Generated: `2026-12-14T08:14:48+00:00`
 Data end: `2026-12-11`
 Canonical brief: `Reports:Trading-Strategy-Evaluation-Program`
 
@@ -14,6 +14,7 @@ Canonical brief: `Reports:Trading-Strategy-Evaluation-Program`
 
 - Basket universes are current constituents only; survivorship bias inflates absolute returns.
 - Basket scores use the existing month-end close rebalance convention, not a full intraday execution model.
+- Basket position lots are rebalance-to-rebalance allocation windows; basket position episodes chain those lots while the same ticker remains selected, so episodes are the economic entry/exit evidence layer.
 - MAI dual-momentum is signal-quality evidence only because MAI index is not directly tradable.
 - These are baseline scorecards for comparison and paper prioritization, not real-money promotion decisions.
 
