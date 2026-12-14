@@ -1,7 +1,7 @@
 id: scorer-sanity-harness-bounds-checks-dege-8bcbfb
 title: 'Scorer sanity harness: bounds checks + degenerate-model detection for vi-score inputs/outputs'
-column: doing
-updated: 2026-12-14 21:05
+column: backlog
+updated: 2026-12-14 21:08
 priority: high
 tags:
 - vi-quant
@@ -39,13 +39,17 @@ spec: 'Tony directive 2026-12-14 weakness audit — card the fix. The VI scorer 
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: queued
   task_class: report_triage
   executor: claude
   executor_source: queue
-  runner: mn01
   attempts: 1
-  task_id: 20261214-210531-tony-directive-2026-12-14-weak
+  result: 'exit=1 sk-20261214-210531-tony-directive-2026-12-14-weak.service: Failed with result ''exit-code''. |
+    devin-task-20261214-210531-tony-directive-2026-12-14-weak.service: Consumed 17.838s CPU time over 2min 53.742s
+    wall clock time, 449.3M memory peak.'
+  last_failure: 'exit=1 sk-20261214-210531-tony-directive-2026-12-14-weak.service: Failed with result ''exit-code''.
+    | devin-task-20261214-210531-tony-directive-2026-12-14-weak.service: Consumed 17.838s CPU time over 2min 53.742s
+    wall clock time, 449.3M memory peak.'
 ref: OPS-2486
 comms:
 - at: 2026-12-14 20:58
@@ -110,6 +114,13 @@ comms:
     Follow-up study done (scripts/; runbook docs/kb/memory-audit.md: Memory audit — KK misses, confident-gate incide;
     vi-score gate-passers can carry absurd IV (FOX ~$61B) from dual-class share-coun; [market-report-research-ingest]
     auto-merge not done: push rej'
+- at: 2026-12-14 21:08
+  from: mn01
+  text: 'finished (failed): exit=1 sk-20261214-210531-tony-directive-2026-12-14-weak.service: Failed with result
+    ''exit-code''. | devin-task-20261214- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:08
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-210531-tony-directive-2026-12-14-weak (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
 claim:
   since: 2026-12-14 21:04
-  session: 20261214-210531-tony-directive-2026-12-14-weak
