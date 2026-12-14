@@ -22,6 +22,9 @@ Sources (all read-only, stdlib only):
   alerts    ssh tony-dell grep over ~/bank-alerts/*.jsonl (body index)
   bank-txns ssh tony-dell sqlite3 LIKE probe over ~/bank-harvest/txns.db
             (structured txn rows — description/counterparty/channel/doc)
+  yomi      ssh tony-dell sqlite3 FTS5 over
+            ~/.local/share/yomi/search-index.db (LINE chats; private —
+            excluded_chats filtered)
 
 Remote sources degrade gracefully: unreachable host / missing tool marks
 the source `error`, never kills the run. Sources are threads; each has
@@ -457,6 +460,70 @@ print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))
                           "age_hours": data.get("age_hours")}}
 
 
+def src_yomi(query, limit, timeout):
+    """LINE message index on tony-dell (yomi MCP's search-index.db).
+    LIKE probe — NOT FTS MATCH: the FTS5 table uses the default
+    tokenizer which can't split Thai (no spaces => one giant token),
+    so MATCH misses Thai substrings entirely. 4.5k rows makes a LIKE
+    scan trivial. excluded_chats filtered as cheap insurance."""
+    terms = [t.lower() for t in terms_of(query)]
+    code = _sub(r'''
+import datetime, json, os, sqlite3, time
+terms = __TERMS__
+lim = __LIMIT__
+db = os.path.expanduser("~/.local/share/yomi/search-index.db")
+age_h = None
+try:
+    # writes land in the WAL — freshness is the newest of db/wal/shm
+    mt = max(os.stat(db + s).st_mtime
+             for s in ("", "-wal", "-shm")
+             if os.path.exists(db + s))
+    age_h = round((time.time() - mt) / 3600, 1)
+except OSError:
+    pass
+hits = []
+err = None
+try:
+    con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    hay = ("lower(coalesce(chatName,'') || ' ' ||"
+           " coalesce(fromName,'') || ' ' || search_text)")
+    where = " AND ".join(hay + " LIKE ?" for _ in terms)
+    rows = con.execute(
+        "SELECT messageId, chatId, chatName, fromName, createdTime,"
+        " substr(search_text, 1, 400)"
+        " FROM messages"
+        " WHERE " + where +
+        " AND chatId NOT IN (SELECT chatId FROM excluded_chats)"
+        " ORDER BY createdTime DESC LIMIT ?",
+        tuple("%" + t + "%" for t in terms) + (lim,)).fetchall()
+    con.close()
+    for r in rows:
+        ts = r[4] or 0
+        if ts > 1e12:
+            ts /= 1000
+        try:
+            date = datetime.datetime.fromtimestamp(
+                ts).strftime("%Y-%m-%d")
+        except Exception:
+            date = ""
+        hits.append({
+            "ref": "yomi:%s:%s" % (r[1], r[0]),
+            "title": ("%s / %s" % (r[2] or "?", r[3] or "?"))[:120],
+            "snippet": (r[5] or "")[:220],
+            "date": date})
+except Exception as e:
+    err = str(e)[:160]
+print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))
+''', TERMS=terms, LIMIT=limit)
+    data = json.loads(_remote_python(code, timeout))
+    if data.get("error"):
+        raise RuntimeError(data["error"])
+    return {"hits": data.get("hits") or [],
+            "freshness": {"kind": "sqlite-fts",
+                          "path": "tony-dell:~/.local/share/yomi/search-index.db",
+                          "age_hours": data.get("age_hours")}}
+
+
 SOURCES = {
     "mddb": src_mddb,
     "repo": src_repo,
@@ -466,6 +533,7 @@ SOURCES = {
     "pdf-index": src_pdf_index,
     "alerts": src_alerts,
     "bank-txns": src_bank_txns,
+    "yomi": src_yomi,
 }
 
 

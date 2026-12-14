@@ -41,6 +41,12 @@ MDDB_CMS = os.environ.get("MDDB_CMS_URL",
 # entry (bank-pdf-index, bank-txns). Anything else is an undeclared store.
 COVERED_HARVEST_DBS = {"pdf-index.db", "txns.db"}
 
+# Standalone stores watched by exact path (declared index id in parens).
+KNOWN_STORES = [
+    ("~/hotmail-meta.jsonl", "hotmail-meta"),
+    ("~/.local/share/yomi/search-index.db", "yomi-line-index"),
+]
+
 
 def sh(args, timeout=30, inp=None):
     return subprocess.run(args, capture_output=True, text=True,
@@ -122,6 +128,21 @@ def main():
         unreachable("hotmail-meta", "tony-dell:~/hotmail-meta.jsonl")
     else:
         info["hotmail-meta"] = {"count": len(meta)}
+
+    # exact-path stores (yomi LINE index etc.) — missing file = drift
+    known = remote_json(
+        "import os,json\n"
+        "print(json.dumps({p: os.path.exists(os.path.expanduser(p))"
+        " for p in __PATHS__}))".replace(
+            "__PATHS__", json.dumps([p for p, _ in KNOWN_STORES])))
+    if known is not None:
+        for path, idx in KNOWN_STORES:
+            if known.get(path) is False:
+                drift.append({"class": "known-store", "item": path,
+                              "detail": f"declared index {idx} but file "
+                                        "missing on tony-dell"})
+            elif known.get(path):
+                info.setdefault("known-stores", {})[idx] = "present"
 
     # ---- gdrive -----------------------------------------------------
     gidx = rclone_names("gdrive:bank-statements/index/")

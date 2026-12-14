@@ -244,6 +244,38 @@ indexes:
     slo_hours: 840
     status: active
 
+  - id: yomi-line-index
+    title: LINE chat-message search index (yomi)
+    kind: sqlite
+    host: tony-dell
+    location: "~/.local/share/yomi/search-index.db"
+    contains: >-
+      FTS5-shaped store of LINE messages — messages(chatName, fromName,
+      search_text, createdTime) + messages_fts; ~4.5k msgs (2026-12-14).
+      NOTE: the FTS5 table uses the default tokenizer which cannot split
+      Thai (no spaces) — MATCH misses Thai substrings; query with LIKE
+      on search_text (fanout.py src_yomi does this). excluded_chats
+      table holds privacy exclusions (currently empty; upstream purge
+      is the primary control)
+    producer: >-
+      yomi MCP server (mcpb on tony-dell) — continuous capture while
+      the LINE session is live
+    query: >-
+      LIKE probe via fanout.py src_yomi, or MCP yomi search_messages /
+      collect_messages for richer reads
+    check:
+      type: sqlite
+      path: "~/.local/share/yomi/search-index.db"
+      queries:
+        msg_count: "SELECT COUNT(*) FROM messages"
+        excluded: "SELECT COUNT(*) FROM excluded_chats"
+        newest: "SELECT MAX(createdTime) FROM messages"
+    slo_hours: 720
+    status: active
+    note: >-
+      sensitivity: private — personal LINE content; probe read-only,
+      never publish hits to shared sinks.
+
   - id: gmail-index
     title: Gmail bank-mail metadata index
     kind: gdrive-jsonl
