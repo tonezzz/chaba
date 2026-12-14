@@ -932,6 +932,32 @@ class Case(unittest.TestCase):
         commit(self.wt, "code.py", "x=1\n", "code")
         self.assertFalse(dr._docs_only_paths(self.wt, "origin/master"))
 
+    def test_gate_timeout_scales_with_load(self):
+        """gate_timeout_s: sub-minute budgets pass through (fixture
+        scale); suite budgets scale by loadavg1/ncpu, clamped to
+        [base, KANBAN_TESTGATE_TIMEOUT_MAX]; unreadable loadavg keeps
+        the base budget."""
+        self.assertEqual(dr.gate_timeout_s(1), 1)
+        self.assertEqual(dr.gate_timeout_s(30), 30)
+        with mock.patch.object(dr.os, "getloadavg",
+                               return_value=(8.0, 8.0, 8.0)), \
+                mock.patch.object(dr.os, "cpu_count", return_value=4):
+            # 8/4 = 2x oversubscription -> double the 240s budget
+            self.assertEqual(dr.gate_timeout_s(240), 480)
+            # runaway load clamps at GATE_LOAD_MAX (3x) and the
+            # absolute cap still applies
+            with mock.patch.object(dr.os, "getloadavg",
+                                   return_value=(64.0, 64.0, 64.0)):
+                self.assertEqual(dr.gate_timeout_s(240), 600)
+            # under-loaded hosts keep the configured budget
+        with mock.patch.object(dr.os, "getloadavg",
+                               return_value=(1.0, 1.0, 1.0)), \
+                mock.patch.object(dr.os, "cpu_count", return_value=4):
+            self.assertEqual(dr.gate_timeout_s(240), 240)
+        with mock.patch.object(dr.os, "getloadavg",
+                               side_effect=OSError("no loadavg")):
+            self.assertEqual(dr.gate_timeout_s(240), 240)
+
     def test_gate_missing_runner_fails_closed(self):
         """OPS-1191: a host without pytest must not merge with zero test
         evidence. "test gate skipped: pytest unavailable — fail-open"
@@ -992,12 +1018,14 @@ class Case(unittest.TestCase):
                "def test_dep():\n"
                "    assert venv_only_dep.answer == 42\n",
                "dep test")
-        # the held-merge half: with no venv resolvable, system python3
-        # cannot import the dep — the suite is red, exactly what held
-        # the line-multihome merge
+        # the held-merge half: with no qualifying venv the resolved
+        # interpreter can't see the dep — the suite is red, exactly
+        # what held the line-multihome merge. The lead interpreter is
+        # host-dependent (system python3 vs a served-checkout venv),
+        # so don't pin the prefix — the red verdict is the contract.
         r = dr.run_test_gate(self.wt, "chaba")
         self.assertFalse(r["ok"], r)
-        self.assertTrue(r["command"].startswith("python3 "), r)
+        self.assertIn("-m pytest", r["command"], r)
         self.assertTrue(any("venvdep" in f for f in r["failed"]), r)
         # the canonical checkout's .venv carries the dep. A shell shim
         # stands in for the venv python (real venvs are symlink +
@@ -1021,18 +1049,22 @@ class Case(unittest.TestCase):
 
     def test_gate_skips_venv_without_pytest(self):
         """A venv whose python can't import pytest must not win —
-        otherwise the gate can't run and the merge is held unrunnable."""
+        otherwise the gate can't run and the merge is held unrunnable.
+        The fallback interpreter is whatever the resolver lands on
+        (system python3, a served-checkout venv, uv) — host-dependent,
+        so assert the bad venv lost, not a specific winner."""
         self._pin_repos_conf()
         commit(self.wt, "feature.py", "x=1\n", "work")
         # -S drops site-packages: the shim runs but `import pytest` fails
-        self._make_venv(self.main,
-                        "#!/bin/sh\nexec python3 -S \"$@\"\n")
+        bad_py = self._make_venv(self.main,
+                                 "#!/bin/sh\nexec python3 -S \"$@\"\n")
         res = dr.close_out(self.card)
         self.assertTrue(res["merged"], res)
-        self.assertEqual(res["tests"]["python"], "python3")
-        self.assertTrue(
-            res["tests"]["command"].startswith("python3 "),
-            res["tests"])
+        self.assertTrue(res["tests"]["ok"], res["tests"])
+        self.assertNotEqual(res["tests"]["python"], str(bad_py),
+                            res["tests"])
+        self.assertNotIn(str(bad_py), res["tests"]["command"],
+                         res["tests"])
 
     def test_gate_prefers_tree_venv_over_checkout(self):
         """Order: the tree under test's own venv outranks the canonical
