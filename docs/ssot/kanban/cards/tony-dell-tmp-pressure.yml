@@ -1,7 +1,7 @@
 id: tony-dell-tmp-pressure
 title: tony-dell /tmp tmpfs 80% full — reaper needed + adobe-stock quota failures
 column: doing
-updated: 2026-12-14 09:33
+updated: 2026-12-14 10:09
 brief: 'Sweep 2026-12-13: /tmp on tony-dell is tmpfs 7.5G at 80% (6.0G used). Already breaking jobs (adobe-stock-reindex-sync
   ''Disk quota exceeded'' on reindex.json) and will break more. Needs a reaper job or size cap per host-hygiene
   rules.'
@@ -181,6 +181,13 @@ comms:
     (6h, pressure-escalated) + rendered units; reindex-sync.sh + extract.py scratch moved /tmp -> ~/var/tmp. Units
     install post-merge via render-jobs --install. Waiting for 10:01 ICT adobe-stock-reindex-sync run to confirm
     done-when.'
+- at: 2026-12-14 10:09
+  from: devin
+  text: 'DONE (commit c59510585b9 on dispatch branch). (a) Reaped tony-dell /tmp 80%->11%: takeout-x 2.1G, chrome-main-cache
+    868M, pytest-of-tony 691M, chaba-sec1936+dispatch-merge git worktrees (git worktree remove), pc-tree, bnb wheels,
+    misc — all lsof+/proc verified idle first; devin-overflows left (live). (b) Durable: scripts/ops/tmp-reaper.py
+    declared as ssot.jobs.yml tmp-reaper@tony_dell 6-hourly (pattern 24h/generic 7d TTL, cmdline+cwd+fd live-gate,
+    pressure-escalated >60%) + rendered units; insta'
 action:
   type: dispatch
   status: running
