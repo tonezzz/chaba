@@ -271,7 +271,7 @@ def main():
                 "invalidation": "thb_state flip or r5 regime change",
                 "bias_signature": sig,
             },
-            dedupe_key=f"gtg:{sig}",
+            dedupe_key=f"gtg:{sig}:{now:%Y%m%d}",
             created_ts=now,
         )
     except Exception as e:

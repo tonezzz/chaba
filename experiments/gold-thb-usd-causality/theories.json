@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "horizons": [
+    "12h",
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+  ],
+  "theories": [
+    {
+      "theory_id": "gold-bias-ladder-trend",
+      "spec_version": "2026-12-14.1",
+      "status": "live",
+      "owner": "gold-lab",
+      "hypothesis": "r5_xau<=0 + USD/THB below hysteresis med20 (+SMA200 trend gate) -> XAU_THB_BG is relatively cheap, ACCUMULATE; r5>+3% + THB above -> DISTRIBUTE; otherwise HOLD. Live 30m overlay + daily step advisor share the same gates (eval_steps ladder_trend winner, KNB-2091/OPS-2055).\n",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_THB_BG"
+      ],
+      "decision_time": "live_30m_overlay_on_daily_close",
+      "producers": [
+        "gold_tg_report.py",
+        "tech_snapshot.py"
+      ],
+      "horizons": [
+        "12h",
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "success_metrics": {
+        "min_resolved": 30,
+        "direction_hit_vs_naive": "> 0",
+        "decision_value_vs_hold": "> 0 after costs"
+      },
+      "kill_criteria": [
+        "direction hit-rate below naive baseline after 60 resolved",
+        "decision value trails buy-hold by > 2% over 60 predictions"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-14"
+    },
+    {
+      "theory_id": "gold-paper-oos",
+      "spec_version": "2026-12-14.1",
+      "status": "live",
+      "owner": "gold-lab",
+      "hypothesis": "Daily-close paper ledger: BUY when r5_xau<=0 & thb_state=below & thb<=REGIME_HI; SELL_GOLD when r5>+3% & thb_state=above in neutral regime; CONVERT USD proceeds within 21d. 96.5% baht-weight units.\n",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_close",
+      "producers": [
+        "paper_trade.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d",
+        "63d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-14"
+    },
+    {
+      "theory_id": "gold-paper-oos-vol",
+      "spec_version": "2026-12-14.1",
+      "status": "shadow",
+      "owner": "gold-lab",
+      "hypothesis": "Same rules as gold-paper-oos plus GC=F volume filter (vol5<=1.0 to buy, vol5>=1.0 to sell) — avoid trading into thin volume regimes.\n",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_close",
+      "producers": [
+        "paper_trade.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d",
+        "63d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "gold-paper-oos",
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-14"
+    },
+    {
+      "theory_id": "gold-paper-oos-sm2t15mh730",
+      "spec_version": "2026-12-14.1",
+      "status": "shadow",
+      "owner": "gold-lab",
+      "hypothesis": "oos rules + mtf sell-cap 2.0, 15% trailing stop, 730d max-hold, next-open fills — ~96% of unbounded upside with a real exit floor (OPS-2214 v2, Tony-approved).\n",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_close_next_open_fill",
+      "producers": [
+        "paper_trade.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d",
+        "63d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "gold-paper-oos",
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-14"
+    }
+  ],
+  "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."
+}

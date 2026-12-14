@@ -114,6 +114,8 @@ def build_aggregate(preds, ress):
         horizons = p.get("horizons") or []
         n_done = sum(1 for h in horizons
                      if (pid, h) in res_by_key)
+        if n_done >= len(horizons):
+            continue
         open_preds.append({
             "prediction_id": pid,
             "theory_id": p.get("theory_id"),
@@ -184,7 +186,7 @@ def render_md(agg, theories):
             L.append(f"| {lab} | {c['n']} | {pct(c['hits'] / c['n'])} |")
     L.append("")
     # champion vs shadow
-    L += ["## Champion vs shadow (theories.yml)", "",
+    L += ["## Champion vs shadow (theories.json)", "",
           "| theory | status | spec | resolved | invalid |", "|---|---|---|---|---|"]
     res_count = {}
     for key, c in agg["cells"].items():

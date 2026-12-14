@@ -32,7 +32,7 @@ LEDGER_DIR = Path(os.environ.get(
 PREDICTIONS = LEDGER_DIR / "predictions.jsonl"
 RESOLUTIONS = LEDGER_DIR / "resolutions.jsonl"
 SEEN = LEDGER_DIR / "seen.json"
-THEORIES_YML = LAB / "theories.yml"
+THEORIES_JSON = LAB / "theories.json"
 
 ICT = timezone(timedelta(hours=7))
 UTC = timezone.utc
@@ -65,15 +65,15 @@ _theories_cache = None
 
 
 def _load_theories():
-    """theories.yml -> {theory_id: meta}. PyYAML optional; missing/broken
-    registry degrades to {} (producers carry explicit fields anyway)."""
+    """theories.json -> {theory_id: meta}. Stdlib JSON keeps registry
+    loading dependency-free inside the slim gold venv; missing/broken
+    registry degrades to {} rather than breaking producers."""
     global _theories_cache
     if _theories_cache is not None:
         return _theories_cache
     _theories_cache = {}
     try:
-        import yaml  # noqa: E402  (system python3 has it; venv may not)
-        doc = yaml.safe_load(THEORIES_YML.read_text()) or {}
+        doc = json.loads(THEORIES_JSON.read_text())
         for t in doc.get("theories") or []:
             if isinstance(t, dict) and t.get("theory_id"):
                 _theories_cache[t["theory_id"]] = t
@@ -323,7 +323,7 @@ def _stage_copy(stage, target, header, row, conflict):
         f"CREATE UNLOGGED TABLE IF NOT EXISTS {stage} "
         f"(LIKE {target} INCLUDING DEFAULTS);\n"
         f"TRUNCATE {stage};\n"
-        f"\\copy {stage} FROM STDIN WITH CSV HEADER\n"
+        f"\\copy {stage} ({cols}) FROM STDIN WITH CSV HEADER\n"
         + buf.getvalue() +
         "\\.\n"
         f"INSERT INTO {target} ({cols}) SELECT {cols} FROM {stage} "
