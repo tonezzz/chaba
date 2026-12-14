@@ -1,0 +1,36 @@
+id: xau-fx-weekday-coverage-guard
+title: 'collect.py: weekday-coverage guard for FX series (weekly-hole class)'
+column: backlog
+updated: 2026-12-14 09:37
+brief: 'OPS-2336 follow-up. The 2026-08-28..10-23 Yahoo FX hole (every Friday missing from THB=X + EURUSD=X, self-healed)
+  was invisible to all existing guards: rows kept appending Mon-Thu so the file never looked stale, the >15% print
+  guard only catches bad values not absent days, and first_gap_start only triggers on >10-day holes. Repaired 9
+  Fridays from FRED fixings 2026-12-14 (see data/SEAM.md).'
+priority: medium
+spec: 'Goal: detect repeating weekly-pattern holes, not just long gaps.
+
+
+  Spec (implementer choice, keep simple):
+
+
+  1. After merge_series writes, for daily series compare the file''s weekday coverage over the last ~30 calendar
+  days against an expected trading-week pattern: count distinct ISO weeks represented; if any week in the window
+  has bars on fewer weekdays than the series'' own median week (e.g. FX normally 5d/wk, hole weeks had 4), WARN
+  with the missing weekday(s).
+
+
+  2. Cheaper alternative if (1) is fiddly: for each series keep a per-weekday presence bitmask over the trailing
+  8 weeks; a weekday absent in >=4 consecutive weeks while siblings present -> WARN ''weekly hole suspect: <weekday>''.
+
+
+  3. On WARN: stderr line is enough (same channel as REJECT/WARN guards); no auto-repair — repair stays a human/FRED-backfill
+  decision like 2026-12-14.
+
+
+  Done-when: synthetic test with a weekly hole prints the WARN; live collect stays quiet on normal data (FX weeks
+  have legit holiday gaps — threshold must tolerate e.g. Thanksgiving week).'
+ref: OPS-2366
+comms:
+- at: 2026-12-14 09:37
+  from: tony
+  text: card captured via board-api
