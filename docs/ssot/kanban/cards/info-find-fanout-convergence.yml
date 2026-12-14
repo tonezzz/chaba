@@ -1,7 +1,7 @@
 id: info-find-fanout-convergence
 title: 'Converge find paths: info-find skill should route through fanout.py'
 column: backlog
-updated: 2026-12-14 16:40
+updated: 2026-12-14 20:13
 priority: high
 spec: 'Two parallel find systems exist and don''t talk: the info-find skill (.devin/skills/info-find/, what agents
   actually follow) hand-rolls MDDB search_docs + SSOT grep + code grep, while scripts/search/fanout.py probes ALL
@@ -20,3 +20,10 @@ comms:
 - at: 2026-12-14 16:40
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 20:13
+  from: devin
+  text: 'DONE (f1f8477aa17 on master): info_find.py gained a fanout local adapter — shells out to scripts/search/fanout.py
+    --json, normalizes hits as fanout:<src>:<ref> with per-source freshness. When fanout returns OK the narrow mddb
+    leg (4 hardcoded collections) is superseded — live /v1/stats discovery covers all ~41 MDDB collections + repo/board/gdrive/hotmail/pdf-index/alerts/bank-txns/yomi.
+    Failed fanout leaves ad_mddb as fallback. Both info-find SKILL.mds document the step. Verified: 29/29 tests
+    (6'
