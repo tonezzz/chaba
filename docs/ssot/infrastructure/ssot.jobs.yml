@@ -6318,6 +6318,33 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     +56.4% — PIT gate is less restrictive ex-post). Ledgers:
     ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv. Runs
     after set-stock-screen (07:20) refreshes stock CSVs.'
+- id: set-sector-paper
+  name: SET sector-momentum paper ledger — monthly mark-only refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-02 07:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'OPS-2369 / card set-sector-rotation-eval — forward OOS
+    evidence for the surviving sector-rotation variant: fine-level SET
+    sector (industry-group) mom12 top-tercile EW, mark-only sector-level
+    weights, trailing-6m SET regime gate (flat when mkt mom6 <= 0).
+    In-sample 2007->2026: +358% vs SET +112%, sharpe 0.55 — in-sample,
+    hence monthly rerun accumulating forward month-end marks.
+    MONTHLY cadence (2nd of month 07:40, after the 06:50 thai-assets-lab
+    + 07:15/07:20/07:30 set jobs refresh the CSVs): the ledger marks at
+    month-ends, so a 1st/2nd-of-month run captures the just-closed
+    month''s final mark once EOD data has landed; persistent=true
+    catches runs missed while the host was down. NOT a tradable
+    instrument ledger — sector-level mark-only, 0.15% x |dw| cost
+    approximation (same convention as set_factor_paper.py); execution
+    mapping decided only if OOS holds. Two tags per run: full-history
+    ledger (forward rows accrue as data grows) + forward-only oos tag
+    from pilot start 2026-12-14. Ledgers:
+    ~/set-eval/paper/ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv
+    + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell
