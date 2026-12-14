@@ -1,0 +1,20 @@
+id: yomi-thai-search-verification
+title: Verify yomi MCP Thai search — FTS5 tokenizer may silently miss Thai content
+column: backlog
+updated: 2026-12-14 19:12
+priority: medium
+spec: 'Found 2026-12-14 while adding fanout src_yomi: ~/.local/share/yomi/search-index.db on tony-dell has messages_fts
+  as plain FTS5(search_text) with the default unicode61 tokenizer — Thai has no spaces so each space-delimited run
+  is ONE token; MATCH ''term'' misses Thai substrings entirely (verified: MATCH ''แม็ก'' = 0 rows while LIKE finds
+  the row). fanout.py src_yomi works around with LIKE. OPEN QUESTION: does the yomi MCP''s own search_messages/collect_messages
+  path use this FTS table (=> Thai search silently degraded for Ada/every MCP consumer) or the bigram.js path in
+  dist/search/ (=> fine)? Test: query yomi MCP search_messages for a known-present Thai substring (e.g. ''แม็ก''
+  — message exists in Windsurf ผีทะเล chat, or pick a fresh one) and compare hit count vs LIKE ground truth. If
+  degraded: options are (a) fix yomi''s index to a trigram/bigram tokenizer, (b) document the limitation + route
+  Thai queries through LIKE/fanout, (c) upstream patch. Evidence: scripts/search/fanout.py src_yomi docstring; search-indexes.yml
+  yomi-line-index entry.'
+ref: OPS-2436
+comms:
+- at: 2026-12-14 19:12
+  from: tony
+  text: card captured via board-api
