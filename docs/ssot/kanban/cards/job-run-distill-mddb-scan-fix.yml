@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
 column: doing
-updated: 2026-12-14 13:30
+updated: 2026-12-14 13:36
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -248,6 +248,13 @@ comms:
     is meta.updated on ada-cms-pages/dev-kanban; kanban-sy; job-run-distill''s MDDB scan is O(entire job-runs collection)
     via 40 sequential o; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [job-auto-health-con01]
     [job-health-sweep] NEW failure on con'
+- at: 2026-12-14 13:36
+  from: devin
+  text: 'attempt 3 (con01): core fix already merged via 5100efb6 (meta.ts + server-side filter + retention sweep).
+    This morning''s 06:27 failure was NOT the scan — mddb-cms accept-queue wedge (fleet-wide :11027 timeouts ~03:0x-09:26,
+    separately carded mddb-cms-wedge-healthcheck; watchdog now live). Re-applying the lost dirty-worktree extras
+    (X-Total-Count truncation warning + newest-first sort on filtered scans), then triggering the real unit on idc03
+    to verify.'
 action:
   type: dispatch
   status: running
