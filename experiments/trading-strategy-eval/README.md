@@ -25,6 +25,10 @@ BEN-2373.
   MAI round-trips use canonical underlying-price replay; basket strategies use
   canonical closed economic-position episodes chained across rebalances while
   the same ticker remains selected.
+- `respec_liqgate_momentum.py` — one-off re-spec pass for the retired
+  liquidity-gated momentum God: ungated mom6 plus alternative liquidity gates
+  scored through the same basket engine and canonical position-episode
+  Oracle. Outputs land in `docs/reports/trading-strategy-eval/respec-liqgate/`.
 - `collect_set_intraday.py` — stdlib-only Yahoo intraday collector for
   ^SET.BK/^SET50.BK/TDEX.BK/SET50 constituents. It append/dedupes 5m/15m/1h
   bars so intraday history survives after Yahoo's trailing window expires.

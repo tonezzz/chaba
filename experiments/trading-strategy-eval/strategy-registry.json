@@ -5,7 +5,6 @@
   "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
   "wave_1": [
     "neglect-liquidity",
-    "liquidity-gated-momentum",
     "mai-dual-momentum"
   ],
   "strategies": [
@@ -44,7 +43,7 @@
       "id": "liquidity-gated-momentum",
       "name": "Liquidity-Gated Momentum God",
       "wave": 1,
-      "status": "paper-priority",
+      "status": "retire",
       "registered": "2026-12-14",
       "asset_class": "thai-equities",
       "primary_horizon": "H3-months",
@@ -70,8 +69,17 @@
       },
       "execution_notes": [
         "The 50M THB/day floor is the existing OOS ledger convention from card set-factor-paper-liqgate.",
-        "The floor is point-in-time: the trailing window ends at the rebalance date."
-      ]
+        "The floor is point-in-time: the trailing window ends at the rebalance date.",
+        "RETIRED 2026-12-14 (card liq-momentum-demote-or-respec, Tony answer respec-then-decide): canonical basket-Oracle capture -20.66% median over 363 SET100 episodes (actual -2.39% vs oracle +13.05%). Re-spec pass docs/reports/trading-strategy-eval/respec-liqgate/ tested ungated mom6 plus 10M/20M/100M/200M floors and a relative q25 gate — every variant kept negative capture (-11.6% to -20.7% median), so the liquidity gate was not the cause; the momentum factor itself anti-predicts per-position hindsight on this machinery. Ungated mom6 shows the best equity curve (+371.6% vs +18.3% bench) but that is the known survivorship-inflated momentum premium (PIT mom6 +28.9%/Sharpe 0.22, stock-level mom6 marked dead by strategy-eval-holdout-registry-hygiene) and its Oracle capture is still -13.4%. Code, ledgers and position artifacts retained for provenance; removed from wave_1 so it no longer contaminates Wave-1 benchmarking."
+      ],
+      "decision": {
+        "date": "2026-12-14",
+        "outcome": "retire",
+        "card": "liq-momentum-demote-or-respec",
+        "evidence": "docs/reports/trading-strategy-eval/respec-liqgate/respec-scorecards.json",
+        "canonical_oracle_capture_median_pct": -20.66,
+        "respec_capture_range_median_pct": [-20.66, -11.6]
+      }
     },
     {
       "id": "mai-dual-momentum",
