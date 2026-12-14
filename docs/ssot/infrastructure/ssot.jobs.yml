@@ -8734,6 +8734,38 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Yahoo chart API fallback. Yahoo edge 429s non-plain UAs — script
     uses "User-Agent: Mozilla/5.0" for Yahoo only. Research/advisory
     data only; no live trading logic consumes these files yet.'
+- id: set-timing-overlay-paper
+  name: SET sector-mom12 + global-timing overlay paper ledger — monthly mark-only refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-02 07:50:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse >> %h/set-eval/paper/cron.log 2>&1; .venv/bin/python live/set_timing_overlay_paper.py --from 2007-01-01 --tag global-overlay >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_timing_overlay_paper.py --from 2026-12-14 --tag global-overlay-oos >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'card set-timing-overlay-variant-bovespa-msci-928c46 — follow-on
+    to OPS-2426/OPS-2427. Mark-only VARIANT of the set-sector-paper base
+    (fine-sector mom12 top-tercile EW + regime6m gate, unchanged): ONE
+    pre-registered overlay rule — at each month-end rebalance, invest =
+    regime_up AND comp_21d > 0, where comp_21d is the trailing-21-SET-day
+    mean of the EW daily return of the wave-2 Phase-D joint survivors
+    {bovespa, msci_em, ftse} (ffill<=5d onto SET calendar, same alignment
+    as research/global_markets_wave2.py). The composite is a confirmation
+    filter on the regime gate — it can veto a month, never resurrect one.
+    Each row carries eq (overlay), base_eq (un-overlaid regime6m),
+    bench_eq (SET buy-hold), ew_eq (EW-all-PIT); cost 0.15% x |dw| same
+    as the sibling ledgers. Predictor CSVs refreshed inline via
+    fetch_global_indexes_wave2.py --only (append-only Yahoo merge; the
+    fetch is ";" not "&&" so a fetch failure never blocks the ledger —
+    stale predictor data still produces an honest mark). MONTHLY cadence
+    2nd-of-month 07:50, after set-sector-paper (07:40) and the daily set
+    refreshes; persistent=true. In-sample 2007->2026 verdict: overlay
+    +207%/sharpe 0.53/maxdd -35.6% vs base +358%/0.55/-44.1% — NO return
+    edge in-sample (vetoed months averaged +0.9%/mo for the book); shipped
+    anyway because forward OOS is the real test and the overlay''s
+    drawdown reduction is the hypothesis being tracked. Ledgers:
+    ~/set-eval/paper/ledger_sector_global-overlay{,-oos}_mom12_regime6m_global.csv
+    + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
