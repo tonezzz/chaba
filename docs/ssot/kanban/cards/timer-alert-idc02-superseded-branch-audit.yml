@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: backlog
-updated: 2026-12-14 20:12
+updated: 2026-12-14 20:15
 priority: high
 tags:
 - timer-alert
@@ -267,6 +267,17 @@ comms:
 - at: 2026-12-14 20:12
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 21:12'
+- at: 2026-12-14 20:15
+  from: chaba
+  text: restarted zombie claim as devin-task-timer-alert-idc02-superseded-branch-audit-1797254120 on idc02 — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-14 20:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 20:15
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -329,3 +340,4 @@ action:
   task_id: timer-alert-idc02-superseded-branch-audit-1797253888
 claim:
   since: 2026-12-14 20:11
+awaiting_action: true
