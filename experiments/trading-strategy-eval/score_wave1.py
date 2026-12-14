@@ -33,6 +33,17 @@ TURNOVER_MIN_PERIODS = 126
 MOM_N = 126
 SMA_N = 200
 LIQUIDITY_FLOOR = 50_000_000
+# Missing-close policy (card trading-data-quality-execution-realism):
+# carry the last observed close across ticker-absent benchmark days for
+# at most this many calendar rows (~3 months). Longer silences are series
+# breaks — delisting/relisting, feed death, corporate-action basis
+# changes — where no mark is carried: the name is unmarkable, contributes
+# 0 to portfolio returns, books no fabricated resumption move, and lots
+# without a markable entry are excluded and counted. The union-indexed
+# base frame exact-matches nearly every calendar day, so reindex's
+# method="ffill" alone left NaN on every ticker-absent day; the bounded
+# ffill() is the actual carry.
+MISSING_CLOSE_CARRY_LIMIT = 60
 
 
 def r2(x, nd=2):
@@ -79,7 +90,8 @@ def load_stock_panel(data_dir, stocks_sub, bench_csv):
     bench = bench.set_index("date")["close"].astype(float).sort_index()
     cal = bench.index
     base_close = pd.DataFrame(px).sort_index()
-    P = base_close.reindex(cal, method="ffill")
+    P = base_close.reindex(cal, method="ffill").ffill(
+        limit=MISSING_CLOSE_CARRY_LIMIT)
     raw_close = base_close.reindex(cal)
     T = pd.DataFrame(tv).sort_index()
     L = T.rolling(TURNOVER_WIN, min_periods=TURNOVER_MIN_PERIODS).median()
@@ -153,8 +165,10 @@ def build_position_lots(P, raw_close, picks, strategy_id, universe, end):
         "lot_id", "strategy_id", "universe", "ticker", "date", "day_index",
         "close_raw", "close_used", "close_oracle", "is_ffilled", "ret_since_entry_pct",
     ]
+    n_skipped_unmarkable = 0
     if not picks:
-        return pd.DataFrame(columns=lot_cols), pd.DataFrame(columns=path_cols)
+        return (pd.DataFrame(columns=lot_cols),
+                pd.DataFrame(columns=path_cols), n_skipped_unmarkable)
     end_ts = pd.Timestamp(end) if end else P.index[-1]
     rebal_dates = sorted(pd.Timestamp(d) for d in picks)
     lots, paths = [], []
@@ -187,6 +201,9 @@ def build_position_lots(P, raw_close, picks, strategy_id, universe, end):
             close_oracle = close_used.ffill()
             entry_close = float(close_oracle.iloc[0])
             if not np.isfinite(entry_close) or entry_close <= 0:
+                # excluded per missing-close policy: no markable entry
+                # (series break longer than MISSING_CLOSE_CARRY_LIMIT)
+                n_skipped_unmarkable += 1
                 continue
             lot_no += 1
             lot_id = f"{strategy_id}-{universe}-l{lot_no:05d}"
@@ -238,7 +255,8 @@ def build_position_lots(P, raw_close, picks, strategy_id, universe, end):
                     "is_ffilled": int(not np.isfinite(rawv)),
                     "ret_since_entry_pct": round((oracle / entry_close - 1) * 100, 6),
                 })
-    return pd.DataFrame(lots, columns=lot_cols), pd.DataFrame(paths, columns=path_cols)
+    return (pd.DataFrame(lots, columns=lot_cols),
+            pd.DataFrame(paths, columns=path_cols), n_skipped_unmarkable)
 
 
 def build_position_episodes(lots, paths):
@@ -413,12 +431,13 @@ def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
             "median": r2(np.median(l_at_pick) / 1e6, 1),
             "p10": r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
-    lots, paths = build_position_lots(
+    lots, paths, n_skipped = build_position_lots(
         P, raw_close, picks, defn["id"], stocks_sub, end)
     episodes = build_position_episodes(lots, paths)
     metrics["position_lots"] = int(len(lots))
     metrics["position_episodes"] = int(len(episodes))
     metrics["position_path_rows"] = int(len(paths))
+    metrics["position_lots_skipped_unmarkable_entry"] = int(n_skipped)
     return metrics, lots, paths, episodes
 
 
@@ -810,8 +829,8 @@ def main():
                     "PIT rescore 2026-12-14 "
                     "(docs/reports/2026-12-14-neglect-liquidity-pit-"
                     "universe.md): bottom-turnover basket on true "
-                    "membership returns -23.5% (SET100 PIT) / -1.2% "
-                    "(SET50 PIT) vs +650.5%/+267.3% on current "
+                    "membership returns -22.9% (SET100 PIT) / -1.2% "
+                    "(SET50 PIT) vs +586.9%/+267.3% on current "
                     "constituents — treat pre-PIT numbers as void")
 
     data_end = max(s["evidence"]["window"][1] for s in strategies)

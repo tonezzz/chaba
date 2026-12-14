@@ -32,6 +32,11 @@ vi-us-extension-2026-12-14.md §1.6/§3 and the build outcome doc):
       accepted degraded — regulated capex is under-tagged in EDGAR so
       the FCF leg runs low; scored as-is with degraded=["fcf_leg"].
 
+Degenerate-score flags (OPS-2440): degenerate_reasons() marks names
+whose inputs fail sanity checks (iv/px outside [0.1,5], |ROE|>100%,
+div_yield>15%) — flagged names get gate_eligible=False and a
+'Degenerate-score flags' report section. Flags warn; scores unchanged.
+
 Scorer-canonical decision (validation workstream): master vi-score.py
 v1/v2 is the paper-track truth; the 2026-12-12 run-2 scorecard came
 from a dispatch-variant scorer (different subscore formulas, flat 8%
@@ -104,6 +109,36 @@ def sector_adjustments(sector: str):
     if sector in UTIL_SECTORS:
         return (None, ["fcf_leg_degraded"], None)
     return (None, [], None)
+
+
+def degenerate_reasons(rec: dict) -> list[str]:
+    """Data-hygiene sanity flags (card
+    vi-us-shadow-book-start-accumulating-us-7dcd7a, OPS-2440).
+
+    Pre-registered thresholds — a name failing any is marked
+    'degenerate' in the output instead of silently scoring. Motive:
+    the OPS-2425 pilot showed BKNG producing nonsense (IV 2272 vs px
+    155, ROE -96.9%, div yld 24.6%) — buyback/one-time-items break
+    the earnings leg. Flags warn; they do NOT alter the score itself.
+      iv/px > 5x or < 0.1x  — valuation leg meaningless
+      |ROE| > 100%          — equity near zero / sign flips
+      dividend_yield > 15%  — special-div or broken DPS series
+    """
+    reasons = []
+    iv, px = rec.get("iv"), rec.get("price")
+    if iv and px:
+        r = iv / px
+        if r > 5:
+            reasons.append(f"iv/px={r:.1f}>5")
+        if r < 0.1:
+            reasons.append(f"iv/px={r:.2f}<0.1")
+    roe = rec.get("roe")
+    if roe is not None and abs(roe) > 1.0:
+        reasons.append(f"|roe|={roe * 100:.0f}%>100%")
+    dy = rec.get("dividend_yield")
+    if dy is not None and dy > 0.15:
+        reasons.append(f"div_yield={dy * 100:.1f}%>15%")
+    return reasons
 
 
 def score_one(sym: str, ed, vi, cb, y, args) -> dict:
@@ -200,6 +235,13 @@ def score_one(sym: str, ed, vi, cb, y, args) -> dict:
     rec.update(primary)
     if rec.get("iv"):
         rec["p_iv"] = rec["price"] / rec["iv"]
+    rec["degenerate"] = degenerate_reasons(rec)
+    if rec["degenerate"]:
+        rec["degenerate_note"] = ("score inputs failed sanity checks "
+                                  "(OPS-2440) — treat score/gate as "
+                                  "untrusted evidence")
+    rec["gate_eligible"] = bool(rec.get("gate")) \
+        and not rec["degenerate"]
     return rec
 
 
@@ -216,7 +258,7 @@ def write_markdown(path: Path, payload: dict) -> None:
     scored = [x for x in r if "score" in x]
     excluded = [x for x in r if x.get("excluded")]
     errored = [x for x in r if x.get("error")]
-    gated = [x for x in scored if x.get("gate")]
+    gated = [x for x in scored if x.get("gate_eligible")]
     lines = [
         f"# VI-US scores — {payload['generated_at'][:10]}",
         "",
@@ -232,7 +274,9 @@ def write_markdown(path: Path, payload: dict) -> None:
         f"Scored {len(scored)} names "
         f"({payload.get('universe_desc', '')}); "
         f"{len(excluded)} excluded (REITs), {len(errored)} errors; "
-        f"**{len(gated)} pass the gate** (score≥60 AND px ≤ 0.77×IV).",
+        f"**{len(gated)} pass the gate** (score≥60 AND px ≤ 0.77×IV, "
+        f"degenerate-flagged names ineligible); "
+        f"{sum(1 for x in scored if x.get('degenerate'))} degenerate.",
         "",
         "## Sector overrides applied (v1)",
         "",
@@ -268,9 +312,28 @@ def write_markdown(path: Path, payload: dict) -> None:
     for g in sorted(scored, key=lambda x: -x["score"])[:25]:
         lines.append(
             f"| {g['symbol']} | {g.get('sector','?')} | {g['score']:.0f} | "
-            f"{'PASS' if g.get('gate') else '—'} | {_f(g.get('price'))} | "
+            f"{'PASS' if g.get('gate_eligible') else '—'} | {_f(g.get('price'))} | "
             f"{_f(g.get('iv'))} | {_f(g.get('p_iv'),2)} | "
             f"{_pctf(g.get('roe'))} | {_f(g.get('net_debt_ebitda'),1)} |")
+    degenerate = [x for x in scored if x.get("degenerate")]
+    lines += [
+        "",
+        "## Degenerate-score flags (OPS-2440)",
+        "",
+        "Pre-registered sanity thresholds: iv/px >5x or <0.1x, "
+        "|ROE|>100%, div_yield>15%. Flagged names are marked, not "
+        "silently scored; `gate_eligible` is False for them.",
+        "",
+    ]
+    if degenerate:
+        lines += ["| Sym | Sector | Score | Reasons |",
+                  "|---|---|---|---|"]
+        for g in sorted(degenerate, key=lambda x: -x["score"]):
+            lines.append(
+                f"| {g['symbol']} | {g.get('sector','?')} | "
+                f"{g['score']:.0f} | {'; '.join(g['degenerate'])} |")
+    else:
+        lines.append("None.")
     if excluded:
         lines += ["", "## Excluded (REITs — FFO variant pending)", "",
                   ", ".join(x["symbol"] for x in excluded)]
@@ -361,6 +424,7 @@ def main() -> int:
         "n_scored": sum(1 for r in results if "score" in r),
         "n_gated": sum(1 for r in results if r.get("gate")),
         "n_excluded": sum(1 for r in results if r.get("excluded")),
+        "n_degenerate": sum(1 for r in results if r.get("degenerate")),
         "n_errors": sum(1 for r in results if r.get("error")),
         "results": results,
     }

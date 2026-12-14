@@ -1,0 +1,55 @@
+id: god-sector-rotation-contract
+title: 'God: SET Sector Rotation — formalize today''s weak-positive eval under the contract'
+column: backlog
+updated: 2026-12-14 19:49
+brief: 'OPS-2369 eval (merged 154f84c4, report docs/reports/set-sector-rotation-2026-12-14.md) found: fine-level
+  sector mom12 spread +17.4%/yr in bull regime (t=3.84, hit 65.7%) vs -5.3%/yr in bear — real-but-modest, regime-conditioned
+  effect. sector-mom12 already in registry as incubate-paper/insample-only. Bring under contract: holdout window,
+  PIT sector mapping check, basket-Oracle, wiki page. Also OPS-2446 lead-lag eval landed today (not supported) —
+  fold its negative result in.'
+priority: medium
+tags:
+- trading
+- set
+spec: 'Promote sector-rotation from eval-report to registered God under the program contract. Existing evidence:
+  docs/reports/set-sector-rotation-2026-12-14.md (H1 weak-positive fine-level mom; H2 regime-conditioned — only
+  trade when SET 6m momentum >0; H3 fine granularity wins; H4 linkage NOT supported), industry-cluster-lead-lag
+  OPS-2446 (negative), set_sector_paper.py monthly ledger (sector-mom12-regime6m). Work: (a) freeze exact_rules
+  in strategy-registry.json including the regime6m gate; (b) true holdout — current insample window runs to today,
+  define frozen OOS window going forward; (c) PIT sector-membership check — does the sector map have point-in-time
+  validity or is it current-snapshot (same survivorship class of bug); (d) basket-Oracle capture on sector episodes
+  if machinery extends; (e) wiki per-God page. Done-when: registry status + scorecard + wiki updated + verdict recommendation.
+  The regime gate is the key insight — unconditional sector momentum is weak, conditioned on SET trend it''s the
+  best surviving SET signal.'
+ref: OPS-2455
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:49
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.98 > 0.7)'
+action:
+  type: dispatch
+  status: queued
+  lane: manual
+  lane_source: kw
+  repo: chaba
+  executor: devin
+claim: {}
+awaiting_action: true

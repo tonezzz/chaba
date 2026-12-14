@@ -1,0 +1,47 @@
+id: vi-score-reweight-evidence-based
+title: 'vi-score reweighting: drop dead quality pillars, upweight valuation/dividend (evidence from vi-eval scoreboard)'
+column: backlog
+updated: 2026-12-14 19:20
+priority: high
+tags:
+- trading
+- vi-quant
+spec: 'Evidence from vi-evaluate.py first scoreboard (docs/reports/vi-eval-2026-12-14.md, DEV-2430 slice 1): identical-footing
+  evaluation of 13 strategies over 79 TH names x 18 quarterly dates.
+
+
+  FINDINGS:
+
+  - Quality/consistency pillars carry NO edge in TH universe: quality-profitability IC12 0.023 (t 0.7), consistency-only
+  IC12 NEGATIVE -0.022, quintile spread -8.2% (inverted!)
+
+  - Removing quality pillars from vi-v1 IMPROVES it: vi-v1-no-quality IC12 0.257 vs vi-v1 0.187; net excess +13.3%/yr
+  vs +6.7%/yr
+
+  - Edge carriers: valuation-only IC12 0.224/+10.1%, dividend-owner IC12 0.207/+16.3% with 100% positive dates and
+  NO 2025 decay (+0.22 in 2025 vs vi-v1 decaying to +0.07), balance-sheet-only positive but weak (0.046)
+
+  - vi-v1 production score margin over random-control (+2.7%) is only ~4pp/yr net
+
+
+  PROPOSAL: reweight production vi-score toward evidence-backed factors — drop or heavily deweight consistency pillar
+  (ni_frac_pos/fcf_frac_pos/ocf_frac_pos), reduce profitability weight, increase valuation + owner(dividend) weights.
+  Options: (a) adopt vi-v1-no-quality weights as-is [simplest, best measured], (b) explicit reweight e.g. valuation
+  30/owner 20/balance 20/moat 15/profitability 15/consistency 0, (c) hold pending slice-2 confidence intervals.
+
+
+  GATE before production change: verify dividend-owner''s missing 2025 decay isn''t survivorship artifact; run vi-evaluate
+  on candidate reweightings and require margin-over-random improvement with slice-2 bootstrap CI lower bound > 0.
+  NO real money — paper tracker (vi-paper.py) continues as the live check.'
+ref: OPS-2441
+comms:
+- at: 2026-12-14 19:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:20
+  from: devin
+  text: 'SLICE-2 UPDATE: consistency pillar removal is now decision-grade (CI entirely negative [-19,-5.6]% net
+    excess). But full reweighting to valuation/dividend is NOT yet: dividend-owner DSR 0.90 < 0.95, and overlapping
+    windows make CIs optimistic. Recommended path: implement consistency-removal + modest deweighting as candidate
+    variant in vi-evaluate, let paper-tracker quarters accumulate independent evidence, and run sealed-OOS verification
+    (slice 5) before production cutover. Option (c) ''hold pend'

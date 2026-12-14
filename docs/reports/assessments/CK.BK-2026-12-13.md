@@ -1,7 +1,7 @@
 ---
 sym: CK.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -63,8 +63,25 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
-- What would change my mind:
+- Decision: `[ ] buy`  `[x] watch`  `[ ] reject`
+- Size / entry plan: paper-track only — no position
+- What would change my mind: same trigger as SYNTEC — property/construction
+  order books improving at peers (AMATA, CPN, QH, STECON) AND interest
+  coverage back above 1.0 for two quarters. The leverage is the thing to
+  watch, not the headline P/E. (CK is infrastructure-heavy — MRT/airports —
+  so government capex cycle matters as much as the property cycle.)
+
+
+
+- UPDATE 2026-12-14 (OPS-2446 industry-linkage backtest, 483 pairs): the
+  original 'developers bloom -> construction follows' framing was tested
+  and is DEAD at group level — property_dev->construction partial-corr
+  ~0.01, the groups co-move (0.75) rather than sequence. Corrected lead
+  order per data: banks' credit growth -> property developers (pc +0.23),
+  construction materials/media -> developers (pc +0.18-0.20); contractors
+  move WITH the cycle, not after it. Revised watch triggers: (a) Thai
+  bank credit growth re-accelerating, (b) cement/steel/materials
+  order-book momentum, (c) property transactions/presales recovering.
+- Name-specific note: CK keeps its own extra condition (interest coverage >1.0 two quarters) and the govt-capex caveat — MRT/airport work follows the state budget cycle, which the linkage test did not cover.
 
 <!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->

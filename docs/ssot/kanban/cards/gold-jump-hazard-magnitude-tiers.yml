@@ -2,7 +2,7 @@ id: gold-jump-hazard-magnitude-tiers
 title: 'jump-hazard: magnitude term-structure (0.5/1.0/1.5/2.5%) + volume features — where does the edge live below
   the 2.5% tail?'
 column: backlog
-updated: 2026-12-14 19:12
+updated: 2026-12-14 19:46
 spec: 'Tony 2026-12-14: ''we have explored the big jumps, how about the mid-size and small size jumps? how can we
   classify and test our strategies this way too? also don''t forget the volume.''
 
@@ -47,3 +47,38 @@ comms:
 - at: 2026-12-14 19:12
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 19:15
+  from: devin
+  text: 'Scope-(a) evt term-structure RUN 2026-12-14 (scratch /tmp/jh_tiers.py on tony-dell, both 35y legs, thr
+    0.5/1.0/1.5/2.5% x h1/h5 x up/dn/abs): KEY FINDING — evt_vol has a structural floor at ~1.5-2%. GPD fits only
+    the top-5% of vol-standardized residuals (u~1.82); score = zeta cap whenever thr/rv20 < u. Measured cap fractions:
+    thr0.5% -> 97% of days capped (flat score), 1.0% -> 78%, 1.5% -> 42%, 2.5% -> 11% (working regime). Result:
+    lift 2.9-4.9 at 2.5% (reproduces production), lift=None/nan at 1'
+- at: 2026-12-14 19:40
+  from: devin
+  text: 'SYSTEMATIC TEST PROTOCOL (agreed with Tony 2026-12-14):
+
+
+    SCORERS: (1) evt-GPD production baseline; (2) evt-GPD @ EVT_Q 0.85/0.80 — lowers GPD threshold u, extends resolution
+    toward ~1.0-1.2%, nearly free, must-check first; (3) empirical residual CDF — score=h*freq(e_train>thr/rv20)+smoothing,
+    resolves any threshold; (4) LR/HGB feature walk-forward per threshold; (5) +-vol_ratio_d ablation (gc_f_daily_ohlcv.csv,
+    >=1000 floor, NaN pre-2000).
+
+
+    GRID: thr{0.5,1.0,1.5,2.5%} x dir{up,dn,abs} x h{1,5} x'
+- at: 2026-12-14 19:46
+  from: devin
+  text: 'PHASE A COMPLETE — empirical-CDF scorer resolves the entire magnitude term-structure. Full grid: 4 scorers
+    x thr{0.5,1.0,1.5,2.5}% x {up,dn,abs} x h{1,5} x {usd,thb} legs, same monthly walk-forward.
+
+
+    HEADLINE (h5 top-decile lift):
+
+    emp-CDF USD: up 1.31/1.80/2.44/4.46 | dn 1.33/1.75/2.36/3.96 | abs 1.11/1.51/2.05/3.88
+
+    emp-CDF THB: up 1.17/1.54/2.20/4.08 | dn 1.20/1.58/2.16/3.31 | abs 1.05/1.34/1.90/3.53
+
+    (thr order 0.5/1.0/1.5/2.5%)
+
+
+    vs production evt-GPD@0.95 which is flat/nan below ~1.5% and caps'

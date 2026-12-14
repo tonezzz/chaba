@@ -325,6 +325,66 @@ def summarize(led, trades):
     }
 
 
+VARIANT_THEORY = {
+    "oos": "gold-paper-oos",
+    "oos-vol": "gold-paper-oos-vol",
+    "oos-sm2t15mh730": "gold-paper-oos-sm2t15mh730",
+}
+
+
+def _record_forecast(led, tag, args):
+    """OPS-2434 — freeze the variant's latest daily decision into the
+    forecast ledger (once per tag per ledger date; HOLD included).
+    Never fatal."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import forecast_ledger as fl
+        last = led.iloc[-1]
+        act = str(last.get("action") or "")
+        pos = str(last.get("pos") or "FLAT")
+        if act.startswith("BUY"):
+            action, direction = "BUY", "up"
+        elif act.startswith("SELL"):
+            action, direction = "SELL_GOLD", "down"
+        elif act.startswith("CONVERT"):
+            action, direction = "CONVERT->FLAT", "flat"
+        else:
+            action, direction = f"HOLD({pos})", "flat"
+        fl.record_prediction(
+            theory_id=VARIANT_THEORY.get(tag, f"gold-paper-{tag}"),
+            variant_id=tag,
+            producer="paper_trade.py",
+            asset="XAU_THB_BG",
+            action=action,
+            direction=direction,
+            decision_timeframe="1d",
+            horizons=["1d", "3d", "5d", "10d", "21d", "63d"],
+            input_snapshot={
+                "date": str(last.get("date")),
+                "xau": last.get("xau"), "thb": last.get("thb"),
+                "xau_thb_bg": last.get("xau_thb_bg"),
+                "r5_xau": last.get("r5_xau"),
+                "thb_state": last.get("thb_state"),
+                "vol5": last.get("vol5") or None,
+                "regime": last.get("regime"),
+                "pos": pos, "mtm_thb": last.get("mtm_thb"),
+            },
+            forecast_extra={
+                "fill": args.fill,
+                "vol_buy_max": args.vol_buy_max,
+                "vol_sell_min": args.vol_sell_min,
+                "mtf_gate": args.mtf_gate,
+                "mtf_sell_max": args.mtf_sell_max,
+                "trail_pct": args.trail_pct,
+                "max_hold_days": args.max_hold_days,
+                "hyst_buf": args.hyst,
+            },
+            dedupe_key=f"pt:{tag}:{last.get('date')}",
+        )
+    except Exception as e:
+        print(f"forecast ledger skip: {e}", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="start", default="2026-11-01")
@@ -373,6 +433,7 @@ def main():
         json.dump(trades, f, indent=2)
     s = summarize(led, trades)
     s["tag"] = tag
+    _record_forecast(led, tag, a)
     s["vol_buy_max"] = a.vol_buy_max
     s["vol_sell_min"] = a.vol_sell_min
     s["hyst_buf"] = a.hyst

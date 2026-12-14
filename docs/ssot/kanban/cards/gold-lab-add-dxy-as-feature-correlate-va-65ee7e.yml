@@ -1,0 +1,80 @@
+id: gold-lab-add-dxy-as-feature-correlate-va-65ee7e
+title: 'gold-lab: add DXY as feature/correlate variant (OPS-2426 H-C survivor)'
+column: doing
+updated: 2026-12-14 19:19
+priority: low
+tags:
+- gold
+- dxy
+- features
+spec: 'Follow-on to OPS-2426 H-C (docs/reports/global-indexes-2026-12-14.md): DXY is a real additional correlate
+  for XAU — adding it to the USD/THB leg lifts daily XAU-return R² 0.170 -> 0.205 (+3.5pp; dxy-only R²=0.130, beta
+  -0.90). VIX adds ~nothing, US10Y marginal, SPX weak. Bars already ingested (data/dxy.csv via fetch_global_indexes.py).
+
+
+  TASK: small variant in the gold-lab framework — add dxy (and optionally us10y) as candidate features to the existing
+  feature set / causality model, evaluate whether it improves the lab''s existing metrics (whatever the lab''s eval
+  harness reports — jump-hazard AUC, bias accuracy, etc.). Follow the lab''s existing variant/tag pattern (paper_track
+  --tag or feature-flag).
+
+
+  CONSTRAINTS: research variant only — do NOT change the production gold watch/advisor outputs. Honest negative
+  OK: daily-return R² is modest; this is context enrichment, not a tradable signal. If the lab''s downstream metrics
+  don''t improve, document and close.
+
+
+  DONE WHEN: variant implemented + eval numbers in a short report or card comm; committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: running
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-macbook
+  attempts: 1
+  task_id: 20261214-191635-follow-on-to-ops-2426-h-c-docs
+ref: OPS-2439
+comms:
+- at: 2026-12-14 19:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:14
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-14 19:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-14 19:14
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.27 > 0.7)'
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-14 19:15
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:16
+  from: chaba
+  text: started devin-task-20261214-191635-follow-on-to-ops-2426-h-c-docs on tony-macbook (dispatch executor=devin)
+- at: 2026-12-14 19:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack the gitignored experiment `data/` — point `--data`
+    at th; tony-macbook sudo is password-only except a small NOPASSWD list — any /etc chang; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c]
+    merge-sweep: verified gate fail; [global-index-macro-bars-ingest-regime-le-dbcdb1] primer injected 8 lesson(s):
+    [; [gold-lab-vah-break-signal-validate-produ-475372] Closing as documented negative; [news-sentiment-auto-eval]
+    primer injected 8 lesson(s): [lab-'
+- at: 2026-12-14 19:19
+  from: devin
+  text: 'variant implemented: jump_hazard.py gains --macro (dxy/us10y causal features + AB_*_dxy/_dxy_us10y sets)
+    and --tag (output isolation from prod series). Running eval on tony-dell exec checkout data via scratch overlay.'
+claim:
+  since: 2026-12-14 19:15
+  session: 20261214-191635-follow-on-to-ops-2426-h-c-docs

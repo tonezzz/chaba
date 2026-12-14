@@ -254,9 +254,50 @@ def main():
     (BRIEFS / f"{last_date}.md").write_text(md)
     wt = render_wikitext(snap, bias, reasons)
     (DATA / "brief_lesson.wikitext").write_text(wt)
+    _record_forecast(snap)
     print(f"snapshot -> data/tech_snapshot.json, morning_brief.md "
           f"({last_date}), brief_lesson.wikitext | bias={bias}")
     return 0
+
+
+def _record_forecast(snap):
+    """OPS-2434 — freeze the daily step-advisor call into the forecast
+    ledger (once per lab date; HOLD included). Never fatal."""
+    try:
+        adv = snap.get("step_advisor") or {}
+        if adv.get("error") or not adv.get("bias"):
+            return
+        sys.path.insert(0, str(ROOT / "live"))
+        import forecast_ledger as fl
+        fl.record_prediction(
+            theory_id="gold-bias-ladder-trend",
+            variant_id="step-advisor-daily",
+            producer="tech_snapshot.py",
+            asset="XAU_THB_BG",
+            action=adv["bias"],
+            confidence_label=adv.get("confidence"),
+            decision_timeframe="1d",
+            horizons=["1d", "3d", "5d", "10d", "21d"],
+            input_snapshot={
+                "xau": adv.get("xau"), "usd_thb": adv.get("usd_thb"),
+                "r5_xau_pct": adv.get("r5_xau_pct"),
+                "thb_state": adv.get("thb_state"),
+                "ref_usd_bg": adv.get("ref_usd_bg"),
+                "ref_thb_bg": adv.get("ref_thb_bg"),
+                "regime": (snap.get("regime") or {}).get("state"),
+                "rsi14": snap.get("rsi14"),
+                "asof": adv.get("asof"),
+            },
+            forecast_extra={
+                "asof": adv.get("asof"),
+                "gates_passed": adv.get("gates_passed"),
+                "invalidation": "gate flip on next daily close",
+            },
+            dedupe_key=f"ts:{snap.get('date')}",
+            created_ts=datetime.now(timezone.utc),
+        )
+    except Exception as e:
+        print(f"forecast ledger skip: {e}", file=sys.stderr)
 
 
 CLIP_BG = 5.0            # Tony's observed clip size (BG per clip)

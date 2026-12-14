@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: backlog
-updated: 2026-12-14 18:59
+updated: 2026-12-14 19:39
 priority: high
 tags:
 - timer-alert
@@ -330,12 +330,30 @@ comms:
 - at: 2026-12-14 18:59
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 19:29'
+- at: 2026-12-14 19:39
+  from: idc02
+  text: claimed
+- at: 2026-12-14 19:39
+  from: chaba
+  text: started devin-task-timer-alert-idc03-chaba-bge-education-shadow-17972519 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-14 19:39
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 19:39
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 19:39
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 20:39'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: queued
+  status: failed
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -377,15 +395,17 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-13 17:33
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
-    denied_path:reports/ | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17972495.service: Main
+    denied_path:reports/ | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17972519.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-t'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
-    denied_path:reports/ | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17972495.service: Main
+    denied_path:reports/ | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17972519.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-cha'
+  runner: idc02
+  task_id: timer-alert-idc03-chaba-bge-education-shadow-17972519
 claim:
-  since: 2026-12-14 18:59
+  since: 2026-12-14 19:39

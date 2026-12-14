@@ -1,0 +1,60 @@
+id: god-news-event-overlay
+title: 'God: News/Event overlay — sentiment as regime gate, not signal'
+column: doing
+updated: 2026-12-14 19:50
+brief: 'Backtest verdict (OPS-2290): news sentiment does NOT beat baseline directionally on gold/THB/SET. But the
+  bilingual pipeline is now live (daily scores n=30+/asset, market page + wiki digest surfaces). Untested use: sentiment
+  as REGIME GATE/overlay on existing Gods (e.g. suppress entries when news-sentiment extreme against position),
+  not standalone signal. Cheaper to test than building a new signal.'
+priority: low
+tags:
+- trading
+- sentiment
+spec: 'Evaluate news-sentiment as an overlay/gate rather than signal — the directional backtest already answered
+  ''no alpha''. Concrete tests: (a) does extreme negative news-sentiment predict higher forward volatility (regime
+  filter for sizing)? (b) does sentiment-divergence (price up + sentiment down) precede reversals? (c) gate test:
+  apply sentiment filter to MAI dual-mom or sector-mom12 signals — does it improve capture/drawdown? Data: lab daily
+  scores (experiments/gold-thb-usd-causality/data/ sentiment CSVs on tony-dell, n~30 days and accumulating), returns.csv,
+  existing score_window.py machinery. Honest prior: probably null — but cheap to test and the infra exists. Done-when:
+  overlay eval report + verdict (useful-as-gate / context-only / reject) + registry/wiki updated if it earns God
+  status. If null, sentiment stays a context surface (market page/wiki digest), which is already valuable.'
+ref: OPS-2456
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.46 > 0.7)'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:49
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 19:49
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 19:50
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+action:
+  type: dispatch
+  status: running
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-14 19:49

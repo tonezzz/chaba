@@ -24,7 +24,12 @@ BEN-2373.
 - `oracle_replay.py` — Oracle replay postprocessor over the generated ledgers.
   MAI round-trips use canonical underlying-price replay; basket strategies use
   canonical closed economic-position episodes chained across rebalances while
-  the same ticker remains selected.
+  the same ticker remains selected. Carried-forward marks (`is_ffilled`)
+  are excluded from Oracle entry/exit candidacy (schema v3).
+- `audit_missing_closes.py` — read-only missing-close audit: source-panel
+  gap inventory, path-artifact exposure, legacy-vs-policy scorer impact,
+  and stale-mark Oracle fill check. Writes a JSON summary (see
+  `docs/reports/trading-strategy-eval/data-quality-execution-realism.md`).
 - `respec_liqgate_momentum.py` — one-off re-spec pass for the retired
   liquidity-gated momentum God: ungated mom6 plus alternative liquidity gates
   scored through the same basket engine and canonical position-episode
@@ -37,6 +42,16 @@ BEN-2373.
   append/dedupes 5m/15m/1h bars so intraday history survives after Yahoo's
   trailing window expires, and also retains quote/market metadata already
   present in the chart responses.
+- `session_intraday_baseline.py` — Session/Intraday God baseline
+  (card trading-session-intraday-god-baseline): builds a per-symbol-day
+  feature panel from `data/set_intraday/*_1h.csv` under the explicit
+  SET session calendar (ICT 10:00–12:30 / ~14:30–16:30 + auctions) and
+  tests the seven intraday hypotheses (morning→afternoon, breadth
+  conditioning, jump continuation/fade, close→next-day, liquidity
+  tiers, global overnight, Oracle-vs-rules) with split-half IS/OOS,
+  day-level stats, and the registry 0.15%/side cost model. Outputs
+  `session-intraday-baseline.{json,md}` +
+  `session-intraday-day-panel.csv` in `docs/reports/trading-strategy-eval/`.
 - `shadow_alerts.py` — daily shadow/paper alert lane for the Wave 1 Gods.
   Upserts `data/set100_stocks` from the siamchart current-year EOD zip,
   recomputes the registry wave_1 signals through the `score_wave1.py`
@@ -76,6 +91,22 @@ summary JSONs for registry strategies that declare `paper_summary`
 (currently `sector-mom12`, written by `live/set_sector_paper.py` via the
 `set-sector-paper` job). Strategies with `status: dead` are listed in the
 registry for provenance but are never scored.
+
+Run the intraday baseline (needs the gitignored `data/set_intraday`
+archive plus `data/set100_stocks/` and the daily index/global CSVs —
+copy from the tony-dell lab data dir or re-run the collectors):
+
+```bash
+uv run --no-project --with pandas --with numpy \
+  python experiments/trading-strategy-eval/session_intraday_baseline.py \
+  --data experiments/gold-thb-usd-causality/data \
+  --out docs/reports/trading-strategy-eval \
+  --panel-csv docs/reports/trading-strategy-eval/session-intraday-day-panel.csv
+```
+
+Omit `--panel-csv` on the first run to rebuild the day panel from the
+1h bars; pass it afterwards for ~30 s reruns. Requires pandas/numpy
+only — no scipy (Spearman is computed via ranks).
 
 Run the Oracle replay after the ledgers exist:
 
@@ -136,8 +167,10 @@ Other outputs:
 - `basket-position-lots.csv` — rebalance-to-rebalance allocation lots
 - `basket-position-episodes.csv` — continuous economic position episodes with
   explicit entry/exit dates and `lot_ids` references
-- `basket-position-paths.csv` — raw/legacy/analysis close paths for every lot
-  day; larger evidence artifact, generated rather than hand-maintained
+- `basket-position-paths.csv` — raw/scorer/oracle close paths for every lot
+  day (`close_raw` / `close_used` / `close_oracle`, `is_ffilled` marks
+  carried days); larger evidence artifact, generated rather than
+  hand-maintained
 - `wave1-oracle-replay.json` / `.md` — aggregate Oracle capture/regret summary
 - `wave1-oracle-episodes.csv` — per-roundtrip or per-position episode detail
 
@@ -150,10 +183,17 @@ Other outputs:
 - Basket Oracle aggregates use the primary SET100 lane for headline medians;
   SET50 sensitivity aggregates remain nested in JSON to avoid double-counting
   overlapping positions.
-- `close_used` preserves the legacy scorer's fill behavior exactly, while
-  `close_oracle` forward-fills explicit internal missing closes inside each
-  lot for cleaner position-timing measurement. The difference is a known
-  data-quality/process improvement candidate, not a silent scoring change.
+- Missing-close policy (schema v3, card trading-data-quality-execution-realism):
+  `close_used` carries the last observed close forward across
+  ticker-absent benchmark days for at most 60 rows
+  (`MISSING_CLOSE_CARRY_LIMIT`), then goes blank for unmarkable series
+  breaks (delist/relist, feed death). `close_oracle` forward-fills the
+  remaining internal gaps inside each lot for endpoint/MFE/MAE
+  continuity, but carried marks (`is_ffilled=1`) are never Oracle
+  entry/exit candidates, and lots with no markable entry are excluded
+  and counted in `position_lots_skipped_unmarkable_entry`. Audit +
+  before/after impact: `docs/reports/trading-strategy-eval/
+  data-quality-execution-realism.md`.
 - MAI dual-momentum is signal-quality evidence only because MAI index is not
   directly tradable.
 - These are baseline scorecards, not promotion decisions. Forward OOS remains

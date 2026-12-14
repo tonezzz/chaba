@@ -6471,6 +6471,32 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     zone/floor/stale changes. ladder_trend bias + live hysteresis THB
     state; self-SKIPs when GC=F stale >3h. Position/asks from
     ~/gold-eval/gold_position.json.'
+- id: gold-forecast-eval
+  name: Gold forecast ledger — resolve matured predictions + daily benchmark report
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:10:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
+  note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
+    approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
+    reporter for the forecast-vs-reality ledger. forecast_resolve.py
+    scores matured predictions at +12h/1d/3d/5d/10d/21d/63d from lab
+    CSVs (daily closes; 1h bars for 12h) and appends resolution records;
+    stale/missing outcomes mark invalid after a 4d grace. 
+    forecast_report.py writes ~/gold-eval/forecast/report.{md,json},
+    upserts ada-cms-pages market-theory-benchmark via board-api /report,
+    and sends a compact hash-gated TG summary via tg_send (gold bot ->
+    relay fallback). Producers (gold_tg_report 30m, tech_snapshot daily,
+    paper_trade variants) freeze predictions into
+    ~/gold-eval/forecast/predictions.jsonl at advice time; Postgres
+    mirror forecast_predictions/forecast_resolutions is best-effort via
+    docker exec chaba-postgres-16 (FORECAST_PG=0 disables). Advisory
+    only — no promotion/automation. 08:10 ICT sits after the 06:30 lab
+    collect + 06:45 paper-trade refresh; persistent=true catches missed
+    days. Log: ~/gold-eval/forecast/cron.log.'
 - id: gold-report-watchdog
   name: Gold report dead-man switch — DM alert when reporter goes silent
   host: tony_dell
@@ -8708,6 +8734,128 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Yahoo chart API fallback. Yahoo edge 429s non-plain UAs — script
     uses "User-Agent: Mozilla/5.0" for Yahoo only. Research/advisory
     data only; no live trading logic consumes these files yet.'
+- id: set-timing-overlay-paper
+  name: SET sector-mom12 + global-timing overlay paper ledger — monthly mark-only refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-02 07:50:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse >> %h/set-eval/paper/cron.log 2>&1; .venv/bin/python live/set_timing_overlay_paper.py --from 2007-01-01 --tag global-overlay >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_timing_overlay_paper.py --from 2026-12-14 --tag global-overlay-oos >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'card set-timing-overlay-variant-bovespa-msci-928c46 — follow-on
+    to OPS-2426/OPS-2427. Mark-only VARIANT of the set-sector-paper base
+    (fine-sector mom12 top-tercile EW + regime6m gate, unchanged): ONE
+    pre-registered overlay rule — at each month-end rebalance, invest =
+    regime_up AND comp_21d > 0, where comp_21d is the trailing-21-SET-day
+    mean of the EW daily return of the wave-2 Phase-D joint survivors
+    {bovespa, msci_em, ftse} (ffill<=5d onto SET calendar, same alignment
+    as research/global_markets_wave2.py). The composite is a confirmation
+    filter on the regime gate — it can veto a month, never resurrect one.
+    Each row carries eq (overlay), base_eq (un-overlaid regime6m),
+    bench_eq (SET buy-hold), ew_eq (EW-all-PIT); cost 0.15% x |dw| same
+    as the sibling ledgers. Predictor CSVs refreshed inline via
+    fetch_global_indexes_wave2.py --only (append-only Yahoo merge; the
+    fetch is ";" not "&&" so a fetch failure never blocks the ledger —
+    stale predictor data still produces an honest mark). MONTHLY cadence
+    2nd-of-month 07:50, after set-sector-paper (07:40) and the daily set
+    refreshes; persistent=true. In-sample 2007->2026 verdict: overlay
+    +207%/sharpe 0.53/maxdd -35.6% vs base +358%/0.55/-44.1% — NO return
+    edge in-sample (vetoed months averaged +0.9%/mo for the book); shipped
+    anyway because forward OOS is the real test and the overlay''s
+    drawdown reduction is the hypothesis being tracked. Ledgers:
+    ~/set-eval/paper/ledger_sector_global-overlay{,-oos}_mom12_regime6m_global.csv
+    + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
+- id: etoro-bars-refresh
+  name: eToro catalog + crypto bars weekly refresh (advisory)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Mon *-*-* 07:05:00 Asia/Bangkok
+  persistent: true
+  timeout: 1h
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/etoro-catalog.py --refresh >> %h/gold-eval/etoro-catalog.log 2>&1; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_crypto_bars.py --years 5 >> %h/gold-eval/crypto-fetch.log 2>&1 || true"
+  note: 'card etoro-universe-instrument-catalog-evalua-7b8e56 (Tony
+    directive 2026-12-14). Refreshes the eToro instrument catalog from
+    the public en-markets sitemap (15.3k slugs -> data/etoro/
+    instruments.csv, committed) and pulls Binance USDT daily bars for
+    ~100 crypto bases into the lab data dir (data/*_usdt.csv,
+    gitignored). Advisory only — no trading integration. Runs on
+    tony_dell exec checkout where the lab data dir lives; the scan
+    report job runs separately on idc03 served.'
+- id: etoro-universe-scan
+  name: eToro universe scan -> docs/reports/etoro-scan (advisory)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - edgar_scored
+  - edgar_gated
+  - crypto
+  - lab
+  emit_metrics_from: '%h/CascadeProjects/chaba-tony-dell/data/etoro/scan-latest.json'
+  on_calendar: Mon *-*-* 08:30:00 Asia/Bangkok
+  persistent: true
+  timeout: 3h
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/etoro-scan.py
+  note: 'card etoro-universe-instrument-catalog-evalua-7b8e56. Weekly
+    advisory scan: rebuilds catalog if absent, scores the S&P500+NDX100
+    ∩ eToro US names through the unmodified vi-score.py gate (EDGAR +
+    Yahoo), computes crypto trend/vol stats from lab bars, and writes
+    docs/reports/etoro-scan-<date>.{md,json} in the SERVED checkout so
+    kanban-commit persists them. First run fetches ~500 companyfacts
+    fresh (21d cache TTL -> monthly refetch); expect ~1-1.5h. Output is
+    a watchlist only — eToro spread drag (~0.5-1% stocks, ~1.5%+
+    crypto) is disclosed in the report; nothing auto-trades.'
+- id: vi-us-paper-refresh
+  name: VI-US shadow book weekly refresh — score->select->mark->report+commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 60m
+  condition_path: '%h/CascadeProjects/chaba/scripts/vi-us-paper.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-us-paper.py refresh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-us-paper-commit.sh
+  note: 'card vi-us-shadow-book-start-accumulating-us-7dcd7a (OPS-2440,
+    Tony directive 2026-12-14 option 4). Weekly US shadow book —
+    mark-only evidence accumulation while the TH book runs quarters.
+    scripts/vi-us-paper.py scores the 85-name OPS-2425 overlap through
+    vi-us-score.py (EDGAR companyfacts 21d cache + Yahoo bars +
+    quoteSummary sector/shares fill; Financials neutral legs, REITs
+    excluded, Utilities degraded-FCF), applies TH gate semantics
+    (score>=60 & px<=0.77*IV, degenerate-flagged names ineligible,
+    top-quintile fallback <5 gated), and marks an equal-weight USD
+    hypothetical NAV (adjclose total return — dividends included)
+    plus an equal-weight scored-universe benchmark. NO promotion
+    path, NO cash/costs, NO TH book contamination; a future card
+    decides US weight. Output: docs/reports/vi-us-paper-<date>.{md,
+    json} + ledger docs/reports/vi-us-paper-ledger.json, committed by
+    vi-us-paper-commit.sh (vi-paper-commit.sh twin, pathspec
+    docs/reports/vi-us-paper-*, CHABA_ROLE_COMMIT_OK exec escape,
+    git-safe-push). ExecStart[1] runs only on refresh success.
+    DEGENERATE FLAGS (same card): vi-us-score.py degenerate_reasons()
+    marks iv/px outside [0.1,5], |ROE|>100%, div_yield>15% — flagged
+    names are gate-ineligible and excluded from selection; first pass
+    flagged 16/85 (BKNG the only raw gate-passer). TIMING: Sun 06:30
+    Asia/Bangkok, 30min after vi-paper-monitor. Persistent=true.
+    HOST: tony_dell exec checkout (market-data cluster, residential
+    Yahoo path — same as vi-paper-*). timeout 60m: first run is cold
+    (~85 EDGAR fetches + serial adjclose bars — Yahoo 429s on
+    parallel bursts, fetcher is serial with backoff); steady state is
+    facts-cached and much faster. condition_path guards the
+    not-yet-merged script — unit skips cleanly until chaba-repo-sync
+    lands it post-merge. No secrets — public SEC/Yahoo endpoints
+    only. Install via ansible jobs-units-converge (jobs_units_apply)
+    post-merge; runbook:
+    docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml'
+
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

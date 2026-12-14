@@ -1,0 +1,73 @@
+id: god-benchmark-wiki-refresh
+title: God benchmark wiki refresh — keep strategy-registry ↔ wiki benchmark in sync automatically
+column: doing
+updated: 2026-12-14 19:50
+brief: 'Tony directive 2026-12-14: ''keep them update''. The wiki benchmark (Reports:Trading-Strategy-Evaluation-Program)
+  is currently hand-updated per slice — it already drifted once today (Neglect retirement needed a manual edit).
+  Registry statuses change via dispatches; the wiki table should reflect them without manual edits. Build the refresh
+  path: score_wave1.py/registry → generated benchmark section → wiki edit via existing publication/sink machinery,
+  on a schedule (daily or post-merge trigger).'
+priority: medium
+tags:
+- trading
+- wiki
+- jobs
+spec: 'Automate the wiki benchmark refresh so registry/scorecard state never drifts from the wiki page. Constraints:
+  (a) the master page has hand-written narrative sections — only the machine-owned blocks (master benchmark table,
+  Wave-1 table verdict cells, per-God stub contents) should be auto-generated; use markers or a template region
+  so hand edits elsewhere are preserved; (b) publish via board-api /publish → WikiReportSink or the MediaWikiSink
+  path already used by wiki-market-news-digest — follow ssot.mediawiki-news.yml conventions; (c) cadence: daily
+  timer after scorecard regeneration, or post-merge hook on strategy-registry.json/scorecard changes — pick the
+  simpler reliable one; (d) include verified-on timestamp + source commit in the generated block; (e) failure must
+  be loud (job-run alert), never silently stale — the page already has a ''verified 2026-12-14'' footer pattern.
+  Done-when: a scheduled job regenerates the benchmark block(s) on the wiki and a test merge of a registry status
+  change shows up on the page without human edit.'
+ref: BEN-2458
+comms:
+- at: 2026-12-14 19:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.46 > 0.7)'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:49
+  from: idc02
+  text: claimed
+- at: 2026-12-14 19:50
+  from: chaba
+  text: started devin-task-20261214-194955-automate-the-wiki-benchmark-re on idc02 (dispatch)
+- at: 2026-12-14 19:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca;
+    [timer-alert-tony-omen-chaba-pytest-suite] FIXED 2026-12-05 ~14:1x ICT: nightly ; [wiki-market-news-digest]
+    primer injected 8 lesson(s): [lesson-audit-scheduled] ; The five "audit alert" cards are fed by `ansible-audit-board.timer`
+    on idc02 (da; `render-jobs.py --host <h>` regenerates ALL of a host''s units — running it surfa; runner-agent
+    `_self_update()` ignores the manifest pin (mtime'
+- at: 2026-12-14 19:50
+  from: devin
+  text: dispatch started — exploring ssot.mediawiki-news.yml, wiki-market-news-digest publish path, and trading-strategy-eval
+    registry/scorecard to design the refresh job
+action:
+  type: dispatch
+  status: running
+  lane: paid_frontier
+  lane_source: kw
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261214-194955-automate-the-wiki-benchmark-re
+claim:
+  since: 2026-12-14 19:49
+  session: 20261214-194955-automate-the-wiki-benchmark-re

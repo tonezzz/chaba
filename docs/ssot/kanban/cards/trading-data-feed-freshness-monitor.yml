@@ -1,0 +1,30 @@
+id: trading-data-feed-freshness-monitor
+title: Trading data — per-ticker feed-death vs halt monitor in the daily refresh chain
+column: backlog
+created: 2026-12-14
+updated: 2026-12-14
+priority: low
+tags:
+- trading
+- set
+- research
+- data-quality
+- monitoring
+brief: 'THCOM price series silently ended 2026-09-25 (~52 trading days before panel end) with no halt marker — indistinguishable
+  from a trading halt until it ages past the 60-row carry limit. Add a staleness/freshness check to the daily SET data
+  refresh so feed deaths surface as alerts, not as quietly carried marks.'
+spec: 'From card trading-data-quality-execution-realism (report docs/reports/trading-strategy-eval/data-quality-execution-realism.md
+  section 4.4). Facts: siamchart EOD zip refresh (fetch_set50/100_stocks.py + fetch_set_pit_stocks.py --refresh) has no
+  per-ticker freshness check; a ticker whose feed dies keeps its last close and the v3 missing-close policy carries it
+  <=60 benchmark rows then marks unmarkable — correct scoring behavior, but the DATA problem is invisible. THCOM is the
+  live example (ends 2026-09-25; not currently held so zero P&L impact today). Also: 33 set_constituents_pit symbols
+  produced zero archive rows — worth a one-time classification (never-traded vs missing feed). Deliverable: freshness
+  audit in the refresh job (per-ticker last-print age vs benchmark calendar; alert threshold e.g. >10 trading days
+  without a print while index members still trade), journal/board-api alert on new feed deaths, and a one-off
+  classification report for the 33 empty PIT symbols.'
+note: 'Distinguish three end-of-series causes: (a) delisted (valid_to in set_constituents_pit.csv), (b) halted
+  (temporary — SET publishes halt flags), (c) feed death (data bug — card the source). The monitor only needs (c).'
+comms:
+- at: 2026-12-14 20:10
+  from: devin
+  text: 'filed from dispatch trading-data-quality-execution-realism — THCOM feed death found during missing-close audit'
