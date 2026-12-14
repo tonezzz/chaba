@@ -255,10 +255,15 @@ CONVERGES = [
      "systemd_governance_apply"),
     # jobs-units-converge.yml converges committed systemd/generated/<host>/
     # manifests (rendered from ssot.jobs.yml) into ~/.config/systemd/user —
-    # copy + daemon-reload + enable/start rendered .timers. Kills the
-    # per-host manual scp/systemctl install lane (OPS-2079). All changed
-    # modules are whitelist-safe (copy/file/systemd) so drift auto-applies;
-    # orphan prune stays opt-in via jobs_units_prune (not passed here).
+    # copy + one user-scope daemon-reload + enable/start rendered .timers.
+    # Kills the per-host manual scp/systemctl install lane (OPS-2079).
+    # All changed modules are whitelist-safe (copy/file/systemd) so drift
+    # auto-applies — including NEW-unit drift: the copy task surfaces the
+    # absent files as whitelisted changes, the check-mode timer probe keeps
+    # the play rc=0 (pre-2026-12-13 it exited rc!=0 -> status=error ->
+    # auto-apply permanently blocked; OPS-2320), and the real apply
+    # enables the freshly-copied timers in the same pass. Orphan prune
+    # stays opt-in via jobs_units_prune (not passed here).
     ("playbooks/jobs-units-converge.yml", "tony-dell",
      "jobs_units_apply"),
     ("playbooks/jobs-units-converge.yml", "tony-omen",
