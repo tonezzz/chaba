@@ -1,7 +1,7 @@
 id: timer-alert-idc03-board-janitor
 title: Timer board-janitor on idc03 failing
 column: backlog
-updated: 2026-12-14 04:37
+updated: 2026-12-14 09:29
 priority: high
 tags:
 - timer-alert
@@ -807,6 +807,12 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-14 04:20) of `board-janitor.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u board-janitor.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 09:29
+  from: devin
+  text: 'diagnosed via idc03-uncarded-failed-units: merge-sweep=timeout since 12-13 17:50 is caused by OPS-2321
+    sweep_stranded_branches — _dispatch_branch_refs runs merge-base --is-ancestor per origin dispatch/* ref (~1507
+    refs x ~250ms > 6min vs janitor 180s cap). Fix committed on dispatch/20261214-092520-found-in-sweep-no-existing-car:
+    batched `git branch -r --no-merged` (~0.5s). Trail: docs/ssot/jobs/infrastructure/2026-12-14-idc03-uncarded-failed-units-triage.yml'
 spec: 'Goal: investigate the failing board-janitor.service timer-alert on idc03 by inspecting the systemd journal
   via journalctl --user -u board-janitor.service on idc03, and redeploy the drifted runner-agent script from the
   chaba repository via scp scripts/board/runner-agent.py idc03:~/.local/bin/runner-agent. Constraints: rely strictly
