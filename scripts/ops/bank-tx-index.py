@@ -1057,6 +1057,32 @@ def parse_tns_alert(m):
     return out
 
 
+def _parse_generic_alert(m, bank):
+    """Fallback alert parser for banks without a dedicated one."""
+    cands = []
+    t = m.get("text") or ""
+    am = AMT_RE.search(t) or AMT_TH_RE.search(t)
+    if am:
+        amt = num(am.group(1))
+        dt = DATE_RE.search(t) or DATE_TH_RE.search(t)
+        dts = dt.group(1) if dt else (m.get("date") or "")[:10]
+        if not re.match(r"\d{4}-\d{2}-\d{2}", dts):
+            dts = (m.get("date") or "")[:10]
+        nm = NAME_RE.search(t) or NAME_TH_RE.search(t)
+        counter = (nm.group(1).strip()[:200] if nm else "")
+        subj = m.get("subject") or ""
+        # KPLUS/alert confirmations are actions Tony initiated
+        # = money OUT
+        cands = [{
+            "bank": bank, "account": "",
+            "posted_date": dts[:10], "value_date": dts[:10],
+            "description": subj[:200], "channel": "alert",
+            "counterparty": counter, "debit": amt,
+            "credit": 0.0, "balance": None, "source": "alert",
+            "doc": m.get("msgid", ""), "period": ""}]
+    return cands
+
+
 def parse_alerts():
     """Yield txn dicts from ~/bank-alerts/*.jsonl bodies (outgoing txns)."""
     if not ALERT_DIR.exists():
@@ -1086,28 +1112,13 @@ def parse_alerts():
                 cands = parse_tns_alert(m)
             elif bank == "kbank-legacy":
                 cands = parse_kbank_legacy_alert(m)
+            elif bank == "kasikorn":
+                # kasikorn.jsonl mixes K-Cyber legacy alerts (2013+) with
+                # modern K-PLUS ones — rich parser first, generic fallback
+                cands = parse_kbank_legacy_alert(m) or \
+                    _parse_generic_alert(m, bank)
             else:
-                cands = []
-                t = m.get("text") or ""
-                am = AMT_RE.search(t) or AMT_TH_RE.search(t)
-                if am:
-                    amt = num(am.group(1))
-                    dt = DATE_RE.search(t) or DATE_TH_RE.search(t)
-                    dts = dt.group(1) if dt else (m.get("date") or "")[:10]
-                    if not re.match(r"\d{4}-\d{2}-\d{2}", dts):
-                        dts = (m.get("date") or "")[:10]
-                    nm = NAME_RE.search(t) or NAME_TH_RE.search(t)
-                    counter = (nm.group(1).strip()[:200] if nm else "")
-                    subj = m.get("subject") or ""
-                    # KPLUS/alert confirmations are actions Tony initiated
-                    # = money OUT
-                    cands = [{
-                        "bank": bank, "account": "",
-                        "posted_date": dts[:10], "value_date": dts[:10],
-                        "description": subj[:200], "channel": "alert",
-                        "counterparty": counter, "debit": amt,
-                        "credit": 0.0, "balance": None, "source": "alert",
-                        "doc": m.get("msgid", ""), "period": ""}]
+                cands = _parse_generic_alert(m, bank)
             for tx in cands:
                 doc = tx.get("doc")
                 if not doc:
@@ -1157,6 +1168,24 @@ def main():
                  tx["debit"], tx["credit"], tx["balance"], tx["source"],
                  tx["doc"]))
             n_a += 1
+    # OPS-2365: collapse cross-doc duplicates — the same economic tx can be
+    # indexed from overlapping statement PDFs or re-delivered alert emails.
+    # Statements dedupe on the full tuple incl. balance (running balance keeps
+    # legit same-day same-amount pairs distinct). Alerts carry no balance and
+    # merge on the econ tuple, except rows with a bank reference
+    # (kbref:/ktbref:/ref:) which only merge when the ref also matches —
+    # different refs mean different txns. MIN(id) keeps the earliest doc;
+    # statements insert before alerts so a statement row wins any tie.
+    con.execute("""DELETE FROM txns WHERE source='statement' AND id NOT IN (
+        SELECT MIN(id) FROM txns WHERE source='statement'
+        GROUP BY bank, account, posted_date, value_date, debit, credit,
+                 balance, description)""")
+    con.execute("""DELETE FROM txns WHERE source='alert' AND id NOT IN (
+        SELECT MIN(id) FROM txns WHERE source='alert'
+        GROUP BY bank, account, posted_date, value_date, debit, credit,
+                 description,
+                 CASE WHEN doc LIKE 'kbref:%' OR doc LIKE 'ktbref:%'
+                           OR doc LIKE 'ref:%' THEN doc ELSE '' END)""")
     con.commit()
     total = con.execute("SELECT COUNT(*) FROM txns").fetchone()[0]
     print(f"txns.db: {n_s} statement rows + {n_a} alert rows -> {total} total")
