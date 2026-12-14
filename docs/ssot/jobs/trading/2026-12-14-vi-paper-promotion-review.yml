@@ -1,0 +1,88 @@
+title: 'vi-paper shadow promotion review — pre-registered decision point at each quarterly refresh (OPS-2409)'
+subtitle: scripts/vi-paper.py emits period.promotion_review + report/narrative sections; criteria are module constants
+icon: chart-line
+
+decision:
+  summary: >
+    Card vi-paper-shadow-book-promotion-review-pr-fab7ac (OPS-2409).
+    Gap: 6 shadow variants (scorer-v2, scorer-v2-cap2,
+    scorer-v1-cap2, v1-top6, v3-nocheap, v3-top6) raced the live book
+    with no scheduled promotion path — evidence could accumulate
+    forever. Added a promotion-review block inside the existing
+    vi-paper-refresh job (scripts/vi-paper.py): no new units, no exec
+    changes, no commit-helper changes — the block rides the existing
+    period JSON -> docs/reports/vi-paper-<date>.{json,md} ->
+    vi-paper-commit.sh pathspec commit.
+  criteria: >
+    PRE-REGISTERED before outcomes accumulate (data-snooping /
+    winner's-curse guard — 6 racing variants means the luckiest looks
+    best even when nothing beats live). Encoded as module constants
+    PROMO_MIN_REFRESHES=4, PROMO_WINDOW=4, PROMO_MIN_QUARTER_WINS=3,
+    PROMO_RETIRE_GAP_PP=15.0 in scripts/vi-paper.py — changing them is
+    a rule change needing a card + Tony decision. A variant is
+    promotion-ELIGIBLE at >=4 distinct refreshes of shadow tracking;
+    eligible AND (a) cum return ahead of live v1 (gap > 0pp), (b)
+    Sharpe not worse, (c) ahead in >=3 of the last 4 comparison
+    quarters -> "promote-candidate". ">15pp behind live at >=4
+    refreshes -> "retire". Everything else -> "keep-racing".
+  mechanics: >
+    promotion_review(ledger) is a pure read of ledger['periods']
+    (deduped by date — same-day reruns append duplicates, last wins)
+    plus ledger['shadow'] retired flags. Per variant it reports:
+    tracked refreshes, comparison quarters (periods where both
+    variant period_ret and live port_ret exist), quarter wins over
+    the last PROMO_WINDOW, cum gap vs live in pp (variant cum_ret -
+    live cum_ret at latest shared date), Sharpe = mean/pstdev of
+    quarterly period returns vs live's (degenerate zero-variance
+    cases fall back to tie rules via _sharpe_not_worse), and maxDD
+    over refresh NAV marks (shadow nav vs live nav_post). The block
+    lands at period['promotion_review'] -> payload JSON + a
+    "## Shadow promotion review" table in the .md + a
+    "### Shadow promotion review" subsection in the OPS-2303
+    narrative; `vi-paper.py status` prints a compact advisory list.
+  retire_semantics: >
+    "retire" is the one mechanical recommendation: the refresh flags
+    ledger['shadow'][id].retired=<date> + retired_reason AFTER the
+    review, so the variant still appears in THAT refresh's shadow
+    section and review row, then the next refresh skips it in
+    extra_scorers, the sector fetch, the bars `need` set, and the
+    shadow loop — it drops from refresh output while its final
+    evidence stays frozen in ledger['periods'] and the review keeps
+    showing it as "retire (since <date>)". Re-activation = remove the
+    retired flag (or delete the shadow entry) — deliberate manual
+    step, same spirit as promotion. Promotion has NO code path: a
+    "promote-candidate" only goes live if Tony approves and the live
+    selector is swapped before the next refresh — never mid-quarter.
+  honesty: >
+    Shadow returns are gross of the 0.4% round-trip cost the live
+    book pays, so cum-gap/Sharpe comparisons flatter variants by the
+    cost drag; the criteria note + report text say so. Multiple-
+    comparison honesty is printed in both the .md section and the
+    narrative: with 6 variants racing, winner's curse is real and the
+    >=3-of-4 consistency requirement is the guard.
+  verification: >
+    py_compile clean; promotion_review exercised in-worktree on a
+    synthetic 5-refresh ledger (no network): promote-candidate
+    (4/4 wins, +4.2pp gap, better Sharpe), keep-racing (0 wins, ~0
+    gap), and retire (-19.9pp gap) all classified correctly;
+    retired-flag round-trip verified (_shadow_retired -> skip);
+    write_report + build_narrative render the table and narrative
+    subsection; period JSON carries promotion_review. First live
+    appearance: next scheduled vi-paper-refresh (2027-02-15 05:30
+    Asia/Bangkok) — all 6 variants will show keep-racing with 1
+    tracked refresh; machinery, not outcome, was the deliverable.
+  files:
+    - scripts/vi-paper.py (PROMO_* constants, promotion_review,
+      _sharpe/_sharpe_not_worse/_max_drawdown/_shadow_retired,
+      retired-skip in refresh + status, report + narrative sections)
+    - docs/ssot/infrastructure/ssot.jobs.yml (vi-paper-refresh note)
+  relates:
+    - OPS-2304 vi-paper-shadow-books (the racing variants)
+    - OPS-2327 replay ablations (v1-top6/v3-* variant origins)
+    - OPS-2303 vi-paper narrative (the subsection host)
+    - vi-paper-quarterly-refresh-job (the job that emits this)
+
+related_files:
+- scripts/vi-paper.py
+- docs/ssot/infrastructure/ssot.jobs.yml (job: vi-paper-refresh)
+- docs/reports/vi-paper-ledger.json
