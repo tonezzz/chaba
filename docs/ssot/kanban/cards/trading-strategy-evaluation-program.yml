@@ -1,7 +1,7 @@
 id: trading-strategy-evaluation-program
 title: Trading Strategy Evaluation Program — Gods, Oracle replay, multi-horizon benchmark
 column: backlog
-updated: 2026-12-14 10:44
+updated: 2026-12-14 11:49
 brief: 'Tony approved 2026-12-14: evaluate every trading strategy/God across the full existing research universe
   from day one; collect intraday/history as needed. Wave 1 deep-dives: Neglect/Liquidity, Liquidity-Gated Momentum,
   MAI Dual-Momentum. Alerts during exploration go to Telegram + DevNest + wiki; all outputs advisory/paper only,
@@ -39,3 +39,43 @@ comms:
     registry; standardize scorecard JSON/schema; score the 3 Wave-1 Gods using existing daily data; start SET intraday
     forward collection in parallel; then add Oracle replay, wiki dashboard automation, and alert fan-out. Use existing
     benchmark.py / set_factor_paper.py / set_paper_t'
+- at: 2026-12-14 11:44
+  from: devin
+  text: 'Slice 1 implementation completed in local worktree branch `devin/trading-strategy-slice1` (commit `6385942123d`,
+    merged with latest origin/master as `256d114862d`; not pushed yet).
+
+
+    Durable artifacts in the branch:
+
+    - `experiments/trading-strategy-eval/strategy-registry.json` — machine-readable registry + frozen exact Wave
+    1 definitions.
+
+    - `experiments/trading-strategy-eval/scorecard-schema.json` — unified scorecard schema.
+
+    - `experiments/trading-strategy-eval/score_wave1.py` — reproducible score'
+- at: 2026-12-14 11:45
+  from: devin
+  text: 'raised request slice-1-gate-2-baseline-is-ready-in-loca-b4830c: Slice 1/Gate 2 baseline is ready in local
+    branch `devin/trading-strategy-slice1` but not pushed. What should happen next'
+- at: 2026-12-14 11:49
+  from: devin
+  text: 'Wiki master brief updated with Slice 1 / Gate 2 baseline results: `Reports:Trading-Strategy-Evaluation-Program`,
+    pageid 519, revid 1610. The wiki now carries the first benchmark table and exact caveats; detailed machine-readable
+    artifacts remain in local branch `devin/trading-strategy-slice1` pending Tony''s gate decision.'
+requests:
+- id: slice-1-gate-2-baseline-is-ready-in-loca-b4830c
+  ask: Slice 1/Gate 2 baseline is ready in local branch `devin/trading-strategy-slice1` but not pushed. What should
+    happen next?
+  status: open
+  at: 2026-12-14 11:45
+  from: devin
+  options:
+  - id: push-merge
+    label: ★ Push/merge baseline, then start intraday collection + Oracle replay in parallel
+  - id: push-only
+    label: Push branch for review, but do not merge yet
+  - id: revise
+    label: Revise Wave 1 definitions/scorecards before publishing
+  - id: hold
+    label: Hold here; Tony will review artifacts first
+  suggested: push-merge

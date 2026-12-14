@@ -113,15 +113,61 @@ def test_fetch_runs_since_sends_server_filter(monkeypatch):
 def test_iter_docs_filter_in_search_body(monkeypatch):
     bodies = []
 
-    def fake_post(base, path, payload, timeout=60):
+    def fake_post(base, path, payload, timeout=60, hdrs=None):
         bodies.append(payload)
         return []
 
     monkeypatch.setattr(jobruns, "mddb_post", fake_post)
     list(jobruns.iter_docs(meta_filter={"ts": {"gte": "x"}}))
     assert bodies[0]["filter"] == {"ts": {"gte": "x"}}
+    # filtered fetches pin newest-first so a MAX_PAGES ceiling keeps the
+    # most recent in-window docs, not a key-order slice
+    assert bodies[0]["sort"] == "updatedAt" and bodies[0]["asc"] is False
     list(jobruns.iter_docs())
     assert "filter" not in bodies[1]
+    assert "sort" not in bodies[1]
+
+
+def test_iter_docs_truncation_warns_on_total_count(monkeypatch, capsys):
+    """Hitting max_pages with X-Total-Count docs remaining must be loud
+    on stderr — silent truncation was the failure mode this guards."""
+
+    def fake_post(base, path, payload, timeout=60, hdrs=None):
+        if hdrs is not None:
+            hdrs["X-Total-Count"] = "9999"
+        return [{"key": f"k{i}"} for i in range(payload["limit"])]
+
+    monkeypatch.setattr(jobruns, "mddb_post", fake_post)
+    docs = list(jobruns.iter_docs(page=2, max_pages=3))
+    assert len(docs) == 6
+    err = capsys.readouterr().err
+    assert "truncated" in err and "6/9999" in err
+
+
+def test_iter_docs_no_warn_when_window_fits(monkeypatch, capsys):
+    def fake_post(base, path, payload, timeout=60, hdrs=None):
+        if hdrs is not None:
+            hdrs["X-Total-Count"] = "3"
+        return [{"key": "k"} for _ in range(3)]
+
+    monkeypatch.setattr(jobruns, "mddb_post", fake_post)
+    # short final page -> clean finish inside the page loop
+    assert len(list(jobruns.iter_docs(page=10, max_pages=3))) == 3
+    # exactly max_pages full pages but total says nothing remains
+    assert len(list(jobruns.iter_docs(page=3, max_pages=1))) == 3
+    assert "truncated" not in capsys.readouterr().err
+
+
+def test_iter_docs_warns_without_total_count(monkeypatch, capsys):
+    """Older servers send no X-Total-Count — a full last page at the
+    ceiling still warns (cannot prove completeness)."""
+
+    def fake_post(base, path, payload, timeout=60, hdrs=None):
+        return [{"key": "k"} for _ in range(payload["limit"])]
+
+    monkeypatch.setattr(jobruns, "mddb_post", fake_post)
+    assert len(list(jobruns.iter_docs(page=2, max_pages=2))) == 4
+    assert "may be truncated" in capsys.readouterr().err
 
 
 # ------------------------------------------------------------- distill

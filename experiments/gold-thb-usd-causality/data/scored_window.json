@@ -1,6 +1,6 @@
 {
-  "scored_at": "2026-12-13",
-  "data_end": "2026-12-10",
+  "scored_at": "2026-12-14",
+  "data_end": "2026-12-11",
   "params": {
     "lookback": 252,
     "trend_window": 1,
@@ -10,181 +10,271 @@
   "metric_definition": "directional accuracy = share of nonzero-signal days where sign(signal) == sign(next-day xau return)",
   "threshold_model": {
     "variant": "threshold",
-    "oos_days_with_prediction": 1783,
+    "oos_days_with_prediction": 1791,
     "oos_first_prediction": "2015-06-01",
-    "oos_last_prediction": "2026-12-08",
-    "oos_accuracy": 0.5227,
+    "oos_last_prediction": "2026-12-11",
+    "oos_accuracy": 0.5209,
     "rolling_window_stats": {
-      "n_windows": 1754,
-      "mean_accuracy": 0.5217,
+      "n_windows": 1762,
+      "mean_accuracy": 0.5205,
       "min_accuracy": 0.3,
       "max_accuracy": 0.7333,
-      "share_of_windows_above_60pct": 0.1579
+      "share_of_windows_above_60pct": 0.1572
     },
     "window": {
       "n_predictions": 30,
-      "from": "2026-09-10",
-      "to": "2026-12-08",
-      "n_correct": 13,
-      "directional_accuracy": 0.4333,
+      "from": "2026-09-22",
+      "to": "2026-12-11",
+      "n_correct": 11,
+      "directional_accuracy": 0.3667,
       "meets_metric_gt_60pct": false,
       "naive_always_up_accuracy_same_days": 0.4333,
       "wilson90_ci": [
-        0.2962,
-        0.5815
+        0.2387,
+        0.5167
       ],
-      "p_value_vs_50pct": 0.8192,
-      "p_value_vs_naive_baseline": 0.5697
+      "p_value_vs_50pct": 0.9506,
+      "p_value_vs_naive_baseline": 0.821
     }
   },
   "always_model": {
     "variant": "always",
-    "oos_days_with_prediction": 2886,
+    "oos_days_with_prediction": 2897,
     "oos_first_prediction": "2015-06-01",
-    "oos_last_prediction": "2026-12-10",
-    "oos_accuracy": 0.5087,
+    "oos_last_prediction": "2026-12-11",
+    "oos_accuracy": 0.5085,
     "rolling_window_stats": {
-      "n_windows": 2857,
+      "n_windows": 2868,
       "mean_accuracy": 0.5076,
       "min_accuracy": 0.2667,
       "max_accuracy": 0.8333,
-      "share_of_windows_above_60pct": 0.1502
+      "share_of_windows_above_60pct": 0.1503
     },
     "window": {
       "n_predictions": 30,
-      "from": "2026-10-29",
-      "to": "2026-12-10",
+      "from": "2026-10-30",
+      "to": "2026-12-11",
       "n_correct": 14,
       "directional_accuracy": 0.4667,
       "meets_metric_gt_60pct": false,
-      "naive_always_up_accuracy_same_days": 0.4667,
+      "naive_always_up_accuracy_same_days": 0.5,
       "wilson90_ci": [
         0.3259,
         0.6129
       ],
       "p_value_vs_50pct": 0.7077,
-      "p_value_vs_naive_baseline": 0.5708
+      "p_value_vs_naive_baseline": 0.7077
     }
   },
   "cotgate_model": {
     "variant": "cotgate",
-    "oos_days_with_prediction": 1247,
+    "oos_days_with_prediction": 1256,
     "oos_first_prediction": "2015-06-01",
     "oos_last_prediction": "2026-12-04",
-    "oos_accuracy": 0.5293,
+    "oos_accuracy": 0.5279,
     "rolling_window_stats": {
-      "n_windows": 1218,
-      "mean_accuracy": 0.5288,
+      "n_windows": 1227,
+      "mean_accuracy": 0.5269,
       "min_accuracy": 0.3,
       "max_accuracy": 0.7333,
-      "share_of_windows_above_60pct": 0.156
+      "share_of_windows_above_60pct": 0.1548
     },
     "window": {
       "n_predictions": 30,
-      "from": "2026-09-03",
+      "from": "2026-09-21",
       "to": "2026-12-04",
-      "n_correct": 12,
-      "directional_accuracy": 0.4,
+      "n_correct": 11,
+      "directional_accuracy": 0.3667,
       "meets_metric_gt_60pct": false,
       "naive_always_up_accuracy_same_days": 0.4,
       "wilson90_ci": [
-        0.2671,
-        0.5494
+        0.2387,
+        0.5167
       ],
-      "p_value_vs_50pct": 0.8998,
-      "p_value_vs_naive_baseline": 0.5689
+      "p_value_vs_50pct": 0.9506,
+      "p_value_vs_naive_baseline": 0.7085
     }
   },
   "cot_gate_rule": "suppress threshold signal when mm_net pctile(3y) >0.9 or <0.1; report usable +4d",
-  "sentiment": {
-    "source": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/news_sentiment.csv (default data/news_sentiment.csv = news_sentiment.py lexicon; alternate = GDELT backfill)",
-    "floor": 0.1,
-    "coverage_start": "2026-12-05",
-    "coverage_days": 8,
-    "sentgate_model": {
-      "variant": "sentgate",
-      "oos_days_with_prediction": 1781,
+  "flow_variants": {
+    "params": {
+      "flow_z_min": 0.5,
+      "flow_z_ext": 2.0,
+      "cot_dir_weeks": 4,
+      "gld_availability_lag_days": 1
+    },
+    "flowgate_model": {
+      "variant": "flowgate",
+      "oos_days_with_prediction": 1256,
       "oos_first_prediction": "2015-06-01",
       "oos_last_prediction": "2026-12-04",
-      "oos_accuracy": 0.5222,
+      "oos_accuracy": 0.5279,
       "rolling_window_stats": {
-        "n_windows": 1752,
-        "mean_accuracy": 0.5218,
+        "n_windows": 1227,
+        "mean_accuracy": 0.5269,
         "min_accuracy": 0.3,
         "max_accuracy": 0.7333,
-        "share_of_windows_above_60pct": 0.1581
+        "share_of_windows_above_60pct": 0.1548
       },
       "window": {
         "n_predictions": 30,
-        "from": "2026-09-03",
+        "from": "2026-09-21",
         "to": "2026-12-04",
-        "n_correct": 12,
-        "directional_accuracy": 0.4,
-        "meets_metric_gt_60pct": false,
-        "naive_always_up_accuracy_same_days": 0.4,
-        "wilson90_ci": [
-          0.2671,
-          0.5494
-        ],
-        "p_value_vs_50pct": 0.8998,
-        "p_value_vs_naive_baseline": 0.5689
-      },
-      "coverage": {
-        "n_covered_days": 5,
-        "covered_from": "2026-12-06",
-        "covered_to": "2026-12-10",
-        "n_predictions": 0,
-        "variant_accuracy": null,
-        "threshold_accuracy_same_days": 1.0
-      }
-    },
-    "sentaug_model": {
-      "variant": "sentaug",
-      "oos_days_with_prediction": 1785,
-      "oos_first_prediction": "2015-06-01",
-      "oos_last_prediction": "2026-12-10",
-      "oos_accuracy": 0.5221,
-      "rolling_window_stats": {
-        "n_windows": 1756,
-        "mean_accuracy": 0.5215,
-        "min_accuracy": 0.3,
-        "max_accuracy": 0.7333,
-        "share_of_windows_above_60pct": 0.1577
-      },
-      "window": {
-        "n_predictions": 30,
-        "from": "2026-09-15",
-        "to": "2026-12-10",
         "n_correct": 11,
         "directional_accuracy": 0.3667,
         "meets_metric_gt_60pct": false,
-        "naive_always_up_accuracy_same_days": 0.4667,
+        "naive_always_up_accuracy_same_days": 0.4,
         "wilson90_ci": [
           0.2387,
           0.5167
         ],
         "p_value_vs_50pct": 0.9506,
-        "p_value_vs_naive_baseline": 0.9007
+        "p_value_vs_naive_baseline": 0.7085
+      }
+    },
+    "flowz_model": {
+      "variant": "flowz",
+      "oos_days_with_prediction": 1096,
+      "oos_first_prediction": "2015-06-01",
+      "oos_last_prediction": "2026-12-11",
+      "oos_accuracy": 0.51,
+      "rolling_window_stats": {
+        "n_windows": 1067,
+        "mean_accuracy": 0.5097,
+        "min_accuracy": 0.2333,
+        "max_accuracy": 0.7,
+        "share_of_windows_above_60pct": 0.1078
+      },
+      "window": {
+        "n_predictions": 30,
+        "from": "2026-08-20",
+        "to": "2026-12-11",
+        "n_correct": 12,
+        "directional_accuracy": 0.4,
+        "meets_metric_gt_60pct": false,
+        "naive_always_up_accuracy_same_days": 0.5333,
+        "wilson90_ci": [
+          0.2671,
+          0.5494
+        ],
+        "p_value_vs_50pct": 0.8998,
+        "p_value_vs_naive_baseline": 0.9503
+      }
+    },
+    "flowfade_model": {
+      "variant": "flowfade",
+      "oos_days_with_prediction": 1791,
+      "oos_first_prediction": "2015-06-01",
+      "oos_last_prediction": "2026-12-11",
+      "oos_accuracy": 0.5187,
+      "rolling_window_stats": {
+        "n_windows": 1762,
+        "mean_accuracy": 0.5182,
+        "min_accuracy": 0.3,
+        "max_accuracy": 0.7333,
+        "share_of_windows_above_60pct": 0.151
+      },
+      "window": {
+        "n_predictions": 30,
+        "from": "2026-09-22",
+        "to": "2026-12-11",
+        "n_correct": 11,
+        "directional_accuracy": 0.3667,
+        "meets_metric_gt_60pct": false,
+        "naive_always_up_accuracy_same_days": 0.4333,
+        "wilson90_ci": [
+          0.2387,
+          0.5167
+        ],
+        "p_value_vs_50pct": 0.9506,
+        "p_value_vs_naive_baseline": 0.821
+      }
+    },
+    "rules": {
+      "flowgate": "identical to cotgate: suppress when mm_net pctile(3y) >0.9 or <0.1",
+      "flowz": "keep threshold signal only if it agrees with tonnes_z5 direction (|z5|>=flow_z_min) OR mm_net 4-report direction; uninformed days keep signal",
+      "flowfade": "flip threshold signal against the crowd when tonnes_z5 beyond +/-flow_z_ext AND mm_net pctile beyond 0.9/0.1 tails (blow-off contrarian)"
+    }
+  },
+  "sentiment": {
+    "source": "/home/tony/CascadeProjects/dispatch-wt-20261214-123436-data-all-on-tony-dell-experime/experiments/gold-thb-usd-causality/data/news_sentiment.csv (default data/news_sentiment.csv = news_sentiment.py lexicon; alternate = GDELT backfill)",
+    "floor": 0.1,
+    "coverage_start": null,
+    "coverage_days": 0,
+    "sentgate_model": {
+      "variant": "sentgate",
+      "oos_days_with_prediction": 1791,
+      "oos_first_prediction": "2015-06-01",
+      "oos_last_prediction": "2026-12-11",
+      "oos_accuracy": 0.5209,
+      "rolling_window_stats": {
+        "n_windows": 1762,
+        "mean_accuracy": 0.5205,
+        "min_accuracy": 0.3,
+        "max_accuracy": 0.7333,
+        "share_of_windows_above_60pct": 0.1572
+      },
+      "window": {
+        "n_predictions": 30,
+        "from": "2026-09-22",
+        "to": "2026-12-11",
+        "n_correct": 11,
+        "directional_accuracy": 0.3667,
+        "meets_metric_gt_60pct": false,
+        "naive_always_up_accuracy_same_days": 0.4333,
+        "wilson90_ci": [
+          0.2387,
+          0.5167
+        ],
+        "p_value_vs_50pct": 0.9506,
+        "p_value_vs_naive_baseline": 0.821
       },
       "coverage": {
-        "n_covered_days": 5,
-        "covered_from": "2026-12-06",
-        "covered_to": "2026-12-10",
-        "n_predictions": 4,
-        "variant_accuracy": 0.5,
-        "threshold_accuracy_same_days": 1.0,
-        "paired_days_both_called": 2,
-        "paired_days_signal_differs": 2,
-        "diff_days_variant_correct": 0,
-        "diff_days_threshold_correct": 2
+        "n_covered_days": 0,
+        "covered_from": null,
+        "covered_to": null
+      }
+    },
+    "sentaug_model": {
+      "variant": "sentaug",
+      "oos_days_with_prediction": 1791,
+      "oos_first_prediction": "2015-06-01",
+      "oos_last_prediction": "2026-12-11",
+      "oos_accuracy": 0.5209,
+      "rolling_window_stats": {
+        "n_windows": 1762,
+        "mean_accuracy": 0.5205,
+        "min_accuracy": 0.3,
+        "max_accuracy": 0.7333,
+        "share_of_windows_above_60pct": 0.1572
+      },
+      "window": {
+        "n_predictions": 30,
+        "from": "2026-09-22",
+        "to": "2026-12-11",
+        "n_correct": 11,
+        "directional_accuracy": 0.3667,
+        "meets_metric_gt_60pct": false,
+        "naive_always_up_accuracy_same_days": 0.4333,
+        "wilson90_ci": [
+          0.2387,
+          0.5167
+        ],
+        "p_value_vs_50pct": 0.9506,
+        "p_value_vs_naive_baseline": 0.821
+      },
+      "coverage": {
+        "n_covered_days": 0,
+        "covered_from": null,
+        "covered_to": null
       }
     },
     "sentsolo_model": {
       "variant": "sentsolo",
-      "oos_days_with_prediction": 4,
-      "oos_first_prediction": "2026-12-06",
-      "oos_last_prediction": "2026-12-10",
-      "oos_accuracy": 0.5,
+      "oos_days_with_prediction": 0,
+      "oos_first_prediction": null,
+      "oos_last_prediction": null,
+      "oos_accuracy": null,
       "rolling_window_stats": {
         "n_windows": 0,
         "mean_accuracy": null,
@@ -193,31 +283,18 @@
         "share_of_windows_above_60pct": null
       },
       "window": {
-        "n_predictions": 4,
-        "from": "2026-12-06",
-        "to": "2026-12-10",
-        "n_correct": 2,
-        "directional_accuracy": 0.5,
+        "n_predictions": 0,
+        "from": null,
+        "to": null,
+        "n_correct": 0,
+        "directional_accuracy": null,
         "meets_metric_gt_60pct": false,
-        "naive_always_up_accuracy_same_days": 0.5,
-        "wilson90_ci": [
-          0.1824,
-          0.8176
-        ],
-        "p_value_vs_50pct": 0.6875,
-        "p_value_vs_naive_baseline": 0.6875
+        "naive_always_up_accuracy_same_days": null
       },
       "coverage": {
-        "n_covered_days": 5,
-        "covered_from": "2026-12-06",
-        "covered_to": "2026-12-10",
-        "n_predictions": 4,
-        "variant_accuracy": 0.5,
-        "threshold_accuracy_same_days": 1.0,
-        "paired_days_both_called": 2,
-        "paired_days_signal_differs": 2,
-        "diff_days_variant_correct": 0,
-        "diff_days_threshold_correct": 2
+        "n_covered_days": 0,
+        "covered_from": null,
+        "covered_to": null
       }
     },
     "rules": {
@@ -944,17 +1021,17 @@
     },
     {
       "month": "2026-10",
-      "threshold": 0.000703,
+      "threshold": 0.000722,
       "n_train": 252
     },
     {
       "month": "2026-11",
-      "threshold": 0.004519,
+      "threshold": 0.004333,
       "n_train": 252
     },
     {
       "month": "2026-12",
-      "threshold": 0.001811,
+      "threshold": 0.004333,
       "n_train": 252
     }
   ],
