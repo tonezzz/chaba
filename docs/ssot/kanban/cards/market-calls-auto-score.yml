@@ -1,0 +1,30 @@
+id: market-calls-auto-score
+title: Market-Outlook auto-scoring + horizon-tagged calls — close the benchmark loop
+column: backlog
+updated: 2026-12-14 18:57
+priority: medium
+tags:
+- trading
+- eval
+- benchmark
+spec: 'Market-Outlook lessons (daily, Education:Market-Outlook-YYYY-MM-DD) + Market-Calls-Scorecard exist (2026-12-14).
+  Screen results (docs/reports/2026-12-14-signal-horizon-screen.md, master 5d86fdce2b1) define which cells may be
+  cited as directional calls.
+
+
+  Build: (1) extend the outlook template with horizon tags per call (1h/halfday/1d/5d) and a ''screened-cell'' marker
+  — only screen survivors get directional language; (2) a next-morning scorer (extend portfolio_snapshot.py or sibling)
+  that reads yesterday''s outlook lesson, compares each call vs actuals from the data dir, appends hit/miss rows
+  to Market-Calls-Scorecard; (3) weekly/monthly re-run of research/signal_screen*.py so the eligible-cell list stays
+  fresh as data accumulates (esp. set_intraday — rerun when ~6mo of 5m/15m exists; gold GC=F 1h backfill would enable
+  a gold intraday screen — optional).
+
+
+  Done: scorecard shows scored rows automatically each morning; eligible-cell list regenerates without manual runs.'
+note: 'Parent loop: portfolio-morning-advice-brief (review) -> Market-Outlook -> Scorecard -> re-screen. First outlook:
+  lesson-6e8fb2eb54a6 (2026-12-14).'
+ref: BEN-2435
+comms:
+- at: 2026-12-14 18:57
+  from: devin
+  text: card captured via board-api
