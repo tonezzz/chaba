@@ -1,0 +1,46 @@
+id: set-timing-overlay-variant-bovespa-msci-928c46
+title: SET timing overlay variant — bovespa/msci-em survivors as regime overlay on sector paper ledger
+column: backlog
+updated: 2026-12-14 19:14
+priority: medium
+tags:
+- set
+- sector-rotation
+- overlay
+- paper
+spec: 'Follow-on to OPS-2426/2427 findings (docs/reports/global-indexes-2026-12-14.md + global-markets-wave2-2026-12-14.md
+  — READ BOTH). Survivors that passed the full triage: bovespa (strongest, t_partial 7.6, joint t=3.0 — closes after
+  SET, embeds overnight global info), msci_em (joint t=4.19), ftse (joint t=3.1). US→SET lead-lag also real but
+  modest (corr 0.26, overlay-grade). Asian indexes = honest negative (co-move, don''t lead).
+
+
+  TASK: wire a paper-ledger VARIANT (mark-only, same pattern as set_sector_paper.py / set_factor_paper.py --tag):
+
+  - Base: existing sector mom12 regime6m strategy OR set_paper_trade baseline — pick whichever the report structure
+  supports cleanly; document choice.
+
+  - Overlay: gate or tilt the book by next-day-SET predictor(s) — e.g. skip/reduce exposure when bovespa+msci_em
+  composite signal is negative, or use it as a confirmation filter on the existing regime gate. Keep it SIMPLE:
+  one overlay rule, pre-registered, no parameter search.
+
+  - Benchmarks: same buy-hold SET + the un-overlaid base variant — the question is whether the overlay adds vs its
+  own base.
+
+  - Costs 0.15% consistent with existing ledgers; daily bars already ingested (data/ has us_spx, bovespa etc from
+  OPS-2426/2427).
+
+
+  CONSTRAINTS: mark-only paper variant — no live trading changes. If overlay shows no in-sample edge vs base, still
+  ship the ledger (forward OOS is the real test) but say so honestly in the report.
+
+
+  DONE WHEN: ledger script + ssot.jobs.yml refresh entry + docs/reports/ entry comparing overlay vs base over the
+  available window; committed.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2438
+comms:
+- at: 2026-12-14 19:14
+  from: devin
+  text: card captured via board-api

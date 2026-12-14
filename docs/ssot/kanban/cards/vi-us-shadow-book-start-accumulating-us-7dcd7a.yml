@@ -1,0 +1,52 @@
+id: vi-us-shadow-book-start-accumulating-us-7dcd7a
+title: 'VI-US shadow book: start accumulating US paper-track evidence + degenerate-score flags'
+column: backlog
+updated: 2026-12-14 19:14
+priority: medium
+tags:
+- vi
+- us-expansion
+- paper-track
+spec: 'Tony directive 2026-12-14 (picked option 4): start the US shadow book now so evidence accumulates while the
+  Thai book runs its quarters. Follows OPS-2425 (vi-us-scores-2026-12-14.md — 85 names scored, 3 gate-passers: CMCSA/BKNG/T).
+
+
+  TWO WORKSTREAMS:
+
+
+  1. SHADOW BOOK (mark-only, mirror vi-paper.py shadow pattern):
+
+  - Universe: the 85-name scored US set from OPS-2425 (or the validated universe file — check data/vi-us-pilot/
+  + reports).
+
+  - Selector: same gate semantics as Thai (score>=60 AND px<=0.77*IV) BUT with the sector overrides already built
+  (Financials neutral legs, REITs excluded, Utilities flagged).
+
+  - Ledger: docs/reports/vi-us-paper-ledger.json + weekly mark job in ssot.jobs.yml — separate file from Thai ledger,
+  USD nav.
+
+  - NO promotion path yet — this is pure evidence accumulation; a future card decides if/when US gets real weight.
+
+
+  2. DEGENERATE-SCORE FLAGS (data hygiene before trusting US scores):
+
+  - OPS-2425 pilot showed BKNG produces nonsense (IV 2272 vs px 155, ROE -96.9%, div yld 24.6%) — likely buyback/one-time-items
+  breaking the earnings leg. Add sanity flags to the US scoring path: IV/px ratio >5x or <0.1x, |ROE|>100%, div_yield>15%
+  -> mark ''degenerate'' in output rather than silently scoring.
+
+  - Run the flag pass over the 85-name set; list flagged names in the report.
+
+
+  CONSTRAINTS: advisory/mark-only — no US names enter the Thai paper book, no gate changes to vi-score.py Thai path.
+  US scoring stays its own pipeline.
+
+
+  DONE WHEN: vi-us-paper-ledger.json exists + weekly mark job declared + degenerate-flag list in a report; committed.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2440
+comms:
+- at: 2026-12-14 19:14
+  from: devin
+  text: card captured via board-api
