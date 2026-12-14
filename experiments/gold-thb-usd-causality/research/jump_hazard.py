@@ -53,6 +53,11 @@ data/fred_<SID>.csv):
 Models: LogisticRegression (median-impute + standardize) and
 HistGradientBoostingClassifier, monthly walk-forward refit on a trailing
 TRAIN_DAYS window — same discipline as score_window.py / walkforward.py.
+Plus EVT-GPD vol-conditioned tail scorer (OPS-2405): univariate,
+feature-set-independent, GPD on vol-standardized residuals — the
+OPS-2302 bake-off winner; reported as pseudo-combo EVT|h{h}|evt and
+eligible for primary. Output CSV also carries p_evt_h*, score_evt_h*
+and score_ens_h* (mean of primary+evt trailing percentiles).
 Point-in-time only: every feature at t uses data <= t; labels use t+1..t+h.
 
 Evaluation (pooled OOS across walk-forward months):
@@ -109,6 +114,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from scipy import stats
 
 ROOT = Path(__file__).parent.parent
 DATA = ROOT / "data"
@@ -123,6 +129,10 @@ HORIZONS = (1, 5)
 KNN_WINDOW = 3
 KNN_K = 20
 KNN_LOOKBACK = 1260
+# EVT-GPD vol-conditioned tail scorer (OPS-2405, bake-off lane-A winner)
+EVT_Q = 0.95          # residual-tail quantile for the GPD threshold
+EVT_MIN_OBS = 200     # min finite train residuals to attempt a fit
+EVT_MIN_EXCESS = 30   # min excesses above u_e for a stable GPD fit
 
 FRED_SERIES = {
     # id -> (feature prefix, level+delta20?)
@@ -510,6 +520,85 @@ def walk_forward(df, feature_cols, horizon, model_kind, label_col,
     return preds, lr_models
 
 
+def gpd_fit(excess):
+    """Fit genpareto to positive excesses (floc=0); None if degenerate."""
+    excess = np.asarray(excess, dtype=float)
+    excess = excess[np.isfinite(excess) & (excess > 0)]
+    if len(excess) < EVT_MIN_EXCESS:
+        return None
+    try:
+        c, _loc, scale = stats.genpareto.fit(excess, floc=0)
+        return float(c), float(scale)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def evt_walk_forward(df, ret_col, label, horizon, from_month=None):
+    """EVT-GPD vol-conditioned tail hazard — OPS-2302 bake-off winner.
+
+    Same monthly walk-forward cadence as walk_forward() but univariate
+    (no feature set): per refit month, fit a GPD to the upper tail of
+    vol-standardized residuals e = dir*ret/rv20 on the trailing
+    TRAIN_DAYS window, then score each test day as
+    h * P(one-day residual exceeds thr/rv20). Directions:
+      up   : e = +ret/rv20,  thr = +UP_JUMP
+      dn   : e = -ret/rv20,  thr = -DOWN_JUMP
+      abs2 : e = |ret|/rv20, thr = q98(|ret|) — matches y_abs2 labels
+    Predicts every test day incl. label-NaN tail days (daily-score mode).
+    Validated: gold 35y h5 lift 4.47, silver 3.59, WTI 5.31, Brent 4.79;
+    fails on copper (1.51) — it is a jump-shock detector, not a trend one.
+    """
+    ret = df[ret_col]
+    rv20 = ret.rolling(20).std()
+    if label == "abs2":
+        thr = float(ret.abs().quantile(0.98))
+        e = ret.abs() / (rv20 + 1e-9)
+    elif label == "dn":
+        thr = float(-DOWN_JUMP)
+        e = -ret / (rv20 + 1e-9)
+    else:
+        thr = UP_JUMP
+        e = ret / (rv20 + 1e-9)
+
+    months = pd.Series(df.index).dt.to_period("M").unique()
+    if from_month is not None:
+        months = [m for m in months if m >= from_month]
+    preds = pd.Series(np.nan, index=df.index, dtype=float,
+                      name=f"p_evt_h{horizon}")
+    pos = df.index
+    e_arr = e.values
+    rv_arr = rv20.values
+    for month in months:
+        month_mask = (pd.Series(pos).dt.to_period("M") == month).values
+        if not month_mask.any():
+            continue
+        test_idx = np.where(month_mask)[0]
+        first_test = test_idx[0]
+        train_idx = np.arange(max(0, first_test - TRAIN_DAYS), first_test)
+        train_idx = train_idx[-TRAIN_DAYS:]
+        if len(train_idx) < MIN_TRAIN_DAYS:
+            continue
+        e_tr = e_arr[train_idx]
+        e_tr = e_tr[np.isfinite(e_tr)]
+        if len(e_tr) < EVT_MIN_OBS:
+            continue
+        u_e = float(np.quantile(e_tr, EVT_Q))
+        fit = gpd_fit(e_tr[e_tr > u_e] - u_e)
+        if fit is None:
+            continue
+        c, sc = fit
+        zeta = float(np.mean(e_tr > u_e))
+        c_thr = thr / (rv_arr[test_idx] + 1e-9)
+        p_day = np.full(len(test_idx), np.nan)
+        okv = np.isfinite(c_thr)
+        above = okv & (c_thr > u_e)
+        p_day[above] = zeta * stats.genpareto.sf(
+            c_thr[above] - u_e, c, 0, sc)
+        p_day[okv & ~above] = zeta
+        preds.iloc[test_idx] = np.clip(horizon * p_day, 0, 1)
+    return preds
+
+
 # ---------------------------------------------------------------- metrics
 def decile_lift(df, pcol, ycol):
     d = df[[pcol, ycol]].dropna()
@@ -873,17 +962,57 @@ def main():
                                    "p", "y"),
                 }
 
+    # ---- EVT-GPD vol-conditioned tail hazard (OPS-2405) ----
+    # Univariate — one score per horizon, independent of feature sets.
+    # Same ckpt/incremental discipline as the model combos above.
+    for h in HORIZONS:
+        key = f"EVT|h{h}|evt"
+        ckpt = data / f"jump_hazard_preds_{TAG}_EVT_h{h}_evt.csv"
+        if ckpt.exists():
+            p_old = pd.read_csv(ckpt, parse_dates=["date"]
+                                ).set_index("date").iloc[:, 0]
+            p_old.index = pd.DatetimeIndex(p_old.index)
+            if len(p_old):
+                redo = (p_old.index.max()
+                        + pd.Timedelta(days=1)).to_period("M")
+                cutoff = redo.start_time
+                p_new = evt_walk_forward(df, RET_COL, LABEL, h,
+                                         from_month=redo)
+                p = pd.concat(
+                    [p_old[p_old.index < cutoff],
+                     p_new.dropna()]).sort_index()
+                print(f"  [ckpt+] {key}: {len(p_old)} old + "
+                      f"{int(p_new.notna().sum())} new preds")
+            else:
+                p = evt_walk_forward(df, RET_COL, LABEL, h)
+                print(f"  [ckpt] {key}: empty ckpt, full refit")
+        else:
+            print(f"  fitting {key} (EVT-GPD)...")
+            p = evt_walk_forward(df, RET_COL, LABEL, h)
+        pdf = pd.DataFrame({"date": p.index, "p": p.values})
+        pdf.to_csv(ckpt, index=False)
+        pc = f"p_EVT_h{h}_evt"
+        oos[pc] = p
+        d = pd.DataFrame({pc: p, "y": df[f"y_{LABEL}_h{h}"]})
+        report["models"][key] = {
+            "n_oos": int(d[pc].notna().sum()),
+            "lift": decile_lift(d.rename(columns={pc: "p", "y": "y"}),
+                                "p", "y"),
+            "brier": brier(d.rename(columns={pc: "p", "y": "y"}),
+                           "p", "y"),
+        }
+
     # ---- primary score choice: best top-decile lift among combos ----
     # (disclosed selection; both models reported regardless)
     best = {}
     for h in HORIZONS:
         cands = []
-        for sname in sets:
-            for mk in models:
-                key = f"{sname}|h{h}|{mk}"
-                lt = report["models"][key]["lift"]
-                if lt and lt.get("lift_x_top_decile") is not None:
-                    cands.append((lt["lift_x_top_decile"], key))
+        for key, m in report["models"].items():
+            if f"|h{h}|" not in key:
+                continue
+            lt = m["lift"]
+            if lt and lt.get("lift_x_top_decile") is not None:
+                cands.append((lt["lift_x_top_decile"], key))
         best[h] = max(cands)[1] if cands else None
         print(f"  primary h{h}: {best[h]}")
 
@@ -920,6 +1049,16 @@ def main():
             out[f"p_{TAG}_h{h}"] = oos[pcol]
             out[f"score_h{h}"] = trailing_pct(out[f"p_{TAG}_h{h}"])
             out[f"model_h{h}"] = best[h]
+    # EVT columns + ensemble score (mean of the two trailing-pct scores;
+    # degenerate to the evt score alone if evt is the primary)
+    for h in HORIZONS:
+        pcol_evt = f"p_EVT_h{h}_evt"
+        if pcol_evt in oos.columns:
+            out[f"p_evt_h{h}"] = oos[pcol_evt]
+            out[f"score_evt_h{h}"] = trailing_pct(out[f"p_evt_h{h}"])
+            if f"score_h{h}" in out.columns:
+                out[f"score_ens_h{h}"] = (
+                    out[f"score_h{h}"] + out[f"score_evt_h{h}"]) / 2.0
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
     report["feature_importance"] = {}
