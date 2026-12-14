@@ -1,0 +1,57 @@
+id: scorer-sanity-harness-bounds-checks-dege-8bcbfb
+title: 'Scorer sanity harness: bounds checks + degenerate-model detection for vi-score inputs/outputs'
+column: backlog
+updated: 2026-12-14 20:58
+priority: high
+tags:
+- vi-quant
+- data-quality
+- research
+spec: 'Tony directive 2026-12-14 weakness audit — card the fix. The VI scorer silently produces degenerate outputs
+  on certain business models: observed BKNG IV=2272 vs price=155 (14x gap, impossible), FOX IV=61 billion, score-87.5
+  AMATA vs score-74.1 alternate run (5+pt version drift). Bad inputs produce confident-looking scores and nothing
+  catches them.
+
+
+  BUILD: sanity harness (script + wired into vi-score pipeline or as a post-score validator) checking per-name:
+
+  1. OUTPUT bounds: intrinsic value within plausible band vs price (e.g. IV/price > 5x or < 0.2x = flag); FCF yield
+  > 100% or < -50% = flag; P/E > 200 or negative-earnings positive-P/E = flag; any subscore combination producing
+  total outside [0,100] = error.
+
+  2. INPUT plausibility: negative equity with positive IV = flag (DCF can''t rescue negative equity); shares outstanding
+  sanity vs market cap; revenue/employee or revenue/asset outliers; YoY fundamental jumps > 5x = suspect restatement
+  or bad data.
+
+  3. MODEL-MISMATCH detection: financials/insurers/REITs where bank-style FCF math may not apply — flag ''model-may-not-fit-sector''
+  rather than emit confident score. Sector-aware exemptions table (which sectors get which checks).
+
+  4. VERSION DRIFT guard: alternate scorecard runs differ >5pts — log deltas, flag names where scorer-version sensitivity
+  is high (unstable scores should not feed gates).
+
+  5. OUTPUT: per-name flag list appended to assessment drafts (new forensic line ''score_sanity'') + machine-readable
+  json; report docs/reports/scorer-sanity-<date>.{md,json} listing all current universe names that trip checks.
+  Known-live cases to verify: BKNG, FOX, any current gate-passers.
+
+
+  DONE WHEN: harness script committed, runs on current universe, report shows which scores are trustworthy vs degenerate;
+  sanity flags wired into vi-assess draft generation (or documented why not). Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+ref: OPS-2486
+comms:
+- at: 2026-12-14 20:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-14 20:58
+  from: devin
+  text: queued for processing
+claim: {}
