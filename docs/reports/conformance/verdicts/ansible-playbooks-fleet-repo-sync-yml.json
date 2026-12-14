@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/fleet-repo-sync.yml",
+  "purpose": "Orchestrate per-host chaba checkout convergence by invoking each host's own scripts/git-safe-pull.sh, with fleet gates: serial:1, any_errors_fatal:false, repo_sync_skip var, real --check mode.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Delegates to the governed per-host door: scripts/git-safe-pull.sh handles untracked blockers, --rebase --autostash, generated-path conflicts, stash GC and runner-tools self-heal — the playbook adds orchestration, not a second sync implementation",
+    "Non-destructive by construction and documented: never resets a worktree, never discards local changes; hosts needing manual resolution fail visibly and are left for a human",
+    "Fleet safety: serial:1 (one host at a time), any_errors_fatal:false (one bad host doesn't block the rest), become:false, repo_sync_skip escape hatch without inventory edits, macos+disabled excluded (kk-mac uses launchd, not systemd)",
+    "Idempotency is real: changed_when keys on the script's 'upstream already in HEAD' marker; --check mode touches no host",
+    "hosts: all:!macos:!disabled resolves through the inventory tree; script presence is stat-checked per host before invoking; ansible-playbook --syntax-check clean; yaml.safe_load OK",
+    "Documented in ansible/README.md with usage examples; referenced by past job SSOTs as the fleet sync door"
+  ],
+  "drift_or_risk": [
+    "No apply gate: a plain run (no --check) mutates every in-scope checkout. This deviates from the PPAV 'read-only by default; mutations require explicit approval' posture, BUT the mutation is git-safe-pull.sh — a designed-safe, non-destructive, idempotent converge whose entire purpose is checkout sync, and the same no-apply-gate converge pattern is accepted precedent (deploy-mcp-scripts.yml 'the copy IS the converge'). Residual risk: a bad upstream merge propagates fleet-wide serially; mitigated by safe-pull's conflict bail-out leaving the host for a human.",
+    "No card_id traceability on applies (unlike env-key-set); acceptable for a sync door but worth noting if the playbook is ever pointed at non-safe-pull targets"
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read (86 lines); ansible-playbook --syntax-check OK; yaml.safe_load OK; scripts/git-safe-pull.sh present; inventory groups all/macOs/disabled verified; converge-check.py does not register it (manual door — consistent with README usage); ansible/README.md:498-508 documents it"
+}

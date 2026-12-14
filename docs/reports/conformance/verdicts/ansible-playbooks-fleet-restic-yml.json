@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/fleet-restic.yml",
+  "purpose": "Thin gated entry point that includes roles/fleet-restic to converge the daily fleet restic backup client (script + user units + restic-fleet.env repo/full-home lines) on the restic_backup inventory group; read-only preflight by default.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Apply gate: restic_apply defaults false (read-only preflight) and the playbook asserts an explicit --limit whenever apply is requested — matches the target_policy 'always --limit' rule",
+    "Role does the heavy lifting correctly (roles/fleet-restic, 406 lines): RESTIC_PASSWORD is never templated — preflight greps presence only, apply asserts env file + password exist and fails loudly, secrets ownership stays with secrets-converge.yml",
+    "Declare-verify symmetry holds: fleet-restic-backup.service/.timer units ARE declared per-host in ssot.audit.hosts.yml expected_services and in ssot.jobs.yml job fleet-restic-backup; staggered calendars live in inventory restic_backup group vars",
+    "Registered in converge-check CONVERGES for all 6 restic_backup hosts (idc03,idc02,con01,tony-omen,tony-macbook,mn01) — drift detected via --check --diff; auto-apply allowed only through the module-whitelist lane",
+    "Repo topology documented and matches inventory: remote VPS hosts override restic_repo_url to rclone:gdrive:chaba-restic/<host>, LAN hosts keep sftp->tony-dell default; become:false overrides ansible.cfg's global become=True so everything stays user-level (BatchMode SSH safe)",
+    "ansible-playbook --syntax-check clean; yaml.safe_load OK; role tasks/defaults/templates all present"
+  ],
+  "drift_or_risk": [
+    "Apply gate lacks card_id (var_contract prefers card_id/card_ref for gated applies); converge-check auto-apply lane can also fire restic_apply without a card — same posture as other SAFE_CONVERGE entries, lower severity since the converge is idempotent file/unit copy",
+    "Playbook itself is not in playbook_registry — discovery is via converge-check + ssot.jobs.yml instead; registry is curated/non-exhaustive"
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read of playbook (49 lines) + role tasks grep (406-line main.yml); ansible-playbook --syntax-check OK; yaml.safe_load OK; restic_backup group + per-host restic_repo_url verified in inventory/hosts.yml:254-284; fleet-restic units declared in ssot.audit.hosts.yml + ssot.jobs.yml:2852+; converge-check.py CONVERGES entries 291-296 verified; ansible.cfg become=True verified (playbook correctly overrides)"
+}
