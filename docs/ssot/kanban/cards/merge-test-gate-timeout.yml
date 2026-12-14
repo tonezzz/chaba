@@ -1,7 +1,7 @@
 id: merge-test-gate-timeout
 title: Merge test-gate smoke set outgrew its 240s budget — merges held on infra flake
 column: doing
-updated: 2026-12-14 15:44
+updated: 2026-12-14 16:03
 brief: 'Recurring ''test gate failed — merge held: suite timeout (240s)'' on OPS-2325, OPS-2402, OPS-2320 attempts.
   The chaba smoke set accreted ~9 test files since its ~70s/240s tuning (Nov) and now runs on loaded hosts (idc03
   ~94% CPU). Code comment already calls timeout ''infra flake, not a test verdict'' — but the gate still holds merges
@@ -62,6 +62,13 @@ comms:
     gating rejected: merged tree only exists on the runner, merge-sweep is already the ungated backstop. Bonus fix:
     served-checkout venv (~/CascadeProjects/chaba-tony-dell/.venv) added as last-resort pytest source — idc03 gates
     were unrunnable (no system pytest, no uv). Verifying c'
+- at: 2026-12-14 16:03
+  from: devin
+  text: 'DONE (option b+c + 2 hardening fixes), commit 39533fb9c1f on dispatch/20261214-152855-dispatch-repos-py-repo-tests-c.
+    REPO_TESTS[chaba] pruned 21 files/539 tests -> 8 files/211 tests (merge path only; pruned coverage stays in
+    nightly chaba-pytest-suite). Added gate_timeout_s(): suite budget scales by loadavg1/ncpu clamped [240, min(720,600)]
+    — the idc03 load-6-8 holds were budget exhaustion. Added SERVED_VENV_CHECKOUTS so idc03 resolves the served
+    tree .venv (system python3 has no pytest there; '
 action:
   type: dispatch
   status: running
