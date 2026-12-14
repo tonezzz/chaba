@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# dell-restic-backup.sh <critical|home> — tiered backup to /dell-backup/restic
+# dell-restic-backup.sh <critical|home|lab> — tiered backup to /dell-backup/restic
 set -euo pipefail
-MODE="${1:?usage: $0 critical|home}"
+MODE="${1:?usage: $0 critical|home|lab}"
 LOG="$HOME/var/log/dell-restic-$MODE.log"
 exec >>"$LOG" 2>&1
 echo "=== $(date -Is) $MODE start ==="
@@ -34,6 +34,11 @@ case "$MODE" in
       --exclude "$HOME/.local/share/chaba/retired")
     TAGS="--tag home"
     ;;
+  lab)
+    PATHS=("$HOME/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data")
+    EXCLUDES=(--exclude-caches)
+    TAGS="--tag lab"
+    ;;
   *) echo "bad mode $MODE"; exit 2 ;;
 esac
 
@@ -43,5 +48,6 @@ restic snapshots --latest 1 --tag "$MODE" | tail -3
 case "$MODE" in
   critical) restic forget --tag critical --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune ;;
   home)     restic forget --tag home     --keep-last 4 --keep-monthly 6 --prune ;;
+  lab)      restic forget --tag lab      --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune ;;
 esac
 echo "=== $(date -Is) $MODE done ==="

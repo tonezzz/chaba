@@ -4915,6 +4915,23 @@ jobs:
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Dell-local restic backup leg; env
     contract preserved (restic-dell.env optional env_file on critical/home).
   env_file: -%h/.config/secrets/restic-dell.env
+- id: dell-restic-lab
+  name: Dell Restic Lab Data
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:30:00'
+  persistent: true
+  timeout: 2h
+  exec: '%h/.local/bin/dell-restic-backup.sh lab'
+  note: 'card backup-second-copy-sdb (OPS-2402, 2026-12-14): dedicated daily
+    leg for the gitignored lab dataset
+    experiments/gold-thb-usd-causality/data (~1-2G, irreplaceable history)
+    into /dell-backup/restic tagged `lab`; dell-restic-offsite copies tag
+    `lab` (latest 3) to the idc03 repo Sundays so the data survives an sdb
+    loss. Daily 04:30 sits between critical (03:30) and gdrive-mirror
+    (~06:47). env contract same as critical/home (restic-dell.env).'
+  env_file: -%h/.config/secrets/restic-dell.env
 - id: dell-restic-offsite
   name: Dell Restic Offsite
   host: tony_dell
