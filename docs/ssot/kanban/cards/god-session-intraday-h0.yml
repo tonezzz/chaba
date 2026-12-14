@@ -1,0 +1,26 @@
+id: god-session-intraday-h0
+title: 'God: Session/Intraday H0 — first evaluation once collector history suffices'
+column: backlog
+updated: 2026-12-14 19:47
+brief: The only untouched horizon class (H0 minutes-hours). SET intraday collector went live 2026-12-14 — 318 series/day
+  (106 symbols x 5m/15m/1h) accumulating on tony-dell. Yahoo trailing window means backfill is limited; forward
+  accumulation is the only honest path. Register the God now, define candidate H0 setups, schedule first eval when
+  ~4-6 weeks of bars exist.
+priority: medium
+tags:
+- trading
+- set
+spec: 'Register Session/Intraday God in strategy-registry.json + wiki. Data: experiments/gold-thb-usd-causality/data/set_intraday/
+  (per-series 5m/15m/1h CSVs + _quote_snapshots + _market_summary + _manifest; daily 17:15 ICT job set-intraday-collect
+  on tony-dell). Candidate H0 setups to pre-register (pick at eval time, freeze before looking): opening-range breakout
+  on SET50 constituents, first-hour momentum continuation vs reversal, lunch-gap fade, close-auction drift. Requirements:
+  define exact entry/exit/invalidation rules BEFORE evaluating (prevents HARKing); spread/liquidity model honest
+  for intraday (quote snapshots give day range/volume, no bid/ask — flag as caveat); walk-forward on accumulated
+  bars. Done-when: God registered with frozen candidate rules + data-sufficiency checkpoint card/comment (e.g. eval
+  eligible at N bars or date), wiki updated. This card is registration + plan; the eval itself is a follow-up when
+  data suffices.'
+ref: OPS-2453
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
