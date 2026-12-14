@@ -1,7 +1,7 @@
 id: idc03-capacity-review
 title: idc03 capacity ceiling — load 6-8 sustained, job timeouts cluster there
 column: doing
-updated: 2026-12-14 13:45
+updated: 2026-12-14 13:48
 brief: 'Weakpoint sweep: idc03 runs board-api + 4 mddb instances + WP + netdata + the densest job set; load avg
   6-8, mddbd ~90% CPU, runner-agent gates claims at load/core>0.7. The silent-timeout cluster (prune-old-docs, bge-shadow,
   fleet-jobs-report, chaba-nag, job-run-distill) all died there. Capacity, not bugs, is the binding constraint.'
@@ -72,6 +72,22 @@ comms:
 - at: 2026-12-14 13:45
   from: devin
   text: dispatch started — inventorying idc03 CPU/mem consumers (read-only, no moves)
+- at: 2026-12-14 13:48
+  from: devin
+  text: '**idc03 capacity inventory (2026-12-14 ~13:45 +07)** — read-only review, no changes made.
+
+    Host: 4 cores, load ~7.7 (≈94% CPU busy), RAM 9.6/15G used. ~163 declared jobs in ssot.jobs.yml, ~35 at ≤15min
+    cadence. Measured via systemd-cgtop 5s window + ps lifetime averages.
+
+
+    ## Top-10 CPU/memory consumers
+
+
+    | # | Consumer | Bank/service/job | CPU% | RSS | Notes |
+
+    |---|----------|------------------|------|-----|-------|
+
+    | 1 | mddb-cms.service | mddb-cms :11027 — cms bank (ada-cms-pages, chaba-lessons)'
 action:
   type: dispatch
   status: running
