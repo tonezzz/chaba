@@ -31,7 +31,9 @@ BEN-2373.
   Oracle. Outputs land in `docs/reports/trading-strategy-eval/respec-liqgate/`.
 - `collect_set_intraday.py` — stdlib-only Yahoo intraday collector for
   ^SET.BK/^SET50.BK/^SET100.BK/^MAI.BK/TDEX.BK plus the latest known SET100
-  constituent universe from the tracked point-in-time constituent file. It
+  constituent universe from the tracked point-in-time constituent file, unioned
+  with any additional stock tickers present in the local daily research panel.
+  It
   append/dedupes 5m/15m/1h bars so intraday history survives after Yahoo's
   trailing window expires, and also retains quote/market metadata already
   present in the chart responses.
@@ -79,8 +81,9 @@ python3 experiments/trading-strategy-eval/collect_set_intraday.py
 ```
 
 The default symbol set is 5 reference series plus the current/latest-known
-100 SET100 constituents (105 symbols, 315 series at the default 5m/15m/1h
-intervals). Use `--symbols` or `--intervals` for smaller probes.
+SET100 constituents and any extra file-backed research-panel tickers (currently
+106 symbols, 318 series at the default 5m/15m/1h intervals). Use `--symbols` or
+`--intervals` for smaller probes.
 
 The production forward-collection job is declared as `set-intraday-collect`
 in `docs/ssot/infrastructure/ssot.jobs.yml` and rendered to

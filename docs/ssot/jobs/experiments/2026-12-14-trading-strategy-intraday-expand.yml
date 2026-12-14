@@ -11,9 +11,13 @@ report:
     The collector default universe is upgraded from a stale hardcoded SET50
     list to five reference series (^SET.BK, ^SET50.BK, ^SET100.BK, ^MAI.BK,
     TDEX.BK) plus the latest known 100 SET100 constituents from the tracked
-    point-in-time constituent file. If that file becomes stale, the collector
-    uses its latest validity horizon rather than silently dropping coverage;
-    if it is missing, it falls back to the legacy SET50 list.
+    point-in-time constituent file, unioned with additional stock tickers
+    present in the local daily research panel (currently JTS, so 101 stock
+    symbols / 106 total symbols; stale panel name THCOM is excluded because
+    its daily file stopped updating in September). If the PIT file becomes stale,
+    the collector uses its latest validity horizon rather than silently
+    dropping coverage; if it is missing, it falls back to the legacy SET50
+    list.
 
     Existing bar CSV consumers are preserved exactly: each series still
     append/dedupes ts,open,high,low,close,volume with epoch-UTC timestamps.
@@ -43,13 +47,18 @@ report:
     - python3 -m py_compile collect_set_intraday.py — OK.
     - Small live probe (^SET.BK, ^MAI.BK, KCE.BK, 5m): 3/3 series OK,
       3 quote rows, zero errors; day_open validation passed.
-    - Full local 5m coverage probe: 105/105 series OK, 105 symbols
-      attempted, 100 SET100 equity quotes, zero errors. Breadth snapshot
-      after the official close: 64 up / 19 down / 17 flat.
+    - Full local 5m coverage probe before the research-panel union refinement:
+      105/105 series OK, 105 symbols attempted, 100 SET100 equity quotes,
+      zero errors. Breadth snapshot after the official close: 64 up /
+      19 down / 17 flat.
+    - Research-panel union check: default universe now 101 stock symbols /
+      106 total symbols and includes current PIT-only names GST/JMART plus
+      active file-backed research name JTS; stale THCOM is excluded to avoid
+      permanent Yahoo 404 noise.
     - New-index/all-interval sample (^SET100.BK, ^MAI.BK, AAV.BK,
       WHAUP.BK at 5m/15m/1h): 12/12 series OK, zero errors.
-    - Default dry-run: 105 symbols x 3 intervals = 315 series planned;
-      manifest written successfully.
+    - Default dry-run after the union refinement: 106 symbols x 3 intervals
+      = 318 series planned; manifest written successfully.
     - Offline assertions: TDEX is excluded from constituent breadth;
       stale-schema snapshot CSVs are migrated when fields are added;
       partial custom probes are marked partial_universe.

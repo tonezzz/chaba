@@ -24,13 +24,15 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
 DEFAULT_OUT = REPO / "experiments" / "gold-thb-usd-causality" / "data" / "set_intraday"
 PIT_FILE = REPO / "experiments" / "gold-thb-usd-causality" / "data" / "set_constituents_pit.csv"
+STOCK_PANEL_DIR = REPO / "experiments" / "gold-thb-usd-causality" / "data" / "set100_stocks"
+PANEL_INDEX_TICKERS = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-set-intraday-collector"}
 
 REFERENCE_SYMBOLS = ["^SET.BK", "^SET50.BK", "^SET100.BK", "^MAI.BK", "TDEX.BK"]
@@ -125,12 +127,54 @@ def load_current_set100(path=PIT_FILE, asof=None):
     }
 
 
+def load_research_panel_stocks(path=STOCK_PANEL_DIR, max_stale_days=14):
+    """Additional actively updated stock tickers in the daily research panel.
+
+    The scoring panel is a survivorship-biased research universe and can lag
+    formal index membership by a few names (for example current open positions
+    may still be present there). Union those file-backed tickers with current
+    SET100 membership so collection covers the evidence universe actually in
+    use. Tickers whose daily file stopped updating are excluded — they are
+    usually delisted/suspended and otherwise become permanent Yahoo 404 noise.
+    The directory is gitignored runtime data, so absence is not an error.
+    """
+    path = Path(path)
+    if not path.exists():
+        return [], []
+    active, stale = [], []
+    today = date.today()
+    for f in sorted(path.glob("*.csv")):
+        if not f.stem or f.stem in PANEL_INDEX_TICKERS:
+            continue
+        last_date = None
+        try:
+            with f.open() as fh:
+                for row in csv.DictReader(fh):
+                    if row.get("date"):
+                        last_date = row["date"]
+        except (OSError, csv.Error):
+            stale.append(f.stem)
+            continue
+        d = _iso_date(last_date)
+        if d and (today - d) <= timedelta(days=max_stale_days):
+            active.append(f.stem)
+        else:
+            stale.append(f.stem)
+    return active, stale
+
+
 def default_symbols():
-    stocks, coverage = load_current_set100()
-    if not stocks:
-        stocks = LEGACY_SET50
+    pit_stocks, coverage = load_current_set100()
+    if not pit_stocks:
+        pit_stocks = LEGACY_SET50
         coverage["fallback"] = coverage.get("fallback") or "legacy-set50"
-        coverage["count"] = len(stocks)
+    panel_stocks, stale_panel_stocks = load_research_panel_stocks()
+    stocks = sorted(set(pit_stocks) | set(panel_stocks))
+    coverage["pit_count"] = len(pit_stocks)
+    coverage["research_panel_count"] = len(panel_stocks)
+    coverage["research_panel_only"] = sorted(set(panel_stocks) - set(pit_stocks))
+    coverage["research_panel_stale_excluded"] = stale_panel_stocks
+    coverage["count"] = len(stocks)
     symbols = list(REFERENCE_SYMBOLS) + [f"{s}.BK" for s in stocks]
     deduped = list(dict.fromkeys(symbols))
     return deduped, coverage
