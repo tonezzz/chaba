@@ -1,0 +1,32 @@
+id: merge-test-gate-timeout
+title: Merge test-gate smoke set outgrew its 240s budget — merges held on infra flake
+column: backlog
+updated: 2026-12-14 15:27
+brief: 'Recurring ''test gate failed — merge held: suite timeout (240s)'' on OPS-2325, OPS-2402, OPS-2320 attempts.
+  The chaba smoke set accreted ~9 test files since its ~70s/240s tuning (Nov) and now runs on loaded hosts (idc03
+  ~94% CPU). Code comment already calls timeout ''infra flake, not a test verdict'' — but the gate still holds merges
+  on it.'
+priority: high
+tags:
+- dispatch
+- ci
+spec: 'dispatch_repos.py REPO_TESTS[''chaba'']: ~22 test files, timeout=240. It was tuned when the set ran ~70s
+  on tony-omen; the set has since grown (test_answer_sweep, test_board_api_liveness, test_runner_agent_reconcile,
+  test_stalled_claim_lifecycle, test_conformance_frontier, test_dispatch_repos_registry, test_backlog_spec_enrich,
+  test_ssot_validate_refs...) and merge-sweep runs it on whichever host is least-bad — often idc03 at load 6-8.
+
+
+  Options (dispatch picks, documents choice): (a) raise timeout 240->480s — cheapest, still flake-prone under load;
+  (b) prune smoke set to merge-critical core (~8 files) and move the rest to a scheduled suite; (c) run gate on
+  the least-loaded eligible host explicitly; (d) two-tier: fast subset blocks merge, full smoke runs async post-merge
+  with auto-revert on red. Recommendation: (b)+(c) — the gate''s job is catching merge-breaking breakage fast, not
+  being a second full-suite.
+
+
+  Done-when: 3 consecutive dispatch merges pass the gate without suite-timeout holds, OR the timeout config change
+  lands with measured headroom (time the smoke set on idc03 under current load).'
+ref: OPS-2414
+comms:
+- at: 2026-12-14 15:27
+  from: tony
+  text: card captured via board-api
