@@ -1,0 +1,19 @@
+id: search-catalog-drift-detector
+title: search catalog drift detector — flag sources that exist but aren't cataloged
+column: backlog
+updated: 2026-12-14 16:23
+priority: medium
+spec: 'Fanout''s MDDB leg now self-expands (aefdf56568b, live /v1/stats discovery), but the CATALOG layer is still
+  manual: bank-txns (txns.db) existed 2026-12-07→14 uncataloged; bank-alert-parse txns/ output, gmail-index pilot
+  growth, and any future source will drift the same way. Extend the weekly search-index-audit playbook (ansible/playbooks/search-index-audit.yml)
+  or data-census.py with a drift pass: diff discovered-vs-declared per source class — MDDB collections (/v1/stats
+  both planes vs search-indexes entries), tony-dell ~/bank-alerts/*.jsonl domains + ~/bank-harvest/*.db vs declared
+  indexes, gdrive:bank-statements tree vs manifest. On drift: file a focus-inbox entry or card comment naming the
+  uncataloged source — never auto-write the catalog (single-writer + human review). Also evaluate adding a sqlite
+  probe to fanout.py for txns.db (structured LIKE queries on description/counterparty) so finds reach transaction
+  rows, not just registry docs.'
+ref: OPS-2424
+comms:
+- at: 2026-12-14 16:23
+  from: tony
+  text: card captured via board-api

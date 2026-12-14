@@ -20,13 +20,16 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "wave", "horizon", "status", "definition_hash", "evidence", "verdict"],
+        "required": ["id", "name", "wave", "horizon", "status", "definition_hash", "evidence", "verdict", "verification"],
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
-          "wave": {"type": "integer"},
+          "wave": {"type": ["integer", "null"]},
           "horizon": {"type": "string"},
           "status": {"type": "string"},
+          "registered": {"type": ["string", "null"], "description": "Date the strategy's exact rules were registered/frozen for scored evaluation (ISO date). A scorecard is 'verified' only when its evaluation window ends before this date or a frozen holdout is declared."},
+          "holdout_start": {"type": ["string", "null"], "description": "Start of the declared frozen holdout window (ISO date), if any."},
+          "holdout_end": {"type": ["string", "null"], "description": "End of the declared frozen holdout window (ISO date), if any."},
           "definition_hash": {"type": "string"},
           "evidence": {
             "type": "object",
@@ -52,6 +55,14 @@
               "state": {"enum": ["reject", "incubate", "paper", "pilot", "adopt", "retire"]},
               "reasons": {"type": "array", "items": {"type": "string"}},
               "caveats": {"type": "array", "items": {"type": "string"}}
+            }
+          },
+          "verification": {
+            "type": "object",
+            "required": ["state", "reasons"],
+            "properties": {
+              "state": {"enum": ["verified", "insample-only"], "description": "'verified' only if the evaluation window ends before the strategy's registry registration date OR a declared frozen holdout window exists; otherwise 'insample-only'."},
+              "reasons": {"type": "array", "items": {"type": "string"}}
             }
           }
         }

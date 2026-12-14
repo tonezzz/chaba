@@ -1,17 +1,17 @@
 id: timer-sentinel-expected-alert-exit-gap
 title: timer-sentinel ignores expected_alert_exit — warn/crit jobs re-alert every run
-column: backlog
-updated: 2026-12-13 21:25
+column: doing
+updated: 2026-12-14 16:41
 priority: high
 tags:
 - timer-sentinel
 - watchdog
 - auto
 note: 'Found via timer-alert-tony-dell-aihub-credit-usage-sweep diagnosis (2026-12-13). aihub-credit-usage-sweep
-  exits 1/2 by design on warn/crit findings (ssot.jobs.yml expected_alert_exit:true; job-health-sweep
-  honors it via ALERT_EXIT_MARKERS). timer-sentinel suspicion + _live_verify only check systemctl Result=exit-code,
-  so every nonzero-but-contractual run reopens/comments the alert card — infinite reopen loop (this card
-  reopened 4x in 9 days). Fix options: (a) sentinel reads ssot.jobs.yml expecte'
+  exits 1/2 by design on warn/crit findings (ssot.jobs.yml expected_alert_exit:true; job-health-sweep honors it
+  via ALERT_EXIT_MARKERS). timer-sentinel suspicion + _live_verify only check systemctl Result=exit-code, so every
+  nonzero-but-contractual run reopens/comments the alert card — infinite reopen loop (this card reopened 4x in 9
+  days). Fix options: (a) sentinel reads ssot.jobs.yml expecte'
 ref: OPS-2335
 comms:
 - at: 2026-12-13 17:19
@@ -55,117 +55,140 @@ comms:
   text: started devin-task-20261213-180510-timer-sentinel-ignores-expecte on idc02 (dispatch)
 - at: 2026-12-13 18:05
   from: chaba
-  text: 'primer injected 8 lesson(s): [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Alert loop
-    explained an; expected_alert_exit is a code contract, not just a manifest flag: nonzero exits ; Duplicate
-    systemd units survive job migrations: ssot.jobs.yml said con01 but ome; timer-sentinel auto-heal trusts
-    per-boot `Result=success`; after any reboot, nev; timer-sentinel _heal_reason trusts per-boot Result=success
-    — after any reboot, n; [idc02-aide-dailyaidecheck-7h-98pct-cpu] primer injected 8 le'
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Alert loop explained
+    an; expected_alert_exit is a code contract, not just a manifest flag: nonzero exits ; Duplicate systemd units
+    survive job migrations: ssot.jobs.yml said con01 but ome; timer-sentinel auto-heal trusts per-boot `Result=success`;
+    after any reboot, nev; timer-sentinel _heal_reason trusts per-boot Result=success — after any reboot, n; [idc02-aide-dailyaidecheck-7h-98pct-cpu]
+    primer injected 8 le'
 - at: 2026-12-13 18:12
   from: devin
   text: 'investigating: plan is shared scripts/lib/alert_exit.py contract module; collector (timer-timeline-update)
-    records alert_exit verdicts in state.json; sentinel honors it in suspicion + _live_verify + _heal_reason;
-    job-health-sweep refactored onto same markers'
+    records alert_exit verdicts in state.json; sentinel honors it in suspicion + _live_verify + _heal_reason; job-health-sweep
+    refactored onto same markers'
 - at: 2026-12-13 18:16
   from: idc02
-  text: 'finished (failed): exit=1 RE | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service:
-    Failed with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): exit=1 RE | devin-task-20261213-180510-timer-sentinel-ignores-expecte.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-13 18:16
   from: chaba
-  text: provider rate-limit signature on devin-task-20261213-180510-timer-sentinel-ignores-expecte (rate
-    limit) — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+  text: provider rate-limit signature on devin-task-20261213-180510-timer-sentinel-ignores-expecte (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
 - at: 2026-12-13 18:16
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:46'
 - at: 2026-12-13 18:16
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on
-    other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-13 18:16
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on
-    other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-13 18:17
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs;
-    lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-13 18:17
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout
-    or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-13 18:17
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on
-    other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-13 18:17
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout
-    or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-13 18:47
   from: mn01
   text: claimed
 - at: 2026-12-13 18:47
   from: chaba
-  text: 'merge-sweep: devin-task-20261213-180510-timer-sentinel-ignores-expecte no longer active on mn01
-    but card still says running — sweeping its branch'
+  text: 'merge-sweep: devin-task-20261213-180510-timer-sentinel-ignores-expecte no longer active on mn01 but card
+    still says running — sweeping its branch'
 - at: 2026-12-13 18:47
   from: chaba
-  text: 'merge-sweep: no session/worktree found for devin-task-20261213-180510-timer-sentinel-ignores-expecte
-    on mn01 — if the work was never pushed it may be gone'
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-180510-timer-sentinel-ignores-expecte on
+    mn01 — if the work was never pushed it may be gone'
 - at: 2026-12-13 18:47
   from: chaba
   text: started devin-task-20261213-184745-timer-sentinel-ignores-expecte on mn01 (dispatch)
 - at: 2026-12-13 18:47
   from: chaba
-  text: 'primer injected 8 lesson(s): [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Alert loop
-    explained an; expected_alert_exit is a code contract, not just a manifest flag: nonzero exits ; [netdata-unresolved-alerts]
-    primer injected 8 lesson(s): [net-wedge-watchdog-aut; Duplicate systemd units survive job migrations:
-    ssot.jobs.yml said con01 but ome; timer-sentinel auto-heal trusts per-boot `Result=success`; after
-    any reboot, nev; timer-sentinel _heal_reason trusts per-boot Result=success — '
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Alert loop explained
+    an; expected_alert_exit is a code contract, not just a manifest flag: nonzero exits ; [netdata-unresolved-alerts]
+    primer injected 8 lesson(s): [net-wedge-watchdog-aut; Duplicate systemd units survive job migrations: ssot.jobs.yml
+    said con01 but ome; timer-sentinel auto-heal trusts per-boot `Result=success`; after any reboot, nev; timer-sentinel
+    _heal_reason trusts per-boot Result=success — '
 - at: 2026-12-13 18:49
   from: mn01
-  text: 'finished (failed): exit=1 ask-20261213-184745-timer-sentinel-ignores-expecte.service: Failed
-    with result ''exit-code''. | devin-task-20261213 — attempt cap 2 reached; moved doing -> backlog,
-    a manual retry re-arms it'
+  text: 'finished (failed): exit=1 ask-20261213-184745-timer-sentinel-ignores-expecte.service: Failed with result
+    ''exit-code''. | devin-task-20261213 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
 - at: 2026-12-13 18:49
   from: chaba
-  text: provider rate-limit signature on devin-task-20261213-184745-timer-sentinel-ignores-expecte (rate
-    limit) — mn01 holds devin-lane claims ~30m; other lanes keep flowing
+  text: provider rate-limit signature on devin-task-20261213-184745-timer-sentinel-ignores-expecte (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
 - at: 2026-12-13 18:50
   from: chaba
   text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-13 19:20'
 - at: 2026-12-13 21:25
   from: chaba
-  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-180510-timer-sentinel-ignores-expecte ended
-    3h ago still dirty — 5 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep
-    reaps the tree ~3d after last touch and `worktree remove --force` drops them; salvage covers committed
-    HEAD only. Commit/push manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-180510-timer-sentinel-ignores-expecte
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-180510-timer-sentinel-ignores-expecte ended 3h ago
+    still dirty — 5 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-180510-timer-sentinel-ignores-expecte
     transcript if the work matters.'
 - at: 2026-12-14 07:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-14 16:32
+  from: tony
+  text: retry requested
+- at: 2026-12-14 16:32
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-14 16:32
+  from: con01
+  text: claimed
+- at: 2026-12-14 16:33
+  from: chaba
+  text: started devin-task-20261214-163303-fix-timer-sentinel-ignoring-ex on con01 (dispatch)
+- at: 2026-12-14 16:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but
+    ome; [timer-sentinel-expected-alert-exit-gap] finished (failed): exit=1 RE | devin-ta; expected_alert_exit is
+    a code contract, not just a manifest flag: nonzero exits ; [audit-gap-boot-target-display-manager-dr-2d2274]
+    primer injected 8 lesson(s): D; [netdata-unresolved-alerts] primer injected 8 lesson(s): [net-wedge-watchdog-aut;
+    [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Aler'
+- at: 2026-12-14 16:41
+  from: devin
+  text: 'attempt 3 (con01): prior failures were provider rate-limit, not code. Implementing shared scripts/lib/alert_exit.py
+    contract; collector records alert_exit verdicts in state.json; sentinel honors in suspicion+_live_verify+_heal_reason;
+    job-health-sweep refactored onto same module.'
 action:
   type: dispatch
-  status: failed
+  status: running
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 2
-  result: 'exit=1 ask-20261213-184745-timer-sentinel-ignores-expecte.service: Failed with result ''exit-code''.
-    | devin-task-20261213-184745-timer-sentinel-ignores-expecte.service: Consumed 3.995s CPU time over
-    1min 37.896s wall clock time, 263.8M memory peak.'
-  last_failure: 'exit=1 ask-20261213-184745-timer-sentinel-ignores-expecte.service: Failed with result
-    ''exit-code''. | devin-task-20261213-184745-timer-sentinel-ignores-expecte.service: Consumed 3.995s
-    CPU time over 1min 37.896s wall clock time, 263.8M memory peak.'
-  runner: mn01
+  attempts: 1
+  last_failure: 'exit=1 ask-20261213-184745-timer-sentinel-ignores-expecte.service: Failed with result ''exit-code''.
+    | devin-task-20261213-184745-timer-sentinel-ignores-expecte.service: Consumed 3.995s CPU time over 1min 37.896s
+    wall clock time, 263.8M memory peak.'
   sweep:
     stale_running: 2026-12-13 18:47
     session_gone: 2026-12-13 18:47
+  runner: con01
+  task_id: 20261214-163303-fix-timer-sentinel-ignoring-ex
 claim:
-  since: 2026-12-13 18:47
-spec: 'Fix timer-sentinel ignoring expected_alert_exit so warn/crit jobs do not re-alert every run in
-  chaba. Target host: mn01 or wherever chaba fleet ops and timer-sentinel run. Constraints: honor ssot.jobs.yml
-  expected_alert_exit for jobs like aihub-credit-usage-sweep so sentinel and _live_verify don''t treat
-  contractual nonzero exits as failures. Done-condition: timer-sentinel correctly recognizes expected_alert_exit
-  and stops opening/commenting duplicate alert cards on contractual warn/crit exits.'
+  since: 2026-12-14 16:32
+  session: 20261214-163303-fix-timer-sentinel-ignoring-ex
+spec: 'Fix timer-sentinel ignoring expected_alert_exit so warn/crit jobs do not re-alert every run in chaba. Target
+  host: mn01 or wherever chaba fleet ops and timer-sentinel run. Constraints: honor ssot.jobs.yml expected_alert_exit
+  for jobs like aihub-credit-usage-sweep so sentinel and _live_verify don''t treat contractual nonzero exits as
+  failures. Done-condition: timer-sentinel correctly recognizes expected_alert_exit and stops opening/commenting
+  duplicate alert cards on contractual warn/crit exits.'

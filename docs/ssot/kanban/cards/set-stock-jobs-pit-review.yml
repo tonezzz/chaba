@@ -1,7 +1,7 @@
 id: set-stock-jobs-pit-review
 title: Review set_stock_screen/set_stock_paper live jobs after PIT verdict
-column: backlog
-updated: 2026-12-14 10:55
+column: review
+updated: 2026-12-14 16:30
 brief: 'PIT factor bake-off (2026-12-13/14) showed no stock-level factor survives true PIT universe — mom6 +28.9%/0.22
   sharpe on SET50-PIT vs +183%/0.58 on survivorship-biased snapshot. Live jobs set_stock_screen + set_stock_paper
   keep producing picks whose expected edge is now measured ~zero. Decide: keep running (screen as research input),
@@ -19,3 +19,23 @@ comms:
 - at: 2026-12-14 10:55
   from: tony
   text: card captured via board-api
+- at: 2026-12-14 16:16
+  from: devin
+  text: 'Evidence (2026-12-14): set-factor-paper runs set_factor_paper.py = current-SET50-only universe (survivorship
+    caveat in docstring); insample mom6 +206%/sharpe 0.61 is ~7x inflated vs PIT +28.9%/0.22. Daily job regenerates
+    the flattering benchmark. Options: switch insample to set_pit_factor_paper.py or drop insample tag, keep oos/oos-liqgate.
+    set-stock-screen TG cards = attention cost on ~zero-edge picks — demote cadence. Coverage: 295 PIT names/57MB
+    already cover liquid union; set-all-universe-ex'
+- at: 2026-12-14 16:30
+  from: devin
+  text: 'REVIEW DONE + retune applied (master 7f1764c1a60, unit reinstalled on tony-dell, service run verified rc=0).
+
+
+    CHANGES: set-factor-paper now runs set_pit_factor_paper.py --index SET50 for all 3 tags (insample/oos/oos-liqgate)
+    — true PIT universe (membership as-of each rebalance + delist-aware prices). New fetch_set_pit_stocks.py --refresh
+    chained first: year-zip upsert into set_pit_stocks/ (was bootstrap-only, no scheduled refresh — would have gone
+    stale). Verified: refresh 5.2s idempotent (0 new'
+- at: 2026-12-14 16:30
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

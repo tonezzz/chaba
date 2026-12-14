@@ -18,8 +18,11 @@ leg the labels/features are computed on:
   usd (default): master = data/xau_usd.csv (2011-06+), thb_ret from
     data/usd_thb.csv — unchanged OPS-2300/2309 behavior and filenames.
   thb          : master = inner-join of data/xau_usd_spliced.csv
-    (1991+, GC=F after 2000-08) and data/usd_thb_x_full.csv (Yahoo
-    THB=X, 2003-12+) -> xau_thb = xau*thb on THB-per-oz-gold terms.
+    (1991+, GC=F after 2000-08) and the merged USDTHB series —
+    usd_thb_extended.csv (FRED DEXTHUS 1991-06..2003-11 + THB=X,
+    reaches the 1997 baht crisis) or usd_thb_x_full.csv for history,
+    spliced under the daily-refreshed usd_thb.csv live tail —
+    -> xau_thb = xau*thb on THB-per-oz-gold terms.
     Label target = xaut_ret (log returns of XAU/THB); recon showed
     +20% more h5 up-jump events than the USD leg on the overlap
     window. Adds baht-stress features (extended USDTHB vol/momentum
@@ -56,8 +59,10 @@ TRAIN_DAYS window — same discipline as score_window.py / walkforward.py.
 Plus EVT-GPD vol-conditioned tail scorer (OPS-2405): univariate,
 feature-set-independent, GPD on vol-standardized residuals — the
 OPS-2302 bake-off winner; reported as pseudo-combo EVT|h{h}|evt and
-eligible for primary. Output CSV also carries p_evt_h*, score_evt_h*
-and score_ens_h* (mean of primary+evt trailing percentiles).
+eligible for primary. Output CSV also carries p_evt_h*, score_evt_h*,
+score_ens_h* (mean of primary+evt trailing percentiles), and
+streak_{,evt_,ens_}h* — consecutive days each score stayed >=0.90
+(the persistence signal a saturated percentile cannot express).
 Point-in-time only: every feature at t uses data <= t; labels use t+1..t+h.
 
 Evaluation (pooled OOS across walk-forward months):
@@ -204,14 +209,41 @@ def load_xau_returns(data):
     return pd.DataFrame({"xau_ret": r}).dropna()
 
 
+def load_usdthb_close(data):
+    """USDTHB close, max available history, live tail guaranteed fresh.
+
+    Splices the deep-history file (usd_thb_extended.csv — FRED DEXTHUS
+    1991+ head + THB=X tail snapshot; falls back to usd_thb_x_full.csv)
+    with the daily-refreshed usd_thb.csv (collect.py THB=X + FRED hole
+    fills) — live rows win on overlap, so the static files' frozen tail
+    can never stall the join while usd_thb.csv keeps updating.
+    """
+    parts = []
+    for name in ("usd_thb_extended.csv", "usd_thb_x_full.csv"):
+        p = data / name
+        if p.exists():
+            parts.append(
+                pd.read_csv(p, parse_dates=["date"])
+                .sort_values("date").drop_duplicates("date")
+                .set_index("date")["close"].astype(float))
+            break
+    live = data / "usd_thb.csv"
+    if live.exists():
+        parts.append(
+            pd.read_csv(live, parse_dates=["date"])
+            .sort_values("date").drop_duplicates("date")
+            .set_index("date")["close"].astype(float))
+    if not parts:
+        return None
+    s = pd.concat(parts).sort_index()
+    return s[~s.index.duplicated(keep="last")]
+
+
 def load_thb_returns(data, index):
     """USDTHB log returns mapped onto the XAU date index (NaN off-days)."""
-    p = data / "usd_thb.csv"
-    if not p.exists():
+    px = load_usdthb_close(data)
+    if px is None:
         return pd.Series(np.nan, index=index, name="thb_ret")
-    df = pd.read_csv(p, parse_dates=["date"])
-    px = (df.sort_values("date").drop_duplicates("date")
-          .set_index("date")["close"].astype(float))
     r = np.log(px).diff().rename("thb_ret")
     return r.reindex(index)
 
@@ -220,22 +252,22 @@ def load_thb_leg(data):
     """THB-leg master frame (OPS-2340): XAU/THB = xau * usdthb.
 
     Inner-joins data/xau_usd_spliced.csv (1991+, GC=F after 2000-08-30)
-    and data/usd_thb_x_full.csv (Yahoo THB=X, 2003-12+) on date — the
-    recon overlap window (~5,084 days). Columns:
+    and load_usdthb_close() — deep history (usd_thb_extended.csv
+    FRED DEXTHUS 1991+ head, or usd_thb_x_full.csv fallback) spliced
+    under the live usd_thb.csv tail — on date.
       xau_ret  USD-gold log returns (feature leg)
       xaut_ret XAU/THB log returns — the --leg thb label target
       thb_ret  USDTHB log returns
       thb_px   USDTHB close (level, for drawdown features)
     """
     xau_f = data / "xau_usd_spliced.csv"
-    thb_f = data / "usd_thb_x_full.csv"
-    if not xau_f.exists() or not thb_f.exists():
+    thb = load_usdthb_close(data)
+    if thb is None or not xau_f.exists():
         raise SystemExit(
-            f"--leg thb needs {xau_f.name} and {thb_f.name} in {data}")
+            f"--leg thb needs {xau_f.name} and a USDTHB series "
+            f"(usd_thb_extended.csv/usd_thb_x_full.csv + usd_thb.csv) "
+            f"in {data}")
     xau = (pd.read_csv(xau_f, parse_dates=["date"])
-           .sort_values("date").drop_duplicates("date")
-           .set_index("date")["close"].astype(float))
-    thb = (pd.read_csv(thb_f, parse_dates=["date"])
            .sort_values("date").drop_duplicates("date")
            .set_index("date")["close"].astype(float))
     j = pd.concat([xau.rename("x"), thb.rename("t")], axis=1,
@@ -657,6 +689,25 @@ def trailing_pct(s, window=252, minp=60):
     return out
 
 
+def hot_streak(s, thr=0.9):
+    """Consecutive days with score >= thr (NaN breaks the run, emits NaN).
+
+    score_evt saturates at 1.0 through persistent high-vol regimes, so
+    the percentile alone cannot distinguish day-1 of an alarm from
+    day-20; the streak is the persistence signal the future alert rule
+    (">=0.90 for N consecutive days") actually needs.
+    """
+    out = pd.Series(np.nan, index=s.index, dtype=float)
+    run = 0
+    for i, v in enumerate(s.values):
+        if not np.isfinite(v):
+            run = 0
+            continue
+        run = run + 1 if v >= thr else 0
+        out.iloc[i] = run
+    return out
+
+
 def event_study(df, score_col, jump_ret_col="xau_ret", n_jumps=15,
                 ascending=False):
     """Score percentile in the 5 days before each of the n largest jumps."""
@@ -1048,6 +1099,7 @@ def main():
             pcol = f"p_{parts[0]}_h{parts[1][1:]}_{parts[2]}"
             out[f"p_{TAG}_h{h}"] = oos[pcol]
             out[f"score_h{h}"] = trailing_pct(out[f"p_{TAG}_h{h}"])
+            out[f"streak_h{h}"] = hot_streak(out[f"score_h{h}"])
             out[f"model_h{h}"] = best[h]
     # EVT columns + ensemble score (mean of the two trailing-pct scores;
     # degenerate to the evt score alone if evt is the primary)
@@ -1056,9 +1108,11 @@ def main():
         if pcol_evt in oos.columns:
             out[f"p_evt_h{h}"] = oos[pcol_evt]
             out[f"score_evt_h{h}"] = trailing_pct(out[f"p_evt_h{h}"])
+            out[f"streak_evt_h{h}"] = hot_streak(out[f"score_evt_h{h}"])
             if f"score_h{h}" in out.columns:
                 out[f"score_ens_h{h}"] = (
                     out[f"score_h{h}"] + out[f"score_evt_h{h}"]) / 2.0
+                out[f"streak_ens_h{h}"] = hot_streak(out[f"score_ens_h{h}"])
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
     report["feature_importance"] = {}
