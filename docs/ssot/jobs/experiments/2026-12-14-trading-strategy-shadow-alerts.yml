@@ -93,7 +93,60 @@ report:
       pushed revid 1646. systemctl list-timers showed next elapse
       2026-12-15 07:45:57 +07.
 
+  post_retirement_closeout_2026_12_14: |
+    Registry correction after the neglect-liquidity true-PIT retirement:
+    origin/master commit f31137d524e removes neglect-liquidity from the
+    active registry wave_1 list, leaving mai-dual-momentum as the sole
+    active Wave-1 shadow strategy. The retired strategy definition remains
+    in strategies[] for provenance. This intentionally uses the narrower
+    registry-only fix: wave_1 is the active evaluation set; the Jev
+    decision-layer verdict was re-propose and is recorded in
+    evals/results/jev/code-decision-live.jsonl.
+
+    Runtime closeout on tony-dell: the bootstrap state still held ten open
+    neglect-liquidity basket episodes from the invalidated current-
+    constituent backtest (AURA, CHG, GFPT, JTS, MEGA, MOSHI, MRDIYT, QH,
+    STGT, TOA). A backup was written to
+    ~/set-eval/shadow-alerts/pre-retire-closeout-20261214T123322Z before
+    mutation. Ten administrative journal exit records with
+    action/exit_reason strategy-retired were appended under the original
+    journal_id values, open_episodes was cleared, basket set empty, and
+    state.strategies.neglect-liquidity.retired records card
+    neglect-pit-universe-rescore. These rows are explicitly unscored
+    (actual_net_return_pct/oracle_capture null) because the entries came
+    from the invalid current-constituent backtest; they are tombstones,
+    not trade results.
+
+    Verification after closeout: manual trading-shadow-alerts.service run
+    started 2026-12-14 19:33:31 +07, finished 19:33:38 +07,
+    Result=success, ExecMainStatus=0, job emission rc=0/mddb 200. Runtime
+    state now has zero open neglect episodes, mai-dual-momentum remains
+    FLAT as of 2026-12-11, and journal.jsonl has 20 lines (10 bootstrap
+    entries + 10 retirement closeouts). Authenticated MediaWiki readback
+    of Reports:Trading-Strategy-Evaluation-Program/Journal confirms
+    pageid 529 revid 1651 at 2026-12-14T12:33:37Z, open setups 0,
+    journal positions 10, ten strategy-retired rows, and an empty open
+    table. No Telegram/DevNest alert was emitted because this was an
+    administrative tombstone closeout, not a live signal transition.
+    The daily timer remains active for the next scheduled elapse
+    2026-12-15 07:45:57 +07.
+
+    Master-page repair during the same cleanup: revision 1650 of
+    Reports:Trading-Strategy-Evaluation-Program was discovered as an
+    empty page (size 0) after the retirement update. The page was
+    restored from the last good revision 1643, the retirement/shadow-alert
+    updates were reapplied, and the guarded /wiki/page write succeeded as
+    revision 1653. Authenticated readback verified pageid 519, revid
+    1653, size 35787, Gate 4c present, no stale "awaiting Tony" verdict,
+    and the sole-active-Wave-1 statement present. Process implication:
+    wiki update flows must verify non-empty readback after writes,
+    especially when generating large page replacements.
+
 lessons:
+  - Wiki page replacement writes are not done when the API returns
+    success — read back size/content markers because a bad update can
+    blank a high-value report page (master program page revid 1650 was
+    size 0 and had to be restored from revid 1643).
   - board-api /publish and /wiki/page both validate 'from' via job_actor —
     daemon callers MUST send an explicit lowercase daemon name
     (e.g. trading-shadow-alerts); omitting it falls back to the tailnet
