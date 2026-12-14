@@ -1,6 +1,6 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
-column: backlog
+column: doing
 updated: 2026-12-14 13:29
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
@@ -235,13 +235,16 @@ comms:
 - at: 2026-12-14 13:29
   from: tony
   text: retry requested
+- at: 2026-12-14 13:29
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-13 17:53
     zero_commit: 2026-12-13 17:53
@@ -249,8 +252,9 @@ action:
   last_failure: 'exit=1 -task-25691213-191311-job-run-distill-add-ts-meta-se.service: Failed with result ''exit-code''.
     | devin-task-25691213-191311-job-run-distill-add-ts-meta-se.service: Consumed 51.814s CPU time over 2min 8.158s
     wall clock time, 1.1G memory peak.'
+  runner: con01
 claim:
-  since: 2026-12-13 19:12
+  since: 2026-12-14 13:29
 spec: 'Goal: fix job-run-distill to add timestamp metadata and server-side filtering to prevent the current 327k-document
   full scan. Host/Repo: host tony-dell, repo mddb-fork. Constraints: respect previous attempt failures and rate-limit
   guardrails without assuming missing paths or unverified decisions. Done-condition: verify that job-run-distill
