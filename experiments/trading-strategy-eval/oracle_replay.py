@@ -22,6 +22,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
 DEFAULT_REPORT_DIR = REPO / "docs" / "reports" / "trading-strategy-eval"
+COST_MAI_SIDE = 0.0015
 
 
 def r2(x, nd=2):
@@ -138,6 +139,30 @@ def mai_episodes(df):
                 df, open_i, int(i), "px", f"mai-r{len(eps)+1:03d}",
                 "canonical-roundtrip-oracle", "mai-dual-momentum", "MAI")
             if ep:
+                gross_actual = ep["actual_return_pct"]
+                eq_before = float(df.loc[open_i - 1, "eq"]) if open_i > 0 else 1.0
+                eq_exit = float(df.loc[int(i), "eq"])
+                net_actual = (eq_exit / eq_before - 1) * 100
+                ep["actual_gross_return_pct"] = gross_actual
+                ep["actual_return_pct"] = r2(net_actual, 4)
+                for prefix in ("hindsight", "constrained"):
+                    gross = ep.get(f"{prefix}_return_pct")
+                    if gross is None:
+                        continue
+                    ep[f"{prefix}_gross_return_pct"] = gross
+                    net_oracle = ((1 + gross / 100) *
+                                  (1 - COST_MAI_SIDE) ** 2 - 1) * 100
+                    if net_oracle <= 0:
+                        ep[f"{prefix}_return_pct"] = None
+                        ep[f"{prefix}_capture_pct"] = None
+                        ep[f"{prefix}_regret_pp"] = None
+                        ep[f"{prefix}_entry_date"] = None
+                        ep[f"{prefix}_exit_date"] = None
+                        continue
+                    ret_pct = r2(net_oracle, 4)
+                    ep[f"{prefix}_return_pct"] = ret_pct
+                    ep[f"{prefix}_capture_pct"] = r2(net_actual / ret_pct * 100, 2)
+                    ep[f"{prefix}_regret_pp"] = r2(ret_pct - net_actual, 4)
                 eps.append(ep)
             open_i = None
     return eps
@@ -219,7 +244,7 @@ def write_outputs(all_episodes, summaries, outdir):
         "method": {
             "pure_hindsight_oracle": "best positive long entry/exit inside each closed signal window; flat is allowed when no positive pair exists",
             "constrained_oracle": "same search restricted to entries in the first edge slice and exits in the last edge slice of the window",
-            "mai": "canonical round-trip replay over ledger px series",
+            "mai": "canonical round-trip replay over ledger px series; actual and oracle returns are net of the same 0.15%-per-side cost model",
             "baskets": "coarse diagnostic over portfolio equity because current ledgers lack per-position raw paths",
         },
         "summaries": summaries,

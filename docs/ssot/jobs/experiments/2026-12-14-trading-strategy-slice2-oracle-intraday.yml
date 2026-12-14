@@ -1,0 +1,96 @@
+title: Trading strategy slice 2 — Oracle replay plus SET intraday forward collection
+subtitle: Card trading-strategy-evaluation-program — first Oracle capture/regret artifact and tony_dell collection timer
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-strategy-evaluation-program
+  summary: |
+    Slice 2 of the Trading Strategy Evaluation Program landed two evidence
+    lanes after Tony answered push-merge on the Slice 1 gate:
+
+    1) Oracle replay postprocessor:
+       experiments/trading-strategy-eval/oracle_replay.py reads the Wave 1
+       ledgers and writes wave1-oracle-replay.{json,md} plus
+       wave1-oracle-episodes.csv. It separates evidence tiers honestly:
+       MAI round-trips are canonical underlying-price replay, while basket
+       rows are coarse rebalance-window diagnostics because the current
+       basket ledgers lack per-position raw constituent paths. MAI actual
+       and oracle returns are net of the same 0.15%-per-side cost model;
+       oracle opportunities whose gross edge cannot cover round-trip cost
+       are treated as flat/no positive oracle.
+
+       First output: 326 episodes total — 54 MAI canonical round-trips,
+       99 neglect/liquidity coarse windows, 173 liquidity-gated-momentum
+       coarse windows. Median table after cost-aware MAI fix:
+       MAI actual -0.10%, oracle +0.20%, capture 100% among positive-oracle
+       episodes; neglect/liquidity actual +1.69%, oracle +8.04%, capture
+       27.78%; liquidity-gated momentum actual +0.61%, oracle +5.51%,
+       capture 8.68%. These are teaching/regret metrics, not live inputs.
+
+    2) SET intraday forward collection:
+       experiments/trading-strategy-eval/collect_set_intraday.py is a
+       stdlib-only Yahoo chart API collector for ^SET.BK, ^SET50.BK,
+       TDEX.BK and 51 SET50 constituents at 5m/15m/1h. It append/dedupes
+       epoch-UTC OHLCV rows under
+       experiments/gold-thb-usd-causality/data/set_intraday/ so history
+       survives after Yahoo's trailing windows expire. Initial manual probe
+       before deployment: 162/162 series OK, zero errors. Probe summary is
+       committed as docs/reports/trading-strategy-eval/
+       set-intraday-collection-probe.json; bulk CSVs remain gitignored
+       runtime data.
+
+       Production collection is declared in ssot.jobs.yml as
+       set-intraday-collect on tony_dell, OnCalendar 17:15 local (after
+       the 16:30 SET close), persistent=true, timeout 30m. Rendered units
+       committed under systemd/generated/tony_dell/.
+
+  deployment: |
+    The broad jobs-units-converge preflight on tony-dell was clean
+    technically but showed unrelated drift: vi-paper-refresh.service had
+    committed manifest changes not yet installed, and many deliberately
+    inactive/disabled legacy timers would have been re-enabled by the
+    fleet-wide activation path. Because that blast radius was unrelated
+    and unsafe for this card, the install used the existing scoped escape
+    path instead:
+
+      cd ~/CascadeProjects/chaba && python3 scripts/render-jobs.py \
+        --host tony_dell --ids set-intraday-collect --install
+
+    This wrote only set-intraday-collect.{service,timer}, daemon-reloaded,
+    and enabled the timer. Then a governed unit-lifecycle apply started
+    the service once for bootstrap. The lifecycle playbook's post-check
+    expected a long-running active service and therefore failed for this
+    Type=oneshot unit after it completed; systemctl status is the correct
+    verification surface here and shows rc=0/SUCCESS.
+
+  verification: |
+    - python3 -m py_compile oracle_replay.py collect_set_intraday.py — OK.
+    - python3 scripts/render-jobs.py --check — OK, 504 jobs / 8 hosts.
+    - oracle invariant check: constrained oracle never exceeds hindsight
+      oracle on paired episodes; 326 episodes generated.
+    - initial local full collection probe: 162/162 series OK, zero errors;
+      duplicate rerun added +0 rows for TDEX.BK/PTT.BK 5m as expected.
+    - tony_dell repo sync landed the branch through e2d00f4a407; collector
+      and rendered units present in ~/CascadeProjects/chaba.
+    - Scoped install verification: systemctl user timer shows
+      set-intraday-collect.timer next elapse Mon 2026-12-14 17:15:03 +07.
+    - Bootstrap run on tony-dell finished inactive/dead with
+      status=0/SUCCESS after 1m01s; job-emit rc=0 and mddb 200.
+    - Runtime data on tony-dell: data/set_intraday has 163 files including
+      _manifest.json; manifest reports 162/162 series OK, errors 0.
+
+lessons:
+  - Fleet-wide jobs-units-converge is not always safe for a single-job
+    install when unrelated manifest drift and disabled timers are present;
+    preflight first, then use the scoped render-jobs --ids escape and
+    record why.
+  - unit-lifecycle started verification is wrong for Type=oneshot jobs —
+    successful completion returns ActiveState=inactive/dead. Verify rc,
+    journal, output artifacts and job-emit instead.
+  - Yahoo intraday windows expire (about 30d/60d/2y for 5m/15m/1h), so
+    append-only forward accumulation is the asset; do not treat the API as
+    a permanent historical archive.
+  - Cost-aware Oracle matters — many tiny positive gross price moves are
+    not attainable opportunities after even a simple 0.15%-per-side cost.
