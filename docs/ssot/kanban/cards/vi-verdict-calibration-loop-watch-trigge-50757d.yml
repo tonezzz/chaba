@@ -1,0 +1,38 @@
+id: vi-verdict-calibration-loop-watch-trigge-50757d
+title: vi-verdict calibration loop + watch-trigger checks (TOA/SYNTEC pattern)
+column: backlog
+updated: 2026-12-14 10:55
+priority: low
+tags:
+- vi
+- verdicts
+- calibration
+spec: 'Gap found 2026-12-14: human verdicts are being logged in docs/reports/assessments/*.md (TOA.BK=watch committed
+  834ee90b4f7, SYNTEC.BK=watch committed d81cfcb9a86) with the stated intent to compare verdicts vs forward returns
+  — but no script/job aggregates them, and verdict conditions like SYNTEC''s "buy if related property/construction
+  businesses bloom" have no check mechanism.
+
+
+  SCOPE (two small pieces, one card):
+
+  1. CALIBRATION: script (scripts/vi-verdict-report.py or extend vi-assess.py) that scans assessments/*.md for verdict:
+  lines + decision checkboxes, joins to forward returns (reuse vi-backtest price cache), emits verdict-vs-outcome
+  table. Run quarterly alongside vi-paper refresh — wire into the refresh job or a standalone monthly job in ssot.jobs.yml.
+
+  2. WATCH TRIGGERS: verdict files may carry "what would change my mind" conditions — for SYNTEC.BK the condition
+  is property/construction peer earnings (AMATA, CPN, QH, SIRI, WHA, STECON, CK). Add a lightweight check: at each
+  quarterly refresh, list open watch-verdicts and flag whether their named peer set has reported improved earnings
+  (or simply surface the verdict list + current peer scores from the scorecard cache so the human can eyeball it).
+  Keep it advisory — no auto-buy.
+
+
+  DONE WHEN: running the calibration script prints the verdict-vs-return table for logged verdicts; refresh job
+  (or standalone job) surfaces open watch-verdicts with peer context.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2390
+comms:
+- at: 2026-12-14 10:55
+  from: devin
+  text: card captured via board-api
