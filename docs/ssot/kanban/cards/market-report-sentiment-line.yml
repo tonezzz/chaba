@@ -1,7 +1,7 @@
 id: market-report-sentiment-line
 title: 'market-report page: surface daily news-sentiment scores (xau/thb/set)'
 column: doing
-updated: 2026-12-14 10:33
+updated: 2026-12-14 10:40
 brief: The lab computes daily per-asset sentiment (news_sentiment_{xau,thb,set}.csv on tony_dell) but the market-report
   page shows prices+research+news with no sentiment readout. Surface latest scores in the market:news block — completes
   the page's story.
@@ -233,6 +233,13 @@ comms:
   from: devin
   text: 'attempt 1: recovered the prior uncommitted implementation from the salvage worktree and applied it here;
     now tightening merge/staleness behavior and adding focused unit coverage before dry-run evidence.'
+- at: 2026-12-14 10:40
+  from: devin
+  text: 'done on dispatch branch 166f1b724c4 (not pushed/deployed). news_sentiment.py now best-effort publishes
+    ada-cms-automation/market-sentiment {date,xau,thb,set score/n/scorer}; market-news-update.py renders the en+th
+    news-sentiment line inside market:news, marks >2d stale, and includes sentiment in the md5 gate. Verified: 11
+    new unit tests pass, py_compile/diff-check clean, news_sentiment --dry-run xau OK, and market-news-update --dry-run
+    via stub MDDB/RSS rendered fresh + stale lines with rc=0. Ou'
 action:
   type: dispatch
   status: running
