@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
-column: doing
-updated: 2026-12-14 13:38
+column: review
+updated: 2026-12-14 13:40
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -262,9 +262,13 @@ comms:
     server-side ts filter, 9 real regression cards filed, emit mddb 200). This morning''s 06:27 failure was the
     mddb-cms accept-queue wedge (fleet-wide :11027 timeouts, separately carded + watchdog installed), NOT the scan.
     Re-applied the lost dirty-worktree extras: filtered fetches'
+- at: 2026-12-14 13:40
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-133037-goal-fix-job-run-distill-to-ad/transcript.json
+    | devin-t'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   repo: chaba
@@ -278,10 +282,14 @@ action:
     wall clock time, 1.1G memory peak.'
   runner: con01
   task_id: 20261214-133037-goal-fix-job-run-distill-to-ad
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-133037-goal-fix-job-run-distill-to-ad/transcript.json
+    | devin-task-20261214-133037-goal-fix-job-run-distill-to-ad.service: Consumed 38.335s CPU time, 342.8M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-14 13:29
-  session: 20261214-133037-goal-fix-job-run-distill-to-ad
 spec: 'Goal: fix job-run-distill to add timestamp metadata and server-side filtering to prevent the current 327k-document
   full scan. Host/Repo: host tony-dell, repo mddb-fork. Constraints: respect previous attempt failures and rate-limit
   guardrails without assuming missing paths or unverified decisions. Done-condition: verify that job-run-distill
   runs successfully on tony-dell using mddb-fork with server-side filtering enabled and no full scan overhead.'
+review_kind: verify
