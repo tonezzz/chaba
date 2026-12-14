@@ -131,6 +131,13 @@ Usage:
     python3 news_sentiment.py            # score all assets
     python3 news_sentiment.py --dry-run  # print headlines + scores, no write
     python3 news_sentiment.py xau thb    # subset of assets
+
+After writing the CSVs, a non-dry run also publishes the day's per-asset
+scores to MDDB collection ada-cms-automation, key 'market-sentiment'
+({date, xau/thb/set: {score,n,scorer}}) for the market-report CMS page.
+The publish is best-effort: MDDB failures warn on stderr and never fail
+the lab chain. MDDB_CMS_URL / MDDB_BASE_URL / MDDB_BASE override the
+default CMS endpoint.
 """
 import csv
 import email.utils
@@ -857,6 +864,83 @@ def write_csv(cfg, today, avg, n):
     return len(rows)
 
 
+# --- MDDB publish (market-report sentiment line) --------------------
+# Card market-report-sentiment-line: the daily scores stay on tony_dell
+# as CSVs, but the market-report CMS page (ada-cms-pages, rendered on
+# idc03 by scripts/ada/market-news-update.py) reads a small MDDB doc —
+# collection ada-cms-automation, key 'market-sentiment' — shaped
+# {date, published_at, xau:{score,n,scorer}, thb:{...}, set:{...}}.
+# Best-effort: a publish failure warns on stderr and never fails the
+# lab chain (same contract as job-emit sink failures).
+
+MDDB_BASE = (os.environ.get("MDDB_CMS_URL")
+             or os.environ.get("MDDB_BASE_URL")
+             or os.environ.get("MDDB_BASE")
+             or "http://100.102.134.91:11027").rstrip("/")
+SENTIMENT_COLLECTION = "ada-cms-automation"
+SENTIMENT_KEY = "market-sentiment"
+
+
+def _mddb_url():
+    return MDDB_BASE if MDDB_BASE.endswith("/v1") else MDDB_BASE + "/v1"
+
+
+def _mddb_post(path, payload, timeout=15):
+    req = urllib.request.Request(
+        f"{_mddb_url()}/{path}", data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req, timeout=timeout))
+
+
+def _mddb_get_sentiment():
+    """Previous market-sentiment doc content, or None when absent.
+
+    Used to merge so a subset run (`news_sentiment.py xau`) doesn't drop
+    the other assets from the published doc. Search/parse failures raise:
+    publishing a partial doc without the merge would silently lose assets.
+    """
+    docs = _mddb_post("search", {"collection": SENTIMENT_COLLECTION,
+                                 "query": "", "limit": 500})
+    for d in docs:
+        if d.get("key") == SENTIMENT_KEY:
+            try:
+                return json.loads(d.get("contentMd") or "{}")
+            except json.JSONDecodeError as e:
+                raise ValueError("malformed market-sentiment doc") from e
+    return None
+
+
+def publish_sentiment(results, today):
+    """results: {asset: {"score": float, "n": int, "scorer": str}} for
+    the assets scored THIS run. Merges over the previous doc."""
+    prev = {}
+    if set(results) != set(ASSETS):
+        prev = _mddb_get_sentiment() or {}
+    body = {"date": today,
+            "published_at": datetime.now(timezone.utc)
+            .isoformat(timespec="seconds")}
+    for asset in ASSETS:
+        prev_entry = prev.get(asset)
+        if isinstance(prev_entry, dict):
+            body[asset] = prev_entry
+    for asset, r in results.items():
+        body[asset] = {"score": round(float(r["score"]), 4),
+                       "n": int(r["n"]), "scorer": r["scorer"]}
+    now = datetime.now(timezone.utc)
+    meta = {"kind": ["sentiment-snapshot"], "bank": ["lab"],
+            "scope": ["tony"], "status": ["active"], "source": ["job"],
+            "written_by": ["news_sentiment.py"], "subject": ["market-report"],
+            "attribute": ["sentiment"], "slug": [SENTIMENT_KEY],
+            "title": ["Market news sentiment — daily lexicon/llm scores"],
+            "format": ["json"], "lang": ["en"],
+            "updated": [now.isoformat(timespec="seconds")],
+            "last_verified": [today]}
+    _mddb_post("add", {"collection": SENTIMENT_COLLECTION,
+                       "key": SENTIMENT_KEY, "lang": "en",
+                       "contentMd": json.dumps(body, ensure_ascii=False),
+                       "meta": meta}, timeout=30)
+
+
 def append_jsonl(path, today, asset, scores, headlines):
     """Append scored headlines, deduped on (date, asset, title) so a
     same-day re-run refreshes nothing twice."""
@@ -889,6 +973,7 @@ def main():
     today = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
     jsonl_path = DATA / f"news_headlines_{today[:7]}.jsonl"
     ok = 0
+    results = {}
     for asset in wanted:
         cfg = ASSETS[asset]
         try:
@@ -921,6 +1006,7 @@ def main():
             continue
         ndays = write_csv(cfg, today, avg, n)
         append_jsonl(jsonl_path, today, asset, scores, headlines)
+        results[asset] = {"score": avg, "n": n, "scorer": used}
         ok += 1
         print(f"[{asset}] wrote {cfg['csv'].name} ({ndays} days) + "
               f"{jsonl_path.name}")
@@ -929,6 +1015,12 @@ def main():
     elif ok == 0:
         print("no assets produced headlines — nothing written",
               file=sys.stderr)
+    elif results:
+        try:
+            publish_sentiment(results, today)
+        except Exception as e:
+            print(f"[mddb] sentiment publish failed (non-fatal): {e}",
+                  file=sys.stderr)
     return 0
 
 
