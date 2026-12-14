@@ -1,7 +1,7 @@
 id: timer-sentinel-expected-alert-exit-gap
 title: timer-sentinel ignores expected_alert_exit — warn/crit jobs re-alert every run
-column: doing
-updated: 2026-12-14 16:41
+column: done
+updated: 2026-12-14 16:50
 priority: high
 tags:
 - timer-sentinel
@@ -169,9 +169,40 @@ comms:
   text: 'attempt 3 (con01): prior failures were provider rate-limit, not code. Implementing shared scripts/lib/alert_exit.py
     contract; collector records alert_exit verdicts in state.json; sentinel honors in suspicion+_live_verify+_heal_reason;
     job-health-sweep refactored onto same module.'
+- at: 2026-12-14 16:46
+  from: devin
+  text: 'DONE on dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex @0e17c157c46 (not pushed). Shared scripts/lib/alert_exit.py
+    contract; collector stamps alert_exit verdicts into state.json via @@ALERT@@ journal fetch; sentinel honors
+    in _timer_failing/_live_verify/_heal_reason; job-health-sweep refactored onto same module. 64 contract tests
+    pass; dry-run verified suppression+still-alert paths. Deploys via repo-sync on tony-omen post-merge — no unit
+    changes. Trail: docs/ssot/jobs/ops/2026-12-14-tim'
+- at: 2026-12-14 16:48
+  from: chaba
+  text: 'merge-sweep: merged 6764dd48 (dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-163303-fix-timer-sentinel-ignoring-ex.md)
+    — auto-closed'
+- at: 2026-12-14 16:48
+  from: local
+  text: 'pub milestone: card verified: timer-sentinel-expected-alert-exit-gap on idc03 — merged 6764dd48 (dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex
+    from con01) -> origin/master — verified — auto- — merged 6764dd48 (dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex
+    from con01) -> origin/master — verified — auto-closed [evt-3db99cbf0ce53b6c]'
+- at: 2026-12-14 16:48
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-163303-fix-timer-sentinel-ignoring-ex,
+    branch dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex on con01'
+- at: 2026-12-14 16:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 16:50
+  from: chaba
+  text: pushed dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex to origin
+- at: 2026-12-14 16:50
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261214-163303-fix-timer-sentinel-ignoring-ex - not something
+    we can merge — close will block until merged'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   repo: chaba
@@ -184,11 +215,15 @@ action:
     session_gone: 2026-12-13 18:47
   runner: con01
   task_id: 20261214-163303-fix-timer-sentinel-ignoring-ex
+  verified: true
 claim:
   since: 2026-12-14 16:32
-  session: 20261214-163303-fix-timer-sentinel-ignoring-ex
 spec: 'Fix timer-sentinel ignoring expected_alert_exit so warn/crit jobs do not re-alert every run in chaba. Target
   host: mn01 or wherever chaba fleet ops and timer-sentinel run. Constraints: honor ssot.jobs.yml expected_alert_exit
   for jobs like aihub-credit-usage-sweep so sentinel and _live_verify don''t treat contractual nonzero exits as
   failures. Done-condition: timer-sentinel correctly recognizes expected_alert_exit and stops opening/commenting
   duplicate alert cards on contractual warn/crit exits.'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 16:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-163303-fix-timer-sentinel-ignoring-ex.md
