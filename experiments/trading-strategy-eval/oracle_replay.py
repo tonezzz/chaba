@@ -75,7 +75,7 @@ def best_trade(dates, values, entry_menu=None, exit_menu=None):
 
 
 def window_episode(df, start_i, end_i, price_col, episode_id, kind,
-                   strategy_id, holdings=""):
+                   strategy_id, holdings="", tradable=None):
     w = df.iloc[start_i:end_i + 1].copy()
     if len(w) < 2:
         return None
@@ -85,13 +85,25 @@ def window_episode(df, start_i, end_i, price_col, episode_id, kind,
     actual_ret = (v1 / v0 - 1) * 100
     rel = vals / v0 - 1
     n = len(w)
+    # Missing-close policy: carried-forward marks (is_ffilled days inside
+    # trading halts/suspensions) are for path continuity and MFE/MAE only —
+    # they are not executable prices, so Oracle entry/exit candidates are
+    # restricted to days with an observed print.
+    tradable_idx = None
+    if tradable is not None:
+        tradable_idx = [i for i, ok in enumerate(tradable) if ok]
     edge = min(5, max(1, n // 3))
-    constrained = best_trade(
+    entry_menu = list(range(min(edge, n - 1)))
+    exit_menu = list(range(max(1, n - edge), n))
+    if tradable_idx is not None:
+        tset = set(tradable_idx)
+        entry_menu = [i for i in entry_menu if i in tset]
+        exit_menu = [i for i in exit_menu if i in tset]
+    constrained = best_trade(dates, vals,
+                             entry_menu=entry_menu, exit_menu=exit_menu)
+    hindsight = best_trade(
         dates, vals,
-        entry_menu=list(range(min(edge, n - 1))),
-        exit_menu=list(range(max(1, n - edge), n)),
-    )
-    hindsight = best_trade(dates, vals)
+        entry_menu=tradable_idx, exit_menu=tradable_idx)
     out = {
         "episode_id": episode_id,
         "strategy_id": strategy_id,
@@ -242,9 +254,12 @@ def basket_position_episodes(position_episodes, paths):
         w = chained_position_path(row, groups)
         if w is None or len(w) < 2:
             continue
+        tradable = (w["is_ffilled"].astype(int) == 0).tolist() \
+            if "is_ffilled" in w.columns else None
         ep = window_episode(
             w, 0, len(w) - 1, "close_oracle", row.episode_id,
-            "canonical-position-episode-oracle", row.strategy_id, row.ticker)
+            "canonical-position-episode-oracle", row.strategy_id, row.ticker,
+            tradable=tradable)
         if not ep:
             continue
         ep["universe"] = row.universe
@@ -323,7 +338,7 @@ def write_outputs(all_episodes, summaries, outdir):
             "pure_hindsight_oracle": "best positive long entry/exit inside each closed signal window; flat is allowed when no positive pair exists",
             "constrained_oracle": "same search restricted to entries in the first edge slice and exits in the last edge slice of the window",
             "mai": "canonical round-trip replay over ledger px series; actual and oracle returns are net of the same 0.15%-per-side cost model",
-            "baskets": "canonical closed economic-position replay over chained constituent close_oracle paths when basket-position artifacts exist; positions remain open across rebalances while the ticker stays selected. Actual and oracle returns are net of the same simple 0.15%-per-side timing-cost model. Portfolio-equity windows remain only a fallback diagnostic.",
+            "baskets": "canonical closed economic-position replay over chained constituent close_oracle paths when basket-position artifacts exist; positions remain open across rebalances while the ticker stays selected. Carried-forward marks (is_ffilled days) are excluded from Oracle entry/exit candidacy — they are untradable stale prices used only for path continuity. Actual and oracle returns are net of the same simple 0.15%-per-side timing-cost model. Portfolio-equity windows remain only a fallback diagnostic.",
         },
         "summaries": summaries,
     }

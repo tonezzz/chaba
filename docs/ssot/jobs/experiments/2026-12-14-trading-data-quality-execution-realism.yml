@@ -1,0 +1,84 @@
+title: Trading data-quality & execution-realism — missing-close policy v3 + gap cards
+subtitle: Card trading-data-quality-execution-realism — explicit missing-close policy, re-scored impact, execution gaps carded
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-data-quality-execution-realism
+  summary: |
+    Audited missing/unexpected closes across the basket-position
+    evidence layer, made the policy explicit (schema v3), patched the
+    scorer + Oracle minimally, and re-scored every affected artifact.
+
+    ROOT CAUSE: load_stock_panel used base_close.reindex(cal,
+    method="ffill") on the union-indexed frame — cal is a subset of the
+    union index so every benchmark day exact-matched a row and
+    ticker-absent days (halts/suspensions/delist) came back NaN;
+    NaN daily returns were then zero-filled, silently erasing
+    resumption moves. Source CSVs themselves have zero missing/NaN
+    closes — all gaps are absent rows.
+
+    POLICY (basket-position-schema.json -> missing_close_policy):
+    scorer carries last close <=60 benchmark rows
+    (MISSING_CLOSE_CARRY_LIMIT ~3mo); longer silences are unmarkable
+    series breaks (close_used blank); carried marks (is_ffilled=1)
+    are never Oracle entry/exit candidates; lots with unmarkable
+    entry are excluded + counted
+    (position_lots_skipped_unmarkable_entry).
+
+    IMPACT (neglect-liquidity SET100, the only affected scored
+    strategy): total_ret +650.5% -> +586.87% (-63.6pp), Sharpe
+    1.11 -> 1.06. Only 13 trading days moved >0.005pp; largest
+    2021-04-16 -4.12pp (THAI -41% halt resumption on ~10% weight);
+    all divergence complete by 2022-05-23. +3 previously-invisible
+    THAI lots now exist (entries inside the halt window); 2 picks
+    remain skipped beyond the carry limit and are now counted.
+    set50 ledger byte-identical; MAI + sector-mom12 bit-identical.
+    Oracle: hindsight capture median 24.0->23.2%, constrained
+    86.6->85.0%; stale-mark Oracle fills 1 (v2) -> 0 (v3, 107 eps).
+    PIT respec re-run under v3: pit_set100 -23.54->-22.87%,
+    pit_set50 identical — collapse verdict unchanged, retire stands.
+
+    EXECUTION GAPS (carded, not silently fixed): no liquidity/
+    participation constraint on a strategy selecting the least
+    liquid names (pick median 19.8M THB/day, p10 5.8M; flat 0.15%
+    cost); unadjusted prices — no dividends/TR, no corp-action
+    adjustment (THAI +216% delist->relist basis break is the
+    concrete case); THCOM feed death 2026-09-25 silent. Engine
+    approximations documented (fixed-weight drift, close-execution
+    convention, flat cost, current-universe survivorship).
+
+  artifacts: |
+    - docs/reports/trading-strategy-eval/data-quality-execution-realism.md
+      + .json — full audit + before/after + gap analysis
+    - docs/reports/trading-strategy-eval/data-quality-audit-missing-closes.json
+      — audit_missing_closes.py output (source panels, path artifact,
+      legacy-vs-policy scorer impact, stale Oracle fills)
+    - experiments/trading-strategy-eval/audit_missing_closes.py —
+      reproducible read-only audit
+    - experiments/trading-strategy-eval/basket-position-schema.json —
+      v2 -> v3 (missing_close_policy block, is_ffilled semantics)
+    - score_wave1.py — bounded carry (MISSING_CLOSE_CARRY_LIMIT=60),
+      3-tuple build_position_lots + skipped-unmarkable metric
+    - oracle_replay.py — window_episode tradable mask; carried marks
+      excluded from Oracle candidacy
+    - score_wave1_pit.py / respec_liqgate_momentum.py — 3-tuple compat
+    - Regenerated: wave1-scorecards.{json,md}, basket-position-
+      {lots,paths,episodes}.csv, ledger_neglect-liquidity_set100_
+      stocks.csv, wave1-oracle-{episodes.csv,replay.json,replay.md},
+      docs/reports/neglect-liquidity-pit-universe-2026-12-14/* (v3)
+    - experiments/trading-strategy-eval/README.md — guardrails updated
+    - New cards: trading-execution-realism-capacity,
+      trading-corporate-action-total-return,
+      trading-data-feed-freshness-monitor
+
+  verification: |
+    - Baseline (pre-patch) re-score reproduced committed numbers
+      exactly -> data fetch faithful, diff isolates the policy change.
+    - Post-patch: mai-dual-momentum + sector-mom12 scorecards
+      bit-identical; set50 basket ledger byte-identical.
+    - audit_missing_closes.py: 0 stale Oracle fills in 107 basket
+      episodes; skipped-entry lots legacy 5 -> policy 2 (counted).
+    - py_compile clean on all touched scripts; oracle_replay +
+      score_wave1_pit + score_wave1 re-runs all rc=0.

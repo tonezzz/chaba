@@ -1,11 +1,11 @@
 {
   "schema_version": "trading-strategy-oracle-replay/v1",
-  "generated_at": "2026-12-14T08:18:17+00:00",
+  "generated_at": "2026-12-14T12:38:56+00:00",
   "method": {
     "pure_hindsight_oracle": "best positive long entry/exit inside each closed signal window; flat is allowed when no positive pair exists",
     "constrained_oracle": "same search restricted to entries in the first edge slice and exits in the last edge slice of the window",
     "mai": "canonical round-trip replay over ledger px series; actual and oracle returns are net of the same 0.15%-per-side cost model",
-    "baskets": "canonical closed economic-position replay over chained constituent close_oracle paths when basket-position artifacts exist; positions remain open across rebalances while the ticker stays selected. Actual and oracle returns are net of the same simple 0.15%-per-side timing-cost model. Portfolio-equity windows remain only a fallback diagnostic."
+    "baskets": "canonical closed economic-position replay over chained constituent close_oracle paths when basket-position artifacts exist; positions remain open across rebalances while the ticker stays selected. Carried-forward marks (is_ffilled days) are excluded from Oracle entry/exit candidacy \u2014 they are untradable stale prices used only for path continuity. Actual and oracle returns are net of the same simple 0.15%-per-side timing-cost model. Portfolio-equity windows remain only a fallback diagnostic."
   },
   "summaries": {
     "mai-dual-momentum": {
@@ -114,56 +114,56 @@
       ]
     },
     "neglect-liquidity": {
-      "episodes": 59,
+      "episodes": 58,
       "actual_return_pct": {
-        "mean": 360.06,
-        "median": 10.78,
-        "p25": -5.47,
-        "p75": 43.98
+        "mean": 364.9,
+        "median": 9.73,
+        "p25": -5.82,
+        "p75": 43.6
       },
       "mfe_pct": {
-        "mean": 675.51,
-        "median": 24.35,
-        "p25": 11.46,
-        "p75": 69.96
+        "mean": 686.0,
+        "median": 23.24,
+        "p25": 11.42,
+        "p75": 70.21
       },
       "mae_pct": {
-        "mean": -22.24,
-        "median": -10.68,
-        "p25": -36.2,
-        "p75": -3.37
+        "mean": -22.87,
+        "median": -11.02,
+        "p25": -37.25,
+        "p75": -4.02
       },
       "hindsight_capture_pct": {
-        "mean": 6.68,
-        "median": 24.02,
-        "p25": -2.95,
-        "p75": 65.41
+        "mean": 4.93,
+        "median": 23.23,
+        "p25": -2.99,
+        "p75": 64.33
       },
       "constrained_capture_pct": {
-        "mean": 66.22,
-        "median": 86.56,
-        "p25": 68.43,
-        "p75": 95.5
+        "mean": 65.44,
+        "median": 85.03,
+        "p25": 66.95,
+        "p75": 94.42
       },
       "hindsight_regret_pp": {
-        "mean": 1550.32,
-        "median": 32.18,
-        "p25": 13.06,
-        "p75": 92.32
+        "mean": 1577.28,
+        "median": 33.13,
+        "p25": 14.26,
+        "p75": 93.97
       },
       "constrained_regret_pp": {
-        "mean": 83.64,
-        "median": 3.77,
-        "p25": 2.03,
-        "p75": 7.75
+        "mean": 85.58,
+        "median": 3.88,
+        "p25": 2.15,
+        "p75": 7.76
       },
       "hindsight_oracle_return_pct": {
-        "mean": 1910.38,
-        "median": 59.52
+        "mean": 1942.17,
+        "median": 58.5
       },
       "constrained_oracle_return_pct": {
-        "mean": 574.79,
-        "median": 24.79
+        "mean": 586.61,
+        "median": 24.04
       },
       "top_hindsight_regret": [
         {
@@ -197,7 +197,7 @@
           "regret_pp": 389.9095
         },
         {
-          "episode_id": "neglect-liquidity-set100_stocks-THCOM-e00061",
+          "episode_id": "neglect-liquidity-set100_stocks-THCOM-e00060",
           "start_date": "2018-05-31",
           "end_date": "2021-03-31",
           "ticker": "THCOM",
@@ -327,215 +327,11 @@
       }
     },
     "liquidity-gated-momentum": {
-      "episodes": 363,
-      "actual_return_pct": {
-        "mean": 0.11,
-        "median": -2.39,
-        "p25": -7.8,
-        "p75": 5.39
-      },
-      "mfe_pct": {
-        "mean": 16.25,
-        "median": 7.51,
-        "p25": 2.46,
-        "p75": 16.73
-      },
-      "mae_pct": {
-        "mean": -10.57,
-        "median": -7.14,
-        "p25": -12.9,
-        "p75": -3.14
-      },
-      "hindsight_capture_pct": {
-        "mean": -52.96,
-        "median": -20.66,
-        "p25": -91.89,
-        "p75": 32.97
-      },
-      "constrained_capture_pct": {
-        "mean": -79.2,
-        "median": 61.27,
-        "p25": -30.09,
-        "p75": 83.94
-      },
-      "hindsight_regret_pp": {
-        "mean": 22.06,
-        "median": 14.88,
-        "p25": 8.83,
-        "p75": 25.3
-      },
-      "constrained_regret_pp": {
-        "mean": 4.39,
-        "median": 3.54,
-        "p25": 1.51,
-        "p75": 6.44
-      },
-      "hindsight_oracle_return_pct": {
-        "mean": 22.16,
-        "median": 13.05
-      },
-      "constrained_oracle_return_pct": {
-        "mean": 15.13,
-        "median": 7.32
-      },
-      "top_hindsight_regret": [
-        {
-          "episode_id": "liquidity-gated-momentum-set100_stocks-GULF-e00156",
-          "start_date": "2018-10-31",
-          "end_date": "2020-04-30",
-          "ticker": "GULF",
-          "universe": "set100_stocks",
-          "actual_return_pct": -50.4694,
-          "oracle_return_pct": 180.6891,
-          "regret_pp": 231.1585
-        },
-        {
-          "episode_id": "liquidity-gated-momentum-set100_stocks-DELTA-e00131",
-          "start_date": "2022-08-31",
-          "end_date": "2023-05-31",
-          "ticker": "DELTA",
-          "universe": "set100_stocks",
-          "actual_return_pct": -81.1635,
-          "oracle_return_pct": 123.2503,
-          "regret_pp": 204.4138
-        },
-        {
-          "episode_id": "liquidity-gated-momentum-set100_stocks-KTC-e00224",
-          "start_date": "2018-01-31",
-          "end_date": "2018-07-31",
-          "ticker": "KTC",
-          "universe": "set100_stocks",
-          "actual_return_pct": -88.0567,
-          "oracle_return_pct": 61.9064,
-          "regret_pp": 149.9631
-        },
-        {
-          "episode_id": "liquidity-gated-momentum-set100_stocks-DELTA-e00130",
-          "start_date": "2020-11-30",
-          "end_date": "2021-11-30",
-          "ticker": "DELTA",
-          "universe": "set100_stocks",
-          "actual_return_pct": 92.4948,
-          "oracle_return_pct": 235.8323,
-          "regret_pp": 143.3375
-        },
-        {
-          "episode_id": "liquidity-gated-momentum-set100_stocks-CCET-e00090",
-          "start_date": "2024-09-30",
-          "end_date": "2025-06-30",
-          "ticker": "CCET",
-          "universe": "set100_stocks",
-          "actual_return_pct": 46.0662,
-          "oracle_return_pct": 186.7721,
-          "regret_pp": 140.7059
-        }
-      ],
+      "episodes": 0,
       "primary_universe": "set100_stocks",
       "sensitivities": {
         "set50_stocks": {
-          "episodes": 298,
-          "actual_return_pct": {
-            "mean": 2.56,
-            "median": -1.3,
-            "p25": -6.6,
-            "p75": 6.52
-          },
-          "mfe_pct": {
-            "mean": 18.02,
-            "median": 6.97,
-            "p25": 2.44,
-            "p75": 17.87
-          },
-          "mae_pct": {
-            "mean": -9.35,
-            "median": -6.2,
-            "p25": -11.53,
-            "p75": -2.63
-          },
-          "hindsight_capture_pct": {
-            "mean": -43.51,
-            "median": -12.99,
-            "p25": -75.33,
-            "p75": 38.55
-          },
-          "constrained_capture_pct": {
-            "mean": -177.44,
-            "median": 66.66,
-            "p25": -18.55,
-            "p75": 87.44
-          },
-          "hindsight_regret_pp": {
-            "mean": 21.24,
-            "median": 13.69,
-            "p25": 7.63,
-            "p75": 23.07
-          },
-          "constrained_regret_pp": {
-            "mean": 4.15,
-            "median": 3.25,
-            "p25": 1.36,
-            "p75": 5.61
-          },
-          "hindsight_oracle_return_pct": {
-            "mean": 23.79,
-            "median": 12.18
-          },
-          "constrained_oracle_return_pct": {
-            "mean": 16.08,
-            "median": 6.62
-          },
-          "top_hindsight_regret": [
-            {
-              "episode_id": "liquidity-gated-momentum-set50_stocks-GULF-e00134",
-              "start_date": "2018-10-31",
-              "end_date": "2020-04-30",
-              "ticker": "GULF",
-              "universe": "set50_stocks",
-              "actual_return_pct": -50.4694,
-              "oracle_return_pct": 180.6891,
-              "regret_pp": 231.1585
-            },
-            {
-              "episode_id": "liquidity-gated-momentum-set50_stocks-KTC-e00182",
-              "start_date": "2017-11-30",
-              "end_date": "2018-07-31",
-              "ticker": "KTC",
-              "universe": "set50_stocks",
-              "actual_return_pct": -82.8873,
-              "oracle_return_pct": 146.8149,
-              "regret_pp": 229.7022
-            },
-            {
-              "episode_id": "liquidity-gated-momentum-set50_stocks-DELTA-e00120",
-              "start_date": "2022-08-31",
-              "end_date": "2023-05-31",
-              "ticker": "DELTA",
-              "universe": "set50_stocks",
-              "actual_return_pct": -81.1635,
-              "oracle_return_pct": 123.2503,
-              "regret_pp": 204.4138
-            },
-            {
-              "episode_id": "liquidity-gated-momentum-set50_stocks-DELTA-e00119",
-              "start_date": "2020-11-30",
-              "end_date": "2021-11-30",
-              "ticker": "DELTA",
-              "universe": "set50_stocks",
-              "actual_return_pct": 92.4948,
-              "oracle_return_pct": 235.8323,
-              "regret_pp": 143.3375
-            },
-            {
-              "episode_id": "liquidity-gated-momentum-set50_stocks-CCET-e00077",
-              "start_date": "2024-09-30",
-              "end_date": "2025-06-30",
-              "ticker": "CCET",
-              "universe": "set50_stocks",
-              "actual_return_pct": 46.0662,
-              "oracle_return_pct": 186.7721,
-              "regret_pp": 140.7059
-            }
-          ]
+          "episodes": 0
         }
       }
     }

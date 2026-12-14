@@ -173,12 +173,13 @@ def evaluate_pit(data_dir, index, bench_csv, label, start="2016-01-04",
             "median": sw.r2(np.median(l_at_pick) / 1e6, 1),
             "p10": sw.r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
-    lots, paths = sw.build_position_lots(
+    lots, paths, n_skipped = sw.build_position_lots(
         P, raw_close, picks, "neglect-liquidity", label, end)
     episodes = sw.build_position_episodes(lots, paths)
     metrics["position_lots"] = int(len(lots))
     metrics["position_episodes"] = int(len(episodes))
     metrics["position_path_rows"] = int(len(paths))
+    metrics["position_lots_skipped_unmarkable_entry"] = int(n_skipped)
     return metrics, led, picks, lots, paths, episodes
 
 
