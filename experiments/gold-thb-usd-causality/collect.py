@@ -311,6 +311,20 @@ def merge_series(fname, dry=False, bars=None):
     status = "DRY " if dry else ""
     print(f"{status}{fname}: {symbol} last={last} fetched={len(bars)} "
           f"added={added} total={len(rows)}")
+    # stale-series warning: even after merge, a file ending >7 days ago
+    # means the source is likely dead. Catches silent stalls the
+    # append-only merge can't see (the 2026 FX Friday hole kept
+    # appending Mon-Thu rows while every Friday was absent).
+    if rows:
+        try:
+            last_dt = date.fromisoformat(max(rows))
+            stale_d = (date.today() - last_dt).days
+            if stale_d > 7:
+                print(f"  WARN {fname}: file ends {last_dt} "
+                      f"({stale_d}d stale) — source may be dead",
+                      file=sys.stderr)
+        except ValueError:
+            pass
     if not dry and added:
         write_csv(path, header, rows)
     return added

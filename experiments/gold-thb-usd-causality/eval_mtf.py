@@ -55,6 +55,8 @@ VARIANTS = [
 
 
 FILL = sys.argv[1] if len(sys.argv) > 1 else "close"  # or "next-open"
+DUMP = next((a.split("=", 1)[1] for a in sys.argv[2:]
+             if a.startswith("--dump=")), None)
 
 
 def main():
@@ -73,6 +75,12 @@ def main():
                              max_hold_days=kw.get("maxhold"))
         s = pt.summarize(led, trades)
         results[name] = s
+        if DUMP:
+            import json
+            out = Path(DUMP)
+            out.mkdir(parents=True, exist_ok=True)
+            (out / f"trades_{name}-{FILL}.json").write_text(
+                json.dumps(trades, indent=1, default=float))
         print(f"{name:14s} rt={s['n_roundtrips']:3d} "
               f"trades={s['n_trades']:3d} pnl={s['total_pnl_thb']:>12,.2f} "
               f"win={s['win_rate']} mtm={s['final_mtm_thb']:>12,.2f} "
