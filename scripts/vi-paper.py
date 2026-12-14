@@ -47,6 +47,11 @@ alternative scorers/selectors (scorer v2, sector caps) — and tracks a
 mark-only hypothetical NAV per variant under ledger['shadow'][id].
 No cash, no costs: pure comparative evidence for rule-change
 decisions; the live track is never touched by variant logic.
+Promotion review (OPS-2409): each refresh also emits a
+period['promotion_review'] block scoring every variant against the
+pre-registered bar (PROMO_* constants below) — promote-candidate /
+keep-racing / retire. Retire is mechanical (drops from the next
+refresh); promotion is human-only, effective at the next refresh.
 
 Carried caveats (also printed in every report): survivorship-biased
 universe (today's liquid names only), overlapping forward windows in
@@ -131,6 +136,33 @@ SHADOW_VARIANTS = [
              "(interaction untested in replay)"},
 ]
 SECTOR_TTL_DAYS = 370
+
+# Shadow promotion review (card
+# vi-paper-shadow-book-promotion-review-pr-fab7ac / OPS-2409):
+# PRE-REGISTERED criteria — fixed BEFORE variant outcomes accumulate
+# so the decision rule cannot be tuned to results (data-snooping /
+# winner's-curse guard: 6 variants racing means the luckiest looks
+# best even when nothing beats live). Changing any value is a rule
+# change: it needs a card and Tony's decision, not a code tweak.
+#
+# A variant becomes promotion-ELIGIBLE at >=PROMO_MIN_REFRESHES
+# distinct refreshes of live shadow tracking. Promotion-eligible AND
+# all of: (a) cumulative return ahead of live v1 (cum gap > 0pp),
+# (b) Sharpe not worse than live, (c) ahead in >=PROMO_MIN_QUARTER_WINS
+# of the last PROMO_WINDOW comparison quarters -> machine
+# recommendation "promote-candidate". Promotion itself stays a HUMAN
+# decision: the refresh recommends, Tony approves, and the promoted
+# variant becomes the live selector at the NEXT refresh — never
+# mid-quarter (there is no mid-quarter path; refresh is the only
+# selector run).
+# RETIRE: cumulative gap < -PROMO_RETIRE_GAP_PP at >=PROMO_MIN_REFRESHES
+# -> recommendation "retire"; the variant is flagged in
+# ledger['shadow'][id] and drops out of the NEXT refresh's shadow
+# tracking (its final evidence stays in ledger['periods']).
+PROMO_MIN_REFRESHES = 4
+PROMO_WINDOW = 4
+PROMO_MIN_QUARTER_WINS = 3
+PROMO_RETIRE_GAP_PP = 15.0
 
 
 def _load(name: str, path: Path):
@@ -483,6 +515,173 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
             "n_prev": len(prev_names)}
 
 
+# ------------------------------------------------- promotion review ----
+# OPS-2409 / card ...-fab7ac: the scheduled decision point for shadow
+# variants. Pure read of ledger['periods'] (per-refresh history) +
+# ledger['shadow'] (retired flags) — no network, no mutation. The
+# caller (refresh) applies retire flags; `status` only reads.
+
+def _sharpe(rets: list) -> float | None:
+    """mean/pstdev over a return series; None when <2 obs or zero
+    variance (degenerate — comparison falls back to tie rules)."""
+    n = len(rets)
+    if n < 2:
+        return None
+    mu = sum(rets) / n
+    var = sum((r - mu) ** 2 for r in rets) / (n - 1)
+    sd = math.sqrt(var)
+    return (mu / sd) if sd > 0 else None
+
+
+def _sharpe_not_worse(v, live) -> bool:
+    """True when the variant's Sharpe is not worse than live's.
+    Degenerate cases: both None -> tie (not worse); variant None while
+    live has a ratio -> cannot prove not-worse -> False; live None ->
+    variant is not worse by default."""
+    if v is None:
+        return live is None
+    return live is None or v >= live
+
+
+def _max_drawdown(series: list) -> float | None:
+    """series = [(date, nav), ...] sorted by date -> worst peak-to-
+    trough drawdown as a negative fraction (e.g. -0.123), None when
+    fewer than 2 usable marks."""
+    navs = [nav for _, nav in series if nav is not None]
+    if len(navs) < 2:
+        return None
+    peak, mdd = navs[0], 0.0
+    for nav in navs[1:]:
+        peak = max(peak, nav)
+        if peak > 0:
+            mdd = min(mdd, nav / peak - 1.0)
+    return mdd if mdd < 0 else 0.0
+
+
+def _shadow_retired(ledger: dict, variant_id: str) -> bool:
+    return bool(((ledger.get("shadow") or {}).get(variant_id) or {})
+                .get("retired"))
+
+
+def promotion_review(ledger: dict) -> dict:
+    """Build the promotion-review block from ledger history.
+
+    Evidence base = ledger['periods'] deduped by date (same-day
+    reruns append duplicates; last write wins). Per variant:
+    tracked refreshes, comparison quarters (both period_ret and live
+    port_ret present), wins over the last PROMO_WINDOW quarters,
+    cumulative gap vs live in pp, Sharpe vs live over all comparison
+    quarters, maxDD vs live over refresh NAV marks, and the
+    pre-registered recommendation.
+    """
+    by_date = {}
+    for p in ledger.get("periods") or []:
+        d = p.get("date")
+        if d:
+            by_date[d] = p
+    dates = sorted(by_date)
+    live = {d: {"port_ret": by_date[d].get("port_ret"),
+                "cum_ret": by_date[d].get("cum_ret"),
+                "nav": by_date[d].get("nav_post")} for d in dates}
+
+    variants = {}
+    for v in SHADOW_VARIANTS:
+        vid = v["id"]
+        obs = {d: (by_date[d].get("shadow") or {}).get(vid)
+               for d in dates}
+        obs = {d: s for d, s in obs.items() if s is not None}
+        tracked = len(obs)
+        qs = [{"date": d, "var_ret": s["period_ret"],
+               "live_ret": live[d]["port_ret"],
+               "win": s["period_ret"] > live[d]["port_ret"]}
+              for d, s in obs.items()
+              if s.get("period_ret") is not None
+              and live[d]["port_ret"] is not None]
+        qs.sort(key=lambda q: q["date"])
+        window = qs[-PROMO_WINDOW:]
+        wins = sum(1 for q in window if q["win"])
+        # cumulative gap over the variant's TRACKED window (first ->
+        # latest shared obs date), re-based at the window start so
+        # live returns from before shadow tracking don't bias the
+        # comparison (a variant can't inherit live's pre-race P&L)
+        gap_pp = None
+        obs_dates = sorted(obs)
+        if obs_dates:
+            d0, d1 = obs_dates[0], obs_dates[-1]
+            v0 = obs[d0].get("cum_ret")
+            v1 = obs[d1].get("cum_ret")
+            l0, l1 = live[d0]["cum_ret"], live[d1]["cum_ret"]
+            if None not in (v0, v1, l0, l1):
+                vw = (1.0 + v1) / (1.0 + v0) - 1.0
+                lw = (1.0 + l1) / (1.0 + l0) - 1.0
+                gap_pp = round((vw - lw) * 100.0, 2)
+        v_sh = _sharpe([q["var_ret"] for q in qs])
+        l_sh = _sharpe([q["live_ret"] for q in qs])
+        v_mdd = _max_drawdown(
+            [(d, obs[d].get("nav")) for d in dates if d in obs])
+        # live maxDD over the SAME window (variant's tracked dates) —
+        # like-for-like, not live's whole history
+        l_mdd = _max_drawdown(
+            [(d, live[d]["nav"]) for d in dates
+             if d in obs and live[d]["nav"] is not None])
+        sh_state = (ledger.get("shadow") or {}).get(vid) or {}
+        retired = bool(sh_state.get("retired"))
+        eligible = tracked >= PROMO_MIN_REFRESHES
+        if retired:
+            rec = "retire"
+        elif not eligible:
+            rec = "keep-racing"
+        elif gap_pp is not None and gap_pp < -PROMO_RETIRE_GAP_PP:
+            rec = "retire"
+        elif (gap_pp is not None and gap_pp > 0
+              and wins >= PROMO_MIN_QUARTER_WINS
+              and _sharpe_not_worse(v_sh, l_sh)):
+            rec = "promote-candidate"
+        else:
+            rec = "keep-racing"
+        variants[vid] = {
+            "desc": v.get("desc"),
+            "tracked_refreshes": tracked,
+            "comparison_quarters": len(qs),
+            "quarter_wins": wins,
+            "window_quarters": len(window),
+            "cum_gap_pp": gap_pp,
+            "sharpe": (round(v_sh, 3) if v_sh is not None else None),
+            "live_sharpe": (round(l_sh, 3)
+                            if l_sh is not None else None),
+            "maxdd": (round(v_mdd, 4)
+                      if v_mdd is not None else None),
+            "live_maxdd": (round(l_mdd, 4)
+                           if l_mdd is not None else None),
+            "eligible": eligible,
+            "recommendation": rec,
+            "retired": retired,
+            "retired_at": sh_state.get("retired") or None,
+        }
+    return {
+        "asof": dates[-1] if dates else None,
+        "criteria": {
+            "min_refreshes": PROMO_MIN_REFRESHES,
+            "window_quarters": PROMO_WINDOW,
+            "min_quarter_wins": PROMO_MIN_QUARTER_WINS,
+            "retire_gap_pp": PROMO_RETIRE_GAP_PP,
+            "semantics": "wins counted over the last "
+                         f"{PROMO_WINDOW} comparison quarters "
+                         "(variant period_ret vs live port_ret, "
+                         "both non-null); >=3 required. cum_gap_pp "
+                         "is the cumulative-return gap re-based over "
+                         "the variant's tracked window (pre-tracking "
+                         "live returns excluded). Sharpe = "
+                         "mean/pstdev of quarterly period returns "
+                         "(gross-of-cost shadow vs net-of-cost "
+                         "live — selection evidence, not a like-"
+                         "for-like P&L). Promotion is a human "
+                         "decision at the NEXT refresh.",
+        },
+        "variants": variants,
+    }
+
+
 def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
     """sym -> Yahoo quoteType sector, cached ~1y in data/vi-paper/
     sectors.json (sector is static; only fetched for sector-cap
@@ -646,6 +845,11 @@ def _pct(x, nd=2):
 
 def _f(x, nd=2):
     return "—" if x is None else f"{x:,.{nd}f}"
+
+
+def _fmt_pp(x, nd=1):
+    """Format a value already in percentage points (e.g. cum_gap_pp)."""
+    return "—" if x is None else f"{x:+.{nd}f}pp"
 
 
 # ------------------------------------------------------------- narrative --
@@ -831,6 +1035,50 @@ def build_narrative(period: dict, ledger: dict, rows: list,
                 f"live {_pct(p.get('port_ret'))}; cum "
                 f"{_pct(sv.get('cum_ret'))}; {diff}.")
 
+    # ---- promotion review (OPS-2409: the scheduled decision point) --
+    promo = p.get("promotion_review") or {}
+    pvars = promo.get("variants") or {}
+    if pvars:
+        c = promo.get("criteria") or {}
+        lines += ["", "### Shadow promotion review", ""]
+        lines.append(
+            f"Pre-registered bar (card "
+            f"vi-paper-shadow-book-promotion-review-pr-fab7ac): "
+            f">={c.get('min_refreshes')} tracked refreshes AND total "
+            f"return ahead of live AND Sharpe not worse AND ahead in "
+            f">={c.get('min_quarter_wins')} of the last "
+            f"{c.get('window_quarters')} quarters -> "
+            "promote-candidate; >"
+            f"{c.get('retire_gap_pp')}pp behind live at >="
+            f"{c.get('min_refreshes')} refreshes -> retire (drops "
+            "from the next refresh). Recommendations are advisory — "
+            "promotion is Tony's call and only takes effect at the "
+            "next refresh, never mid-quarter. With "
+            f"{len(pvars)} variants racing, winner's curse is real: "
+            "the consistency requirement is the guard — treat any "
+            "promote-candidate as a candidate, not a conclusion.")
+        for vid, vr in pvars.items():
+            if vr.get("retired"):
+                lines.append(
+                    f"- **{vid}**: RETIRED "
+                    f"{vr.get('retired_at') or ''} — final cum gap "
+                    f"{_fmt_pp(vr.get('cum_gap_pp'))} vs live; "
+                    "evidence frozen in ledger periods.")
+                continue
+            gap = _fmt_pp(vr.get("cum_gap_pp"))
+            w = (f"{vr.get('quarter_wins')}/"
+                 f"{vr.get('window_quarters')}")
+            sharpe = ("—" if vr.get("sharpe") is None
+                      else f"{vr['sharpe']:+.2f}")
+            lsharpe = ("—" if vr.get("live_sharpe") is None
+                       else f"{vr['live_sharpe']:+.2f}")
+            lines.append(
+                f"- **{vid}**: {vr.get('tracked_refreshes')} refreshes "
+                f"tracked ({vr.get('comparison_quarters')} comparison "
+                f"quarters), {w} recent quarters ahead, cum gap vs "
+                f"live {gap}, Sharpe {sharpe} vs live {lsharpe} -> "
+                f"**{vr.get('recommendation')}**.")
+
     # ---- what to watch ----
     lines += ["", "### What to watch next quarter", ""]
     qe = _next_quarter_end(today)
@@ -950,6 +1198,51 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
                 f"- selection diff vs live: {diff}",
                 "",
             ]
+    promo = p.get("promotion_review") or {}
+    pvars = promo.get("variants") or {}
+    if pvars:
+        c = promo.get("criteria") or {}
+        lines += [
+            "",
+            "## Shadow promotion review (pre-registered criteria)",
+            "",
+            f"Bar (OPS-2409, fixed before outcomes accumulate): "
+            f">={c.get('min_refreshes')} tracked refreshes AND cum "
+            f"return ahead of live AND Sharpe not worse AND ahead in "
+            f">={c.get('min_quarter_wins')} of the last "
+            f"{c.get('window_quarters')} quarters -> promote-"
+            f"candidate; >{c.get('retire_gap_pp')}pp behind live at "
+            f">={c.get('min_refreshes')} refreshes -> retire, dropped "
+            "from the next refresh. Machine recommendations are "
+            "advisory — promotion is a human decision applied at the "
+            "NEXT refresh, never mid-quarter. With "
+            f"{len(pvars)} variants racing, winner's curse is real; "
+            "the consistency requirement is the guard.",
+            "",
+            "| Variant | Refreshes | Q-wins | Cum gap vs live "
+            "(tracked window) | Sharpe v/l | MaxDD v/l | "
+            "Recommendation |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for vid, vr in pvars.items():
+            w = (f"{vr.get('quarter_wins')}/"
+                 f"{vr.get('window_quarters')}")
+            sh = ("—" if vr.get("sharpe") is None
+                  else f"{vr['sharpe']:+.2f}")
+            lsh = ("—" if vr.get("live_sharpe") is None
+                   else f"{vr['live_sharpe']:+.2f}")
+            mdd = ("—" if vr.get("maxdd") is None
+                   else _pct(vr["maxdd"]))
+            lmdd = ("—" if vr.get("live_maxdd") is None
+                    else _pct(vr["live_maxdd"]))
+            rec = vr.get("recommendation")
+            if vr.get("retired"):
+                rec = f"{rec} (since {vr.get('retired_at')})"
+            lines.append(
+                f"| {vid} | {vr.get('tracked_refreshes')} | {w} | "
+                f"{_fmt_pp(vr.get('cum_gap_pp'))} | {sh}/{lsh} | "
+                f"{mdd}/{lmdd} | {rec} |")
+        lines.append("")
     lines += [
         "",
         "## Held positions (all)",
@@ -1034,7 +1327,8 @@ def main() -> int:
     # scorers the shadow variants need beyond live v1 (computed once
     # per name inside fetch_scores, stored under row['alt'])
     extra_scorers = tuple(sorted(
-        {v["scorer"] for v in SHADOW_VARIANTS} - {"v1"}))
+        {v["scorer"] for v in SHADOW_VARIANTS
+         if not _shadow_retired(ledger, v["id"])} - {"v1"}))
     rows = fetch_scores(viscore, thai, args, extra_scorers)
     print(f"scored: {len(rows)}"
           + (f" (+shadow scorers: {', '.join(extra_scorers)})"
@@ -1046,8 +1340,11 @@ def main() -> int:
     need = {r["sym"] for r in rows}
     need |= set(ledger.get("positions") or {})
     need |= set((ledger.get("bench") or {}).get("names") or [])
-    # last refresh's shadow picks still need marks for the period return
-    for sh in (ledger.get("shadow") or {}).values():
+    # last refresh's shadow picks still need marks for the period
+    # return (retired variants are done tracking — skip their names)
+    for vid, sh in (ledger.get("shadow") or {}).items():
+        if sh.get("retired"):
+            continue
         need |= set(sh.get("names") or [])
     bars_map = fetch_bars_map(vietc, sorted(need), True)
     print(f"bars ok: {sum(1 for s in need if _bars_arrays(bars_map.get(s))[0])}"
@@ -1110,12 +1407,19 @@ def main() -> int:
     # Mark-only — updates ledger['shadow'][id] and period['shadow'];
     # never touches positions/cash/kill state.
     sectors = None
-    if any(v.get("sector_cap") for v in SHADOW_VARIANTS):
+    active_variants = [v for v in SHADOW_VARIANTS
+                       if not _shadow_retired(ledger, v["id"])]
+    if any(v.get("sector_cap") for v in active_variants):
         sectors = fetch_sectors(
             viscore, sorted(r["sym"] for r in rows), args.refresh)
     live_syms = {s["sym"] for s in selected}
     shadow_out = {}
     for v in SHADOW_VARIANTS:
+        if _shadow_retired(ledger, v["id"]):
+            print(f"shadow {v['id']}: retired "
+                  f"{ledger['shadow'][v['id']].get('retired')} — "
+                  "skipped (dropped from refresh output)", flush=True)
+            continue
         s_rule, s_sel, s_notes = shadow_select(
             v, rows, bars_map, sectors or {})
         s_syms = [r["sym"] for r in s_sel]
@@ -1195,6 +1499,28 @@ def main() -> int:
     })
     ledger["periods"].append(period)
 
+    # ---- shadow promotion review (OPS-2409) ----
+    # Runs AFTER this period is appended so the review sees the
+    # current refresh's shadow marks. Recommendations are advisory;
+    # "retire" is applied mechanically — the variant is flagged here
+    # and drops out of the NEXT refresh's shadow loop (never
+    # mid-refresh). Promotion stays human: a "promote-candidate"
+    # only becomes live if Tony approves and the selector is swapped
+    # before the next refresh.
+    promo = promotion_review(ledger)
+    period["promotion_review"] = promo
+    for vid, vr in (promo.get("variants") or {}).items():
+        if vr.get("recommendation") == "retire" and not vr.get("retired"):
+            sh = ledger.setdefault("shadow", {}).setdefault(vid, {})
+            sh["retired"] = today
+            sh["retired_reason"] = (
+                f"promotion review {today}: cum gap "
+                f"{vr.get('cum_gap_pp')}pp "
+                f"(retire bar <-{PROMO_RETIRE_GAP_PP}pp) after "
+                f"{vr.get('tracked_refreshes')} tracked refreshes")
+            print(f"shadow {vid}: RETIRED — drops from next refresh "
+                  f"(cum gap {vr.get('cum_gap_pp')}pp)", flush=True)
+
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
     LEDGER_PATH.write_text(json.dumps(ledger, indent=1, default=str))
@@ -1246,7 +1572,19 @@ def cmd_status(ledger: dict, vietc, today: str) -> int:
         print(f"shadow {vid}: nav {sh.get('nav', 0):,.0f} THB "
               f"({(sh.get('nav', nav0)/nav0-1)*100:+.2f}% cum, "
               f"asof {sh.get('date','—')}, "
-              f"{len(sh.get('names') or [])} names)")
+              f"{len(sh.get('names') or [])} names"
+              + (" RETIRED" if sh.get("retired") else "") + ")")
+    promo = promotion_review(ledger)
+    pvars = promo.get("variants") or {}
+    if pvars:
+        print("promotion review (advisory; promotion = human call "
+              "at next refresh):")
+        for vid, vr in sorted(pvars.items()):
+            print(f"  {vid}: {vr.get('recommendation')} — "
+                  f"{vr.get('tracked_refreshes')} refreshes, "
+                  f"{vr.get('quarter_wins')}/"
+                  f"{vr.get('window_quarters')} qtrs ahead, cum gap "
+                  f"{_fmt_pp(vr.get('cum_gap_pp'))} vs live")
     return 0
 
 
