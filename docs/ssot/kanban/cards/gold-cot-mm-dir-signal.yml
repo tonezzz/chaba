@@ -1,7 +1,7 @@
 id: gold-cot-mm-dir-signal
 title: Gold COT mm_dir signal — multiple-testing pass before believing p=0.020
 column: doing
-updated: 2026-12-14 18:46
+updated: 2026-12-14 18:48
 brief: 'OPS-2391 flow backtest found one real signal: when managed money CUTS net gold longs, next-week XAU return
   averages +0.167% vs +0.038% when adding (t=-2.33, p=0.020, n~5448 days 2011-2026). ETF tonnage flows confirmed
   coincident-not-leading; mm_pctile level has zero power. Caveat from the report itself: one test on 15y of data
@@ -56,6 +56,12 @@ comms:
   from: devin
   text: 'started: data located on con01 (cot_gc/gld_flows/xau through 2026-12-11), venv built, writing validation
     script for multiple-testing + subperiod + interaction + capacity checks'
+- at: 2026-12-14 18:48
+  from: devin
+  text: 'DONE — verdict REJECT. 25-test family: p=0.020 -> Bonferroni ~1.0, BH q=0.49. Non-overlapping per-report
+    test p=0.46 (daily n inflated ~5x by ffilled weekly flag + overlapping fwd5). Effect is 2011-2016 only; survives
+    cotgate conditioning only in a post-hoc low-pctile corner; best tradable rule underperforms buy-and-hold. Deliverables:
+    docs/reports/2026-12-14-mm-dir-signal-validation.md + validate_mm_dir.py (commit fc8b58e), parent report updated.'
 action:
   type: dispatch
   status: running
