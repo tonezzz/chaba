@@ -578,3 +578,40 @@ private timestamped content backups) and `remediate-secret-dir-modes.yml`
 one-shot batch for multi-host approved findings, with per-host target maps and
 private backups. The rotator pin gate is `deploy-rotate-or-key.yml`. Evidence
 lives under `docs/ssot/jobs/security/2026-11-26-*`.
+
+## Secrets live catalog + unified security plan (read-only)
+
+`playbooks/secrets-catalog.yml` builds a live, metadata-only catalog of
+secret-shaped files across all in-scope hosts (SSOT-manifest-derived eligible
+set). ONE batched probe per host walks `~/.config` and `~/.local/share`,
+filters secret-ish names remotely (excluding browser/app-profile, venv, cache,
+log and dist noise), `stat`s modes and `grep -oE`-extracts env key **names
+only** (never values) locally on the target; only compact
+`mode<TAB>path<TAB>KEY,KEY` lines return. It reconciles the discovered set
+against declared slots and reports undeclared secret files (warn; error when an
+undeclared file under `~/.config/secrets`/`~/.config/ada-ha` has a bad mode).
+Declared-slot drift remains owned by `secrets-compliance.yml`. Both are
+read-only; rotation is the console's job.
+
+> 2026-12-13: the first version ran two tasks per discovered file; on hosts
+> with ~250k files under `~/.config` that meant thousands of SSH round trips
+> and never finished. The single batched probe replaces it.
+
+`playbooks/security-plan.yml` is the unified single entry point that runs both
+phases in one plan:
+
+```bash
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml \
+  -e '{"compliance_host_limit":["idc03"],"secrets_catalog_host_limit":["idc03"]}'
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml \
+  -e compliance_fail_on_drift=true -e secrets_catalog_fail_on_drift=true
+```
+
+Phase gates: `-e secrets_catalog_fail_on_drift=true` (catalog) and
+`-e compliance_fail_on_drift=true` (declared compliance). Write paths remain
+separate approval-gated playbooks (see above).
+
+> Run with `ANSIBLE_CONFIG=<repo>/ansible/ansible.cfg` (or from `ansible/`):
+> without the config, delegated tasks fail with
+> "Attempting to decrypt but no vault secrets found".
