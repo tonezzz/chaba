@@ -1,0 +1,75 @@
+title: Neglect/Liquidity — PIT-universe rescore (survivorship unmasked)
+subtitle: Card neglect-pit-universe-rescore — collapses on true point-in-time membership; retire recommended
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: neglect-pit-universe-rescore
+  summary: |
+    Re-ran the Wave-1 Neglect/Liquidity exact_rules (bottom-10 ascending
+    trailing median turnover, month-end rebalance, equal weight, drift,
+    0.15% x turnover) on the TRUE point-in-time universe using the
+    set_pit_factor_paper.py gates: set_constituents_pit.csv
+    members_on(index,date) + 45-day liveness + set_pit_stocks prices.
+    Window 2016-01-04 -> 2026-12-11; SET100 PIT primary, SET50 PIT
+    sensitivity; benches set100.csv/set50.csv.
+
+    Result — COLLAPSE: SET100 PIT -23.5% total / CAGR -2.4% / Sharpe
+    -0.04 / maxDD -61.4% vs +18.3% bench (current-constituent was
+    +650.5% / 20.2% / 1.11 / -63.7%); SET50 PIT -1.2% / -0.1% / 0.08 /
+    -52.6% vs +23.2% bench (was +267.3% / 12.6% / 0.77 / -38.5%).
+    Basket-Oracle capture median +24.0% -> -21.8% (PIT SET100, 175
+    episodes) / -10.9% (PIT SET50, 91 episodes).
+
+    Mechanism verified, not a dead-name drag: the current-constituent
+    backtest's largest episode JTS +19,158% (2016-02 -> 2022-05) ran
+    entirely while JTS was a NON-member (joined SET100 2025-01-01);
+    RCL +857% episode ran through a non-member window (member
+    2005-2010, out until 2022). Lookahead through non-membership —
+    same p-it-artifact family as stock-mom6.
+
+    Verdict recommendation: COLLAPSES -> retire recommended, awaiting
+    Tony (board request raised; registry decision.outcome =
+    recommend-retire, status unchanged pending answer).
+
+  artifacts: |
+    - docs/reports/2026-12-14-neglect-liquidity-pit-universe.md — report
+    - docs/reports/neglect-liquidity-pit-universe-2026-12-14/ —
+      pit-scorecard.json, both PIT ledgers, basket position
+      lots/paths/episodes (PIT), pit-oracle-replay.json,
+      pit-oracle-episodes.csv
+    - experiments/trading-strategy-eval/score_wave1_pit.py — PIT scorer
+      (reuses score_wave1 loaders + position-episode builders)
+    - score_wave1.py gained --pit-scorecard to merge pit_rescore into
+      wave1-scorecards on regeneration
+    - wave1-scorecards.{json,md} regenerated: neglect-liquidity now
+      carries pit_rescore evidence + collapse caveat; retired
+      liquidity-gated-momentum dropped from wave scoring (basket
+      position artifacts regenerated accordingly — its canonical
+      Oracle evidence remains in wave1-oracle-replay.json +
+      respec-liqgate/)
+    - strategy-registry.json: pit_rescore block + decision
+      recommend-retire; survivorship_caveat marked RESOLVED
+    - wiki Reports:Trading-Strategy-Evaluation-Program revid 1643 —
+      master benchmark table + Gods overview updated with PIT numbers
+
+  verification: |
+    - Selection spot-check 2018-06-29 SET100 PIT: picks == true
+      bottom-10 turnover among live members (MC,BA,TTA,JWD,THCOM,
+      GUNKUL,BIG,STA,GFPT,EPG).
+    - PIT csv + all imported modules verified byte-identical between
+      worktree and tony-dell exec checkout before compute.
+    - Freeze convention immaterial: 89/54025 held-name path rows
+      ffilled.
+    - wave1-scorecards regenerated on tony-dell with identical
+      inputs; only expected diffs (pit_rescore block, retired-strategy
+      removal, generated_at).
+    - Wiki write verified: /wiki/page returned pageid 519 revid 1643.
+
+  notes: |
+    Compute ran on tony-dell (data is gitignored, lives in the exec
+    checkout) via ssh; artifacts pulled back into the dispatch
+    worktree. score_wave1_pit.py was left in tony-dell's
+    experiments/trading-strategy-eval/ as an untracked file identical
+    to the committed copy — harmless, overwritten on next repo sync.
