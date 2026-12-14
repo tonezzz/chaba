@@ -1,0 +1,47 @@
+id: vi-mid-cap-universe-expansion-score-flag-080f5f
+title: VI mid-cap universe expansion — score+flags beyond top-80 liquidity
+column: backlog
+updated: 2026-12-14 13:47
+priority: high
+tags:
+- vi
+- universe
+- midcap
+spec: 'Gap identified 2026-12-14, deferred until gate question resolved — gate resolution now in flight via 6 shadow
+  variants, so start the data work now.
+
+
+  CONTEXT: VI scorecard+gate currently covers ~top-80 SET names by liquidity. Two costs: (a) mid-caps unexplored
+  — possibly larger edge (less efficient pricing); (b) forensic flag layer does NOT cover mid-caps — TOA.BK and
+  SYNTEC.BK assessments literally showed flags-not-computed, so ''no warnings'' meant ''not checked''.
+
+
+  TASK (phase 1 = audit, phase 2 = eval):
+
+  1. AUDIT fundamentals coverage for the next liquidity tier: which names in set_pit_stocks (288 symbols) or the
+  SET universe have the financial-statement data the scorecard needs (income/balance/cash-flow history, dividends,
+  owner%). Check what source vi-score/vi-flags actually reads and whether it extends to mid-caps (SET factsheets
+  harvest? yfinance? MDDB?).
+
+  2. If coverage exists for a meaningful tier (target: extend universe 80 -> ~150 names): rerun the quintile backtest
+  + rule-faithful replay (vi-paper-replay.py) on the expanded universe. Compare quintile spread, gate pass rate,
+  and replay-vs-benchmark vs the top-80 baseline.
+
+  3. If coverage is thin: document exactly which fields are missing per name and what a fundamentals harvest would
+  cost — that becomes the follow-up card.
+
+
+  DELIVERABLE: docs/reports/vi-midcap-universe-<date>.{md,json} with coverage table + (if runnable) expanded-universe
+  backtest numbers vs baseline. Honest negative is a valid result.
+
+
+  DONE WHEN: report answers ''does the VI edge survive/extend into the mid-cap tier, and what does it cost to cover
+  it?'' with numbers.'
+action:
+  type: dispatch
+  repo: chaba
+ref: OPS-2406
+comms:
+- at: 2026-12-14 13:47
+  from: devin
+  text: card captured via board-api
