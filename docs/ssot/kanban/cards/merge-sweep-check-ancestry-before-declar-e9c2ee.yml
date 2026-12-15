@@ -1,0 +1,42 @@
+id: merge-sweep-check-ancestry-before-declar-e9c2ee
+title: 'Merge-sweep: check ancestry before declaring auto-merge failed (false negatives)'
+column: backlog
+updated: 2026-12-15 09:14
+priority: high
+tags:
+- dispatch
+- kanban
+- merge
+spec: 'Evidence 2026-12-14/15: OPS-2438 card comm said ''auto-merge not done: merge: ... not something we can merge''
+  and card closed done — but the dispatch branch tip was ALREADY an ancestor of master (work fully landed via another
+  path). False ''merge failed'' comms nearly caused duplicate re-dispatch work.
+
+
+  FIX in the merge-sweep path (scripts/board/merge-sweep.py or wherever ''auto-merge not done''/''not something
+  we can merge'' comms originate): before emitting a merge-failure comm, run `git merge-base --is-ancestor <dispatch-branch>
+  <default-branch>` — if ancestor, emit ''already merged (ancestor check)'' and treat as merged/verify-close instead
+  of failure. Also check the reverse trap: branch has commits NOT in master AND merge fails -> that''s the real
+  stranded case worth alerting. Keep the comm text honest in both directions.
+
+
+  DONE WHEN: merge-sweep distinguishes already-merged vs truly-stranded vs merge-conflict, comms reflect reality,
+  evidence in dispatch-outcome doc. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+ref: OPS-2522
+comms:
+- at: 2026-12-15 09:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 09:14
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-15 09:14
+  from: devin
+  text: queued for processing
+claim: {}
