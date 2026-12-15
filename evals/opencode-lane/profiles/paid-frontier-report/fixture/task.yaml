@@ -1,0 +1,23 @@
+id: paid-frontier-report
+title: Paid-frontier research report (strong-tier model, report class)
+class: report
+timeout_s: 420
+artifact: evals/opencode-lane/out/paid-frontier-report-sample.md
+description: >-
+  Produce a markdown research/report artifact grounded in the
+  checkout. The agent reads the repo with read-only tools and emits
+  the document as its final message; the runner writes it. This
+  profile runs ONLY on explicit action.lane=paid_frontier pins with
+  action.paid_approved and under the daily spend cap — it is the
+  billable lane, never auto-classified.
+contract:
+  required_fields:
+    artifact_path: "markdown file under docs/reports/, docs/kb/, reports/, or evals/opencode-lane/out/"
+    min_bytes: "int >= 300 — emitted document minimum size"
+    verify_contains: "optional list of sentinel strings (from action.verify_contains / verify_sections) — pick strings ONLY a correct deliverable contains"
+    verify_regex: "optional list of regex patterns (from action.verify_regex) — every pattern must match the emitted text"
+    verify_min_terms: "optional {terms: [...], at_least: N} or bare term list (from action.verify_min_terms)"
+  forbidden:
+    - "TODO/TBD/placeholder markers"
+    - "echoing the rails block"
+    - "non-markdown output (must start with a # header or path line)"
