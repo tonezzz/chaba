@@ -1,7 +1,7 @@
 id: converge-digest-tony-omen
 title: Ansible converge digest — tony-omen drift (--check --diff)
 column: review
-updated: 2026-12-14 20:43
+updated: 2026-12-15 07:38
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -142,5 +142,12 @@ comms:
     skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
     \   would change: fleet-restic : Install fleet-restic-backup.sh (canonical scripts/ops copy) [secrets env —
     ansible diff is scrubbed ($REDACTED$); compare rendered vs live m"
+- at: 2026-12-15 07:38
+  from: chaba
+  text: "[converge-check 2026-12-15 07:19] tony-omen — 6 playbook(s) would change:\n- tony-omen-user-services.yml:
+    error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-nesttools-surfaces.yml: drift — surface=ada-voice-tools-d-manifest
+    drift=yes detail=1 file(s): backend/tools.d/manifest.yml:no-generated-output [auto-apply skipped: digest-only
+    playbook — apply "
 action:
   status: done
