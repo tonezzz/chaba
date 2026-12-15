@@ -1,0 +1,73 @@
+title: Event-calendar analysis — timing regularity + anticipation CAR vs all-days placebo
+subtitle: Card lab-event-calendar-analysis (follow-on OPS-2596/OPS-2607/OPS-2616) — "events always on time or drift a little — plan advance monitoring, prove it with history"
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  card: lab-event-calendar-analysis
+  summary: |
+    Built experiments/fdi-sector-impact/research/event_calendar.py +
+    event_classes.yml (8 classes: BOT MPC, SET index review, Motor Expo,
+    FOMC curated archives + BOI/FDI catalog-derived classes). Per class:
+    timing regularity (month/ISO-week histograms, chi2 vs uniform,
+    interval mean/std/CV, interval-trend, month-shift, doy-trend) and
+    anticipation drift (market-model CAR m5_0/m20_1/m20_0/m60_1/m60_0
+    vs PLACEBO).
+
+    Placebo design (departs from tech-shock placebo.py random pools for
+    cause): one CAR grid per (market,basket) computed at EVERY valid
+    trading day — the all-days column IS the placebo distribution — plus
+    a month-matched subset controlling seasonality. Needed because
+    FOMC (~46d spacing) and BOT MPC leave no clean random-date pool
+    under a +-60d exclusion; ~3% event-day contamination biases toward
+    null, disclosed. Tests are bootstrap tests on means (B=4000), never
+    |CAR| thresholds; per-class Bonferroni-style threshold
+    0.05/(baskets x windows x 2 placebo kinds).
+
+    Findings:
+    - TIMING PROVEN for 4 classes: bot_mpc 58.1+-8.8d CV=0.15;
+      set_index_review 182.1+-2.1d CV=0.011; motor_show 367.1+-5.4d
+      CV=0.015 week_R=0.99; fomc 46.1+-6.4d CV=0.14. Concrete watch
+      windows computed (e.g. FOMC ~2027-01-24 -> watch 01-13..01-30;
+      SET review ~2027-06-15 -> watch 06-08..06-17; BOT MPC announced
+      2026-12-23 -> watch 12-10..12-31).
+    - ANTICIPATION DRIFT mostly NULL: no scheduled class survives
+      correction. FOMC m60_0 XLU real +3.07% vs placebo +2.74% p=0.13 —
+      apparent FOMC drift is unconditional volatility (KNOWN_PITFALLS
+      trap confirmed). SET review, BOT MPC, Motor Expo all null
+      (motor_show CAR underpowered: autos basket n_real=3, TOYOTA80/
+      HONDA19 listed ~2023-24).
+    - ONE SURVIVOR — boi_approval anomaly is CALM not drift:
+      construction m5_0 |CAR| 0.66% vs placebo 2.27% (month p=0.004,
+      all-days p<0.0001); banks m5_0 same direction. Consistent with
+      BOI batches anticipated/leaked — positioning precedes the PR.
+      power m20_0 month +6.8% vs +4.4% p=0.013 marginal directional
+      hint. Filed as falsifiable hypothesis in idea-register.
+    - fdi_* catalog classes: irregular timing (CV 0.84-1.61) as
+      expected for unscheduled announcements; CAR cells fail cell
+      correction at current catalog density.
+
+    Deliverables:
+    - experiments/fdi-sector-impact/research/event_calendar.py
+    - experiments/fdi-sector-impact/research/event_classes.yml
+    - docs/reports/event-calendar-2026-12-15.{md,json}
+    - data/event_calendar_{classes,car_cells,events}.csv +
+      event_calendar_summary.json (gitignored, rerun: .venv/bin/python
+      research/event_calendar.py [--classes a,b] [--boot 4000])
+    - docs/ssot/idea-register.yml: new `event-calendar` idea entry +
+      experiment_counts family
+
+    Gotchas:
+    - es.WINDOWS is a module global — event_calendar.py mutates it
+      (adds m20_0/m60_0/m20_1/m60_1) then restricts to FOCUS_WINDOWS;
+      safe because event_study.run() is never invoked in-process.
+    - Single-ticker baskets (SET50, GLD) must be augment_panels()-ed
+      BEFORE the panels-membership filter or obs silently drop —
+      caught in smoke test (set_index_review scored 0 cells).
+    - car() uses iloc slices — t0i<60 wraps negative indices silently;
+      grid + obs both guard t0i>=60.
+    - news_events merge: dedupe by (date, id(rec)) — rec objects are
+      re-parsed per load_catalog_events call so identity dedupe only
+      works within one class_events() pass; catalog/news files never
+      overlap in practice.
