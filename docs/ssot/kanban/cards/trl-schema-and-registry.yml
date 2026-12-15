@@ -1,7 +1,7 @@
 id: trl-schema-and-registry
 title: 'TRL stage-0: artifact schema + strategy-registry integration + graveyard-search gate'
 column: doing
-updated: 2026-12-15 19:55
+updated: 2026-12-15 20:05
 brief: 'Foundation layer. Define the standard stage-artifact schema (docs/reports/trading-lifecycle/<card-id>/stage-<N>.json:
   stage, metrics{}, verdict{pass|fail|marginal|dead}, reproduce_cmd, data_snapshot, cost_model_version, created).
   Integrate with strategy-registry.json (already has expansion queue + verdicts) so every VERDICT stage writes back.
@@ -66,6 +66,13 @@ comms:
     Current live trading cards needing stage mapping (~30): edge-exhaust-* (sector-mom12-pit, mom6-pit-verify, total-return-prices,
     pit-universe-delisted, signal-geometry parent + MED-2574/2575 + OPS-2576/2577/2578/2579/2580), signal-geom-*
     children, trading-* (cost-model-v2-pername OPS-2585, verdicts-weaviate OPS-2581, surrogate OPS-2583, execution-realism-capaci'
+- at: 2026-12-15 20:05
+  from: devin
+  text: 'DONE (dispatch 25691215-193501, commits 5e7671cc4fd + 9e290216a11 on dispatch branch, not pushed). TRL
+    stage-0 foundation landed: (1) docs/ssot/trading-lifecycle.yml — 9-stage gates IDEA→…→LIVE, trl-stage-artifact/v1
+    contract, graveyard gate w/ OPS-2581 fallback, registry writeback contract; (2) schemas/trading-stage-artifact.schema.json
+    + scripts/trading/trl_stage.py (validate/gate/next/registry-apply, dry-run default, resurrect+live guards, idempotent);
+    (3) registry writer: no prior writer exi'
 claim:
   since: 2026-12-15 19:34
   session: 25691215-193501-on-idc03-or-tony-dell-delivera
