@@ -1,0 +1,56 @@
+id: decision-paid-frontier-fallback-policy-w-6cb5ea
+title: 'DECISION: paid_frontier fallback policy when devin-lane rate-limited'
+column: backlog
+updated: 2026-12-15 09:18
+priority: medium
+tags:
+- dispatch
+- decision
+- cost
+spec: 'Context: fleet-shared Devin API quota rate-limits ~30min cycles; ALL dispatch lanes defer during holds while
+  ''other lanes keep flowing'' (board comms 2026-12-14/15). paid_frontier lane (litellm/or-claude-fable-5.1 via
+  gateway) is live and unthrottled by the Devin quota but spends gateway credits. Research cards (OPS-2449/2460/2463/2448/2459/2486/2487/2490-family)
+  sat backlog for hours overnight while hosts idled.
+
+
+  OPTIONS for Tony:
+
+  A) Auto re-lane: cards queued >2h during devin-lane hold auto-switch lane to paid_frontier (bounded: research/high-priority
+  only, daily token cap)
+
+  B) Manual re-lane: keep as-is; operator re-lanes via /card-set when needed (status quo — zero spend risk, throughput
+  ceiling stays)
+
+  C) Hybrid: auto re-lane only priority=high cards, cap N/day
+
+  D) Add capacity instead: more devin-lane quota/hosts rather than alternate provider
+
+
+  Recommendation: C — high-priority research only, small daily cap, keeps spend bounded while preventing overnight
+  stalls. Awaiting Tony decision via requests:.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: devin
+  lane_source: fallback
+ref: OPS-2523
+comms:
+- at: 2026-12-15 09:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 09:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-15 09:15
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+claim: {}
