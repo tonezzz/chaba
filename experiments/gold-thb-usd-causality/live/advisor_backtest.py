@@ -41,9 +41,6 @@ UTC = timezone.utc
 HORIZONS = ["1d", "3d", "5d", "10d", "21d"]
 COST = {"roundtrip_pct": 0.0012, "source": "ylg-measured-spread"}
 
-LEGS = {"usd": ("jump_hazard_abs2.csv", "XAU_USD"),
-        "thb": ("jump_hazard_thb_abs2.csv", "XAU_THB_BG")}
-
 
 def load_rows(fname):
     p = ae.DATA / fname
@@ -51,8 +48,10 @@ def load_rows(fname):
         return [r for r in csv.DictReader(f) if (r.get("date") or "")]
 
 
-def replay_leg(fname, asset, daily, intra):
-    """Resolve every historical hazard row -> list of outcome dicts."""
+def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
+               variant):
+    """Resolve every historical hazard row -> list of outcome dicts for
+    one advisor variant (theory x rung spec x leg scope)."""
     spec = fr.series_for_asset(asset, daily, intra)
     out = []
     for row in load_rows(fname):
@@ -63,10 +62,11 @@ def replay_leg(fname, asset, daily, intra):
             continue
         action, regime = ae.regime_action(row)
         levels = None
-        if action == "DISTRIBUTE":
-            levels = ae._levels(ae.GOLD_SELL_RUNGS, "sell")
-        elif action == "ACCUMULATE":
-            levels = ae._levels(ae.GOLD_BUY_RUNGS, "buy")
+        if use_levels:
+            if action == "DISTRIBUTE":
+                levels = ae._levels(sell_r, "sell")
+            elif action == "ACCUMULATE":
+                levels = ae._levels(buy_r, "buy")
         pred = {"forecast": {"action": action,
                              "direction": fl.DIRECTION_OF.get(action,
                                                                "flat"),
@@ -81,8 +81,8 @@ def replay_leg(fname, asset, daily, intra):
             fr._derive_mfe_mae(outcome)
             scores, dbp, obp, hit = fr.score_outcome(pred, outcome)
             out.append({
-                "date": d, "action": action, "regime": regime,
-                "horizon": h,
+                "variant": variant, "date": d, "action": action,
+                "regime": regime, "horizon": h,
                 "fwd_ret": outcome.get("forward_return_pct"),
                 "mfe": outcome.get("mfe_pct"), "mae": outcome.get("mae_pct"),
                 "dec_bp": outcome.get("decision_value_bp_net"),
@@ -112,7 +112,7 @@ def aggregate(rows):
     for r in rows:
         h = r["horizon"]
         base[h].append(r["fwd_ret"])
-        c = cell[(r["action"], r["regime"], h)]
+        c = cell[(r["variant"], r["action"], r["regime"], h)]
         c["n"] += 1
         c["fwd"].append(r["fwd_ret"])
         c["dec"].append(r["dec_bp"])
@@ -128,38 +128,45 @@ def aggregate(rows):
     return cell, base
 
 
-def render(rows_by_leg):
-    L = ["# Advisor backtest — jump-hazard regime rules on full history",
-         "",
-         "Replay of `regime_action()` (the live advisor_emit v1 spec) "
-         "over every hazard CSV row, resolved via forecast_resolve "
+def render(rows_by_variant):
+    L = ["# Advisor backtest — jump-hazard regime variants on full "
+         "history", "",
+         "Replay of `regime_action()` (shared live/backtest spec) over "
+         "every hazard CSV row for each advisor variant in "
+         "advisor_emit.GOLD_VARIANTS, resolved via forecast_resolve "
          "daily outcomes at 1d/3d/5d/10d/21d. Close-only level fills "
          "(intra-day wicks missed — conservative).", ""]
-    for leg, rows in rows_by_leg.items():
-        L += [f"## {leg.upper()} leg — {len(rows)} resolved cells", ""]
-        cell, base = aggregate(rows)
-        base_mean = {h: _mean(base[h]) for h in HORIZONS}
-        L += ["| action | regime | horizon | n | mean fwd% | "
-              "uncond fwd% | mean dec bp | hit% | buy-fill% | "
-              "sell-fill% | ladder bp |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
-        for (a, reg, h) in sorted(cell, key=lambda k: (k[0], k[1],
-                                                      HORIZONS.index(k[2]))):
-            c = cell[(a, reg, h)]
-            hr = c["hit"] / c["hit_n"] if c["hit_n"] else None
-            bf = (f"{_pct(c['buy'][0] / c['buy'][1])}"
-                  if c["buy"][1] else "—")
-            sf = (f"{_pct(c['sell'][0] / c['sell'][1])}"
-                  if c["sell"][1] else "—")
-            lp = _mean(c["lvl_pnl"])
-            lp_s = f"{lp:+.1f}" if lp is not None else "—"
-            L.append(
-                f"| {a} | {reg} | {h} | {c['n']} | "
-                f"{_mean(c['fwd']):+.2f} | "
-                f"{(base_mean[h] or 0):+.2f} | "
-                f"{_mean(c['dec']):+.1f} | {_pct(hr)} | {bf} | {sf} | "
-                f"{lp_s} |")
-        L.append("")
+    for variant, leg_rows in rows_by_variant.items():
+        L += [f"## {variant}", ""]
+        for leg, rows in leg_rows.items():
+            if not rows:
+                continue
+            L += [f"### {leg.upper()} leg — {len(rows)} resolved cells",
+                  ""]
+            cell, base = aggregate(rows)
+            base_mean = {h: _mean(base[h]) for h in HORIZONS}
+            L += ["| action | regime | horizon | n | mean fwd% | "
+                  "uncond fwd% | mean dec bp | hit% | buy-fill% | "
+                  "sell-fill% | ladder bp |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|"]
+            for key in sorted(cell, key=lambda k: (k[1], k[2],
+                                                   HORIZONS.index(k[3]))):
+                _, a, reg, h = key
+                c = cell[key]
+                hr = c["hit"] / c["hit_n"] if c["hit_n"] else None
+                bf = (f"{_pct(c['buy'][0] / c['buy'][1])}"
+                      if c["buy"][1] else "—")
+                sf = (f"{_pct(c['sell'][0] / c['sell'][1])}"
+                      if c["sell"][1] else "—")
+                lp = _mean(c["lvl_pnl"])
+                lp_s = f"{lp:+.1f}" if lp is not None else "—"
+                L.append(
+                    f"| {a} | {reg} | {h} | {c['n']} | "
+                    f"{_mean(c['fwd']):+.2f} | "
+                    f"{(base_mean[h] or 0):+.2f} | "
+                    f"{_mean(c['dec']):+.1f} | {_pct(hr)} | {bf} | {sf} "
+                    f"| {lp_s} |")
+            L.append("")
     L += ["Notes: mean dec bp = direction-signed return minus cost "
           "(HOLD scores 0 with opportunity cost shown separately in the "
           "ledger). Uncond fwd% = all rows that horizon. Level fills "
@@ -180,13 +187,19 @@ def main():
     daily = fr.load_daily()
     intra = fr.load_intraday()
     legs = ["usd", "thb"] if args.leg == "both" else [args.leg]
-    rows_by_leg = {}
-    for leg in legs:
-        fname, asset = LEGS[leg]
-        rows = replay_leg(fname, asset, daily, intra)
-        rows_by_leg[leg] = rows
-        print(f"{leg}: {len(rows)} resolved cells", file=sys.stderr)
-    md = render(rows_by_leg)
+    rows_by_variant = {}
+    for theory, legs_ok, buy_r, sell_r, use_levels in ae.GOLD_VARIANTS:
+        leg_rows = {}
+        for fname, asset, leg in ae.GOLD_LEGS:
+            if leg not in legs or (legs_ok and leg not in legs_ok):
+                continue
+            rows = replay_leg(fname, asset, daily, intra,
+                              buy_r, sell_r, use_levels, theory)
+            leg_rows[leg] = rows
+            print(f"{theory}/{leg}: {len(rows)} resolved cells",
+                  file=sys.stderr)
+        rows_by_variant[theory] = leg_rows
+    md = render(rows_by_variant)
     if args.out:
         Path(args.out).write_text(md)
         print(f"wrote {args.out}", file=sys.stderr)

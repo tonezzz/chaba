@@ -51,6 +51,13 @@ THEORY_GOLD = "gold-jump-hazard-regime"
 THEORY_SET = "set-buy-zone-ladder"
 PRODUCER = "advisor_emit.py"
 
+# v2 shadow candidates (BEN-2588 queue): same regime_action thresholds,
+# different rung geometry / leg scope / level-free scoring. All emit
+# live + backtest — the benchmark decides which survive.
+THEORY_GOLD_WIDE = "gold-jump-hazard-regime-wide"
+THEORY_GOLD_THB = "gold-jump-hazard-regime-thb"
+THEORY_GOLD_FLAT = "gold-jump-hazard-regime-flat"
+
 # regime thresholds — pre-registered in theories.json spec_version
 HOT_EXT_ENSX = 0.9
 HOT_EXT_EXT = 0.9
@@ -60,11 +67,23 @@ COLD_ENSX = 0.5
 # gold_tg_report SELL_OFFSETS/BUY_OFFSETS and pulse LADDER_BIDS
 GOLD_SELL_RUNGS = [(0.4, 1 / 3), (0.8, 1 / 3), (1.2, 1 / 3)]
 GOLD_BUY_RUNGS = [(0.0, 0.4), (-0.4, 0.3), (-0.8, 0.3)]
+# v2-A wide: ~2.5x spacing — tests whether rung WIDTH was the failure
+GOLD_SELL_RUNGS_W = [(1.0, 1 / 3), (2.0, 1 / 3), (3.0, 1 / 3)]
+GOLD_BUY_RUNGS_W = [(0.0, 0.4), (-1.0, 0.3), (-2.0, 0.3)]
 SET_BID_RUNGS = [(-3.0, 1 / 3), (-6.0, 1 / 3), (-9.0, 1 / 3)]
 
 GOLD_LEGS = [  # (hazard csv, asset, leg label)
     ("jump_hazard_abs2.csv", "XAU_USD", "usd"),
     ("jump_hazard_thb_abs2.csv", "XAU_THB_BG", "thb"),
+]
+
+# (theory_id, allowed leg labels or None=all, buy rungs, sell rungs,
+#  emit_levels) — v1 champion + 3 shadow candidates
+GOLD_VARIANTS = [
+    (THEORY_GOLD, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True),
+    (THEORY_GOLD_WIDE, None, GOLD_BUY_RUNGS_W, GOLD_SELL_RUNGS_W, True),
+    (THEORY_GOLD_THB, ("thb",), GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True),
+    (THEORY_GOLD_FLAT, None, None, None, False),
 ]
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane
@@ -117,49 +136,58 @@ def hazard_tail(fname: str):
 
 def emit_gold(today: date) -> list[str]:
     out = []
+    # one hazard_tail read per leg, shared across variants
+    leg_rows = {}
     for fname, asset, leg in GOLD_LEGS:
-        row = hazard_tail(fname)
-        if not row:
-            out.append(f"gold/{leg}: no hazard csv")
-            continue
-        hdate = (row.get("date") or "")[:10]
-        try:
-            age = (today - date.fromisoformat(hdate)).days
-        except Exception:
-            age = 99
-        if age > STALE_DAYS:
-            out.append(f"gold/{leg}: hazard stale ({hdate})")
-            continue
-        action, regime = regime_action(row)
-        levels = None
-        if action == "DISTRIBUTE":
-            levels = _levels(GOLD_SELL_RUNGS, "sell")
-        elif action == "ACCUMULATE":
-            levels = _levels(GOLD_BUY_RUNGS, "buy")
-        snap = {k: _f(row.get(k)) for k in
-                ("score_h5", "streak_h5", "score_evt_h5", "score_ext_h5",
-                 "streak_ext_h5", "score_ensx_h5", "streak_ensx_h5")}
-        snap["hazard_date"] = hdate
-        rec = fl.record_prediction(
-            theory_id=THEORY_GOLD,
-            variant_id=f"advisor-emit-{leg}",
-            producer=PRODUCER,
-            asset=asset,
-            action=action,
-            confidence_label=regime,
-            decision_timeframe="1d",
-            horizons=["1d", "3d", "5d", "10d", "21d"],
-            input_snapshot=snap,
-            forecast_extra={
-                "regime": regime,
-                "leg": leg,
-                **({"levels": levels} if levels else {}),
-            },
-            dedupe_key=f"{THEORY_GOLD}:{asset}:{today.isoformat()}",
-        )
-        pid = (rec or {}).get("prediction_id")
-        out.append(f"gold/{leg}: {action} ({regime})"
-                   + (f" [{pid}]" if pid else " [ledger write failed]"))
+        leg_rows[leg] = (fname, asset, hazard_tail(fname))
+    for theory, legs_ok, buy_r, sell_r, use_levels in GOLD_VARIANTS:
+        for fname, asset, leg in GOLD_LEGS:
+            if legs_ok is not None and leg not in legs_ok:
+                continue
+            row = leg_rows[leg][2]
+            if not row:
+                out.append(f"{theory}/{leg}: no hazard csv")
+                continue
+            hdate = (row.get("date") or "")[:10]
+            try:
+                age = (today - date.fromisoformat(hdate)).days
+            except Exception:
+                age = 99
+            if age > STALE_DAYS:
+                out.append(f"{theory}/{leg}: hazard stale ({hdate})")
+                continue
+            action, regime = regime_action(row)
+            levels = None
+            if use_levels:
+                if action == "DISTRIBUTE":
+                    levels = _levels(sell_r, "sell")
+                elif action == "ACCUMULATE":
+                    levels = _levels(buy_r, "buy")
+            snap = {k: _f(row.get(k)) for k in
+                    ("score_h5", "streak_h5", "score_evt_h5",
+                     "score_ext_h5", "streak_ext_h5", "score_ensx_h5",
+                     "streak_ensx_h5")}
+            snap["hazard_date"] = hdate
+            rec = fl.record_prediction(
+                theory_id=theory,
+                variant_id=f"advisor-emit-{leg}",
+                producer=PRODUCER,
+                asset=asset,
+                action=action,
+                confidence_label=regime,
+                decision_timeframe="1d",
+                horizons=["1d", "3d", "5d", "10d", "21d"],
+                input_snapshot=snap,
+                forecast_extra={
+                    "regime": regime,
+                    "leg": leg,
+                    **({"levels": levels} if levels else {}),
+                },
+                dedupe_key=f"{theory}:{asset}:{today.isoformat()}",
+            )
+            pid = (rec or {}).get("prediction_id")
+            out.append(f"{theory}/{leg}: {action} ({regime})"
+                       + (f" [{pid}]" if pid else " [ledger write failed]"))
     return out
 
 

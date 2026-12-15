@@ -198,6 +198,128 @@
       "created_at": "2026-12-15"
     },
     {
+      "theory_id": "gold-jump-hazard-regime-wide",
+      "spec_version": "2026-12-15.1",
+      "status": "shadow",
+      "owner": "gold-lab",
+      "hypothesis": "V2-A (BEN-2588): same regime_action thresholds as gold-jump-hazard-regime but ~2.5x wider rungs — sell +1.0/+2.0/+3.0%, buy 0/-1.0/-2.0%. v1 backtest showed tight rungs fill then price continues past them (ladder bp -17..-99 everywhere); wider rungs fill less often but capture more per fill. Tests whether rung WIDTH is the failure, not the regime signal.",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_USD",
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_after_lab_collect",
+      "producers": [
+        "advisor_emit.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "gold-jump-hazard-regime",
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "success_metrics": {
+        "min_resolved": 60,
+        "level_pnl_bp_vs_end": "> gold-jump-hazard-regime same cells"
+      },
+      "kill_criteria": [
+        "ladder bp still negative across horizons after 60 resolved"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-15"
+    },
+    {
+      "theory_id": "gold-jump-hazard-regime-thb",
+      "spec_version": "2026-12-15.1",
+      "status": "shadow",
+      "owner": "gold-lab",
+      "hypothesis": "V2-B (BEN-2588): THB leg only, v1 rung geometry. v1 backtest: THB dec_bp was least-bad (ACCUMULATE +20bp @21d vs USD -6bp) and Tony's exposure is THB gold; USD leg may be diluting the signal with FX-free dynamics that don't match the traded instrument.",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_after_lab_collect",
+      "producers": [
+        "advisor_emit.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "gold-jump-hazard-regime",
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "success_metrics": {
+        "min_resolved": 60,
+        "level_pnl_bp_vs_end": "> gold-jump-hazard-regime THB cells"
+      },
+      "kill_criteria": [
+        "no improvement over the v1 THB leg after 60 resolved"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-15"
+    },
+    {
+      "theory_id": "gold-jump-hazard-regime-flat",
+      "spec_version": "2026-12-15.1",
+      "status": "shadow",
+      "owner": "gold-lab",
+      "hypothesis": "V2-C (BEN-2588): same regime_action thresholds, NO rung levels — direction-only scoring. Isolates whether the regime signal has directional value at all once ladder mechanics are stripped. If flat also fails, the regime flag is risk-information only (urgency/regime label), not a trade trigger — which is what jh_trade_eval already suggested.",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_USD",
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_after_lab_collect",
+      "producers": [
+        "advisor_emit.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "gold-jump-hazard-regime",
+        "hold_flat",
+        "buy_hold_xau_thb"
+      ],
+      "success_metrics": {
+        "min_resolved": 60,
+        "decision_value_bp_net": "> 0 after costs"
+      },
+      "kill_criteria": [
+        "direction hit-rate at/below naive after 60 resolved"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-15"
+    },
+    {
       "theory_id": "set-buy-zone-ladder",
       "spec_version": "2026-12-15.1",
       "status": "live",
