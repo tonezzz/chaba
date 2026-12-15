@@ -68,6 +68,31 @@ bottleneck ~7× faster than pandas; parity maxdiff 1.4e-4.
 - GPU role confirmed narrow: only worth it for DL (torch) workloads,
   not tabular GBDT.
 
-Caveats: dell numbers are contended (Phase B2 running) — arguably the
-honest production-condition measurement; rerun when idle for clean
-figures. torch absent from bench venvs (cuda cell is xgboost-only).
+## Run 1b — clean dell re-run (13:40, load ~3–5)
+
+The run-1 dell gbdt numbers were contaminated by an unrelated
+OpenMP thread storm (phaseB2 v2 sweep). Re-run with `bench_reps=7`
+once the box was idle:
+
+| impl | run-1 (contended) | run-1b (idle) |
+|---|---|---|
+| sklearn-HGB | 0.91s | 0.254s |
+| xgboost-cpu | 53.6s | **0.134s** |
+
+**xgb-cpu IS ~1.9× faster than sklearn-HGB on an idle dell** — the
+OPS-2518 ad-hoc finding was correct after all. The real lesson is
+sharper: xgb-cpu has catastrophic tail latency under thread
+oversubscription (53× degradation observed) while sklearn-HGB
+degrades gracefully (3.6×). Rule: xgb-cpu for batch/offline sweeps
+on quiet hosts; sklearn-HGB (or capped threads) for anything running
+concurrently with other work. xgb-cuda on omen remains ≈ tie —
+GPU still doesn't pay for tabular GBDT.
+
+knn/data_load/rolling verdicts unchanged on the clean re-run
+(faiss-cpu, polars, bottleneck still win).
+
+## Caveats
+
+Dell run-1 numbers were contended — run-1b above is the clean
+reference. torch absent from bench venvs (cuda cell is
+xgboost-only).
