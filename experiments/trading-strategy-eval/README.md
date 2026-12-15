@@ -59,6 +59,15 @@ BEN-2373.
   sector-mom12 and MAI dual-momentum + label-persistence/latency
   metrics. Verdict and full tables:
   `docs/reports/trading-strategy-eval/hurst-regime-2026-12-15.md`.
+- `determinism_screen.py` — nonlinear-dynamics feature screen
+  (card signal-geom-determinism-screen): rolling permutation entropy
+  (ordpy), RQA determinism/laminarity (pyunicorn RecurrencePlot), and
+  visibility-graph Hurst proxy (pyunicorn VisibilityGraph degree
+  exponent) on set/mai/xau_thb, tested against forward 5/20/63d returns
+  and realized vol with NW-adjusted Spearman ICs, quintile spreads,
+  and mtf_score regime conditioning. Verdicts and tables:
+  `docs/reports/edge-exhaust/determinism-screen-2026-12-15.md`. Needs
+  `ordpy` + `pyunicorn` in the lab venv.
 - `shadow_alerts.py` — daily shadow/paper alert lane for the Wave 1 Gods.
   Upserts `data/set100_stocks` from the siamchart current-year EOD zip,
   recomputes the registry wave_1 signals through the `score_wave1.py`
