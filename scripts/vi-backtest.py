@@ -915,14 +915,39 @@ def main() -> int:
                          "cyclicals (card ...-b1266f)")
     ap.add_argument("--no-us", action="store_true",
                     help="TH universe only (skip the ~89-name US leg)")
+    ap.add_argument("--no-th", action="store_true",
+                    help="US universe only (skip the siamchart TH leg)")
+    ap.add_argument("--us-file", type=Path, default=None,
+                    help="JSON file with a US symbol list (replaces "
+                         "US_TICKERS); accepts a bare list, "
+                         "{symbols|universe:[...]}, or "
+                         "{tiers:{<name>:[...]}} with --us-tier")
+    ap.add_argument("--us-tier", default=None,
+                    help="tier key inside --us-file's tiers dict")
+    ap.add_argument("--reports-dir", type=Path, default=None,
+                    help="output dir for json/md (default docs/reports)")
     args = ap.parse_args()
 
     global LAG_DAYS
     LAG_DAYS = args.lag
 
     viscore = _load("vi_score", ROOT / "scripts" / "vi-score.py")
-    thai = viscore.thai_universe(args.thai, args.refresh)
-    us = [] if args.no_us else list(viscore.US_TICKERS)
+    thai = ([] if args.no_th
+            else viscore.thai_universe(args.thai, args.refresh))
+    if args.us_file:
+        uj = json.loads(args.us_file.read_text())
+        if isinstance(uj, list):
+            us = uj
+        elif isinstance(uj, dict):
+            us = (uj.get("symbols") or uj.get("universe")
+                  or (uj.get("tiers") or {}).get(args.us_tier)
+                  or next(iter((uj.get("tiers") or {}).values()), []))
+        else:
+            raise SystemExit(f"--us-file: unsupported shape {args.us_file}")
+        print(f"--us-file {args.us_file}: {len(us)} US symbols",
+              flush=True)
+    else:
+        us = [] if args.no_us else list(viscore.US_TICKERS)
     universe = ([(s, "TH") for s in thai]
                 + [(s, "US") for s in us])
     if args.limit:
@@ -1053,8 +1078,10 @@ def main() -> int:
         "obs": obs,
     }
 
-    out_json = ROOT / "docs" / "reports" / f"{args.out_prefix}-{datetime.now():%Y-%m-%d}.json"
-    out_md = ROOT / "docs" / "reports" / f"{args.out_prefix}-{datetime.now():%Y-%m-%d}.md"
+    out_json = (args.reports_dir or (ROOT / "docs" / "reports")) \
+        / f"{args.out_prefix}-{datetime.now():%Y-%m-%d}.json"
+    out_md = out_json.with_suffix(".md")
+    out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(payload, indent=1, default=str))
     write_markdown(out_md, payload)
     print(f"\nwrote {out_json}\nwrote {out_md}")

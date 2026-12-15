@@ -243,7 +243,7 @@ def simulate(by_date: dict[str, list[dict]], owners: dict,
             if tgt > 0:
                 newpos[sym] = tgt
         turnover = max(sells, buys)
-        cost = COST_RT * turnover
+        cost = opts.get("cost_rt", COST_RT) * turnover
         cash = cash + sells - buys - cost
         pos = newpos
         nav_post = cash + sum(pos.values())
@@ -331,6 +331,10 @@ def main() -> int:
     ap.add_argument("--neutral-comp", default=None,
                     choices=sorted(WEIGHTS),
                     help="ablate a score component to neutral 0.5")
+    ap.add_argument("--cost-rt", type=float, default=COST_RT,
+                    help="round-trip transaction cost as a fraction "
+                         "(default 0.004 = TH 0.4%; US sleeve ~0.001-"
+                         "0.0015 per edge-exhaust card)")
     ap.add_argument("--out-prefix", default="vi-paper-replay")
     ap.add_argument("--reports-dir", default=str(ROOT / "docs" / "reports"),
                     help="output dir for json/md (sweeps can use /tmp)")
@@ -351,7 +355,8 @@ def main() -> int:
             "gate_score": args.gate_score, "mos": not args.no_mos,
             "force_quintile": args.force_quintile,
             "cap_n": args.cap_n or None,
-            "neutral_comp": args.neutral_comp}
+            "neutral_comp": args.neutral_comp,
+            "cost_rt": args.cost_rt}
 
     bench = bench_series(by_date)
     sim = simulate(by_date, owners, opts, bench)
@@ -380,7 +385,7 @@ def main() -> int:
                           "min_gate": MIN_GATE, "quintile": QUINTILE,
                           "cap_n": opts["cap_n"],
                           "neutral_comp": opts["neutral_comp"],
-                          "cost_rt": COST_RT, "nav0": NAV0,
+                          "cost_rt": opts["cost_rt"], "nav0": NAV0,
                           "return_field": "fwd_3 (adjclose, +3mo)",
                           "scorer": "v1 absolute Phase-0 via vi-score.py"},
                "stats": stats, "sim": sim, "bench": bench}
