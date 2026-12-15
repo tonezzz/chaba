@@ -1,7 +1,7 @@
 id: vi-us-asof-pit-completeness
 title: vi-us-score --asof PIT completeness fix (price/Yahoo-fill lookahead)
 column: doing
-updated: 2026-12-15 16:54
+updated: 2026-12-15 16:57
 brief: 'Follow-up from edge-exhaust-vi-score-pit-audit (AUD-2539, report docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md
   section 6): --asof mode filters EDGAR facts by filed<=asof but still uses TODAY price (BAR_START=2025-06-01 fixed
   window, end=today) and today Yahoo insider/shares/sector fill - any historical score produced this way is lookahead-contaminated.
@@ -79,6 +79,12 @@ comms:
     trace the tool''s HTTP client, not just the registry backe; Yahoo fundamentals-timeseries `asOfDate` is fiscal
     period end with NO filed/publ; Yahoo/EDGAR unit heterogeneity strikes twice: FOX dei cover fact val=1 (2019,
     st; idc02''s kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-15 16:57
+  from: devin
+  text: 'done on dispatch branch: bars_window(asof) fixes price leg (asof-550d..asof+1d — Yahoo period2 exclusive
+    verified live), pit_mode fundamentals_pit_only/full_pit stamped on score+paper outputs with pit_current_fields
+    listing the no-PIT Yahoo fill; regression test AAPL asof=2025-06-30 passes (NI latest FY2024, px $205.17 vs
+    today $332.67). Committed 3b56966e78f; job trail docs/ssot/jobs/analysis/2026-12-15-vi-us-asof-pit-fix.yml'
 action:
   type: dispatch
   status: running
