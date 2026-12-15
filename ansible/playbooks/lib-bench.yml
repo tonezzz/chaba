@@ -1,10 +1,11 @@
 ---
 # lib-bench.yml — fleet library benchmark runner (BEN-2520).
 #
-# Runs ~/lib-bench/lib_bench.py on each target host inside its
-# ~/.venvs/lib-bench (uv py3.12) against staged real-data matrices in
-# ~/lib-bench/assets/, then fetches results JSON back to the
-# controller's ~/lib-bench/results/<host>.json.
+# Runs ansible/lib-bench/lib_bench.py on each target host inside its
+# ~/.venvs/lib-bench (uv py3.12) against the pinned fixture matrices in
+# ansible/lib-bench/assets/, then fetches results JSON back to the
+# controller's ~/lib-bench/results/<host>.json (latest; snapshot runs
+# into reports/lib-bench/<ts>/ for the ledger).
 #
 # Mutating steps (venv ensure, bench run, fetch) are gated behind
 # lib_bench_apply — default run is a read-only report of what would
@@ -17,8 +18,10 @@
 #     --limit tony-dell:tony-macbook:tony-omen \
 #     -e lib_bench_apply=true
 #
-# Stage assets on the controller first: ~/lib-bench/{lib_bench.py,assets/}
-# (see BEN-2520 card for the extractor scripts that produced the npz).
+# Bench script + fixtures are versioned in ansible/lib-bench/ — every
+# run scores identical matrices so cross-host/cross-time comparisons
+# stay valid. See ansible/lib-bench/extract_assets.py for provenance
+# and the deliberate-refresh procedure.
 #
 # GPU note: the gbdt_fit kernel's xgboost-cuda cell touches the GPU for
 # ~seconds per rep; run is niced. GTX1650 hosts share the GPU with
@@ -50,15 +53,15 @@
         dest: "{{ bench_home }}/{{ item.dest }}"
         mode: "0644"
       loop:
-        - { src: "{{ lookup('env', 'HOME') }}/lib-bench/lib_bench.py",
+        - { src: "{{ playbook_dir }}/../lib-bench/lib_bench.py",
             dest: "lib_bench.py" }
-        - { src: "{{ lookup('env', 'HOME') }}/lib-bench/assets/gbdt_matrix.npz",
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/gbdt_matrix.npz",
             dest: "assets/gbdt_matrix.npz" }
-        - { src: "{{ lookup('env', 'HOME') }}/lib-bench/assets/knn_matrix.npz",
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/knn_matrix.npz",
             dest: "assets/knn_matrix.npz" }
-        - { src: "{{ lookup('env', 'HOME') }}/lib-bench/assets/load_matrix.csv",
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/load_matrix.csv",
             dest: "assets/load_matrix.csv" }
-        - { src: "{{ lookup('env', 'HOME') }}/lib-bench/assets/rolling_matrix.npz",
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/rolling_matrix.npz",
             dest: "assets/rolling_matrix.npz" }
       loop_control:
         label: "{{ item.dest }}"
