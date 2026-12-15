@@ -1,7 +1,7 @@
 id: edge-exhaust-gold-regime-map
 title: 'Edge-exhaustion: gold edge regime map - where/when does the rule make money (full history)'
-column: doing
-updated: 2026-12-15 16:57
+column: review
+updated: 2026-12-15 17:00
 brief: 'First pass done 2026-12-15 on tony-dell (inline analysis, not yet committed): strategy P&L concentrates
   when lagged mtf_score <= -2 (+21.6 THB/day avg) and is NEGATIVE when score > 2 (-1.9 THB/day) - the rule earns
   on post-bearish bounces and loses during trending rallies it sells out of. Needs formalization into a committed
@@ -31,10 +31,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-164732-on-tony-dell-experiments-gold-
+  result: 'exit=0 l.server.name=io.github.github/github-mcp-server, org.opencontainers.image.licenses=MIT) | devin-task-25691215-164732-on-tony-dell-experiments-gold-.service:
+    Consumed 1min 37.629s CPU time over 10min 41.515s wall clock time, 1G memory peak.'
+  verified: true
 ref: OPS-2541
 comms:
 - at: 2026-12-15 14:10
@@ -85,6 +88,32 @@ comms:
     regime-conditional mean-reversion is real at instrument level but NOT a strategy edge — <=-2 bucket is gold
     beta (strat==bh in all 7 episodes, 2015-2018 only, regime absent since 2019-06); excess vs buy-hold <=0 at both
     score extremes; inverted-M'
+- at: 2026-12-15 17:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 l.server.name=io.github.github/github-mcp-server, org.opencontainers.image.licenses=MIT)
+    | devin-task-25691215-16'
+- at: 2026-12-15 17:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:00
+  from: chaba
+  text: pushed dispatch/25691215-164732-on-tony-dell-experiments-gold- to origin
+- at: 2026-12-15 17:00
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 17:00
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 81.4s)
+- at: 2026-12-15 17:00
+  from: chaba
+  text: auto-merged df6e57b1 (dispatch/25691215-164732-on-tony-dell-experiments-gold-) → origin/master
+- at: 2026-12-15 17:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-164732-on-tony-dell-experiments-gold-,
+    branch dispatch/25691215-164732-on-tony-dell-experiments-gold-'
 claim:
   since: 2026-12-15 16:46
-  session: 25691215-164732-on-tony-dell-experiments-gold-
+review_kind: verify
