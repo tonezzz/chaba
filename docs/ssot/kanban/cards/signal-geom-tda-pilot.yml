@@ -1,0 +1,29 @@
+id: signal-geom-tda-pilot
+title: 'TDA pilot: Takens embedding + persistent homology crash early-warning on SET/gold'
+column: backlog
+updated: 2026-12-15 17:03
+brief: 'Literature: persistence-landscape Lp norms lead crashes ~250d (arXiv 1703.04385); mixup-barcodes modulate
+  trend signals (arXiv 2610.12396, in-sample Sharpe ~1.1). Pilot: rolling Takens embedding of SET index + XAU-THB
+  returns -> Vietoris-Rips PH -> landscape norms/entropy -> does the warning signal lead SET drawdowns >15% and
+  gold reversals? Reference impl: giotto-tda or ripser+persim.'
+priority: low
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- tda
+- persistent-homology
+spec: 'On tony-dell, timeboxed. pip install giotto-tda (or ripser+persim lighter). Window 250d, step 5d, embedding
+  dim via FNN or fixed d=3-5 tau=1-5. Validate against known stress episodes: SET 2008, 2015-16, 2020 covid, 2022;
+  gold 2013 taper, 2020, 2022. Metric: lead time vs max drawdown onset, false-alarm rate vs volatility baseline.
+  If signal exists -> card regime-overlay integration; else documented negative. docs/reports/edge-exhaust/tda-pilot-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+ref: OPS-2576
+comms:
+- at: 2026-12-15 17:03
+  from: devin
+  text: card captured via board-api

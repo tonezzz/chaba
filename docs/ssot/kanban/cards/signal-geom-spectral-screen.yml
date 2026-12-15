@@ -1,0 +1,34 @@
+id: signal-geom-spectral-screen
+title: 'Spectral screen: wavelet/EMD multiscale decomposition — which frequency band predicts SET/gold returns?'
+column: backlog
+updated: 2026-12-15 17:03
+brief: 'Cheap first screen. Decompose SET index, MAI, XAU-THB, DXY into wavelet bands (pywt) or EMD IMFs; compute
+  per-band momentum/mean-reversion -> forward returns at 1d/5d/20d/63d; clustered_edge stats + IS/OOS + cost. Question:
+  does any frequency carry predictive power that mom6 (126d lookback) misses? Also SOPWAV-style: sum-of-selected-bands
+  forecast vs historical mean.'
+priority: medium
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- wavelet
+- frequency
+spec: 'On tony-dell. Data: set.csv/SET index + set_pit_stocks bench + xau_usd/usd_thb + dxy_1d (all local). Tools:
+  pywt if present else pip install PyWavelets into lab venv; EMD optional (pip install emd). Screen bands {2-4d,
+  4-8d, 8-16d, 16-32d, 32-64d, 64d+} approx. clustered_edge.py for inference (on master). Verdict per band: predictive
+  / regime-feature / dead. Report docs/reports/edge-exhaust/spectral-screen-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+ref: MED-2574
+comms:
+- at: 2026-12-15 17:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 17:03
+  from: devin
+  text: queued for processing
+claim: {}
