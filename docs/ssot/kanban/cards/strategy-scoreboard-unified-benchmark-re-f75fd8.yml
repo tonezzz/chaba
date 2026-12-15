@@ -1,7 +1,7 @@
 id: strategy-scoreboard-unified-benchmark-re-f75fd8
 title: 'Strategy scoreboard: unified benchmark report across all live paper variants'
 column: backlog
-updated: 2026-12-15 09:31
+updated: 2026-12-15 12:31
 priority: medium
 tags:
 - vi-quant
@@ -42,19 +42,14 @@ spec: 'Tony directive 2026-12-15: ''what does our VI strategy say about the mark
 action:
   type: dispatch
   repo: chaba
-  status: failed
+  status: queued
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 2
-  result: 'exit=1 sk-20261215-092044-tony-directive-2026-12-15-what.service: Failed with result ''exit-code''. |
-    devin-task-20261215-092044-tony-directive-2026-12-15-what.service: Consumed 25.933s CPU time over 2min 49.009s
-    wall clock time, 371.5M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 sk-20261215-092044-tony-directive-2026-12-15-what.service: Failed with result ''exit-code''.
     | devin-task-20261215-092044-tony-directive-2026-12-15-what.service: Consumed 25.933s CPU time over 2min 49.009s
     wall clock time, 371.5M memory peak.'
-  runner: tony-macbook
-  task_id: 20261215-092044-tony-directive-2026-12-15-what
 ref: KNB-2519
 comms:
 - at: 2026-12-15 08:52
@@ -170,6 +165,18 @@ comms:
 - at: 2026-12-15 09:31
   from: chaba
   text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:31
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 12:31
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 claim:
   since: 2026-12-15 09:19
