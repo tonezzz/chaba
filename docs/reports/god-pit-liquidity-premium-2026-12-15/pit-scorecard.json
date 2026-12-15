@@ -1,0 +1,743 @@
+{
+  "schema_version": "god-pit-liquidity-premium/v1",
+  "generated_at": "2026-12-15T04:08:59+00:00",
+  "strategy": "god-pit-liquidity-premium",
+  "card": "god-pit-native-liquidity-premium",
+  "window": [
+    "2016-01-04",
+    "2026-12-14"
+  ],
+  "rules": {
+    "score": "-median_turnover_252d(min126), turnover=close*volume",
+    "selection": "bottom decile / quintile / fixed-10 of eligible names at month-end close",
+    "weighting": "equal weight, drift between rebalances",
+    "cost": "0.15% x portfolio turnover",
+    "cash_policy": "flat before first rebalance / <1 eligible"
+  },
+  "universe": {
+    "source": "data/set_pit_stocks minus index tickers",
+    "gate": "liveness <= 45 calendar days on raw series; NO index-membership gate",
+    "pit_note": "PIT by construction: universe = all names with valid PIT price+turnover data; no current-constituent lookahead possible"
+  },
+  "benchmarks": {
+    "primary": "bench_ew_universe.csv \u2014 daily EW mean of live-universe returns (gross)",
+    "secondary": "bench_median_universe.csv \u2014 daily cross-sectional median (gross)"
+  },
+  "variants": {
+    "decile": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": 756.69,
+      "cagr_pct": 21.69,
+      "sharpe": 1.12,
+      "maxdd_pct": -53.57,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": 673.16,
+      "final_holdings": "BIG,BJCHI,EMC,ESTAR,FNS,GBX,GJS,KK,KTIS,MIDA,MJD,NCH,NRF,PF,PLE,RML,SCN,TFI,TK,TNITY,TRU,TWZ,TYCN",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 14.73,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-10% by trailing median turnover",
+      "liquidity_floor_thb_per_day": null,
+      "median_n_eligible_at_rebalance": 230.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": 17.16,
+          "strat_sharpe": 0.57,
+          "strat_maxdd_pct": -21.98,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 180.42,
+          "strat_sharpe": 1.86,
+          "strat_maxdd_pct": -47.04,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -6.77,
+          "strat_sharpe": -0.06,
+          "strat_maxdd_pct": -23.04,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": 173.89,
+          "strat_sharpe": 1.9,
+          "strat_maxdd_pct": -21.96,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 0.3,
+        "p10": 0.1
+      },
+      "position_lots": 2018,
+      "position_episodes": 133,
+      "position_lots_skipped_unmarkable_entry": 1
+    },
+    "quintile": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": 307.6,
+      "cagr_pct": 13.7,
+      "sharpe": 0.89,
+      "maxdd_pct": -53.34,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": 224.07,
+      "final_holdings": "AI,ANAN,BGC,BIG,BJCHI,EMC,ESTAR,FNS,GBX,GGC,GJS,INOX,KK,KTIS,KYE,LALIN,LPN,MDX,MIDA,MJD,NCH,NNCL,NRF,PF,PLE,Q-CON,RML,RPC,RS,SAMTEL,SCN,SOLAR,TFI,THREL,TIPCO,TK,TNITY,TRC,TRU,TWZ,TYCN,UNIQ,UV,VNG,WORK",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 10.03,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-20% by trailing median turnover",
+      "liquidity_floor_thb_per_day": null,
+      "median_n_eligible_at_rebalance": 230.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": 18.32,
+          "strat_sharpe": 0.58,
+          "strat_maxdd_pct": -21.79,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 146.81,
+          "strat_sharpe": 1.84,
+          "strat_maxdd_pct": -46.51,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -24.99,
+          "strat_sharpe": -0.64,
+          "strat_maxdd_pct": -33.81,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": 83.53,
+          "strat_sharpe": 1.49,
+          "strat_maxdd_pct": -25.95,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 0.8,
+        "p10": 0.2
+      },
+      "position_lots": 3982,
+      "position_episodes": 192,
+      "position_lots_skipped_unmarkable_entry": 5
+    },
+    "bottom10": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": 259.09,
+      "cagr_pct": 12.39,
+      "sharpe": 0.6,
+      "maxdd_pct": -55.4,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": 175.56,
+      "final_holdings": "EMC,FNS,GJS,MJD,NCH,RML,TFI,TRU,TWZ,TYCN",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 26.79,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-10 by trailing median turnover",
+      "liquidity_floor_thb_per_day": null,
+      "median_n_eligible_at_rebalance": 230.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": 23.79,
+          "strat_sharpe": 0.59,
+          "strat_maxdd_pct": -18.73,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 148.2,
+          "strat_sharpe": 1.34,
+          "strat_maxdd_pct": -53.51,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -13.6,
+          "strat_sharpe": -0.12,
+          "strat_maxdd_pct": -32.68,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": 33.01,
+          "strat_sharpe": 0.58,
+          "strat_maxdd_pct": -29.38,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 0.2,
+        "p10": 0.0
+      }
+    },
+    "decile_floor1m": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": 59.73,
+      "cagr_pct": 4.37,
+      "sharpe": 0.3,
+      "maxdd_pct": -59.62,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": -23.8,
+      "final_holdings": "ACE,AH,ASP,BAFS,BEAUTY,BYD,DCC,ITD,KBS,LOXLEY,NOBLE,ONEE,PSH,PTL,SGP,SUC,SUPER,TSTH",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 33.73,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-10% by trailing median turnover",
+      "liquidity_floor_thb_per_day": 1000000.0,
+      "median_n_eligible_at_rebalance": 197.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": 11.56,
+          "strat_sharpe": 0.36,
+          "strat_maxdd_pct": -29.51,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 65.01,
+          "strat_sharpe": 0.96,
+          "strat_maxdd_pct": -49.18,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -4.78,
+          "strat_sharpe": 0.07,
+          "strat_maxdd_pct": -41.45,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": -9.28,
+          "strat_sharpe": -0.23,
+          "strat_maxdd_pct": -24.6,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 1.8,
+        "p10": 1.5
+      }
+    },
+    "decile_floor5m": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": 640.79,
+      "cagr_pct": 20.08,
+      "sharpe": 0.34,
+      "maxdd_pct": -56.07,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": 557.26,
+      "final_holdings": "AJ,BWG,KAMART,KGI,MONO,RBF,SAMART,SAPPE,SAT,SCCC,SRICHA,TIPH,TKN,TQM,UVAN",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 51.68,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-10% by trailing median turnover",
+      "liquidity_floor_thb_per_day": 5000000.0,
+      "median_n_eligible_at_rebalance": 163.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": 713.6,
+          "strat_sharpe": 0.64,
+          "strat_maxdd_pct": -17.79,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 22.3,
+          "strat_sharpe": 0.43,
+          "strat_maxdd_pct": -55.88,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -28.96,
+          "strat_sharpe": -0.68,
+          "strat_maxdd_pct": -36.67,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": 3.78,
+          "strat_sharpe": 0.2,
+          "strat_maxdd_pct": -26.47,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 6.9,
+        "p10": 6.2
+      }
+    },
+    "decile_floor10m": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -45.03,
+      "cagr_pct": -5.32,
+      "sharpe": -0.22,
+      "maxdd_pct": -72.33,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": -128.56,
+      "final_holdings": "CKP,MAJOR,MC,MOSHI,NEX,QH,SISB,SJWD,SKY,THANI,TPIPL,TTA,TVO",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 56.55,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-10% by trailing median turnover",
+      "liquidity_floor_thb_per_day": 10000000.0,
+      "median_n_eligible_at_rebalance": 143.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": 14.35,
+          "strat_sharpe": 0.38,
+          "strat_maxdd_pct": -32.41,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 8.9,
+          "strat_sharpe": 0.25,
+          "strat_maxdd_pct": -52.92,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -41.02,
+          "strat_sharpe": -1.09,
+          "strat_maxdd_pct": -45.57,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": -25.62,
+          "strat_sharpe": -0.73,
+          "strat_maxdd_pct": -36.64,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 13.1,
+        "p10": 11.6
+      }
+    },
+    "decile_floor50m": {
+      "window": [
+        "2016-01-04",
+        "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -45.37,
+      "cagr_pct": -5.38,
+      "sharpe": -0.18,
+      "maxdd_pct": -72.29,
+      "exposure_pct": 98.5,
+      "benchmark": {
+        "total_ret_pct": 83.53,
+        "cagr_pct": 5.71,
+        "sharpe": 0.4,
+        "maxdd_pct": -48.99
+      },
+      "excess_total_vs_benchmark_pct": -128.9,
+      "final_holdings": "AAV,AP,BCPG,ERW,ICHI,SIRI,SPALI,TASCO,WHAUP",
+      "n_rebalances": 87,
+      "avg_rebal_turnover_pct": 72.02,
+      "universe": "ALL listed names in set_pit_stocks minus index tickers (all_pit_listed); liveness<=45d; NO index-membership gate",
+      "selection": "bottom-10% by trailing median turnover",
+      "liquidity_floor_thb_per_day": 50000000.0,
+      "median_n_eligible_at_rebalance": 94.0,
+      "bench_ew": "daily equal-weight mean of live-universe stock returns, gross",
+      "bench_median": {
+        "total_ret_pct": -91.35,
+        "sharpe": -1.77,
+        "maxdd_pct": -91.54
+      },
+      "score": "neglect: -median_turnover_252d(min126)",
+      "membership_gate": "none \u2014 all listed PIT names",
+      "cost_model": "0.15% x portfolio turnover at rebalance",
+      "rebalance": "month-end close; new weights earn next day",
+      "delist_convention": "exit at last close via ffill freeze; no terminal-loss haircut; held names drop at next rebalance",
+      "subperiods": {
+        "2016-2018": {
+          "strat_total_ret_pct": -18.47,
+          "strat_sharpe": -0.4,
+          "strat_maxdd_pct": -42.99,
+          "bench_total_ret_pct": 48.08,
+          "bench_sharpe": 0.7
+        },
+        "2019-2021": {
+          "strat_total_ret_pct": 81.07,
+          "strat_sharpe": 0.95,
+          "strat_maxdd_pct": -44.91,
+          "bench_total_ret_pct": 53.28,
+          "bench_sharpe": 0.88
+        },
+        "2022-2024": {
+          "strat_total_ret_pct": -48.05,
+          "strat_sharpe": -1.16,
+          "strat_maxdd_pct": -51.38,
+          "bench_total_ret_pct": -27.67,
+          "bench_sharpe": -0.77
+        },
+        "2025-end": {
+          "strat_total_ret_pct": -29.88,
+          "strat_sharpe": -0.68,
+          "strat_maxdd_pct": -44.8,
+          "bench_total_ret_pct": 10.92,
+          "bench_sharpe": 0.41
+        }
+      },
+      "pick_median_turnover_m_thb": {
+        "median": 58.4,
+        "p10": 54.2
+      }
+    }
+  },
+  "oracle": {
+    "decile": {
+      "episodes": 110,
+      "actual_return_pct": {
+        "mean": 24.33,
+        "median": 6.04,
+        "p25": -7.24,
+        "p75": 40.72
+      },
+      "mfe_pct": {
+        "mean": 54.26,
+        "median": 30.54,
+        "p25": 4.53,
+        "p75": 60.36
+      },
+      "mae_pct": {
+        "mean": -23.7,
+        "median": -11.01,
+        "p25": -40.8,
+        "p75": -3.39
+      },
+      "hindsight_capture_pct": {
+        "mean": -26.55,
+        "median": 15.5,
+        "p25": -25.97,
+        "p75": 52.77
+      },
+      "constrained_capture_pct": {
+        "mean": 60.37,
+        "median": 86.78,
+        "p25": 64.07,
+        "p75": 94.16
+      },
+      "hindsight_regret_pp": {
+        "mean": 107.91,
+        "median": 39.12,
+        "p25": 13.29,
+        "p75": 99.23
+      },
+      "constrained_regret_pp": {
+        "mean": 6.92,
+        "median": 4.24,
+        "p25": 1.01,
+        "p75": 8.67
+      },
+      "hindsight_oracle_return_pct": {
+        "mean": 132.24,
+        "median": 52.39
+      },
+      "constrained_oracle_return_pct": {
+        "mean": 61.22,
+        "median": 34.79
+      },
+      "top_hindsight_regret": [
+        {
+          "episode_id": "god-pit-liquidity-premium-decile-JTS-e00039",
+          "start_date": "2017-11-30",
+          "end_date": "2021-03-31",
+          "ticker": "JTS",
+          "universe": "decile",
+          "actual_return_pct": 716.2592,
+          "oracle_return_pct": 2481.5237,
+          "regret_pp": 1765.2645
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-decile-SAM-e00086",
+          "start_date": "2017-07-31",
+          "end_date": "2021-08-31",
+          "ticker": "SAM",
+          "universe": "decile",
+          "actual_return_pct": 2.8404,
+          "oracle_return_pct": 772.377,
+          "regret_pp": 769.5366
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-decile-GJS-e00031",
+          "start_date": "2019-09-30",
+          "end_date": "2021-08-31",
+          "ticker": "GJS",
+          "universe": "decile",
+          "actual_return_pct": 176.093,
+          "oracle_return_pct": 877.0622,
+          "regret_pp": 700.9692
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-decile-KKC-e00044",
+          "start_date": "2017-06-30",
+          "end_date": "2024-09-30",
+          "ticker": "KKC",
+          "universe": "decile",
+          "actual_return_pct": -98.3102,
+          "oracle_return_pct": 569.9855,
+          "regret_pp": 668.2957
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-decile-TSTH-e00119",
+          "start_date": "2019-01-31",
+          "end_date": "2021-03-31",
+          "ticker": "TSTH",
+          "universe": "decile",
+          "actual_return_pct": 31.6043,
+          "oracle_return_pct": 448.3512,
+          "regret_pp": 416.7469
+        }
+      ]
+    },
+    "quintile": {
+      "episodes": 147,
+      "actual_return_pct": {
+        "mean": 42.82,
+        "median": 9.13,
+        "p25": -6.97,
+        "p75": 48.84
+      },
+      "mfe_pct": {
+        "mean": 80.13,
+        "median": 31.82,
+        "p25": 8.79,
+        "p75": 75.66
+      },
+      "mae_pct": {
+        "mean": -27.2,
+        "median": -15.13,
+        "p25": -48.77,
+        "p75": -4.62
+      },
+      "hindsight_capture_pct": {
+        "mean": -7.85,
+        "median": 17.81,
+        "p25": -27.21,
+        "p75": 52.88
+      },
+      "constrained_capture_pct": {
+        "mean": 9.69,
+        "median": 88.86,
+        "p25": 72.5,
+        "p75": 96.46
+      },
+      "hindsight_regret_pp": {
+        "mean": 181.51,
+        "median": 43.12,
+        "p25": 15.3,
+        "p75": 129.92
+      },
+      "constrained_regret_pp": {
+        "mean": 10.62,
+        "median": 4.43,
+        "p25": 1.57,
+        "p75": 7.81
+      },
+      "hindsight_oracle_return_pct": {
+        "mean": 224.62,
+        "median": 68.38
+      },
+      "constrained_oracle_return_pct": {
+        "mean": 88.9,
+        "median": 42.43
+      },
+      "top_hindsight_regret": [
+        {
+          "episode_id": "god-pit-liquidity-premium-quintile-JTS-e00045",
+          "start_date": "2017-05-31",
+          "end_date": "2021-08-31",
+          "ticker": "JTS",
+          "universe": "quintile",
+          "actual_return_pct": 2427.777,
+          "oracle_return_pct": 10893.7302,
+          "regret_pp": 8465.9532
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-quintile-RCL-e00105",
+          "start_date": "2019-04-30",
+          "end_date": "2021-03-31",
+          "ticker": "RCL",
+          "universe": "quintile",
+          "actual_return_pct": 457.5341,
+          "oracle_return_pct": 1556.7831,
+          "regret_pp": 1099.249
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-quintile-TSTH-e00170",
+          "start_date": "2018-01-31",
+          "end_date": "2021-08-31",
+          "ticker": "TSTH",
+          "universe": "quintile",
+          "actual_return_pct": 75.4724,
+          "oracle_return_pct": 1173.9473,
+          "regret_pp": 1098.4749
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-quintile-SAM-e00114",
+          "start_date": "2016-02-29",
+          "end_date": "2026-08-31",
+          "ticker": "SAM",
+          "universe": "quintile",
+          "actual_return_pct": -89.6145,
+          "oracle_return_pct": 772.377,
+          "regret_pp": 861.9915
+        },
+        {
+          "episode_id": "god-pit-liquidity-premium-quintile-GJS-e00038",
+          "start_date": "2018-10-31",
+          "end_date": "2021-11-30",
+          "ticker": "GJS",
+          "universe": "quintile",
+          "actual_return_pct": 99.4005,
+          "oracle_return_pct": 897.0023,
+          "regret_pp": 797.6019
+        }
+      ]
+    }
+  }
+}

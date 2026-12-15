@@ -1,6 +1,6 @@
 {
   "schema_version": "strategy-registry/v1",
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "program": "trading-strategy-evaluation-program",
   "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
   "wave_1": [
@@ -236,6 +236,57 @@
         "Monthly mark-only ledger accumulates forward OOS: ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv + summary_sector_*.json in ~/set-eval/paper on tony-dell; set-sector-paper job reruns monthly.",
         "No registry registration date and no frozen holdout: scorecard is insample-only until forward OOS accumulates or a holdout is declared."
       ]
+    },
+    {
+      "id": "god-pit-liquidity-premium",
+      "name": "PIT-Native Liquidity Premium God (all listed SET names)",
+      "wave": null,
+      "status": "reject",
+      "registered": "2026-12-15",
+      "asset_class": "thai-equities",
+      "primary_horizon": "H3-months",
+      "edge_hypothesis": "Bottom-turnover decile/quintile across ALL listed SET names (not index members) earns a liquidity premium vs the equal-weight all-universe benchmark, where the effect is actually implementable.",
+      "universe": {
+        "primary": "all_pit_listed",
+        "source": "data/set_pit_stocks minus index tickers (290 names); liveness <=45 calendar days on raw series; NO index-membership gate — PIT by construction",
+        "benchmarks": "bench_ew_universe.csv (daily EW mean of live-universe returns, gross) + bench_median_universe.csv (daily cross-sectional median, gross)"
+      },
+      "exact_rules": {
+        "liquidity_measure": "trailing median daily turnover in THB, turnover = close * volume",
+        "turnover_window_trading_days": 252,
+        "turnover_min_periods": 126,
+        "selection": "at each month-end close, rank eligible names ascending by trailing median turnover; pick bottom decile (10%), quintile (20%), or fixed bottom-10",
+        "weighting": "equal weight across selected names",
+        "rebalance": "month-end close; new weights earn returns from the next trading day",
+        "drift": "weights drift with prices between rebalances",
+        "cost_model": "0.15% times portfolio turnover at each rebalance",
+        "cash_policy": "flat before the first rebalance and whenever fewer than one eligible name exists"
+      },
+      "evaluation": {
+        "date": "2026-12-15",
+        "card": "god-pit-native-liquidity-premium",
+        "report": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
+        "artifacts": "docs/reports/god-pit-liquidity-premium-2026-12-15/ (raw) + docs/reports/god-pit-liquidity-premium-2026-12-15-scrub/ (corporate-action scrubbed)",
+        "window": "2016-01-04 -> 2026-12-14",
+        "raw": {"decile_ret_pct": 756.69, "bench_ew_ret_pct": 83.53, "decile_sharpe": 1.12},
+        "scrubbed": {"decile_ret_pct": 75.78, "bench_ew_ret_pct": 2.44, "decile_sharpe": 0.4, "quintile_ret_pct": 52.24, "bottom10_ret_pct": 89.22},
+        "scrub_method": "single-day |stock return| > 0.35 zeroed as non-trading gap (unadjusted corporate actions/par changes fabricate ~10x overnight moves; 597 cell-days panel-wide), applied to strategy legs AND benches identically",
+        "liquidity_floor_sensitivity": "premium does NOT survive executable-size gates: floor 1M THB/day -> +5.8% (~bench), floors 5M/10M/50M -> -39% to -55%",
+        "subperiod_stability": "scrubbed decile beats bench in 2016-18/2019-21/2022-24 but loses badly in 2025-end (-35.1% vs -9.8%)",
+        "oracle_capture": "pit-oracle-replay.json — raw (un-scrubbed) basket-Oracle; decile median hindsight capture -26.6%, constrained +60.4%; episodes dominated by real microcap moonshots (JTS +718%) but contaminated by the same corporate-action artifacts"
+      },
+      "execution_notes": [
+        "Headline raw numbers are ~90% corporate-action artifact plus an artifact-inflated EW bench; the scrubbed run is the honest read.",
+        "Residual unadjusted-corporate-action noise below the 35% band and the no-terminal-loss delist convention remain caveats in both directions.",
+        "Turnover score itself is computed on unadjusted close*volume; par-change windows can distort trailing liquidity ranks."
+      ],
+      "decision": {
+        "date": "2026-12-15",
+        "outcome": "recommend-reject",
+        "card": "god-pit-native-liquidity-premium",
+        "evidence": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
+        "note": "PIT-native framing works (no membership lookahead possible) and the scrubbed bottom-decile does beat the scrubbed EW bench (+75.8% vs +2.4%, Sharpe 0.40), but the edge lives entirely in sub-1M-THB/day names: at a 1M floor it is ~flat and at >=5M floors it is negative. Not executable at any real size; recent subperiod (2025-end) is also negative. Recommendation: reject — revisit only if a corporate-action-adjusted price panel (par-change/split adjusted) lands, which would also clean the EW bench."
+      }
     }
   ],
   "deferred_or_reference": [
