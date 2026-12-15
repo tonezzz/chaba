@@ -1,0 +1,125 @@
+title: opencode lane promotion decision — 30d dispatch-mix analysis
+  behind the A/B/C call
+subtitle: ~1-in-5 devin dispatch sessions are read-only/report-shaped;
+  S3 is the only free tier that fits them, S5 code work is not free
+icon: chart-timeline-variant
+
+context:
+  card: opencode-lane-promotion-decision
+  ref: OPS-2339
+  date: 2026-12-15
+  question: >-
+    Tony decision card — invest in opencode-lane promotion (A), accept
+    devin as the code executor and optimize waste (B), or hybrid: promote
+    only to S3 for free read-only/report work while code stays devin (C).
+    Required quantification: fraction of last-30d devin sessions that are
+    read-only/report-shaped vs branch-code-shaped.
+  lane_state: >-
+    Lane was reset to S0 on 2026-12-14 (OPS-2102 decision A — destroyed
+    S2 evidence, clean re-pilot). Stage is host-local
+    (~/.local/state/opencode-lane/stage.json); idc02 sits at S0 with
+    jobs_completed reset. S3-staged free_lane cards defer quietly until
+    re-promoted.
+
+evidence:
+  source: >-
+    docs/ssot/kanban/cards/** comms — every dispatch posts
+    'started devin-task-<id> on <host> (dispatch executor=X
+    [profile=Y])' plus 'ran under executor=… profile=…' finish lines.
+    Window 2026-11-15..2026-12-15. 1,762 start events parsed.
+  totals:
+    all_executors: 1762
+    devin: 1257        # 71% of dispatch starts
+    opencode: 364      # 21% — already off the paid lane (ops-readonly etc.)
+    claude: 114        # 6%
+    kk_mac_local: 16
+    jules: 11
+    devin_per_day: 40.5
+    hosts: "tony-dell 281, idc02 264, tony-macbook 241, tony-omen 167,
+      con01 159, mn01 143, idc03 2"
+  weekly_devin_starts: "ISO w46-51: 195 / 519 / 152 / 260 / 131 (partial)"
+  shape_classification: >-
+    Devin sessions with no explicit profile default to branch-code
+    worktree dispatch. Read-only/report-shaped identified by (a) explicit
+    profile=ops-readonly/ops-remote-read/ssot-research on the start line
+    (26), (b) card action.task_class / lane_envelope read-only classes
+    (28 total incl. profile), (c) slug-prefix patterns that reliably mark
+    investigation/report dispatches — context-, evidence-, verify-,
+    observed-, found-, problem-, symptom-, incident-, decision-,
+    opinion, finding, ssot-conformance-sweep-analyze, recall-canary,
+    recurring-lesson-polish, answer-sweep, dated sweep/while- probes,
+    investigate-. Union = 315 sessions (25%).
+    Caveat: ~1/3 of slug-matched sessions sit on cards that turned out to
+    be code fixes filed under investigation slugs (context-/found-/
+    decision- describe provenance, not shape) — spot-check of 15 sampled
+    RO-candidate sessions: ~9-10 genuinely read-only. True read-only/
+    report share est. 15-25%, point ~18-20% (~230-315 sessions/30d).
+    Remaining devin mass: ~800+ unambiguous code/config dispatches +
+    ~137 trading-lab sessions that write experiment code/scorecard
+    artifacts (artifact_write/branch_code — NOT S3-eligible).
+  cost_context: >-
+    Card note cites 2026-12-13 burn: 30 devin sessions / ~107M tokens in
+    one day (~3.5M tokens/session fleet-average). 1,257 devin dispatch
+    starts/30d ≈ ~4.4B tokens/month order-of-magnitude on dispatch alone
+    (RO sessions likely cheaper per session — they iterate less).
+
+options:
+  A_invest_full_promotion:
+    path: "S0→S1 (1 supervised job) →S2 (5 jobs, each needs an
+      independent_devin verification session ≈ +5 devin sessions) →S3
+      (10-20 sampled jobs @≥80% verified) → evaluate S4/S5."
+    cost: "multi-session, human-gated; ~5 extra devin sessions just for
+      the S2 pilot verifications; weeks of lane climb at current cadence"
+    upside: "eventually covers artifact_write (S4) and branch_code (S5)"
+    downside: >-
+      S5 branch_code mandates STRONG_MODELS — litellm/claude-fable-5.1,
+      gemini-3-pro, gpt-5.2-codex ($2-50/M tokens) plus an independent
+      verifier. Code work is ~70%+ of dispatch volume, so the 'free
+      lane' end-state is NOT free for the majority of spend — likely
+      cost-neutral-to-worse vs swe-2-flash-medium, plus the demonstrated
+      safety incident: the October rollback was real (mutating commands
+      escaped read-only containment; audit-miss cards
+      '[audit] mutating_command in opencode session …' are on file).
+      S2 evidence was already destroyed once (OPS-2102) — the promotion
+      trail is fragile.
+  B_accept_devin_optimize:
+    path: "better queue-time specs (answer-sweep-consume-gap KNB-2223
+      already carded), session-volume discipline, family-scoped brake
+      (already shipped)"
+    cost: "zero new lane work; devin spend stays ~flat minus waste"
+    downside: "leaves the ~20% read-only/report spend on the paid lane
+      forever; recurring audit/probe jobs (conformance-sweep daily,
+      recall-canary, key-watch, timer investigations, decision memos)
+      are ideal free-lane material being paid for anyway"
+  C_hybrid_s3_only:
+    path: "re-climb S0→S1→S2→S3 for read_only+report classes only;
+      code stays executor=devin permanently"
+    savings: >-
+      captures the ~15-25% RO share of devin dispatch — est. ~250-315
+      sessions/30d ≈ ~6-10 sessions/day, inside S3 quota=20 /
+      concurrency=2. At ~3.5M tok/session fleet-average that's roughly
+      0.8-1.1B tokens/month equivalent avoided (RO sessions skew cheaper,
+      so conservative ~0.5-0.8B).
+    cost: "the same S0→S3 climb as A's first half — ~5 independent_devin
+      verification sessions for the S2 pilot + supervised S1 + 10-20
+      sampled S3 jobs; then steady-state is free/local models"
+    risk: "bounded — S3 writes only to evals/opencode-lane/out/ +
+      reports/; mutating commands were an S4/S5-class concern; the Oct
+      incident argues for keeping writes off the lane entirely"
+
+recommendation: >-
+  C. It is the only option whose end-state is actually free: S3 covers
+  read_only+report on free/local models, which matches the measured
+  ~1-in-5 RO share of dispatch. A's S4/S5 upside does not reduce spend
+  (strong-tier paid models + independent verifier on ~70% of volume)
+  and re-opens the safety surface that already produced a real
+  mutating-command escape. B alone leaves recurring audit/probe spend
+  on devin permanently. C also de-risks A: if S3 runs clean for a
+  quarter, S4 can be re-evaluated then with evidence.
+
+verification:
+  - "session counts: grep 'started devin-task' + 'executor=' across
+    docs/ssot/kanban/cards/** comms in window — reproducible"
+  - "lane state: lane_gate.py review / stage.json per host"
+  - "S5 model constraint: scripts/devnest/lane_gate.py STRONG_MODELS +
+    STAGES.S5.classes"
