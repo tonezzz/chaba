@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-15 07:31
+updated: 2026-12-15 08:31
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -3684,5 +3684,25 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-heartbeat — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wp-heartbeat-rec-e4
+- at: 2026-12-15 08:31
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
+    not made via the API)) — timer-no-next-elapse — journal: 3679 attempt(s), 3679 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-board-render-new-e23
+- at: 2026-12-15 08:31
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-education-report (Education consolidated maintenance report
+    (audit+drift+due+trend)) — consecutive-failures:3 — journal: 4 attempt(s), 1 success(es), consec-fail=3 — last
+    error: ''education-report: /lesson unreachable: The read operation timed out'''
+  req: jhs-idc03-chaba-education-report-new-e2
+- at: 2026-12-15 08:31
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: backlog-spec-enrich — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-backlog-spec-enrich-rec-e9
+- at: 2026-12-15 08:31
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-standard-drift — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc03-chaba-standard-drift-rec-e7
 action:
   status: done
