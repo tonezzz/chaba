@@ -1,7 +1,7 @@
 id: edge-exhaust-vi-score-pit-audit
 title: 'Edge-exhaustion: VI/US score lookahead audit (EDGAR filing dates, fundamentals publication lag)'
 column: doing
-updated: 2026-12-15 14:12
+updated: 2026-12-15 14:22
 brief: vi-us-shadow-book and vi-th book are accumulating forward marks, but if the scorer uses data before it was
   public (EDGAR period-end vs acceptance datetime, SET factsheet filing dates vs period end) every backtest number
   is inflated. Audit before the books mature.
@@ -60,6 +60,12 @@ comms:
 - at: 2026-12-15 14:12
   from: devin
   text: dispatch picked up — starting code audit of vi-score.py + vi-us-score.py/vi-us-edgar.py
+- at: 2026-12-15 14:22
+  from: devin
+  text: 'PIT audit done — report at docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md (committed on dispatch
+    branch). Verdict: EDGAR fundamentals clean (filed==acceptanceDate verified x5 tickers); TH Yahoo has no filed
+    dates — period-end keying inflates up to +20.7pts at FY boundaries but repo backtests already use 150d lag;
+    vi-us-score --asof mixes PIT fundamentals with today''s price+Yahoo fill (suspect). No scorer changes per card.'
 claim:
   since: 2026-12-15 14:10
   session: 20261215-141134-repo-chaba-scorers-scripts-vi-
