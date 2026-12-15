@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
-column: backlog
-updated: 2026-12-16 02:01
+column: doing
+updated: 2026-12-16 03:24
 priority: high
 tags:
 - timer-alert
@@ -541,6 +541,13 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 03:24
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-16 03:24
+  from: idc02
+  text: claimed
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -548,7 +555,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -589,7 +596,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-15 21:21
@@ -599,5 +606,6 @@ action:
   queued_at: 1797355445
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; concurrency_cap:1>=1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797355402.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797355402.servi'
+  runner: idc02
 claim:
-  since: 2026-12-16 00:23
+  since: 2026-12-16 03:24
