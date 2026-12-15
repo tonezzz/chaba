@@ -1,7 +1,7 @@
 id: edge-exhaust-candlestick-screen
 title: 'Edge-exhaustion: candlestick-pattern family screen (tooling exists, no verdict yet)'
 column: doing
-updated: 2026-12-15 17:06
+updated: 2026-12-15 17:18
 brief: scripts/candle-backtest.py was promoted to repo tooling (OPS-2096) but no strategy verdict exists - candlestick
   patterns are an untested family in the registry. Cheap screen on daily + 1h SET data before deciding whether it
   deserves a registry slot.
@@ -81,6 +81,16 @@ comms:
     artifacts in ~/set-eval/paper/). Gap found: the set_intraday 1h leg was never run, and no report file exists.
     Running consolidated candle_screen.py (experiments/trading-strategy-eval/) covering both legs with clustered
     inference + IS/OOS + BH-FDR; daily leg in progress.'
+- at: 2026-12-15 17:18
+  from: devin
+  text: 'DONE — verdict: family screened-negative, no registry candidate. Closed the gap left by the 16:51 comms:
+    ran the missing set_intraday 1h leg (top-30 liquid, ~2y) and consolidated both legs into experiments/trading-strategy-eval/candle_screen.py
+    with clustered_edge inference + IS/OOS split-half + BH-FDR (the v2 run lacked IS/OOS; daily numbers reproduce
+    exactly).
+
+
+    RESULT: 0/78 cells direction-consistent after FDR+cost+inspection. All 8 mechanical survivors (2 daily: shooting_star|h5,
+    three_black_'
 claim:
   since: 2026-12-15 17:01
   session: 25691215-170211-repo-chaba-tony-dell-data-tool
