@@ -153,6 +153,25 @@ READY_REPORT = Path(os.environ.get(
 READY_FORCE_S = int(os.environ.get("KANBAN_DISPATCH_READY_FORCE_S",
                                    "900"))
 
+# Bounded auto re-arm for retry-cap parks (OPS-2463 evidence
+# 2026-12-15): a card parked at its attempt cap — action.status
+# failed/held, written by board-api do_claim/do_finish/do_action-queue
+# or this dispatcher's own _fail_or_requeue/claim-loop park — used to
+# sit frozen until a human noticed (OPS-2463 ~11h, OPS-2439 ~11h).
+# After KANBAN_REARM_COOLDOWN_S the pass re-arms it with do=retry
+# semantics (attempts reset, queued) up to KANBAN_REARM_MAX times per
+# human re-arm window, then escalates once: awaiting_action + a
+# lifecycle alert, still parked. Manual do=retry is unchanged and
+# refreshes the budget — its 'retry requested'/'queued for processing'/
+# 're-queued' comms close the re-arm window (runner-agent
+# RETRY_REARM_TEXTS parity).
+REARM_COOLDOWN_S = int(os.environ.get("KANBAN_REARM_COOLDOWN_S", "10800"))
+REARM_MAX = int(os.environ.get("KANBAN_REARM_MAX", "2"))
+REARM_REARM_TEXTS = ("retry requested", "queued for processing",
+                     "re-queued")
+REARM_MARK = "auto re-arm"
+REARM_ESC_MARK = "retry-cap auto re-arms exhausted"
+
 
 def ratelimit_record(unit: str, sig: str) -> None:
     try:
@@ -549,7 +568,12 @@ def load_dispatch_cards(card_dir: Path | None = None,
             card = load_card(path)
             status = _act(card).get("status")
         current[path.name] = {"signature": signature, "status": status}
-        if status in ("queued", "starting", "running"):
+        # held/failed ride along so the retry-cap auto re-arm sweep
+        # (maybe_auto_rearm) can see parked cards — they were invisible
+        # here before, which is what let capped cards freeze silently
+        # (OPS-2463/OPS-2439, ~11h each).
+        if status in ("queued", "starting", "running",
+                      "held", "failed"):
             if card is None:
                 card = load_card(path)
             loaded.append((path, card))
@@ -623,8 +647,118 @@ def _fail_or_requeue(card: dict, why: str) -> str:
     a["status"] = "failed"
     if card.get("column") == "doing":
         card["column"] = "backlog"
+    _stamp_cap_park(card)
     return (f"attempt cap {max_att} reached — moved doing -> backlog; "
             "a manual retry re-arms it")
+
+
+def _stamp_cap_park(card: dict) -> None:
+    """Mark the moment a card parked at its attempt cap — the auto
+    re-arm cooldown (maybe_auto_rearm) counts from here. board-api's
+    own park doors don't stamp it; the sweep falls back to the newest
+    comms timestamp, which IS the park note for those cards."""
+    a = _ensure_act(card)
+    a["cap_parked_at"] = int(time.time())
+
+
+def _last_comm_epoch(card: dict) -> int:
+    """Epoch of the card's newest parseable comms `at` ('%Y-%m-%d %H:%M'
+    ICT) — fallback park-time estimate for cards parked before
+    cap_parked_at existed. 0 when nothing parses (treated as
+    cooldown-already-served: those cards sat frozen for hours already).
+    """
+    for c in reversed(card.get("comms") or []):
+        s = str((c or {}).get("at") or "")
+        try:
+            return int(datetime.strptime(
+                s, "%Y-%m-%d %H:%M")
+                .replace(tzinfo=timezone(timedelta(hours=7)))
+                .timestamp())
+        except Exception:
+            continue
+    return 0
+
+
+def _rearm_window(card: dict) -> tuple:
+    """(auto_rearms, escalated) counted from comms NEWER than the last
+    deliberate re-arm — 'retry requested'/'queued for processing'/
+    're-queued' are the do=retry/do=queue human doors
+    (runner-agent RETRY_REARM_TEXTS parity). A human re-arm closes the
+    window and refreshes the auto budget; our own auto re-arm and
+    escalation notes deliberately don't match."""
+    auto = esc = 0
+    for c in reversed(card.get("comms") or []):
+        t = str((c or {}).get("text") or "")
+        if t in REARM_REARM_TEXTS:
+            break
+        if REARM_ESC_MARK in t:
+            esc += 1
+        elif REARM_MARK in t:
+            auto += 1
+    return auto, esc
+
+
+def maybe_auto_rearm(path: Path, card: dict, retry_cap: int) -> str:
+    """One pass over a retry-cap-parked card (action.status held or
+    failed with attempts >= the claim-loop cap). Returns a short
+    verdict for the pass log, '' when the card is untouched.
+
+    Semantics mirror board-api do=retry: status -> queued, attempts
+    reset, runner/task_id/verified/merge_pending/session cleared,
+    column -> backlog — minus the queue-time re-classify (do=retry
+    doesn't re-classify either). Bounded by REARM_MAX auto re-arms per
+    human re-arm window; past that the card escalates once
+    (awaiting_action + lifecycle alert) and stays parked for a human.
+    """
+    a = _act(card)
+    if a.get("status") not in ("held", "failed"):
+        return ""
+    if os.environ.get("KANBAN_AUTORETRY", "1") == "0":
+        return ""
+    attempt_cap = min(retry_cap, dr.dispatch_attempt_cap(card))
+    att = int(a.get("attempts") or 0)
+    if attempt_cap <= 0 or att < attempt_cap:
+        return ""
+    parked = int(a.get("cap_parked_at") or 0) or _last_comm_epoch(card)
+    if parked and time.time() - parked < REARM_COOLDOWN_S:
+        return ""  # cooldown still running
+    auto, esc = _rearm_window(card)
+    cid = card.get("id") or path.stem
+    if auto >= REARM_MAX:
+        if esc:
+            return ""  # already escalated this window — stay quiet
+        comms_add(card, "chaba",
+                  f"{REARM_ESC_MARK} ({auto}/{REARM_MAX}) — the card "
+                  "keeps failing after bounded auto re-arms; needs "
+                  "human review. /action do=retry re-arms it.")
+        card["awaiting_action"] = True
+        _notify("fail", cid,
+                f"retry-cap auto re-arms exhausted ({auto}/{REARM_MAX})"
+                " — needs human review")
+        return "escalated (auto re-arms exhausted)"
+    # auto re-arm — the do=retry mutation set, verbatim
+    a["status"] = "queued"
+    prev = a.pop("result", None)
+    if dr.result_is_failure(prev):
+        a["last_failure"] = str(prev)[:300]
+    elif prev and not dr.result_is_failure(
+            str(a.get("last_failure") or "")):
+        a.pop("last_failure", None)
+    a["attempts"] = 0
+    a.pop("runner", None)
+    a.pop("task_id", None)
+    a.pop("verified", None)
+    a.pop("merge_pending", None)
+    a.pop("cap_parked_at", None)
+    _ensure_claim(card).pop("session", None)
+    if card.get("column") in ("done", "review", "doing"):
+        card["column"] = "backlog"
+    comms_add(card, "chaba",
+              f"{HOST} auto re-arm {auto + 1}/{REARM_MAX} after "
+              f"{REARM_COOLDOWN_S // 3600}h retry-cap cooldown — "
+              "attempts reset (do=retry semantics); the card gets a "
+              "fresh failure budget")
+    return f"auto re-arm {auto + 1}/{REARM_MAX} (attempts reset)"
 
 
 def finish_one(path: Path, card: dict,
@@ -1356,6 +1490,7 @@ def main() -> int:
                               f"dispatch parked after {a['attempts']} attempts "
                               f"(cap {attempt_cap}) — "
                               "/action do=retry re-arms it")
+                    _stamp_cap_park(card)
                     save_card(p, card)
                     changed = True
                     print(f"{card['id']}: parked (retry cap)")
@@ -1512,6 +1647,14 @@ def main() -> int:
                 if (_act(card)).get("merge_pending"):
                     merges.append(p)
                 print(f"{card['id']}: {msg}")
+            elif st in ("held", "failed"):
+                # retry-cap park sweep — bounded auto re-arm after the
+                # cooldown, then visible escalation (OPS-2463)
+                msg = maybe_auto_rearm(p, card, retry_cap)
+                if msg:
+                    save_card(p, card)
+                    changed = True
+                    print(f"{card['id']}: {msg}")
     # Phase B — lock released: slow ops (devin-dispatch start, git merge,
     # runner liveness probes).
     if remote:
