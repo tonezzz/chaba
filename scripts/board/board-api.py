@@ -164,6 +164,19 @@ Endpoints (after prefix strip):
   POST /inbox    {label?, text, priority?, tags?, missing_info?,
                   session?, owner?} — focus-inbox YAML entry under the
                   card flock with the same immediate-commit discipline.
+  GET  /news-candidates?market=&state=&since=&limit=&offset=
+                  news-event candidate review surface (OPS-2607) —
+                  reads experiments/fdi-sector-impact/data/
+                  news_candidates.jsonl in the served checkout;
+                  state=unreviewed|promoted|dismissed|all.
+  POST /news-event {op: promote|dismiss, cid, market?, direction?,
+                  baskets?, dir_map?, date?, event_type?, headline?,
+                  note?, source?, sector_tags?, card?}
+                  promote a candidate into catalog/news_events_{mkt}
+                  .jsonl (direction/baskets human-confirmed by caller;
+                  defaults neutral + ticker_hint) or dismiss it.
+                  Catalog append commits via the post-lock worker;
+                  card= (default lane hub card) gets an audit comms.
   POST /backup-heartbeat {repo, ok?, age_h?, host?, unit?, src?}
                   backup-producer push heartbeat (card
                   backup-freshness-heartbeat): latest-per-repo success/
@@ -3148,6 +3161,113 @@ def do_attach(card: dict, body: dict, frm: str) -> tuple:
     comms_add(card, frm,
               f"attachment: {rel} — {raw[:80]} ({len(blob)} B)")
     return f"attached {dest.name} ({len(blob)} B)", [dest], rel
+
+
+# --- news-event candidate review surface (OPS-2607) ------------------
+# data/news_candidates.jsonl lives in the served checkout's
+# experiments/fdi-sector-impact/data/ (gitignored) — the feeds job on
+# idc03 writes it into THIS tree, so the read endpoint and the promote
+# write share the single-writer checkout. All logic lives in the
+# experiment's news_event_store.py — the same module news_event_promote.py
+# uses — imported lazily so a missing experiment dir degrades to 503,
+# not an import-time crash.
+_NEWS_STORE = None
+
+
+def _news_store():
+    global _NEWS_STORE
+    if _NEWS_STORE is None:
+        exp = REPO / "experiments" / "fdi-sector-impact"
+        if str(exp) not in sys.path:
+            sys.path.insert(0, str(exp))
+        import news_event_store as m
+        _NEWS_STORE = m
+    return _NEWS_STORE
+
+
+def do_news_candidates(q: dict) -> dict:
+    """GET /news-candidates — review surface for the candidate pool."""
+    nes = _news_store()
+    market = _q1(q, "market").strip().lower()
+    state = _q1(q, "state", "unreviewed").strip() or "unreviewed"
+    if state not in ("unreviewed", "promoted", "dismissed", "all"):
+        raise ValueError(
+            "state must be unreviewed|promoted|dismissed|all")
+    since = _q1(q, "since").strip()
+    try:
+        limit = int(_q1(q, "limit", "50") or 50)
+        offset = int(_q1(q, "offset", "0") or 0)
+    except ValueError:
+        raise ValueError("limit=/offset= must be integers")
+    return nes.candidates_view(
+        market=market, state=state, since=since,
+        limit=max(1, min(limit, 500)), offset=max(0, offset))
+
+
+def do_news_event(body: dict, frm: str):
+    """POST /news-event — promote/dismiss a news candidate (OPS-2607).
+
+    {op: promote|dismiss, cid, market?, direction?, baskets?,
+     dir_map?, date?, event_type?, headline?, note?, source?,
+     sector_tags?, card?}
+    direction defaults to 'neutral' (unscored placeholder); baskets
+    default to the candidate's ticker_hint — both meant to be
+    human-confirmed by the caller. The catalog append is queued for the
+    post-lock commit worker; body.card (default the lane hub card)
+    gets an audit comms entry, best-effort."""
+    nes = _news_store()
+    op = str(body.get("op") or "promote").strip().lower()
+    cid = str(body.get("cid") or "").strip()
+    if not cid:
+        raise ValueError("cid required")
+    if op == "dismiss":
+        nes.dismiss(cid)
+        return f"dismissed news candidate {cid}", {}
+    if op != "promote":
+        raise ValueError("op must be promote|dismiss")
+    kw = {}
+    for bkey in ("market", "direction", "date", "event_type", "note",
+                 "headline", "source"):
+        v = str(body.get(bkey) or "").strip()
+        if v:
+            kw[bkey] = v
+    for bkey, key in (("baskets", "baskets"),
+                      ("sector_tags", "sector_tags")):
+        v = body.get(bkey)
+        if v is None:
+            continue
+        if isinstance(v, list):
+            kw[key] = [str(x).strip() for x in v if str(x).strip()]
+        else:
+            kw[key] = [x.strip() for x in str(v).split(",")
+                       if x.strip()]
+    dm = body.get("dir_map")
+    if dm is not None:
+        if not isinstance(dm, dict):
+            raise ValueError("dir_map must be an object")
+        kw["dir_map"] = dm
+    row, cpath = nes.promote(cid, **kw)
+    _queue_commit(cpath, f"board-api news-event promote {cid}")
+    audit = str(body.get("card")
+                or getattr(nes, "AUDIT_CARD", "")).strip()
+    if audit:
+        try:
+            ap = card_path(audit)
+            acard = load(ap)
+            comms_add(
+                acard, frm,
+                f"news-event promote {cid} -> {row['id']} "
+                f"({row['date']}, {row['direction']}, "
+                f"baskets={','.join(row['baskets']) or '-'}) by {frm}")
+            acard["updated"] = now()
+            save(ap, acard, extra=[cpath])
+        except Exception as e:
+            sys.stderr.write(f"news-event audit comms failed: {e}\n")
+    return (f"promoted {cid} -> {row['id']} "
+            f"(date={row['date']} dir={row['direction']} "
+            f"baskets={row['baskets']})",
+            {"catalog_id": row["id"], "baskets": row["baskets"],
+             "direction": row["direction"]})
 
 
 def _recommended_suggestion(opts) -> str:
@@ -8596,6 +8716,18 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, **res})
             except Exception as e:
                 return self._send(500, {"error": str(e)})
+        if path == "/news-candidates":
+            # OPS-2607 review surface — unreviewed/promoted/dismissed
+            # news-event candidates from the served checkout's
+            # experiments/fdi-sector-impact/data/news_candidates.jsonl
+            q = parse_qs(url.query)
+            try:
+                return self._send(200, {"ok": True,
+                                        **do_news_candidates(q)})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(503, {"error": str(e)})
         if path.startswith("/board/"):
             return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
@@ -9091,6 +9223,9 @@ class H(BaseHTTPRequestHandler):
                     res = do_inbox(body, actor(body))
                     msg = res["message"]
                     resp_extra = {"file": res["file"]}
+                elif path == "/news-event":
+                    frm = actor(body)
+                    msg, resp_extra = do_news_event(body, frm)
                 else:
                     return self._send(404, {"error": "not found"})
             except ValueError as e:
