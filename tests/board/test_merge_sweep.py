@@ -956,6 +956,72 @@ class Case(unittest.TestCase):
                             for m in c.get("comms") or []), c["comms"])
         self.assertFalse(self.remote_has("master", "x.py"))
 
+    def test_merge_failure_with_landed_head_reports_already_merged(self):
+        # OPS-2438 (card merge-sweep-check-ancestry-before-declar):
+        # merge_strict reports failure but the head is already an
+        # ancestor of origin/master — landed via another path mid-
+        # merge. The sweep must stamp verified with an honest
+        # 'already in base' comm, never a false 'landing failed'.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+
+        def fake_strict(repo, sha, base_ref, base):
+            # the race: the head reaches origin while this merge is
+            # 'in flight', then the merge itself reports failure
+            r = git(self.served, "fetch", "-q", str(self.wt), "HEAD")
+            assert r.returncode == 0, r.stderr
+            r = git(self.served, "merge", "--no-ff", "--no-edit",
+                    "-m", "sweep-side merge", "FETCH_HEAD")
+            assert r.returncode == 0, r.stderr
+            r = git(self.served, "push", "-q", "origin", "master")
+            assert r.returncode == 0, r.stderr
+            return {"merged": False, "error": "push: rejected (non-ff)"}
+
+        card = self.write_card()
+        with mock.patch.object(ms, "merge_strict",
+                               side_effect=fake_strict):
+            self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card()
+        self.assertIs(c["action"].get("verified"), True, c)
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertTrue(any("already in" in t and "ancestor" in t
+                            for t in texts), texts)
+        self.assertFalse(any("landing devin-task" in t and "failed" in t
+                             for t in texts), texts)
+
+    def test_merge_failure_with_unmerged_head_reports_stranded(self):
+        # the reverse trap: merge fails AND the head still carries
+        # commits outside origin/master — the real stranded case; the
+        # comm must name the unmerged count, not cry 'already merged'.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        card = self.write_card()
+        with mock.patch.object(
+                ms, "merge_strict",
+                return_value={"merged": False,
+                              "error": "merge: bad ref - not something "
+                                       "we can merge"}):
+            ms.sweep_card(card, {}, dry=False)
+        self.assertFalse(self.remote_has("master", "feature.py"))
+        c = self.read_card()
+        self.assertNotEqual(c["action"].get("verified"), True, c)
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        hit = [t for t in texts if "landing devin-task" in t
+               and "failed" in t]
+        self.assertTrue(hit, texts)
+        self.assertIn("stranded", hit[0])
+        self.assertIn("1 commit(s) not in origin/master", hit[0])
+
+    def test_merge_refusal_is_error_not_conflict(self):
+        # a merge that refuses outright (unresolvable rev, no
+        # conflicted paths) must return error, NOT conflicts — the
+        # 'conflicts' slot files a merge-conflict request, which a
+        # refusal does not deserve (OPS-2438 class)
+        res = ms.merge_strict(self.served, "0" * 40,
+                              "origin/master", "master")
+        self.assertFalse(res.get("merged"))
+        self.assertIn("error", res)
+        self.assertNotIn("conflicts", res)
+
     def test_conflict_posts_request_not_wrong_merge(self):
         commit(self.wt, "file.txt", "session\n", "session change")
         # upstream moves the same path after the branch was cut

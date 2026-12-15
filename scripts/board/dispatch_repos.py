@@ -3345,6 +3345,62 @@ def _gc_landed_verdict(s: dict) -> tuple:
     return ("unlanded" if exited_zero else "unknown"), saw_base
 
 
+def _post_merge_failure_state(repo: Path, s: dict, base: str,
+                              base_ref: str) -> dict:
+    """Re-prove where the session's work stands AFTER a merge/push
+    failure, judged on a freshly fetched base — the OPS-2438 fix
+    (card merge-sweep-check-ancestry-before-declar-e9c2ee): merge-sweep
+    or a sibling close-out can land the branch while this merge was in
+    flight — after which the local branch ref may be GC'd mid-merge
+    ('merge: dispatch/<tid> - not something we can merge' on work
+    already on master, which nearly caused a duplicate re-dispatch).
+
+    Every rev that can carry the session's work is checked — recorded
+    head, local branch, freshly-fetched origin branch — plus the
+    per-session outcome doc on base (the durable landed signal
+    _gc_landed_verdict uses once refs are gone). Returns
+    {"landed": <merge_state dict>, "sha": str} when a rev is an
+    ancestor of base, {"doc_landed": True} when only the outcome doc
+    proves it, else {"landed": None, "unmerged": int|None} — the
+    commit count still outside base (the genuinely stranded signal a
+    merge-failure comm must name honestly)."""
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=45)
+    branch = str(s.get("branch") or "")
+    if branch:
+        sh(["git", "-C", str(repo), "fetch", "-q", "origin",
+            f"+refs/heads/{branch}:refs/remotes/origin/{branch}"],
+           timeout=45)
+    seen, revs = set(), []
+    for rev in (s.get("head"), branch,
+                f"refs/heads/{branch}" if branch else "",
+                f"refs/remotes/origin/{branch}" if branch else ""):
+        if not rev:
+            continue
+        sha = _rev_parse(repo, rev)
+        if sha and sha not in seen:
+            seen.add(sha)
+            revs.append(sha)
+    unmerged = None
+    for sha in revs:
+        m = merge_state(repo, sha, base_ref)
+        if not m.get("checked"):
+            continue
+        if m.get("ancestor"):
+            return {"landed": m, "sha": sha, "unmerged": 0}
+        if unmerged is None:
+            unmerged = m.get("unmerged")
+    if unmerged is not None:
+        # commits provably outside base — stranded beats any doc
+        # evidence (a cherry-picked outcome doc can't cover a branch
+        # tip that never landed)
+        return {"landed": None, "unmerged": unmerged}
+    tid = str(s.get("task_id") or "")
+    if tid and _rev_parse(repo, f"{base_ref}:dispatch-outcome-{tid}.md"):
+        return {"doc_landed": True}
+    return {"landed": None, "unmerged": unmerged}
+
+
 def close_out(card: dict) -> dict:
     """Dispatch close-out merge step. Consumed by close_out_notes().
 
@@ -3461,12 +3517,42 @@ def close_out(card: dict) -> dict:
         else:
             out["conflicts"] = conflicts
 
+    def _failure_recheck() -> dict | None:
+        """Ancestry re-check after a merge/push failure (OPS-2438):
+        returns the landed close_out result when the work provably
+        reached origin/<base> mid-flight — 'already merged (ancestor
+        check)' instead of a false merge-failure comm — else None with
+        out['stranded'] set to the commit count still outside base."""
+        post = _post_merge_failure_state(repo, s, base, s["base_ref"])
+        if post.get("doc_landed"):
+            for k in ("error", "conflicts", "test_failures", "shadows",
+                      "tests", "merge_attempts"):
+                out.pop(k, None)
+            out.update(merged=True, noop=True, already_merged=True,
+                       note=f"{branch or '?'} already in {s['base_ref']} "
+                            "(ancestor check — outcome doc on base)")
+            return out
+        if post.get("landed") is None:
+            if post.get("unmerged"):
+                out["stranded"] = post["unmerged"]
+                out["stranded_base"] = base
+            return None
+        for k in ("error", "conflicts", "test_failures", "shadows",
+                  "tests", "merge_attempts"):
+            out.pop(k, None)
+        res = _landed_result(out, post["landed"], branch, s["base_ref"])
+        if res.get("merged"):
+            res["already_merged"] = True
+            res["note"] = (f"{branch or '?'} already in {s['base_ref']} "
+                           "(ancestor check after merge failure)")
+        return res
+
     try:
         r = sh(["git", "-C", str(repo), "worktree", "add", "--detach",
                 str(mwt), s["base_ref"]], timeout=60)
         if r.returncode != 0:
             out["error"] = f"worktree add: {r.stderr.strip()[:200]}"
-            return out
+            return _failure_recheck() or out
         mref = branch if _rev_parse(repo, f"refs/heads/{branch}") \
             else s["head"]
         push_err = ""
@@ -3499,7 +3585,7 @@ def close_out(card: dict) -> dict:
                 out["tests"] = tests
             if not ok:
                 _gate_fail(conflicts, merr, tests, shadows)
-                return out
+                return _failure_recheck() or out
             out["merged_sha"] = _rev_parse(mwt, "HEAD")
             r = sh(["git", "-C", str(mwt), "push", "-q", "origin",
                     f"HEAD:{base}"], timeout=60)
@@ -3514,7 +3600,7 @@ def close_out(card: dict) -> dict:
         out["merge_attempts"] = AUTO_MERGE_PUSH_ATTEMPTS
         out["error"] = (f"push rejected after {AUTO_MERGE_PUSH_ATTEMPTS} "
                         f"attempt(s) — left for merge-sweep: {push_err}")
-        return out
+        return _failure_recheck() or out
     finally:
         sh(["git", "-C", str(repo), "worktree", "remove", "--force",
             str(mwt)], timeout=30)
@@ -3569,6 +3655,11 @@ def close_out_notes(res: dict) -> list:
         notes.append("session produced no commits — the branch head is "
                      "just an old base commit; NOT verified (merge-sweep "
                      "counts this a failed dispatch attempt)")
+    if res.get("already_merged"):
+        # OPS-2438: the merge step failed but the ancestry re-check
+        # proved the work already on origin/<base> — say so plainly
+        # instead of the false 'auto-merge not done' alarm
+        notes.append(res.get("note") or "already merged (ancestor check)")
     if res.get("noop"):
         return notes  # no commits to merge — silent per spec
     gate = res.get("gate") or {}
@@ -3618,8 +3709,18 @@ def close_out_notes(res: dict) -> list:
         notes.append(res.get("note") or "auto-merged")
     elif res.get("error") or res.get("skipped"):
         why = res.get("error") or res.get("skipped")
-        notes.append(f"auto-merge not done: {why} — close will block "
-                     "until merged")
+        if res.get("stranded"):
+            # the reverse trap: commits provably NOT in origin/<base>
+            # and the merge failed — this is the real stranded case,
+            # name it so nobody mistakes it for already-landed work
+            notes.append(
+                f"auto-merge not done: {why} — {res['stranded']} "
+                f"commit(s) not in origin/{res.get('stranded_base') or '?'}"
+                ": work is STRANDED, not merged — merge-sweep picks up "
+                "pushed dispatch branches; rescue by hand if it stays")
+        else:
+            notes.append(f"auto-merge not done: {why} — close will block "
+                         "until merged")
     return notes
 
 

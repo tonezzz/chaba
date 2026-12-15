@@ -261,6 +261,74 @@ class Case(unittest.TestCase):
                              or "auto-merge not done" in n
                              for n in notes), notes)
 
+    # --------------------------------- post-failure ancestry recheck
+    # OPS-2438 (card merge-sweep-check-ancestry-before-declar): the
+    # card comm read 'auto-merge not done: merge: dispatch/<tid> - not
+    # something we can merge' while the branch tip was ALREADY an
+    # ancestor of master — merge-sweep had landed it and GC'd the local
+    # branch mid-close-out. A merge failure must re-prove ancestry on a
+    # fresh base before crying failure.
+
+    def test_merge_failure_with_landed_head_reports_already_merged(self):
+        commit(self.wt, "landed.py", "x=1\n", "work")
+        real_sh = dr.sh
+        state = {"fetches": 0}
+
+        def flaky(cmd, timeout=30):
+            if cmd[:1] == ["git"] and "fetch" in cmd:
+                state["fetches"] += 1
+                if state["fetches"] <= 2:
+                    # keep origin/master stale through the pre-merge
+                    # checks so the session reaches the merge step
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if state["fetches"] == 3:
+                    # merge-sweep lands the head on origin mid-close-out
+                    r = git(self.main, "fetch", "-q", str(self.wt),
+                            "HEAD")
+                    assert r.returncode == 0, r.stderr
+                    r = git(self.main, "merge", "--no-ff", "--no-edit",
+                            "-m", "sweep merge", "FETCH_HEAD")
+                    assert r.returncode == 0, r.stderr
+                    r = git(self.main, "push", "-q", "origin", "master")
+                    assert r.returncode == 0, r.stderr
+            return real_sh(cmd, timeout=timeout)
+
+        boom = (False, [],
+                "merge: dispatch/x - not something we can merge", {}, [])
+        with mock.patch.object(dr, "sh", flaky), \
+                mock.patch.object(dr, "_merge_and_gate",
+                                  return_value=boom):
+            res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+        self.assertTrue(res.get("already_merged"), res)
+        self.assertIn("ancestor check", res.get("note") or "")
+        notes = dr.close_out_notes(res)
+        self.assertFalse(any("auto-merge not done" in n
+                             or "push failed" in n for n in notes), notes)
+        self.assertTrue(any("already in" in n for n in notes), notes)
+
+    def test_merge_failure_with_unmerged_head_reports_stranded(self):
+        # the reverse trap: merge fails AND the head still has commits
+        # outside origin/master — genuinely stranded; the comm must say
+        # so with the count, not 'already merged' and not a bare
+        # 'close will block'.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        boom = (False, [],
+                "merge: dispatch/x - not something we can merge", {}, [])
+        with mock.patch.object(dr, "_merge_and_gate",
+                               return_value=boom):
+            res = dr.close_out(self.card)
+        self.assertFalse(res.get("merged"), res)
+        self.assertFalse(res.get("already_merged"), res)
+        self.assertEqual(res.get("stranded"), 1)
+        notes = dr.close_out_notes(res)
+        hit = [n for n in notes if "auto-merge not done" in n]
+        self.assertTrue(hit, notes)
+        self.assertIn("STRANDED", hit[-1])
+        self.assertIn("1 commit(s) not in origin/master", hit[-1])
+
     # ------------------------------------------- merge-push retry (OPS-1832)
     # dispatch-auto-merge-fetch-retry: kanban-commit/merge-sweep move
     # origin/master between the gate pass and the HEAD:<base> push — the
