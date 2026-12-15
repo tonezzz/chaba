@@ -1,7 +1,7 @@
 id: nesttools-phase-4-wire-gen-tool-surfaces-382494
 title: 'NestTools phase 4: wire gen-tool-surfaces --check into CI + make lanes consume generated surfaces'
-column: doing
-updated: 2026-12-15 18:53
+column: review
+updated: 2026-12-15 18:55
 brief: 'Phase 3 generators landed 2026-12-06 (OPS-1891) but phase 4 adoption is partial: generated artifacts in
   docs/ssot/generated/tool-surfaces/ are review references, not consumed by lanes, and the --check drift gate is
   not wired into tools-lint/CI. This is the highest-leverage tool-federation item — it stops surface drift at the
@@ -41,13 +41,17 @@ spec: 'Context: docs/kb/agent-tool-federation.md — ssot.tools.yml is the catal
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: con01
   attempts: 1
   task_id: 20261215-184440-context-docs-kb-agent-tool-fed
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261215-184440-context-docs-kb-agent-tool-fed/transcript.json
+    | devin-task-20261215-184440-context-docs-kb-agent-tool-fed.service: Consumed 43.277s CPU time, 316.8M memory
+    peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-15 18:29
   from: chaba
@@ -114,7 +118,14 @@ comms:
     regenerated stale tony_omen/tony_dell artifacts (SEC-2125 allowlist reroute), fixed ssot.mcp-wrappers.yml (added
     michael-ha/mcp-health/icloud allowlist rows, ssh wrappers -> legacy) — verified vs live mcp_config.json on both
     hosts, 0 failures. Devin lane adopted: generate-mcp-con'
+- at: 2026-12-15 18:55
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261215-184440-context-docs-kb-agent-tool-fed/transcript.json
+    | devin-t'
+- at: 2026-12-15 18:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 ref: OPS-2591
 claim:
   since: 2026-12-15 18:44
-  session: 20261215-184440-context-docs-kb-agent-tool-fed
+review_kind: verify
