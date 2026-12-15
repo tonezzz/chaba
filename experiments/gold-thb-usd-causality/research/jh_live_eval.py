@@ -69,6 +69,8 @@ SCORERS = [
     "score_ens3_h5",
     "score_emp_t010_h5",  # mid-tier emp (BT3 term-structure candidates)
     "score_emp_t015_h5",
+    "score_ext_h5",        # extension-vs-200dMA percentile (Jan-2026 autopsy)
+    "score_ensx_h5",       # max(evt, ext) union detector
     "p_evt_h5",           # raw evt prob — only meaningful for Brier
 ]
 
