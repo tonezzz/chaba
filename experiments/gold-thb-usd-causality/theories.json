@@ -153,6 +153,88 @@
       ],
       "pre_registered": true,
       "created_at": "2026-12-14"
+    },
+    {
+      "theory_id": "gold-jump-hazard-regime",
+      "spec_version": "2026-12-15.1",
+      "status": "live",
+      "owner": "gold-lab",
+      "hypothesis": "Jump-hazard regime advisor (BEN-2588): ensx=max(evt,ext200-PIT-rank) is the positioning-aware detector. HOT_EXT (ensx_h5>=0.9 AND ext_h5>=0.9) -> DISTRIBUTE into +0.4/+0.8/+1.2% offer rungs; COLD (ensx_h5<0.5) -> ACCUMULATE into 0/-0.4/-0.8% bid rungs; else HOLD. Regime flag marks jump-risk windows for profit-taking urgency, NOT exit timing — jh_trade_eval showed flat exits lose to buy&hold; the benchmark tests whether rung-level suggestions earn their keep. Emitted daily by advisor_emit.py per leg (XAU_USD, XAU_THB_BG).",
+      "signal_type": "categorical_action",
+      "assets": [
+        "XAU_USD",
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_after_lab_collect",
+      "producers": [
+        "advisor_emit.py"
+      ],
+      "horizons": [
+        "1d",
+        "3d",
+        "5d",
+        "10d",
+        "21d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "hold_flat",
+        "buy_hold_xau_thb",
+        "gold-bias-ladder-trend"
+      ],
+      "success_metrics": {
+        "min_resolved": 60,
+        "level_fill_edge_vs_naive": "> 0 after costs",
+        "decision_value_vs_hold": "> 0 after costs"
+      },
+      "kill_criteria": [
+        "rung fill-rate edge vs buy-hold negative after 60 resolved",
+        "regime actions no better than always-HOLD baseline"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-15"
+    },
+    {
+      "theory_id": "set-buy-zone-ladder",
+      "spec_version": "2026-12-15.1",
+      "status": "live",
+      "owner": "gold-lab",
+      "hypothesis": "SET stock advisor (BEN-2588): names in the daily set_stock_screen BUY_ZONE get a mechanical buy ladder at -3/-6/-9% off screen EOD px (equal tranches). Tests whether screen buy-zone entries + dip ladders beat SET50 buy&hold after SET fees. Emitted daily per qualifying name by advisor_emit.py; asset SET:<T> resolves on data/set50_stocks/<T>.csv closes (OHLC available for fill checks). px=None/out-of-universe names are not emitted.",
+      "signal_type": "categorical_action",
+      "assets": [
+        "SET:*"
+      ],
+      "decision_time": "daily_after_set_screen",
+      "producers": [
+        "advisor_emit.py"
+      ],
+      "horizons": [
+        "5d",
+        "10d",
+        "21d",
+        "63d"
+      ],
+      "cost_model": {
+        "roundtrip_pct": 0.003,
+        "source": "set-fee-estimate-0.15pct-side-plus-slippage"
+      },
+      "baselines": [
+        "hold_flat",
+        "buy_hold_set50"
+      ],
+      "success_metrics": {
+        "min_resolved": 100,
+        "level_fill_edge_vs_naive": "> 0 after costs"
+      },
+      "kill_criteria": [
+        "buy-zone picks underperform SET50 buy&hold after 100 resolved",
+        "ladder fills cluster only in names that kept falling"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-15"
     }
   ],
   "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."

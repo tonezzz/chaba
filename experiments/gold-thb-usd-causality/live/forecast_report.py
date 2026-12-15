@@ -85,6 +85,26 @@ def build_aggregate(preds, ress):
             c["fwd_ret"].append(oc["forward_return_pct"])
         if oc.get("opportunity_cost_bp") is not None:
             c["opp_bp"].append(oc["opportunity_cost_bp"])
+    # level-fill stats per (theory, horizon) — rung ladders (BEN-2588)
+    lf_cells = {}
+    for (pid, h), r in res_by_key.items():
+        p = by_pid.get(pid)
+        if not p or r.get("status") != "resolved":
+            continue
+        fills = ((r.get("outcome") or {}).get("level_fills")) or []
+        if not fills:
+            continue
+        key = (p.get("theory_id") or "?", h)
+        c = lf_cells.setdefault(key, {"buy_n": 0, "buy_hit": 0,
+                                      "sell_n": 0, "sell_hit": 0})
+        for f in fills:
+            if f.get("side") == "buy":
+                c["buy_n"] += 1
+                c["buy_hit"] += int(bool(f.get("filled")))
+            elif f.get("side") == "sell":
+                c["sell_n"] += 1
+                c["sell_hit"] += int(bool(f.get("filled")))
+
     # invalid count per theory
     invalid_by_theory = {}
     for (pid, h), r in res_by_key.items():
@@ -134,6 +154,8 @@ def build_aggregate(preds, ress):
 
     return {
         "cells": {f"{t}|{h}": v for (t, h), v in cells.items()},
+        "level_fills": {f"{t}|{h}": v for (t, h), v
+                        in lf_cells.items()},
         "calibration": cal,
         "invalid_by_theory": invalid_by_theory,
         "open": open_preds,
@@ -185,6 +207,21 @@ def render_md(agg, theories):
         if c["n"]:
             L.append(f"| {lab} | {c['n']} | {pct(c['hits'] / c['n'])} |")
     L.append("")
+    # level fills (rung ladders — BEN-2588)
+    if agg.get("level_fills"):
+        L += ["## Level fills — rung ladders (close-only, conservative)",
+              "",
+              "| theory | horizon | buy fill% | sell fill% |",
+              "|---|---|---|---|"]
+        for key in sorted(agg["level_fills"], key=_cell_key):
+            tid, h = key.split("|")
+            c = agg["level_fills"][key]
+            bs = (f"{pct(c['buy_hit'] / c['buy_n'])} (n={c['buy_n']})"
+                  if c["buy_n"] else "—")
+            ss = (f"{pct(c['sell_hit'] / c['sell_n'])} (n={c['sell_n']})"
+                  if c["sell_n"] else "—")
+            L.append(f"| {tid} | {h} | {bs} | {ss} |")
+        L.append("")
     # champion vs shadow
     L += ["## Champion vs shadow (theories.json)", "",
           "| theory | status | spec | resolved | invalid |", "|---|---|---|---|---|"]

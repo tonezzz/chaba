@@ -121,9 +121,67 @@ def series_for_asset(asset, daily, intra):
     if asset == "USD_THB" or asset == "THB=X":
         return {"kind": "daily", "series": daily["thb"],
                 "legs": {"thb": intra["thb"]}}
+    if asset.startswith("SET:"):
+        # advisor benchmark (BEN-2588): SET:<T> resolves on the
+        # siamchart EOD store — close-only series, same convention as
+        # the gold legs.
+        return {"kind": "daily", "series": set_series(asset[4:]),
+                "legs": {}}
     # default composite baht-gold
     return {"kind": "daily", "series": composite_bg(daily),
             "legs": {"xau": intra["xau"], "thb": intra["thb"]}}
+
+
+_SET_CACHE = {}
+
+
+def set_series(ticker):
+    """{date: close} for one SET ticker from data/set50_stocks/<T>.csv.
+    Cached per process — the resolver sees many predictions per ticker."""
+    if ticker in _SET_CACHE:
+        return _SET_CACHE[ticker]
+    out = {}
+    p = DATA / "set50_stocks" / f"{ticker}.csv"
+    if p.exists():
+        try:
+            with p.open() as f:
+                for r in csv.DictReader(f):
+                    d = (r.get("date") or "").strip()[:10]
+                    c = _f(r.get("close"))
+                    if d and c is not None:
+                        out[d] = c
+        except Exception:
+            pass
+    _SET_CACHE[ticker] = out
+    return out
+
+
+def _level_fills(dlist, closes, start_px, levels):
+    """Per-level fill check over the resolved window (close-only —
+    conservative: intra-day wick touches are missed, disclosed via
+    level_fill_method). Buy fills when a close <= level px, sell when
+    a close >= level px; px = start_px * (1 + offset_pct/100)."""
+    out = []
+    for lv in levels or []:
+        if not isinstance(lv, dict):
+            continue
+        side = lv.get("side")
+        off = _f(lv.get("offset_pct"))
+        if side not in ("buy", "sell") or off is None or not start_px:
+            continue
+        px = start_px * (1 + off / 100.0)
+        hit = None
+        for d, v in zip(dlist, closes):
+            if (side == "buy" and v <= px) or \
+                    (side == "sell" and v >= px):
+                hit = d
+                break
+        out.append({"side": side, "offset_pct": off,
+                    "label": lv.get("label"), "weight": lv.get("weight"),
+                    "px": round(px, 4),
+                    "filled": hit is not None,
+                    "first_fill_date": hit})
+    return out
 
 
 def _last_le(sorted_keys, key):
@@ -139,13 +197,16 @@ def _first_ge(sorted_keys, key):
     return sorted_keys[i] if i < len(sorted_keys) else None
 
 
-def daily_outcome(asset_spec, created, resolve_at, horizon):
+def daily_outcome(asset_spec, created, resolve_at, horizon, levels=None):
     """Resolve one daily-horizon prediction. Returns outcome dict or
     (None, reason)."""
     series = asset_spec["series"]
     if not series:
         return None, "no daily series"
-    dates = sorted(series)
+    dates = asset_spec.get("_dates")
+    if dates is None:
+        dates = sorted(series)
+        asset_spec["_dates"] = dates  # cache for batch callers (backtest)
     cdate = created.date().isoformat()
     rdate = resolve_at.date().isoformat()
     # start: last close dated on/before the prediction date
@@ -167,7 +228,7 @@ def daily_outcome(asset_spec, created, resolve_at, horizon):
     i1 = dates.index(e_key)
     window = [series[d] for d in dates[i0 + 1:i1 + 1]]
     start, end = series[s_key], series[e_key]
-    return {
+    out = {
         "start_ts": f"{s_key}T00:00:00+00:00",
         "end_ts": f"{e_key}T00:00:00+00:00",
         "start_price": round(start, 4),
@@ -175,7 +236,12 @@ def daily_outcome(asset_spec, created, resolve_at, horizon):
         "window_closes": [round(v, 4) for v in window],
         "forward_return_pct": round((end / start - 1) * 100, 4)
         if start else None,
-    }, None
+    }
+    if levels:
+        out["level_fills"] = _level_fills(
+            dates[i0 + 1:i1 + 1], window, start, levels)
+        out["level_fill_method"] = "close_only"
+    return out, None
 
 
 def hourly_outcome(asset_spec, created, resolve_at):
@@ -325,7 +391,9 @@ def resolve_prediction(pred, asset_spec, now):
         if h == "12h":
             outcome, err = hourly_outcome(asset_spec, created, rat_dt)
         else:
-            outcome, err = daily_outcome(asset_spec, created, rat_dt, h)
+            levels = (pred.get("forecast") or {}).get("levels")
+            outcome, err = daily_outcome(asset_spec, created, rat_dt, h,
+                                         levels=levels)
         if outcome is None:
             if err == "intraday collection absent":
                 continue  # feature not deployed — leave open, no invalid

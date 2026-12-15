@@ -122,6 +122,30 @@ def latest_scoreboard() -> dict | None:
     return _jload(cands[-1]) if cands else None
 
 
+def advisors_section() -> dict:
+    """BEN-2588 advisor benchmark — per-theory open/resolved counts +
+    hit rates from ~/gold-eval/forecast/report.json (written 08:10 by
+    gold-forecast-eval, may lag a day). Missing file -> empty section,
+    never kills the pulse."""
+    rep = _jload(GOLD_EVAL / "forecast" / "report.json") or {}
+    theories = {}
+    for key, c in (rep.get("cells") or {}).items():
+        tid, _, h = key.partition("|")
+        t = theories.setdefault(tid, {"cells": {}})
+        n = c.get("n") or 0
+        hits = c.get("hits") or 0
+        t["cells"][h] = {"n": n,
+                         "hit_pct": round(100 * hits / n) if n else None}
+    open_by = {}
+    for p in rep.get("open") or []:
+        tid = p.get("theory_id") or "?"
+        open_by[tid] = open_by.get(tid, 0) + 1
+    return {"generated": rep.get("generated"),
+            "n_predictions": rep.get("n_predictions"),
+            "n_resolutions": rep.get("n_resolutions"),
+            "theories": theories, "open": open_by}
+
+
 def hazard_tail(fname: str) -> dict | None:
     p = LAB_DATA / fname
     if not p.exists():
@@ -504,6 +528,7 @@ def build(date_str: str) -> dict:
             "thai_gold": fetch_thai_gold(),
             "set": setsig,
             "set_suggestions": setsug,
+            "advisors": advisors_section(),
         },
         "coverage": {
             "etoro": "catalog only — no account access",
@@ -638,6 +663,20 @@ def render_md(d: dict) -> str:
             L.append(f"| {r['ticker']} {uni} | {_num(r.get('screen_px'),2)} "
                      f"| {r.get('zone') or '—'} "
                      f"| {_pct(r.get('dist_sma'))} | {bids} | {offs} |")
+
+    adv = sg.get("advisors") or {}
+    if adv.get("n_predictions"):
+        L.append(f"\n### Advisors — forecast benchmark "
+                 f"({str(adv.get('generated') or '?')[:16]})")
+        L.append(f"{adv['n_predictions']} predictions / "
+                 f"{adv['n_resolutions']} resolutions on file")
+        for tid, t in sorted((adv.get("theories") or {}).items()):
+            cells = " ".join(
+                f"{h}:n{c['n']}/{c['hit_pct']}%"
+                for h, c in sorted((t.get("cells") or {}).items()))
+            L.append(f"- **{tid}**: {adv['open'].get(tid, 0)} open · "
+                     f"{cells or 'no resolved yet'}")
+        L.append("- scoreboard: ada-cms `market-theory-benchmark`")
     L.append("\n## Coverage notes")
     for k, v in d["coverage"].items():
         L.append(f"- **{k}**: {v}")
