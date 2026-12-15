@@ -2,7 +2,7 @@ id: repo-sync-recover-wip-rescue-reverts-tra-d05a83
 title: repo-sync-recover WIP-rescue reverts tracked lab data CSVs — gold-thb-usd outputs wiped each full-recover
   run
 column: review
-updated: 2026-12-15 11:35
+updated: 2026-12-15 11:40
 priority: medium
 tags:
 - git
@@ -256,6 +256,14 @@ comms:
   from: chaba
   text: 'merge-sweep: dispatch/20261215-110427-found-via-lab-usd-thb-stale-si conflicts with origin/master: ansible/playbooks/repo-sync-recover.yml
     — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:40
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110427-found-via-lab-usd-thb-stale-si conflicts with origin/master: ansible/playbooks/repo-sync-recover.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:40
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-110427-found-via-lab-usd-thb-stale-si:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -267,6 +275,7 @@ action:
   sweep:
     stale_running: 2026-12-13 18:16
     merge_err: 2026-12-15 11:27
+    conflict_sig: ef3e067af75c|ansible/playbooks/repo-sync-recover.yml
   last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service:
     Failed with result ''exit-code''. | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service: Consumed
     3.151s CPU time.'
@@ -278,3 +287,22 @@ action:
 claim:
   since: 2026-12-15 11:03
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-110427-found-via-lab-usd-thb-stale-si: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: ansible/playbooks/repo-sync-recover.yml. Merge tony-macbook:/home/tony/CascadeProjects/dispatch-wt-20261215-110427-found-via-lab-usd-thb-stale-si
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-15 11:40
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
