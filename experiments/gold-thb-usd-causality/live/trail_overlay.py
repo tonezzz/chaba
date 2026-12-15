@@ -76,14 +76,17 @@ def _gate(df):
     return ((df["score_ensx_h5"] >= HOT) & (df["score_ext_h5"] >= HOT))
 
 
-def trail_frame(df, ret_col, K, reentry):
+def trail_frame(df, ret_col, K, reentry, gate=None):
     """Position series + diagnostics, indexed like df.
 
     Returns DataFrame[pos, state, peak_ratio] where peak_ratio is
     running_peak/current_px (armed) — stop sits at peak_ratio*(1-K)
-    of current price; state in {long, armed, stopped}."""
+    of current price; state in {long, armed, stopped}.
+    gate: optional boolean Series override (default production
+    ensx&ext@0.9) — used by research/jh_gate_eval.py to A/B gates
+    without touching production."""
     n = len(df)
-    gate = _gate(df)
+    gate = _gate(df) if gate is None else gate
     px = (1.0 + df[ret_col]).cumprod().astype(float)
     pos = np.ones(n)
     state = np.array(["long"] * n, dtype=object)
