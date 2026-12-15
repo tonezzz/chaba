@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
 column: backlog
-updated: 2026-12-15 14:09
+updated: 2026-12-15 17:10
 priority: high
 tags:
 - timer-alert
@@ -196,6 +196,14 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
     exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing; attempt limit reached, needs a human'
+- at: 2026-12-15 17:10
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-15 17:10
+  from: local
+  text: 'pub alert: card fail: timer-alert-tony-omen-superseded-branch-audit on idc03 — retry-cap auto re-arms exhausted
+    (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-3f32f9bdbfdd072f]'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -258,3 +266,4 @@ action:
   verified: false
 claim:
   since: 2026-12-15 14:06
+awaiting_action: true
