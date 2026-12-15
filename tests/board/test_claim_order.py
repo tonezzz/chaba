@@ -132,9 +132,14 @@ class RunnerAgentClaimOrderTest(unittest.TestCase):
         m = self.mod
         self.claimed = []
         self._saved = (m.api, m.claimable, m.start_task, m.gpu_preflight,
-                       m.overloaded, m.CAP, m.STARVE_HOURS, m.RETRY_FILE)
+                       m.overloaded, m.CAP, m.STARVE_HOURS, m.RETRY_FILE,
+                       m.FLEET_BRAKE_ENABLED, m.DEVIN_LANE_ON)
         m.CAP = 10
         m.STARVE_HOURS = 12
+        # fleet advisory state (rate-limit brake, devin-lane semaphore)
+        # is real on a live host — never let it gate these unit tests
+        m.FLEET_BRAKE_ENABLED = False
+        m.DEVIN_LANE_ON = False
         self._tmpdir = tempfile.TemporaryDirectory()
         m.RETRY_FILE = Path(self._tmpdir.name) / "retry-ledger.json"
         # the claim ORDER is under test — the live load gate isn't
@@ -154,7 +159,8 @@ class RunnerAgentClaimOrderTest(unittest.TestCase):
     def tearDown(self):
         (self.mod.api, self.mod.claimable, self.mod.start_task,
          self.mod.gpu_preflight, self.mod.overloaded, self.mod.CAP,
-         self.mod.STARVE_HOURS, self.mod.RETRY_FILE) = self._saved
+         self.mod.STARVE_HOURS, self.mod.RETRY_FILE,
+         self.mod.FLEET_BRAKE_ENABLED, self.mod.DEVIN_LANE_ON) = self._saved
         self._tmpdir.cleanup()
 
     def test_claims_drain_in_priority_order(self):

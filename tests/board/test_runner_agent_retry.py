@@ -342,7 +342,8 @@ class ClaimPassGateTest(unittest.TestCase):
         self.m = m
         self._saved = {k: getattr(m, k) for k in (
             "RETRY_FILE", "RETRY_MAX", "STATE_DIR", "HOST", "CAP",
-            "WAITING_GATE", "MAX_LOAD_PC")}
+            "WAITING_GATE", "MAX_LOAD_PC", "FLEET_BRAKE_ENABLED",
+            "DEVIN_LANE_ON")}
         self._tmpdir = tempfile.TemporaryDirectory()
         m.STATE_DIR = Path(self._tmpdir.name)
         m.RETRY_FILE = m.STATE_DIR / "retry-ledger.json"
@@ -351,6 +352,9 @@ class ClaimPassGateTest(unittest.TestCase):
         m.CAP = 2
         m.WAITING_GATE = "off"
         m.MAX_LOAD_PC = 0      # 0 disables the load gate — never overloaded
+        # fleet advisory state is real on a live host — keep it out
+        m.FLEET_BRAKE_ENABLED = False
+        m.DEVIN_LANE_ON = False
         self.claims = []
         self._cards = []
         m.api = lambda path, body=None: (

@@ -183,7 +183,10 @@ class ClaimPassRemoteCapTest(unittest.TestCase):
             "push_guard_reason", "executor_defer_reason",
             "self_stale_reason", "classify_lane", "overloaded",
             "note_defer", "start_task", "claimable", "api",
-            "_note_capacity_skip", "_claim_order")}
+            "_note_capacity_skip", "_claim_order",
+            "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         self._tmpdir = tempfile.TemporaryDirectory()
         m.CAP = 1
         m.REMOTE_CAP = 1

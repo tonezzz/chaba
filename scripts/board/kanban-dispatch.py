@@ -153,6 +153,23 @@ READY_REPORT = Path(os.environ.get(
 READY_FORCE_S = int(os.environ.get("KANBAN_DISPATCH_READY_FORCE_S",
                                    "900"))
 
+# Fleet devin-lane semaphore (OPS-2527, card
+# devins-lane-serialization-global-concurr-9b0ff1) — every claim this
+# dispatcher makes launches devin-dispatch, so the fleet-shared Devin
+# API quota is exactly its lane. board-api /devin-lane is the
+# authority: a global cap on live devin sessions, the mirrored devin
+# brake (fleet holds bind even after this host's LOCAL cooldown
+# expires — the thundering-herd fix), a deterministic per-host
+# staggered release, and per-day metrics. Advisory by contract —
+# unreachable/404/error fails OPEN (today's behavior);
+# KANBAN_DEVIN_LANE=0 opts this host out. Non-devin claims never
+# reach this file (executor!=devin and staged lane_envelopes are
+# skipped before mark_start).
+DEVIN_LANE_ON = os.environ.get("KANBAN_DEVIN_LANE", "1") != "0"
+DEVIN_LANE_TIMEOUT_S = int(os.environ.get(
+    "KANBAN_DEVIN_LANE_TIMEOUT_S", "10"))
+DEVIN_LANE_TTL_S = int(os.environ.get("KANBAN_DEVIN_LANE_TTL_S", "900"))
+
 # Bounded auto re-arm for retry-cap parks (OPS-2463 evidence
 # 2026-12-15): a card parked at its attempt cap — action.status
 # failed/held, written by board-api do_claim/do_finish/do_action-queue
@@ -185,6 +202,155 @@ def ratelimit_record(unit: str, sig: str) -> None:
         RATELIMIT_FILE.write_text(json.dumps(log))
     except OSError:
         pass
+    # OPS-2527: this dispatcher only runs devin units, so every local
+    # cooldown is a devin-family event — share it on the fleet brake
+    # (runner-agent parity). The /devin-lane gate mirrors it, so every
+    # host holds devin claims for the SAME window instead of each
+    # local cooldown expiring into a thundering herd. Best-effort —
+    # failure degrades to local-only.
+    fleet_brake_post("devin", sig, unit)
+
+
+def fleet_brake_post(family: str, sig: str, unit: str) -> None:
+    """Best-effort POST to board-api /brake (advisory). Never raises,
+    never blocks the survey/finish path — mirrors runner-agent."""
+    body = {"host": HOST, "family": family, "sig": str(sig)[:120],
+            "ttl_s": RATELIMIT_COOLDOWN_S}
+    try:
+        req = urllib.request.Request(
+            API + "/brake", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(
+                req, timeout=DEVIN_LANE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if not res.get("ok"):
+            print(f"warn: fleet brake POST rejected: "
+                  f"{str(res.get('error') or res)[:200]}")
+    except Exception as e:
+        print(f"warn: fleet brake POST failed "
+              f"({type(e).__name__}: {e}) — local brake still active")
+
+
+def _devin_lane_post(op: str, body: dict | None = None) -> dict | None:
+    """Best-effort POST to board-api /devin-lane — the fleet
+    devin-session semaphore (OPS-2527). Never raises: transport
+    error, non-200, or a pre-endpoint board-api (404) returns None and
+    the caller behaves exactly as today. Advisory — a dead semaphore
+    must not stall the fleet."""
+    if not DEVIN_LANE_ON:
+        return None
+    payload = {"op": op, "host": HOST, "owner": "kanban-dispatch"}
+    payload.update(body or {})
+    try:
+        req = urllib.request.Request(
+            API + "/devin-lane", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(
+                req, timeout=DEVIN_LANE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if not isinstance(res, dict):
+            return None
+        if res.get("error"):
+            print(f"warn: devin-lane {op} rejected: "
+                  f"{str(res['error'])[:160]}")
+            return None
+        return res
+    except Exception as e:
+        if "404" not in str(e):
+            print(f"warn: devin-lane {op} failed "
+                  f"({type(e).__name__}: {e}) — lane ungated")
+        return None
+
+
+def devin_lane_status() -> dict | None:
+    """GET-side snapshot of the fleet semaphore for this host:
+    {gate, cap, inflight, would_deny, retry_after_s}. None on any
+    failure — callers fail open."""
+    return _devin_lane_post("status")
+
+
+def devin_lane_gate_reason() -> str:
+    """'' when the fleet semaphore would grant THIS host a new devin
+    claim now, else the deny reason — the claim_pass_gate/verdict
+    projection of /devin-lane (hold -> stagger -> cap)."""
+    st = devin_lane_status()
+    if not st:
+        return ""
+    if not st.get("gate"):
+        return ""
+    why = str(st.get("would_deny") or "")
+    if not why:
+        return ""
+    retry = int(st.get("retry_after_s") or 0)
+    return {"rate_limit_hold":
+            f"fleet devin rate-limit hold active "
+            f"(~{max(1, retry // 60)}m left)",
+            "stagger":
+            f"staggered release window (~{max(1, retry)}s left)",
+            "cap": "fleet devin concurrency cap reached"}.get(
+                why, f"devin-lane gate: {why}")
+
+
+def devin_lane_slots() -> int | None:
+    """New devin leases this pass may still win fleet-wide, or None
+    when ungated (disabled/cap-less/unreachable — today's behavior).
+    would_deny already folds hold+stagger+cap, so a nonzero answer
+    means the gate granted this host and cap-inflight slots remain."""
+    st = devin_lane_status()
+    if not st or not st.get("gate"):
+        return None
+    try:
+        cap = int(st.get("cap") or 0)
+        inflight = int(st.get("inflight") or 0)
+    except (TypeError, ValueError):
+        return None
+    if cap <= 0 or st.get("would_deny"):
+        return 0
+    return max(0, cap - inflight)
+
+
+def devin_lane_acquire(cid: str) -> tuple[bool, str]:
+    """Atomic grant for a NEW devin claim before devin-dispatch start.
+    (True, '') = proceed — granted, refresh, gate disabled, or
+    fail-open. (False, reason) = the fleet semaphore denied."""
+    res = _devin_lane_post("acquire",
+                           {"key": cid, "ttl_s": DEVIN_LANE_TTL_S,
+                            "card": cid})
+    if res is None:
+        return True, ""
+    if res.get("granted"):
+        return True, ""
+    reason = str(res.get("reason") or "cap")
+    retry = int(res.get("retry_after_s") or 0)
+    msg = {"rate_limit_hold":
+           f"fleet devin rate-limit hold active "
+           f"(~{max(1, retry // 60)}m left)",
+           "stagger":
+           f"staggered release window (~{max(1, retry)}s left)",
+           "cap": "fleet devin concurrency cap reached — "
+                  "another session holds the slot"}.get(
+                      reason, f"devin-lane gate: {reason}")
+    return False, msg
+
+
+def devin_lane_release(cid: str, ok: bool | None = None) -> None:
+    """Free the fleet lease for a finished/abandoned devin claim.
+    ok feeds completed/failed counters; None = ended without a
+    verdict. Idempotent server-side — safe on every terminal path."""
+    _devin_lane_post("release", {"key": cid, "ok": ok})
+
+
+def devin_lane_presence(active: list) -> None:
+    """Heartbeat the semaphore with this host's live devin claims —
+    [{key: cid, card: cid, unit: task_id}]. Refreshes lease TTLs and
+    adopts sessions that predate the gate; the server drops leases
+    this owner stops reporting. Only RUNNING claims with a task_id
+    are reported: a 'starting' card has no session yet and must not
+    hold a lease its own acquire would then refresh past the gate."""
+    if not DEVIN_LANE_ON:
+        return
+    _devin_lane_post("presence",
+                     {"active": active, "ttl_s": DEVIN_LANE_TTL_S})
 
 
 def ratelimit_reason() -> str:
@@ -1068,6 +1234,17 @@ def start_pending(path: Path) -> str:
         env["DISPATCH_PROFILE"] = dr.card_profile(card)
     if a.get("target_host"):
         env["DISPATCH_TARGET_HOST"] = str(a["target_host"])
+    # OPS-2527 fleet devin semaphore: acquire the lease BEFORE the
+    # devin-dispatch launch — the card is already marked 'starting'
+    # (phase A burned its attempt under the lock where no network is
+    # allowed), so a deny reverts it honestly in _lane_defer_revert:
+    # attempts -1, status re-queued, no retry budget spent on a gate
+    # that never launched anything. The A0 slot pre-filter makes this
+    # the rare race path (another host took the last slot meanwhile).
+    cid = card.get("id") or path.stem
+    granted, why = devin_lane_acquire(cid)
+    if not granted:
+        return _lane_defer_revert(path, cid, why)
     r = sh([DISPATCH, "start", repo, task], timeout=120, env=env)
 
     def apply():
@@ -1104,6 +1281,38 @@ def start_pending(path: Path) -> str:
             comms_add(card, "chaba", msg)
         save_card(path, card)
         return f"dispatched {task_id}"
+    out = _with_lock(apply)
+    if out == "dispatch failed":
+        # lease release stays OUTSIDE the card flock — the semaphore
+        # POST is network, and network under the lock is the 2026-11-17
+        # convoy rule. Idempotent/no-op when acquire failed open.
+        devin_lane_release(cid, ok=False)
+    return out
+
+
+def _lane_defer_revert(path: Path, cid: str, why: str) -> str:
+    """Phase-B devin-lane deny (OPS-2527): phase A already mark_start'ed
+    the card — attempt burned, status 'starting', runner=HOST. Hand it
+    back honestly instead of launching anyway or failing the claim:
+    attempts -1 (the gate never ran a session, so it isn't an attempt),
+    status re-queued, claim fields cleared, column back to backlog,
+    debounced defer note for the board. Next pass re-claims when the
+    semaphore grants — hold/stagger/cap all self-expire."""
+    def apply():
+        card = load_card(path)  # re-read — API may have touched it
+        a = _ensure_act(card)
+        if a.get("status") != "starting" or a.get("runner") != HOST:
+            return "claim moved on — nothing to revert"
+        a["attempts"] = max(0, int(a.get("attempts") or 0) - 1)
+        a["status"] = "queued"
+        a.pop("runner", None)
+        a.pop("task_id", None)
+        _ensure_claim(card).pop("session", None)
+        if card.get("column") == "doing":
+            card["column"] = "backlog"
+        _defer_note(path, card, f"fleet devin-lane gate: {why}")
+        save_card(path, card)
+        return f"devin-lane deferred — {why[:120]}"
     return _with_lock(apply)
 
 
@@ -1228,7 +1437,15 @@ def claim_pass_gate(pol: dict, pf_env: dict) -> str:
     pf_fails = wc.preflight({"recoverability": "R0"}, pf_env)
     if pf_fails:
         return "waiting-cards preflight: " + "; ".join(pf_fails)
-    return ratelimit_reason()
+    rl = ratelimit_reason()
+    if rl:
+        return rl
+    # OPS-2527: the fleet devin semaphore is the pass-level gate for
+    # the hold/stagger/cap reasons the local cooldown can't see — a
+    # fleet brake armed by ANY host binds here even after this host's
+    # local window expired, and the staggered release keeps the whole
+    # queue from claiming in the same second. Advisory/fail-open.
+    return devin_lane_gate_reason()
 
 
 def _claim_epoch(card: dict) -> int:
@@ -1383,6 +1600,10 @@ def verdict_pass() -> None:
 
 def main() -> int:
     starts, merges, remote = [], [], []
+    lane_releases = []  # (cid, ok) — devin-lane lease frees, flushed
+                        # in phase B: the release POST is network and
+                        # network under the card flock is the convoy
+                        # rule (finish_one runs inside it)
     changed = False
     # Phase A0 — lock-free: every probe that used to run under the card
     # flock (systemctl/journalctl per running card, git push --dry-run,
@@ -1410,6 +1631,12 @@ def main() -> int:
     except Exception:
         fleet = {}
     active_base = active_tasks()
+    # OPS-2527: fleet devin-lane slots for this pass — how many NEW
+    # leases the semaphore will still grant (None = ungated). The
+    # per-claim acquire in start_pending stays authoritative; this is
+    # the pre-filter that keeps mark_start from burning attempts on
+    # cards the cap would deny a moment later.
+    lane_slots = devin_lane_slots()
     # Probe survey for cards currently 'running' on THIS host:
     # unit_state (systemctl is-active), exit evidence (systemctl show /
     # journalctl) and the git session probe — finish_one consumes them
@@ -1441,6 +1668,31 @@ def main() -> int:
         _sess = session_probe(_c) \
             if os.environ.get("KANBAN_AUTOMERGE", "1") == "0" else None
         unit_survey[_tid] = (_tid, _st, _ex[0], _ex[1], _sess)
+    # OPS-2527 presence heartbeat: report this host's RUNNING devin
+    # claims (task_id stamped = a session actually launched) so the
+    # fleet semaphore refreshes their leases and counts them against
+    # the cap. 'starting' cards are deliberately excluded — no session
+    # exists yet and a presence-created lease would let their own
+    # acquire refresh past the gate. Same host+runner filter as the
+    # /ready active list; lease keys are (host,cid) so a session also
+    # claimed via runner-agent counts once, not twice.
+    try:
+        _lane_active = []
+        for _p2, _c2 in prescan:
+            _a2 = _act(_c2)
+            if _a2.get("status") != "running":
+                continue
+            if _a2.get("runner") not in (None, "", HOST):
+                continue
+            _tid2 = str(_a2.get("task_id") or "")
+            if not _tid2:
+                continue
+            _cid2 = _c2.get("id") or _p2.stem
+            _lane_active.append({"key": _cid2, "card": _cid2,
+                                 "unit": _tid2[:160]})
+        devin_lane_presence(_lane_active)
+    except Exception as e:
+        print(f"warn: devin-lane presence failed: {e}")
     # Warm the push-probe cache for every repo in play — the claim gates
     # inside the lock then read cache, never the 45s network probe.
     for _p, _c in prescan:
@@ -1625,6 +1877,19 @@ def main() -> int:
                 if active_base + claimed >= HOST_CAP:
                     print(f"{card['id']}: skipped — host cap {HOST_CAP}")
                     continue
+                if lane_slots is not None and claimed >= lane_slots:
+                    # OPS-2527: the fleet semaphore has no slot left
+                    # for another NEW devin claim this pass — defer
+                    # BEFORE mark_start so no attempt is burned. The
+                    # pass-level gate already cleared hold/stagger;
+                    # this is the cap-slot remainder.
+                    changed |= _defer_note(
+                        p, card,
+                        f"fleet devin-lane cap — {lane_slots} slot(s) "
+                        "left this pass (global semaphore, OPS-2527)")
+                    print(f"{card['id']}: skipped — devin-lane "
+                          f"slots {lane_slots}")
+                    continue
                 mark_start(p, card)
                 bump_claims(state_file)
                 save_card(p, card)
@@ -1644,6 +1909,16 @@ def main() -> int:
                     continue
                 save_card(p, card)
                 changed = True
+                # OPS-2527: the session ended — free its fleet lease.
+                # ok mirrors the card's post-finish status (done =
+                # completed; queued/failed requeue = failed; a
+                # runner-owned deferred closeout = ended, no verdict).
+                _fst = _act(card).get("status")
+                lane_releases.append(
+                    (card.get("id") or p.stem,
+                     True if _fst == "done"
+                     else False if _fst in ("queued", "failed")
+                     else None))
                 if (_act(card)).get("merge_pending"):
                     merges.append(p)
                 print(f"{card['id']}: {msg}")
@@ -1656,7 +1931,9 @@ def main() -> int:
                     changed = True
                     print(f"{card['id']}: {msg}")
     # Phase B — lock released: slow ops (devin-dispatch start, git merge,
-    # runner liveness probes).
+    # runner liveness probes, semaphore lease frees).
+    for _rcid, _rok in lane_releases:
+        devin_lane_release(_rcid, ok=_rok)
     if remote:
         changed |= sweep_dead_runners(remote)
     for p in starts:

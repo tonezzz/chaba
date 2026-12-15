@@ -676,6 +676,26 @@ FLEET_BRAKE_TIMEOUT_S = int(os.environ.get(
     "RUNNER_FLEET_BRAKE_TIMEOUT_S", "10"))
 FLEET_BRAKE_ENABLED = os.environ.get(
     "RUNNER_FLEET_BRAKE", "1") != "0"
+
+# --- fleet devin-lane semaphore (OPS-2527, card
+# devins-lane-serialization-global-concurr-9b0ff1) -------------------
+# Tony directive 2026-12-15: 'test by doing devin lane one by one, and
+# hold out when hit the limit.' The fleet-shared Devin API quota trips
+# ~30min holds; every host's LOCAL cooldown expires independently and
+# the whole queued board claims at once -> thundering herd -> quota
+# trips again. board-api /devin-lane is the authority: a global cap on
+# live devin sessions, the mirrored devin brake (a host whose local
+# cooldown already expired still waits out the fleet window), and a
+# deterministic per-host staggered release so the queue drains one
+# host at a time. Same advisory contract as /brake — unreachable,
+# error, or a pre-endpoint board-api fails OPEN (today's behavior);
+# RUNNER_DEVIN_LANE=0 opts this host out entirely. Non-devin lanes
+# (opencode/claude/script/container/kk_mac/nlm) never call the door.
+DEVIN_LANE_ON = os.environ.get("RUNNER_DEVIN_LANE", "1") != "0"
+DEVIN_LANE_TIMEOUT_S = int(os.environ.get(
+    "RUNNER_DEVIN_LANE_TIMEOUT_S", "10"))
+DEVIN_LANE_TTL_S = int(os.environ.get(
+    "RUNNER_DEVIN_LANE_TTL_S", "900"))
 WD_ON = _env_on("RUNNER_GPU_WATCHDOG")
 WD_NICE = int(os.environ.get("RUNNER_WATCHDOG_NICE", "19"))
 WD_CPU_QUOTA = os.environ.get("RUNNER_WATCHDOG_CPU_QUOTA", "30%")
@@ -3084,6 +3104,13 @@ def _enter_awaiting(cid: str, ent: dict, question: str,
     /action finish — do_finish(ok=False) burns retries and auto-requeues,
     and a blocked job is not a failed job."""
     rid = f"job-input-{cid}-{int(time.time())}"
+    # OPS-2527: the devin session ended when it parked — free the fleet
+    # lease now instead of holding the cap slot until presence stops
+    # refreshing it. Checked BEFORE job_awaiting is stamped (the flag
+    # excludes parked claims from presence). A resume re-acquires
+    # inside start_task.
+    if _st_uses_devin(ent):
+        devin_lane_release(cid)
     ent["job_awaiting"] = {
         "question": question,
         "at": datetime.now(timezone.utc).isoformat(),
@@ -4821,6 +4848,19 @@ def start_task(card: dict, typ: str) -> tuple:
             props.append(f"--property=RuntimeMaxSec={dmax}")
         if props:
             env["DISPATCH_UNIT_PROPS"] = " ".join(props)
+    if typ == "dispatch" and dispatch_bin == DISPATCH:
+        # OPS-2527 fleet semaphore, second gate: claims that reach the
+        # devin-dispatch launch WITHOUT a pre-acquired lease — kk_mac/
+        # claude try-first fallbacks, awaiting-input resumes, zombie
+        # restarts — still pass here. The common path pre-acquired in
+        # claim_pass and this call is an idempotent refresh on the same
+        # (host, owner, cid) lease; a deny fails the start and the
+        # caller's finish path reports it like any start failure.
+        # claude-dispatch (dispatch_bin == CLAUDE_DISPATCH) is a
+        # different provider pool and never calls the door.
+        granted, why = devin_lane_acquire(cid)
+        if not granted:
+            return "", "", f"devin-lane gate: {why}"
     r = sh(argv, timeout=180, env=env)
     if r.returncode != 0:
         return "", "", (r.stderr or r.stdout).strip()[:240]
@@ -4854,6 +4894,8 @@ def finish_pass(st: dict) -> bool:
                 # A human moved the card on (hold/retry/close) — release
                 # the local claim instead of polling a stale answer.
                 ent.pop("job_awaiting", None)
+                if _st_uses_devin(ent):
+                    devin_lane_release(cid)
                 del st[cid]
                 changed = True
                 continue
@@ -5042,6 +5084,8 @@ def finish_pass(st: dict) -> bool:
         err = resp.get("error") or ""
         if not err or "not running" in err or "claimed by" in err \
                 or "no card" in err:
+            if _st_uses_devin(ent):
+                devin_lane_release(cid, ok=bool(ok))
             del st[cid]  # reported, or card moved on — stop tracking
             changed = True
             if ok:
@@ -5414,6 +5458,102 @@ def ratelimit_blocked_merged() -> tuple[set, set, set]:
     return local | fleet, local, fleet
 
 
+# --- fleet devin-lane semaphore client (OPS-2527) --------------------
+
+def _devin_lane_post(op: str, body: dict | None = None) -> dict | None:
+    """Best-effort POST to board-api /devin-lane. Never raises, never
+    blocks the lane: transport error, non-200, or a pre-endpoint
+    board-api (404) returns None and the caller behaves exactly as
+    today. The endpoint is advisory — a dead semaphore must not stall
+    the fleet."""
+    if not DEVIN_LANE_ON:
+        return None
+    payload = {"op": op, "host": HOST, "owner": "runner-agent"}
+    payload.update(body or {})
+    try:
+        req = urllib.request.Request(
+            API + "/devin-lane", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(
+                req, timeout=DEVIN_LANE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if not isinstance(res, dict):
+            return None
+        if res.get("error"):
+            print(f"warn: devin-lane {op} rejected: "
+                  f"{str(res['error'])[:160]}")
+            return None
+        return res
+    except Exception as e:
+        if "404" not in str(e):
+            print(f"warn: devin-lane {op} failed "
+                  f"({type(e).__name__}: {e}) — lane ungated")
+        return None
+
+
+def devin_lane_acquire(cid: str) -> tuple[bool, str]:
+    """Atomic grant for a NEW devin claim before /action do=claim.
+    (True, '') = proceed — granted, idempotent refresh, gate disabled,
+    or fail-open. (False, reason) = the fleet semaphore denied; the
+    caller holds the card queued with the reason on the board."""
+    res = _devin_lane_post("acquire",
+                           {"key": cid, "ttl_s": DEVIN_LANE_TTL_S,
+                            "card": cid})
+    if res is None:
+        return True, ""
+    if res.get("granted"):
+        return True, ""
+    reason = str(res.get("reason") or "cap")
+    retry = int(res.get("retry_after_s") or 0)
+    msg = {"rate_limit_hold":
+           f"fleet devin rate-limit hold active "
+           f"(~{max(1, retry // 60)}m left)",
+           "stagger":
+           f"staggered release window (~{max(1, retry)}s left)",
+           "cap": "fleet devin concurrency cap reached — "
+                  "another host's session holds the slot"}.get(
+                      reason, f"devin-lane gate: {reason}")
+    return False, msg
+
+
+def devin_lane_release(cid: str, ok: bool | None = None) -> None:
+    """Free this host's lease for a finished/abandoned devin claim.
+    ok feeds the server's completed/failed counters; None = ended
+    without a verdict (claim moved on, parked awaiting input)."""
+    _devin_lane_post("release", {"key": cid, "ok": ok})
+
+
+def _st_uses_devin(ent: dict) -> bool:
+    """True when a tracked claim is (or was) a devin-dispatch session —
+    the devin_lane flag set at claim time is authoritative; state
+    written before the gate falls back to executor+unit shape
+    (claude-dispatch units share the devin-task- name, so ex must not
+    be 'claude'). Parked awaiting-input claims hold no session and are
+    never reported."""
+    if not isinstance(ent, dict) or ent.get("job_awaiting"):
+        return False
+    if "devin_lane" in ent:
+        return bool(ent.get("devin_lane"))
+    ex = str(ent.get("ex") or "")
+    if ex and ex != "devin":
+        return False
+    return str(ent.get("unit") or "").startswith("devin-task-")
+
+
+def devin_lane_presence(st: dict) -> None:
+    """Reconcile this host's devin leases with the claims actually
+    tracked — refreshes TTLs, adopts pre-gate sessions the cap should
+    still count, drops finished ones. One small POST per pass;
+    fail-open like every advisory write here."""
+    if not DEVIN_LANE_ON:
+        return
+    active = [{"key": cid, "card": cid,
+               "unit": str(ent.get("unit") or "")[:160]}
+              for cid, ent in st.items() if _st_uses_devin(ent)]
+    _devin_lane_post("presence",
+                     {"active": active, "ttl_s": DEVIN_LANE_TTL_S})
+
+
 def overloaded(pc: float | None = None) -> bool:
     """5-min load per core above the cap → don't claim new work.
 
@@ -5530,6 +5670,34 @@ def claim_executor(card: dict) -> str:
             if kk_tc:
                 return "kk_mac_local" if kk_mac_servable() else ""
     return ""
+
+
+def _claim_uses_devin(card: dict, typ: str) -> bool:
+    """True when this claim's start_task will launch devin-dispatch —
+    the fleet-shared Devin API quota OPS-2527 serializes. Mirrors
+    claim_executor + start_task's route resolution: a resolved
+    non-devin executor (opencode/claude/nlm/script/kk_mac served)
+    never touches it; '' and 'devin' do. The kk_mac/claude try-firsts
+    that fall back resolve to '' here and are gated like any devin
+    claim — a servable kk_mac_local claim stays ungated (remote lane)
+    and any mid-start fallback is caught by start_task's own acquire.
+    The opencode lane check mirrors start_task's `not ex` branch so a
+    litellm-routed claim doesn't hold a devin slot it never uses."""
+    if typ != "dispatch":
+        return False
+    ex = claim_executor(card)
+    if ex == "devin":
+        return True
+    if ex:
+        return False
+    a = _act(card)
+    lane = str(a.get("lane") or "")
+    if not lane:
+        lane = classify_lane(card)
+    if lane in LANE_MODELS and OPENCODE_LANES and \
+            (card_profile(card) or LANE_PROFILES.get(lane)):
+        return False
+    return True
 
 
 def _cap_counts(st: dict) -> tuple:
@@ -5939,14 +6107,31 @@ def claim_pass(st: dict) -> bool:
                 claim_body["model"] = a.get("model", "")
                 if lane_src:
                     claim_body["lane_source"] = lane_src
+        # OPS-2527 fleet devin semaphore: a NEW devin claim must hold a
+        # lease BEFORE the atomic /action claim — acquiring after the
+        # claim would leave a won-but-unlaunchable card to fail (and
+        # burn a retry) when the cap is full. Deny keeps the card
+        # queued with the gate reason on the board; the semaphore is
+        # advisory so api errors fail open. lane_held tracks whether
+        # THIS claim took a lease (release on claim/start failure).
+        lane_held = False
+        if DEVIN_LANE_ON and _claim_uses_devin(card, typ):
+            lane_held, lane_why = devin_lane_acquire(cid)
+            if not lane_held:
+                note_defer(card, "devin-lane", lane_why)
+                continue
         resp = api("/action", claim_body)
         if resp.get("error"):
             # rejections (lost race, already running on a stale view)
             # and lost responses were previously invisible in the journal
             print(f"{cid}: claim POST failed: {resp['error'][:160]}")
+            if lane_held:
+                devin_lane_release(cid)
             continue  # lost the race or rejected — next card
         unit, tid, err = start_task(card, typ)
         if err:
+            if lane_held:
+                devin_lane_release(cid)
             api("/action", {"id": cid, "do": "finish", "host": HOST,
                             "ok": False, "result": f"start failed: {err}"})
             retry_record_failure(cid, card)
@@ -5994,8 +6179,19 @@ def claim_pass(st: dict) -> bool:
         # carry the executor that ACTUALLY runs so _cap_counts draws
         # from the right class next pass.
         ex_actual = claim_executor(card)
+        # OPS-2527: the lease/presence flag follows what ACTUALLY
+        # launched — a devin-task- unit on the devin executor path.
+        # claude-dispatch shares the devin-task- name but ex_actual is
+        # 'claude'; opencode/script/container units never match. A
+        # speculative acquire that routed elsewhere releases now
+        # instead of holding the fleet slot until TTL.
+        uses_devin = unit.startswith("devin-task-") and \
+            ex_actual in ("", "devin")
+        if lane_held and not uses_devin:
+            devin_lane_release(cid)
         st[cid] = {"unit": unit, "type": typ, "tid": tid,
                    "at": int(time.time()), "ex": ex_actual,
+                   "devin_lane": uses_devin,
                    "gpu": "gpu" in set((_act(card))
                                       .get("labels") or [])}
         if ex_actual in REMOTE_EXECUTORS:
@@ -6371,6 +6567,10 @@ def main() -> int:
                | reconcile_pass(st) | claim_pass(st))
     verdict_pass(st)
     wt_sweep_pass()
+    # OPS-2527: heartbeat the fleet devin semaphore with the claims
+    # actually tracked — refreshes lease TTLs, adopts pre-gate
+    # sessions, drops finished ones. Advisory/fail-open.
+    devin_lane_presence(st)
     if changed:
         save_state(st)
     return 0

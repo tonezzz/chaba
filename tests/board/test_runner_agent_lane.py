@@ -413,7 +413,8 @@ class ClaimPassLaneTest(unittest.TestCase):
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "1"
         self._saved = {k: getattr(m, k) for k in
-                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES")}
+                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES",
+                        "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -424,6 +425,9 @@ class ClaimPassLaneTest(unittest.TestCase):
         m.dr_module = lambda: None
         m.OPENCODE_LANES = False  # hermetic: unstaged-opencode hold is
         # env-dependent; this test is about lane classification, not the hold
+        # fleet advisory state is real on a live host — keep it out
+        m.FLEET_BRAKE_ENABLED = False
+        m.DEVIN_LANE_ON = False
         m.push_capable = lambda repo: True
         signal.alarm(10)
         m.gpu_preflight = lambda card: ""
@@ -519,7 +523,8 @@ class ClaimPassScriptOnlyTest(unittest.TestCase):
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "0"
         self._saved = {k: getattr(m, k) for k in
-                       ("DISPATCH", "RETRY_FILE")}
+                       ("DISPATCH", "RETRY_FILE",
+                        "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -528,6 +533,8 @@ class ClaimPassScriptOnlyTest(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         m.RETRY_FILE = Path(self._tmpdir.name) / "retry-ledger.json"
         m.dr_module = lambda: None
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         m.push_capable = lambda repo: True
         m.gpu_preflight = lambda card: ""
         m.classify_lane = lambda card: "paid_frontier"
@@ -620,7 +627,8 @@ class ClaimPassClaudeRouteTest(unittest.TestCase):
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "1"
         self._saved = {k: getattr(m, k) for k in
-                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES")}
+                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES",
+                        "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -629,6 +637,8 @@ class ClaimPassClaudeRouteTest(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         m.RETRY_FILE = Path(self._tmpdir.name) / "retry-ledger.json"
         m.OPENCODE_LANES = False
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         m.push_capable = lambda repo: True
         m.gpu_preflight = lambda card: ""
         m.overloaded = lambda: False
