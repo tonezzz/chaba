@@ -1,7 +1,7 @@
 id: devins-lane-serialization-global-concurr-9b0ff1
 title: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
-column: doing
-updated: 2026-12-15 12:36
+column: review
+updated: 2026-12-15 12:37
 priority: high
 tags:
 - dispatch
@@ -36,12 +36,15 @@ spec: 'Tony directive 2026-12-15: ''what if we test by doing devin lane one by o
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: tony-macbook
   attempts: 1
   task_id: 20261215-115801-tony-directive-2026-12-15-what
+  result: 'exit=0 devin-dispatch/tasks/20261215-115801-tony-directive-2026-12-15-what/transcript.json | devin-task-20261215-115801-tony-directive-2026-12-15-what.service:
+    Consumed 9min 19.805s CPU time over 38min 43.547s wall clock time, 1015.8M memory peak.'
+  verified: false
 ref: OPS-2527
 comms:
 - at: 2026-12-15 11:57
@@ -94,6 +97,22 @@ comms:
     sha1 stagger after brake expiry, devin-family /brake mirror w/ hold_s accounting, per-ICT-day stats claims/denied_*/completed/failed/rate_limits/hold_s
     14d); runner-agent acquire-before-claim + presence/release; kanban-dispatch slot gate + acquire/_lane_defer_revert
     + phas'
+- at: 2026-12-15 12:37
+  from: tony-macbook
+  text: 'finished (ok): exit=0 devin-dispatch/tasks/20261215-115801-tony-directive-2026-12-15-what/transcript.json
+    | devin-task-20261215-115801-'
+- at: 2026-12-15 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 12:37
+  from: chaba
+  text: pushed dispatch/20261215-115801-tony-directive-2026-12-15-what to origin
+- at: 2026-12-15 12:37
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 12:37
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-15 11:57
-  session: 20261215-115801-tony-directive-2026-12-15-what
+review_kind: verify
