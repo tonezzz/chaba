@@ -342,6 +342,21 @@ servers:
       ''playlive'' key at it via .devin/mcp_config.local.json; interactive
       sessions keep this full allowlist.
 
+      ada-ocb lane (2026-12-15, card give-ada-ocb-opencode-on-idc02-the-playl):
+      idc02 ~/.config/opencode-serve/opencode.json (OpenChamber serve,
+      OPENCODE_CONFIG) carries a playlive entry routed through
+      mcp-allowlist.py + allowlist.playlive.json — the idc02 host override
+      under ansible/files/idc02/mcp-scripts/ (shared allowlist hardcodes
+      PLAYLIVE_HOSTS_FILE=~/CascadeProjects/chaba-tony-dell which does not
+      exist on idc02; the override points at ~/CascadeProjects/chaba).
+      deploy-mcp-scripts.yml idc02 matrix ships playlive-hosts-loader.py +
+      that allowlist. The legacy ~/.config/opencode/opencode.json entry
+      stays disabled (dead scripts/mcp-scripts/ path). Host-local wiring —
+      covered by the suppressed mcp-idc02-undeclared-configured finding;
+      deliberately NOT an ssot.tools.yml opencode: row (the generated
+      ada-ocb/opencode.mcp.json models ada-voice''s canonical
+      opencode/opencode.json, where host-absolute commands do not belong).
+
       '
     config_files:
     - devin: true
