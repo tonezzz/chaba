@@ -1,0 +1,70 @@
+== VI-Quant Stock Assessment — Master Index (2026-12-13) ==
+
+'''What this is:''' the entry point for the whole ThaiVI-inspired stock assessment system we built. Start here, then follow the reading path. Everything below is real, validated work — not theory.
+
+=== The one-paragraph version ===
+
+We took the Thai Value Investor (ThaiVI) doctrine — buy wonderful businesses cheap, hold long — and turned it into a repeatable machine-assisted process: a '''score''' ranks ~150 Thai+US stocks on business quality, a '''gate''' picks the few worth a human's time, a '''deep-read''' checks what the numbers might hide, and a '''paper portfolio''' proves (or kills) the edge with real tracked quarters. Backtest verdict: the Thai sleeve showed ~+7pp/yr gross vs the SET universe; the US sleeve showed nothing. Live experiment running since 2026-12-13.
+
+=== Reading path (in order) ===
+
+#LessonWhat you learn
+1[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AVortex-Indicator-Vi-Trading-Strategy Vortex Indicator (VI) Trading Strategy]The technical timing tool — despite the confusing name, VI+ / VI− are trend signals, not "value investing"
+2[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AVi-Quant-Hybrid-Framework VI-Quant Hybrid Framework]How fundamentals (Layer 1) + technicals (Layer 2) combine into buy decisions
+3[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AFinancial-Statement-Deep-Read-Layer Financial-Statement Deep-Read Layer]The trader-friend's method: profit-vs-cash, capex plans, hidden debts — machine flags + human checklist
+4[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AVi-Score-Backtest-V0-Methodology-Results VI-Score Backtest v0 — Methodology & Results]How we test whether a score actually predicts returns (point-in-time, no lookahead)
+5[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AVi-Quant-Framework-Full-Arc-Verdict VI-Quant Framework — Full Arc Verdict]The capstone: what was built, what the backtest proved, what's still unproven
+6[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AVi-Flags-Backtest-Verdict Do Forensic Flags Predict Losers? — the verdict]We tested it: flags describe risk but do NOT predict returns — they are diagnostic prompts, not gates
+
+=== Worked examples (see the scorecard applied to real names) ===
+
+StockLessonThe lesson it teaches
+BANPU[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3ABanpu-Vi-Framework-Worked-Example BANPU worked example]Cheap + fat dividend ≠ good — fails every quality check (28/100)
+M (MK Restaurant)[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AM-Mk-Restaurant-Vi-Framework-Example M worked example]Borderline case — great balance sheet, thin moat/valuation (59/100)
+RCL[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3ARcl-Regional-Container-Lines-Vi-Framework-Example RCL worked example]The gate leak — cheap cyclical that LOOKS great at mid-cycle (P/E 3.7 mirage)
+
+TOA[https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AToa-Paint-Vi-Deepread-Worked-Example TOA deep-read]first full FS read on a mid-cap: clean statements + fortress balance sheet, verdict WATCH — great business, question is entry price after +31% run
+Pattern across all three: '''the machine is good at finding cheap cyclicals — exactly what VI doctrine says to distrust most.''' The human deep-read layer exists because of these cases.
+
+=== Live experiment & machine artifacts ===
+
+* Assessment drafts: <code>docs/reports/assessments/</code> — 24 machine-filled 5-block drafts (vi-assess.py); block-5 verdict is the human call, logged for calibration. First verdict filed: TOA.BK = watch.
+* System map: [https://wiki.h3.gizmo-thailand.com/index.php?title=Education%3AVi-Quant-System-Map Vi-Quant System Map] — how every piece fits together: score→gate→flags→deep-read→paper→monitor→refresh→promote/kill, and what each study changed.
+
+* '''Paper portfolio''' (started 2026-12-13): 6 gated Thai names, equal weight — RCL, TOP, AEONTS, SIRI, BBL, SPALI. Ledger: <code>docs/reports/vi-paper-ledger.json</code>; refresh reports <code>docs/reports/vi-paper-<date>.md</code> (quarterly, job KNB-2294 — next run mid-Feb 2026).
+* '''Kill criteria''': 2 consecutive quarters trailing the equal-weight TH universe, or live score↔return correlation ≤0 for 2+ refreshes → strategy retired.
+* '''Forensic flags''' (OPS-2299, done): <code>scripts/vi-flags.py</code> emits a per-name red-flag report (<code>docs/reports/vi-flags-<date>.{md,json}</code>). '''Verdicts from two backtests: flags do NOT predict returns (vi-flags-backtest) and mostly do NOT predict distress either — EXCEPT '''div_coverage''', the only flag validated for its designed purpose: it predicts dividend cuts (19.3% vs 14.7%) and earnings declines (37% vs 25%). Use it as the dividend-sustainability check in every deep-read. NOT wired into selection.''' Use them as the deep-read checklist and in refresh narratives. Report: <code>docs/reports/vi-flags-backtest-2026-12-13.{md,json}</code>.
+* '''Scorer v2''' (DEV-2296, parked): cyclical penalty + moat fix — waits for ≥2 quarterly refreshes so the running experiment stays clean.
+* '''Narrative section''' (OPS-2303, queued): each quarterly refresh adds a one-page plain-language summary — what moved, which thesis held, what to watch.
+* '''Scorecard reports''': <code>docs/reports/2026-12-12-vi-score-phase0.{md,json}</code> (canonical, 6 gated) and <code>-run2.*</code> (superseded, kept for history). Backtests: <code>docs/reports/vi-backtest-2026-12-13.{md,json}</code> (score validation), <code>vi-flags-backtest-2026-12-13.{md,json}</code> (flags vs returns), <code>vi-flags-divstudy-2026-12-13.{md,json}</code> (flags vs cuts/declines), <code>vi-backtest-v2-2026-12-13.{md,json}</code> (scorer v2), <code>vi-div-decomp-2026-12-13.{md,json}</code> (edge = ~60% price / 40% dividends), <code>vi-mom-interact-2026-12-13.{md,json}</code> (momentum adds nothing), <code>vi-sector-decay-2026-12-13.{md,json}</code> (edge concentrated in financials+industrials; 2025 decay = quality tilt vs melt-up, not value death). <code>vi-paper-replay-2026-12-13.{md,json}</code> + <code>vi-replay-ablation-2026-12-13.md</code> (live rule −22.6pp vs universe; cap-n=6 recovers ~16pp → shadow variant).
+* '''Scripts''': <code>scripts/vi-score.py</code> (scorer), <code>scripts/vi-backtest.py</code> (point-in-time backtester), <code>scripts/vi-paper.py</code> (paper tracker), <code>scripts/vi-flags.py</code> (forensic flags), <code>scripts/vi-flags-backtest.py</code> (flags-vs-returns tester).
+
+=== How to get a new stock assessed ===
+
+Ask: ''"check <ticker> as a VI stock"'' — the output always follows this template:
+
+<pre>1. THE BUSINESS    — what it does, in plain words
+2. SCORECARD       — pillar-by-pillar, honest about weak spots
+3. FORENSIC FLAGS  — what the statements warn about (read as
+                     "what to interrogate", NOT "what to avoid" —
+                     the backtest showed flags don't predict returns)
+4. CONFIRM/DENY     — price vs earnings vs cash vs news matrix
+5. VERDICT         — buy / watch / reject + what would change my mind</pre>
+
+=== What would justify real money (proposal — Tony to adjust) ===
+
+The paper track exists to earn the right to real capital. Proposed bar before ANY real-money pilot:
+
+* '''≥4 quarterly refreshes''' (~1 year live) — enough regime diversity to matter
+* '''Beat the equal-weight TH bench net of costs in ≥3 of 4 quarters'''
+* '''Kill criteria never breached'''; live Spearman positive in most refreshes
+* '''Forensic flags reviewed quarterly''' — no unexplained HIGH-severity flags on core holdings
+* Then a '''tiny pilot''' (1-2% of portfolio) for another 2-4 quarters before meaningful allocation
+
+''Deliberately conservative: the backtest edge was +7pp/yr gross but decayed in 2025 — we need live proof it survives, not another backtest.''
+
+=== The quarterly review (what you'll actually read) ===
+
+Each paper refresh produces a one-page narrative on top of the numbers: what moved, which thesis held or broke, what the forensic flags fired on each holding (as context, not verdicts), what to watch next quarter. Backtest said +7pp/yr gross — the live quarters decide whether that edge is real or a 2024-regime artifact. That decay question is the whole reason the paper track exists.
+
+''Maintained by agents — add new VI artifacts to the tables above when filed. Last updated 2026-12-13 (added TOA worked example + assessments pointer).''
