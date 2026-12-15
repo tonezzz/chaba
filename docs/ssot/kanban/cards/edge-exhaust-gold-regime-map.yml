@@ -1,0 +1,39 @@
+id: edge-exhaust-gold-regime-map
+title: 'Edge-exhaustion: gold edge regime map - where/when does the rule make money (full history)'
+column: doing
+updated: 2026-12-15 14:10
+brief: 'First pass done 2026-12-15 on tony-dell (inline analysis, not yet committed): strategy P&L concentrates
+  when lagged mtf_score <= -2 (+21.6 THB/day avg) and is NEGATIVE when score > 2 (-1.9 THB/day) - the rule earns
+  on post-bearish bounces and loses during trending rallies it sells out of. Needs formalization into a committed
+  report + deeper conditioning.'
+priority: medium
+program: edge-exhaust-program
+tags:
+- gold
+- research
+- backtest
+- regime
+spec: 'On tony-dell, experiments/gold-thb-usd-causality. Method that worked: import live/paper_trade.py + live/mtf.py,
+  join mtf_features, run() over 2015-06-01->present with cost_rt=0.0012, then bucket daily d(mtm_thb) by lagged
+  mtf_score and per-TF states (mtf_w/m/q/y). FINDINGS SO FAR (uncommitted): overall strat -0.2 THB/day vs gold +0.043%/day,
+  long 89% of days; by lagged score: <=-2 -> +21.6 THB/d (n=113, gold +0.133%/d); -2<s<0 -> +3.9; s=0 -> -2.8; 0<s<=2
+  -> -0.04; >2 -> -1.9 (n=2186, gold +0.05%/d). Per-TF: weekly bear +14.5 vs bull -15.7 THB/d; monthly bear +5.0
+  vs bull -10.5; quarterly/yearly similar inversion. INTERPRETATION: edge is counter-trend mean-reversion at MTF
+  extremes, NOT trend-following - the MTF overlay as a GATE may be exactly wrong-signed; test mtf-gate with INVERTED
+  sign and sell-max conditioned on score. TASKS: (1) Formalize into docs/reports/edge-exhaust/gold-regime-map-<date>.md
+  + .json committed via normal path. (2) Deeper conditioning: split by thb_state (above/below med20), r5_xau buckets,
+  vol5 regimes, DXY/macro when available. (3) Test inverted-MTF variants in eval_mtf.py grid (gate <= -2 etc.) -
+  does conditioning on LOW score beat baseline in-sample AND stay sane? (4) Cross-check vs the 42d OOS ledgers -
+  does the regime story match what OOS is doing? (5) Verdict: is gold edge a regime-conditional mean-reversion story
+  (tradeable differently) or noise? Comment findings on card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+ref: OPS-2541
+comms:
+- at: 2026-12-15 14:10
+  from: devin
+  text: card captured via board-api
