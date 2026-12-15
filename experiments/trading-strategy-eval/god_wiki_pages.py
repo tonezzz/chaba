@@ -184,14 +184,22 @@ def scorecard_table(sc_id):
 
 
 def episodes_table(sc_id, universe=None, n=6):
-    """Top/bottom closed episodes from basket-position-episodes.csv."""
-    path = LEDGER_DIR / "basket-position-episodes.csv"
-    if not path.exists():
-        return ""
-    rows = [r for r in csv.DictReader(path.open())
-            if r["strategy_id"] == sc_id
-            and r["status"] == "closed"
-            and (universe is None or r["universe"] == universe)]
+    """Top/bottom closed episodes from basket-position-episodes.csv.
+
+    Reads the canonical wave-1 file plus per-strategy subdirectory
+    copies (e.g. sector-mom12/basket-position-episodes.csv) so God pages
+    whose episodes live outside the wave-1 ledger still render §11.
+    """
+    paths = [LEDGER_DIR / "basket-position-episodes.csv"]
+    paths += sorted(LEDGER_DIR.glob("*/basket-position-episodes.csv"))
+    rows = []
+    for path in paths:
+        if not path.exists():
+            continue
+        rows += [r for r in csv.DictReader(path.open())
+                 if r["strategy_id"] == sc_id
+                 and r["status"] == "closed"
+                 and (universe is None or r["universe"] == universe)]
     if not rows:
         return ""
     rows.sort(key=lambda r: float(r["actual_net_return_pct"] or 0))
@@ -209,7 +217,8 @@ def episodes_table(sc_id, universe=None, n=6):
                    f"{pct(float(r['mfe_pct'] or 0))} || {pct(float(r['mae_pct'] or 0))}")
     out.append("|}")
     out.append(f"<small>''{len(rows)} closed episodes on file; showing worst 3 + best 3 by net return. "
-               "Full table: <code>docs/reports/trading-strategy-eval/basket-position-episodes.csv</code>.''</small>")
+               "Full table: <code>docs/reports/trading-strategy-eval/basket-position-episodes.csv</code> "
+               "(canonical) and per-strategy <code>&lt;id&gt;/basket-position-episodes.csv</code> subdirs.</small>")
     return "\n".join(out)
 
 
@@ -242,9 +251,14 @@ ORACLE = {
         "the 2020–2022 long trade (actual +93.09% vs Oracle +129.13%)."
     ),
     "sector-mom12": (
-        "Not yet run — mark-only sector weights are not a tradable "
-        "instrument ledger. Basket-Oracle is part of the contract "
-        "promotion under card god-sector-rotation-contract."
+        "Stock-basket expression (BoP PIT members of top-tercile fine "
+        "sectors, group-balanced, regime6m gated): 1,093 closed episodes "
+        "from 3,674 lots — actual mean +4.92%/median −0.30%, hindsight "
+        "capture mean −59.9%/median −4.4%, constrained capture mean "
+        "−44.0%/median +70.4%, median hindsight regret 11.7pp. "
+        "Exit-timing lens only — edge is monthly selection+regime, not "
+        "per-position exits. Scored 2026-12-15 by score_sector_basket.py "
+        "under card god-sector-rotation-contract."
     ),
     "vi-quality-value": (
         "Not run — quarterly equal-weight selection book over ~7-20 "
@@ -596,54 +610,71 @@ def build_pages():
     # ---------- Sector momentum ----------
     pages["Sector-Mom12"] = page(
         "SET Sector Momentum 12m + Regime Gate", "sector-mom12",
-        "incubate-paper — insample-only (no frozen holdout yet)",
+        "incubate-paper — registered 2026-12-14, holdout 2026-12-14→2027-03-31, forward OOS accumulating",
         "H1 month", "thai-equity-sectors",
         definition=("Monthly: compute trailing-12-month momentum per fine "
                     "SET sector (industry-group, ~15 usable groups, "
                     "equal-weight member returns, ≥2 members); hold the "
                     "top tercile (≥6 groups) equal weight; flat the month "
                     "when SET trailing-6m return ≤ 0 (regime6m gate). "
-                    "0.15%×|Δw| cost. Mark-only weights — NOT a tradable "
-                    "instrument ledger."),
+                    "0.15%×|Δw| cost. Registered form is mark-only sector "
+                    "weights; the tradeable expression (stock basket: "
+                    "BoP PIT members of picked groups, group-balanced EW, "
+                    "45d liveness) scored 2026-12-15 under "
+                    "god-sector-rotation-contract."),
         hypothesis=("Fine-level sector trailing-12m momentum predicts "
                     "next-month sector returns, conditioned on the SET "
                     "trailing-6m regime — momentum crashes when the market "
                     "trend breaks."),
         fails=("The regime6m gate was SELECTED on the same 2007→2026 "
-               "window (in-sample selection bias); the ungated fine mom12 "
-               "(net 6.46%/yr spread) is the cleaner claim. Sector ETFs "
-               "are thin — execution mapping undecided. ~43 delisted "
-               "UNKNOWNs excluded from classification."),
+               "window (in-sample selection bias; DSR 0.21 @ N=1000 does "
+               "not clear multiple testing). Sector map is a current "
+               "snapshot, not point-in-time (bounded — see registry "
+               "pit_sector_check). ~43 delisted UNKNOWNs excluded."),
         scorecard_id="sector-mom12",
-        signal_timeline=("In-sample 2007-01-31 → 2026-12-11: +358.3% total, "
-                         "CAGR 7.97%, Sharpe 0.55, maxDD -44.07% vs SET "
-                         "buy-hold +112.08%. Forward OOS accumulating via "
+        signal_timeline=("PIT-correct rescore 2007-01-31 → 2026-12-14: "
+                         "mark-only BoP group ledger +362.7% total, CAGR "
+                         "8.02%, Sharpe 0.56, maxDD −37.4% vs SET "
+                         "buy-hold +114.2%. Stock-basket daily +339.4%, "
+                         "CAGR 7.7%, Sharpe 0.59, maxDD −41.5%, excess "
+                         "+219.4pp, invested 57.2% of days. Forward OOS "
+                         "holdout 2026-12-14→2027-03-31 accumulating via "
                          "<code>set-sector-paper</code> job (monthly) — "
                          "ledger_sector_sector-mom12{,-oos}_*.csv on "
                          "tony-dell ~/set-eval/paper."),
         sensitivity_note=("OPS-2369 eval (docs/reports/set-sector-rotation-"
                           "2026-12-14.md): fine-level mom12 spread "
                           "+17.4%/yr in bull regime (t=3.84, hit 65.7%) vs "
-                          "-5.3%/yr in bear — real-but-modest, "
+                          "−5.3%/yr in bear — real-but-modest, "
                           "regime-conditioned. Lead-lag linkage NOT "
-                          "supported (OPS-2446, negative)."),
+                          "supported (OPS-2446, negative). Basket-Oracle "
+                          "episode stats in §13."),
         oracle_key="sector-mom12",
+        ledger="sector-mom12/ledger_sector_basket_daily.csv",
+        ledger_label="stock-basket daily ledger",
         pros=["Regime conditioning matches the known momentum-crash pattern",
               "Fine granularity beats coarse in eval",
-              "Forward paper ledger already accumulating OOS"],
-        cons=["Insample-only — gate selected on the same window",
-              "Mark-only weights, no tradable instrument yet",
-              "Modest spread (+17.4%/yr bull-regime) vs costs"],
+              "Edge survives PIT membership fix AND stock-level implementation (+339% vs +120% bench)",
+              "Contract complete: registered + frozen holdout + forward OOS accumulating"],
+        cons=["Gate + all parameters selected on the scored window — in-sample selection bias",
+              "Sector map is current-snapshot, not point-in-time",
+              "Basket maxDD −41.5% worse than mark-only −37.4% (single-name gap risk)",
+              "Modest bull-regime spread (+17.4%/yr) vs costs"],
         failure_modes=["Regime gate overfit to the evaluation window",
                        "Sector classification snapshot bias (current mapping)",
-                       "No executable vehicle — sector ETFs thin"],
-        verdict=("INCUBATE-PAPER, insample-only — promising but the gate "
-                 "is in-sample selected; forward OOS decides."),
-        next_exp=("Card god-sector-rotation-contract: freeze exact_rules + "
-                  "declared OOS window, PIT sector-mapping check, "
-                  "basket-Oracle once an instrument ledger exists."),
+                       "Sector ETFs thin — basket execution is the assumed vehicle, not yet piloted"],
+        verdict=("INCUBATE-PAPER — registered under contract 2026-12-15; "
+                 "edge survives PIT + tradeable-expression checks; forward "
+                 "OOS holdout (→2027-03-31) decides."),
+        next_exp=("Forward OOS: set-sector-paper monthly ledger through "
+                  "holdout end 2027-03-31; TRL stage-7 review at ≥63 paper "
+                  "OOS days (~2027-02-15). Optional: sector-history source "
+                  "→ PIT sector map rebuild before any pilot."),
         source_files=["docs/reports/set-sector-rotation-2026-12-14.md",
-                      "docs/reports/trading-strategy-eval/wave1-scorecards.md",
+                      "docs/reports/trading-strategy-eval/sector-mom12/scorecard.json",
+                      "docs/reports/trading-strategy-eval/sector-mom12/sector-basket-scorecard.json",
+                      "docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.json",
+                      "experiments/trading-strategy-eval/score_sector_basket.py",
                       "experiments/trading-strategy-eval/strategy-registry.json"],
     )
 
