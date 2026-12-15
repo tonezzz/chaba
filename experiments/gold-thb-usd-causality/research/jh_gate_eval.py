@@ -119,7 +119,7 @@ def eval_leg(csv_name, ret_col):
     cand_scores.update(extras)
     for name, g in cand_scores.items():
         # use the gate/score series itself as the "score" for window_metrics
-        sig = g if g.dtype == bool else g.astype(float)
+        sig = g.astype(float)
         full = window_metrics(sig, df["y"])
         sub = df.tail(500)
         sig_r = sig.loc[sub.index]
