@@ -52,6 +52,13 @@ BEN-2373.
   day-level stats, and the registry 0.15%/side cost model. Outputs
   `session-intraday-baseline.{json,md}` +
   `session-intraday-day-panel.csv` in `docs/reports/trading-strategy-eval/`.
+- `hurst.py` — rolling Hurst exponent (R/S + DFA) on log returns with
+  0.45/0.55 regime labels (card hurst-regime-detector). DFA is the
+  calibrated estimator; R/S reads ~+0.08-0.12 high at W<=252.
+- `hurst_eval.py` — descriptive stats + ex-post regime-gate tests for
+  sector-mom12 and MAI dual-momentum + label-persistence/latency
+  metrics. Verdict and full tables:
+  `docs/reports/trading-strategy-eval/hurst-regime-2026-12-15.md`.
 - `shadow_alerts.py` — daily shadow/paper alert lane for the Wave 1 Gods.
   Upserts `data/set100_stocks` from the siamchart current-year EOD zip,
   recomputes the registry wave_1 signals through the `score_wave1.py`
