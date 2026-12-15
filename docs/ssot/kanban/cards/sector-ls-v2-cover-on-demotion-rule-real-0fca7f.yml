@@ -1,0 +1,40 @@
+id: sector-ls-v2-cover-on-demotion-rule-real-0fca7f
+title: Sector-LS v2 — cover-on-demotion rule, real borrow cost, gated-LS paper ledger variant
+column: backlog
+updated: 2026-12-15 21:08
+tags:
+- trading-strategy-eval
+- set
+- sector-rotation
+- long-short
+- sbl
+spec: 'Follow-up to OPS-2602 (LS eval, merged) + OPS-2618 (feasibility, attached report). Tony confirmed SBL access
+  via TTB Wealth (SEC-licensed SBL principal+agent). Before the gated dollar-neutral fine-sector mom12 LS is tradeable,
+  upgrade the model and start forward evidence:
+
+
+  1. COVER-ON-DEMOTION: eval assumed static eligibility; reality — a stock dropping out of SET100 mid-hold becomes
+  non-shortable -> forced cover. PIT membership (set_constituents_pit.csv) already tracks this; add rule + count
+  how often it would have triggered historically.
+
+  2. REAL BORROW COST: replace flat 0.45%/month short-leg cost with 3.5%/yr on outstanding borrow notional + per-roll
+  spread + 15% WHT note; borrow on-call recall can''t be modeled — flag as operational risk. Re-run net stats; expect
+  slight improvement.
+
+  3. PAPER LEDGER VARIANT: extend live/set_sector_paper.py (or sibling) with a gated-LS mark-only variant alongside
+  the long-only ledger so forward OOS evidence accumulates for the structure that tested better (Sharpe 0.75 vs
+  0.55).
+
+  4. EXECUTION RULES to encode: no shorting ATO/ATC, no borrow across XD/XR/XW (check T-1), uptick rule after >=10%
+  down close.
+
+
+  Deliverable: docs/reports/set-sector-ls-v2-<date>.md + updated ledger; registry candidate if v2 confirms v1.
+
+
+  Note: dispatch after fleet frees; pin executor=devin at creation (needs tony-dell data).'
+ref: OPS-2621
+comms:
+- at: 2026-12-15 21:08
+  from: tony
+  text: card captured via board-api
