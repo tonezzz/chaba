@@ -1,71 +1,139 @@
-# God candidate: PIT-native liquidity premium (all listed SET names)
+# God candidate — PIT-native liquidity premium (ALL listed SET names)
 
-- **Card:** `god-pit-native-liquidity-premium` (ref OPS-2451), Tony directive 2026-12-14 ("card them all, compute is cheap, elimination is quick")
-- **Date:** 2026-12-15 · **Runner:** devin dispatch on tony-macbook, eval executed on tony-dell exec checkout (data is gitignored, lives there)
-- **Scorer:** `experiments/trading-strategy-eval/score_god_pit_liq.py`
-- **Artifacts:** `docs/reports/god-pit-liquidity-premium-2026-12-15/` (`pit-scorecard.json`, per-variant `ledger_*.csv`, `bench_ew_universe.csv`, `bench_median_universe.csv`, `pit-oracle-replay.json`, `pit-oracle-episodes.csv`, `basket-position-{lots,paths,episodes}-pit.csv`)
+Card: `god-pit-native-liquidity-premium` (OPS-2451). Date: 2026-12-15.
+Research-only — no live/paper ledger touched. Tony directive
+2026-12-14: "card them all, compute is cheap, elimination is quick."
 
-## Hypothesis
+## Question
 
-Bottom-turnover decile/quintile of **all listed names** earns a liquidity premium vs the universe. This is the honest resurrection of the retired `neglect-liquidity` idea: that strategy collapsed on true PIT (-22.9% vs +18.3% bench) because its edge was lookahead through *index membership* (it traded JTS/SAM/K KC while they were not SET100 members). This candidate removes the membership dimension entirely — the universe is every name with valid PIT price+turnover data (`set_pit_stocks`, 290 tickers), gated only by 45-day liveness. Current-constituent lookahead is impossible by construction.
+The retired Neglect/Liquidity God collapsed on true PIT membership
+(−22.9% vs +18.3% bench, card `neglect-pit-universe-rescore`) because
+the effect — if any — may live **outside** index membership. This run
+tests the honest resurrection: rank **all ~290 listed names** in
+`set_pit_stocks/` by trailing turnover (no `members_on` gate at all),
+so current-constituent lookahead is impossible by construction.
+Hypothesis: the bottom-turnover decile/quintile earns a liquidity
+premium vs the equal-weight all-universe benchmark.
 
-## Contract (identical to `score_wave1_pit.py`)
+## Method
 
-- score = −trailing median daily turnover (THB, `close*volume`), 252d window, min 126 periods
-- month-end close rebalance, equal weight, drift between rebalances, 0.15% × portfolio turnover cost
-- window 2016-01-04 → 2026-12-14; delist convention = ffill freeze, held names drop at next rebalance
-- benchmarks: `bench_ew` = daily equal-weight mean of live-universe returns (gross); `bench_median` = daily cross-sectional median (gross)
+`experiments/trading-strategy-eval/score_god_pit_liq.py` — same
+contract as `score_wave1.py`/`score_wave1_pit.py`: score =
+−trailing median daily turnover (`close*volume`, 252d window / 126 min
+periods), month-end close rebalance, equal weight, drift, 0.15% ×
+portfolio turnover, flat when <1 eligible. Universe gate = 45-day
+liveness on the raw series only. Window 2016-01-04 → 2026-12-14,
+2y warmup. Benches: daily EW **mean** and cross-sectional **median**
+stock return across the live universe (gross).
 
-## Results
+Variants: `decile` (bottom 10%), `quintile` (bottom 20%),
+`bottom10` (fixed 10, continuity with neglect-liquidity), and decile +
+liquidity floors 1M / 5M / 10M / 50M THB/day (executable-size
+sensitivity).
+
+Compute ran on tony-dell (gitignored `set_pit_stocks/` lives in the
+exec checkout); artifacts pulled into this worktree.
+
+## Results — raw
 
 | variant | total ret | CAGR | Sharpe | maxDD | vs EW bench (+83.5%) |
 |---|---|---|---|---|---|
-| **decile** (bottom 10%, ~23 names) | **+756.7%** | 21.7% | 1.12 | −53.6% | +673pp |
-| quintile (bottom 20%, ~46 names) | +307.6% | 13.7% | 0.89 | −53.3% | +224pp |
-| bottom10 (fixed 10) | +259.1% | 12.4% | 0.60 | −55.4% | +176pp |
-| decile + floor ≥1M THB/day | +59.7% | 4.4% | 0.30 | −59.6% | −24pp |
-| decile + floor ≥5M THB/day | +640.8% | 20.1% | 0.34 | −56.1% | +557pp |
-| decile + floor ≥10M THB/day | **−45.0%** | −5.3% | −0.22 | −72.3% | −129pp |
-| decile + floor ≥50M THB/day | **−45.4%** | −5.4% | −0.18 | −72.3% | −129pp |
+| decile | **+756.7%** | +21.7% | 1.12 | −53.6% | +673pp |
+| quintile | +307.6% | +13.7% | 0.89 | −53.3% | +224pp |
+| bottom10 | +259.1% | +12.4% | 0.60 | −55.4% | +176pp |
+| decile floor 1M | +59.7% | +4.4% | 0.30 | −59.6% | −24pp |
+| decile floor 5M | +640.8% | +20.1% | 0.34 | −56.1% | +557pp |
+| decile floor 10M | −45.0% | −5.3% | −0.22 | −72.3% | −129pp |
+| decile floor 50M | −45.4% | −5.4% | −0.18 | −72.3% | −129pp |
 
-Benchmarks over the same window: EW all-universe **+83.5%** (Sharpe 0.40, maxDD −49.0%); **median stock −91.4%** (Sharpe −1.77) — the typical listed name is a slow ruin; the EW mean is carried by a few extreme winners.
+Universe median stock: **−91.4%** total / Sharpe −1.77 / maxDD −91.5%
+over the same window — the typical all-listed SET name decays to
+near-zero (microcap decay + delistings), so the direction of the
+hypothesis looks real. But the headline numbers are not trustworthy:
 
-### Subperiod stability (decile vs EW bench)
+## Corporate-action contamination — found and scrubbed
 
-| window | strategy | bench | read |
-|---|---|---|---|
-| 2016–2018 | +17.2% | +48.1% | **underperforms** |
-| 2019–2021 | +180.4% | +53.3% | big win |
-| 2022–2024 | −6.8% | −27.7% | flat, less bad |
-| 2025–end | +173.9% | +10.9% | big win |
+`set_pit_stocks` prices are **not adjusted for par changes / splits**.
+Verified impossible-under-SET-limits overnight jumps while held:
 
-### Liquidity-floor / executable-size sensitivity
+| date | ticker | move | held in | portfolio day |
+|---|---|---|---|---|
+| 2018-11-05 | U | 0.04 → 3.12 (**+7,700%**) | decile_floor5m | eq 1.77 → **9.77** (+453%) |
+| 2024-11-07 | TRC | 0.15 → 1.49 (9.9×) | decile_floor1m | +46.6% |
+| 2026-05-13 | INOX | 0.47 → 4.48 (9.5×) | quintile | +18.1% |
 
-Median turnover of picked names: **0.3M THB/day** (decile), 0.8M (quintile), 0.2M (bottom10) — roughly $9k USD/day. The premium is concentrated in names too small to trade at any real size. At a 10M THB/day floor the decile variant loses −45%; at 50M it also loses −45% (only ~94 eligible names remain, picks shift to a different, losing cohort). The 5M-floor +640% figure is a small-sample artifact: +713.6% of it came from 2016–2018 alone.
+The floor5m "+640%" is **entirely** the U artifact (one day ≈ +453%).
+The EW bench itself was artifact-inflated (+83.5% raw). Scrub:
+`scrub_god_pit_liq.py` zeroes any single-day |stock return| > 0.35
+(SET daily band ≈ ±30%) as a non-trading gap, applied identically to
+strategy legs and both benches — **597 cell-days** panel-wide.
 
-### Basket-Oracle capture (decile, 110 episodes / quintile, 147)
+## Results — scrubbed (honest read)
 
-- decile: actual median +6.0%/episode; hindsight capture median 15.5%, constrained capture median 86.8% (the monthly timing captures most of what was achievable inside the holding window)
-- top hindsight regrets are multi-bagger lottery names: JTS +716% actual (oracle +2482%), SAM, GJS, KKC (−98% actual vs +570% oracle), TSTH — i.e. the equity-curve alpha is a handful of micro-cap multi-baggers, not a broad premium
+| variant | total ret | Sharpe | maxDD | vs scrubbed EW bench (+2.4%) |
+|---|---|---|---|---|
+| decile | **+75.8%** | 0.40 | −55.2% | +73pp |
+| quintile | +52.2% | 0.35 | −54.5% | +50pp |
+| bottom10 | +89.2% | 0.39 | −55.9% | +87pp |
+| decile floor 1M | +5.8% | 0.11 | −59.6% | +3pp |
+| decile floor 5M | −54.9% | −0.31 | −76.2% | −57pp |
+| decile floor 10M | −38.9% | −0.17 | −69.2% | −41pp |
+| decile floor 50M | −43.3% | −0.16 | −72.3% | −46pp |
 
-## Verdict: **REJECT** (do not incubate)
+Scrubbed decile subperiods vs bench: 2016-18 **+17.2% / +3.9%**,
+2019-21 **+157.5% / +53.9%**, 2022-24 **−12.1% / −29.5%**,
+**2025-end −35.1% / −9.8%** — beats the bench in three of four
+windows but loses badly in the most recent one.
 
-The hypothesis as literally stated — "bottom-turnover names earn a premium vs universe median" — is *confirmed* (+756% vs −91% median, +83% EW). But it fails the program's execution-realism gate:
+## Basket-Oracle capture (raw, un-scrubbed)
 
-1. **Capacity**: picks trade ~0.3M THB/day; the edge dies at ≥10M THB/day floors (−45%). This is a micro-cap lottery, not a harvestable liquidity premium.
-2. **Concentration**: median stock outcome is −91%; alpha is carried by a few multi-baggers (JTS/SAM/GJS) inside two subperiods (2019–21, 2025+); 2016–18 the strategy *lost* to bench.
-3. **Same mechanism as the retired card, different door**: `neglect-liquidity` died because non-member winners carried it; this variant confirms the effect is real but lives precisely in the untradeable tail — the premium and the implementability are mutually exclusive here.
+`pit-oracle-replay.json` — canonical closed-position episodes,
+0.15%/side net. **Caveat:** episode paths use unscrubbed prices, so
+per-position returns carry the same corporate-action contamination;
+treat as directional only.
 
-Recommendation recorded on the card: **reject**; keep artifacts + scorer for provenance. If Tony wants a follow-up, the honest version is a capacity-bounded variant (e.g. floor ~2–5M THB/day with sector/size controls) — but the floor sweep already shows the premium is not monotone in tradability, so expectations should be low.
+| variant | episodes | actual median | hindsight oracle median | hindsight capture median | constrained capture median |
+|---|---|---|---|---|---|
+| decile | 110 | +6.04% | +52.39% | +15.5% (mean −26.6%) | +86.8% |
+| quintile | 147 | +9.13% | +68.38% | +17.8% (mean −7.9%) | +88.9% |
 
-## Reproduce
+Top episodes are real microcap moonshots (JTS +718% decile /
++2,435% quintile 2017→2021 — the same JTS that poisoned the
+index-member backtest is legitimately in-universe here), but top-5
+episodes supply 53–61% of summed episode gross — heavy concentration.
 
-```bash
-# on tony-dell exec checkout (data is gitignored, only exists there):
-cd ~/CascadeProjects/chaba/experiments/trading-strategy-eval
-/usr/bin/python3 score_god_pit_liq.py \
-  --data ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data \
-  --out <out-dir>
-```
+## Verdict — **recommend REJECT**
 
-Note: `~/CascadeProjects/chaba/venv` currently lacks numpy — use system `/usr/bin/python3` (numpy 2.3.5 / pandas 2.3.3 present).
+The PIT-native framing worked as designed (no membership lookahead
+possible), and the scrubbed bottom-decile does beat the scrubbed
+EW bench (+75.8% vs +2.4%, Sharpe 0.40). But:
+
+1. **Fails the executable-size gate decisively.** Median pick turnover
+   ≈ 0.3M THB/day (~$9k). At a 1M THB/day floor the edge is ~flat
+   (+5.8% vs +2.4% bench over 11y); at ≥5M floors it is negative.
+   The "premium" lives entirely in names too illiquid to trade at any
+   real size — it is a stale-price/microstructure artifact, not a
+   harvestable factor.
+2. **Recent subperiod is negative** (2025-end −35.1% vs bench −9.8%).
+3. **Data quality ceiling.** Unadjusted corporate actions contaminate
+   both legs; even the scrub is a bound (±35% band also clips rare
+   legitimate no-limit resumption moves), and turnover scores are
+   computed on unadjusted `close*volume`.
+
+Revisit only if a **corporate-action-adjusted price panel**
+(par-change/split adjusted) lands — that would clean both the stock
+returns and the turnover ranks, and would also repair the EW bench.
+
+## Artifacts
+
+- `docs/reports/god-pit-liquidity-premium-2026-12-15/` — raw run:
+  `pit-scorecard.json`, 7 variant ledgers, bench curves,
+  `pit-oracle-replay.json`, `pit-oracle-episodes.csv`, basket
+  lots/paths/episodes, `run.log`
+- `docs/reports/god-pit-liquidity-premium-2026-12-15-scrub/` —
+  scrubbed run: `scrub-scorecard.json`, 7 scrubbed ledgers, `run.log`
+- `experiments/trading-strategy-eval/score_god_pit_liq.py` — raw scorer
+- `experiments/trading-strategy-eval/scrub_god_pit_liq.py` —
+  corporate-action scrub rescore
+- `strategy-registry.json` — `god-pit-liquidity-premium` entry
+  (status `reject`, decision `recommend-reject` pending Tony)
