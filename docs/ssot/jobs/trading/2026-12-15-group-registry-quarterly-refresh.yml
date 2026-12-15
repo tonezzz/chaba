@@ -1,0 +1,49 @@
+title: 'Group-registry quarterly refresh — keep-searching loop (proposal)'
+subtitle: >
+  Card corporate-group-registry-v1-canonical-th-afcd69 / OPS-2525.
+  Tony directive 2026-12-15: "keep continuously expanding to cover more
+  groups ... keep searching". PROPOSAL ONLY — not wired to systemd;
+  needs a jobs.yml entry + host assignment to become live.
+icon: database
+version: 1
+
+decision:
+  summary: >
+    Quarterly refresh of docs/ssot/trading/groups.yaml. The registry is
+    append-mostly and versioned: every edge carries the filing's
+    bookCloseDate + harvest timestamp, so quarterly re-harvests produce
+    a diffable history in git (edges added/changed/removed are visible
+    per filing cycle). Consumers (OPS-2524 linkage, OPS-2463 political
+    classifier, royal-establishment factor study) always read the
+    canonical yaml — never re-derive group maps.
+  cadence: quarterly (align with SET annual-report / Form 56-1 cycle;
+    bookCloseDates cluster Feb-May, so run in June, Sep, Dec, Mar to
+    catch each filing season plus index reviews)
+
+steps:
+  - 'xvfb-run -a <venv>/bin/python scripts/group-registry/harvest_set_api.py --refresh'
+  - 'python3 scripts/group-registry/build_registry.py'
+  - 'diff docs/ssot/trading/groups.yaml vs previous commit — new groups, new edges, changed pct, dropped tickers'
+  - 'regenerate docs/reports/group-registry-<date>.{md,json}; post delta summary as card comms on the registry card'
+  - 'new listings: whatever enters the VI universe (siamchart top-80 turnover + SET100 roster reviews) is harvested automatically; unclassified tickers stay honestly listed in the coverage report'
+  - 'review queue: edges with confidence=low and groups flagged verify (GFPT, CBG, TFG, OSP/BLA associates) get re-checked each cycle'
+
+host: idc03 (served checkout — registry is repo data; harvest needs
+  google-chrome + xvfb + playwright venv; tony-dell also works)
+inputs:
+  - data/group-registry/universe.json (regenerate from set_constituents_pit.csv + siamchart zip)
+  - scripts/group-registry/groups.seed.yaml (curated — human/agent edits land here, builder never overwrites seeds)
+outputs:
+  - docs/ssot/trading/groups.yaml + groups.json (canonical, committed)
+  - docs/reports/group-registry-<date>.{md,json}
+  - card comms delta on corporate-group-registry-v1-canonical-th-afcd69
+
+notes: >
+  Failure modes: Incapsula challenge changes (harvest prints per-ticker
+  errors to data/group-registry/set-api/_errors.jsonl — rerun is
+  resumable); SET API schema drift (builder validates required keys and
+  fails loudly); universe shrinkage (delisted tickers keep their last
+  filing edge, flagged by bookCloseDate age >18m).
+  Versioning: schema chaba.group-registry/v1; bump `version` on breaking
+  schema change; edges are never deleted from history — git is the
+  archive, the yaml is current-state.
