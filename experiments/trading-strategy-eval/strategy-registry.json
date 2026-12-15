@@ -427,6 +427,41 @@
     "Cointegrated-pair variant (b) was not triggered \u2014 universe (a) produced 3,556 episodes, far from thin. FX/XAU sensitivity also negative.",
     "If mean-reversion is revisited, the volume-climax>=3x bucket was least-bad (-0.76% mean net) \u2014 the only directional hint worth carrying forward."
    ]
+  },
+  {
+   "id": "candlestick-pattern-reversals",
+   "name": "Candlestick Pattern Reversals (Nison 14-pattern family, SET daily+1h)",
+   "wave": null,
+   "status": "reject",
+   "status_reason": "screened-negative",
+   "registered": "2026-12-15",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H1-week",
+   "edge_hypothesis": "Standard candlestick reversal patterns (hammer/engulfing/star/tweezer/soldier-crow taxonomy) predict forward returns at 1/5/20 trading days after a 10-day counter-trend move, net of ~30bp round-trip costs.",
+   "universe": {
+    "primary": "set_pit_stocks gated to SET50 u SET100 PIT membership intervals (287 symbols, ~2005->2026, delisted included) + set_intraday 1h archive top-30 by trailing median daily turnover (~2y)",
+    "benchmarks": "same-day cross-sectional baseline of every bar's forward return (clustered_edge.day_baselines)"
+   },
+   "exact_rules": {
+    "source": "scripts/candle-backtest.py _detectors() - 14 simplified Nison patterns; reversal-only (10-bar momentum filter opposing the label direction)",
+    "detection": "daily leg on PIT daily bars; intraday leg on raw 1h bars with the momentum lookback scaled to ~10 sessions (~70 bars)",
+    "fills": "signal-bar close -> close of trading day h sessions later; cost 0.15%/side = ~30bp round trip (registry convention)",
+    "inference": "daily-collapsed edge + Newey-West lag h-1; IS/OOS split-half on per-day edge series; BH-FDR q=0.05 per leg grid (42 daily + 36 intraday cells)"
+   },
+   "evaluation": {
+    "date": "2026-12-15",
+    "card": "edge-exhaust-candlestick-screen",
+    "report": "docs/reports/edge-exhaust/candlestick-screen-2026-12-15.md",
+    "artifact": "docs/reports/edge-exhaust/candlestick-screen-2026-12-15.json",
+    "window": "daily ~2005->2026-12; intraday ~2y",
+    "headline": "0/78 cells direction-consistent after FDR+cost+IS/OOS; all 8 mechanical survivors are bearish labels with positive drift (anti-predictive continuation, not reversal alpha); best direction-consistent cells (inverted_hammer h1/h5) are significant but net-negative after the 30bp cost",
+    "evening_star_note": "the 2026-12-08 fact-check's sole positive (evening_star|h20, +1.04% edge) does not survive BH-FDR and flips sign IS->OOS (+2.30% -> -0.22%) under clustered inference"
+   },
+   "execution_notes": [
+    "Retired at screen level 2026-12-15 (card edge-exhaust-candlestick-screen): the candlestick reversal premise is falsified on SET PIT daily + 1h data at the registry cost bar.",
+    "Do not re-test Nison reversal rules on this universe - the detectors are reversal-only by construction and the reversal claim fails the cost bar.",
+    "Only directional hint: INVERTED bearish-label shapes (continuation after uptrend) - a momentum-family hypothesis already covered by the dead stock-mom* variants; any revival must be re-specified as continuation and scored under that contract."
+   ]
   }
  ],
  "multiple_testing": {
@@ -436,12 +471,12 @@
   "report": "docs/reports/edge-exhaust/multiple-testing-2026-12-15.md",
   "artifact": "docs/reports/edge-exhaust/multiple-testing-2026-12-15.json",
   "census_2026_12_15": {
-   "variants": 1005,
-   "scored_runs": 2124,
+   "variants": 1083,
+   "scored_runs": 2286,
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1005,
+   "cumulative_scored_variants": 1083,
    "last_census": "2026-12-15",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment"
   },

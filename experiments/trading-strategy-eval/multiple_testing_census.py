@@ -56,11 +56,13 @@ CENSUS = [
      "jump-hazard family ~20 (baseline + laneA 8 + laneB 4 LLM + "
      "laneC 3 DL + ensembles + THB/DXY legs)"),
     ("signal-screens",
-     624, 1584,
+     702, 1746,
      "signal_screen daily 464 cells + intraday 128 + gold-intraday "
-     "32 = 624 unique cells; regime-calendar 889 re-slices + "
-     "screen_robust costs/ensemble/stability 171 re-measurements "
-     "of the same cells (counted in runs, not variants)"),
+     "32 + candlestick screen 78 cells (42 PIT-daily + 36 1h top-30 "
+     "liquid, card edge-exhaust-candlestick-screen) = 702 unique "
+     "cells; regime-calendar 889 re-slices + screen_robust "
+     "costs/ensemble/stability 171 re-measurements + candlestick "
+     "v1/v2/consolidated re-scores (counted in runs, not variants)"),
     ("vi-quant-backtests",
      45, 60,
      "vi-backtest v1/v2/v3-benchfix/midcap150 (4 scorers) + "

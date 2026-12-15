@@ -1,0 +1,38 @@
+title: Candlestick pattern family screen — SET PIT daily + 1h intraday
+subtitle: Card edge-exhaust-candlestick-screen (MED-2551) — screen-level reject, dispatch 2026-12-15
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: |
+    Screened the 14-pattern candlestick family (scripts/candle-backtest.py
+    detectors) on two SET legs with cluster-robust inference
+    (experiments/trading-strategy-eval/clustered_edge.py — daily collapse +
+    Newey-West h-1), IS/OOS split-half, BH-FDR q=0.05 per leg, 30bp RT cost
+    (registry 0.15%/side):
+
+    - daily_pit: set_pit_stocks gated to SET50 u SET100 PIT intervals,
+      287 symbols ~2005->2026 — 42 cells.
+    - intraday_1h: set_intraday 1h archive top-30 by trailing median daily
+      turnover, ~2y — 36 cells (piercing/dark_cloud_cover <30 signals).
+
+    Verdict: 0/78 cells direction-consistent after FDR+cost+IS/OOS. All 8
+    mechanical survivors are bearish labels with positive drift
+    (anti-predictive continuation, not reversal alpha); best
+    direction-consistent cells (inverted_hammer h1/h5) are significant but
+    net-negative after costs. evening_star|h20 — the 2026-12-08 fact-check's
+    sole positive — fails BH-FDR and flips sign IS->OOS under clustered
+    inference.
+
+    Deliverables:
+    - experiments/trading-strategy-eval/candle_screen.py — consolidated
+      two-leg screen (reproduces the earlier /tmp v1+v2 runs).
+    - tests/test_candle_screen.py — 14 tests, pure functions only.
+    - docs/reports/edge-exhaust/candlestick-screen-2026-12-15.{md,json}
+    - strategy-registry.json: candlestick-pattern-reversals status=reject;
+      multiple-testing census +78 variants/+162 runs (1083/2286).
+
+    Method note: v1 pooled-Welsh t-stats were inflated by cross-correlated
+    overlapping signals (|t|>8 artifacts); clustered_edge daily collapse +
+    NW is the honest-inference standard for event screens going forward.
