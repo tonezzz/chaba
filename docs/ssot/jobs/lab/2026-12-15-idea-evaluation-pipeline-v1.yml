@@ -1,0 +1,60 @@
+title: Idea-evaluation pipeline v1 — register + crosscheck + status + screen harness
+subtitle: Card idea-evaluation-pipeline-v1-register-cro-2c52ff (OPS-2448) — Tony directive 2026-12-14 systematic idea evaluation
+icon: flask
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: |
+    Built the connective tissue Tony asked for: "for every idea I input,
+    cross it with all recorded ideas; evaluate/test everything
+    systematically; computing is cheap, batch work is efficient."
+
+    Deliverables (all in this dispatch branch):
+    - docs/ssot/idea-register.yml — 10 seeded live ideas with stage,
+      falsifiable hypothesis, data_needs, cards, lessons, screens,
+      findings-to-artifact links (confirms/contradicts/invalidates —
+      the OPS-2446 propagation gap Tony's scope-addition flagged),
+      revisit_after for parked, and experiment_counts per family for
+      FDR-style disclosure. Workflow documented in the file header.
+    - docs/ssot/templates/research-idea.yml — intake card template:
+      hypothesis (falsifiable + kill condition), crosscheck output,
+      data audit, cheapest test, pre-registered verdict criteria, stage.
+    - scripts/idea-crosscheck.py — "<idea text>" -> related:/contradicts:/
+      already-tested: across register + live board-api cards (local
+      fallback) + MDDB chaba-lessons + docs/reports. Verified live:
+      sector-momentum query correctly surfaces register:sector-rotation
+      (ledger), card hits, and active screening ideas.
+    - scripts/idea-status.py — stage x domain matrix + parked list with
+      PAST DUE flags (--check exits 1 for sweep hooks) + experiment
+      counts declared vs observed harness runs.
+    - experiments/gold-thb-usd-causality/screens/ — batch harness v1:
+      hypotheses/*.yml configs + run_screen.py + plugins.py. Plugins:
+      builtin.single_series (month_in/dow_in/tom/close_gt_sma/mom_sign,
+      all_of/any_of), builtin.pair_corr (lead-lag corr screen), and
+      subprocess wrappers around signal_screen.py /
+      regime_calendar_screen.py / factor_test.py (run on exec hosts
+      with lab venv+data; report unavailable elsewhere, still recorded).
+      Standard stats block per cell incl. replicate gate + FDR flag.
+
+    Proof (DONE-WHEN: one existing idea migrated end-to-end): seasonal —
+    register entry parked->revisit_after 2027-12 (OPS-2408), harness
+    config seasonal-gold-year-end.yml run on local XAU data: Dec-Jan
+    window screen-grade POSITIVE (survive all 3 horizons, hit 62-74%,
+    ~81% of years positive, replicates both halves; t inflated by
+    overlapping windows — recorded with that caveat). Does NOT replace
+    the parked deep re-test; finding logged in register findings[].
+    Second config xau-usdthb-leadlag-lag1 proves pair_corr + honest
+    nulls (corr -0.007, t=-0.42).
+
+    Scope addition (Tony-approved 2026-12-14 weakness audit) included:
+    findings[] carries confirms/contradicts/invalidates artifact links
+    (seeded with the OPS-2446 -> SYNTEC/CK/QH trigger invalidation as
+    the canonical example), and experiment_counts + runs/*.json give
+    running per-family test totals for FDR disclosure.
+
+    NOT in v1 (documented as v2 path in screens/README.md): batch
+    run-all mode, auto FDR correction, register auto-update from
+    surviving cells, dispatch-primer auto-crosscheck wiring (procedure
+    documented in register header + card template; scripts are the
+    tools, wiring is the next card).
