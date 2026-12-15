@@ -637,6 +637,16 @@ RETRY_BASE_S = int(os.environ.get("RUNNER_RETRY_BACKOFF_S", "1800"))
 RETRY_MAX_S = int(os.environ.get("RUNNER_RETRY_BACKOFF_MAX_S", "21600"))
 RETRY_TTL_S = int(os.environ.get("RUNNER_RETRY_TTL_S",
                                 str(30 * 86400)))
+# Bounded auto re-arm (OPS-2463 evidence 2026-12-15): at RETRY_MAX the
+# card used to be held on this host until a human noticed — OPS-2463
+# froze ~11h. After RETRY_REARM_COOLDOWN_S the gate forgives the
+# ledger (the same fresh slate a deliberate re-arm comms produces)
+# up to RETRY_REARM_MAX times; past that it escalates once —
+# awaiting_action comms + lifecycle alert — and keeps holding. A
+# manual ↺ retry still re-arms instantly and refreshes the budget.
+RETRY_REARM_COOLDOWN_S = int(os.environ.get(
+    "RUNNER_RETRY_REARM_COOLDOWN_S", "10800"))
+RETRY_REARM_MAX = int(os.environ.get("RUNNER_RETRY_REARM_MAX", "2"))
 
 # --- provider rate-limit claim cooldown (dispatch-runner-resilience) --
 # Keep in lockstep with dispatch_repos.RATE_LIMIT_PAT — this vendored
@@ -3205,6 +3215,8 @@ def retry_record_failure(cid: str, card: dict | None = None) -> None:
     ent["last_fail"] = int(now)
     ent["next_ok"] = int(now + min(RETRY_MAX_S,
                                   RETRY_BASE_S * (2 ** (fails - 1))))
+    if fails >= RETRY_MAX:
+        ent["cap_at"] = int(now)  # auto re-arm cooldown anchor
     if card is not None:
         ent["rearms"] = _rearm_count(card)
     log[cid] = ent
@@ -3256,11 +3268,59 @@ def retry_gate(card: dict) -> str:
         return ""                      # deliberate re-arm — fresh slate
     fails = int(ent.get("fails") or 0)
     if fails >= RETRY_MAX:
-        note_defer(card, "retry-cap",
-                   f"retry cap: {fails} consecutive failures on this "
-                   "host — held; a manual ↺ retry re-arms",
-                   awaiting=True)
-        return f"retry cap ({fails} fails)"
+        # bounded auto re-arm (OPS-2463): hold for the cooldown, then
+        # forgive the ledger up to RETRY_REARM_MAX times; exhausted ->
+        # escalate once (awaiting_action + alert) and keep holding.
+        cap_at = int(ent.get("cap_at") or ent.get("last_fail") or 0)
+        if RETRY_REARM_COOLDOWN_S > 0 and \
+                time.time() - cap_at < RETRY_REARM_COOLDOWN_S:
+            note_defer(card, "retry-cap",
+                       f"retry cap: {fails} consecutive failures on this "
+                       "host — held; a manual ↺ retry re-arms",
+                       awaiting=True)
+            return f"retry cap ({fails} fails)"
+        auto = int(ent.get("auto_rearms") or 0)
+        if auto >= RETRY_REARM_MAX:
+            if not ent.get("cap_escalated"):
+                ent["cap_escalated"] = True
+                log = _retry_ledger()
+                log[cid] = ent
+                _retry_save(log)
+                api("/comment", {"id": cid, "from": "chaba",
+                                 "text": f"{HOST} retry-cap auto re-arms "
+                                         f"exhausted ({auto}/"
+                                         f"{RETRY_REARM_MAX}) — the card "
+                                         "keeps failing on this host; "
+                                         "needs human review",
+                                 "awaiting_action": True})
+                _notify(cid, "fail",
+                        f"retry-cap auto re-arms exhausted "
+                        f"({auto}/{RETRY_REARM_MAX}) on {HOST} — "
+                        "needs human review")
+            note_defer(card, "retry-cap",
+                       f"retry cap: {fails} consecutive failures on this "
+                       "host — auto re-arms exhausted; a manual ↺ "
+                       "retry re-arms", awaiting=True)
+            return f"retry cap ({fails} fails — auto re-arms exhausted)"
+        # auto re-arm — forgive the ledger: the identical fresh slate a
+        # deliberate re-arm comms produces, bounded by auto_rearms.
+        ent["fails"] = 0
+        ent["auto_rearms"] = auto + 1
+        ent["next_ok"] = 0
+        ent.pop("cap_at", None)
+        ent.pop("cap_escalated", None)
+        ent["rearms"] = _rearm_count(card)
+        log = _retry_ledger()
+        log[cid] = ent
+        _retry_save(log)
+        api("/comment", {"id": cid, "from": "chaba",
+                         "text": f"{HOST} auto re-arm "
+                                 f"{auto + 1}/{RETRY_REARM_MAX} after "
+                                 f"{RETRY_REARM_COOLDOWN_S // 3600}h "
+                                 "retry-cap cooldown — failure ledger "
+                                 "forgiven on this host (a manual ↺ "
+                                 "retry still re-arms)"})
+        return ""
     nxt = int(ent.get("next_ok") or 0)
     if time.time() < nxt:
         return (f"retry backoff until "

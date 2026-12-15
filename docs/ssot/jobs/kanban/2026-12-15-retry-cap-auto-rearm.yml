@@ -1,0 +1,84 @@
+title: retry-cap auto re-arm — capped cards no longer freeze silently (OPS-2463)
+subtitle: bounded cooldown re-arm + visible escalation on both dispatch cap systems
+icon: 🔁
+id: 2026-12-15-retry-cap-auto-rearm
+status: done
+owner: devin-dispatch
+project: chaba
+card: dispatch-auto-re-arm-retry-capped-cards-734426
+evidence:
+  card: OPS-2463
+  symptom: >
+    'retry cap: 3 consecutive failures — held on this host' and the
+    attempt-cap park both left cards frozen ~11h until a human noticed.
+    28 cards sat action.status=failed at attempts=2/2 in backlog.
+changes:
+  scripts/board/kanban-dispatch.py:
+    - >
+      load_dispatch_cards now surfaces action.status held/failed cards
+      (previously invisible — the freeze mechanism itself).
+    - >
+      _stamp_cap_park records cap_parked_at at both park sites
+      (_fail_or_requeue, claim-loop 'held' park); board-api parks fall
+      back to the newest comms timestamp.
+    - >
+      maybe_auto_rearm (main loop, under the card flock): after
+      KANBAN_REARM_COOLDOWN_S (default 10800s/3h) re-arms with
+      do=retry semantics — status=queued, attempts=0, runner/task_id/
+      verified/merge_pending/session cleared, column->backlog — up to
+      KANBAN_REARM_MAX (default 2) times per human re-arm window. The
+      window is comms-derived (_rearm_window): 'retry requested'/
+      'queued for processing'/'re-queued' texts close it, so a manual
+      do=retry refreshes the budget (runner-agent RETRY_REARM_TEXTS
+      parity). Past the bound it escalates once: awaiting_action +
+      _notify('fail') lifecycle alert, stays parked.
+    - >
+      KANBAN_AUTORETRY=0 disables the sweep (same kill switch as the
+      finish-path requeue).
+  scripts/board/runner-agent.py:
+    - >
+      retry_record_failure stamps cap_at when fails hits RETRY_MAX;
+      retry_gate holds for RUNNER_RETRY_REARM_COOLDOWN_S (default 3h),
+      then forgives the per-host ledger (fails=0, auto_rearms+1,
+      rearms re-baselined, 'auto re-arm N/M' comms) up to
+      RUNNER_RETRY_REARM_MAX (default 2); exhausted -> one
+      awaiting_action comms + _notify('fail') alert, keeps holding.
+      Manual ↺ retry unchanged and refreshes via the existing
+      comms-forgive path.
+semantics:
+  per_host_vs_global: >
+    runner-agent's ledger stays per-host consecutive failures (a
+    host-down streak doesn't burn the card's global attempt budget);
+    kanban-dispatch's sweep owns the global action.attempts cap.
+    runner-agent re-arms only its own ledger — board-api do_claim
+    still enforces the global cap.
+  manual_retry: unchanged — do=retry resets attempts and closes the
+    auto re-arm window.
+verification:
+  unit_tests:
+    - "tests/board/test_kanban_dispatch_rearm.py (7 tests, new)"
+    - "tests/board/test_runner_agent_retry.py RetryCapAutoRearmTest (5 tests, new)"
+    - >
+      regression OK: test_stalled_claim_lifecycle,
+      test_kanban_dispatch_card_index, test_kanban_dispatch_rails,
+      test_claim_order, test_dispatch_close_out,
+      test_dispatch_runner_resilience, test_runner_agent_lane,
+      test_runner_agent_reconcile, test_executor_contract (141),
+      test_build_task_regressions + test_queue_starvation (41, slow —
+      lesson-primer corpus scan in the worktree)
+  dry_run: >
+    maybe_auto_rearm over the live card corpus (REARM_COOLDOWN_S=0):
+    all 28 status=failed attempts=2/2 cards -> 'auto re-arm 1/2',
+    0 escalations, 0 holds. On deploy they re-arm on the first pass
+    (parks are >3h old); claims still flow through host-cap/budget/
+    waiting-cards gates, so the backlog drains at normal cadence.
+notes:
+  - >
+    cards parked by board-api (do_claim/do_finish/do_action-queue)
+    never stamped cap_parked_at — the comms-timestamp fallback covers
+    them; stamping server-side was deliberately skipped to keep the
+    change inside the two dispatchers.
+  - >
+    test_build_task_regressions / test_queue_starvation are slow in
+    dispatch worktrees (lesson-primer corpus scan) — timed out at
+    300-500s in this environment, unrelated to the change.
