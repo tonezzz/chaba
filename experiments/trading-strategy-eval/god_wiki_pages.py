@@ -1,0 +1,902 @@
+#!/usr/bin/env python3
+"""Generate per-God wiki stub pages for the trading-strategy-evaluation
+program (card god-wiki-pages-template).
+
+Reads strategy-registry.json + wave1-scorecards.json + the wave-1 ledger
+CSVs and emits one wikitext file per God under
+experiments/trading-strategy-eval/wiki-pages/. Publish with:
+
+    python3 experiments/trading-strategy-eval/god_wiki_pages.py --emit
+    # writes .wiki files
+    for f in experiments/trading-strategy-eval/wiki-pages/*.wiki; do
+      curl -s -X POST "$BOARD_API/wiki/page" -H 'Content-Type: application/json' \
+        -d "{\"title\":\"$(basename $f .wiki | tr '_' '/')\",\"wikitext\":$(python3 -c 'import json,sys;print(json.dumps(open(sys.argv[1]).read()))' $f),\"from\":\"devin\"}"
+    done
+
+Namespace decision (2026-12-15): Reports:Trading-Gods/<Name> — sibling of
+the canonical master page Reports:Trading-Strategy-Evaluation-Program and
+its /Journal subpage; Reports: is already allowlisted on the /wiki/page
+door and keeps strategy evidence out of the Education: lesson namespace.
+"""
+import csv
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parent.parent
+LEDGER_DIR = REPO / "docs/reports/trading-strategy-eval"
+OUT_DIR = ROOT / "wiki-pages"
+DATA_END = "2026-12-11"
+GENERATED = "2026-12-15"
+MASTER = "[[Reports:Trading-Strategy-Evaluation-Program]]"
+
+
+def load_json(p):
+    return json.loads((REPO / p).read_text())
+
+
+REGISTRY = load_json("experiments/trading-strategy-eval/strategy-registry.json")
+SCORECARDS = load_json("docs/reports/trading-strategy-eval/wave1-scorecards.json")
+SC_BY_ID = {s["id"]: s for s in SCORECARDS["strategies"]}
+REG_BY_ID = {s["id"]: s for s in REGISTRY["strategies"]}
+
+
+def ledger_stats(ledger_name):
+    """Yearly returns, year-end equity, exposure, maxDD from a ledger CSV."""
+    path = LEDGER_DIR / ledger_name
+    if not path.exists():
+        return None
+    rows = list(csv.DictReader(path.open()))
+    if not rows:
+        return None
+    first, last = {}, {}
+    expo_days = 0
+    peak, mdd = 0.0, 0.0
+    for r in rows:
+        y = r["date"][:4]
+        e, b = float(r["eq"]), float(r["bench_eq"])
+        if y not in first:
+            first[y] = (e, b)
+        last[y] = (e, b)
+        if int(r.get("n_hold") or 0) > 0:
+            expo_days += 1
+        peak = max(peak, e)
+        mdd = min(mdd, e / peak - 1.0)
+    years = []
+    for y in sorted(first):
+        fe, fb = first[y]
+        le, lb = last[y]
+        years.append({
+            "year": y,
+            "strat": (le / fe - 1) * 100 if fe else 0.0,
+            "bench": (lb / fb - 1) * 100 if fb else 0.0,
+            "eq_end": le,
+            "bench_end": lb,
+        })
+    return {
+        "years": years,
+        "exposure_pct": expo_days / len(rows) * 100,
+        "maxdd_pct": mdd * 100,
+        "n_days": len(rows),
+        "final": (float(rows[-1]["eq"]), float(rows[-1]["bench_eq"])),
+        "start": rows[0]["date"],
+        "end": rows[-1]["date"],
+    }
+
+
+def fnum(x, nd=1):
+    return f"{x:.{nd}f}"
+
+
+def pct(x, nd=1):
+    return f"{x:+.{nd}f}%" if x is not None else "n/a"
+
+
+def yearly_table(stats):
+    out = ["{| class=\"wikitable sortable\"",
+           "! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!",
+           "|-"]
+    first = True
+    for y in stats["years"]:
+        if not first:
+            out.append("|-")
+        first = False
+        out.append(f"| {y['year']} || {pct(y['strat'])} || {pct(y['bench'])} || {fnum(y['eq_end'], 2)}x")
+    out.append("|}")
+    return "\n".join(out)
+
+
+def equity_mermaid(stats, title):
+    yrs = stats["years"]
+    xs = ", ".join(y["year"] for y in yrs)
+    s = ", ".join(fnum(y["eq_end"], 2) for y in yrs)
+    b = ", ".join(fnum(y["bench_end"], 2) for y in yrs)
+    hi = max(max(y["eq_end"], y["bench_end"]) for y in yrs)
+    return ("<graph-mermaid>\nxychart-beta\n"
+            f"    title \"{title}\"\n"
+            f"    x-axis [{xs}]\n"
+            f"    y-axis \"equity index\" 0 --> {fnum(hi * 1.1, 1)}\n"
+            f"    line [{s}]\n"
+            f"    line [{b}]\n"
+            "</graph-mermaid>\n"
+            "<small>''Two lines: strategy (top) vs benchmark (bottom). "
+            "Year-end marks only; daily series lives in the repo ledger. "
+            "If this chart fails to render, the yearly table below is the "
+            "canonical data.''</small>")
+
+
+def scorecard_table(sc_id):
+    sc = SC_BY_ID.get(sc_id)
+    if not sc:
+        return "_No baseline scorecard yet — see next experiment._"
+    ev = sc.get("evidence", {})
+    bench = ev.get("benchmark") or {}
+    sens = ev.get("sensitivities") or []
+    rows = [
+        ("Evaluation window", f"{ev.get('window',[None,None])[0]} → {ev.get('window',[None,None])[1]}"),
+        ("Total return", pct(ev.get("total_ret_pct"))),
+        ("CAGR", pct(ev.get("cagr_pct"))),
+        ("Sharpe", fnum(ev.get("sharpe"), 2) if ev.get("sharpe") is not None else "n/a"),
+        ("Max drawdown", pct(ev.get("maxdd_pct"))),
+        ("Exposure", f"{ev.get('exposure_pct'):.1f}%" if ev.get("exposure_pct") is not None else "n/a"),
+        ("Benchmark total return", pct(bench.get("total_ret_pct"))),
+        ("Benchmark Sharpe", fnum(bench.get("sharpe"), 2) if bench.get("sharpe") is not None else "n/a"),
+        ("Rebalances", str(ev.get("n_rebalances", "n/a"))),
+        ("Final holdings", ev.get("final_holdings") or "n/a"),
+        ("Definition hash", sc.get("definition_hash", "n/a")),
+        ("Holdout", f"{sc.get('holdout_start') or '—'} → {sc.get('holdout_end') or '—'}"),
+    ]
+    out = ["{| class=\"wikitable\"",
+           "! Metric !! Value !!",
+           "|-"]
+    first = True
+    for k, v in rows:
+        if not first:
+            out.append("|-")
+        first = False
+        out.append(f"| {k} || {v}")
+    out.append("|}")
+    if sens:
+        out.append("\n'''Sensitivity runs (same window):'''")
+        out.append("{| class=\"wikitable\"\n! Variant !! Return !! Sharpe !! MaxDD !!\n|-")
+        first = True
+        for s in sens:
+            if not first:
+                out.append("|-")
+            first = False
+            lab = s.get("label") or s.get("universe") or \
+                "-".join(s.get("window", ["?"]))
+            out.append(f"| {lab} || {pct(s.get('total_ret_pct'))} || "
+                       f"{fnum(s.get('sharpe'),2) if s.get('sharpe') is not None else 'n/a'} || "
+                       f"{pct(s.get('maxdd_pct'))}")
+        out.append("|}")
+    return "\n".join(out)
+
+
+def episodes_table(sc_id, universe=None, n=6):
+    """Top/bottom closed episodes from basket-position-episodes.csv."""
+    path = LEDGER_DIR / "basket-position-episodes.csv"
+    if not path.exists():
+        return ""
+    rows = [r for r in csv.DictReader(path.open())
+            if r["strategy_id"] == sc_id
+            and r["status"] == "closed"
+            and (universe is None or r["universe"] == universe)]
+    if not rows:
+        return ""
+    rows.sort(key=lambda r: float(r["actual_net_return_pct"] or 0))
+    pick = rows[:3] + rows[-3:] if len(rows) > 6 else rows
+    out = ["{| class=\"wikitable sortable\"",
+           "! Ticker !! Entry !! Exit !! Net return !! MFE !! MAE !!",
+           "|-"]
+    first = True
+    for r in pick:
+        if not first:
+            out.append("|-")
+        first = False
+        out.append(f"| {r['ticker']} || {r['entry_date']} → {r['exit_date']} || "
+                   f"{pct(float(r['actual_net_return_pct'] or 0))} || "
+                   f"{pct(float(r['mfe_pct'] or 0))} || {pct(float(r['mae_pct'] or 0))}")
+    out.append("|}")
+    out.append(f"<small>''{len(rows)} closed episodes on file; showing worst 3 + best 3 by net return. "
+               "Full table: <code>docs/reports/trading-strategy-eval/basket-position-episodes.csv</code>.''</small>")
+    return "\n".join(out)
+
+
+def oracle_block(sc_id):
+    """Canonical basket-Oracle numbers from the master page / scorecards."""
+    return ORACLE.get(sc_id)
+
+
+ORACLE = {
+    "neglect-liquidity": (
+        "Canonical SET100 basket-Oracle (v3, primary lane): 58 closed "
+        "episodes — actual median +9.73%, pure-Oracle median +58.50%, "
+        "pure capture 23.23%, constrained capture 85.03%. PIT-universe "
+        "capture median ≈ -22.1% — negative evidence. Current-constituent "
+        "numbers are artifact-tainted (lookahead through non-membership)."
+    ),
+    "liquidity-gated-momentum": (
+        "Canonical SET100 basket-Oracle: 363 closed episodes — actual "
+        "median -2.39%, pure-Oracle median +13.05%, pure capture "
+        "-20.66%, constrained capture 61.27%. Re-spec pass: every gate "
+        "variant (ungated, 10M/20M/50M/100M/200M floors, q25) kept "
+        "negative capture (-11.6% to -20.7% median) — the momentum factor "
+        "itself anti-predicted hindsight on this machinery."
+    ),
+    "mai-dual-momentum": (
+        "54 canonical round-trips: actual median -0.10%, cost-aware "
+        "Oracle median +0.20% among positive-cost episodes, capture "
+        "100.0%, regret 0.0pp median. Most whipsaws are too short for a "
+        "cost-covered timing improvement; mean regret is dominated by "
+        "the 2020–2022 long trade (actual +93.09% vs Oracle +129.13%)."
+    ),
+    "sector-mom12": (
+        "Not yet run — mark-only sector weights are not a tradable "
+        "instrument ledger. Basket-Oracle is part of the contract "
+        "promotion under card god-sector-rotation-contract."
+    ),
+}
+
+
+def header(title, registry_id, status, horizon, asset):
+    return f"""= {title} — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: {status}''' — horizon {horizon} · asset class {asset}. Registry id <code>{registry_id}</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of {MASTER} — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of {GENERATED}; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+"""
+
+
+def page(title, registry_id, status, horizon, asset,
+         definition, hypothesis, fails, scorecard_id=None,
+         ledger=None, ledger_label=None, signal_timeline=None,
+         sensitivity_note=None, oracle_key=None, pros=None, cons=None,
+         failure_modes=None, verdict=None, next_exp=None,
+         extra_sections=None, source_files=None):
+    stats = ledger_stats(ledger) if ledger else None
+    parts = [header(title, registry_id, status, horizon, asset)]
+    parts.append(f"== 1. Plain-language definition ==\n\n{definition}")
+    parts.append(f"== 2. Edge hypothesis — why it should work ==\n\n{hypothesis}")
+    parts.append(f"== 3. When it fails ==\n\n{fails}")
+    parts.append("== 4. Baseline scorecard ==\n\n" + scorecard_table(scorecard_id))
+    if stats:
+        parts.append(f"== 5. Equity curve ({ledger_label or ledger}) ==\n\n"
+                     + equity_mermaid(stats, f"{title} equity vs benchmark")
+                     + "\n\n" + yearly_table(stats))
+        parts.append("== 6. Drawdown ==\n\n"
+                     f"Max drawdown on the daily ledger: <b>{pct(stats['maxdd_pct'])}</b> "
+                     f"({stats['start']} → {stats['end']}, {stats['n_days']} trading days). "
+                     "Daily equity series: <code>docs/reports/trading-strategy-eval/" + ledger + "</code>.")
+        parts.append("== 7. Rolling Sharpe ==\n\n"
+                     "_Not yet computed as a rolling series — queued under the "
+                     "benchmark-refresh automation. Baseline full-window Sharpe is in §4._")
+        parts.append("== 8. Exposure ==\n\n"
+                     f"Invested {stats['exposure_pct']:.1f}% of trading days "
+                     f"({stats['n_days']}-day ledger).")
+        parts.append("== 9. Yearly / regime returns ==\n\n"
+                     "Year-end equity and calendar-year returns vs benchmark "
+                     "(table in §5):")
+        out = ["{| class=\"wikitable\"", "! Year !! Strategy !! Benchmark !!",
+               "|-"]
+        first = True
+        for y in stats["years"]:
+            if not first:
+                out.append("|-")
+            first = False
+            out.append(f"| {y['year']} || {pct(y['strat'])} || {pct(y['bench'])}")
+        out.append("|}")
+        parts.append("\n".join(out))
+    else:
+        parts.append("== 5–9. Charts & return decomposition ==\n\n"
+                     "_Pending — no ledger/scorecard artifacts yet. The template "
+                     "slots are: equity curve (mermaid xychart or table), "
+                     "drawdown, rolling Sharpe, exposure, yearly/regime "
+                     "returns. Populate when the first scorecard lands._")
+    if signal_timeline:
+        parts.append(f"== 10. Signal timeline ==\n\n{signal_timeline}")
+    else:
+        parts.append("== 10. Signal timeline ==\n\n_pending_")
+    ep = episodes_table(scorecard_id) if scorecard_id else ""
+    parts.append("== 11. Trade table ==\n\n" + (ep or "_No position-episode ledger for this God yet._"))
+    parts.append("== 12. Parameter sensitivity ==\n\n" +
+                 (sensitivity_note or "_Single frozen parameterisation so far; sensitivity sweep pending._"))
+    ok = oracle_key or scorecard_id
+    parts.append("== 13. Oracle comparison ==\n\n" +
+                 (ORACLE.get(ok) if ok else "_Oracle replay not yet run for this God._"))
+    parts.append("== 14. Pros / cons ==\n\n" +
+                 ("'''Pros'''\n" + "\n".join(f"* {p}" for p in (pros or ["_"])) +
+                  "\n\n'''Cons'''\n" + "\n".join(f"* {c}" for c in (cons or ["_"]))))
+    parts.append("== 15. Known failure modes ==\n\n" +
+                 ("\n".join(f"* {m}" for m in (failure_modes or ["_none recorded yet_"]))))
+    parts.append("== 16. Verdict & next experiment ==\n\n" +
+                 (f"'''Verdict: {verdict}'''\n\n" + (next_exp or "_TBD_")))
+    if extra_sections:
+        for h, body in extra_sections:
+            parts.append(f"== {h} ==\n\n{body}")
+    if source_files:
+        parts.append("== Sources ==\n\n" + "\n".join(
+            f"* <code>{s}</code>" for s in source_files))
+    parts.append(f"<small>''Generated {GENERATED} by "
+                 "<code>experiments/trading-strategy-eval/god_wiki_pages.py</code> "
+                 "from strategy-registry.json + wave1 scorecards + ledgers. "
+                 "Verified against repo artifacts; wiki is the human surface, "
+                 "the repo is the machine source.''</small>")
+    return "\n\n".join(parts) + "\n"
+
+
+def build_pages():
+    pages = {}
+
+    # ---------- Wave-1 Gods ----------
+    reg = REG_BY_ID["neglect-liquidity"]
+    pages["Neglect-Liquidity"] = page(
+        "Neglect/Liquidity God", "neglect-liquidity",
+        "retired 2026-12-14 (Tony decision, card neglect-pit-universe-rescore)",
+        "H3 months", "thai-equities",
+        definition=("Each month-end, rank SET100 stocks by trailing 252-day "
+                    "median daily turnover (close×volume) and buy the bottom "
+                    "10 — the most-neglected, least-traded names — equal "
+                    "weight. Rebalance monthly; 0.15% cost on turnover."),
+        hypothesis=("Neglected low-turnover Thai stocks earn a "
+                    "liquidity/neglect premium because fewer participants "
+                    "price them efficiently."),
+        fails=("Illiquidity that can't actually be traded; the premium may "
+               "be compensation for holding un-priceable names through "
+               "halts/delistings; and — fatally here — the edge may be a "
+               "data artifact rather than a premium."),
+        scorecard_id="neglect-liquidity",
+        ledger="ledger_neglect-liquidity_set100_stocks.csv",
+        ledger_label="SET100 current-constituent (artifact-tainted)",
+        signal_timeline=("87 month-end rebalances over 2016-01-04 → "
+                         "2026-12-11; basket always fully invested "
+                         "(98.5% exposure). Final holdings: AURA,CHG,GFPT,"
+                         "JTS,MEGA,MOSHI,MRDIYT,QH,STGT,TOA. Shadow-alert "
+                         "episodes administratively closed as "
+                         "<code>strategy-retired</code> tombstones "
+                         "2026-12-14."),
+        sensitivity_note=("SET50 sensitivity lane: +267.3% / Sharpe 0.77 / "
+                          "maxDD -38.5% on current constituents. True-PIT "
+                          "rescore (the deciding evidence): SET100 PIT "
+                          "-22.9% / Sharpe -0.03 / maxDD -61.3% vs +18.3% "
+                          "bench; SET50 PIT -1.2% / 0.08 / -52.6% vs "
+                          "+23.2% bench (v3 missing-close policy). Mechanism: "
+                          "lookahead through index non-membership — JTS "
+                          "+19,158% episode ran 2016→2022 while JTS was not "
+                          "a SET100 member (joined 2025-01)."),
+        oracle_key="neglect-liquidity",
+        pros=["Simple, fully specified rules; cheap to run",
+              "Large nominal equity curve on current constituents",
+              "PIT rescore machinery now exists and caught the artifact"],
+        cons=["Current-constituent numbers are void — survivorship/lookahead",
+              "Severe drawdown even in the flattering version (-63.8%)",
+              "PIT collapse means no evidence of a real premium on index members"],
+        failure_modes=["Lookahead through index non-membership (confirmed)",
+                       "Illiquidity/halts making bottom-turnover names untradable",
+                       "Delisting tail risk not charged in the backtest"],
+        verdict=("RETIRED — the headline edge was a point-in-time artifact, "
+                 "not a neglect premium. Same p-it-artifact family as "
+                 "stock-mom6."),
+        next_exp=("Honest resurrection lives on a NEW God page: "
+                  "[[Reports:Trading-Gods/Pit-Liquidity-Premium]] tests "
+                  "bottom-turnover across ALL listed SET names (not index "
+                  "members) under true PIT by construction (card "
+                  "god-pit-native-liquidity-premium)."),
+        source_files=["docs/reports/2026-12-14-neglect-liquidity-pit-universe.md",
+                      "docs/reports/trading-strategy-eval/data-quality-execution-realism.md",
+                      "docs/reports/trading-strategy-eval/ledger_neglect-liquidity_set100_stocks.csv",
+                      "docs/reports/trading-strategy-eval/wave1-scorecards.json"],
+    )
+
+    pages["Liquidity-Gated-Momentum"] = page(
+        "Liquidity-Gated Momentum God", "liquidity-gated-momentum",
+        "retired 2026-12-14 (card liq-momentum-demote-or-respec, Tony: respec-then-decide)",
+        "H3 months", "thai-equities",
+        definition=("At each month-end, keep SET100 stocks whose trailing "
+                    "252-day median daily turnover ≥ 50M THB, rank "
+                    "survivors by 126-day momentum (mom6) descending, hold "
+                    "top 10 equal weight. 0.15% cost on turnover."),
+        hypothesis=("Momentum selection may work only after removing names "
+                    "too illiquid to trade honestly; raw momentum otherwise "
+                    "becomes a neglected-small-name proxy."),
+        fails=("If the momentum factor itself has no positive expectancy "
+               "after costs, gating liquidity cannot rescue it — which is "
+               "exactly what the re-spec pass found."),
+        scorecard_id="liquidity-gated-momentum",
+        ledger="ledger_liquidity-gated-momentum_set100_stocks.csv",
+        ledger_label="SET100 (current constituents)",
+        signal_timeline=("Monthly rebalance basket; SET50 sensitivity lane "
+                         "also scored (+117.7% / Sharpe 0.46 in the slice-1 "
+                         "baseline — universe-sensitive even before "
+                         "retirement)."),
+        sensitivity_note=("Re-spec pass docs/reports/trading-strategy-eval/"
+                          "respec-liqgate/: ungated mom6 +371.6% equity but "
+                          "Oracle capture -13.4%; floors 10M/20M/50M/100M/"
+                          "200M and relative q25 gate ALL kept negative "
+                          "median capture (-11.6% to -20.7%). The gate was "
+                          "not the cause — mom6 anti-predicts per-position "
+                          "hindsight on this machinery. Ungated mom6's "
+                          "equity curve is the known survivorship-inflated "
+                          "momentum premium (PIT mom6 +28.9%/Sharpe 0.22; "
+                          "stock-mom6 marked dead)."),
+        oracle_key="liquidity-gated-momentum",
+        pros=["Liquidity floor is a real-world constraint worth testing",
+              "Full artifact trail retained for provenance"],
+        cons=["Negative Oracle capture in every variant",
+              "Survivorship-inflated universe",
+              "Momentum factor anti-predicts hindsight on this machinery"],
+        failure_modes=["Momentum premium is a survivorship artifact (confirmed family)",
+                       "Per-position hindsight anti-correlation — selection picks losers",
+                       "Universe sensitivity (SET50 vs SET100 disagree)"],
+        verdict=("RETIRED — not because the gate failed but because the "
+                 "underlying factor has negative evidence under the "
+                 "canonical Oracle."),
+        next_exp=("Momentum family stays dead on current-constituent data; "
+                  "any revival needs true-PIT universe + a different "
+                  "selection horizon. See [[Reports:Trading-Gods/Stock-Mom6]]."),
+        source_files=["docs/reports/trading-strategy-eval/respec-liqgate/respec-scorecards.json",
+                      "docs/reports/trading-strategy-eval/ledger_liquidity-gated-momentum_set100_stocks.csv",
+                      "docs/reports/trading-strategy-eval/wave1-scorecards.json"],
+    )
+
+    pages["MAI-Dual-Momentum"] = page(
+        "MAI Dual-Momentum God", "mai-dual-momentum",
+        "incubate-paper — sole surviving Wave-1 God", "H2 weeks–H3 months",
+        "thai-equity-index (MAI)",
+        definition=("Long MAI when 126-day MAI momentum > 0 AND 126-day "
+                    "USD/THB momentum < 0; exit to flat when MAI close < "
+                    "SMA200. 100% long or flat, 0.15% per side. Signal at "
+                    "close fills at that close, earns from next close."),
+        hypothesis=("MAI long exposure is favorable when MAI momentum is "
+                    "positive while USD/THB momentum is negative (domestic "
+                    "equity strength + stable currency); the SMA200 filter "
+                    "avoids bear regimes."),
+        fails=("MAI is an index, not a tradable instrument — without an "
+               "executable proxy the signal can never be traded. Also: "
+               "long flat stretches (24.3% exposure) mean most of the "
+               "edge is a few good regimes; whipsaw costs can eat the "
+               "timing gain."),
+        scorecard_id="mai-dual-momentum",
+        ledger="ledger_mai-dual-momentum.csv",
+        signal_timeline=("54 canonical round-trips over the window; "
+                         "position state FLAT/LONG flips recorded daily in "
+                         "the ledger (<code>pos</code>/<code>action</code> "
+                         "columns). Shadow-alert lane tracks transitions "
+                         "daily (trading-shadow-alerts, 07:45 ICT) and "
+                         "journals them to "
+                         "[[Reports:Trading-Strategy-Evaluation-Program/Journal]]."),
+        sensitivity_note=("Trailing-10y sensitivity: +49.5% vs -65.7% bench, "
+                          "Sharpe 0.55, maxDD -20.9% (2016-12-13 → "
+                          "2026-12-11). MTF-gated variants exist as "
+                          "sensitivity candidates, not the base God."),
+        oracle_key="mai-dual-momentum",
+        pros=["Only Wave-1 survivor; positive vs deeply negative benchmark",
+              "Low exposure (24.3%) → small drawdown (-20.9%)",
+              "Clean daily signal, live shadow-alert lane already running",
+              "Oracle capture 100% median — execution is not the problem"],
+        cons=["MAI not directly tradable — needs proxy",
+              "Edge concentrated in few regimes (2021 +72.4%)",
+              "Signal-only evidence until proxy chosen"],
+        failure_modes=["No executable instrument (blocking)",
+                       "Regime dependency — long flat periods earn nothing",
+                       "FX leg (USD/THB momentum) is a coarse proxy for capital flows"],
+        verdict=("INCUBATE/PAPER — mild positive signal-quality evidence; "
+                 "promotion blocked on executable proxy."),
+        next_exp=("[[Reports:Trading-Gods/Mai-Executable-Proxy]] — test "
+                  "TDEX.BK / liquid MAI-constituent basket / futures as "
+                  "the tradeable leg (card god-mai-executable-proxy), then "
+                  "re-run identical rules on the proxy series."),
+        source_files=["docs/reports/trading-strategy-eval/ledger_mai-dual-momentum.csv",
+                      "docs/reports/trading-strategy-eval/wave1-oracle-replay.md",
+                      "docs/reports/trading-strategy-eval/wave1-scorecards.json"],
+    )
+
+    # ---------- Dead stock-level Gods ----------
+    dead_common = dict(
+        horizon="H3 months", asset="thai-equities",
+        scorecard_id=None, ledger=None,
+    )
+    pages["Stock-Mom6"] = page(
+        "Stock-Level Momentum Factor (mom6 top-10)", "stock-mom6",
+        "dead — p-it-artifact (retired from scoring 2026-12-14)",
+        "H3 months", "thai-equities (SET50)",
+        definition=("Monthly: rank SET50 stocks by 126-trading-day "
+                    "close-to-close momentum, hold top 10 equal weight "
+                    "with drift; 0.15%×turnover cost. Source: "
+                    "<code>set_factor_paper.py --score mom6</code>."),
+        hypothesis="Past 6-month winners among SET50 stocks keep winning (momentum premium).",
+        fails=("On the true point-in-time universe the basket collapses "
+               "from +183%/Sharpe 0.58 (current constituents) to +28.9%/"
+               "0.22 (SET50 PIT) and +38.2%/0.25 (SET100 PIT); the "
+               "liquidity-gated variant is ~flat (+10.1%)."),
+        sensitivity_note=("PIT rescore docs/reports/2026-12-13-set-momentum-"
+                          "pit-universe.md — same rules, membership gated "
+                          "by set_constituents_pit.csv + 45d liveness."),
+        oracle_key=None,
+        pros=["Canonical example of the survivorship lesson"],
+        cons=["Edge was a p-it-artifact — do not re-test on "
+              "current-constituent data"],
+        failure_modes=["Survivorship/lookahead through index membership (confirmed)",
+                       "Delisted names absent from current-constituent data"],
+        verdict="DEAD — no stock-level factor survives PIT.",
+        next_exp="None — kept for provenance only; excluded from wave scoring.",
+        source_files=["docs/reports/2026-12-13-set-momentum-pit-universe.md",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    pages["Stock-DualMom"] = page(
+        "Stock-Level Dual Momentum Basket", "stock-dualmom",
+        "dead — p-it-artifact (retired from scoring 2026-12-14)",
+        "H3 months", "thai-equities",
+        definition=("Per-stock timing: LONG a stock when its mom6m > 0 AND "
+                    "USD/THB mom6m < 0; exit when price < SMA200. Capital "
+                    "split equally across LONG names; 0.15% per side on "
+                    "flips. Source: <code>set_stock_paper.py --strategy "
+                    "dualmom</code>."),
+        hypothesis="Per-stock dual-momentum timing beats buy-hold.",
+        fails=("Both timing baskets LOST to buy-hold in-sample "
+               "(-19%/-36%, set-factor-paper job note); the stock-level "
+               "momentum family fails on true PIT universe."),
+        oracle_key=None,
+        pros=["Clean per-stock signal timing convention"],
+        cons=["In-sample negative; family dead on PIT"],
+        failure_modes=["Same survivorship artifact family as stock-mom6",
+                       "Per-stock whipsaw costs at monthly signal frequency"],
+        verdict="DEAD — timing strategies lost to buy-hold even before PIT.",
+        next_exp="None — provenance only.",
+        source_files=["docs/reports/2026-12-13-set-momentum-pit-universe.md",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    pages["Stock-Trend"] = page(
+        "Stock-Level Trend Basket", "stock-trend",
+        "dead — p-it-artifact (retired from scoring 2026-12-14)",
+        "H3 months", "thai-equities",
+        definition=("Per-stock trend timing: enter when px > SMA200 and "
+                    "r5 ≤ 0; exit when r5 > +3% or px < SMA200. Capital "
+                    "split equally across LONG names. Source: "
+                    "<code>set_stock_paper.py --strategy trend</code>."),
+        hypothesis="Per-stock trend timing beats buy-hold.",
+        fails=("Same family failure — timing strategies lost to buy-hold "
+               "in-sample (-19%/-36%) and the momentum family fails PIT."),
+        oracle_key=None,
+        pros=["Simple rule, easy to audit"],
+        cons=["In-sample negative; family dead on PIT"],
+        failure_modes=["Survivorship artifact family",
+                       "Whipsaw at trend boundaries"],
+        verdict="DEAD — provenance only.",
+        next_exp="None.",
+        source_files=["docs/reports/2026-12-13-set-momentum-pit-universe.md",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    # ---------- Sector momentum ----------
+    pages["Sector-Mom12"] = page(
+        "SET Sector Momentum 12m + Regime Gate", "sector-mom12",
+        "incubate-paper — insample-only (no frozen holdout yet)",
+        "H1 month", "thai-equity-sectors",
+        definition=("Monthly: compute trailing-12-month momentum per fine "
+                    "SET sector (industry-group, ~15 usable groups, "
+                    "equal-weight member returns, ≥2 members); hold the "
+                    "top tercile (≥6 groups) equal weight; flat the month "
+                    "when SET trailing-6m return ≤ 0 (regime6m gate). "
+                    "0.15%×|Δw| cost. Mark-only weights — NOT a tradable "
+                    "instrument ledger."),
+        hypothesis=("Fine-level sector trailing-12m momentum predicts "
+                    "next-month sector returns, conditioned on the SET "
+                    "trailing-6m regime — momentum crashes when the market "
+                    "trend breaks."),
+        fails=("The regime6m gate was SELECTED on the same 2007→2026 "
+               "window (in-sample selection bias); the ungated fine mom12 "
+               "(net 6.46%/yr spread) is the cleaner claim. Sector ETFs "
+               "are thin — execution mapping undecided. ~43 delisted "
+               "UNKNOWNs excluded from classification."),
+        scorecard_id="sector-mom12",
+        signal_timeline=("In-sample 2007-01-31 → 2026-12-11: +358.3% total, "
+                         "CAGR 7.97%, Sharpe 0.55, maxDD -44.07% vs SET "
+                         "buy-hold +112.08%. Forward OOS accumulating via "
+                         "<code>set-sector-paper</code> job (monthly) — "
+                         "ledger_sector_sector-mom12{,-oos}_*.csv on "
+                         "tony-dell ~/set-eval/paper."),
+        sensitivity_note=("OPS-2369 eval (docs/reports/set-sector-rotation-"
+                          "2026-12-14.md): fine-level mom12 spread "
+                          "+17.4%/yr in bull regime (t=3.84, hit 65.7%) vs "
+                          "-5.3%/yr in bear — real-but-modest, "
+                          "regime-conditioned. Lead-lag linkage NOT "
+                          "supported (OPS-2446, negative)."),
+        oracle_key="sector-mom12",
+        pros=["Regime conditioning matches the known momentum-crash pattern",
+              "Fine granularity beats coarse in eval",
+              "Forward paper ledger already accumulating OOS"],
+        cons=["Insample-only — gate selected on the same window",
+              "Mark-only weights, no tradable instrument yet",
+              "Modest spread (+17.4%/yr bull-regime) vs costs"],
+        failure_modes=["Regime gate overfit to the evaluation window",
+                       "Sector classification snapshot bias (current mapping)",
+                       "No executable vehicle — sector ETFs thin"],
+        verdict=("INCUBATE-PAPER, insample-only — promising but the gate "
+                 "is in-sample selected; forward OOS decides."),
+        next_exp=("Card god-sector-rotation-contract: freeze exact_rules + "
+                  "declared OOS window, PIT sector-mapping check, "
+                  "basket-Oracle once an instrument ledger exists."),
+        source_files=["docs/reports/set-sector-rotation-2026-12-14.md",
+                      "docs/reports/trading-strategy-eval/wave1-scorecards.md",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    # ---------- New candidates (stubs) ----------
+    pages["Pit-Liquidity-Premium"] = page(
+        "PIT-Native Liquidity Premium (all listed SET names)",
+        "pit-liquidity-premium (candidate — not yet in registry strategies[])",
+        "candidate — queued (card god-pit-native-liquidity-premium)",
+        "H3 months", "thai-equities — ALL listed names",
+        definition=("Rank ALL ~400 SET-listed names (not just index "
+                    "members) by trailing turnover; hold the "
+                    "bottom-decile/quintile neglected names equal weight; "
+                    "monthly rebalance. Universe = every name with valid "
+                    "PIT price+turnover data and 45d liveness — point-in-"
+                    "time by construction."),
+        hypothesis=("The liquidity premium is a real academic factor and "
+                    "may live OUTSIDE index membership — the index-member "
+                    "version ([[Reports:Trading-Gods/Neglect-Liquidity]]) "
+                    "collapsed on PIT (-23.5%) possibly because the effect "
+                    "isn't there, possibly because index members are too "
+                    "liquid to be neglected."),
+        fails=("If the premium requires names too illiquid to trade at "
+               "size, it fails the execution-realism contract. If the "
+               "neglect effect was entirely the lookahead artifact, this "
+               "also dies — that is the honest test."),
+        sensitivity_note="_Pending first scorecard._",
+        oracle_key=None,
+        pros=["Tests the factor where it should actually exist",
+              "PIT machinery (set_pit_stocks + members_on optional + "
+              "score_wave1_pit.py) already built",
+              "Cheap elimination per Tony directive"],
+        cons=["Breadth dilutes the signal vs a 10-name basket",
+              "True-PIT all-universe data quality is the risk"],
+        failure_modes=["Illiquidity beyond tradable size",
+                       "Delisting tail in the long tail of listings",
+                       "Turnover measure noise on thin names"],
+        verdict="CANDIDATE — honest resurrection of the retired Neglect idea.",
+        next_exp=("Build all-listed PIT universe panel, register in "
+                  "strategy-registry.json, run baseline scorecard vs "
+                  "equal-weight all-universe benchmark under the standard "
+                  "contract."),
+        source_files=["docs/ssot/kanban/cards/god-pit-native-liquidity-premium.yml"],
+    )
+
+    pages["Vi-Quality-Value"] = page(
+        "VI Quality-Value God", "vi-quality-value",
+        "candidate — positive cross-sectional evidence; live OOS accumulating",
+        "H3–H4 months-years", "thai-equities (VI framework)",
+        definition=("Quality/value/dividend composite selects Thai stocks "
+                    "— a months-years holding-period selection input, not "
+                    "a timing trigger. VI layer machinery scores the "
+                    "universe; paper ledger accumulating forward OOS."),
+        hypothesis=("Quality-at-a-reasonable-price Thai stocks compound "
+                    "over years; dividends and value provide the return "
+                    "engine where daily-trading signals have all failed."),
+        fails=("Value traps; sector decay (vi-sector-decay report); the "
+               "current VI layer-2 entry trigger is on the program's "
+               "do-not-prioritize list; US-degenerate flags exist."),
+        sensitivity_note="_VI score phase-0 + backtest v1/v2/v3 + midcap universe reports in docs/reports/vi-*.md._",
+        oracle_key=None,
+        pros=["Different horizon class (H3–H4) — diversifies away from "
+              "the dead daily signals",
+              "Live paper ledger since 2026-12-13 (vi-paper-ledger.json)",
+              "Large existing evidence base"],
+        cons=["Not yet under the unified scorecard contract",
+              "Survivorship/PIT audit of the VI universe still required",
+              "Layer-2 trigger specifically deprioritized"],
+        failure_modes=["Value traps in cyclical sectors",
+                       "Universe survivorship (same lesson as SET)",
+                       "Dividend/corporate-action data quality"],
+        verdict="CANDIDATE — bring existing evidence under the contract.",
+        next_exp=("Card god-vi-quality-value: freeze exact_rules, unified "
+                  "scorecard vs benchmark, survivorship/PIT audit BEFORE "
+                  "trusting numbers, basket-Oracle where applicable."),
+        source_files=["docs/reports/vi-paper-ledger.json",
+                      "docs/reports/vi-verdict-report-2026-12-14.md",
+                      "docs/reports/2026-12-13-vi-value-panel-set50.md",
+                      "docs/ssot/kanban/cards/god-vi-quality-value.yml"],
+    )
+
+    pages["Session-Intraday"] = page(
+        "Session/Intraday God (H0)", "session-intraday",
+        "candidate — first baseline complete 2026-12-14; one incubate sub-signal",
+        "H0 minutes–hours / H1 days", "thai-equities intraday",
+        definition=("Intraday session-timing edges on SET names: opening-"
+                    "range, first-hour momentum, lunch-gap, close drift, "
+                    "breadth-conditioned afternoon momentum. 5m/15m/1h "
+                    "bars from the set-intraday collector (106 symbols, "
+                    "live since 2026-12-14 17:15 ICT)."),
+        hypothesis=("Session microstructure creates short-horizon "
+                    "predictability — e.g. strong-breadth mornings "
+                    "continue into the afternoon."),
+        fails=("Transaction costs dominate at H0: jump continuation is "
+               "real at ~+26bp/day gross but sub-cost at 30bp round trip; "
+               "the same-day hindsight Oracle ceiling (+140bp/day mean) "
+               "shows the ceiling is high but no simple rule reaches it."),
+        sensitivity_note=("Baseline docs/reports/trading-strategy-eval/"
+                          "session-intraday-baseline.md on a 49,890 "
+                          "symbol-day panel (106 symbols, 2024-12-16 → "
+                          "2026-12-14): first-hour/morning momentum does "
+                          "NOT reliably predict afternoon; close strength "
+                          "does not predict next day; global overnight "
+                          "direction orders the opening gap only. One "
+                          "survivor: breadth-conditioned afternoon momentum "
+                          "tilt ≈ +12bp net per traded day on 31–74 "
+                          "event days (day-level t≈3.2, not annualized "
+                          "Sharpe; 74% afternoon hit)."),
+        oracle_key=None,
+        pros=["Only untouched horizon class; collector now accumulating "
+              "honest forward data",
+              "Breadth-conditioned tilt is a real, cost-aware survivor",
+              "Same-day Oracle quantifies the ceiling"],
+        cons=["Small event-day sample; needs 6–12 months of 15m/5m bars",
+              "Full-market breadth history incomplete",
+              "Real spread/cost evidence still missing",
+              "Execution vehicle undecided"],
+        failure_modes=["Cost drag kills sub-30bp edges",
+                       "Breadth measure currently partial-universe",
+                       "H0 signals are the most multiple-testing-prone"],
+        verdict=("INCUBATE forward-paper only — one small candidate "
+                 "(breadth-conditioned afternoon tilt); everything else "
+                 "rejected at baseline."),
+        next_exp=("Card god-session-intraday-h0: pre-register candidate "
+                  "setups (open-range breakout, first-hour momentum, "
+                  "lunch-gap fade, close drift), first eval after ~4–6 "
+                  "weeks of accumulated bars."),
+        source_files=["docs/reports/trading-strategy-eval/session-intraday-baseline.md",
+                      "docs/reports/trading-strategy-eval/session-intraday-baseline.json",
+                      "docs/ssot/kanban/cards/god-session-intraday-h0.yml"],
+    )
+
+    pages["Mai-Executable-Proxy"] = page(
+        "MAI Executable Proxy", "mai-proxy (candidate — support God for mai-dual-momentum)",
+        "candidate — blocking promotion of MAI Dual-Momentum",
+        "inherits H2–H3", "thai-equity-index proxy instruments",
+        definition=("Find the best tradeable instrument that tracks MAI "
+                    "exposure so [[Reports:Trading-Gods/MAI-Dual-Momentum]] "
+                    "can leave signal-only status. Candidates: TDEX.BK ETF, "
+                    "equal-weight basket of liquid MAI constituents, MAI "
+                    "futures if they exist."),
+        hypothesis=("A low-tracking-error, liquid proxy preserves enough "
+                    "of the dual-momentum signal to make the strategy "
+                    "actually tradeable."),
+        fails=("If no instrument tracks MAI with acceptable tracking "
+               "error + liquidity, the sole surviving Wave-1 God stays "
+               "signal-only forever."),
+        sensitivity_note="_Pending proxy candidates evaluation._",
+        oracle_key=None,
+        pros=["Unblocks the only surviving Wave-1 God",
+              "TDEX.BK already in the intraday collector + daily data"],
+        cons=["MAI-constituent list publication unclear",
+              "ETF liquidity on SET is thin",
+              "Futures may not exist for retail"],
+        failure_modes=["Tracking error swamps the timing edge",
+                       "Proxy liquidity worse than signal decay"],
+        verdict="CANDIDATE — prerequisite for MAI Dual-Momentum promotion.",
+        next_exp=("Card god-mai-executable-proxy: measure daily-return "
+                  "correlation/tracking error/turnover vs mai.csv for "
+                  "each candidate, then re-run dual-mom rules on the "
+                  "proxy series."),
+        source_files=["docs/ssot/kanban/cards/god-mai-executable-proxy.yml"],
+    )
+
+    pages["News-Event-Overlay"] = page(
+        "News/Event Overlay God", "news-event",
+        "research candidate — sentiment as regime gate, NOT standalone signal",
+        "H1–H2", "cross-asset (gold/THB/SET)",
+        definition=("Use news-sentiment scores as an overlay/gate on "
+                    "existing Gods — e.g. suppress entries when sentiment "
+                    "is extremely against the position, or as a "
+                    "volatility-regime filter for sizing — not as a "
+                    "directional signal."),
+        hypothesis=("Directional news alpha was already tested and "
+                    "rejected (OPS-2290); the untested use is sentiment "
+                    "as regime context on top of proven signals."),
+        fails=("If sentiment extremes don't predict volatility regimes or "
+               "don't improve gate capture/drawdown on MAI/sector "
+               "signals, the overlay adds noise."),
+        sensitivity_note="_Sentiment backtest negative directionally; overlay tests pending._",
+        oracle_key=None,
+        pros=["Bilingual pipeline live (daily scores, market page, wiki digest)",
+              "Cheaper to test as gate than building new signal",
+              "n~30 days scores accumulating"],
+        cons=["Short sentiment history",
+              "Overlay on what? — depends on other Gods surviving"],
+        failure_modes=["Sentiment lag vs price",
+                       "Small sample → overfit gate thresholds"],
+        verdict="RESEARCH — directional signal rejected; overlay hypothesis open.",
+        next_exp=("Card god-news-event-overlay: (a) extreme-negative "
+                  "sentiment → forward volatility? (b) sentiment-"
+                  "divergence → reversals? (c) gate test on MAI dual-mom "
+                  "or sector-mom12."),
+        source_files=["docs/ssot/kanban/cards/god-news-event-overlay.yml"],
+    )
+
+    pages["Mean-Reversion"] = page(
+        "Mean-Reversion God", "mean-reversion",
+        "queued — Tony directive 2026-12-14", "H1–H2", "thai-equities / FX / gold",
+        definition=("Fade stretched short-term moves: Ornstein-Uhlenbeck "
+                    "framework (deviation from mean pulled back at speed "
+                    "kappa, half-life = ln2/kappa), ADF stationarity "
+                    "pre-check, rolling Hurst regime gate (trade only when "
+                    "H < 0.45), volume-climax confirmation. Candidate "
+                    "venues in order: SET100-PIT stock z-score "
+                    "(|z|>2 enter, |z|<0.5 exit, |z|>3.5 stop), "
+                    "cointegrated pairs, index-level USD/THB + XAU."),
+        hypothesis=("'All downtrends eventually revert' — but honestly: "
+                    "single prices usually FAIL ADF; spreads/cointegrated "
+                    "pairs are the honest venue; regime gate prevents "
+                    "catching falling knives in trending regimes."),
+        fails=("Trends persist — reversion in a trending regime is "
+               "suicide without the Hurst gate; single-name z-scores are "
+               "non-stationary by construction."),
+        sensitivity_note="_OU/ADF/Hurst/volume-climax machinery queued (OPS-2475/2476/2477)._",
+        oracle_key=None,
+        pros=["Methodologically honest spec — stationarity pre-checks "
+              "built in",
+              "Cross-cutting Hurst regime detector benefits all Gods"],
+        cons=["Unproven — registry slot was 'unproven'",
+              "Needs the PIT stock panel + new z-score machinery"],
+        failure_modes=["Non-stationary prices (ADF fail)",
+                       "Regime gate lag",
+                       "Volume-climax false positives"],
+        verdict="QUEUED — evaluate under the standard contract.",
+        next_exp="Card god-mean-reversion: z-score reversion on SET100-PIT first, pairs variant if thin.",
+        source_files=["docs/ssot/kanban/cards/god-mean-reversion.yml"],
+    )
+
+    pages["Gold-Macro"] = page(
+        "Gold Macro God (reference/control)", "gold-macro",
+        "active benchmark/reference — most mature pipeline", "H0–H2",
+        "gold/XAU/THB/USD + macro",
+        definition=("The existing gold trading system: XAU/THB/USD "
+                    "regime + momentum signals driving paper ledgers and "
+                    "alerts. Reference implementation for the whole "
+                    "program — not part of Wave-1 deep-dives."),
+        hypothesis=("Gold's macro drivers (real rates, USD, risk regime) "
+                    "create exploitable momentum/regime structure — the "
+                    "program's working existence proof."),
+        fails=("Same evaluation contract applies — reference status is "
+               "about pipeline maturity, not a promotion verdict."),
+        sensitivity_note="_Existing ledgers — see linked Education pages._",
+        oracle_key=None,
+        pros=["Most mature pipeline: intraday collection, paper ledgers, alerts",
+              "Live shadow-alert lane"],
+        cons=["Oracle layer still pending",
+              "Benchmark numbers live in its own ledgers, not wave1 scorecards"],
+        failure_modes=["_See linked Education evidence pages._"],
+        verdict="REFERENCE — supplies the pattern; needs Oracle replay "
+                "integration to be a full contract citizen.",
+        next_exp="Fold gold ledgers into the unified scorecard + Oracle replay when the refresh automation lands.",
+        extra_sections=[(
+            "Related evidence pages",
+            "* [[Education:Gold-Trading-Tools-Pipeline-Inventory]]\n"
+            "* [[Education:Gold-Step-Ladder-Strategy-Evaluation]]\n"
+            "* [[Education:Gold-Lab-THB-Causality-How-To-Read]]\n"
+            "* [[Education:Systematic-Strategy-Parameterization-Benchmarks]]")],
+        source_files=["experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    return pages
+
+
+def emit():
+    OUT_DIR.mkdir(exist_ok=True)
+    for slug, text in build_pages().items():
+        # filename-safe: keep slug, it's already title-ish
+        fname = OUT_DIR / (slug + ".wiki")
+        fname.write_text(text)
+        print(f"wrote {fname} ({len(text)} chars)")
+
+
+if __name__ == "__main__":
+    if "--emit" in sys.argv or len(sys.argv) == 1:
+        emit()

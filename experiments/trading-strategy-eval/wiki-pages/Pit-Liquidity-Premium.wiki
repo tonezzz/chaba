@@ -1,0 +1,73 @@
+= PIT-Native Liquidity Premium (all listed SET names) — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: candidate — queued (card god-pit-native-liquidity-premium)''' — horizon H3 months · asset class thai-equities — ALL listed names. Registry id <code>pit-liquidity-premium (candidate — not yet in registry strategies[])</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-15; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Rank ALL ~400 SET-listed names (not just index members) by trailing turnover; hold the bottom-decile/quintile neglected names equal weight; monthly rebalance. Universe = every name with valid PIT price+turnover data and 45d liveness — point-in-time by construction.
+
+== 2. Edge hypothesis — why it should work ==
+
+The liquidity premium is a real academic factor and may live OUTSIDE index membership — the index-member version ([[Reports:Trading-Gods/Neglect-Liquidity]]) collapsed on PIT (-23.5%) possibly because the effect isn't there, possibly because index members are too liquid to be neglected.
+
+== 3. When it fails ==
+
+If the premium requires names too illiquid to trade at size, it fails the execution-realism contract. If the neglect effect was entirely the lookahead artifact, this also dies — that is the honest test.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+_Pending first scorecard._
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Tests the factor where it should actually exist
+* PIT machinery (set_pit_stocks + members_on optional + score_wave1_pit.py) already built
+* Cheap elimination per Tony directive
+
+'''Cons'''
+* Breadth dilutes the signal vs a 10-name basket
+* True-PIT all-universe data quality is the risk
+
+== 15. Known failure modes ==
+
+* Illiquidity beyond tradable size
+* Delisting tail in the long tail of listings
+* Turnover measure noise on thin names
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: CANDIDATE — honest resurrection of the retired Neglect idea.'''
+
+Build all-listed PIT universe panel, register in strategy-registry.json, run baseline scorecard vs equal-weight all-universe benchmark under the standard contract.
+
+== Sources ==
+
+* <code>docs/ssot/kanban/cards/god-pit-native-liquidity-premium.yml</code>
+
+<small>''Generated 2026-12-15 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>
