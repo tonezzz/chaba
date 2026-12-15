@@ -1,0 +1,160 @@
+{
+ "host": "tony-macbook",
+ "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+ "cpu_count": 8,
+ "ts": "2026-12-15T09:30:25+0700",
+ "kernels": {
+  "gbdt_fit": {
+   "shape": [
+    1260,
+    30
+   ],
+   "nan_frac": 0.242,
+   "impls": {
+    "sklearn-HGB": {
+     "median_s": 0.3296,
+     "min_s": 0.3044,
+     "all_s": [
+      0.359,
+      0.3044,
+      0.3161,
+      0.3606,
+      0.3296
+     ]
+    },
+    "xgboost-cpu": {
+     "median_s": 0.3276,
+     "min_s": 0.2061,
+     "all_s": [
+      0.3276,
+      0.2061,
+      0.412,
+      0.5889,
+      0.2721
+     ]
+    },
+    "xgboost-cuda": {
+     "skipped": "no NVIDIA GPU (nvidia-smi absent/failed)"
+    }
+   },
+   "parity_spearman_vs_first": {
+    "xgboost-cpu": 0.7513
+   }
+  },
+  "knn_predict": {
+   "shape": [
+    [
+     8000,
+     6
+    ],
+    [
+     400,
+     6
+    ]
+   ],
+   "impls": {
+    "sklearn-NN": {
+     "median_s": 0.0213,
+     "min_s": 0.0193,
+     "all_s": [
+      0.022,
+      0.0215,
+      0.0201,
+      0.0213,
+      0.0193
+     ]
+    },
+    "numpy-brute": {
+     "median_s": 0.2678,
+     "min_s": 0.2618,
+     "all_s": [
+      0.2678,
+      0.2618,
+      0.276,
+      0.305,
+      0.2631
+     ]
+    },
+    "faiss-cpu": {
+     "median_s": 0.0071,
+     "min_s": 0.0048,
+     "all_s": [
+      0.0051,
+      0.0086,
+      0.0071,
+      0.0082,
+      0.0048
+     ]
+    }
+   },
+   "parity_maxabsdist": 0.0
+  },
+  "data_load": {
+   "file": "load_matrix.csv",
+   "size_mb": 3.93,
+   "impls": {
+    "pandas": {
+     "median_s": 0.027,
+     "min_s": 0.0253,
+     "all_s": [
+      0.027,
+      0.0328,
+      0.0253
+     ]
+    },
+    "polars": {
+     "median_s": 0.0121,
+     "min_s": 0.0083,
+     "all_s": [
+      0.0083,
+      0.0134,
+      0.0121
+     ]
+    }
+   }
+  },
+  "rolling_feats": {
+   "n": 10986,
+   "impls": {
+    "pandas": {
+     "median_s": 0.0008,
+     "min_s": 0.0007,
+     "all_s": [
+      0.0008,
+      0.0008,
+      0.0007,
+      0.0008,
+      0.0007
+     ]
+    },
+    "bottleneck": {
+     "median_s": 0.0001,
+     "min_s": 0.0001,
+     "all_s": [
+      0.0001,
+      0.0001,
+      0.0001,
+      0.0001,
+      0.0001
+     ]
+    },
+    "numpy-cumsum": {
+     "median_s": 0.0003,
+     "min_s": 0.0003,
+     "all_s": [
+      0.0003,
+      0.0003,
+      0.0003,
+      0.0003,
+      0.0003
+     ]
+    }
+   },
+   "pandas_ref": [
+    -0.0024257951086728903,
+    0.016292447627309675
+   ],
+   "parity_maxdiff": 0.0001363409
+  }
+ }
+}
