@@ -424,6 +424,41 @@
    ]
   },
   {
+   "id": "set-daily-gainer-ls",
+   "name": "SET Daily-Gainer Continuation-vs-Deadcat LS + Regime Gate",
+   "wave": 2,
+   "status": "candidate",
+   "status_reason": "evaluated-insample; edge is real but narrow (1-day hold only) and short-leg borrow feasibility unproven",
+   "registered": "2026-12-15",
+   "asset_class": "thai-equity-single-names",
+   "primary_horizon": "H1-day",
+   "edge_hypothesis": "On days a SET stock rises >=+3%, names in top-tercile fine-sector mom12 with positive trailing-6m stock momentum continue while negative-mom6 gainers (dead-cat/speculative pops) revert below baseline. Long continuation / short dead-cat earns the spread ONLY when SET trailing-6m > 0; in down regimes the spread is ~0 or negative (same gate as sector-mom12).",
+   "universe": {
+    "primary": "union of SET50+SET100 PIT members (set_constituents_pit.csv) with current-snapshot fine sector (set_pit_sectors.csv)",
+    "execution_caveat": "Event-driven single-name LS needs ~1-30 names/leg/day; Thai short-sale list is narrow and dead-cat names are the least borrowable cohort - feasibility check required before any paper ledger."
+   },
+   "exact_rules": {
+    "source": "experiments/gold-thb-usd-causality/research/set_daily_gainer_eval.py",
+    "event": "stock daily close-close return >= +3% (robustness: >= +5%, top-decile day)",
+    "long_leg": "event AND fine-sector mom12 in top tercile AND stock mom6 (126d) > 0",
+    "short_leg": "event AND stock mom6 (126d) <= 0 (any sector tercile)",
+    "hold": "1 trading day is the only cost-surviving horizon; h=5/21 dilute the day-1 edge into noise (net Sharpe <= 0)",
+    "gate": "flat when SET trailing-126d return <= 0 (regime known at prior close)",
+    "cost_model": "0.15% per unit turnover per leg; daily sim charges COST x daily one-sided turnover"
+   },
+   "evidence": {
+    "report": "docs/reports/set-daily-gainer-2026-12-15.md",
+    "json": "docs/reports/set-daily-gainer-2026-12-15.json",
+    "finding": "Phenotype split confirmed: continuation cell fwd21 +2.40% vs +1.90% baseline; negative-mom6 gainers revert below baseline at all horizons. BUT daily-path profile shows ~2/3 of the up-regime 21d spread is the day-1 dead-cat reversal (+66bp at >=3%, +149bp at >=5%); >=5% pops then drift NEGATIVE days 2-21. Regime-gated 1-day LS sim: net Sharpe 1.75 (>=3%) / 2.97 (>=5%) in-sample, h>=5 negative net. Endpoint fwd21 spread (+2.9-3.7% gross) overstates harvestable edge ~3x (survivor gate + compounding + overlap)."
+   },
+   "execution_notes": [
+    "In-sample 2007->2026-12 only; regime6m gate shares sector-mom12's in-sample selection bias; currently FLAT (SET mom6 ~ -9%).",
+    "Basket sizes are tiny (avg <1-3 names/leg at h=1 for >=5%) - results are idiosyncratic-name dominated; needs min-basket or portfolio construction rule before paper.",
+    "Short leg = dead-cat names, the least borrowable/short-sale-list-covered cohort on SET - same feasibility blocker as sector-mom12-ls.",
+    "Overlapping multi-day runner events correlate windows; cell n are events not independent bets."
+   ]
+  },
+  {
     "id": "god-pit-liquidity-premium",
     "name": "PIT-Native Liquidity Premium God (all listed SET names)",
     "wave": null,
