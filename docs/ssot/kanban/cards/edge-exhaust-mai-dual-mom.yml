@@ -1,7 +1,7 @@
 id: edge-exhaust-mai-dual-mom
 title: 'Edge-exhaustion: MAI dual-momentum deep historical eval (walk-forward, params, regimes, costs)'
-column: doing
-updated: 2026-12-15 16:38
+column: review
+updated: 2026-12-15 16:41
 brief: 'Strongest surviving candidate: canonical insample +75.1%/Sharpe 0.63/54 trades vs MAI buyhold -67.9% (2015-06->2026-12,
   ~/set-eval/paper/summary_insample.json). Verify faithfully and stress it.'
 priority: high
@@ -29,10 +29,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-162311-on-tony-dell-experiments-gold-
+  result: 'exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691215-162311-on-tony-dell-experiments-gold-.service:
+    Consumed 2min 56.703s CPU time over 15min 36.704s wall clock time, 1G memory peak, 727.4M memory swap peak.'
+  verified: true
 ref: OPS-2536
 comms:
 - at: 2026-12-15 14:10
@@ -91,6 +94,28 @@ comms:
     — gated variant +97%/0.76 on 5RT is a different unregistered strategy, carded OPS-2567. (2) 96-cell grid: canonical
     95.8th pct, small plateau (sma150~200, mom189 ok, THB filter +0.23 Sharpe, survives 0.30% cost). (3) Eras -0.5%/+93.0%/-8.8%
     vs BH -52.8%/+32.9%/-50.0% — ALL p'
+- at: 2026-12-15 16:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691215-162311-on-tony-dell-experim'
+- at: 2026-12-15 16:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 16:41
+  from: chaba
+  text: pushed dispatch/25691215-162311-on-tony-dell-experiments-gold- to origin
+- at: 2026-12-15 16:41
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 94.2s)
+- at: 2026-12-15 16:41
+  from: chaba
+  text: auto-merged 5fab57d1 (dispatch/25691215-162311-on-tony-dell-experiments-gold-) → origin/master
+- at: 2026-12-15 16:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-162311-on-tony-dell-experiments-gold-,
+    branch dispatch/25691215-162311-on-tony-dell-experiments-gold-'
 claim:
   since: 2026-12-15 16:22
-  session: 25691215-162311-on-tony-dell-experiments-gold-
+review_kind: verify
