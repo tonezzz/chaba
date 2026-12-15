@@ -1,7 +1,7 @@
 id: set-sector-ls-expression-feasibility-can-3dded1
 title: SET sector-LS expression feasibility — can we actually trade the short leg?
-column: backlog
-updated: 2026-12-15 23:50
+column: doing
+updated: 2026-12-15 23:53
 tags:
 - trading-strategy-eval
 - set
@@ -107,6 +107,9 @@ comms:
 - at: 2026-12-15 23:50
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-15 23:53
+  from: idc02
+  text: claimed
 requests:
 - id: do-you-have-access-to-any-of-these-for-t-017714
   ask: Do you have access to any of these for Thai equity exposure? (Determines whether the gated LS result is harvestable
@@ -131,7 +134,7 @@ requests:
   executed: 2026-12-15 consume
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -171,4 +174,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-15 23:53
