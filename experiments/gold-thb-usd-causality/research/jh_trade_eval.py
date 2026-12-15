@@ -80,7 +80,7 @@ def find_episodes(df, ret_col, gap_rows=10):
              "peak": round(float(r.loc[c].max()), 4)} for c in clusters]
 
 
-def pos_rule(df, rule):
+def pos_rule(df, rule, ret_col="xau_ret"):
     """Daily position series (0/0.5/1) indexed like df. NaN score -> not
     hot (conservative: rules only fire on observed heat). All exit
     rules share hysteresis: once out, re-enter when the gate score
@@ -88,6 +88,45 @@ def pos_rule(df, rule):
     n = len(df)
     if rule == "bh":
         return pd.Series(np.ones(n), index=df.index)
+    if rule.startswith("trail"):
+        # trailK_hot / trailK_always — non-directional risk overlay
+        # (BEN-2588): while the gate is hot, stay long but armed with a
+        # -K% trailing stop from the running peak; a stop-out exits until
+        # price recovers above the stopped-from peak (uptrend resumes)
+        # or the regime cools. trailK_always = stop armed unconditionally
+        # (control: does conditioning on the regime add anything?).
+        K = int(rule[5]) / 100.0
+        hot = (pd.Series(True, index=df.index) if rule.endswith("_always")
+               else ((df["score_ensx_h5"] >= HOT)
+                     & (df["score_ext_h5"] >= HOT)))
+        px = (1.0 + df[ret_col]).cumprod().astype(float)
+        out = np.ones(n)
+        state = "long"           # long | armed | stopped
+        peak = stop_peak = np.nan
+        for i in range(n):
+            if not bool(hot.iat[i]):
+                state, peak, stop_peak = "long", np.nan, np.nan
+                out[i] = 1.0
+                continue
+            p = float(px.iat[i])
+            if state == "long":
+                state, peak = "armed", p
+                out[i] = 1.0
+            elif state == "armed":
+                if not np.isnan(peak) and p > peak:
+                    peak = p
+                if p <= peak * (1 - K):
+                    state, stop_peak = "stopped", peak
+                    out[i] = 0.0
+                else:
+                    out[i] = 1.0
+            else:  # stopped — re-enter when price reclaims the peak
+                if p > stop_peak:    # uptrend resumed
+                    state, peak = "armed", p
+                    out[i] = 1.0
+                else:
+                    out[i] = 0.0
+        return pd.Series(out, index=df.index)
     if rule in ("ensx_off", "ensx_half"):
         enter = ((df["score_ensx_h5"] >= HOT)
                  & (df["score_ext_h5"] >= HOT))
@@ -126,10 +165,13 @@ def equity_stats(pos, ret):
     strat = (p.shift(1).fillna(1.0) * ret).dropna()
     eq = np.exp(strat.cumsum())
     dd = (eq / eq.cummax() - 1).min()
+    yrs = len(strat) / 252.0
+    ann = float(strat.sum()) / yrs if yrs else 0.0
     return {
         "logret": round(float(strat.sum()), 4),
         "ann_vol": round(float(strat.std() * np.sqrt(252)), 4),
         "maxdd": round(float(dd), 4),
+        "calmar": round(ann / abs(dd), 3) if dd else None,
         "exposure": round(float(p.mean()), 3),
         "turnover": round(float((p.diff().abs() > 0).mean()), 4),
         "_eq": eq, "_strat": strat,
@@ -189,7 +231,7 @@ def eval_leg(csv_name, ret_col, rules, top):
     out = {"csv": csv_name, "n_rows": len(df),
            "n_episodes": len(episodes), "rules": {}}
     for rule in rules:
-        pos = pos_rule(df, rule)
+        pos = pos_rule(df, rule, ret_col)
         st = equity_stats(pos, ret)
         eq, strat = st.pop("_eq"), st.pop("_strat")
         ep_rows, ep_sum = episode_attrib(df, pos, ret, episodes, top)
@@ -212,13 +254,14 @@ def render_md(res, top):
         L.append(f"## {leg.upper()} leg — {r['n_rows']} rows,"
                  f" {r['n_episodes']} episodes")
         L.append("")
-        L.append("| rule | logret | ann_vol | maxDD | exposure |"
+        L.append("| rule | logret | ann_vol | maxDD | calmar | exposure |"
                  " turnover | ep_saved | ep_lost | ΣΔep | calm_drag/d |")
-        L.append("|---|---|---|---|---|---|---|---|---|---|")
+        L.append("|---|---|---|---|---|---|---|---|---|---|---|")
         for rule, m in r["rules"].items():
             ep = m["episodes"]; cc = m["calm_cost"]
             L.append(f"| {rule} | {m['logret']:+.3f} | {m['ann_vol']}"
-                     f" | {m['maxdd']} | {m['exposure']} | {m['turnover']}"
+                     f" | {m['maxdd']} | {m.get('calmar')}"
+                     f" | {m['exposure']} | {m['turnover']}"
                      f" | {ep['n_saved']} | {ep['n_lost']}"
                      f" | {ep['sum_delta']:+.3f}"
                      f" | {cc['mean_daily_drag']} |")
@@ -247,7 +290,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--top", type=int, default=50)
     ap.add_argument("--rules", default="bh,ensx_off,ext_off,evt_off,"
-                                        "ensx_half,emp_off")
+                                        "ensx_half,emp_off,"
+                                        "trail3_hot,trail5_hot,trail3_always")
     ap.add_argument("--json-out", default=str(DATA / "jh_trade_eval.json"))
     ap.add_argument("--md-out", default=None)
     args = ap.parse_args()

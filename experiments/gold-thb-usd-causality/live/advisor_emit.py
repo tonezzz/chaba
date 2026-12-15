@@ -88,6 +88,9 @@ GOLD_VARIANTS = [
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane
 SET_SCREEN_JSON = DATA / "set50_stock_screen.json"
+SET_STATE = (Path.home() / "gold-eval" / "forecast"
+             / "advisor_emit_state.json")
+SET_REFRESH_D = 10      # re-emit cadence while a name stays in-zone
 
 
 def _f(x):
@@ -205,35 +208,83 @@ def emit_set(today: date) -> list[str]:
         age = 99
     if age > STALE_DAYS:
         return [f"set: screen stale ({sdate})"]
-    picks = [s for s in (scr.get("stocks") or [])
-             if s.get("zone") == "BUY_ZONE" and s.get("px")]
-    out = [f"set: {len(picks)} buy-zone names (screen {sdate})"]
-    for s in picks:
+    # entry+refresh semantics (BEN-2588): emit on BUY_ZONE entry, then
+    # every SET_REFRESH_D days while it stays in-zone. A name parked in
+    # zone for weeks is one idea, not 20 correlated predictions — the
+    # benchmark needs independent events. State tracks last-seen zone +
+    # zone_since per ticker so re-entries after exits re-fire.
+    try:
+        state = json.loads(SET_STATE.read_text())
+    except Exception:
+        state = {}
+    new_state = {}
+    emitted = []
+    stocks = scr.get("stocks") or []
+    for s in stocks:
         t = s.get("t")
+        zone = s.get("zone")
         if not t:
             continue
-        rec = fl.record_prediction(
-            theory_id=THEORY_SET,
-            variant_id="advisor-emit-set50",
-            producer=PRODUCER,
-            asset=f"SET:{t}",
-            action="BUY",
-            confidence_label="buy_zone",
-            decision_timeframe="1d",
-            horizons=["5d", "10d", "21d", "63d"],
-            input_snapshot={
-                "ticker": t, "px": s.get("px"), "zone": s.get("zone"),
-                "dist_sma": s.get("dist_sma"), "screen_date": sdate,
-            },
-            forecast_extra={
-                "levels": _levels(SET_BID_RUNGS, "buy"),
-                "screen_date": sdate,
-            },
-            dedupe_key=f"{THEORY_SET}:SET:{t}:{sdate}",
-        )
-        pid = (rec or {}).get("prediction_id")
-        if not pid:
-            out.append(f"  {t}: ledger write failed")
+        st = state.get(t) or {}
+        prev_zone = st.get("zone")
+        zone_since = st.get("zone_since")
+        if zone != prev_zone:
+            zone_since = today.isoformat() if zone == "BUY_ZONE" \
+                else zone_since
+        last_emit = st.get("last_emit")
+        in_bz = zone == "BUY_ZONE" and s.get("px")
+        emit = False
+        if in_bz:
+            if prev_zone != "BUY_ZONE" or not last_emit:
+                emit = True                     # fresh entry / state loss
+            else:
+                try:
+                    emit = (today - date.fromisoformat(
+                        last_emit)).days >= SET_REFRESH_D
+                except Exception:
+                    emit = True
+        if emit:
+            try:
+                days_in = (today - date.fromisoformat(
+                    zone_since)).days if zone_since else 0
+            except Exception:
+                days_in = 0
+            rec = fl.record_prediction(
+                theory_id=THEORY_SET,
+                variant_id="advisor-emit-set50",
+                producer=PRODUCER,
+                asset=f"SET:{t}",
+                action="BUY",
+                confidence_label="buy_zone",
+                decision_timeframe="1d",
+                horizons=["5d", "10d", "21d", "63d"],
+                input_snapshot={
+                    "ticker": t, "px": s.get("px"), "zone": zone,
+                    "dist_sma": s.get("dist_sma"),
+                    "screen_date": sdate, "days_in_zone": days_in,
+                },
+                forecast_extra={
+                    "levels": _levels(SET_BID_RUNGS, "buy"),
+                    "screen_date": sdate,
+                    "entry": prev_zone != "BUY_ZONE",
+                },
+                dedupe_key=f"{THEORY_SET}:SET:{t}:{sdate}",
+            )
+            pid = (rec or {}).get("prediction_id")
+            emitted.append(t if pid else f"{t}(write-fail)")
+            last_emit = today.isoformat()
+        new_state[t] = {"zone": zone, "zone_since": zone_since,
+                        "last_emit": last_emit}
+    try:
+        SET_STATE.parent.mkdir(parents=True, exist_ok=True)
+        SET_STATE.write_text(json.dumps(new_state, indent=1))
+    except Exception:
+        pass
+    out = [f"set: {len(emitted)} emitted "
+           f"({len([s for s in stocks if s.get('zone') == 'BUY_ZONE'])} "
+           f"in buy-zone, screen {sdate})"]
+    if emitted:
+        out.append("  " + ", ".join(emitted[:20]))
     return out
 
 
