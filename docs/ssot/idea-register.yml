@@ -1,0 +1,474 @@
+# =============================================================================
+# IDEA REGISTER — systematic evaluation pipeline (card OPS-2448, v1 2026-12-15)
+# =============================================================================
+#
+# Tony directive 2026-12-14: "for every idea I input, I wish to have a system
+# to cross it with all of our recorded ideas for expanding... evaluate/test
+# everything systematically. Computing is cheap and batch work is efficient —
+# explore in big pictures, test in batches, define tools to test them in
+# batch."
+#
+# This file is the single registry of research ideas and where each stands.
+# It answers "what are we exploring?" — render it with:
+#     python3 scripts/idea-status.py            # stage x domain table
+#     python3 scripts/idea-status.py --json
+#
+# WORKFLOW (the connective tissue):
+#   1. Tony inputs an idea (chat or voice).
+#   2. Agent files a card using docs/ssot/templates/research-idea.yml and
+#      runs  python3 scripts/idea-crosscheck.py "<idea text>"  — the output's
+#      related:/contradicts:/already-tested: lines are reported back in chat
+#      BEFORE any build starts. Dispatch primers for research cards run the
+#      same crosscheck as step zero.
+#   3. Dispatch tests the cheapest version first (data audit -> screen ->
+#      verdict). Screens register as configs under
+#      experiments/gold-thb-usd-causality/screens/hypotheses/*.yml — new cheap
+#      tests are CONFIGS, not new scripts (harness v1; full harness is v2).
+#   4. Verdict is recorded on the card AND as a lesson; the register entry's
+#      stage + findings[] are updated in the same commit.
+#   5. Survivors get a mark-only ledger (paper/shadow book — the vi-paper
+#      pattern generalized). Promotion to real allocation requires
+#      pre-registered criteria declared BEFORE the ledger starts.
+#   6. Parked ideas carry revisit_after — scripts/idea-status.py resurfaces
+#      parked-past-due items so "waiting-on-time" ideas cannot die silently
+#      (the OPS-2408 failure class).
+#
+# SCHEMA (per ideas[] entry):
+#   id               slug, stable
+#   idea             one-line statement of the idea
+#   domain           coarse bucket for the stage x domain view
+#                    (set | gold | vi | macro | global | brokerage | meta)
+#   source           chat | voice | card
+#   stage            captured | data-audit | screening | verdict-survives |
+#                    verdict-dead | parked | ledger | promoted | retired
+#   hypothesis       falsifiable one-liner — what would prove it wrong
+#   data_needs       data sources required (free-first)
+#   cards            kanban card ids carrying the work
+#   lessons          lesson ids (lesson-<hash>) capturing knowledge
+#   screens          harness configs under experiments/.../screens/hypotheses/
+#   findings         research artifacts produced — EACH lists which downstream
+#                    artifacts it confirms / contradicts / invalidates, so a
+#                    merged finding propagates to the artifacts that depend
+#                    on it (scope addition 2026-12-14, weakness audit:
+#                    OPS-2446 invalidated the property->construction lead
+#                    assumption inside SYNTEC/CK/QH verdict triggers and the
+#                    propagation was manual — it will recur without this)
+#   revisit_after    parked only — ISO date or trigger phrase; status view
+#                    flags dates < today
+#   updated          ISO date of last stage/findings change
+#
+# experiment_counts tracks running totals of tests per family so reports can
+# carry FDR-style disclosure ("this is test k of ~N in family F"). The screens
+# harness appends one runs/*.json per execution; idea-status.py reports both
+# the declared count and observed run count. tests:null = not yet metered.
+#
+# FINDINGS-TO-ARTIFACT LINKS: findings[].confirms / .contradicts /
+# .invalidates name downstream artifacts (reports, assessments, verdict
+# triggers, other register ideas) whose status this finding changes. When a
+# finding lands, grep this file for the artifact name and update the pointed-
+# at entry — that is the propagation step that used to be manual.
+# =============================================================================
+
+title: Idea Register — systematic evaluation pipeline
+version: 1
+updated: 2026-12-15
+
+stages:
+  - captured         # recorded, not yet examined
+  - data-audit       # checking data availability/coverage
+  - screening        # cheap tests running or queued
+  - verdict-survives # positive verdict recorded; awaiting ledger/promotion decision
+  - verdict-dead     # tested, negative verdict recorded (kept so it isn't retried blind)
+  - parked           # deliberately deferred — revisit_after set
+  - ledger           # surviving variant running mark-only (paper/shadow) evidence
+  - promoted         # passed pre-registered criteria -> real allocation
+  - retired          # dropped without formal verdict (superseded / no longer relevant)
+
+ideas:
+
+  - id: sector-rotation
+    idea: Trade SET sector/group rotation — does sector momentum predict forward sector returns, and does it match global or sector-level drivers?
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: Fine-grained SET sector/group trailing momentum predicts next-month group returns, conditioned on the SET trend regime (bull-only edge).
+    data_needs: [SET sector/group daily prices, PIT constituents]
+    cards:
+      - set-sector-rotation-eval-does-sector-mom-de7df9   # OPS-2369 eval
+      - schedule-set-sector-paper-py-monthly-rer-95dd93   # monthly paper rerun
+      - god-sector-rotation-contract                      # God contract consumer
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/set-sector-rotation-2026-12-14.md
+        summary: >-
+          H1 sector momentum WEAK-POSITIVE (fine groups t~2.0-2.2, hit
+          ~59-60%, positive 13-15/20y; survives 0.15% cost marginally).
+          H2 regime YES — mom12 spread +17.4%/yr with SET-6m>0 vs -5.3%
+          with <=0. H3 fine (~15 groups) beats coarse (~7). H4 cross-group
+          lead-lag NOT SUPPORTED (observed ~1.3x arithmetic baseline).
+        confirms: [SET-6m regime gate on sector momentum]
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/set-sector-paper-sector-mom12-regime6m-2026-12-14.json
+        summary: Paper-ledger variant (mom12 + 6m regime) running mark-only via live/set_sector_paper.py.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+  - id: industry-linkage
+    idea: Economically-linked SET groups/stocks move in sequence with a lag — leaders pull followers (the SYNTEC/CK thesis generalized).
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: Directed lead-lag exists between economically-linked SET clusters at monthly horizon after controlling for market, own-momentum, and co-movement — specifically at STOCK level, not just group indices.
+    data_needs: [PIT SET50+SET100 daily prices, economic cluster map, SET filings for stock-level test]
+    cards:
+      - industry-cluster-lead-lag-backtest-does-d97b7f   # OPS-2446 wave-1
+      - industry-linkage-wave-2-downstream-chain-b6825e # OPS-2459 wave-2
+      - corporate-group-linkage-wave-3-do-listed-fefd7e # OPS-2524 wave-3 (doing)
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/industry-linkage-2026-12-14.md
+        summary: >-
+          Wave-1 (24 clusters, 483 directed pairs, BH-FDR): property_dev->
+          construction DEAD at group level (co-move rho=0.75, no sequence);
+          matched-null test marginal (lag-2 p=0.038 driven by ~4/12 pairs).
+          Group-level price lead-lag version of the property->construction
+          assumption is NOT SUPPORTED; stock-level order/earnings version
+          explicitly untested.
+        confirms: []
+        contradicts:
+          - group-level price lead-lag reading of the property->construction channel
+        invalidates:
+          - "property/construction end-markets-turning-up-first lead assumption inside SYNTEC.BK-2026-12-13.md change-my-mind trigger (group-price version only — stock-level order-book version remains open)"
+          - "same group-price lead assumption in CK.BK-2026-12-13.md / QH.BK-2026-12-13.md verdict triggers"
+      - at: 2026-12-15
+        ref: docs/reports/industry-linkage-wave2-2026-12-15.md
+        summary: >-
+          Wave-2 downstream fit-out chain (fitout_mep/electrical_dist/
+          it_dist/interior_mat/home_retail): DEAD at group level under both
+          ever-member and strict-PIT modes — groups co-move, do not
+          sequence. Survivors: conmat->property_dev pc=+0.259 (t=4.6,
+          null pctile 1.000) and banks->property_dev +0.241 — candidates
+          for contract-intel event-matching (OPS-2449), not price lead-lag.
+          Structural: strict PIT SET50/100 membership leaves small-cap
+          downstream names untestable — needs wider SET roster.
+        confirms: [conmat->property_dev, banks->property_dev corrected wave-1 arrows]
+        contradicts: [downstream fit-out chain as price lead-lag]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: seasonal
+    idea: Calendar anomalies — gold strength into Chinese New Year, oil winter seasonality, turn-of-month effects.
+    domain: macro
+    source: card
+    stage: parked
+    hypothesis: Gold earns positive abnormal returns in the pre-CNY window and oil shows winter seasonality, net of costs, replicating across years.
+    data_needs: [XAU/USD daily, oil daily, CNY calendar]
+    cards:
+      - seasonal-anomalies-re-test-scheduled-202-d26e37   # OPS-2408 scheduled re-test
+    lessons:
+      - lesson-832ac00dad2b   # first pass Education:Seasonal-Anomalies-And-Sector-Linkages
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/seasonal-gold-year-end.yml
+    findings:
+      - at: 2026-12-14
+        ref: lesson-832ac00dad2b
+        summary: >-
+          First pass: oil Nov-Feb winter hypothesis REJECTED (winter -0.9%
+          vs rest +4.2%, 6/13y; Nov actually worst month). Gold pre-CNY
+          window +1.87% avg, 10/13y positive — weak hint only, needs one
+          more CNY cycle (14 obs) before any verdict.
+        confirms: []
+        contradicts: [oil winter-seasonality hypothesis]
+        invalidates: []
+      - at: 2026-12-15
+        ref: experiments/gold-thb-usd-causality/screens/runs/seasonal-gold-year-end-20261215T050931Z.json
+        summary: >-
+          Cheap harness screen (builtin.single_series, months [12,1] on
+          XAU, horizons 5/20/60d, cost 15bps): screen-grade POSITIVE —
+          survive on all 3 cells (hit 62-74%, t 5.8-17.2, positive in
+          ~81% of years, replicates both halves). Caveats: overlapping
+          forward windows inflate t; Dec-Jan is a broader window than
+          pre-CNY. Supports keeping the parked 2027-12 re-test — does
+          NOT replace it.
+        confirms: [seasonal hypothesis merits the scheduled deep re-test]
+        contradicts: []
+        invalidates: []
+    revisit_after: '2027-12'   # one more CNY cycle -> 14 observations (OPS-2408)
+    updated: 2026-12-15
+
+  - id: vi-us
+    idea: Extend the VI value/forensic scoring edge to US-listed names via EDGAR fundamentals — shadow book accumulates mark-only evidence until promotion criteria are met.
+    domain: vi
+    source: card
+    stage: ledger
+    hypothesis: VI score/gate ranks US names well enough that shadow-book picks beat the US benchmark net of costs over 4+ quarters.
+    data_needs: [SEC EDGAR companyfacts, US price bars, TNS Global/foreign-stock rail for eventual access]
+    cards:
+      - vi-us-expansion                              # OPS-2275 rails research
+      - vi-us-extension-design-pilot-scoring-for-761d8c  # OPS-2407 design+pilot
+      - vi-us-build-edgar-adapter-universe-secto-3c0d75  # OPS-2425 EDGAR build
+      - vi-us-shadow-book-start-accumulating-us-7dcd7a   # OPS-2440 shadow book
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-13
+        ref: docs/reports/vi-us-expansion-research-2026-12-13.md
+        summary: Rails research — TNS Global/TTB Wealth etc. can reach US stocks for Thai residents; no minimum, ~24h trading.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/vi-us-extension-2026-12-14.md
+        summary: Design+pilot GO — field mapping to EDGAR companyfacts defined; pilot surfaced degenerate-score flags.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/vi-us-scores-2026-12-14.md
+        summary: 85 US names scored; 3 gate-passers (CMCSA/BKNG/T) seeded the shadow book.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/vi-us-paper-2026-12-14.md
+        summary: US shadow book (mark-only, mirrors vi-paper.py) accumulating evidence alongside the Thai book.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: etoro
+    idea: Catalogue eToro's tradeable universe and run our screens so a ready watchlist exists when account access returns.
+    domain: brokerage
+    source: card
+    stage: parked
+    hypothesis: A screened eToro watchlist exists before account access returns, so trading can start immediately on reactivation.
+    data_needs: [eToro instrument catalog (public endpoints/pages), account access for live validation]
+    cards:
+      - etoro-universe-instrument-catalog-evalua-7b8e56   # OPS-2433
+    lessons: []
+    screens: []
+    findings: []
+    revisit_after: 'on eToro account access return'   # external gate, not a date
+    updated: 2026-12-14
+
+  - id: bovespa-overlay
+    idea: Use Bovespa (Brazil) as a SET timing overlay — it closes after SET and embeds overnight global information; msci_em/ftse are secondary survivors.
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: Bovespa/MSCI-EM/FTSE same-day returns improve SET entry timing as a regime overlay on the sector paper ledger (joint significance survives controls).
+    data_needs: [bovespa/msci_em/ftse daily bars — ingested via fetch_global_indexes.py]
+    cards:
+      - set-timing-overlay-variant-bovespa-msci-928c46  # OPS-2438
+      - global-markets-wave-2-china-japan-india-b8d2e8 # OPS-2427 parent screen
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/global-markets-wave2-2026-12-14.md
+        summary: >-
+          Wave-2 wide-net screen (24 series): bovespa strongest survivor
+          (t_partial 7.6, joint t=3.0 — closes after SET, embeds overnight
+          info), msci_em joint t=4.19, ftse 3.1. US->SET lead-lag real but
+          modest (corr 0.26, overlay-grade). Asian indexes honest null.
+          50 tests, Bonferroni |t|~3.3 flagged.
+        confirms: [bovespa, msci_em, ftse as SET timing overlays]
+        contradicts: [Asian-index -> SET lead-lag]
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/global-indexes-2026-12-14.md
+        summary: Wave-1 US/macro studies — H-A US->SET lead-lag modest; H-B global regime adds signal to sector momentum; H-C DXY improves XAU model.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+  - id: dxy-gold
+    idea: Add DXY as a feature/correlate for gold (XAU) returns — the USD leg alone misses broad-dollar moves.
+    domain: gold
+    source: card
+    stage: ledger
+    hypothesis: Adding DXY to the XAU/USD-THB model raises daily XAU-return R2 meaningfully (observed +3.5pp) and survives walk-forward.
+    data_needs: [DXY daily bars — data/dxy.csv via fetch_global_indexes.py]
+    cards:
+      - gold-lab-add-dxy-as-feature-correlate-va-65ee7e  # OPS-2439
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/global-indexes-2026-12-14.md
+        summary: >-
+          H-C: DXY is a real additional correlate for XAU — adding it to the
+          USD/THB leg lifts daily XAU-return R2 0.170 -> 0.205 (+3.5pp;
+          dxy-only R2=0.130, beta -0.90). VIX adds ~nothing, US10Y marginal,
+          SPX weak. Variant added to gold-lab framework.
+        confirms: [DXY as XAU correlate]
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+  - id: mid-cap
+    idea: Extend the VI edge into the mid-cap tier (SET liquidity ranks ~81-150) where pricing may be less efficient — and cover mid-caps with forensic flags.
+    domain: vi
+    source: card
+    stage: verdict-dead
+    hypothesis: The VI score ranks mid-cap names well enough that the backtest edge (quintile spread, gate picks) survives expansion from top-80 to ranks 81-150.
+    data_needs: [Yahoo fundamentals-timeseries + chart bars for ranks 81-150, siamchart turnover ranking]
+    cards:
+      - vi-mid-cap-universe-expansion-score-flag-080f5f  # OPS-2406
+      - vi-score-recalibrate-phase-0-absolute-sc-e87e5a # OPS-2411 prerequisite IF revisited
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/vi-midcap-universe-2026-12-14.md
+        summary: >-
+          VERDICT NO — the edge does not extend. Score fails in tier:
+          negative quintile spread at every horizon, gate picks ~0%/qtr,
+          replay universe 80->150 flips excess +19.7pp -> -10.3pp.
+          Coverage was never the constraint (67/70 mid-cap names scored).
+          Negative recorded so the idea is not retried blind; documented
+          revisit path = Phase-0 score recalibration per tier (OPS-2411).
+        confirms: []
+        contradicts: [mid-cap extension of the VI edge as-is]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+  - id: verdict-calibration
+    idea: Are our verdicts and scores calibrated predictors? Logged verdicts' forward returns and the theory-vs-reality forecast ledger should show skill above base rates.
+    domain: meta
+    source: card
+    stage: ledger
+    hypothesis: Verdicts logged today show positive forward-return separation by verdict class once +3m/+6m/+12m horizons mature; forecast-ledger scores beat naive baselines.
+    data_needs: [verdict log + assessments, vi-paper/vi-us-paper ledgers, forecast ledger scores, matured horizons]
+    cards:
+      - market-theory-reality-ledger-8f4d2a                  # OPS-2434 forecast ledger
+      - verdict-triage-ranking-order-assessment-15a1c7       # OPS-2487 triage order
+      - market-calls-auto-score                             # BEN-2435 auto-scoring
+      - vi-score-recalibrate-phase-0-absolute-sc-e87e5a      # OPS-2411 score recalibration
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/vi-verdict-report-2026-12-14.md
+        summary: >-
+          Verdict-vs-forward-returns tracker live (2 watch verdicts
+          open: SYNTEC.BK, TOA.BK; +3m/+6m/+12m columns mature over
+          time). Advisory only — feeds no scoring yet. This IS the
+          calibration instrument; evidence accumulates passively.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: news-sentiment
+    idea: Use news sentiment (GDELT tone + live Google-News lexicon) as a regime filter / sizing context for gold, SET, and THB strategies.
+    domain: macro
+    source: card
+    stage: screening
+    hypothesis: Extreme-negative sentiment states predict elevated forward volatility (regime/sizing signal), not directional returns — live-construct re-test required before any use.
+    data_needs: [GDELT timeline-tone backfill (have), live news_sentiment lexicon series, per-asset mapping]
+    cards:
+      - sentiment-backfill-backtest                          # OPS-2290 directional? NO
+      - god-news-event-overlay                               # OPS-2456 overlay/gate eval
+      - news-sentiment-auto-eval
+      - news-sentiment-thai-coverage
+      - news-sentiment-xau-thai
+      - gold-lab-news-sentiment-v2
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/news-sentiment-overlay-eval-2026-12-14.md
+        summary: >-
+          Overlay eval (2021->2026 GDELT): directional signal NO (prior
+          card); vol-regime weak-positive for xau/set (bottom-decile
+          sentiment -> fwd vol +20-25% xau, abs_neg10 -> +35% set);
+          divergence hint thb/mai; gates NULL — context-only candidate,
+          needs live-construct re-test (GDELT tone != live lexicon).
+        confirms: [sentiment as vol-regime context for xau/set]
+        contradicts: [sentiment as directional signal, sentiment as entry gate]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+# Running totals of tests per family — FDR disclosure source. The screens
+# harness appends runs/*.json per execution; declared counts below come from
+# the reports' own multiple-testing notes. approx:true = estimate, not exact.
+experiment_counts:
+  industry-linkage:
+    tests: 1943
+    approx: false
+    basis: "wave-1 483 directed pairs + wave-2 930 ever-mode + 530 pit-mode pairs"
+    updated: 2026-12-15
+  set-sector-rotation:
+    tests: 120
+    approx: true
+    basis: "eval grid: ~15 fine + ~7 coarse groups x lookbacks x horizons x regime splits + paper variants"
+    updated: 2026-12-14
+  seasonal:
+    tests: 5
+    approx: true
+    basis: "first pass 2 windows (oil, gold-CNY) + harness screen 3 cells (Dec-Jan XAU)"
+    updated: 2026-12-15
+  gold-thb-causality:
+    tests: 1
+    approx: false
+    basis: "harness pair-corr XAU->USDTHB lag-1 (honest null, t=-0.42)"
+    updated: 2026-12-15
+  vi-us:
+    tests: 90
+    approx: true
+    basis: "85 names scored + EDGAR pilot v1/v2 + validation runs"
+    updated: 2026-12-14
+  global-indexes:
+    tests: 110
+    approx: true
+    basis: "wave-1 3 hypotheses over ~24-series corr grids + wave-2 50-test screen"
+    updated: 2026-12-14
+  gold-lab:
+    tests: 6
+    approx: true
+    basis: "DXY/VIX/US10Y/SPX correlate variants (H-C)"
+    updated: 2026-12-14
+  mid-cap:
+    tests: 6
+    approx: true
+    basis: "3 horizons quintile spreads + 3 replay universe variants"
+    updated: 2026-12-14
+  verdict-calibration:
+    tests: 0
+    approx: false
+    basis: "not yet metered — verdict/forecast ledgers accumulate evidence passively"
+    updated: 2026-12-15
+  news-sentiment:
+    tests: 40
+    approx: true
+    basis: "overlay eval cells across 4 assets x horizons x states"
+    updated: 2026-12-14
+  etoro:
+    tests: 0
+    approx: false
+    basis: "catalog stage only — no tests run"
+    updated: 2026-12-14
+  bovespa-overlay:
+    tests: 10
+    approx: true
+    basis: "overlay variants on sector paper ledger"
+    updated: 2026-12-14

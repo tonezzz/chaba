@@ -1,0 +1,21 @@
+# Lead-lag correlation screen — XAU vs USDTHB (gold-thb causality lab).
+#
+# Demonstrates the builtin.pair_corr plugin: corr(x_ret[t], y_ret[t+lag])
+# on aligned daily returns + sign hit-rate + up/down spread. Both series
+# ship in data/ so this runs on any host.
+#
+# Question (cheap screen): does gold's daily move lead the baht's by a
+# day? lag=1 means XAU[t] vs USDTHB[t+1]. Sign convention: positive corr
+# = same-direction comovement; the lab's structural story is level/
+# regime linkage, so treat |t|>=2 as "worth a second look", not a verdict.
+
+id: xau-usdthb-leadlag-lag1
+family: gold-thb-causality
+idea: null                      # lab core question — no register entry yet
+title: XAU->USDTHB daily lead-lag correlation (lag 1)
+plugin: builtin.pair_corr
+params:
+  x: {csv: xau_usd.csv, col: close}
+  y: {csv: usd_thb.csv, col: close}
+  lag: 1
+  min_obs: 250
