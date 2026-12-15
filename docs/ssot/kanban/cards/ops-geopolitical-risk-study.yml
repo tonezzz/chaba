@@ -1,7 +1,7 @@
 id: ops-geopolitical-risk-study
 title: Geopolitical risk factor study — event taxonomy, country-exposure matrix, hypothesis battery
 column: backlog
-updated: 2026-12-16 00:56
+updated: 2026-12-16 03:56
 priority: high
 tags:
 - research
@@ -259,9 +259,16 @@ comms:
 - at: 2026-12-16 00:56
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-16 01:56'
+- at: 2026-12-16 03:56
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-16 03:56
+  from: chaba
+  text: 'idc02 defers: disk headroom 150MB < 2048MB floor'
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: paid_frontier
   paid_approved: true
   executor: opencode
@@ -302,19 +309,14 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-15 18:03
     zero_commit: 2026-12-15 21:21
   last_failure: 'exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797357327.service:
     Failed with result ''exit-code''. | devin-task-ops-geopolitical-risk-study-1797357327.service: Consumed 18.319s
     CPU time.'
-  queued_at: 1797355504
-  result: 'exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797357327.service:
-    Failed with result ''exit-code''. | devin-task-ops-geopolitical-risk-study-1797357327.service: Consumed 18.319s
-    CPU time.'
-  runner: idc02
-  task_id: ops-geopolitical-risk-study-1797357327
+  queued_at: 1797368194
 claim:
   since: 2026-12-16 00:55
 review_kind: verify
