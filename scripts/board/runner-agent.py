@@ -4053,14 +4053,15 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp):
                else ("read_only", "report"))
     admitted = (S3_STAGED_PROFILES if not remote_read
                 else S3_REMOTE_READ_PROFILES)
-    if (HOST != "idc02" or env.get("stage") != "S3"
+    prof_stages = prof.get("stages") or ["S3"]
+    if (HOST != "idc02" or env.get("stage") not in prof_stages
             or prof["id"] not in admitted
             or not mcp_ok
             or env.get("task_class") not in classes
             or _canon_host(a.get("target_host")) != _host_key() \
             or env.get("unattended", True) is not True
             or not subject_ok):
-        raise ValueError("staged dispatch currently admits only unattended S3 idc02 read-only reports "
+        raise ValueError("staged dispatch currently admits only unattended idc02 read-only reports "
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
                          " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "
