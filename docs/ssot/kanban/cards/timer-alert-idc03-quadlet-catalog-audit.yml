@@ -1,7 +1,7 @@
 id: timer-alert-idc03-quadlet-catalog-audit
 title: Timer quadlet-catalog-audit on idc03 failing
-column: doing
-updated: 2026-12-16 00:52
+column: backlog
+updated: 2026-12-16 00:53
 priority: high
 tags:
 - timer-alert
@@ -453,6 +453,13 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-idc03-quadlet-catalog-audit-1797357146 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-16 00:53
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 le. | devin-task-timer-alert-idc03-quadlet-cata
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-16 00:53
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
@@ -460,7 +467,7 @@ spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.ser
   exit-code failure on `idc03` is identified from the journal logs and recorded on the card.'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -505,12 +512,11 @@ action:
   sweep:
     stale_running: 2026-12-13 17:17
     zero_commit: 2026-12-15 21:50
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 le. | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797344332.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797344332.service:
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 le. | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797357146.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797357146.service'
+  queued_at: 1797357205
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 le. | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797357146.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797357146.service:
     Failed with result'
-  queued_at: 1797357134
-  runner: idc02
-  task_id: timer-alert-idc03-quadlet-catalog-audit-1797357146
 claim:
   since: 2026-12-16 00:52
-  session: timer-alert-idc03-quadlet-catalog-audit-1797357146
