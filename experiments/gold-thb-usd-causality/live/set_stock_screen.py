@@ -167,6 +167,12 @@ def card_text(states, idx):
              f"SET50 {idx['px']:,.1f} ({fmt_pct(idx['r5'])} r5) "
              f"{'above' if idx['above'] else 'BELOW'} sma200",
              ""]
+    if not idx["above"]:
+        lines.append("⚠ INDEX BELOW SMA200 — hostile regime for "
+                     "buy-zone entries (set_trail_backtest 2023+: "
+                     "-0.9%/trade, 26% win). Size small, prefer "
+                     "the -6/-9% rungs, no chase.")
+        lines.append("")
     lines.append(f"BUY ZONE ({len(bz)}): above sma200 + r5 dip")
     lines.append("  (rng52 = position in 52w range, ddH = drawdown "
                  "from 52w high, r63 = ~3m momentum)")

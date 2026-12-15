@@ -272,6 +272,8 @@ def emit_set(today: date) -> list[str]:
                 input_snapshot={
                     "ticker": t, "px": s.get("px"), "zone": zone,
                     "dist_sma": s.get("dist_sma"),
+                    "idx_above": ((scr.get("index") or {})
+                                  .get("above")),
                     "screen_date": sdate, "days_in_zone": days_in,
                 },
                 forecast_extra={

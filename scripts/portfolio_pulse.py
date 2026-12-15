@@ -646,6 +646,10 @@ def render_md(d: dict) -> str:
              f"idx_above={st['idx_above']}, buy-zone "
              f"{st['n_buy_zone']} names: "
              + (", ".join(st["buy_zone"][:15]) or "none"))
+    if st.get("idx_above") is False:
+        L.append("  ⚠ index below sma200 — hostile regime for new "
+                 "buy-zone entries (2023+ replay −0.9%/trade, "
+                 "26% win); size small, prefer wide rungs")
 
     sug = sg.get("set_suggestions") or {}
     if sug.get("picks") or sug.get("vi_holdings"):
