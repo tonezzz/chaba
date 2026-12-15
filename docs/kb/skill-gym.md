@@ -1,7 +1,8 @@
 # skill-gym — trading skill registry + eval door
 
-**Status:** slice 4 live (card `skill-gym-slice4-skill-registry-eval-door`,
-parent `trading-skill-gym-tools-for-clawbot-herm-2eef71` / DEV-2430;
+**Status:** slices 4+5 live (cards `skill-gym-slice4-skill-registry-eval-door`,
+`skill-gym-slice5-sealed-oos`; parent
+`trading-skill-gym-tools-for-clawbot-herm-2eef71` / DEV-2430;
 Tony approved test-harness-first + TH scope 2026-12-14).
 
 The gym lets agents (clawbot, hermes, devin, …) submit a trading
@@ -44,6 +45,12 @@ lists — they unpack exactly like the builtin tuples.
   skills automatically; a malformed file is skipped with a stderr
   warning (it cannot kill the scoreboard). `--no-skills` restores
   builtin-only runs; `--strategy skill-<id>` targets one skill.
+- **Sealed window** — the trailing 8 quarterly score dates
+  (`SEAL_QUARTERS`, currently 2024-12-31..2026-09-30) are the sealed
+  OOS holdout. Every run evaluates them separately from the tuning
+  window; only the monthly job's sealed pass produces verdicts (see
+  "Sealed window protocol" below). `--sealed-from YYYY-MM-DD` moves
+  the boundary; `--sealed` forces a sealed pass on the job host.
 - **Eval door** — `scripts/vi-skill-eval.py --skill <file.yml>` is the
   agent-facing entry point. It prints a `skill-eval-verdict` JSON to
   stdout and writes nothing to ledgers or `docs/reports/` (read-only
@@ -65,8 +72,54 @@ they never conclude.
    bootstrap CIs, paired tests vs vi-v1/random-control, PSR/DSR.
    Including the builtins keeps the DSR trial ensemble (N) consistent
    with the monthly scoreboard.
-3. **regime slices / multi-window bootstrap / sealed-OOS** — later
-   rungs; sealed-OOS is slice 5, not built yet.
+3. **regime slices / multi-window bootstrap** — later rungs.
+4. **sealed-OOS** — the monthly job evaluates the sealed window
+   (slice 5, live). Agents never run it; the door reads the job's
+   verdict artifact for the acceptance gate.
+
+## Sealed window protocol (slice 5 — DEV-2430)
+
+Anti-overfit layer: agents tune on pre-seal data; the sealed tail is
+scored honestly, once a month, by the job — and its verdicts never
+leave the job host.
+
+- **Boundary** — `SEAL_QUARTERS = 8` in `scripts/vi-evaluate.py`; the
+  sealed window is the last 8 quarterly score dates before
+  `SCORE_END` (currently 2024-12-31..2026-09-30). `--sealed-from
+  YYYY-MM-DD` overrides it (both `vi-evaluate.py` and
+  `vi-skill-eval.py`) but may only move the boundary EARLIER — a
+  later date would unseal the holdout, so it is ignored with a
+  warning; unsealing is a code change, not a flag. The door always
+  restricts screen + walk-forward to the pre-seal "tuning" dates, so
+  a skill can never be screened on sealed data.
+- **Who writes** — only `vi-eval-refresh.service` (monthly, 16th
+  07:30 Asia/Bangkok on tony-dell). The script auto-detects the unit
+  via `/proc/self/cgroup` — no ExecStart change, no secret. A manual
+  `vi-evaluate.py --sealed` on the job host is allowed for debugging
+  and is audit-logged the same way; anywhere else it produces only
+  job-local artifacts that die with the checkout. `--sealed` is
+  skipped for `--limit` smoke runs.
+- **Where verdicts live** — `data/vi-eval/sealed/sealed-<date>.json`
+  on the job host. `data/` is gitignored: sealed verdicts can never be
+  committed or pushed, so dispatch/dev sessions structurally cannot
+  see them. The committed `docs/reports/vi-eval-<date>.{json,md}` is
+  the tuning view only and says so in its header.
+- **Audit** — every sealed write (and every sealed-pass failure)
+  appends one JSON line to `data/vi-eval/sealed-audit.jsonl`:
+  timestamp, host, user, `via` (`job_cgroup`/`cli_flag`), git HEAD,
+  window, strategy count, artifact path. Off-job `--sealed` use shows
+  up here as `job_cgroup: false`.
+- **Consumers** — `scripts/vi-skill-eval.py` reads the newest
+  non-partial sealed artifact on the local host for
+  `acceptance.sealed_oos`. The sealed bar is the screen bar applied to
+  the sealed window: `n_obs >= MIN_OBS` at 3m with no
+  INSUFFICIENT-DATA note AND positive 3m IC mean. Hosts without a
+  sealed artifact (every dispatch/dev checkout) report
+  `sealed_oos.status: "pending"` — `accepted` can only become true on
+  the job host after the next monthly run includes the skill.
+- **Never** copy sealed artifact contents into cards, reports, or
+  chat — that defeats the holdout. `vi-eval-feedback.py` mentions only
+  the artifact filename on the board, never numbers.
 
 ## Acceptance gate
 
@@ -74,11 +127,16 @@ A skill becomes `accepted` only when **both** hold:
 
 - `dsr >= 0.95` on the protocol ladder (Bailey & López de Prado
   deflated Sharpe vs the expected best-of-N-trials null), AND
-- sealed-OOS holdout pass (slice 5 — currently a stub).
+- sealed-OOS pass — the screen bar (sufficient 3m observations +
+  positive 3m IC mean) on the sealed window, read from the monthly
+  job's job-local verdict.
 
-Until slice 5 lands the door reports `verdict: "oos-pending"` for
-DSR-passers and `accepted: false` always — the stub can never pass.
-`rejected` = DSR below bar; `insufficient-data` = floors not met.
+Verdicts: `accepted` = both gates pass; `sealed-fail` = DSR cleared
+but the sealed window rejected it; `oos-pending` = DSR cleared,
+sealed verdict not yet on this host; `rejected` = DSR below bar;
+`insufficient-data` = floors not met; `screen-fail` = stage 1.
+`accepted` is only reachable on the job host (tony-dell exec
+checkout) where sealed artifacts exist.
 
 ## Submit / eval / retrieve (clawbot & hermes workflow)
 

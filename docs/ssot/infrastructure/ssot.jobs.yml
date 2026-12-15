@@ -8699,7 +8699,16 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     vi-paper.py — first cold run is the slow one. On-demand/dispatch
     runs go through ansible playbooks/vi-eval-run.yml (the actuator
     layer: freshness assert + run + artifact verification). No secrets
-    required (public Yahoo/siamchart endpoints only).'
+    required (public Yahoo/siamchart endpoints only).
+    SEALED OOS (slice 5, card skill-gym-slice5-sealed-oos, added
+    2026-12-15): vi-evaluate.py auto-detects this unit via
+    /proc/self/cgroup and additionally runs the sealed-window pass —
+    the trailing 8 quarterly score dates (2024-12-31..2026-09-30) —
+    writing data/vi-eval/sealed/sealed-<date>.json (gitignored,
+    job-local) + data/vi-eval/sealed-audit.jsonl. The committed
+    docs/reports/vi-eval-* artifacts are the pre-seal tuning view only.
+    Manual/ansible runs produce tuning view only; --sealed on the job
+    host is the debug path. Protocol: docs/kb/skill-gym.md.'
 
 
 - id: vi-paper-monitor
