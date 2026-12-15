@@ -1,6 +1,6 @@
 id: merge-sweep-check-ancestry-before-declar-e9c2ee
 title: 'Merge-sweep: check ancestry before declaring auto-merge failed (false negatives)'
-column: backlog
+column: doing
 updated: 2026-12-15 12:57
 priority: high
 tags:
@@ -24,14 +24,15 @@ spec: 'Evidence 2026-12-14/15: OPS-2438 card comm said ''auto-merge not done: me
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   task_class: repo_fix
   executor: claude
   executor_source: queue
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
     | devin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Consumed 3.740s CPU time over 4.793s wall
     clock time, 266.4M memory peak.'
+  runner: con01
 ref: OPS-2522
 comms:
 - at: 2026-12-15 09:14
@@ -122,5 +123,11 @@ comms:
   from: chaba
   text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
     — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-15 12:57
+  from: con01
+  text: claimed
+- at: 2026-12-15 12:57
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 claim:
-  since: 2026-12-15 09:53
+  since: 2026-12-15 12:57
