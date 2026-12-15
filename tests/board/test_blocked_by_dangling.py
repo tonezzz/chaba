@@ -79,7 +79,10 @@ class DanglingBlockedByClaimTest(unittest.TestCase):
         self._saved = {k: getattr(m, k) for k in (
             "api", "claimable", "_claim_order", "_capacity_reason",
             "claim_executor", "retry_gate", "gpu_preflight",
-            "note_defer", "start_task", "CAP")}
+            "note_defer", "start_task", "CAP",
+            "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         self._env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "0"
         self.cards = []

@@ -44,7 +44,10 @@ class DoneCardDeferSpamTest(unittest.TestCase):
         self._saved_fn = {k: getattr(m, k) for k in (
             "api", "claimable", "_capacity_reason", "_claim_order",
             "self_stale_reason", "push_guard_reason",
-            "executor_defer_reason", "dr_module", "note_defer")}
+            "executor_defer_reason", "dr_module", "note_defer",
+            "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         self.cards = []
         self.posts = []
         self.defers = []

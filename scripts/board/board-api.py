@@ -7388,7 +7388,467 @@ def do_brake(body: dict) -> dict:
                f"(ttl={ttl}s, sig={sig or '?'})")
     _brake_save(state)
     sys.stderr.write("board-api brake: %s\n" % msg)
+    # lane-state accounting is advisory — a brake op must never fail
+    # because the devin-lane file can't be written
+    try:
+        if clear_all:
+            _devin_lane_brake_sync(_DEVIN_FAM, None, clear=True,
+                                   now_ts=now_ts)
+        elif family == _DEVIN_FAM:
+            _devin_lane_brake_sync(
+                family, (state.get("families") or {}).get(family),
+                clear=bool(clear), now_ts=now_ts)
+    except Exception as e:
+        sys.stderr.write("board-api brake: devin-lane sync failed "
+                         "(%s: %s) — brake unaffected\n"
+                         % (type(e).__name__, e))
     return {"message": msg, "families": active, "now": now_ts}
+
+
+# --- fleet devin-lane semaphore (OPS-2527, card
+# devins-lane-serialization-global-concurr-9b0ff1) --------------------
+# Tony directive 2026-12-15: 'test by doing devin lane one by one, and
+# hold out when hit the limit.' The fleet-shared Devin API quota trips
+# ~30min holds; every host's LOCAL cooldown expires independently and
+# the whole queued board claims at once -> thundering herd -> quota
+# trips again. This endpoint is the global semaphore: claim lanes
+# (kanban-dispatch, runner-agent) POST acquire before launching a
+# devin-dispatch session, report presence each pass, and release on
+# finish. State is off-repo under READY_LOCK like /ready + /brake —
+# no card writes, no render.
+#
+# Gates, in order: (1) devin-family fleet brake hold (mirrors the last
+# /brake arm so a host whose local cooldown expired still waits out the
+# fleet window), (2) staggered release — after a brake expires each
+# host becomes eligible at brake_until + a deterministic per-host
+# offset in [STAGGER_MIN, STAGGER_MAX) so the queue drains one host at
+# a time instead of all at once, (3) global cap — at most CAP live
+# leases fleet-wide. Non-devin executors never call this door.
+#
+# Fail-open contract: every client treats unreachable/404/error as
+# 'no gate' (today's behavior) — a dead advisory must not stall the
+# fleet. BOARD_API_DEVIN_GATE=0 disables gating server-side (acquire
+# always grants; presence/status still record).
+DEVIN_LANE_FILE = READY_STATE_DIR / "devin-lane.json"
+DEVIN_LANE_GATE = os.environ.get("BOARD_API_DEVIN_GATE", "1") != "0"
+DEVIN_LANE_CAP = int(os.environ.get("BOARD_API_DEVIN_CAP", "1"))
+DEVIN_LANE_STAGGER_MIN_S = int(os.environ.get(
+    "BOARD_API_DEVIN_STAGGER_MIN_S", "60"))
+DEVIN_LANE_STAGGER_MAX_S = int(os.environ.get(
+    "BOARD_API_DEVIN_STAGGER_MAX_S", "300"))
+DEVIN_LANE_LEASE_TTL_S = int(os.environ.get(
+    "BOARD_API_DEVIN_LEASE_TTL_S", "900"))
+DEVIN_LANE_LEASE_TTL_MAX_S = int(os.environ.get(
+    "BOARD_API_DEVIN_LEASE_TTL_MAX_S", "21600"))
+DEVIN_LANE_STATS_DAYS = int(os.environ.get(
+    "BOARD_API_DEVIN_STATS_DAYS", "14"))
+DEVIN_LANE_MAX_LEASES = 500
+_DEVIN_FAM = "devin"
+
+
+def _devin_lane_load() -> dict:
+    try:
+        st = json.loads(DEVIN_LANE_FILE.read_text())
+        return st if isinstance(st, dict) else {}
+    except Exception:
+        return {}
+
+
+def _devin_lane_save(state: dict) -> None:
+    DEVIN_LANE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = DEVIN_LANE_FILE.with_name(DEVIN_LANE_FILE.name + ".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False))
+    tmp.replace(DEVIN_LANE_FILE)
+
+
+def _ict_day(ts: float | None = None) -> str:
+    """YYYY-MM-DD in ICT (+07) — same 'today' the claim budget uses."""
+    return datetime.fromtimestamp(
+        time.time() if ts is None else ts,
+        timezone(timedelta(hours=7))).strftime("%Y-%m-%d")
+
+
+def _devin_lane_day(state: dict, day: str | None = None) -> dict:
+    stats = state.setdefault("stats", {})
+    if not isinstance(stats, dict):
+        stats = state["stats"] = {}
+    day = day or _ict_day()
+    d = stats.get(day)
+    if not isinstance(d, dict):
+        d = stats[day] = {}
+    for k in ("claims", "adopted", "denied_hold", "denied_stagger",
+              "denied_cap", "completed", "failed", "ended",
+              "rate_limits"):
+        d.setdefault(k, 0)
+    d.setdefault("hold_s", 0)
+    return d
+
+
+def _devin_lane_prune_stats(state: dict) -> None:
+    stats = state.get("stats")
+    if not isinstance(stats, dict):
+        return
+    today = _ict_day()
+    for k in list(stats):
+        try:
+            age = (datetime.strptime(today, "%Y-%m-%d").date()
+                   - datetime.strptime(str(k), "%Y-%m-%d").date()).days
+        except ValueError:
+            stats.pop(k, None)
+            continue
+        if age > DEVIN_LANE_STATS_DAYS or age < 0:
+            stats.pop(k, None)
+
+
+def _devin_lane_lease_expired(ent: dict, now_ts: float) -> bool:
+    try:
+        return now_ts >= float(ent.get("until") or 0)
+    except (TypeError, ValueError):
+        return True
+
+
+def _devin_lane_reconcile(state: dict, now_ts: float) -> int:
+    """Drop expired leases (counted as ended) and settle hold-time
+    accounting when the mirrored devin brake has lapsed. Returns the
+    number of live leases."""
+    leases = state.get("leases")
+    if not isinstance(leases, dict):
+        leases = state["leases"] = {}
+    live = 0
+    day = _devin_lane_day(state)
+    for lk, ent in list(leases.items()):
+        if not isinstance(ent, dict) or _devin_lane_lease_expired(ent, now_ts):
+            leases.pop(lk, None)
+            day["ended"] = int(day.get("ended") or 0) + 1
+        else:
+            live += 1
+    brake = state.get("brake")
+    if isinstance(brake, dict):
+        try:
+            until = float(brake.get("until") or 0)
+            hold_since = float(brake.get("hold_since") or 0)
+        except (TypeError, ValueError):
+            until = hold_since = 0.0
+        # hold window closed (brake lapsed): bank the seconds it was
+        # active. until stays set — the stagger window still reads it.
+        if hold_since and now_ts >= until:
+            day["hold_s"] = float(day.get("hold_s") or 0) + max(
+                0.0, until - hold_since)
+            brake["hold_since"] = 0
+    _devin_lane_prune_stats(state)
+    return live
+
+
+def _devin_lane_brake_active(state: dict, now_ts: float) -> bool:
+    brake = state.get("brake")
+    if not isinstance(brake, dict):
+        return False
+    try:
+        return now_ts < float(brake.get("until") or 0)
+    except (TypeError, ValueError):
+        return False
+
+
+def _devin_lane_stagger_offset(host: str) -> int:
+    """Deterministic per-host release offset inside the stagger window —
+    same host always gets the same slot, different hosts spread across
+    [MIN, MAX) so a fleet-wide hold expiry does not release every
+    queued claim in the same second (the thundering herd this gate
+    exists to stop)."""
+    lo = max(0, DEVIN_LANE_STAGGER_MIN_S)
+    hi = max(lo, DEVIN_LANE_STAGGER_MAX_S)
+    if hi <= lo:
+        return lo
+    h = int(hashlib.sha1(str(host or "?").encode()).hexdigest()[:8], 16)
+    return lo + (h % (hi - lo))
+
+
+def _devin_lane_gate(state: dict, host: str, now_ts: float,
+                     live: int) -> tuple:
+    """('', retry_after) when a NEW devin claim may be issued on `host`,
+    else (reason, retry_after_s). Mirrors the acquire order: brake hold
+    -> staggered release -> global cap."""
+    brake = state.get("brake") if isinstance(state.get("brake"), dict) \
+        else {}
+    try:
+        until = float(brake.get("until") or 0)
+    except (TypeError, ValueError):
+        until = 0.0
+    if until > now_ts:
+        return ("rate_limit_hold", max(1, int(until - now_ts)))
+    if until > 0 and now_ts < until + DEVIN_LANE_STAGGER_MAX_S:
+        eligible = until + _devin_lane_stagger_offset(host)
+        if now_ts < eligible:
+            return ("stagger", max(1, int(eligible - now_ts)))
+    if DEVIN_LANE_CAP > 0 and live >= DEVIN_LANE_CAP:
+        return ("cap", 0)
+    return ("", 0)
+
+
+def _devin_lane_brake_sync(family: str, ent: dict | None,
+                           clear: bool, now_ts: float) -> None:
+    """Mirror a /brake devin-family event into the lane state: arm
+    records the fleet brake's until/sig/by (the lane gate reads it so
+    a host whose LOCAL cooldown already expired still waits out the
+    fleet window) and extends the hold window — hold_since survives
+    extensions so hours-in-hold measures the whole outage, not each
+    POST; clear settles it. Runs inside the caller's READY_LOCK hold."""
+    if family != _DEVIN_FAM:
+        return
+    state = _devin_lane_load()
+    brake = state.get("brake")
+    if not isinstance(brake, dict):
+        brake = state["brake"] = {}
+    day = _devin_lane_day(state)
+    if clear:
+        try:
+            hold_since = float(brake.get("hold_since") or 0)
+            until = float(brake.get("until") or 0)
+        except (TypeError, ValueError):
+            hold_since = until = 0.0
+        if hold_since and until > hold_since:
+            day["hold_s"] = float(day.get("hold_s") or 0) + (
+                min(now_ts, until) - hold_since)
+        brake["hold_since"] = 0
+        brake["until"] = 0
+    else:
+        try:
+            old_until = float(brake.get("until") or 0)
+            old_since = float(brake.get("hold_since") or 0)
+        except (TypeError, ValueError):
+            old_until = old_since = 0.0
+        ent = ent if isinstance(ent, dict) else {}
+        try:
+            until = float(ent.get("until") or (now_ts + 1800))
+        except (TypeError, ValueError):
+            until = now_ts + 1800
+        if not (old_until > now_ts) or not old_since:
+            # new hold window (first arm, or arm after a lapse)
+            brake["hold_since"] = now_ts
+        brake.update({"until": until,
+                      "sig": str(ent.get("sig") or "")[:120],
+                      "by": str(ent.get("by") or "")[:80],
+                      "at": now_ts})
+        day["rate_limits"] = int(day.get("rate_limits") or 0) + 1
+    _devin_lane_save(state)
+
+
+def _devin_lane_lease_key(host: str, owner: str, key: str) -> str:
+    """Lease identity is (host, key) — NOT owner-scoped. A card has one
+    active claim fleet-wide, and on hosts running BOTH claim lanes
+    (kanban-dispatch + runner-agent on idc03) the same devin session is
+    visible to both dispatchers' presence reports; keying by owner
+    would double-count one session against the cap. `owner` stays on
+    the entry as first-writer provenance only."""
+    return f"{host}|{key}"
+
+
+def _devin_lane_host_ok(host: str) -> None:
+    if not dr.HOST_ID_RE.match(host):
+        raise ValueError("host must be a valid host id")
+
+
+def _devin_lane_active_leases(state: dict, host: str | None,
+                              owner: str | None) -> list:
+    out = []
+    for lk, ent in (state.get("leases") or {}).items():
+        if not isinstance(ent, dict):
+            continue
+        if host and ent.get("host") != host:
+            continue
+        if owner and ent.get("owner") != owner:
+            continue
+        out.append((lk, ent))
+    return out
+
+
+def do_devin_lane(body: dict) -> dict:
+    """POST /devin-lane — the fleet devin-session semaphore.
+
+    ops:
+      acquire  {host, owner, key, card?, unit?, ttl_s?} — atomic
+               grant/deny for a NEW devin claim. Idempotent on an
+               existing (host,owner,key) lease: refreshes its TTL.
+      check    same body minus the grant — dry-run for pass gates.
+      release  {host, owner, key, ok?} — free one lease now; ok feeds
+               the completed/failed counters.
+      presence {host, owner, active:[{key,card?,unit?}], ttl_s?} —
+               reconcile this host+owner's leases to the reported set:
+               reported keys get/refresh leases (sessions already run —
+               the cap only gates NEW claims), unreported leases are
+               dropped. One call per claim pass is the heartbeat+GC.
+    """
+    op = str(body.get("op") or "").strip().lower()
+    host = str(body.get("host") or "").strip()
+    _devin_lane_host_ok(host)
+    owner = str(body.get("owner") or "").strip()[:40] or "runner"
+    now_ts = time.time()
+    state = _devin_lane_load()
+    live = _devin_lane_reconcile(state, now_ts)
+    day = _devin_lane_day(state)
+
+    if op in ("status", "check", "acquire"):
+        reason, retry = _devin_lane_gate(state, host, now_ts, live)
+    else:
+        reason, retry = "", 0
+
+    if op == "status":
+        _devin_lane_save(state)
+        return {"op": "status", "gate": DEVIN_LANE_GATE,
+                "cap": DEVIN_LANE_CAP, "inflight": live,
+                "would_deny": reason, "retry_after_s": retry,
+                "brake": state.get("brake") or {},
+                "stats": {"today": _ict_day(),
+                          "days": {k: v for k, v in
+                                   (state.get("stats") or {}).items()}},
+                "leases": [{"host": e.get("host"), "owner": e.get("owner"),
+                            "key": e.get("key"), "card": e.get("card"),
+                            "unit": e.get("unit"),
+                            "until": e.get("until")}
+                           for _lk, e in _devin_lane_active_leases(
+                               state, None, None)][:100]}
+
+    if op == "check":
+        _devin_lane_save(state)
+        return {"op": "check", "granted": not reason,
+                "reason": reason, "retry_after_s": retry,
+                "inflight": live, "cap": DEVIN_LANE_CAP}
+
+    if op == "acquire":
+        key = str(body.get("key") or "").strip()[:160]
+        if not key:
+            raise ValueError("key is required")
+        if not DEVIN_LANE_GATE or DEVIN_LANE_CAP <= 0:
+            reason, retry = "", 0
+        lk = _devin_lane_lease_key(host, owner, key)
+        leases = state.setdefault("leases", {})
+        ent = leases.get(lk)
+        if isinstance(ent, dict) and not _devin_lane_lease_expired(
+                ent, now_ts):
+            # same claim re-acquiring — refresh, never gate (the
+            # session already holds its slot)
+            try:
+                ttl = int(body.get("ttl_s") or DEVIN_LANE_LEASE_TTL_S)
+            except (TypeError, ValueError):
+                ttl = DEVIN_LANE_LEASE_TTL_S
+            ttl = max(60, min(ttl, DEVIN_LANE_LEASE_TTL_MAX_S))
+            ent["until"] = now_ts + ttl
+            ent["at"] = now_ts
+            _devin_lane_save(state)
+            return {"op": "acquire", "granted": True,
+                    "reason": "refresh", "lease_until": ent["until"],
+                    "inflight": live, "cap": DEVIN_LANE_CAP}
+        if reason:
+            stat = {"rate_limit_hold": "denied_hold",
+                    "stagger": "denied_stagger",
+                    "cap": "denied_cap"}.get(reason, "denied_cap")
+            day[stat] = int(day.get(stat) or 0) + 1
+            _devin_lane_save(state)
+            return {"op": "acquire", "granted": False,
+                    "reason": reason, "retry_after_s": retry,
+                    "inflight": live, "cap": DEVIN_LANE_CAP}
+        try:
+            ttl = int(body.get("ttl_s") or DEVIN_LANE_LEASE_TTL_S)
+        except (TypeError, ValueError):
+            ttl = DEVIN_LANE_LEASE_TTL_S
+        ttl = max(60, min(ttl, DEVIN_LANE_LEASE_TTL_MAX_S))
+        leases[lk] = {"host": host, "owner": owner, "key": key,
+                      "card": str(body.get("card") or "")[:120],
+                      "unit": str(body.get("unit") or "")[:160],
+                      "at": now_ts, "until": now_ts + ttl}
+        if len(leases) > DEVIN_LANE_MAX_LEASES:
+            # bound the map — drop the oldest-expiring first
+            for old in sorted(
+                    leases, key=lambda k: (leases[k] or {}).get(
+                        "until") or 0)[:len(leases) - DEVIN_LANE_MAX_LEASES]:
+                leases.pop(old, None)
+        state["last_grant_at"] = now_ts
+        day["claims"] = int(day.get("claims") or 0) + 1
+        _devin_lane_save(state)
+        return {"op": "acquire", "granted": True,
+                "lease_until": now_ts + ttl,
+                "inflight": live + 1, "cap": DEVIN_LANE_CAP}
+
+    if op == "release":
+        key = str(body.get("key") or "").strip()[:160]
+        lk = _devin_lane_lease_key(host, owner, key)
+        leases = state.get("leases") or {}
+        released = leases.pop(lk, None) is not None
+        if released:
+            day["ended"] = int(day.get("ended") or 0) + 1
+            ok = body.get("ok")
+            if ok is True:
+                day["completed"] = int(day.get("completed") or 0) + 1
+            elif ok is False:
+                day["failed"] = int(day.get("failed") or 0) + 1
+        _devin_lane_save(state)
+        return {"op": "release", "released": released,
+                "inflight": _devin_lane_reconcile(
+                    _devin_lane_load(), time.time())}
+
+    if op == "presence":
+        active = body.get("active")
+        if not isinstance(active, list):
+            raise ValueError("active must be a list of {key,...}")
+        try:
+            ttl = int(body.get("ttl_s") or DEVIN_LANE_LEASE_TTL_S)
+        except (TypeError, ValueError):
+            ttl = DEVIN_LANE_LEASE_TTL_S
+        ttl = max(60, min(ttl, DEVIN_LANE_LEASE_TTL_MAX_S))
+        leases = state.setdefault("leases", {})
+        reported = {}
+        for item in active[:DEVIN_LANE_MAX_LEASES]:
+            if not isinstance(item, dict):
+                continue
+            k = str(item.get("key") or "").strip()[:160]
+            if k:
+                reported[k] = item
+        # drop this host+owner leases the report no longer claims —
+        # the session ended (or the claim moved) between passes
+        for lk, ent in list(leases.items()):
+            if not isinstance(ent, dict):
+                continue
+            if ent.get("host") != host or ent.get("owner") != owner:
+                continue
+            k = str(ent.get("key") or "")
+            if k not in reported:
+                leases.pop(lk, None)
+                day["ended"] = int(day.get("ended") or 0) + 1
+        for k, item in reported.items():
+            lk = _devin_lane_lease_key(host, owner, k)
+            ent = leases.get(lk)
+            if not isinstance(ent, dict):
+                ent = leases[lk] = {"host": host, "owner": owner,
+                                    "key": k, "at": now_ts}
+                # presence-created leases are sessions already running
+                # outside the gate (pre-gate launches, adopted claims) —
+                # counted separately so 'claims' stays the gate-grant
+                # metric the before/after soak compares
+                day["adopted"] = int(day.get("adopted") or 0) + 1
+            ent["until"] = now_ts + ttl
+            ent["at"] = now_ts
+            if item.get("card"):
+                ent["card"] = str(item["card"])[:120]
+            if item.get("unit"):
+                ent["unit"] = str(item["unit"])[:160]
+        if len(leases) > DEVIN_LANE_MAX_LEASES:
+            for old in sorted(
+                    leases, key=lambda k: (leases[k] or {}).get(
+                        "until") or 0)[:len(leases) - DEVIN_LANE_MAX_LEASES]:
+                leases.pop(old, None)
+        _devin_lane_save(state)
+        # recount AFTER reconcile+mutations — reported keys may have
+        # refreshed existing leases, so live+len(reported) would
+        # double-count them
+        inflight = sum(
+            1 for ent in leases.values()
+            if isinstance(ent, dict)
+            and not _devin_lane_lease_expired(ent, now_ts))
+        return {"op": "presence", "inflight": inflight,
+                "reported": len(reported)}
+
+    raise ValueError(f"unknown op {op!r} "
+                     "(acquire|check|release|presence|status)")
 
 
 def _backup_hb_load() -> dict:
@@ -8078,6 +8538,50 @@ class H(BaseHTTPRequestHandler):
                                         "now": now_ts})
             except Exception as e:
                 return self._send(500, {"error": str(e)})
+        if path == "/devin-lane":
+            # fleet devin-session semaphore status (OPS-2527) — same
+            # cheap-flock discipline as /brake: reconcile + read, no
+            # card writes, no render
+            try:
+                q = parse_qs(url.query)
+                host = _q1(q, "host").strip()
+                if host and not dr.HOST_ID_RE.match(host):
+                    return self._send(400, {
+                        "error": "host must be a valid host id"})
+                got = acquire_lock(READY_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "ready lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    state = _devin_lane_load()
+                    now_ts = time.time()
+                    live = _devin_lane_reconcile(state, now_ts)
+                    reason, retry = _devin_lane_gate(
+                        state, host or "?", now_ts, live)
+                    _devin_lane_save(state)
+                    res = {"op": "status", "gate": DEVIN_LANE_GATE,
+                           "cap": DEVIN_LANE_CAP, "inflight": live,
+                           "would_deny": reason,
+                           "retry_after_s": retry,
+                           "brake": state.get("brake") or {},
+                           "stats": {"today": _ict_day(),
+                                     "days": state.get("stats") or {}},
+                           "leases": [
+                               {"host": e.get("host"),
+                                "owner": e.get("owner"),
+                                "key": e.get("key"),
+                                "card": e.get("card"),
+                                "unit": e.get("unit"),
+                                "until": e.get("until")}
+                               for _lk, e in _devin_lane_active_leases(
+                                   state, None, None)][:100]}
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, **res})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
         if path.startswith("/board/"):
             return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
@@ -8306,6 +8810,28 @@ class H(BaseHTTPRequestHandler):
                 lf, _w = got
                 try:
                     res = do_brake(body)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "via": ident, **res})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+
+        # fleet devin-lane semaphore (OPS-2527) — acquire/check/
+        # release/presence/status for executor=devin claims. Advisory
+        # shared signal under READY_LOCK; no card writes, no render.
+        # Clients fail open on any error/unreachable.
+        if path == "/devin-lane":
+            try:
+                got = acquire_lock(READY_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "ready lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    res = do_devin_lane(body)
                 finally:
                     lf.close()
                 return self._send(200, {"ok": True, "via": ident, **res})
