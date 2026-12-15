@@ -1,0 +1,35 @@
+id: trading-cost-model-v2-pername
+title: 'Cost model v2: per-name spread/impact estimates from turnover+vol panel; re-score survivors'
+column: backlog
+updated: 2026-12-15 18:08
+brief: 'Flat cost assumptions (0.15% SET / 0.4% VI RT) are now the biggest known measurement flaw: mom6 died on
+  cost sensitivity, and surviving strategies pick the LEAST liquid names where flat costs are most wrong. Total-return
+  layer landed 2026-12-15 so price data is TR-clean. Build per-name cost estimates: effective-spread proxy from
+  Amihud illiquidity (|ret|/turnover-value) + volatility + participation cap (ADV fraction), calibrated so median
+  SET name ~= 0.15%/side. Then re-score ONLY surviving candidates: sector-mom12-pit, dividend-owner, vi-th-pit-book
+  rank scorer, gold variants. Dead families d'
+priority: high
+program: edge-exhaust
+tags:
+- trading
+- costs
+- microstructure
+- backtest
+- survivors
+spec: 'On tony-dell (lab data local; idc03 mirror at ~/lab-data-mirror/ as of 2026-12-15). Data: turnover panel
+  in set_factor_lib (sf.load), TR prices from total-return-2026-12-15 build, PIT membership. Steps: (1) compute
+  per-name daily Amihud + turnover for PIT universe; (2) cost model: cost_bps = a + b*illiq_z + c*vol_z, fit so
+  liquid large-caps ~15bps/side, calibrate vs known SET spreads if any; (3) re-run book-level sims for the 3-4 survivors
+  with per-name costs at rebalance; (4) report per-name cost distribution + which holdings drive cost; sensitivity
+  at 1x/2x cost. Report docs/reports/edge-exhaust/cost-model-v2-<date>.md + JSON. Verdict per survivor: survives
+  / marginal / dies at realistic costs.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+ref: OPS-2585
+comms:
+- at: 2026-12-15 18:08
+  from: devin
+  text: card captured via board-api
