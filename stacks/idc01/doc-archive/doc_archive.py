@@ -629,14 +629,14 @@ def gmail_labels(gmail: Gmail = Depends(get_gmail)):
 
 @app.get("/v1/gmail/messages")
 def gmail_messages(q: str | None = None, unread: bool = False,
-                   label: str | None = None, max: int = 20,
+                   label: str | None = None, limit: int = 20,
                    gmail: Gmail = Depends(get_gmail)):
     """Gmail search/list — returns metadata summaries
-    [{id,threadId,date,from,to,subject,snippet,labels}]. max capped at
+    [{id,threadId,date,from,to,subject,snippet,labels}]. limit capped at
     GMAIL_LIST_MAX (N+1 API calls; the per-user quota is tight)."""
-    limit = max(1, min(int(max), GMAIL_LIST_MAX))
+    n = max(1, min(int(limit), GMAIL_LIST_MAX))
     msgs = _gmail_call(gmail.list_messages, q=q, unread=unread,
-                       label=label, max_results=limit)
+                       label=label, max_results=n)
     return {"messages": msgs, "count": len(msgs)}
 
 

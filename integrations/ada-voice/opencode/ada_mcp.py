@@ -2455,6 +2455,224 @@ def ada_adobe_stock_qc_decide(
                            "error": str(exc)})
 
 
+# ----------------------------
+# Doc-archive door — Google Drive + Gmail (card
+# nesttools-gmail-gdrive-door-for-non-ada-bb4c2c, staged drop)
+#
+# Every call terminates at the doc-archive service on idc03 tailnet
+# :11025 behind X-API-Key — the service is the sole holder of Google
+# credentials (rclone [gdrive] + ada-gmail-token.json); this bridge and
+# every agent lane see only the shared door key. Reads are free;
+# drive_update + gmail_send carry the two-call confirmed gate and are
+# owner-tier (secondary:false in ssot.tools.yml).
+# ----------------------------
+DOC_ARCHIVE = os.environ.get(
+    "ADA_DOC_ARCHIVE_URL", "http://100.102.134.91:11025").rstrip("/")
+
+
+def _doc_archive_key() -> str:
+    key = os.environ.get("ADA_DOC_ARCHIVE_API_KEY", "").strip()
+    if key:
+        return key
+    # Same secrets-file fallback the devin mcp-allowlist proxy uses:
+    # last wins per key across ~/.config/secrets/*.env.
+    sec = Path.home() / ".config" / "secrets"
+    if sec.is_dir():
+        for env_file in sorted(sec.glob("*.env")):
+            try:
+                for line in env_file.read_text().splitlines():
+                    line = line.strip()
+                    if line.startswith("DOC_ARCHIVE_API_KEY="):
+                        key = line.split("=", 1)[1].strip().strip('"').strip("'")
+            except OSError:
+                continue
+    return key
+
+
+def _doc_archive(method: str, path: str, params: dict | None = None,
+                 body: dict | None = None, timeout: float = 60) -> Any:
+    """One doc-archive REST call; returns parsed JSON. Raises on transport
+    errors — callers wrap into the {ok:False,...} envelope."""
+    key = _doc_archive_key()
+    if not key:
+        raise RuntimeError(
+            "doc-archive door key not configured — set "
+            "ADA_DOC_ARCHIVE_API_KEY or DOC_ARCHIVE_API_KEY in "
+            "~/.config/secrets/doc-archive-door.env")
+    url = f"{DOC_ARCHIVE}{path}"
+    if params:
+        url += "?" + urllib.parse.urlencode(
+            {k: v for k, v in params.items() if v is not None})
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(
+        url, data=data, method=method,
+        headers={"X-API-Key": key, "Accept": "application/json",
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        raw = response.read()
+        return json.loads(raw) if raw else {}
+
+
+def _doc_out(payload: Any) -> str:
+    return json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+
+
+@mcp.tool()
+def ada_drive_search(query: str, mime: str = "", limit: int = 20) -> str:
+    """Search Google Drive via the doc-archive door (whole-drive token).
+
+    Args:
+        query: free-text name query.
+        mime: optional mimeType substring filter (e.g. "image/", "text/").
+        limit: max results (default 20, server cap 100).
+    """
+    try:
+        return _doc_out(_doc_archive("GET", "/v1/drive/search", {
+            "q": query, "mime": mime or None,
+            "limit": min(int(limit), 100)}))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "drive-search",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_drive_get(file_id: str) -> str:
+    """Fetch one Drive file's metadata + content via doc-archive.
+
+    Text-ish files return inline `text`; binaries return `media: true`
+    + `media_url` (pair with ada_drive_media_token for a fetchable URL).
+    """
+    try:
+        return _doc_out(_doc_archive("GET", f"/v1/drive/file/{file_id}"))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "drive-get",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_drive_media_token(file_id: str) -> str:
+    """Mint a 15-min file-bound unauthenticated media URL for a Drive
+    file — for surfaces that cannot send X-API-Key (cast displays)."""
+    try:
+        return _doc_out(_doc_archive("POST", "/v1/drive/media-token",
+                                     body={"file_id": file_id}))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "drive-media-token",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_drive_update(file_id: str, content: str, mime: str = "text/plain",
+                     confirmed: bool = False) -> str:
+    """Replace a Drive file's content in place — mutation, two-call
+    confirmation gate. Regular files only (google-native refused
+    server-side, 25MB cap). Retry the identical call with
+    confirmed=true after showing the user the target + new content."""
+    if not confirmed:
+        return json.dumps({"ok": False, "operation": "drive-update",
+                           "preview": {"file_id": file_id, "mime": mime,
+                                       "content_bytes": len(content or "")},
+                           "warning": "This overwrites a Drive file. "
+                                      "Retry the identical call with "
+                                      "confirmed=true.",
+                           "mutations": []})
+    try:
+        out = _doc_archive("PUT", f"/v1/drive/file/{file_id}",
+                           body={"content": content, "mime": mime})
+        return json.dumps({"ok": True, "operation": "drive-update",
+                           "result": out, "mutations": ["drive-update"]})
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "drive-update",
+                           "error": str(exc), "mutations": []})
+
+
+@mcp.tool()
+def ada_gmail_profile() -> str:
+    """Gmail account profile (emailAddress, messagesTotal) — whoami."""
+    try:
+        return _doc_out(_doc_archive("GET", "/v1/gmail/profile"))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "gmail-profile",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_gmail_labels() -> str:
+    """List Gmail labels (id, name, type)."""
+    try:
+        return _doc_out(_doc_archive("GET", "/v1/gmail/labels"))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "gmail-labels",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_gmail_search(query: str = "", unread: bool = False,
+                     label: str = "", limit: int = 20) -> str:
+    """Search/list Gmail messages via doc-archive — metadata summaries
+    [{id, threadId, date, from, to, subject, snippet, labels}].
+
+    Args:
+        query: Gmail search syntax (e.g. "from:bank subject:otp").
+        unread: only unread (adds is:unread).
+        label: restrict to a label name.
+        limit: max results, capped server-side — each hit costs an
+               extra metadata fetch; keep small.
+    """
+    try:
+        return _doc_out(_doc_archive("GET", "/v1/gmail/messages", {
+            "q": query or None, "unread": unread or None,
+            "label": label or None, "limit": min(int(limit), 50)}))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "gmail-search",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_gmail_read(message_id: str, full: bool = False) -> str:
+    """Read one Gmail message by id (from ada_gmail_search results).
+
+    full=false -> metadata summary; full=true -> adds decoded body text
+    (capped server-side)."""
+    try:
+        return _doc_out(_doc_archive(
+            "GET", f"/v1/gmail/messages/{message_id}",
+            {"full": "true" if full else None}))
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "gmail-read",
+                           "error": str(exc)})
+
+
+@mcp.tool()
+def ada_gmail_send(to: str, subject: str, body: str, cc: str = "",
+                   bcc: str = "", confirmed: bool = False) -> str:
+    """Send a plain-text email as the ada-gmail account — mutation,
+    two-call confirmation gate, owner-tier. Irreversible real-world
+    side effect: show the user to/subject/body first, then retry the
+    identical call with confirmed=true."""
+    if not confirmed:
+        return json.dumps({"ok": False, "operation": "gmail-send",
+                           "preview": {"to": to, "subject": subject,
+                                       "cc": cc or None,
+                                       "bcc": bcc or None,
+                                       "body": body},
+                           "warning": "This sends a real email as "
+                                      "tonezzzz@gmail.com. Retry the "
+                                      "identical call with "
+                                      "confirmed=true.",
+                           "mutations": []})
+    try:
+        out = _doc_archive("POST", "/v1/gmail/send",
+                           body={"to": to, "subject": subject,
+                                 "body": body, "cc": cc or None,
+                                 "bcc": bcc or None})
+        return json.dumps({"ok": True, "operation": "gmail-send",
+                           "result": out, "mutations": ["gmail-send"]})
+    except Exception as exc:
+        return json.dumps({"ok": False, "operation": "gmail-send",
+                           "error": str(exc), "mutations": []})
+
+
 def _safe_cwd() -> str:
     try:
         return os.getcwd()

@@ -723,6 +723,66 @@ servers:
       there by hand if it carries michael-ha.
 
       '
+  doc-archive:
+    name: Doc Archive Door (Google Drive + Gmail)
+    description: >-
+      Federated Google Drive browse/edit + Gmail read/search/send for
+      non-Ada lanes, fronted by the doc-archive service on idc03
+      (tailnet :11025, X-API-Key). The service holds the only Google
+      credentials (rclone [gdrive] refresh token + ada-gmail-token.json
+      OAuth grant); agents see only the shared door key — same posture
+      as board-api. Card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c.
+    implementation: >-
+      python3 /home/tony/CascadeProjects/chaba/mcp-servers/doc-archive-mcp/server.py
+    wrapper: none
+    filter: allowlist
+    allowlist: allowlist.doc-archive.json
+    env:
+      DOC_ARCHIVE_URL: http://100.102.134.91:11025
+      DOC_ARCHIVE_API_KEY: <PRIVATE_DOC_ARCHIVE_API_KEY>
+    filtered_tools:
+    - drive_search
+    - drive_get
+    - drive_media_token
+    - drive_update
+    - gmail_profile
+    - gmail_labels
+    - gmail_search
+    - gmail_read
+    - gmail_send
+    single_instance: false
+    status: blocked
+    scope: agent-lanes
+    config_files:
+    - devin: true
+    - windsurf: false
+    notes: >-
+      status:blocked 2026-12-15 — declared ahead of activation
+      (card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c). The allowlist
+      branch wins at generation: mcp-allowlist.py +
+      allowlist.doc-archive.json (ansible pool) ->
+      mcp-servers/doc-archive-mcp/server.py, a stdlib FastMCP proxy to
+      the doc-archive REST door. Tool policy at the lane: drive_*/gmail_*
+      reads are read-tier; drive_update + gmail_send are confirmed +
+      owner-tier (two-call confirm in the ada-ocb bridge, preview-then-
+      call for devin). Unattended dispatch sessions get the tightened
+      allowlist.doc-archive-readonly.json via the devin-dispatch.sh
+      worktree shadow (reads only — no drive_update/gmail_send).
+      Activation checklist: (1) merge + chaba-repo-sync so
+      mcp-servers/doc-archive-mcp/server.py lands on agent-lane exec
+      checkouts; (2) deploy stacks/idc01/doc-archive to idc03
+      (deploy.sh — picks up /v1/gmail/* endpoints; Drive endpoints
+      already live); (3) provision ~/.config/secrets/doc-archive-door.env
+      (DOC_ARCHIVE_API_KEY + DOC_ARCHIVE_URL) on tony-dell + tony-omen —
+      allowlist env carries "${DOC_ARCHIVE_API_KEY}" expanded by
+      mcp-allowlist.py from ~/.config/secrets/*.env, same pattern as
+      ha-michael; (4) ansible-playbook deploy-mcp-scripts.yml (matrix
+      already lists both allowlists); (5) generate-mcp-config.py on each
+      agent host + flip status to operational. Residual (shared with
+      every door row): the X-API-Key cannot verify lane tier —
+      confirmed/owner-tier stays in-lane until the signed actor
+      envelope (lane-identity-contract) lands; the door itself only
+      checks the shared key.
   notebooklm:
     name: NotebookLM
     description: NotebookLM MCP/CLI bridge — persistent container on mn01 (moved off

@@ -2144,3 +2144,45 @@ probes at session start.
 4. `ssot.tools.yml` policy relabels land chaba-side in this dispatch
    (media.yt / media.vcast_gesture / media.adobe_stock_qc /
    media.camera_snapshot / media.cctv_wall / media.gev_command notes).
+
+## Drop 27 — doc-archive door tools (`ada_drive_*` + `ada_gmail_*`)
+
+**Status (2026-12-15): STAGED** — card
+`nesttools-gmail-gdrive-door-for-non-ada-bb4c2c`. Full-file update to
+`opencode/ada_mcp.py` (30 -> 39 tools) adding the Google Drive + Gmail
+surface for the ada-ocb lane, proxied through the doc-archive service
+on idc03 tailnet :11025 behind X-API-Key. The service is the sole
+holder of Google credentials; the bridge sees only the shared door
+key (`ADA_DOC_ARCHIVE_API_KEY` env, falling back to
+`DOC_ARCHIVE_API_KEY` in `~/.config/secrets/*.env`).
+
+### Tools added
+
+- Reads (free): `ada_drive_search`, `ada_drive_get`,
+  `ada_drive_media_token`, `ada_gmail_profile`, `ada_gmail_labels`,
+  `ada_gmail_search`, `ada_gmail_read`
+- Confirmed + owner-tier (two-call gate, `confirmed=true` retry):
+  `ada_drive_update` (in-place Drive file replace), `ada_gmail_send`
+  (plain-text send as tonezzzz@gmail.com — irreversible)
+
+### Prerequisites before this drop is live
+
+1. idc03 doc-archive redeploy — `stacks/idc01/doc-archive/deploy.sh`
+   ships `gmail_client.py` + the `/v1/gmail/*` endpoints (Drive
+   endpoints already live). Without it the `ada_gmail_*` tools return
+   door errors; `ada_drive_*` works against the current deployment.
+2. Door key on the bridge host — `ADA_DOC_ARCHIVE_API_KEY` in the
+   opencode/ada-ocb env, or `DOC_ARCHIVE_API_KEY` inside a
+   `~/.config/secrets/*.env` file (same file the devin
+   `doc-archive-door.env` provisioning writes).
+3. Registry rows already staged chaba-side (`status: staged` in
+   ssot.tools.yml; gen-tool-surfaces emits them as
+   `declared_not_live` warnings until this drop merges).
+
+### Install
+
+Copy `opencode/ada_mcp.py` over `<ada-voice>/opencode/ada_mcp.py`
+(full-file drop, same pattern as Drop 24) — or cherry-pick the
+"Doc-archive door" section (~lines 2458-2680) onto current `main` if
+the file has drifted. No `opencode.json` change needed — tool names
+are discovered from the bridge.

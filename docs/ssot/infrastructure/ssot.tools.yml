@@ -2681,3 +2681,197 @@ tools:
     SEC-1915): door-enforced via constituents — mutating tools terminate
     at board-api doors per the 2026-12-06 audit; not a devin-lane row
     (agents: ada-ocb).
+- name: mcp.doc_archive
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: mixed
+  backend: doc-archive idc03:11025 (/v1/drive/* + /v1/gmail/*)
+  transport: stdio-mcp
+  agents:
+  - devin
+  surfaces:
+    devin: doc-archive
+  source: ~/.config/devin/mcp_config.json
+  status: staged
+  notes: >-
+    chaba mcp-servers/doc-archive-mcp/server.py (FastMCP stdio proxy)
+    behind mcp-allowlist.py + allowlist.doc-archive.json (full 9-tool
+    surface); allowlist.doc-archive-readonly.json is the
+    devin-dispatch.sh worktree-shadow variant — reads only, no
+    drive_update/gmail_send for unattended sessions. Every call
+    terminates at the doc-archive service on idc03 tailnet :11025
+    behind X-API-Key — the service is the sole holder of Google
+    credentials (rclone [gdrive] refresh token for Drive;
+    ada-gmail-token.json OAuth grant gmail.readonly+modify+send for
+    Gmail, minted by scripts/ada/gmail-auth.py). Agents hold only the
+    shared door key (~/.config/secrets/doc-archive-door.env), same
+    posture as board-api — never Google tokens. Per-tool policy:
+    drive_search/drive_get/drive_media_token/gmail_profile/
+    gmail_labels/gmail_search/gmail_read = read; drive_update +
+    gmail_send = confirmed + owner-tier at the lane (in-tool two-call
+    confirm for ada-ocb; preview-then-call convention for devin).
+    Residual shared with every door row: the X-API-Key cannot verify
+    lane tier — confirmed/owner-tier stays in-lane until the signed
+    actor envelope (lane-identity-contract) lands;
+    accepted-risk-with-reason. status:staged 2026-12-15 — declared
+    ahead of activation (ssot.mcp.yml doc-archive status:blocked);
+    flip when the idc03 redeploy + agent-host door-key provisioning
+    land. Card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c.
+- name: drive.search
+  kind: tool
+  sig: ada_drive_search(query,mime,limit)
+  req: query
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 GET /v1/drive/search
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_drive_search
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop integrations/ada-voice/opencode/ada_mcp.py (card
+    nesttools-gmail-gdrive-door-for-non-ada-bb4c2c) pending ada-voice
+    merge; devin lane reaches the same door via mcp.doc_archive
+    drive_search. Free-text name search over the whole-drive token.
+- name: drive.get
+  kind: tool
+  sig: ada_drive_get(file_id)
+  req: file_id
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 GET /v1/drive/file/{id}
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_drive_get
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge; metadata + inline text
+    for text-ish files, media_url for binaries. Same doc-archive door
+    as docs.drive action=get on the ada lanes.
+- name: drive.media_token
+  kind: tool
+  sig: ada_drive_media_token(file_id)
+  req: file_id
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 POST /v1/drive/media-token
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_drive_media_token
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge; mints a 15-min
+    file-bound unauthenticated URL so cast/display surfaces can fetch
+    Drive media without holding the door key.
+- name: drive.update
+  kind: tool
+  sig: ada_drive_update(file_id,content,mime,confirmed)
+  req: file_id,content
+  policy: confirmed
+  secondary: false
+  backend: doc-archive :11025 PUT /v1/drive/file/{id}
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_drive_update
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge; two-call confirmed gate
+    in the bridge (preview -> confirmed=true), owner-tier
+    (secondary:false). In-place content replace for regular files —
+    google-native types refused server-side, 25MB cap. Same residual
+    as the docs.drive row — shared API key cannot verify lane tier
+    until the signed actor envelope lands.
+- name: gmail.profile
+  kind: tool
+  sig: ada_gmail_profile()
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 GET /v1/gmail/profile
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_gmail_profile
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge + idc03 doc-archive
+    redeploy (endpoints land with stacks/idc01/doc-archive deploy.sh);
+    account whoami/health — emailAddress + messagesTotal.
+- name: gmail.labels
+  kind: tool
+  sig: ada_gmail_labels()
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 GET /v1/gmail/labels
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_gmail_labels
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge + idc03 redeploy; label
+    list for search/filter construction.
+- name: gmail.search
+  kind: tool
+  sig: ada_gmail_search(query,unread,label,limit)
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 GET /v1/gmail/messages
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_gmail_search
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge + idc03 redeploy; Gmail
+    search syntax (from:/subject:/is:unread/label:) -> metadata
+    summaries; limit capped server-side (N+1 metadata fetches, tight
+    per-user quota — keep small).
+- name: gmail.read
+  kind: tool
+  sig: ada_gmail_read(message_id,full)
+  req: message_id
+  policy: read
+  secondary: true
+  backend: doc-archive :11025 GET /v1/gmail/messages/{id}
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_gmail_read
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge + idc03 redeploy; metadata
+    summary by default, full=true adds decoded body text (capped
+    server-side at GMAIL_TEXT_MAX_BYTES).
+- name: gmail.send
+  kind: tool
+  sig: ada_gmail_send(to,subject,body,cc,bcc,confirmed)
+  req: to,subject,body
+  policy: confirmed
+  secondary: false
+  backend: doc-archive :11025 POST /v1/gmail/send
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_gmail_send
+  source: ada-voice:opencode/ada_mcp.py
+  status: staged
+  notes: staged drop pending ada-voice merge + idc03 redeploy;
+    two-call confirmed gate in the bridge, owner-tier
+    (secondary:false) — sends as the ada-gmail account
+    (tonezzzz@gmail.com), irreversible real-world side effect.
+    OAuth consent screen still in Testing = 7-day refresh-token
+    expiry until gmail-oauth-publish-consent-screen lands; a revoked
+    token surfaces as 502 from the door.
