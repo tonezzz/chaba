@@ -1,7 +1,7 @@
 id: edge-exhaust-mom6-pit-verify
 title: 'Edge-exhaustion: SET50-PIT mom6 factor - walk-forward + cost/liquidity stress'
 column: doing
-updated: 2026-12-15 17:04
+updated: 2026-12-15 17:09
 brief: mom6 on SET50-PIT insample +29.7%/Sharpe 0.22 vs bench +24.4% (summary_insample_mom6.json) - marginal edge,
   needs to prove it survives realistic costs and parameter perturbation or be retired.
 priority: medium
@@ -71,6 +71,13 @@ comms:
   text: 'dispatch picked up: prior session stress artifact verified (48-cell grid + cost + WF in ~/set-eval/paper/mom6_stress_2026-12-15.json);
     added regime-conditioned EXCESS analysis (strat-bench bps/day) + repo reproducible script research/mom6_pit_stress.py;
     writing report next'
+- at: 2026-12-15 17:09
+  from: devin
+  text: 'DONE — verdict RETIRE (dead list). Verified rerun under job venv reproduces ledger exactly (+29.67%/0.22/-43.3%
+    vs bench +24.37%, +5.3pp). Four independent failures: (1) perturbation 48 cells — only canonical cell positive
+    (2/48 counting identical mt25M twin), median cell -42.2pp excess; (2) cost breakeven ~0.22%/side, at 0.30% excess
+    -6.8pp; (3) walk-forward trailing-3y picks sum -32.6% vs fixed canonical -8.9%; (4) regime: +43.7pp non-bear
+    minus -32.7pp donated in bears (strat -23.4%/yr vs ben'
 claim:
   since: 2026-12-15 17:00
   session: 25691215-170125-on-tony-dell-experiments-gold-
