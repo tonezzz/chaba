@@ -1,0 +1,755 @@
+{
+  "schema_version": "mean-reversion-eval/v1",
+  "card": "god-mean-reversion",
+  "generated_at": "2026-12-15T04:00:14+00:00",
+  "window": [
+    "2016-01-04",
+    "2026-12-14"
+  ],
+  "cost_model": "0.15% per side on position notional (~30bp RT)",
+  "diagnostics": {
+    "n_series": 290,
+    "n_trusted": 281,
+    "adf_dev_pass5": 283,
+    "adf_px_pass5": 32,
+    "kappa_pos": 287,
+    "hl_days_median": 30.8,
+    "z_window_dist": {
+      "11.0": 1,
+      "21.0": 1,
+      "22.0": 1,
+      "25.0": 1,
+      "26.0": 1,
+      "30.0": 2,
+      "31.0": 1,
+      "35.0": 2,
+      "36.0": 1,
+      "37.0": 1,
+      "39.0": 1,
+      "40.0": 2,
+      "41.0": 2,
+      "42.0": 8,
+      "44.0": 1,
+      "45.0": 7,
+      "46.0": 5,
+      "47.0": 2,
+      "48.0": 8,
+      "49.0": 5,
+      "50.0": 3,
+      "51.0": 5,
+      "52.0": 8,
+      "53.0": 5,
+      "54.0": 10,
+      "55.0": 8,
+      "56.0": 7,
+      "57.0": 8,
+      "58.0": 14,
+      "59.0": 9,
+      "60.0": 5,
+      "61.0": 5,
+      "62.0": 5,
+      "63.0": 10,
+      "64.0": 4,
+      "65.0": 5,
+      "66.0": 8,
+      "67.0": 4,
+      "68.0": 8,
+      "69.0": 6,
+      "70.0": 4,
+      "71.0": 6,
+      "72.0": 6,
+      "73.0": 6,
+      "74.0": 3,
+      "75.0": 5,
+      "76.0": 4,
+      "77.0": 1,
+      "78.0": 5,
+      "79.0": 2,
+      "80.0": 2,
+      "81.0": 8,
+      "82.0": 3,
+      "83.0": 5,
+      "84.0": 2,
+      "85.0": 4,
+      "86.0": 1,
+      "87.0": 1,
+      "88.0": 1,
+      "89.0": 2,
+      "90.0": 1,
+      "91.0": 4,
+      "92.0": 1,
+      "93.0": 3,
+      "94.0": 2,
+      "96.0": 1,
+      "97.0": 2,
+      "103.0": 2,
+      "105.0": 1,
+      "106.0": 1,
+      "116.0": 1,
+      "119.0": 1
+    }
+  },
+  "variants": {
+    "mr-z-sym": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -77.64,
+        "cagr_pct": -12.79,
+        "sharpe": -0.63,
+        "maxdd_pct": -81.32,
+        "exposure_pct": 100.0,
+        "mean_gross_exposure": 1.06,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": 19.53,
+          "cagr_pct": 1.64,
+          "sharpe": 0.19,
+          "maxdd_pct": -45.02
+        },
+        "excess_total_vs_benchmark_pct": -97.17
+      },
+      "diag": {
+        "n_signals_seen": 27620,
+        "n_blocked_hurst": 0,
+        "n_blocked_long_only_shorts": 0,
+        "n_episodes": 922
+      },
+      "cost_model": "0.15% per side on position notional (~30bp RT)",
+      "rules": "z=(close-MA(w))/SD(w), w=clip(2*OU half-life,10,126); enter |z|>2 fade (2<|z|<=3.5), exit |z|<0.5, stop |z|>3.5; max 10 positions x 10% equity; SET100 PIT members + 45d liveness; symmetric"
+    },
+    "mr-z-sym-h": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -48.76,
+        "cagr_pct": -5.93,
+        "sharpe": -0.42,
+        "maxdd_pct": -56.8,
+        "exposure_pct": 96.8,
+        "mean_gross_exposure": 0.53,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": 19.53,
+          "cagr_pct": 1.64,
+          "sharpe": 0.19,
+          "maxdd_pct": -45.02
+        },
+        "excess_total_vs_benchmark_pct": -68.29
+      },
+      "diag": {
+        "n_signals_seen": 30750,
+        "n_blocked_hurst": 30022,
+        "n_blocked_long_only_shorts": 0,
+        "n_episodes": 606
+      },
+      "cost_model": "0.15% per side on position notional (~30bp RT)",
+      "rules": "z=(close-MA(w))/SD(w), w=clip(2*OU half-life,10,126); enter |z|>2 fade (2<|z|<=3.5), exit |z|<0.5, stop |z|>3.5; max 10 positions x 10% equity; SET100 PIT members + 45d liveness; symmetric + Hurst<0.45 gate"
+    },
+    "mr-z-long": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -63.67,
+        "cagr_pct": -8.84,
+        "sharpe": -0.41,
+        "maxdd_pct": -76.32,
+        "exposure_pct": 99.44,
+        "mean_gross_exposure": 0.79,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": 19.53,
+          "cagr_pct": 1.64,
+          "sharpe": 0.19,
+          "maxdd_pct": -45.02
+        },
+        "excess_total_vs_benchmark_pct": -83.2
+      },
+      "diag": {
+        "n_signals_seen": 12381,
+        "n_blocked_hurst": 0,
+        "n_blocked_long_only_shorts": 16962,
+        "n_episodes": 790
+      },
+      "cost_model": "0.15% per side on position notional (~30bp RT)",
+      "rules": "z=(close-MA(w))/SD(w), w=clip(2*OU half-life,10,126); enter |z|>2 fade (2<|z|<=3.5), exit |z|<0.5, stop |z|>3.5; max 10 positions x 10% equity; SET100 PIT members + 45d liveness; long-only"
+    },
+    "mr-z-long-h": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -32.56,
+        "cagr_pct": -3.54,
+        "sharpe": -0.27,
+        "maxdd_pct": -45.61,
+        "exposure_pct": 76.95,
+        "mean_gross_exposure": 0.28,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": 19.53,
+          "cagr_pct": 1.64,
+          "sharpe": 0.19,
+          "maxdd_pct": -45.02
+        },
+        "excess_total_vs_benchmark_pct": -52.09
+      },
+      "diag": {
+        "n_signals_seen": 15435,
+        "n_blocked_hurst": 15050,
+        "n_blocked_long_only_shorts": 17001,
+        "n_episodes": 325
+      },
+      "cost_model": "0.15% per side on position notional (~30bp RT)",
+      "rules": "z=(close-MA(w))/SD(w), w=clip(2*OU half-life,10,126); enter |z|>2 fade (2<|z|<=3.5), exit |z|<0.5, stop |z|>3.5; max 10 positions x 10% equity; SET100 PIT members + 45d liveness; long-only + Hurst<0.45 gate"
+    },
+    "mr-z-sym-w63": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -75.39,
+        "cagr_pct": -12.03,
+        "sharpe": -0.6,
+        "maxdd_pct": -77.92,
+        "exposure_pct": 100.0,
+        "mean_gross_exposure": 1.02,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": 19.53,
+          "cagr_pct": 1.64,
+          "sharpe": 0.19,
+          "maxdd_pct": -45.02
+        },
+        "excess_total_vs_benchmark_pct": -94.92
+      },
+      "diag": {
+        "n_signals_seen": 27957,
+        "n_blocked_hurst": 0,
+        "n_blocked_long_only_shorts": 0,
+        "n_episodes": 918
+      },
+      "cost_model": "0.15% per side on position notional (~30bp RT)",
+      "rules": "z=(close-MA(w))/SD(w), w=clip(2*OU half-life,10,126); enter |z|>2 fade (2<|z|<=3.5), exit |z|<0.5, stop |z|>3.5; max 10 positions x 10% equity; SET100 PIT members + 45d liveness; symmetric"
+    }
+  },
+  "oracle": {
+    "per_variant": {
+      "mr-z-sym": {
+        "episodes": 918,
+        "actual_return_pct": {
+          "mean": -0.86,
+          "median": 1.7
+        },
+        "hindsight_capture_pct": {
+          "mean": -38.03,
+          "median": 31.95
+        },
+        "constrained_capture_pct": {
+          "mean": 8.89,
+          "median": 86.15
+        },
+        "hindsight_regret_pp": {
+          "mean": 15.94,
+          "median": 5.98
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 15.59,
+          "median": 9.07
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 7.3,
+          "median": 5.98
+        }
+      },
+      "mr-z-sym-h": {
+        "episodes": 606,
+        "actual_return_pct": {
+          "mean": -0.99,
+          "median": 1.71
+        },
+        "hindsight_capture_pct": {
+          "mean": -39.71,
+          "median": 32.33
+        },
+        "constrained_capture_pct": {
+          "mean": 8.73,
+          "median": 82.51
+        },
+        "hindsight_regret_pp": {
+          "mean": 9.72,
+          "median": 4.77
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 9.08,
+          "median": 6.96
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.12,
+          "median": 5.2
+        }
+      },
+      "mr-z-long": {
+        "episodes": 790,
+        "actual_return_pct": {
+          "mean": -1.06,
+          "median": 0.76
+        },
+        "hindsight_capture_pct": {
+          "mean": -65.19,
+          "median": 19.99
+        },
+        "constrained_capture_pct": {
+          "mean": 6.82,
+          "median": 85.89
+        },
+        "hindsight_regret_pp": {
+          "mean": 10.65,
+          "median": 6.01
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 9.91,
+          "median": 8.1
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.47,
+          "median": 5.31
+        }
+      },
+      "mr-z-long-h": {
+        "episodes": 325,
+        "actual_return_pct": {
+          "mean": -1.03,
+          "median": 1.91
+        },
+        "hindsight_capture_pct": {
+          "mean": -40.95,
+          "median": 32.07
+        },
+        "constrained_capture_pct": {
+          "mean": -11.03,
+          "median": 79.8
+        },
+        "hindsight_regret_pp": {
+          "mean": 10.3,
+          "median": 5.1
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 9.66,
+          "median": 7.52
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.67,
+          "median": 5.36
+        }
+      },
+      "mr-z-sym-w63": {
+        "episodes": 917,
+        "actual_return_pct": {
+          "mean": -1.27,
+          "median": 1.56
+        },
+        "hindsight_capture_pct": {
+          "mean": -33.81,
+          "median": 33.2
+        },
+        "constrained_capture_pct": {
+          "mean": 11.04,
+          "median": 89.85
+        },
+        "hindsight_regret_pp": {
+          "mean": 12.65,
+          "median": 6.09
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 11.96,
+          "median": 9.24
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 7.28,
+          "median": 6.07
+        }
+      }
+    },
+    "all_episodes": {
+      "episodes": 3556,
+      "actual_return_pct": {
+        "mean": -1.05,
+        "median": 1.47
+      },
+      "hindsight_capture_pct": {
+        "mean": -43.67,
+        "median": 31.07
+      },
+      "constrained_capture_pct": {
+        "mean": 7.03,
+        "median": 86.13
+      },
+      "hindsight_regret_pp": {
+        "mean": 12.31,
+        "median": 5.67
+      },
+      "hindsight_oracle_return_pct": {
+        "mean": 11.71,
+        "median": 8.37
+      },
+      "constrained_oracle_return_pct": {
+        "mean": 6.84,
+        "median": 5.61
+      }
+    },
+    "canonical_long_only": {
+      "strategy_id": "mean-reversion-z-long",
+      "universe": "pit_set100",
+      "aggregate": {
+        "episodes": 790,
+        "actual_return_pct": {
+          "mean": -1.06,
+          "median": 0.76
+        },
+        "hindsight_capture_pct": {
+          "mean": -65.19,
+          "median": 19.99
+        },
+        "constrained_capture_pct": {
+          "mean": 6.82,
+          "median": 85.89
+        },
+        "hindsight_regret_pp": {
+          "mean": 10.65,
+          "median": 6.01
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 9.91,
+          "median": 8.1
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.47,
+          "median": 5.31
+        }
+      },
+      "episodes": 790
+    }
+  },
+  "overlays": {
+    "mr-z-long": {
+      "n": 790,
+      "mean_net_ret_pct": -1.058,
+      "median_net_ret_pct": 0.755,
+      "win_rate_pct": 53.9,
+      "mean_gross_ret_pct": -0.761,
+      "mean_hold_days": 27.6,
+      "exit_reasons": {
+        "target": 668,
+        "stop": 85,
+        "eligibility": 27,
+        "data-end": 10
+      }
+    },
+    "mr-z-long-h": {
+      "n": 325,
+      "mean_net_ret_pct": -1.03,
+      "median_net_ret_pct": 1.908,
+      "win_rate_pct": 58.8,
+      "mean_gross_ret_pct": -0.733,
+      "mean_hold_days": 23.8,
+      "exit_reasons": {
+        "target": 267,
+        "stop": 41,
+        "data-end": 10,
+        "eligibility": 7
+      }
+    },
+    "mr-z-sym": {
+      "n": 922,
+      "mean_net_ret_pct": -1.32,
+      "median_net_ret_pct": 1.651,
+      "win_rate_pct": 57.0,
+      "mean_gross_ret_pct": -1.023,
+      "mean_hold_days": 28.7,
+      "exit_reasons": {
+        "target": 770,
+        "stop": 122,
+        "eligibility": 20,
+        "data-end": 10
+      }
+    },
+    "mr-z-sym-h": {
+      "n": 606,
+      "mean_net_ret_pct": -0.985,
+      "median_net_ret_pct": 1.709,
+      "win_rate_pct": 59.4,
+      "mean_gross_ret_pct": -0.688,
+      "mean_hold_days": 23.0,
+      "exit_reasons": {
+        "target": 504,
+        "stop": 82,
+        "eligibility": 10,
+        "data-end": 10
+      }
+    },
+    "mr-z-sym-w63": {
+      "n": 918,
+      "mean_net_ret_pct": -1.384,
+      "median_net_ret_pct": 1.555,
+      "win_rate_pct": 54.9,
+      "mean_gross_ret_pct": -1.088,
+      "mean_hold_days": 28.9,
+      "exit_reasons": {
+        "target": 748,
+        "stop": 141,
+        "eligibility": 19,
+        "data-end": 10
+      }
+    },
+    "_volume_climax": {
+      "climax>=3x": {
+        "n": 1029,
+        "mean_net_ret_pct": -0.763,
+        "median_net_ret_pct": 1.177,
+        "win_rate_pct": 54.4,
+        "mean_gross_ret_pct": -0.465
+      },
+      "elevated 1.5-3x": {
+        "n": 1325,
+        "mean_net_ret_pct": -1.653,
+        "median_net_ret_pct": 1.321,
+        "win_rate_pct": 55.2,
+        "mean_gross_ret_pct": -1.358
+      },
+      "quiet <1.5x": {
+        "n": 1207,
+        "mean_net_ret_pct": -1.06,
+        "median_net_ret_pct": 1.903,
+        "win_rate_pct": 59.2,
+        "mean_gross_ret_pct": -0.763
+      }
+    },
+    "_side": {
+      "long": {
+        "n": 2253,
+        "mean_net_ret_pct": -1.19,
+        "median_net_ret_pct": 1.2,
+        "win_rate_pct": 55.6
+      },
+      "short": {
+        "n": 1308,
+        "mean_net_ret_pct": -1.205,
+        "median_net_ret_pct": 1.754,
+        "win_rate_pct": 57.6
+      }
+    },
+    "_oracle_by_side": {
+      "short": {
+        "episodes": 1303,
+        "actual_return_pct": {
+          "mean": -0.8,
+          "median": 1.78
+        },
+        "hindsight_capture_pct": {
+          "mean": -41.87,
+          "median": 36.13
+        },
+        "constrained_capture_pct": {
+          "mean": 29.53,
+          "median": 88.34
+        },
+        "hindsight_regret_pp": {
+          "mean": 13.91,
+          "median": 5.26
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 13.63,
+          "median": 8.32
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.55,
+          "median": 5.74
+        }
+      },
+      "long": {
+        "episodes": 2253,
+        "actual_return_pct": {
+          "mean": -1.19,
+          "median": 1.2
+        },
+        "hindsight_capture_pct": {
+          "mean": -44.7,
+          "median": 27.89
+        },
+        "constrained_capture_pct": {
+          "mean": -6.14,
+          "median": 84.19
+        },
+        "hindsight_regret_pp": {
+          "mean": 11.39,
+          "median": 6.02
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 10.61,
+          "median": 8.39
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 7.01,
+          "median": 5.6
+        }
+      }
+    },
+    "_oracle_by_climax": {
+      "quiet": {
+        "episodes": 1204,
+        "actual_return_pct": {
+          "mean": -0.84,
+          "median": 1.92
+        },
+        "hindsight_capture_pct": {
+          "mean": -39.48,
+          "median": 29.42
+        },
+        "constrained_capture_pct": {
+          "mean": 33.89,
+          "median": 83.57
+        },
+        "hindsight_regret_pp": {
+          "mean": 10.24,
+          "median": 5.29
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 9.77,
+          "median": 7.78
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.2,
+          "median": 5.27
+        }
+      },
+      "climax>=3x": {
+        "episodes": 1029,
+        "actual_return_pct": {
+          "mean": -0.76,
+          "median": 1.18
+        },
+        "hindsight_capture_pct": {
+          "mean": -36.63,
+          "median": 31.02
+        },
+        "constrained_capture_pct": {
+          "mean": -8.25,
+          "median": 86.12
+        },
+        "hindsight_regret_pp": {
+          "mean": 12.23,
+          "median": 6.63
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 12.27,
+          "median": 9.44
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 8.21,
+          "median": 6.53
+        }
+      },
+      "elevated": {
+        "episodes": 1323,
+        "actual_return_pct": {
+          "mean": -1.46,
+          "median": 1.33
+        },
+        "hindsight_capture_pct": {
+          "mean": -52.73,
+          "median": 32.5
+        },
+        "constrained_capture_pct": {
+          "mean": -7.65,
+          "median": 88.88
+        },
+        "hindsight_regret_pp": {
+          "mean": 14.29,
+          "median": 5.46
+        },
+        "hindsight_oracle_return_pct": {
+          "mean": 13.1,
+          "median": 8.06
+        },
+        "constrained_oracle_return_pct": {
+          "mean": 6.44,
+          "median": 5.37
+        }
+      }
+    }
+  },
+  "fxau_sensitivity": {
+    "usd_thb": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -3.72,
+        "cagr_pct": -0.35,
+        "sharpe": -0.75,
+        "maxdd_pct": -4.12,
+        "exposure_pct": 44.5,
+        "mean_gross_exposure": 0.04,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": -5.76,
+          "cagr_pct": -0.54,
+          "sharpe": -0.05,
+          "maxdd_pct": -19.38
+        },
+        "excess_total_vs_benchmark_pct": 2.04,
+        "kappa": 0.02029,
+        "hl_days": 34.2,
+        "z_window": 68,
+        "adf_dev_p": 0.0,
+        "n_episodes": 42,
+        "cost_model": "0.15% per side on position notional"
+      }
+    },
+    "xau_usd": {
+      "metrics": {
+        "window": [
+          "2016-01-04",
+          "2026-12-14"
+        ],
+        "years": 10.94,
+        "total_ret_pct": -4.75,
+        "cagr_pct": -0.44,
+        "sharpe": -0.27,
+        "maxdd_pct": -5.73,
+        "exposure_pct": 48.36,
+        "mean_gross_exposure": 0.05,
+        "benchmark": {
+          "label": "SET100 index buy-hold",
+          "total_ret_pct": 242.41,
+          "cagr_pct": 11.9,
+          "sharpe": 0.59,
+          "maxdd_pct": -33.9
+        },
+        "excess_total_vs_benchmark_pct": -247.16,
+        "kappa": 0.03327,
+        "hl_days": 20.8,
+        "z_window": 42,
+        "adf_dev_p": 0.0,
+        "n_episodes": 91,
+        "cost_model": "0.15% per side on position notional"
+      }
+    }
+  }
+}
