@@ -1,0 +1,46 @@
+title: 'Corporate-group linkage wave-3 — ownership clusters (corporate-group-linkage-wave-3-do-listed-fefd7e)'
+subtitle: >
+  Tony directive 2026-12-15 — "what about SCC and other PTT related
+  companies? there're many, perhaps we can grab some opportunity if we
+  keep watching." Tests whether same-controlling-shareholder groups
+  lead-lag like sector clusters did (they don't — see below).
+icon: chart-line
+
+decision:
+  summary: >
+    Group map: 9 Thai corporate families hand-built from
+    major-shareholder disclosures (PTT 7, SCC 5, CP 3, Central 4,
+    Bangchak 3, Minor 2, Gulf 3, TCC 2, Land&House 3) with per-edge
+    confidence — docs/reports/corporate-group-map-2026-12-15.csv.
+    Corrections to the card's loose "PTT ecosystem" list: OR.BK IS PTT
+    (PTT holds 75% of Bangkok Petroleum); BCPG is Bangchak group not
+    PTT; APT.BK is a property developer, not energy; SCG renamed SCC
+    with listed subs SCGP/SJWD(SCGJWD)/SCGD/SCGC.
+    Lead-lag: wave-1/2 machinery (industry_linkage.pair_test
+    partial-corr + BH-FDR + vol-matched cross-group null) over
+    2011-2026 monthly returns, 74 within-group pairs: parent->sub
+    mean pc -0.008 ≈ random null; 4 FDR hits all reverse-direction or
+    artifacts. Contemporaneous group corr 0.3-0.7 is real but is beta,
+    not sequence. Event-study lite (~8 earnings windows/leader, free
+    data cap): member<->leader daily corr is LOWER inside earnings
+    windows than outside — no detectable same-day spillover.
+    Deliverables: docs/reports/corporate-group-linkage-2026-12-15.
+    {md,json}, generator experiments/gold-thb-usd-causality/research/
+    corporate_group_linkage.py + harvest_group_bars_siamchart.py,
+    vi-assess drafts for IRPC/OR/BCPG/APT/SCC in
+    docs/reports/assessments/.
+  data_notes: >
+    Prices: Yahoo chart API adjclose 2010->now for most names;
+    siamchart EOD archive (raw close, no dividend adjustment) for
+    GULF/INTUCH/BSRC/SJWD which Yahoo lacks or truncates; ThaiBev via
+    SGX:Y92.SI alias (primary listing is SGX, SET line is NVDR).
+    Benchmark = repo set.csv (Yahoo ^SET.BK chart API returns ~1 bar).
+    Gaps kept in map but untestable: MINTF, SCGC (no free-feed
+    coverage), BSRC/SCGD/SJWD/CPAXT/CRC (<48 overlapping months),
+    INTUCH->GULF zero overlap post-merger.
+  followups: >
+    Real event-propagation study needs SET filing/announcement dates
+    (weblink.set.or.th playwright path, fetch_set_filings_backfill
+    machinery) — free feeds cap at ~8 quarters. Group map + ownership
+    edges feed OPS-2463 political-alignment and OPS-2447 linkage atlas.
+    Backfill candidates: MINTF.BK, SCGC.BK price history into lab data.
