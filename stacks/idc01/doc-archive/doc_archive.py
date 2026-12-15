@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 
 from drive_client import (Drive, load_rclone_credentials,
                           token_provider_for, token_provider_from_rclone)
+from gmail_client import Gmail
 
 # ----------------------------
 # Config / Security
@@ -54,6 +55,15 @@ GPHOTO_REFRESH_TOKEN = os.environ.get("GPHOTO_REFRESH_TOKEN", "")
 DRIVE_TEXT_MAX_BYTES = int(os.environ.get("DRIVE_TEXT_MAX_BYTES", "262144"))
 MEDIA_TOKEN_TTL_S = int(os.environ.get("DRIVE_MEDIA_TTL_S", "900"))
 PICKER_ROOT = os.environ.get("GPHOTO_PICKER_ROOT", "")
+
+# Gmail read/search/send (GET/POST /v1/gmail/*). The OAuth refresh token
+# lives in the ada-gmail-token.json file minted by the manual consent
+# flow — the service holds it, agents only ever see the X-API-Key door.
+GMAIL_TOKEN_FILE = os.environ.get(
+    "GMAIL_TOKEN_FILE",
+    os.path.expanduser("~/.config/secrets/ada-gmail-token.json"))
+GMAIL_LIST_MAX = int(os.environ.get("GMAIL_LIST_MAX", "50"))
+GMAIL_TEXT_MAX = int(os.environ.get("GMAIL_TEXT_MAX_BYTES", "65536"))
 
 # Short-lived tokens that let a cast display fetch media without an
 # X-API-Key header — same pattern as Ada's redeem tokens.
@@ -579,6 +589,90 @@ def drive_media(file_id: str, drive: Drive = Depends(get_drive)):
         io.BytesIO(blob),
         media_type=meta.get("mimeType") or "application/octet-stream",
         headers={"Cache-Control": "private, max-age=300"})
+
+
+# ----------------------------
+# Gmail — read/search/send door (card nesttools-gmail-gdrive-door)
+# ----------------------------
+_gmail = None
+
+
+def get_gmail():
+    """Lazy Gmail client bound to GMAIL_TOKEN_FILE. 503 when the OAuth
+    file is absent so monitors/agents get a clean signal, not a stack."""
+    global _gmail
+    if _gmail is None:
+        if not os.path.isfile(os.path.expanduser(GMAIL_TOKEN_FILE)):
+            raise HTTPException(
+                503, f"gmail not configured — missing {GMAIL_TOKEN_FILE}")
+        _gmail = Gmail(GMAIL_TOKEN_FILE)
+    return _gmail
+
+
+def _gmail_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except urllib.error.HTTPError as e:
+        raise HTTPException(502, f"gmail api failed: HTTP {e.code}")
+
+
+@app.get("/v1/gmail/profile")
+def gmail_profile(gmail: Gmail = Depends(get_gmail)):
+    """Account profile (emailAddress, messagesTotal) — cheap health/whoami."""
+    return _gmail_call(gmail.profile)
+
+
+@app.get("/v1/gmail/labels")
+def gmail_labels(gmail: Gmail = Depends(get_gmail)):
+    return {"labels": _gmail_call(gmail.list_labels)}
+
+
+@app.get("/v1/gmail/messages")
+def gmail_messages(q: str | None = None, unread: bool = False,
+                   label: str | None = None, limit: int = 20,
+                   gmail: Gmail = Depends(get_gmail)):
+    """Gmail search/list — returns metadata summaries
+    [{id,threadId,date,from,to,subject,snippet,labels}]. limit capped at
+    GMAIL_LIST_MAX (N+1 API calls; the per-user quota is tight)."""
+    n = max(1, min(int(limit), GMAIL_LIST_MAX))
+    msgs = _gmail_call(gmail.list_messages, q=q, unread=unread,
+                       label=label, max_results=n)
+    return {"messages": msgs, "count": len(msgs)}
+
+
+@app.get("/v1/gmail/messages/{message_id}")
+def gmail_message(message_id: str, full: bool = False,
+                  gmail: Gmail = Depends(get_gmail)):
+    """One message — metadata summary; full=true adds decoded body text
+    (capped at GMAIL_TEXT_MAX chars)."""
+    try:
+        return gmail.get_message(message_id, full=full,
+                                 text_max=GMAIL_TEXT_MAX)
+    except urllib.error.HTTPError as e:
+        raise HTTPException(404 if e.code == 404 else 502,
+                            f"gmail get failed: HTTP {e.code}")
+
+
+class GmailSendRequest(BaseModel):
+    to: str
+    subject: str = ""
+    body: str
+    cc: str | None = None
+    bcc: str | None = None
+
+
+@app.post("/v1/gmail/send")
+def gmail_send(req: GmailSendRequest, gmail: Gmail = Depends(get_gmail)):
+    """Send a plain-text email as the ada-gmail account. Confirmed +
+    owner-tier at the lane — the door itself only checks the shared
+    X-API-Key (accepted-risk until the lane identity contract lands)."""
+    try:
+        out = _gmail_call(gmail.send, req.to, subject=req.subject,
+                          body=req.body, cc=req.cc, bcc=req.bcc)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "sent": True,
+            "id": out.get("id"), "threadId": out.get("threadId")}
 
 
 # ----------------------------

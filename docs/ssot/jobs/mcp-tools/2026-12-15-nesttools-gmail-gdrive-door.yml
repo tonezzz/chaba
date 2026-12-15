@@ -1,0 +1,128 @@
+title: Gmail + Google Drive door for non-Ada lanes — doc-archive federation
+subtitle: >-
+  kanban card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c — federates
+  Gmail and Google Drive access for the devin and ada-ocb lanes through
+  the existing doc-archive service on idc03 tailnet :11025 (X-API-Key),
+  keeping Google OAuth credentials solely on idc03.
+icon: door
+
+planning:
+  goal: >-
+    Give every non-Ada agent lane governed access to Gmail and Google
+    Drive under the NestTools model (ssot.tools.yml catalog +
+    gen-tool-surfaces drift gate) without any lane holding Google
+    tokens — same credential posture as board-api.
+
+processing:
+  status: staged-awaiting-merge-deploy
+  last_updated: "2026-12-15"
+
+context: >-
+  Verified state at card time: GDrive existed only inside doc-archive
+  (rclone [gdrive] refresh token lives ONLY on idc03). Gmail had NO
+  agent tool at all — only scripts/gmail.py + ops scripts using
+  ~/.config/secrets/ada-gmail-token.json (tony-dell + idc03). The
+  Gmail OAuth consent screen is still in Testing = 7-day
+  refresh-token expiry; token was revoked ~2026-12-13 and re-consented
+  2026-12-15 (cards gmail-oauth-publish-consent-screen +
+  gmail-auth-health-timer remain open). ada-ocb's ada_mcp.py exported
+  ~30 tools, none mail/drive; devin had no gmail/gdrive MCP either.
+
+finding: >-
+  Option (b) from the card — extend doc-archive with /v1/gmail/* —
+  was implemented: one service, one secret boundary, matches the
+  docs.* precedent. Drive needed no new endpoints (search/file/
+  media-token already live); only registry surfaces + lane bindings
+  were missing.
+
+decision: >-
+  - Gmail door = doc-archive /v1/gmail/* (profile, labels,
+    messages list/search, message read, send) via a new stdlib
+    gmail_client.py — no new service, no new secret boundary.
+  - Devin lane = new FastMCP stdio wrapper
+    mcp-servers/doc-archive-mcp/server.py (9 tools) behind
+    mcp-allowlist.py; full allowlist for interactive sessions,
+    read-only allowlist as the devin-dispatch.sh worktree shadow.
+  - ada-ocb lane = 9 bridge tools appended to the staged
+    integrations/ada-voice/opencode/ada_mcp.py drop (Drop 27) —
+    ada_drive_search/get/media_token/update + ada_gmail_profile/
+    labels/search/read/send, all terminating at the same door.
+  - Policy: reads = read tier; drive_update + gmail_send =
+    confirmed + owner-tier (secondary:false), two-call confirmed
+    gate in the bridge. Agents hold only the shared door key
+    (X-API-Key) — never Google tokens. Residual shared with every
+    door row: the key cannot verify lane tier until the signed actor
+    envelope (lane-identity-contract) lands — accepted-risk-with-reason.
+
+changes:
+  doc_archive_service: >-
+    stacks/idc01/doc-archive/gmail_client.py (NEW — stdlib Gmail API
+    client: profile, list_labels, list_messages, get_message, send;
+    RFC822 raw -> base64url) + doc_archive.py /v1/gmail/{profile,
+    labels,messages,messages/{id},send} endpoints. Auth is the
+    app-level Depends(require_api_key) — new routes inherit it;
+    /health stays unauthenticated. Env: GMAIL_TOKEN_FILE,
+    GMAIL_LIST_MAX=50, GMAIL_TEXT_MAX_BYTES=65536. 503 when
+    GMAIL_TOKEN_FILE missing; 502 on grant rejection. 15 pytest
+    tests green (FakeGmail + gmail_client unit tests).
+  devin_mcp_wrapper: >-
+    mcp-servers/doc-archive-mcp/server.py (NEW FastMCP stdio proxy,
+    9 tools) + ansible/files/mcp-scripts/allowlist.doc-archive.json
+    (full) + allowlist.doc-archive-readonly.json (7 reads) +
+    deploy-mcp-scripts.yml matrix rows (tony-dell, tony-omen,
+    tony-macbook) + devin-dispatch.sh SHADOW mapping to the readonly
+    allowlist for unattended sessions.
+  ada_ocb_bridge: >-
+    integrations/ada-voice/opencode/ada_mcp.py — Drop 27 staged:
+    _doc_archive()/_doc_archive_key() helpers (ADA_DOC_ARCHIVE_URL
+    default http://100.102.134.91:11025, key from
+    ADA_DOC_ARCHIVE_API_KEY or DOC_ARCHIVE_API_KEY in
+    ~/.config/secrets/*.env) + 9 @mcp.tool() functions; confirmed
+    gate mirrors ada_card_action (preview -> confirmed=true retry).
+    README Drop 27 entry documents prerequisites + install.
+  registry: >-
+    ssot.tools.yml — provider row mcp.doc_archive (agents: devin,
+    status: staged) + 9 tool rows (drive.search/get/media_token/
+    update, gmail.profile/labels/search/read/send; reads secondary:true
+    read, mutations confirmed secondary:false; all status: staged
+    pending live surfaces). ssot.mcp.yml — doc-archive server entry
+    status:blocked with 5-step activation checklist. ssot.mcp-tools.yml
+    — google_drive + gmail policy domains + doc-archive server
+    registry row. ssot.mcp-wrappers.yml — allowlist-doc-archive +
+    -readonly rows (plus backfilled allowlist-mcp-health/icloud/
+    ha-michael rows the worktree base was missing — verbatim port
+    from master, fixes a pre-existing --check FAIL). ssot.secrets.yml
+    — new doc-archive-door api-key entry (slots tony-dell/tony-omen/
+    tony-macbook/idc02 pending provisioning) + ada-gmail-token
+    consumers/notes updated (doc-archive.service consumer, re-consent
+    2026-12-15, Testing-consent expiry warning).
+
+drift_gate: >-
+  scripts/gen-tool-surfaces.py run + --check: 0 failures. Generated
+  artifacts committed (ada-ocb/ada-control.tools.json now lists all
+  9 ada_* tools; devin/mcpServers.tony_omen.json carries doc-archive
+  disabled:true pending activation — same pattern as google-home
+  blocked). Expected warnings only: 9x ada_mcp.py declared_not_live
+  (staged Drop 27 vs live idc03 checkout) + 4 pre-existing manifest
+  declared_not_live (asset_save, kk_places, wp_read, wp_update).
+
+follow_through:
+  - "idc03: deploy stacks/idc01/doc-archive (deploy.sh) so /v1/gmail/*
+    goes live; set GMAIL_TOKEN_FILE=~/.config/secrets/ada-gmail-token.json
+    in doc-archive.env"
+  - "Provision ~/.config/secrets/doc-archive-door.env on tony-dell +
+    tony-omen (+ idc02 for the ada-ocb bridge) — copy DOC_ARCHIVE_API_KEY
+    from idc03 doc-archive.env + DOC_ARCHIVE_URL=http://100.102.134.91:11025"
+  - "Run ansible/playbooks/deploy-mcp-scripts.yml for the new
+    allowlists; generate-mcp-config.py; flip ssot.mcp.yml doc-archive
+    status operational + registry rows staged->active"
+  - "ada-voice: apply Drop 27 (copy opencode/ada_mcp.py or cherry-pick
+    the doc-archive section) + deploy; then --check warnings clear"
+  - "Publish the Gmail OAuth consent screen (gmail-oauth-publish-
+    consent-screen) or the refresh token keeps expiring weekly"
+
+verify: >-
+  pytest stacks/idc01/doc-archive/tests/ -q (15 passed);
+  python3 scripts/gen-tool-surfaces.py --check (0 failures);
+  curl -H 'X-API-Key: ...' http://100.102.134.91:11025/v1/gmail/profile
+  after idc03 redeploy.

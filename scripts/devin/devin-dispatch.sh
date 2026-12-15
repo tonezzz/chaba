@@ -298,6 +298,10 @@ SHADOW = {
     "mcp-debug": "allowlist.mcp-debug-readonly.json",
     # playlive minus playlive_eval (arbitrary JS in logged-in profiles)
     "playlive": "allowlist.playlive-unattended.json",
+    # doc-archive door: unattended dispatches get reads only —
+    # drive_update + gmail_send stay interactive/owner-tier
+    # (card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c)
+    "doc-archive": "allowlist.doc-archive-readonly.json",
 }
 try:
     user_keys = set(json.load(open(usercfg_path)).get("mcpServers", {}))

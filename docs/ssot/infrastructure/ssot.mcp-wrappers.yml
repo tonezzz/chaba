@@ -294,3 +294,31 @@ wrappers:
     readOnlyHint tools; ansible-managed via deploy-mcp-scripts.yml
     (allowlist.ha-michael.json + mcp-allowlist.py in the shared pool).
     tony-macbook's hand-managed config needs the same wiring by hand.
+- name: allowlist-doc-archive
+  file: ~/.config/devin/mcp-scripts/allowlist.doc-archive.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for doc-archive (Drive+Gmail door) on agent-lane hosts, consumed by mcp-allowlist.py --allowfile — full 9-tool surface incl. drive_update + gmail_send
+  status: active
+  server: doc-archive
+  note: >-
+    Declared 2026-12-15 (card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c)
+    — canonical source ansible/files/mcp-scripts/ (deployed via
+    deploy-mcp-scripts.yml to tony-dell/tony-omen/tony-macbook). Inner
+    command launches mcp-servers/doc-archive-mcp/server.py from the
+    chaba exec checkout; env carries "${DOC_ARCHIVE_API_KEY}" expanded
+    from ~/.config/secrets/doc-archive-door.env at runtime. PENDING
+    ACTIVATION — ssot.mcp.yml server status is blocked until the door
+    key is provisioned + idc03 doc-archive redeploys with /v1/gmail/*.
+- name: allowlist-doc-archive-readonly
+  file: ~/.config/devin/mcp-scripts/allowlist.doc-archive-readonly.json
+  type: allowlist
+  target_host: local
+  description: Read-only variant of allowlist.doc-archive.json (7 tools — no drive_update/gmail_send); target of the devin-dispatch.sh worktree shadow for unattended sessions
+  status: active
+  server: doc-archive
+  note: >-
+    Same deploy/pending-activation state as allowlist-doc-archive.
+    Referenced by SHADOW in scripts/devin/devin-dispatch.sh — dispatch
+    sessions get reads only while interactive sessions keep the full
+    allowlist.
