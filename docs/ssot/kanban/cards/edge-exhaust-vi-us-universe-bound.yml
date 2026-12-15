@@ -1,0 +1,42 @@
+id: edge-exhaust-vi-us-universe-bound
+title: 'Edge-exhaustion: VI-US survivorship-bias bound (wider-universe rescore) + score decay audit'
+column: backlog
+updated: 2026-12-15 14:20
+brief: US sleeve scored ~zero edge in vi-backtest and the live shadow book is day-1, but its universe is a fixed
+  ~89-name large-cap list - delisted losers absent. Bound the bias cheaply by rescoring on progressively wider current
+  universes; true PIT US membership needs paid data (document as residual).
+priority: medium
+program: edge-exhaust-program
+tags:
+- vi
+- us
+- research
+- backtest
+- survivorship
+spec: 'Repo: chaba, scripts/vi-us-*.py. CONTEXT: vi-backtest.py docstring - US sleeve showed no edge; universe =
+  ~89-name US large-cap list, survivorship-biased. vi-us-score.py scores EDGAR fundamentals + sector overrides (16/85
+  names degenerate-flagged as of 2026-10-14). TASKS: (1) Widen the universe in tiers: current 89-name list -> add
+  S&P400 mid caps -> add S&P600 small caps (or Russell 1000/2000 current members - pick a documented source, e.g.
+  iShares holdings CSVs or Wikipedia lists, cache with fetch date). (2) Re-run vi-us-score + the book-rule analog
+  (score gate + top-quintile, quarterly, US cost ~0.10-0.15% RT) on each tier; report score distribution, gate pass
+  rates, and book-level excess vs EW tier bench. (3) Bias bound = edge(current-89) minus edge(widest-tier); if edge
+  stays ~0 across tiers the survivorship question is moot for US - say so and recommend keeping US mark-only (current
+  design) or retiring the scorer. (4) Score-degradation audit: vi-score.py absolute thresholds vs vi-backtest rank
+  semantics - quantify how often the absolute gate (>=60, 0.77 IV) disagrees with rank-top-quintile selection on
+  the same date; the two selection semantics may select different books. (5) Coordinate with AUD-2539 (EDGAR filing-date
+  audit) - do not duplicate; reference its findings if landed. Write docs/reports/edge-exhaust/vi-us-universe-bound-<date>.md
+  + .json; comment on card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: queued
+ref: OPS-2544
+comms:
+- at: 2026-12-15 14:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'

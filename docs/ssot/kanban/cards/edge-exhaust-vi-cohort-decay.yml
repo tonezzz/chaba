@@ -1,0 +1,40 @@
+id: edge-exhaust-vi-cohort-decay
+title: 'Edge-exhaustion: VI score cohort-decay study - is the 2025 decay regime or death?'
+column: backlog
+updated: 2026-12-15 14:20
+brief: vi-backtest showed the score's edge concentrated pre-2025 (rho decayed to ~+0.06 in 2025 cohort). Determine
+  whether that's a market-regime effect (recoverable) or factor death (retire) using PIT data already collected
+  - cheap, high information.
+priority: medium
+program: edge-exhaust-program
+tags:
+- vi
+- research
+- backtest
+- regime
+- decay
+spec: 'Repo: chaba + tony-dell lab data. CONTEXT: docs/reports/vi-backtest-2026-12-13.md + vi-eval-2026-12-14.md;
+  score->forward-return Spearman by cohort year; 2025 cohort decayed to ~+0.06 while earlier cohorts stronger; edge
+  carried by valuation/balance-sheet/dividends NOT quality pillars. TASKS: (1) Recompute IC by cohort quarter (not
+  just year) 2022-06->2026-09 using vi-backtest.py machinery - is decay gradual or a cliff at a date? (2) Condition
+  on regime: split IC by SET index trend state (above/below 200d or 6m momentum), by valuation regime (median P/IV
+  of universe), by rate environment (TH policy rate / US 10y if in data). If IC holds in some regimes, the edge
+  is conditional - quantify which. (3) Component attribution: which of the 6 components (profitability/consistency/balance-sheet/moat/owner/valuation)
+  carried pre-2025 edge and which died - vi-div-decomp.py and vi-flags*.py may already have pieces; reuse don''t
+  rebuild. (4) Compare vs the score''s own forensic flags (vi-flags.py) - do flagged names underperform as predicted?
+  (5) Verdict: regime-conditional edge (specify the condition) / structural decay (recommend scoring changes or
+  retirement path) / insufficient data. Write docs/reports/edge-exhaust/vi-cohort-decay-<date>.md; comment on card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: queued
+ref: OPS-2545
+comms:
+- at: 2026-12-15 14:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
