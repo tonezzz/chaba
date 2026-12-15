@@ -1,7 +1,7 @@
 id: contract-intelligence-pipeline-governmen-b10102
 title: 'Contract-intelligence pipeline: government bids + SET material disclosures -> catalog, match, watch'
-column: doing
-updated: 2026-12-15 09:19
+column: backlog
+updated: 2026-12-15 09:24
 priority: high
 tags:
 - set
@@ -66,16 +66,16 @@ spec: 'Tony directive 2026-12-14: ''construction companies price could go up whe
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: failed
   lane: paid_frontier
   lane_source: kw
   attempts: 2
-  last_failure: 'exit=1 RE | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Failed with result
-    ''exit-code''. | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Consumed 29.195s CPU time,
-    417.2M memory peak, 0B memory swap peak.'
-  result: 'exit=1 RE | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Failed with result ''exit-code''.
-    | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Consumed 29.195s CPU time, 417.2M memory
-    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 sk-20261215-091854-tony-directive-2026-12-14-cons.service: Failed with result ''exit-code''.
+    | devin-task-20261215-091854-tony-directive-2026-12-14-cons.service: Consumed 17.913s CPU time over 4min 38.662s
+    wall clock time, 386.9M memory peak.'
+  result: 'exit=1 sk-20261215-091854-tony-directive-2026-12-14-cons.service: Failed with result ''exit-code''. |
+    devin-task-20261215-091854-tony-directive-2026-12-14-cons.service: Consumed 17.913s CPU time over 4min 38.662s
+    wall clock time, 386.9M memory peak.'
   runner: mn01
   task_id: 20261215-091854-tony-directive-2026-12-14-cons
 ref: OPS-2449
@@ -295,6 +295,14 @@ comms:
     primer injected 8 lesson(s): [; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s):
     T; [news-retention-prune] DONE — both policies live as jobs-as-code. Commit 96cb566; editing `ssot.jobs.yml`
     requires re-running `scripts/render-j'
+- at: 2026-12-15 09:24
+  from: mn01
+  text: 'finished (failed): exit=1 sk-20261215-091854-tony-directive-2026-12-14-cons.service: Failed with result
+    ''exit-code''. | devin-task-20261215- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-091854-tony-directive-2026-12-14-cons (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
 claim:
   since: 2026-12-15 09:18
-  session: 20261215-091854-tony-directive-2026-12-14-cons
