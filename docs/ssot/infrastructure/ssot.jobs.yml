@@ -6204,14 +6204,9 @@ jobs:
     missing). xau_usd.csv history is Alpha Vantage spot through
     2026-08-25, GC=F futures after — returns-level seam, documented
     in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
-per-asset headlines (Google News RSS -> lexicon; xau/thb/set ->
-data/news_sentiment_{xau,thb,set}.csv, gold mirrored to legacy
-data/news_sentiment.csv for score_window/tech_snapshot) and persists
-scored headlines to data/news_headlines_YYYY-MM.jsonl. LLM scorer
-(NEWS_SENTIMENT_SCORER=llm) now targets the LiteLLM gateway `summary`
-lane — real completion verified 2026-12-13; flip gated to ~30d eval
-(~2027-01-04) to avoid a mid-window scorer seam. Signal evaluation
-needs ~30d of history.
+daily gold headlines (Google News RSS -> lexicon; LLM scorer via
+NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
+data/news_sentiment.csv — signal evaluation needs ~30d of history.
     collect.py also pulls FRED macro (DFII10 real10y, DGS10, DFF, T10YIE
     via fredgraph.csv — requests lib required, stdlib urllib is
     tarpit-dropped). tech_snapshot.py emits data/tech_snapshot.json +
@@ -8958,6 +8953,44 @@ needs ~30d of history.
     docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml'
 
 
+- id: set-universe-sweep
+  name: SET universe sweep — weekly tier-2 fundamentals + tier-3 probe coverage (all SET+MAI listings)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 11:00:00
+  persistent: true
+  timeout: 3h
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/set_universe_sweep.py >> %h/set-eval/universe-sweep.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/universe-sweep.log 2>&1'
+  note: 'Card set-all-universe-expand / parent vi-value-investor — weekly
+    coverage for the FULL SET+MAI universe per Tony scope decision
+    2026-12-13 ("include EVERYTHING ... just for curiosity"). Chain:
+    set_universe_sweep.py fetches /api/set/stock/list?lang=th through the
+    same warmed-xvfb Incapsula session as fetch_set_bulk, appends the raw
+    payload to data/set50_factsheets/universe/<date>.json (append-only =
+    survivorship-drift timeline) + a <date>.tiers.json sidecar, then
+    classifies by securityType: tier2 = S/P operating cos not in the
+    daily set50 price dir (~937 names incl. SET100) -> 7 reduced endpoints
+    (fin bs/is/cf, ratio, highlight, submission, latest_full); tier3 =
+    all other types (V/F/X/W/L/Q/U funds, warrants, isIFF, MAI, foreign
+    listings) -> 2 probe endpoints (latest_full + overview) so every
+    instrument has a presence row. tier1 (data/set50_stocks csvs) is
+    skipped — the daily set50-factsheet-collect chain owns it unchanged.
+    Resumable per-file: api/<T>/<slug>.json younger than 6d is skipped,
+    so a timeout continues next run and the weekly cadence re-pulls;
+    HTTP 404/410 writes a .fail marker (6d TTL) so dead endpoints on
+    funds/warrants do not retry weekly. Est ~1.5-2.5h for ~4-5k fetches,
+    fits the 3h timeout. Output lands in the shared api/<T>/ dirs so
+    parse_set_factsheets.py (universe-aware glob) rebuilds
+    fundamentals_panel.jsonl + fundamentals_latest.csv (~900 rows).
+    Companion change in fetch_set_bulk.py: files phase is now gated to
+    tier-1 + tickers whose factsheet_submission shows a filing date
+    <=10d old (FILES_RECENT_DAYS) — required now that api/ holds ~900
+    tickers; weblink zips for the long tail stay unfetched. Sun 11:00
+    sits after set-factsheet-harvest (Sun 09:00, 1h timeout) and before
+    the 18:30 daily collect re-parses everything. Install via
+    jobs-units-converge / render-jobs --host tony_dell --install after
+    merge + repo-sync on tony-dell.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
