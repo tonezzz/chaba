@@ -1,7 +1,7 @@
 id: news-sentiment-auto-eval
 title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
 column: doing
-updated: 2026-12-15 11:07
+updated: 2026-12-15 11:11
 brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
   job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
   continuous evidence.
@@ -225,6 +225,13 @@ comms:
     merge-driver revert: it had rolled back gold-thb-usd-lab jump_hazard exec, gold-paper-trade oos-sm2t15mh730,
     set-factor-paper PIT entries to Dec-13 state; re-applied ssot.jobs.yml from HEAD + only the intended note-hunk
     + news-sentiment-eval entry. render-jobs --check OK '
+- at: 2026-12-15 11:11
+  from: devin
+  text: 'DONE — re-landed on dispatch/20261215-110414 (4 commits, not pushed per dispatch rules; merge-sweep lands
+    it). Cherry-picked attempt-1 commit 5078a5c7b9b onto master c3849946a76: resolved score_window.py conflict by
+    merging flow-variant loaders (OPS-2391) with the build_predictions() extraction (flow=None default); CAUGHT
+    a jobs-union merge-driver revert — theirs-wins with no merge-base would have rolled back gold-thb-usd-lab jump_hazard,
+    gold-paper-trade oos-sm2t15mh730, set-factor-paper PIT, s'
 action:
   type: dispatch
   status: running
