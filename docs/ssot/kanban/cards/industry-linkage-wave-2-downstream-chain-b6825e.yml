@@ -1,7 +1,7 @@
 id: industry-linkage-wave-2-downstream-chain-b6825e
 title: 'Industry-linkage wave-2: downstream chain — fit-out/MEP/electrical/IT-distribution after construction'
 column: review
-updated: 2026-12-15 08:57
+updated: 2026-12-15 09:01
 priority: medium
 tags:
 - set
@@ -38,6 +38,8 @@ action:
   sweep:
     stale_running: 2026-12-15 08:44
     zero_commit: 2026-12-15 08:44
+    conflict_sig: 7d3257c1cc9f|Command '['git', '-C', '/tmp/merge-sweep-vc2om_if', 'merge', '--no-ff', '--no-edit',
+      '7d3257c1cc9f65b7b2d4bb866d3cb76e20715a43']' timed out after 90 seconds
   verified: false
   runner: tony-macbook
   task_id: 20261215-084546-tony-directive-2026-12-14-what
@@ -231,6 +233,36 @@ comms:
 - at: 2026-12-15 08:57
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 09:01
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-084546-tony-directive-2026-12-14-what conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-vc2om_if'', ''merge'', ''--no-ff'', ''--no-edit'', ''7d3257c1cc9f65b7b2d4bb866d3cb76e20715a43'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-15 09:01
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-084546-tony-directive-2026-12-14-what:
+    2 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-15 08:45
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-084546-tony-directive-2026-12-14-what: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-vc2om_if'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''7d3257c1cc9f65b7b2d4bb866d3cb76e20715a43'']'' timed out after 90 seconds. Merge
+    tony-macbook:/home/tony/CascadeProjects/dispatch-wt-20261215-084546-tony-directive-2026-12-14-what by hand,
+    or retry/abandon the card.'
+  status: open
+  at: 2026-12-15 09:01
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
