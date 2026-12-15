@@ -1,0 +1,60 @@
+id: strategy-scoreboard-unified-benchmark-re-f75fd8
+title: 'Strategy scoreboard: unified benchmark report across all live paper variants'
+column: backlog
+updated: 2026-12-15 08:52
+priority: medium
+tags:
+- vi-quant
+- research
+- reporting
+spec: 'Tony directive 2026-12-15: ''what does our VI strategy say about the market so far, how accurate? how to
+  eval/benchmark?'' Build the unified scoreboard answering that question at a glance.
+
+
+  SOURCES (all exist): docs/reports/vi-paper-ledger.json (VI book v1 + shadow variants when seeded), tony-dell ~/set-eval/paper/
+  ledger_*.csv + summary_*.json (sector mom12 insample+oos tags, global-overlay, MAI dual-mom variants, us-paper
+  ledger when it accumulates), docs/reports/vi-verdict-report-*.json (verdict calibration).
+
+
+  DELIVERABLE: script scripts/vi-scoreboard.py -> docs/reports/vi-scoreboard-<date>.{md,json} + optional weekly
+  job later. Report sections:
+
+  1. LIVE VARIANTS TABLE: each variant x {current holdings/count, NAV or ret since start, benchmark ret same window,
+  excess, Sharpe if >=20 obs, days-live, status (accumulating|promoted|killed)}. VI book vs its 79-name universe
+  basket; sector variants vs SET benchmark; US book vs SPY when data exists.
+
+  2. IN-SAMPLE vs OUT-OF-SAMPLE SPLIT — never mix: insample figures labeled ''selected-in-sample (optimism expected)'',
+  oos figures labeled ''true forward''. This is the honesty backbone — the scoreboard exists to make the difference
+  visible.
+
+  3. VERDICT CALIBRATION section: verdicts logged vs subsequent returns (from vi-verdict-report machinery) — ''watch''
+  verdicts tracked forward.
+
+  4. KILL/PROMOTION STATUS: each variant''s distance to its pre-registered bar (e.g. VI promotion needs >=4 refreshes
+  + ahead on return + Sharpe not worse + >=3/4 quarters).
+
+  5. ONE-LINE HEADLINE: ''X of N variants ahead of benchmark forward; oldest forward window = Y days''.
+
+
+  CONSTRAINTS: mark-only, read-only over ledgers — never mutates them; honest nulls (''insufficient forward data''
+  is a valid cell, not an error); committed report + script. DONE WHEN: script committed, first report generated
+  showing all current variants, wired nowhere yet (job proposal optional in report). Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+ref: KNB-2519
+comms:
+- at: 2026-12-15 08:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 08:52
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-15 08:52
+  from: devin
+  text: queued for processing
+claim: {}
