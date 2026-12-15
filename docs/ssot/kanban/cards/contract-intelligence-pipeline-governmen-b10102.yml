@@ -1,7 +1,7 @@
 id: contract-intelligence-pipeline-governmen-b10102
 title: 'Contract-intelligence pipeline: government bids + SET material disclosures -> catalog, match, watch'
-column: doing
-updated: 2026-12-15 08:40
+column: backlog
+updated: 2026-12-15 08:46
 priority: high
 tags:
 - set
@@ -66,15 +66,16 @@ spec: 'Tony directive 2026-12-14: ''construction companies price could go up whe
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: queued
   lane: paid_frontier
   lane_source: kw
   attempts: 1
-  last_failure: 'exit=1 RE | devin-task-20261214-202752-tony-directive-2026-12-14-cons.service: Failed with result
-    ''exit-code''. | devin-task-20261214-202752-tony-directive-2026-12-14-cons.service: Consumed 25.765s CPU time,
-    531.6M memory peak, 0B memory swap peak.'
-  runner: idc02
-  task_id: 20261215-084016-tony-directive-2026-12-14-cons
+  last_failure: 'exit=1 RE | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Failed with result
+    ''exit-code''. | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Consumed 29.195s CPU time,
+    417.2M memory peak, 0B memory swap peak.'
+  result: 'exit=1 RE | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Failed with result ''exit-code''.
+    | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Consumed 29.195s CPU time, 417.2M memory
+    peak, 0B memory swap peak.'
 ref: OPS-2449
 comms:
 - at: 2026-12-14 19:35
@@ -218,6 +219,20 @@ comms:
     primer injected 8 lesson(s): ssot.jobs.yml jobs ca; [jobrun-regress-ansible-audit-board-idc02] primer injected
     8 lesson(s): The chab; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [news-retention-prune]
     DONE — both policies live as jobs-as-c'
+- at: 2026-12-15 08:46
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261215-084016-tony-directive-2026-12-14-cons.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-084016-tony-directive-2026-12-14-cons (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:16'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-15T02:16:45Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 claim:
   since: 2026-12-15 08:39
-  session: 20261215-084016-tony-directive-2026-12-14-cons
