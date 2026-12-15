@@ -1,7 +1,7 @@
 id: skill-gym-slice5-sealed-oos
 title: 'Skill gym slice 5: sealed OOS window — only scheduled job sees verdict'
 column: doing
-updated: 2026-12-15 18:18
+updated: 2026-12-15 18:23
 brief: 'DEV-2430 slices 1-4 done (harness, stats, actuator, skill registry+eval door). Slice 5: freeze last ~8 quarters
   as sealed window evaluated ONLY by the monthly vi-eval job; dispatch/dev sessions tune on earlier data but can
   never see sealed verdicts. Anti-overfit layer.'
@@ -73,6 +73,13 @@ comms:
     --sealed-from boundary (auto = last 8 quarter-ends => 2024-12-31), default runs evaluate pre-seal only; sealed
     pass auto-enables under vi-eval-refresh.service cgroup or --sealed, writes job-local data/vi-eval/sealed/*.json
     (gitignored) + sealed-audit.jsonl; door reads sealed verdicts for acceptance.'
+- at: 2026-12-15 18:23
+  from: devin
+  text: 'SLICE 5 DONE (devin/tony-macbook, commits 133ade27e94+316eb28eee4 on dispatch branch — not pushed). Delivered:
+    (1) vi-evaluate.py seal split — SEAL_QUARTERS=8, boundary 2024-12-31; committed reports are the pre-seal tuning
+    view (10 dates) with sealed_window metadata; (2) sealed pass auto-runs ONLY inside vi-eval-refresh.service via
+    /proc/self/cgroup match (zero ExecStart/jobs-yml exec changes) or --sealed on job host → writes gitignored data/vi-eval/sealed/sealed-<date>.json
+    + sealed-audit.jsonl'
 claim:
   since: 2026-12-15 18:13
   session: 20261215-181405-on-top-of-slice-4-eval-door-ch
