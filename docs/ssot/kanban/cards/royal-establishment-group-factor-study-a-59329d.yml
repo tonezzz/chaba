@@ -1,7 +1,7 @@
 id: royal-establishment-group-factor-study-a-59329d
 title: 'Royal/establishment-group factor study: are SCB/SCG-type firms measurably more reliable?'
 column: doing
-updated: 2026-12-15 12:34
+updated: 2026-12-15 12:35
 priority: medium
 tags:
 - set
@@ -51,6 +51,8 @@ action:
   task_id: 20261215-115306-tony-directive-2026-12-15-i-al
   sweep:
     stale_running: 2026-12-15 12:34
+    conflict_sig: e08f94a80087|docs/reports/assessments/IRPC.BK-2026-12-15.md, docs/reports/assessments/SCC.BK-2026-12-15.md,
+      docs/reports/assessments/index-2026-12-15.md
 ref: OPS-2526
 comms:
 - at: 2026-12-15 11:50
@@ -93,6 +95,35 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261215-115306-tony-directive-2026-12-15-i-al no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-15 12:35
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-115306-tony-directive-2026-12-15-i-al conflicts with origin/master: docs/reports/assessments/IRPC.BK-2026-12-15.md,
+    docs/reports/assessments/SCC.BK-2026-12-15.md, docs/reports/assessments/index-2026-12-15.md — merge aborted,
+    card stays for human resolution'
+- at: 2026-12-15 12:35
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-115306-tony-directive-2026-12-15-i-al:
+    2 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-15 11:50
   session: 20261215-115306-tony-directive-2026-12-15-i-al
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-115306-tony-directive-2026-12-15-i-al: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/reports/assessments/IRPC.BK-2026-12-15.md, docs/reports/assessments/SCC.BK-2026-12-15.md,
+    docs/reports/assessments/index-2026-12-15.md. Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261215-115306-tony-directive-2026-12-15-i-al
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-15 12:35
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
