@@ -1,0 +1,40 @@
+id: flat-regime-allocation-what-should-the-b-8ba588
+title: FLAT-regime allocation — what should the book hold when SET mom6 gate is off?
+column: backlog
+updated: 2026-12-15 21:13
+tags:
+- trading-strategy-eval
+- set
+- regime
+- allocation
+- defensive
+spec: 'Learning from 2026-12-15 evals: the regime6m gate keeps sector-mom12 flat ~43% of months (102/239). During
+  FLAT the strategy holds cash — but ''cash'' may be leaving return on the table.
+
+
+  Test on existing data (set.csv, sethd.csv, mai.csv, usd_thb.csv, xau_usd*.csv, T-bill proxy if available):
+
+  - Candidate defensives during SET mom6<=0 regimes: (a) cash/THB money-market ~policy rate, (b) SETHD high-dividend
+  ETF, (c) gold (XAUUSD or THB terms), (d) USD/THB carry (long USD when baht weak?), (e) MAI index.
+
+  - For each: return, vol, Sharpe, maxDD specifically INSIDE down-regime months vs the flat-cash baseline; then
+  composite: gated sector-mom12 + best defensive sleeve vs gated + cash.
+
+  - Question: does a defensive sleeve improve the combined equity curve (return per unit DD) or just add noise?
+
+  - Cost-aware, monthly marks, same 2007->now window as set_sector_rotation.py for comparability.
+
+
+  Deliverable: docs/reports/set-flat-regime-defensive-<date>.md + .json. If a sleeve wins, it becomes a candidate
+  overlay on the live sector paper ledger.
+
+
+  NOTE: needs tony-dell data (set_pit panel + index CSVs) — pin executor=devin when queueing.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-2623
+comms:
+- at: 2026-12-15 21:13
+  from: tony
+  text: card captured via board-api
