@@ -1,0 +1,24 @@
+id: ops-mddb-write-storm
+title: MDDB cms write storm — ssot-mddb-sync retry flood wedging /v1/add
+column: doing
+updated: 2026-12-15 14:02
+priority: high
+tags:
+- mddb
+- infra
+- incident
+- ssot
+spec: 'Diagnosis 2026-12-15 ~14:00 ICT: mddb-cms (:11027, idc03) /v1/add handlers take 18-32min; embed queue saturated
+  4000/4000 (dropped=236, provider_mode=gemini-primary); adds/hr exploded 8→27→1863→2915→2717 starting ~09:00. Root
+  cause: ssot-mddb-sync.service on tony-omen stuck 38h (pid 1033201); its /add POSTs time out client-side but handlers
+  finish server-side anyway, and urllib3 Retry(total=5, POST allowed) re-fires each doc -> self-amplifying flood
+  from tony-omen (4 conns to :11027). wedge-watchdog only probes /health=200 so it never sees the write wedge; retry-storm-watch
+  alerts already muted (cpu-hot/log-storm:mddb-cms). Actions: (1) stop ssot-mddb-sync on tony-omen via unit-lifecycle
+  playbook; (2) let server backlog drain; (3) retry tg-channels-control-surface wiki page write; (4) follow-ups
+  to card: sync script circuit-breaker on consecutive add timeouts, wedge-watchdog write-latency probe, embed provider
+  failover tuning.'
+ref: MEM-2534
+comms:
+- at: 2026-12-15 14:02
+  from: tony
+  text: card captured via board-api
