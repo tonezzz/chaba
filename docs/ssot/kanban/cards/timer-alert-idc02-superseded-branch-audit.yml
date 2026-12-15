@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: backlog
-updated: 2026-12-16 00:24
+updated: 2026-12-16 02:00
 priority: high
 tags:
 - timer-alert
@@ -533,6 +533,10 @@ comms:
 - at: 2026-12-16 00:24
   from: chaba
   text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-16 02:00
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -593,4 +597,3 @@ action:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797355402.servi'
 claim:
   since: 2026-12-16 00:23
-awaiting_action: true
