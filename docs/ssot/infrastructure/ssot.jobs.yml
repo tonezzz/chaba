@@ -8091,17 +8091,23 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:15:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/portfolio_pulse.py && bash scripts/portfolio-pulse-commit.sh"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/tns-estatement-positions.py --if-new; python3 scripts/portfolio_pulse.py && bash scripts/portfolio-pulse-commit.sh"
   note: 'card OPS-2547 phase A — read-only aggregation over existing
-    surfaces into docs/reports/portfolio-pulse-<date>.{md,json}:
+    surfaces into docs/reports/portfolio-pulse-<date>.{md,json}.
+    tns-estatement-positions.py --if-new runs first (~2s when the
+    monthly statement is unchanged): parses the latest TTB Wealth
+    monthly e-statement Securities Statement table from
+    gdrive:bank-statements/thanachart-sec/ into
+    ~/bank-harvest/tns_positions.json — the authoritative SET equity
+    book (trades.jsonl alerts stay as labeled fallback). Report covers:
     real money (gold BG lots+cost+marks+bias/hazard, usd_lots, KAsset
-    funds@NAV, cash, SET equity from TNS alerts [PARTIAL — pre-2011
-    lots missing]) + paper books (VI-TH/VI-US ledgers + vi-scoreboard
-    headline) + signals (gold bias/hazard table, SET screen buy-zone).
-    Runs 07:15 after gold-thb-usd-lab (06:30) + portfolio-morning-advice
-    (07:00). Consumes vi-scoreboard-<latest>.json (weekly) — paper-book
-    rows may lag up to 7d, disclosed in report. eToro excluded (no
-    account access). Advisory only — nothing trades.'
+    funds@NAV, cash, SET equity per-account positions) + paper books
+    (VI-TH/VI-US ledgers + vi-scoreboard headline) + signals (gold
+    bias/hazard table, SET screen buy-zone). Runs 07:15 after
+    gold-thb-usd-lab (06:30) + portfolio-morning-advice (07:00).
+    Consumes vi-scoreboard-<latest>.json (weekly) — paper-book rows may
+    lag up to 7d, disclosed in report. eToro excluded (no account
+    access). Advisory only — nothing trades.'
 - id: backup-heartbeat-watchdog
   name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
   host: tony_dell

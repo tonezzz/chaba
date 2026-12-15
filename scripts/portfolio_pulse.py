@@ -206,14 +206,48 @@ def cash_section() -> dict:
 
 
 def set_equity_section() -> dict:
-    """Reconstruct SET equity book from TNS settlement alerts.
+    """SET equity book — authoritative e-statement first, alerts fallback.
 
-    PARTIAL by construction: alerts begin 2011-05, so opening lots held
-    before then are invisible -> net qty can go negative on names still
-    held (phantom shorts). We report positive-qty rows only and label
-    the whole section approximate. Warrants (-W suffix) and known
-    delisted names are excluded from the held list.
+    Primary: ~/bank-harvest/tns_positions.json written by
+    scripts/tns-estatement-positions.py from the latest TTB Wealth
+    monthly statement Securities Statement table (per-account qty,
+    avg cost, statement market marks). Monthly cadence — positions are
+    as-of the statement month, staleness disclosed.
+
+    Fallback: trades.jsonl settlement alerts — PARTIAL (2011->2025-10
+    only, pre-2011 opening lots missing -> phantom shorts; positive-qty
+    rows only, warrants excluded).
     """
+    tns = _jload(BANK / "tns_positions.json")
+    if tns and tns.get("accounts"):
+        accounts = []
+        total_mv = 0.0
+        for a in tns["accounts"]:
+            poss = a.get("positions") or []
+            mv = sum(float(p.get("mkt_value") or 0) for p in poss)
+            total_mv += mv
+            accounts.append({
+                "account": a.get("account"),
+                "account_type": a.get("account_type"),
+                "n_positions": len(poss),
+                "mkt_value_thb": mv,
+                "positions": [{
+                    "ticker": p.get("ticker"), "qty": p.get("qty_cf"),
+                    "avg_cost": p.get("avg_cost"),
+                    "mkt_price": p.get("mkt_price"),
+                    "mkt_value": p.get("mkt_value"),
+                    "status": p.get("status")}
+                    for p in poss]})
+        return {"source": "tns-estatement",
+                "as_of_month": tns.get("as_of_month"),
+                "statement_file": tns.get("statement_file"),
+                "generated_at": tns.get("generated_at"),
+                "accounts": accounts,
+                "total_mkt_value_thb": total_mv,
+                "coverage": f"TTB Wealth monthly statement "
+                            f"{tns.get('as_of_month')} — positions as-of "
+                            f"statement month; refreshes ~monthly"}
+
     trades_path = GOLD_EVAL / "imports" / "settrade-email" / "trades.jsonl"
     qty = defaultdict(float)
     cost = defaultdict(float)
@@ -243,7 +277,7 @@ def set_equity_section() -> dict:
                      "avg_cost_thb": cost[sec] / q if q else None,
                      "cost_thb": cost[sec],
                      "last_trade": last_trade.get(sec)})
-    return {"partial": True,
+    return {"source": "trades-alerts-partial", "partial": True,
             "coverage": "TNS settlement alerts 2011-05 -> 2025-10; "
                         "pre-2011 opening lots missing — treat as "
                         "approximate until e-statement holdings parse",
@@ -310,12 +344,15 @@ def build(date_str: str) -> dict:
     hazards = {label: hazard_tail(fname)
                for label, fname in HAZARD_SERIES}
 
-    # real-money THB total: gold mark + funds + cash + SET cost basis
-    # (SET marked at cost — no reliable prices for all names; honest)
-    set_cost = sum(h["cost_thb"] for h in seteq["held"]
-                   if h.get("cost_thb"))
+    # real-money THB total: gold mark + funds + cash + SET
+    # (statement market value when available, else alert cost-basis)
+    if seteq.get("source") == "tns-estatement":
+        set_val = seteq.get("total_mkt_value_thb") or 0.0
+    else:
+        set_val = sum(h["cost_thb"] for h in seteq.get("held", [])
+                      if h.get("cost_thb"))
     total_thb = ((gold.get("value_thb") or 0) + funds["total_value_thb"]
-                 + cash["total_thb"] + set_cost)
+                 + cash["total_thb"] + set_val)
 
     return {
         "date": date_str,
@@ -324,8 +361,10 @@ def build(date_str: str) -> dict:
             "gold": gold, "funds": funds, "cash": cash,
             "set_equity": seteq,
             "total_est_thb": total_thb if total_thb else None,
-            "total_note": "gold@spot + funds@NAV + cash + SET@cost-basis "
-                          "(partial coverage — see set_equity.coverage)",
+            "total_note": "gold@spot + funds@NAV + cash + SET"
+                          + ("@statement-marks" if seteq.get("source")
+                             == "tns-estatement" else "@cost-basis")
+                          + " (see set_equity.coverage)",
         },
         "paper_books": {
             "vi_th": vith, "vi_us": vius,
@@ -383,14 +422,28 @@ def render_md(d: dict) -> str:
     stale_n = sum(1 for a in c["accounts"] if a["stale"])
     L.append(f"- **Cash**: ฿{c['total_thb']:,.0f} across "
              f"{len(c['accounts'])} accounts ({stale_n} stale >120d)")
-    L.append(f"- **SET equity**: {s['n_held']} names held "
-             f"(~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f} at cost)"
-             f" — ⚠ {s['coverage']}")
-    if s["held"]:
-        names = ", ".join(f"{h['ticker']} {h['qty']:,.0f}@"
-                          f"{_num(h['avg_cost_thb'],2)}"
-                          for h in s["held"][:10])
-        L.append(f"  {names}" + (" …" if s["n_truncated"] else ""))
+    if s.get("source") == "tns-estatement":
+        n_pos = sum(a["n_positions"] for a in s["accounts"])
+        L.append(f"- **SET equity** ({s['as_of_month']} statement): "
+                 f"{n_pos} positions ≈ ฿{s['total_mkt_value_thb']:,.0f} "
+                 f"@statement marks — {s['coverage']}")
+        for a in s["accounts"]:
+            if not a["positions"]:
+                continue
+            names = ", ".join(
+                f"{p['ticker']} {p['qty']:,.0f}@"
+                f"{_num(p['mkt_price'],2)}=฿{p['mkt_value']:,.0f}"
+                for p in a["positions"])
+            L.append(f"  {a['account']} ({a['account_type']}): {names}")
+    else:
+        L.append(f"- **SET equity**: {s['n_held']} names held "
+                 f"(~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f} "
+                 f"at cost) — ⚠ {s['coverage']}")
+        if s["held"]:
+            names = ", ".join(f"{h['ticker']} {h['qty']:,.0f}@"
+                              f"{_num(h['avg_cost_thb'],2)}"
+                              for h in s["held"][:10])
+            L.append(f"  {names}" + (" …" if s["n_truncated"] else ""))
     L.append(f"- **Total est**: ฿{_num(d['real_money']['total_est_thb'])}"
              f" — {d['real_money']['total_note']}\n")
 
