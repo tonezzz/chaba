@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-16 05:30
+updated: 2026-12-16 06:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -4250,5 +4250,12 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-yomi-update-all-rec-e5
+- at: 2026-12-16 06:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ada-spend-ledger (Daily spend ledger (23:50 + post-smoke refreshes))
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''{"ok": true, "job": "ada-spend-ledger", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_erro'''
+  req: jhs-idc03-ada-spend-ledger-new-e0
 action:
   status: done
