@@ -1,7 +1,7 @@
 id: trl-schema-and-registry
 title: 'TRL stage-0: artifact schema + strategy-registry integration + graveyard-search gate'
 column: doing
-updated: 2026-12-15 19:39
+updated: 2026-12-15 19:55
 brief: 'Foundation layer. Define the standard stage-artifact schema (docs/reports/trading-lifecycle/<card-id>/stage-<N>.json:
   stage, metrics{}, verdict{pass|fail|marginal|dead}, reproduce_cmd, data_snapshot, cost_model_version, created).
   Integrate with strategy-registry.json (already has expansion queue + verdicts) so every VERDICT stage writes back.
@@ -57,6 +57,15 @@ comms:
   text: 'dispatch picked up: explored registry + exemplar evidence; designing 9-stage TRL (IDEA..LIVE, 0-indexed
     so VERDICT=stage-6) + trl_stage.py validate/gate/next/registry-apply; no dedicated registry writer exists so
     registry-apply becomes the canonical stage-6 consume door'
+- at: 2026-12-15 19:55
+  from: devin
+  text: 'SCOPE ADDITION (Tony-approved efficiency pass, 2026-12-15): retrofit ALL live trading cards into the stage
+    schema, not just 3 exemplars.
+
+
+    Current live trading cards needing stage mapping (~30): edge-exhaust-* (sector-mom12-pit, mom6-pit-verify, total-return-prices,
+    pit-universe-delisted, signal-geometry parent + MED-2574/2575 + OPS-2576/2577/2578/2579/2580), signal-geom-*
+    children, trading-* (cost-model-v2-pername OPS-2585, verdicts-weaviate OPS-2581, surrogate OPS-2583, execution-realism-capaci'
 claim:
   since: 2026-12-15 19:34
   session: 25691215-193501-on-idc03-or-tony-dell-delivera
