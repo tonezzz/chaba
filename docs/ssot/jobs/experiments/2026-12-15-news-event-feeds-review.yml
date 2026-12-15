@@ -1,0 +1,87 @@
+title: News-event feeds review pipeline — candidates -> review -> catalog -> CARs
+subtitle: Card lab-news-event-feeds-review (OPS-2607) — follow-on to OPS-2596 news_event_study/news_event_feeds
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: |
+    Built the review->promote path for the news-event lane so a
+    candidate flows RSS -> review -> catalog -> CAR row with no manual
+    file editing. Architecture: everything lives in the SERVED
+    checkout on idc03 (~/CascadeProjects/chaba-tony-dell) because
+    board-api's REPO is that tree and data/news_candidates.jsonl is
+    gitignored — the feeds job writes candidates into the same tree
+    GET /news-candidates reads, and POST /news-event promotes through
+    the shared news_event_store.py (identical rows from CLI and API).
+
+    Deliverables:
+    - REVIEW SURFACE: board-api GET /news-candidates
+      (?market=&state=&since=&limit=&offset=) + POST /news-event
+      {op:promote|dismiss,cid,...}; card comms digest via
+      news_event_feeds.py --digest -> POST /comment on the lane hub
+      card (lab-news-event-stock-study). Chose board-api endpoint +
+      digest per card default — cheapest surface Tony already uses.
+    - PER-STOCK FEEDS: news_event_feeds.py now emits ~80 RSS feeds —
+      13 theme queries + per-ticker stock feeds. TH: SET50+held union
+      imported live from gold-lab fetch_set50_stocks.py (TICKERS 51 +
+      HELD 5, single source, no copy) with '<T> หุ้น' queries (bare
+      tickers OR/TOP/BH return celebrity noise — verified). US: 14
+      instruments from fetch_us_prices.py TICKERS with
+      US_STOCK_QUERIES instrument-level queries. Candidates carry
+      cid (sha1 market|norm(title)[:12], back-computed for pre-cid
+      rows) + ticker_hint -> promote pre-fills baskets.
+    - PROMOTE: news_event_promote.py CLI (list/show/promote/dismiss)
+      and board-api POST /news-event share news_event_store.promote()
+      -> catalog/news_events_{market}.jsonl row {id,date=headline
+      pubDate or fetched date,event_type=news,direction=neutral
+      placeholder,dir_map,baskets=ticker_hint,source,note=title,
+      promoted_from=cid}; direction/baskets remain human-confirmed
+      kwargs. Review state in gitignored data/news_candidates_{promoted,
+      dismissed}.txt; catalog append queued to board-api's post-lock
+      commit worker.
+    - TIMERS (ssot.jobs.yml, host idc03, rendered units committed
+      under systemd/generated/idc03/):
+      * news-event-feeds — daily 06:05 (+5min jitter), persistent,
+        timeout 30m, exec `python3 news_event_feeds.py --digest` in the
+        served checkout, env BOARD_API=http://127.0.0.1:8787 +
+        NEWS_EVENT_DIGEST_CARD. Stdlib only, no secrets.
+      * news-event-study — daily 06:35, persistent, timeout 1h,
+        chained: .venv self-bootstrap (uv or python3 -m venv+pip
+        pandas/numpy/pyyaml) -> fetch_us_prices.py --force (14 US
+        instruments full-history refetch ~1min) -> fetch_set_archive.py
+        --refresh (NEW: current-year zip upsert by date; auto-falls-
+        back to ~102MB full bootstrap when data dir empty) ->
+        news_event_study.py all. Fetch legs ;-separated best-effort;
+        study leg last so its rc is the unit result.
+      * fetch_set_archive.py also unions SET50+held into the watch
+        list so single-ticker TH baskets get prices.
+      * condition_path on both units guards pre-merge/pre-pull runs.
+    - RBA CAR verification: catalog event
+      us-news-20261215-rba-gold-sale has baskets [GLD,AUDUSD=X],
+      dir_map GLD=bearish/AUDUSD=X=neutral. Verified end-to-end in a
+      scratch venv with synthetic us_prices: news_event_study.py us
+      emitted 16 CAR obs (2 baskets x 8 windows), GLD sign_hit=2/2,
+      AUDUSD=X neutral unscored; forward windows NaN at data edge
+      (expected). Real CARs populate on idc03 after merge -> pull ->
+      render-jobs --install -> first news-event-study run.
+
+    Install state: DECLARED + rendered, NOT yet installed — dispatch
+    cannot merge/pull/install. Post-merge: on idc03
+    `python3 scripts/render-jobs.py --host idc03 --ids
+    news-event-feeds,news-event-study --install` (card lacks
+    auto_done_when checks — kanban-act holds review until timers are
+    active; jobs-render-drift.py FAILs on declared-but-uninstalled).
+
+    Gotchas encoded:
+    - Google News RSS TH: bare ticker queries (OR, TOP, BH) return
+      entertainment noise; '<TICKER> หุ้น' is clean for all SET50 names.
+    - Bare US ETF tickers are noise in news copy — query the sector/
+      asset name instead (US_STOCK_QUERIES map).
+    - fetch_us_prices.py --force IS the refresh mode (full-history
+      refetch per ticker); the default skip-if-exists is bootstrap.
+    - news_event_store.py is the single promote implementation —
+      board-api lazy-imports it (503 degrade if experiment dir
+      missing); keep CLI and endpoint on it or rows diverge.
+    - The study job's first idc03 run is heavy (venv + ~102MB siamchart
+      bootstrap + 14 Yahoo fetches) — timeout 1h, Persistent=true.
