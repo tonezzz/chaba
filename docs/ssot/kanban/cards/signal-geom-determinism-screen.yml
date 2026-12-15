@@ -1,7 +1,7 @@
 id: signal-geom-determinism-screen
 title: 'Determinism/entropy screen: permutation entropy + RQA + visibility graphs as regime features'
-column: doing
-updated: 2026-12-15 17:33
+column: review
+updated: 2026-12-15 17:36
 brief: 'Nonlinear-dynamics feature screen. Compute rolling permutation entropy (ordpy), RQA determinism/laminarity
   (pyunicorn), visibility-graph Hurst (pyunicorn) on SET index, MAI, XAU-THB. Test: do low-entropy/high-determinism
   states predict forward returns/vol better than the MTF score did for gold? These become candidate regime gates
@@ -22,10 +22,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-171305-on-tony-dell-pip-install-ordpy
+  result: 'exit=0 5691215-171305-on-tony-dell-pip-install-ordpy/transcript.json | devin-task-25691215-171305-on-tony-dell-pip-install-ordpy.service:
+    Consumed 3min 47.995s CPU time over 20min 36.500s wall clock time, 1.4G memory peak, 842.1M memory swap peak.'
+  verified: true
 ref: MED-2575
 comms:
 - at: 2026-12-15 17:03
@@ -62,6 +65,28 @@ comms:
     targets=fwd 5/20/63d ret + rv21/63, NW ICs + quintile spreads + mtf_score regime conditioning. VERDICTS: det
     PASS on MAI returns (ret63 IC +0.21-0.22 t~3, all regimes, spread +6-8% t~2.4-3.0 — beats mtf_score); vg_h/vg_deg
     PASS-leaning MAI+SET, FAIL XAU; pe WEAK MAI-only (saturated '
+- at: 2026-12-15 17:36
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691215-171305-on-tony-dell-pip-install-ordpy/transcript.json | devin-task-25691215-171305-on-tony-dell-pip-insta'
+- at: 2026-12-15 17:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:36
+  from: chaba
+  text: pushed dispatch/25691215-171305-on-tony-dell-pip-install-ordpy to origin
+- at: 2026-12-15 17:36
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 97.5s)
+- at: 2026-12-15 17:36
+  from: chaba
+  text: auto-merged 2abbfa48 (dispatch/25691215-171305-on-tony-dell-pip-install-ordpy) → origin/master
+- at: 2026-12-15 17:36
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-171305-on-tony-dell-pip-install-ordpy,
+    branch dispatch/25691215-171305-on-tony-dell-pip-install-ordpy'
 claim:
   since: 2026-12-15 17:12
-  session: 25691215-171305-on-tony-dell-pip-install-ordpy
+review_kind: verify
