@@ -1,0 +1,45 @@
+title: 'Verdict-triage ranking — order assessment drafts by information value (verdict-triage-ranking-order-assessment-15a1c7)'
+subtitle: >
+  Tony directive 2026-12-14 weakness audit — ~40 assessment drafts wait
+  for human verdicts at ~1 verdict/session. Ranks pending drafts so the
+  highest-information-value verdict gets read first.
+icon: list-ol
+
+decision:
+  summary: >
+    scripts/vi-verdict-triage.py scans docs/reports/assessments/*.md for
+    pending drafts (empty `verdict:` front-matter — same signal
+    vi-verdict-report.py consumes) and scores five features per the
+    card spec: hypothesis-test value (inverted sector from
+    vi-sector-decay-*.json spearman<0 — TH/.BK only, same rule as
+    vi-assess.py; chain-link via corporate-group-map-2026-12-15.csv
+    membership or linkage/FIDi thesis keywords; gate class
+    passer/near-miss/outlier), score extremeness vs the 209-name
+    scorecard-union median (60.7), sector diversity vs the verdicted
+    sector set, US-name rarity, and 30-day recency decay.
+    `total = inverted(3) + chain(2) + gate(1.5/1.0/1.0) + new_sector(3)
+    + us(3) + min(3,|score-med|/10) + recency(<=1)` — every component
+    emitted per name in the JSON for audit.
+    First run (2026-12-15): 41 pending / 8 verdicted; top pick
+    HMPRO.BK (inverted Consumer Cyclical + landhouse chain completing
+    the QH/LH group test + near-miss + |d-score| 22.8), then MINT.BK,
+    INTU, CRM. Deliverables:
+    docs/reports/verdict-triage-2026-12-15.{md,json}.
+
+usage:
+  - 'python3 scripts/vi-verdict-triage.py --next   # single top pick for a verdict session'
+  - 'python3 scripts/vi-verdict-triage.py          # top-10 table'
+  - 'python3 scripts/vi-verdict-triage.py --write  # refresh dated report pair; commit'
+
+refresh: >
+  Re-run --write weekly or after a new assessment batch lands; commit
+  the dated verdict-triage-<date>.{md,json} pair. No systemd job —
+  the report is point-in-time and the script is deterministic, so a
+  stale report is self-evident from its `generated` field.
+
+notes:
+  - Advisory only — the verdict stays human; ranking picks read order.
+  - Sector-decay inversion applies to .BK names only (TH-universe
+    study); US names get the rarity bonus instead.
+  - Drafts with no scorecard row (APT/OR 2026-12-15 sparse drafts)
+    still rank on non-score features; score_dist is null in JSON.
