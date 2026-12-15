@@ -25,6 +25,14 @@ SSOT_FILE = REPO_ROOT / "docs" / "ssot" / "infrastructure" / "ssot.mcp.yml"
 OUTPUT_FILE = Path("/home/tony/.config/devin/mcp_config.json")
 BACKUP_DIR = Path("/home/tony/.config/devin/mcp-backups")
 MCP_SCRIPTS_DIR = Path("/home/tony/.config/devin/mcp-scripts")
+# NestTools phase-4 adoption (card
+# nesttools-phase-4-wire-gen-tool-surfaces-382494): the devin lane loads
+# registry-covered mcpServers entries from the generated artifact
+# (scripts/gen-tool-surfaces.py <- ssot.tools.yml) instead of deriving
+# them a second time here. Artifact entries embed profile-resolved
+# endpoints, so they only apply at the generation default profile.
+TOOL_SURFACES_DIR = (REPO_ROOT / "docs" / "ssot" / "generated"
+                     / "tool-surfaces" / "devin")
 # Canonical wrapper sources moved 2026-12-04 (card
 # ansible-mcp-scripts-converge): ansible/files/mcp-scripts/ is the shared
 # pool, ansible/files/<host>/mcp-scripts/ holds per-host files and
@@ -354,6 +362,16 @@ def main() -> int:
     parser.add_argument("--ssot", type=Path, default=SSOT_FILE, help="SSOT YAML file")
     parser.add_argument("--install-wrappers", action="store_true",
                         help="Sync wrapper scripts from the repo to ~/.config/devin/mcp-scripts")
+    parser.add_argument("--tool-surfaces", type=Path, default=None,
+                        help="Override path to the generated devin "
+                             "mcpServers artifact "
+                             "(docs/ssot/generated/tool-surfaces/devin/"
+                             "mcpServers.<host>.json); default auto-loads "
+                             "the canonical artifact when present")
+    parser.add_argument("--no-tool-surfaces", action="store_true",
+                        help="Skip the generated tool-surfaces artifact "
+                             "overlay — derive every server from "
+                             "ssot.mcp.yml only (pre-adoption behavior)")
     args = parser.parse_args()
 
     if not args.ssot.exists():
@@ -419,6 +437,58 @@ def main() -> int:
                         warn(f"expected remote file not present here: {msg}")
 
         mcp_servers[name] = server
+
+    # NestTools phase-4 adoption: registry-covered devin servers load the
+    # generated artifact (ssot.tools.yml -> gen-tool-surfaces.py) instead
+    # of the ssot.mcp.yml-only derivation above. The artifact wins on key
+    # collision; servers with no registry row keep the ssot.mcp.yml path
+    # (transition — hand-maintained config stays legal until cataloged).
+    # Artifact entries embed profile-resolved endpoints, so they only
+    # apply at the generation default profile; --no-tool-surfaces or a
+    # non-default --profile falls back to pure ssot.mcp.yml derivation.
+    artifact_keys: set[str] = set()
+    if args.target == "devin" and not args.no_tool_surfaces:
+        default_profile = generation.get("default_profile", "home")
+        if profile != default_profile:
+            warn(f"tool-surfaces artifact skipped: profile {profile!r} "
+                 f"!= generation default {default_profile!r} — artifact "
+                 "embeds profile-resolved endpoints")
+        else:
+            ts_path = (Path(args.tool_surfaces).expanduser()
+                       if args.tool_surfaces
+                       else TOOL_SURFACES_DIR / f"mcpServers.{host}.json")
+            if ts_path.exists():
+                try:
+                    doc = json.loads(ts_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError) as e:
+                    error(f"tool-surfaces artifact unreadable: {ts_path}: {e}")
+                    return 1
+                artifact_servers = doc.get("mcpServers") or {}
+                for key, entry in artifact_servers.items():
+                    if not isinstance(entry, dict):
+                        error(f"{ts_path}: mcpServers.{key} is not an object")
+                        return 1
+                    mcp_servers[key] = entry
+                    artifact_keys.add(key)
+                print(f"tool-surfaces: overlaid {len(artifact_keys)} "
+                      f"registry-generated server(s) from {ts_path}")
+            elif args.tool_surfaces:
+                error(f"tool-surfaces artifact not found: {ts_path}")
+                return 1
+
+    # Same local-existence validation for artifact-sourced entries the
+    # ssot.mcp.yml loop never built (e.g. status: blocked servers the
+    # loop skips but the artifact emits as {"disabled": true}).
+    for key in sorted(artifact_keys):
+        for arg in mcp_servers[key].get("args", []):
+            if isinstance(arg, str) and arg.startswith("/") \
+                    and looks_like_executable_path(arg):
+                if not Path(arg).exists():
+                    msg = f"{key}: {arg}"
+                    if host == this_host:
+                        missing.append(msg)
+                    else:
+                        warn(f"expected remote file not present here: {msg}")
 
     if missing:
         error("some operational MCP server source files are missing:")

@@ -321,6 +321,56 @@ PYEOF
     fi
 fi
 
+# --- Tool-surfaces drift gate (card nesttools-phase-4-wire-gen-tool-surfaces) --
+# When the tool registry, MCP config SSOT, wrappers SSOT, the generator,
+# the devin config consumer, or the committed generated artifacts are
+# staged, the repo-local drift subset must pass for BOTH devin-lane
+# hosts — this is what forces `gen-tool-surfaces.py` regeneration into
+# the same commit as a registry edit. Live-surface drift (ada-voice,
+# opencode.json, live mcp_config.json) is NOT checked here — the
+# scheduled tool-surfaces-drift-check job on idc03 owns that.
+# Opt out per-commit: CHABA_PRECOMMIT_TOOL_SURFACES=0 (or --no-verify).
+if [ "${CHABA_PRECOMMIT_TOOL_SURFACES:-1}" != "0" ]; then
+    ts_hit=""
+    while IFS= read -r f; do
+        case "$f" in
+            docs/ssot/infrastructure/ssot.tools.yml|\
+            docs/ssot/infrastructure/ssot.mcp.yml|\
+            docs/ssot/infrastructure/ssot.mcp-wrappers.yml|\
+            docs/ssot/generated/tool-surfaces/*|\
+            scripts/gen-tool-surfaces.py|\
+            scripts/generate-mcp-config.py|\
+            scripts/ops/mcp-config-merge.py|\
+            ansible/files/mcp-scripts/*|\
+            ansible/files/*/mcp-scripts/*|\
+            .github/workflows/ssot.yml|\
+            scripts/ci-standard.sh)
+                ts_hit=1; break ;;
+        esac
+    done < <(git diff --cached --name-only --diff-filter=ACM)
+    if [ -n "$ts_hit" ] && [ -f scripts/gen-tool-surfaces.py ]; then
+        echo "🧭 Tool-surfaces drift gate (repo-local, both devin hosts)"
+        ts_rc=0
+        python3 scripts/gen-tool-surfaces.py --check --repo-only \
+            --host tony_omen >/tmp/chaba-ts-gate.log 2>&1 || ts_rc=$?
+        python3 scripts/gen-tool-surfaces.py --check --repo-only \
+            --host tony_dell >>/tmp/chaba-ts-gate.log 2>&1 || ts_rc=$?
+        if [ "$ts_rc" -eq 0 ]; then
+            echo "✅ tool-surfaces drift gate passed"
+        else
+            echo "❌ tool-surfaces drift gate failed:" >&2
+            tail -n 20 /tmp/chaba-ts-gate.log | sed 's/^/  /' >&2
+            echo "Registry/generated drift — re-run:" >&2
+            echo "  python3 scripts/gen-tool-surfaces.py --host tony_omen" >&2
+            echo "  python3 scripts/gen-tool-surfaces.py --host tony_dell" >&2
+            echo "and commit the refreshed docs/ssot/generated/tool-surfaces/" >&2
+            echo "artifacts (or fix the ssot.mcp-wrappers.yml binding)." >&2
+            echo "Bypass: CHABA_PRECOMMIT_TOOL_SURFACES=0 or --no-verify." >&2
+            exit 1
+        fi
+    fi
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
