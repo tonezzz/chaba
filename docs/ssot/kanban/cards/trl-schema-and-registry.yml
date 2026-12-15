@@ -1,7 +1,7 @@
 id: trl-schema-and-registry
 title: 'TRL stage-0: artifact schema + strategy-registry integration + graveyard-search gate'
 column: doing
-updated: 2026-12-15 19:35
+updated: 2026-12-15 19:39
 brief: 'Foundation layer. Define the standard stage-artifact schema (docs/reports/trading-lifecycle/<card-id>/stage-<N>.json:
   stage, metrics{}, verdict{pass|fail|marginal|dead}, reproduce_cmd, data_snapshot, cost_model_version, created).
   Integrate with strategy-registry.json (already has expansion queue + verdicts) so every VERDICT stage writes back.
@@ -52,6 +52,11 @@ comms:
     done: scripts/vi-scoreboard.py; `_self_stale_check`/`_claimable` gate every claim on installed==checkout-ref
     byt; `lane_gate.py review` is safe to run every attempt: it writes the dated report p; [strategy-eval-holdout-registry-hygiene]
     DONE on dispatch bra'
+- at: 2026-12-15 19:39
+  from: devin
+  text: 'dispatch picked up: explored registry + exemplar evidence; designing 9-stage TRL (IDEA..LIVE, 0-indexed
+    so VERDICT=stage-6) + trl_stage.py validate/gate/next/registry-apply; no dedicated registry writer exists so
+    registry-apply becomes the canonical stage-6 consume door'
 claim:
   since: 2026-12-15 19:34
   session: 25691215-193501-on-idc03-or-tony-dell-delivera
