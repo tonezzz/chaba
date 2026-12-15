@@ -1,7 +1,7 @@
 id: signal-geom-spectral-screen
 title: 'Spectral screen: wavelet/EMD multiscale decomposition — which frequency band predicts SET/gold returns?'
-column: doing
-updated: 2026-12-15 17:48
+column: review
+updated: 2026-12-15 17:51
 brief: 'Cheap first screen. Decompose SET index, MAI, XAU-THB, DXY into wavelet bands (pywt) or EMD IMFs; compute
   per-band momentum/mean-reversion -> forward returns at 1d/5d/20d/63d; clustered_edge stats + IS/OOS + cost. Question:
   does any frequency carry predictive power that mom6 (126d lookback) misses? Also SOPWAV-style: sum-of-selected-bands
@@ -22,10 +22,15 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-172250-on-tony-dell-data-set-csv-set-
+  result: 'exit=0 25691215-172250-on-tony-dell-data-set-csv-set-/transcript.json | devin-task-25691215-172250-on-tony-dell-data-set-csv-set-.service:
+    Consumed 12min 30.779s CPU time over 25min 48.056s wall clock time, 1.1G memory peak, 760M memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-15 17:51
 ref: MED-2574
 comms:
 - at: 2026-12-15 17:03
@@ -59,6 +64,19 @@ comms:
     regime-feature (vol leg 31/168 survives), 64d+ dead. zp DWT showed 123 illusory survivors = lookahead artifact;
     causal Butterworth pass is the honest check. Report: docs/reports/edge-exhaust/spectral-screen-2026-12-15.md
     + .json; code experiments/trading-strategy-eval/spectral_screen.py. Census +1680 variants. Commit 02e9804a192.'
+- at: 2026-12-15 17:50
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691215-172250-on-tony-dell-data-set-csv-set-/transcript.json | devin-task-25691215-172250-on-tony-dell-data-set'
+- at: 2026-12-15 17:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:50
+  from: chaba
+  text: pushed dispatch/25691215-172250-on-tony-dell-data-set-csv-set- to origin
+- at: 2026-12-15 17:51
+  from: chaba
+  text: 'merge-sweep: devin-task-25691215-172250-on-tony-dell-data-set-csv-set- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-15 17:22
-  session: 25691215-172250-on-tony-dell-data-set-csv-set-
+review_kind: verify
