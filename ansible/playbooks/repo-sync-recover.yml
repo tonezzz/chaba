@@ -121,6 +121,11 @@
       # gold-thb-usd-causality lab: collect.py/analyze.py/score_window.py
       # append market CSVs + rewrite predictions/scored_window daily
       - 'experiments/gold-thb-usd-causality/data/'
+      # any other experiment's tracked data/ outputs (pm25-lab,
+      # kasset-fund-recon, fdi-sector-impact, future labs) — same
+      # append-by-job pattern, same wipe risk on wip-behind rescue.
+      # :(glob) verified against git diff/checkout pathspecs.
+      - ':(glob)experiments/*/data/**'
       # network-scan-tony rebuilds the HA devices UI every 15m
       # (scripts/build-ha-devices-ui.py via network-scan.py --push)
       - 'stacks/web/public/apps/ha/ssot.ui.ha.yml'
@@ -484,10 +489,10 @@
                && git -C "$REPO" reset -q -- "${PRESERVE_ARGS[@]}" 2>/dev/null; then
               RESULT="$RESULT"', "preserve_reapplied": "rescue-branch"'
             else
-              RESULT="$RESULT"', "preserve_reapplied": false'
+              RESULT="$RESULT"', "preserve_reapplied": false, "preserve_failed": true'
             fi
           else
-            RESULT="$RESULT"', "preserve_reapplied": false'
+            RESULT="$RESULT"', "preserve_reapplied": false, "preserve_failed": true'
           fi
         fi
         echo "$RESULT}"
@@ -571,6 +576,20 @@
             | map(attribute='inventory_hostname')
             | list
           }}
+        # hosts whose preserved job-output diff could NOT be re-applied
+        # after the pull — their live tracked outputs are sitting at the
+        # last committed snapshot (the OPS-2329 wipe, post-option-B) until
+        # the next job run or a manual restore from the rescue branch
+        preserve_failed_hosts: >-
+          {{
+            audited_hosts
+            | select('in', hostvars)
+            | map('extract', hostvars)
+            | selectattr('recover_result.stdout', 'defined')
+            | selectattr('recover_result.stdout', 'search', 'preserve_failed')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
         recover_fingerprint: >-
           {%- set parts = [] -%}
           {%- for h in audited_hosts -%}
@@ -602,7 +621,8 @@
           classes fp={{ recover_fingerprint }}.
           attention(needs-decision)={{ attention_detail or 'none' }}.
           recovered={{ recover_actions | join(',') or 'none' }}.
+          preserve_failed={{ preserve_failed_hosts | join(',') or 'none' }}.
           See reports/ansible-benchmark/repo-sync-recover/.
       when:
         - board_notify | bool
-        - (attention_hosts | length) > 0 or (recover_actions | length) > 0
+        - (attention_hosts | length) > 0 or (recover_actions | length) > 0 or (preserve_failed_hosts | length) > 0
