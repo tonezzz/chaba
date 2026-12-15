@@ -1,0 +1,24 @@
+id: skill-gym-slice5-sealed-oos
+title: 'Skill gym slice 5: sealed OOS window — only scheduled job sees verdict'
+column: backlog
+updated: 2026-12-15 16:07
+brief: 'DEV-2430 slices 1-4 done (harness, stats, actuator, skill registry+eval door). Slice 5: freeze last ~8 quarters
+  as sealed window evaluated ONLY by the monthly vi-eval job; dispatch/dev sessions tune on earlier data but can
+  never see sealed verdicts. Anti-overfit layer.'
+priority: medium
+tags:
+- skill-gym
+- eval
+- ops
+spec: 'On top of slice-4 eval door (check what landed): add sealed-window config to vi-evaluate.py (e.g. --sealed-from),
+  make monthly job the only writer of sealed verdicts (file-permission or convention + audit log), document protocol.
+  Repo-only. Comment on DEV-2430.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+ref: OPS-2563
+comms:
+- at: 2026-12-15 16:07
+  from: devin
+  text: card captured via board-api
