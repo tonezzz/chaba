@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
 column: doing
-updated: 2026-12-15 11:06
+updated: 2026-12-15 11:07
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -292,6 +292,13 @@ comms:
     lack gitignored lab data (set50/set100/mai index CSVs, set_pi; Worktree has no ~/bank-harvest/pdf-index.db —
     era B of kasset-recon can only be ; `stock_overview.json` field semantics are swapped vs `stock_info.json`:
     overview; no chaba-audit.service/chaba-audit-full.service entries exist'
+- at: 2026-12-15 11:07
+  from: devin
+  text: 'dispatch attempt 3 (prior fails were provider rate-limit, no code). Plan per Tony 10:23 scope decision
+    (include EVERYTHING, tier by securityType): tier1=SET50+SET100 daily unchanged; tier2=S/P operating cos ~937
+    minus tier1 -> 7 reduced endpoints weekly; tier3=all other types (V/F/X/W/L/Q/U, MAI, isIFF) -> 2 probe endpoints
+    (stock_latest_full+overview) for curiosity coverage; universe snapshot append-only. Building set_universe_sweep.py
+    + files-phase gate + ssot.jobs.yml entry; install on tony-d'
 action:
   type: dispatch
   status: running
