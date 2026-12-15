@@ -531,6 +531,7 @@ class LintProfiles(unittest.TestCase):
                           "branch-code-supervised-pilot", "doc-draft",
                           "gs-capture-eval", "info-find", "mddb-sequence",
                           "ops-readonly", "ops-remote-read",
+                          "paid-frontier-report",
                           "plan-route-only", "proposal-only",
                           "ssot-research", "storage-dryrun"])
         for pid in pids:
