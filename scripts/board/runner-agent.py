@@ -1707,7 +1707,8 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
     try:
         env = meta["lane_envelope"]
         prof = ocp.load_profile(env["profile"])
-        if prepare_profile_dispatch(card, env["id"], prof, env["model"], ocp) != env:
+        if prepare_profile_dispatch(card, env["id"], prof, env["model"],
+                                    ocp, closeout=True) != env:
             raise ValueError("card contract changed after admission")
         if int((taskdir / "exit_code").read_text()) != 0:
             raise ValueError("profile controller did not exit successfully")
@@ -4023,7 +4024,8 @@ S3_REMOTE_READ_PROFILES = {"ops-remote-read"}
 S3_REMOTE_READ_MCP = "mcp_debug"
 
 
-def prepare_profile_dispatch(card, tid, prof, model, ocp):
+def prepare_profile_dispatch(card, tid, prof, model, ocp,
+                             closeout=False):
     a = _act(card)
     raw = a.get("lane_envelope")
     if not isinstance(raw, dict):
@@ -4073,12 +4075,18 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp):
             raise ValueError("paid_frontier dispatch requires "
                              "action.paid_approved (explicit budget "
                              "approval) — refusing billable run")
-        spent = _paid_spend_today(ocp)
-        if spent >= PAID_FRONTIER_DAILY_CAP_USD:
-            raise ValueError(f"paid_frontier daily cap reached: "
-                             f"${spent:.2f} >= "
-                             f"${PAID_FRONTIER_DAILY_CAP_USD:.2f} "
-                             "(PAID_FRONTIER_DAILY_CAP_USD)")
+        # Closeout re-runs this contract to catch post-admission card
+        # edits — but the spend is already sunk, so the daily cap must
+        # not hold verification/merge of a completed run (OPS-2558
+        # canary: $11.60 run crossed the $10 cap mid-flight and its
+        # closeout was held until midnight).
+        if not closeout:
+            spent = _paid_spend_today(ocp)
+            if spent >= PAID_FRONTIER_DAILY_CAP_USD:
+                raise ValueError(f"paid_frontier daily cap reached: "
+                                 f"${spent:.2f} >= "
+                                 f"${PAID_FRONTIER_DAILY_CAP_USD:.2f} "
+                                 "(PAID_FRONTIER_DAILY_CAP_USD)")
     art = str((env.get("artifact") or {}).get("path") or "")
     if not art or Path(art).is_absolute() or ".." in Path(art).parts or art != a.get("artifact"):
         raise ValueError("lane artifact must match the declared relative artifact path")

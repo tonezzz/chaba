@@ -814,6 +814,36 @@ class StagedProfileAdmissionTest(unittest.TestCase):
         self.assertEqual(out["profile"], "paid-frontier-report")
         self.assertEqual(out["stage"], "S1")
 
+    def test_paid_cap_gates_start_but_not_closeout(self):
+        """OPS-2558 canary bug: a run that crosses the daily cap
+        mid-flight must still close out — the cap gates NEW spend,
+        not verification of sunk spend. prepare_profile_dispatch
+        refuses over-cap at start (closeout=False) but admits the
+        same card with closeout=True."""
+        import dispatch_repos as dr
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("paid-frontier-report")
+        card = _card(executor="opencode", agent_profile="paid-frontier-report",
+                     lane="paid_frontier", paid_approved=True,
+                     model="litellm/or-claude-fable-5.1",
+                     target_host="idc02")
+        plan = dr.lane_envelope_plan(card, "paid_frontier", REPO)
+        env = dict(plan["envelope"])
+        card["action"].update(plan["action"])
+        card["action"]["lane_envelope"] = env
+        with mock.patch.object(mod, "_paid_spend_today",
+                               return_value=mod.PAID_FRONTIER_DAILY_CAP_USD
+                               + 1.0):
+            with self.assertRaises(ValueError):
+                mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                             env["model"], ocp)
+            out = mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                               env["model"], ocp,
+                                               closeout=True)
+        self.assertEqual(out["profile"], "paid-frontier-report")
+
     def test_undeclared_stage_still_rejected(self):
         """The stage check is profile-declared, not a free pass: an
         admitted profile carrying a stage it never declared (S5 —

@@ -90,6 +90,24 @@ def _gate_perst(df):
             & (df["streak_evt_h5"].fillna(0) >= PERSIST_MIN))
 
 
+def bear_comp(df, ret_col):
+    """Cold-grind bear-regime score (jh_bear_score.py): PIT 5y rank of
+    drawdown-from-252d-high, -ret_126d, and 60d fraction below SMA200,
+    averaged. corr(bear,ensx) = -0.37/-0.51 — orthogonal to jump
+    risk: saw the 2026 grind ~3 months early while jump scores
+    stayed cold. Regime LABEL, not an exit trigger (off-rules mostly
+    lose to bh; bear_sma@.9 USD +0.096 marginal)."""
+    px = np.exp(df[ret_col].fillna(0.0).cumsum())
+    dd = px / px.rolling(252).max() - 1.0
+    b_dd = (-dd).rolling(1260, min_periods=250).rank(pct=True)
+    b_tr = (-(px.pct_change(126))).rolling(
+        1260, min_periods=250).rank(pct=True)
+    sma = px.rolling(200).mean()
+    b_sma = (px < sma).astype(float).rolling(60).mean().rolling(
+        1260, min_periods=250).rank(pct=True)
+    return pd.concat([b_dd, b_tr, b_sma], axis=1).mean(axis=1)
+
+
 def trail_frame(df, ret_col, K, reentry, gate=None, gate_kind="ensx"):
     """Position series + diagnostics, indexed like df.
 
@@ -148,6 +166,7 @@ def leg_shadow(leg):
         return {}
     df, ret_col = loaded
     ret = df[ret_col]
+    bear_last = _f(bear_comp(df, ret_col).iat[-1])
     rows = {}
     for name, (K, reentry, gk) in VARIANTS.items():
         fr = trail_frame(df, ret_col, K, reentry, gate_kind=gk)
@@ -175,6 +194,7 @@ def leg_shadow(leg):
             "peak_ratio": (round(float(last["peak_ratio"]), 4)
                            if np.isfinite(last["peak_ratio"]) else None),
             "stop_below_pct": stop_below,
+            "bear": bear_last,
             "cum_strat_logret": round(cum_strat, 4),
             "cum_bh_logret": round(cum_bh, 4),
             "delta_vs_bh": round(cum_strat - cum_bh, 4),
@@ -217,8 +237,8 @@ def update() -> dict:
     STATE_JSON.write_text(json.dumps(
         {leg: {v: {k: r[k] for k in
                    ("date", "pos", "state", "hot", "ensx", "ext",
-                    "peak_ratio", "stop_below_pct", "delta_vs_bh",
-                    "exposure")}
+                    "peak_ratio", "stop_below_pct", "bear",
+                    "delta_vs_bh", "exposure")}
                for v, r in vs.items()}
          for leg, vs in latest.items()}, indent=1))
     return latest
@@ -232,6 +252,9 @@ def emit_lines() -> list[str]:
         return [f"trail: shadow update failed ({e})"]
     out = []
     for leg, vs in latest.items():
+        bear = next((r.get("bear") for r in vs.values()
+                     if r.get("bear") is not None), None)
+        bear_s = f" bear={bear:.2f}" if bear is not None else ""
         parts = []
         for name, r in vs.items():
             pos_s = "LONG" if r["pos"] else "FLAT"
@@ -239,7 +262,8 @@ def emit_lines() -> list[str]:
                     if r.get("stop_below_pct") else "")
             parts.append(f"{name} {pos_s}/{r['state']}{stop}"
                          f" d={r['delta_vs_bh']:+.2f}")
-        out.append(f"trail {leg.upper()}: " + " | ".join(parts))
+        out.append(f"trail {leg.upper()}{bear_s}: "
+                   + " | ".join(parts))
     return out
 
 
