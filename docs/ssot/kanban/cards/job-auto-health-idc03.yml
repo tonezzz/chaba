@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-16 03:28
+updated: 2026-12-16 04:32
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -4142,5 +4142,52 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-takeout-nest-pack-worker-rec-e26
+- at: 2026-12-16 04:32
+  from: chaba
+  text: '[job-health-sweep] 8 NEW failures on idc03 (1/1):
+
+    - chaba-repo-sync[timer-no-next-elapse]
+
+    - device-telemetry-prune[timer-no-next-elapse]
+
+    - embed-pool-capacity-kk-mac[timer-no-next-elapse]
+
+    - kanban-dispatch[timer-no-next-elapse]
+
+    - retry-storm-watch[timer-no-next-elapse]
+
+    - rika-wx-alert[timer-no-next-elapse]
+
+    - takeout-nest-pack-worker[timer-no-next-elapse]
+
+    - yomi-update-all[timer-no-next-elapse]'
+  req: jhs-idc03-newbatch-2026-12-16-0
+- at: 2026-12-16 04:32
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (33 job(s)):
+
+    - chaba-bge-education-shadow: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
+    since 2026-12-12)
+
+    - chaba-board-render: timer-no-next-elapse (consec=0, failing since 2026-12-16)
+
+    - chaba-cached-videos: consecutive-failures:13 (consec=13, failing since 2026-12-15)
+
+    - chaba-education-report: consecutive-failures:3 (consec=3, failing since 2026-12-15)
+
+    - chaba-host-ready-check: zero-successes:1 attempt(s), 0 s'
+  req: jhs-idc03-summary-2026-12-16
+- at: 2026-12-16 04:32
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: auto-dispatch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-auto-dispatch-rec-e2
+- at: 2026-12-16 04:32
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e21
+- at: 2026-12-16 04:32
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e10
 action:
   status: done
