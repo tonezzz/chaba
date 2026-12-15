@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
 column: doing
-updated: 2026-12-15 11:04
+updated: 2026-12-15 11:13
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -199,6 +199,12 @@ comms:
     primer injected 8 lesson(s): [lab-usd; `git commit -- <pathspec>` is the right scope primitive: it commits only
     the nam; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified live 2026-12-13 — ; [ops-kanban-commit-guard]
     [root cause + fix 17:28 +07] Not a '
+- at: 2026-12-15 11:13
+  from: devin
+  text: 'DONE (option B): repo-sync-recover.yml now captures the live diff for repo_sync_preserve_paths before wip-behind
+    rescue and re-applies it after the pull (apply -> apply --3way -> rescue-branch checkout fallback); result JSON
+    gains preserve_reapplied. Defaults cover lab data/, ssot.ui.ha.yml, tony-live ssot.ui.*, focus decision-tree.json.
+    Verified: --syntax-check PASS + scratch-repo sim of clean and upstream-conflict paths. Runbook: docs/ssot/jobs/infrastructure/2026-12-15-repo-sync-recover-prese'
 action:
   type: dispatch
   status: running
