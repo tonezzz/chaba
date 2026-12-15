@@ -1,0 +1,41 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "edge-exhaust-mom6-pit-verify",
+ "strategy": "stock-mom6",
+ "stage": 5,
+ "verdict": "dead",
+ "retrofit": true,
+ "metrics": {
+  "perturbation_cells": 48,
+  "positive_excess_cells": 2,
+  "excess_med_pp": -42.19,
+  "sharpe_median": 0.0,
+  "sharpe_canonical": 0.22,
+  "canonical_total_ret_pct": 29.67,
+  "canonical_excess_pp": 5.3,
+  "bench_ret_pct": 24.37,
+  "cost_breakeven_per_side_pct": 0.22,
+  "cost_sweep_excess_pp": {"0.15pct": 5.3, "0.30pct": -6.84, "0.50pct": -21.3, "1.00pct": -50.2},
+  "walk_forward_pick_sum_ret_pct": -32.59,
+  "walk_forward_canon_sum_ret_pct": -8.88,
+  "regime_bear_xs_tot_pp": -32.67,
+  "regime_nonbear_xs_tot_pp": 43.74,
+  "window": ["2016-01-01", "2026-12-14"]
+ },
+ "reproduce_cmd": "experiments/gold-thb-usd-causality/.venv/bin/python experiments/gold-thb-usd-causality/research/mom6_pit_stress.py --data-dir <exec-checkout>/data --out <path>  # tony-dell exec checkout; ~/set-eval/paper read-only",
+ "data_snapshot": {
+  "window": ["2016-01-01", "2026-12-14"],
+  "sources": [
+   "experiments/gold-thb-usd-causality/data/set_pit_stocks/",
+   "data/set50.csv",
+   "set_constituents_pit.csv (SET50 membership)"
+  ]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2026-12-15",
+ "notes": "Retrofit of card edge-exhaust-mom6-pit-verify (OPS-2538). RETIRE — four independent failure modes: single-cell spike (2/48), cost breakeven ~0.22%/side below realistic SET all-in, walk-forward selection worse than fixed, and net edge entirely non-bear regime beta. Stress-kill shortcut: files stage-6 VERDICT dead for registry writeback.",
+ "evidence": [
+  "docs/reports/edge-exhaust/mom6-pit-2026-12-15.md",
+  "docs/reports/edge-exhaust/mom6-pit-2026-12-15.json"
+ ]
+}

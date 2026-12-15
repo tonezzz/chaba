@@ -1,0 +1,349 @@
+title: Trading Research Lifecycle (TRL)
+subtitle: Stage-gate pipeline for strategy exploration — nothing advances without evidence, nothing left behind
+icon: 🧪
+version: 1
+
+overview:
+  purpose: >
+    Canonical stage machine for all trading-strategy work in this repo
+    (program trading-lifecycle, parent card trading-lifecycle-program,
+    OPS-2597). Every strategy card declares a TRL stage; every completed
+    stage emits a standard artifact under
+    docs/reports/trading-lifecycle/<card-id>/stage-<n>.json. Gates decide
+    promotion; verdicts write back to strategy-registry.json; the weekly
+    sweep (trl-sweep-job) and scoreboard (trl-scoreboard-page) consume
+    the same artifacts. Tony 2026-12-15: keep exploration, evaluation,
+    benchmark, testing and backtesting advancing together — ansible
+    actuator, closed loop, all info on the table for review.
+  card: trl-schema-and-registry
+  ref: OPS-2598
+  stage_numbering: >
+    Stages are 0-indexed. The artifact file is stage-<n>.json where <n>
+    is the stage index below, so the VERDICT artifact is stage-6.json —
+    "stage-6 verdicts" in card specs means n=6.
+
+stage_order:
+  - idea
+  - screen
+  - pit
+  - cost
+  - book
+  - stress
+  - verdict
+  - paper
+  - live
+
+stages:
+  - n: 0
+    id: idea
+    name: IDEA
+    purpose: >
+      Hypothesis capture before any compute. Card carries the edge claim,
+      mechanism, universe and exact rules sketch. Cheap to file, expensive
+      to skip — most graveyard entries die here.
+    entry_gate:
+      card_fields: [title, spec]
+      spec_must_name: [edge_hypothesis_or_mechanism, universe]
+    exit_gate:
+      to: screen
+      allow_verdicts: [pass]
+      terminal_verdicts: [dead, fail]
+      require_metric_paths:
+        - graveyard_search.query
+        - graveyard_search.not_a_rerun_justification
+      notes: >
+        Graveyard gate (OPS-2581): before SCREEN dispatch the card must
+        show a semantic search over the trading-verdicts Weaviate
+        collection (fallback until OPS-2581 lands: strategy-registry
+        dead/retire/reject scan + docs/reports/edge-exhaust/*.md) proving
+        the idea is not a re-run of a dead family under a new name.
+    on_pass: emit next-stage card payload (stage 1 SCREEN)
+    on_dead: card closes with graveyard note (unregistered ideas need
+      no registry writeback)
+
+  - n: 1
+    id: screen
+    name: SCREEN
+    purpose: >
+      Cheapest honest statistical screen: does any edge exist at the
+      registry cost convention (flat-15bps-side) under clustered
+      inference, IS/OOS split, and multiple-testing discipline
+      (BH-FDR or deflated-Sharpe census)?
+    entry_gate:
+      prev_stage_artifact: stage-0.json with verdict pass
+      registry_membership: required   # register BEFORE first score
+    exit_gate:
+      to: pit
+      allow_verdicts: [pass, marginal]
+      terminal_verdicts: [dead, fail]
+      any_of_metric_paths:
+        - [edge]
+        - [excess_return]
+        - [excess_pp]
+        - [ic]
+        - [sharpe]
+        - [hit_rate]
+        - [cells_survived, cells_tested]
+      notes: >
+        marginal = edge visible but fragile (single-regime, cost-
+        marginal, or low power) — advances to PIT with the caveat in
+        metrics.caveats.
+    on_pass: emit next-stage card payload (stage 2 PIT)
+    on_dead: stage-6 VERDICT artifact may shortcut to registry
+      dead/reject (screen-level kill, e.g. candlestick-screen)
+
+  - n: 2
+    id: pit
+    name: PIT
+    purpose: >
+      Point-in-time universe rescore: membership gated per rebalance
+      date (members_on / BoP convention), delisted names included,
+      liveness window applied. Kills the survivorship/lookahead
+      artifact class (p-it-artifact) that retired neglect-liquidity,
+      stock-mom* and liquidity-gated-momentum.
+    entry_gate:
+      prev_stage_artifact: stage-1.json with verdict pass|marginal
+    exit_gate:
+      to: cost
+      allow_verdicts: [pass, marginal]
+      terminal_verdicts: [dead, fail]
+      any_of_metric_paths:
+        - [pit_total_ret_pct]
+        - [excess_vs_bench]
+        - [collapse_pct]
+        - [pit_sharpe]
+      notes: >
+        The artifact must state the membership convention (BoP/EoP)
+        and universe source inside metrics — current-constituent-only
+        rescores do NOT satisfy this gate.
+    on_pass: emit next-stage card payload (stage 3 COST)
+
+  - n: 3
+    id: cost
+    name: COST
+    purpose: >
+      Realistic cost + liquidity model. Legacy flat-15bps-side is the
+      screen convention; survivors must re-score under cost-model-v2
+      (per-name Amihud+vol panel, card trading-cost-model-v2-pername)
+      including the x2 sensitivity bound before BOOK.
+    entry_gate:
+      prev_stage_artifact: stage-2.json with verdict pass|marginal
+    exit_gate:
+      to: book
+      allow_verdicts: [pass, marginal]
+      terminal_verdicts: [dead, fail]
+      require_fields:
+        - cost_model_version
+      notes: >
+        cost_model_version is a top-level artifact field and must be a
+        known id from cost_model_versions below. flat-15bps-side alone
+        caps the verdict at marginal — pass requires cost-model-v2 (or
+        a declared successor) evidence in metrics.
+      marginal_rule: >
+        verdict pass with cost_model_version=flat-15bps-side is
+        downgraded to marginal by the gate (cost not yet honest).
+    on_pass: emit next-stage card payload (stage 4 BOOK)
+
+  - n: 4
+    id: book
+    name: BOOK
+    purpose: >
+      Portfolio/book-level simulation: basket-Oracle capture, position
+      ledger (basket-position-schema.json v3 missing-close policy),
+      capacity/turnover reality. Selection alpha and execution alpha
+      reported separately.
+    entry_gate:
+      prev_stage_artifact: stage-3.json with verdict pass|marginal
+    exit_gate:
+      to: stress
+      allow_verdicts: [pass, marginal]
+      terminal_verdicts: [dead, fail]
+      any_of_metric_paths:
+        - [oracle_capture_median_pct]
+        - [book_total_ret_pct]
+        - [book_sharpe]
+        - [episodes]
+      notes: >
+        A per-name edge that is untradeable as a book (e.g. mark-only
+        sector weights, no executable proxy) stays marginal — execution
+        mapping is part of BOOK evidence.
+    on_pass: emit next-stage card payload (stage 5 STRESS)
+
+  - n: 5
+    id: stress
+    name: STRESS
+    purpose: >
+      Robustness battery: parameter perturbation grid (edge must be a
+      plateau, not a single cell), cost sensitivity sweep, walk-forward
+      parameter selection vs fixed canonical, regime-conditioned excess
+      (edge must not be donated back in drawdowns).
+    entry_gate:
+      prev_stage_artifact: stage-4.json with verdict pass|marginal
+    exit_gate:
+      to: verdict
+      allow_verdicts: [pass, marginal]
+      terminal_verdicts: [dead, fail]
+      any_of_metric_paths:
+        - [perturbation_cells]
+        - [cost_breakeven_per_side]
+        - [walk_forward]
+        - [regime_split]
+      notes: >
+        mom6-pit-verify is the reference failure: 2/48 positive cells,
+        cost breakeven ~0.22%/side, WF worse than fixed, -32.7pp
+        donated in bears -> dead.
+    on_pass: emit next-stage card payload (stage 6 VERDICT)
+    on_dead: shortcut to a stage-6 VERDICT artifact (verdict=dead) so the registry writeback still fires
+
+  - n: 6
+    id: verdict
+    name: VERDICT
+    purpose: >
+      Decision artifact. This is the ONLY stage that writes back to
+      strategy-registry.json (via trl_stage.py registry-apply). A
+      verdict is a decision with evidence links, not a vibe.
+    entry_gate:
+      prev_stage_artifact: stage-5.json with verdict pass|marginal
+      shortcut_from: [screen-dead, pit-dead, cost-dead, book-dead, stress-dead]
+                       # terminal kills at any earlier stage still file a stage-6 artifact (verdict=dead)
+    exit_gate:
+      to: paper
+      allow_verdicts: [pass, marginal]
+      terminal_verdicts: [dead]
+      fail_means: rework   # fail = evidence insufficient, redo named stage
+      require_fields:
+        - decision_rationale
+      registry_writeback: required
+    on_pass: registry status incubate-paper + emit PAPER card
+    on_marginal: registry status incubate-paper + caveats + emit PAPER
+      card with reduced scope
+    on_dead: registry status dead|reject + status_reason; strategy joins
+      the graveyard (OPS-2581 weaviate ingest)
+
+  - n: 7
+    id: paper
+    name: PAPER
+    purpose: >
+      Forward paper incubation: live signal ledger accumulates OOS days
+      untouched by backtest machinery. The confirmation layer — history
+      discovers, paper confirms (edge-exhaust-program steer).
+    entry_gate:
+      prev_stage_artifact: stage-6.json with verdict pass|marginal
+      registry_status: incubate-paper
+    exit_gate:
+      to: live
+      allow_verdicts: [pass]
+      terminal_verdicts: [dead, fail]
+      min_paper_days: 63          # ~one quarter of forward OOS
+      require_metric_paths:
+        - paper_oos_days
+        - paper_excess_vs_bench
+    on_pass: emit LIVE promotion card (human gate — spend/prod)
+    on_dead: registry status dead + paper-failure note
+
+  - n: 8
+    id: live
+    name: LIVE
+    purpose: >
+      Promoted strategy: advisory/live signals through the standard
+      publication layer. Terminal stage — retirement is a new VERDICT,
+      not a stage move.
+    entry_gate:
+      prev_stage_artifact: stage-7.json with verdict pass
+      human_approval: required   # promotion is always a Tony decision
+    exit_gate: terminal
+    notes: >
+      LIVE exit is retirement via a fresh stage-6 VERDICT artifact on
+      the incumbent card, never by editing this stage.
+
+artifact:
+  path_template: "docs/reports/trading-lifecycle/<card-id>/stage-<n>.json"
+  schema_id: trading-stage-artifact/v1
+  json_schema: schemas/trading-stage-artifact.schema.json
+  required_fields:
+    - schema_version
+    - card
+    - strategy
+    - stage
+    - verdict
+    - metrics
+    - reproduce_cmd
+    - data_snapshot
+    - cost_model_version
+    - created
+  field_notes:
+    schema_version: "const 'trl-stage-artifact/v1'"
+    card: "kanban card id that owns the work (e.g. edge-exhaust-mom6-pit-verify)"
+    strategy: "strategy-registry.json strategies[].id, or a family slug for unregistered ideas"
+    stage: "integer 0-8 matching stages[].n; filename stage-<n>.json must agree"
+    verdict: "pass | marginal | fail | dead"
+    metrics: "free-form; gates check require_metric_paths/any_of_metric_paths (dot paths)"
+    reproduce_cmd: "shell command that regenerates the evidence, runnable on the named host"
+    data_snapshot: "string or {window:[start,end], sources:[...]} describing the data cut"
+    cost_model_version: "id from cost_model_versions (flat-15bps-side, cost-model-v2, ...)"
+    created: "ISO date or datetime the artifact was produced"
+    optional_fields: [retrofit, notes, evidence, registry, decision_rationale]
+  retrofit_rule: >
+    Artifacts produced for cards that predate TRL carry
+    "retrofit": true and a notes line naming the original evidence
+    report. Missing earlier-stage artifacts on retrofit cards are
+    expected — the sweep treats retrofit:true as legacy-complete for
+    stages before the earliest emitted artifact.
+
+cost_model_versions:
+  - id: flat-15bps-side
+    description: "registry legacy convention — 0.15% per side on turnover"
+    status: screen-only
+  - id: cost-model-v2
+    description: "per-name Amihud+vol z-score panel, calibrated ~15bps median on liquid cohort (OPS-2585)"
+    status: canonical
+    report: docs/reports/edge-exhaust/cost-model-v2-2026-12-15.md
+  - id: cost-model-v2-x2
+    description: "cost-model-v2 doubled — sensitivity bound, not a base case"
+    status: sensitivity
+
+registry_writeback:
+  tool: "scripts/trading/trl_stage.py registry-apply"
+  trigger: "stage-6 (VERDICT) artifact, verdict in {pass, marginal, dead}"
+  registry: experiments/trading-strategy-eval/strategy-registry.json
+  mapping:
+    pass: "status=incubate-paper; decision.outcome=incubate; evidence += artifact path"
+    marginal: "status=incubate-paper; caveats appended; decision.outcome=incubate-marginal"
+    dead: "status=dead (or reject when metrics.registry_status says so); status_reason set; decision block {date, outcome: retire|reject, card, evidence}"
+    fail: "no write — fail means rework, not a verdict"
+  guards:
+    - "dry-run is the default; --write mutates"
+    - "refuses to move a dead/retire/reject entry back to incubate-paper without --allow-resurrect"
+    - "refuses to touch status=live entries (retirement is a new VERDICT)"
+    - "idempotent: re-applying the same artifact is a no-op diff"
+  note: >
+    Before TRL there was no registry writer script — entries were
+    hand-edited inside dispatch commits. trl_stage.py registry-apply is
+    now the canonical consume door for stage-6 verdicts; hand edits
+    remain allowed for non-verdict fields (exact_rules, universe, wave).
+
+graveyard_gate:
+  collection: trading-verdicts          # OPS-2581, weaviate idc03:8084
+  fallbacks:
+    - "strategy-registry.json statuses dead|retire|reject + status_reason"
+    - "docs/reports/edge-exhaust/*.md + docs/reports/trading-strategy-eval/**/*.md scan"
+  required_artifact_metric: metrics.graveyard_search
+  required_subfields: [query, not_a_rerun_justification]
+  optional_subfields: [backend, hits, searched_at, top_hits]
+
+automation:
+  sweep: trl-sweep-job      # weekly stall detection + auto-advance (OPS-2599)
+  scoreboard: trl-scoreboard-page  # funnel review surface (KNB-2600)
+  verdict_ingest: trading-verdicts-weaviate  # OPS-2581 indexes verdict reports
+
+config:
+  version: 1
+  created: "2026-12-15"
+  last_updated: "2026-12-15"
+  maintainer: tony
+  status: active
+  related_files:
+    - experiments/trading-strategy-eval/strategy-registry.json
+    - schemas/trading-stage-artifact.schema.json
+    - scripts/trading/trl_stage.py
+    - docs/ssot/kanban/cards/trading-lifecycle-program.yml

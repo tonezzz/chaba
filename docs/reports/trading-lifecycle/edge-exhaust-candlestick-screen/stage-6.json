@@ -1,0 +1,36 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "edge-exhaust-candlestick-screen",
+  "strategy": "candlestick-pattern-reversals",
+  "stage": 6,
+  "verdict": "dead",
+  "retrofit": true,
+  "decision_rationale": "SCREEN stage killed the family: 0/78 cells direction-consistent after FDR+cost+inspection across 14 candlestick patterns x {1,5,20}d horizons on daily (287 symbols) and 1h intraday (30 symbols) legs. All 8 mechanical survivors are anti-predictive continuation, not reversal alpha; the sole positive (evening_star h20) fails BH-FDR and flips sign IS->OOS. Per the TRL shortcut rule a terminal screen kill still files a stage-6 VERDICT artifact so the registry writeback path is exercised uniformly.",
+  "registry": {
+    "status": "reject",
+    "status_reason": "screened-negative",
+    "outcome": "reject"
+  },
+  "metrics": {
+    "prior_stages": "SCREEN dead (stage-1 artifact) — shortcut_from screen-dead",
+    "cells_tested": 78,
+    "cells_direction_consistent": 0,
+    "window": ["~2005", "2026-12"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/candle_screen.py --data-dir ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data --legs daily,intraday --out candle_screen.json  # tony-dell exec checkout; gitignored lab data",
+  "data_snapshot": {
+    "window": ["~2005-01", "2026-12"],
+    "sources": [
+      "set_pit_stocks member-gated daily (287 symbols)",
+      "set_intraday 1h archive top-30 by trailing median turnover (~2y)"
+    ]
+  },
+  "cost_model_version": "flat-15bps-side",
+  "created": "2026-12-15",
+  "notes": "Retrofit: VERDICT artifact for the candlestick screen kill. Registry already carries status=reject/screened-negative (hand-written by the screen dispatch); registry-apply is idempotent on status and adds TRL provenance (decision.trl_stage, execution_notes line).",
+  "evidence": [
+    "docs/reports/edge-exhaust/candlestick-screen-2026-12-15.md",
+    "docs/reports/edge-exhaust/candlestick-screen-2026-12-15.json",
+    "docs/reports/trading-lifecycle/edge-exhaust-candlestick-screen/stage-1.json"
+  ]
+}

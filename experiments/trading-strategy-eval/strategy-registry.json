@@ -263,12 +263,23 @@
    },
    "evidence": {
     "report": "docs/reports/2026-12-13-set-momentum-pit-universe.md",
-    "finding": "True PIT universe cuts the basket from +183%/Sharpe 0.58 (current constituents) to +28.9%/Sharpe 0.22 (SET50 PIT) and +38.2%/0.25 (SET100 PIT); liquidity-gated variant ~flat (+10.1%). No stock-level factor survives PIT."
+    "finding": "True PIT universe cuts the basket from +183%/Sharpe 0.58 (current constituents) to +28.9%/Sharpe 0.22 (SET50 PIT) and +38.2%/0.25 (SET100 PIT); liquidity-gated variant ~flat (+10.1%). No stock-level factor survives PIT.",
+    "trl_artifact": "docs/reports/trading-lifecycle/edge-exhaust-mom6-pit-verify/stage-6.json"
    },
    "execution_notes": [
     "Retired 2026-12-14: kept listed for provenance only; excluded from wave scoring. Do not re-test on current-constituent data \u2014 the edge was a survivorship artifact.",
-    "Stress-verified dead 2026-12-15 (card edge-exhaust-mom6-pit-verify, report docs/reports/edge-exhaust/mom6-pit-2026-12-15.md): the PIT incarnation's +5.3pp excess is a single 48-cell-grid spike (2/48 positive, same cell), cost-breakeven ~0.22%/side, walk-forward selection worse than fixed, and the net edge is entirely non-bear regime beta (-32.7pp donated in drawdowns). Do not re-test on this machinery."
-   ]
+    "Stress-verified dead 2026-12-15 (card edge-exhaust-mom6-pit-verify, report docs/reports/edge-exhaust/mom6-pit-2026-12-15.md): the PIT incarnation's +5.3pp excess is a single 48-cell-grid spike (2/48 positive, same cell), cost-breakeven ~0.22%/side, walk-forward selection worse than fixed, and the net edge is entirely non-bear regime beta (-32.7pp donated in drawdowns). Do not re-test on this machinery.",
+    "TRL stage-6 verdict dead (2026-12-15, card edge-exhaust-mom6-pit-verify): docs/reports/trading-lifecycle/edge-exhaust-mom6-pit-verify/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-15",
+    "outcome": "retire",
+    "card": "edge-exhaust-mom6-pit-verify",
+    "evidence": "docs/reports/trading-lifecycle/edge-exhaust-mom6-pit-verify/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "dead",
+    "note": "STRESS stage killed the last PIT incarnation of stock-mom6: the +5.3pp insample edge is a single 48-cell-grid spike, cost-breakeven ~0.22%/side is below realistic SET all-in cost, walk-forward parameter selection is worse than the fixed canonical, and the net edge is entirely non-bear regime beta (-32.7pp donated in drawdowns). Registry already carries status=dead (p-it-artifact); this artifact is the TRL VERDICT record that formalizes the writeback path."
+   }
   },
   {
    "id": "stock-dualmom",
@@ -342,8 +353,18 @@
     "In-sample 2007->2026-12-11: +358% total, CAGR 7.97%, Sharpe 0.55, maxDD -44% vs SET buy-hold +112%.",
     "The regime6m gate was SELECTED on this same window (in-sample selection bias); the ungated fine mom12 (net 6.46%/yr spread) is the cleaner claim.",
     "Monthly mark-only ledger accumulates forward OOS: ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv + summary_sector_*.json in ~/set-eval/paper on tony-dell; set-sector-paper job reruns monthly.",
-    "No registry registration date and no frozen holdout: scorecard is insample-only until forward OOS accumulates or a holdout is declared."
-   ]
+    "No registry registration date and no frozen holdout: scorecard is insample-only until forward OOS accumulates or a holdout is declared.",
+    "TRL stage-6 verdict marginal (2026-12-15, card edge-exhaust-sector-mom12-pit): docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-15",
+    "outcome": "incubate-marginal",
+    "card": "edge-exhaust-sector-mom12-pit",
+    "evidence": "docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "marginal",
+    "note": "Sector-level 12-month momentum survives both hard gates: PIT rescore +362.7%/BoP 0.56 on point-in-time membership (vs +183%/0.58 survivorship-biased baseline) and cost-model-v2 +296.6%/BoP 0.52 even at 2x calibrated per-name costs. Held at marginal rather than pass because BOOK-stage evidence is mark-only sector weights with no executable single-name proxy — the edge is real but the tradeable expression is unproven. Verdict: incubate to forward PAPER with caveats; LIVE promotion stays gated on >=63 paper OOS days (stage-7 artifact)."
+   }
   },
   {
    "id": "sector-mom12-ls",
@@ -496,8 +517,18 @@
    "execution_notes": [
     "Retired at screen level 2026-12-15 (card edge-exhaust-candlestick-screen): the candlestick reversal premise is falsified on SET PIT daily + 1h data at the registry cost bar.",
     "Do not re-test Nison reversal rules on this universe - the detectors are reversal-only by construction and the reversal claim fails the cost bar.",
-    "Only directional hint: INVERTED bearish-label shapes (continuation after uptrend) - a momentum-family hypothesis already covered by the dead stock-mom* variants; any revival must be re-specified as continuation and scored under that contract."
-   ]
+    "Only directional hint: INVERTED bearish-label shapes (continuation after uptrend) - a momentum-family hypothesis already covered by the dead stock-mom* variants; any revival must be re-specified as continuation and scored under that contract.",
+    "TRL stage-6 verdict dead (2026-12-15, card edge-exhaust-candlestick-screen): docs/reports/trading-lifecycle/edge-exhaust-candlestick-screen/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-15",
+    "outcome": "reject",
+    "card": "edge-exhaust-candlestick-screen",
+    "evidence": "docs/reports/trading-lifecycle/edge-exhaust-candlestick-screen/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "dead",
+    "note": "SCREEN stage killed the family: 0/78 cells direction-consistent after FDR+cost+inspection across 14 candlestick patterns x {1,5,20}d horizons on daily (287 symbols) and 1h intraday (30 symbols) legs. All 8 mechanical survivors are anti-predictive continuation, not reversal alpha; the sole positive (evening_star h20) fails BH-FDR and flips sign IS->OOS. Per the TRL shortcut rule a terminal screen kill still files a stage-6 VERDICT artifact so the registry writeback path is exercised uniformly."
+   }
   }
  ],
  "multiple_testing": {
