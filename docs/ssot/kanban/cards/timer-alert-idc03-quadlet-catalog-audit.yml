@@ -1,7 +1,7 @@
 id: timer-alert-idc03-quadlet-catalog-audit
 title: Timer quadlet-catalog-audit on idc03 failing
 column: backlog
-updated: 2026-12-15 14:06
+updated: 2026-12-15 17:06
 priority: high
 tags:
 - timer-alert
@@ -353,6 +353,14 @@ comms:
 - at: 2026-12-15 14:06
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 14:36'
+- at: 2026-12-15 17:06
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-15 17:06
+  from: local
+  text: 'pub alert: card fail: timer-alert-idc03-quadlet-catalog-audit on idc03 — retry-cap auto re-arms exhausted
+    (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-4850d8a6c25af611]'
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
@@ -414,3 +422,4 @@ action:
   task_id: timer-alert-idc03-quadlet-catalog-audit-1797318358
 claim:
   since: 2026-12-15 14:05
+awaiting_action: true
