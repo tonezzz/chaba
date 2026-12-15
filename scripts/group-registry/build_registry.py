@@ -297,7 +297,21 @@ def main():
                if r in ("parent", "subsidiary", "sibling", "jv")}
     assoc_only = {t for t, (gid, r) in canon.items() if r == "associate"}
     covered = grouped | assoc_only
-    unmapped = [t for t in uni if t not in covered]
+    # renamed tickers: stale universe symbols resolve to their canonical
+    # successor's group (e.g. THCOM -> GST, renamed 2026-09)
+    talias = seed.get("ticker_aliases") or {}
+    renamed = {}
+    still = []
+    for t in [t for t in uni if t not in covered]:
+        al = talias.get(t)
+        tgt = (al.get("canonical") if isinstance(al, dict) else al) if al else None
+        if tgt and tgt in covered:
+            renamed[t] = {"canonical": tgt,
+                          "note": al.get("note") if isinstance(al, dict) else None}
+            covered.add(t)
+        else:
+            still.append(t)
+    unmapped = still
     wh = []
     uncl = []
     for t in unmapped:
@@ -314,19 +328,22 @@ def main():
         else:
             uncl.append(rec)
 
+    uni_set = set(uni)
+    mapped_u = covered & uni_set  # coverage metrics count universe only
     cov = {
         "date": a.date,
         "universe_size": len(uni),
         "set100_size": universe.get("set100") and len(universe["set100"]),
         "vi_top80_size": len(universe.get("vi_top80") or []),
         "groups": len(out_groups),
-        "tickers_in_groups": len(covered),
-        "canonical_members": len(grouped),
-        "associate_only": sorted(assoc_only),
-        "pct_universe_mapped": round(100 * len(covered) / len(uni), 1),
-        "pct_universe_canonical": round(100 * len(grouped) / len(uni), 1),
+        "tickers_in_groups": len(mapped_u),
+        "canonical_members": len(grouped & uni_set),
+        "associate_only": sorted(assoc_only & uni_set),
+        "pct_universe_mapped": round(100 * len(mapped_u) / len(uni), 1),
+        "pct_universe_canonical": round(100 * len(grouped & uni_set) / len(uni), 1),
         "widely_held_unmapped": wh,
         "unclassified": uncl,
+        "renamed_tickers": renamed,
         "no_harvest": [t for t in uni if t not in holders],
         "supplemental": seed.get("coverage", {}).get("supplemental_tickers"),
         "edges_total": len(edges),

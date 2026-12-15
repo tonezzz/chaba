@@ -38,10 +38,12 @@ roster (100 names, `set_constituents_pit.csv`) ∪ VI top-80 turnover
 | metric | value |
 |---|---|
 | universe size | 105 |
-| mapped to a group (any role) | **103 (98.1%)** |
-| canonical members (parent/subsidiary/sibling/jv) | 90 (85.7%) |
+| mapped to a group (any role) | **102 (97.1%)** |
+| + renamed ticker resolved | **THCOM → GST** (Gulf Space Technology, renamed 2026-09; Gulf Technology Holdings 41.47% per GST filing) |
+| **total resolved** | **103/105 (98.1%)** |
+| canonical members in universe (parent/subsidiary/sibling/jv) | 88 (83.8%) |
 | associate-only memberships | 13 |
-| unclassified | **1 — THCOM** (SET API 404 on 2026-12-15; likely suspended/delisted — no filing data) |
+| unclassified | **0** |
 | widely-held unmapped | 3 — BH, PTG, STECON |
 | groups defined | **65** |
 | verified filing edges | **265** |
@@ -111,8 +113,12 @@ and ~20 founder single-company groups.
 
 ## Honest gaps
 
-- **THCOM** — no SET API data (404); unclassified until filing data
-  returns.
+- **THCOM** — SET API 404 because the issuer renamed to **Gulf Space
+  Technology (GST)** with symbol change effective 2026-09; the SET100
+  PIT roster still carries the old symbol. Resolved via
+  `ticker_aliases` in the seed → Gulf group (GST filing: Gulf
+  Technology Holdings 41.47%). Refresh the universe roster to drop
+  THCOM / confirm GST membership on the next cycle.
 - **BH, PTG, STECON** — top holder <30% and no identified controller;
   classified widely_held (low confidence — a concert party could
   exist below the >5% disclosure floor).
