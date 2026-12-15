@@ -1,7 +1,7 @@
 id: decision-paid-frontier-fallback-policy-w-6cb5ea
 title: 'DECISION: paid_frontier fallback policy when devin-lane rate-limited'
 column: doing
-updated: 2026-12-15 10:00
+updated: 2026-12-15 10:02
 priority: medium
 tags:
 - dispatch
@@ -43,6 +43,8 @@ action:
     17.310s CPU time.'
   runner: mn01
   task_id: 20261215-095609-context-fleet-shared-devin-api
+  sweep:
+    stale_running: 2026-12-15 10:02
 ref: OPS-2523
 comms:
 - at: 2026-12-15 09:14
@@ -185,6 +187,10 @@ comms:
     profile/envelope), found the deeper stall cause (rate-limit deaths burn the 2-attempt cap — OPS-2449/2460/2448
     parked overnight). Raised request paid-frontier-fallback-policy-verificati-3c0193 with 4 options; recommended
     = attempt-burn fix + status quo ($0), card the paid-lane build sep'
+- at: 2026-12-15 10:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-095609-context-fleet-shared-devin-api no longer active on mn01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-15 09:55
   session: 20261215-095609-context-fleet-shared-devin-api
