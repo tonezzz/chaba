@@ -1,7 +1,7 @@
 id: nesttools-phase-4-wire-gen-tool-surfaces-382494
 title: 'NestTools phase 4: wire gen-tool-surfaces --check into CI + make lanes consume generated surfaces'
 column: doing
-updated: 2026-12-15 18:48
+updated: 2026-12-15 18:53
 brief: 'Phase 3 generators landed 2026-12-06 (OPS-1891) but phase 4 adoption is partial: generated artifacts in
   docs/ssot/generated/tool-surfaces/ are review references, not consumed by lanes, and the --check drift gate is
   not wired into tools-lint/CI. This is the highest-leverage tool-federation item — it stops surface drift at the
@@ -107,6 +107,13 @@ comms:
     landed in ssot.mcp.yml without regen) + michael-ha missing ssot.mcp-wrappers binding. Plan: --repo-only CI flag,
     devin-lane adoption via generate-mcp-config.py consuming mcpServers.<host>.json artifact, regen artifacts, wire
     ssot.yml+ci-standard+pre-commit.'
+- at: 2026-12-15 18:53
+  from: devin
+  text: 'DONE (commit 37703a0a983 on dispatch branch, not pushed). --check --repo-only wired into ssot.yml workflow
+    + ci-standard.sh + .husky/pre-commit (both devin hosts); live drift stays with scheduled idc03 job. Drift audit:
+    regenerated stale tony_omen/tony_dell artifacts (SEC-2125 allowlist reroute), fixed ssot.mcp-wrappers.yml (added
+    michael-ha/mcp-health/icloud allowlist rows, ssh wrappers -> legacy) — verified vs live mcp_config.json on both
+    hosts, 0 failures. Devin lane adopted: generate-mcp-con'
 ref: OPS-2591
 claim:
   since: 2026-12-15 18:44
