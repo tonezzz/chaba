@@ -1,0 +1,93 @@
+id: ops-geopolitical-risk-study
+title: Geopolitical risk factor study — event taxonomy, country-exposure matrix, hypothesis battery
+column: backlog
+updated: 2026-12-15 15:27
+priority: high
+tags:
+- research
+- geopolitics
+- risk
+- vi-quant
+spec: 'Tony ask 2026-12-15: wars/conflict/accidents/sanctions/tax-walls/tensions — how to find country-business
+  relations, define theory, and test thoroughly. Same catalog->event-study machinery as OPS-2490 (tech-shock, done)
+  but a full risk-factor framework.
+
+
+  PART 1 — EVENT TAXONOMY (the catalog schema):
+
+  - hot_conflict (war, military strike, blockade)
+
+  - sanctions/export_controls (OFAC SDN additions, entity lists, export bans)
+
+  - trade_tax_wall (tariffs, import duties, VAT/excise changes, local-content rules)
+
+  - political_tension (diplomatic incidents, elections, coups-adjacent, regulatory whiplash)
+
+  - accident_disaster (industrial accident, fire, spill, outage, mine/plant closure)
+
+  - sovereign_stress (capital controls, debt distress, currency crisis)
+
+  - Each event: date, type, severity 1-3, geography, affected sectors/countries, source_url, catalog_id.
+
+
+  PART 2 — COUNTRY/BUSINESS RELATION MAPPING (the exposure matrix, company x country/sector):
+
+  - revenue_geography: segment reporting % by region (SET annual reports, US 10-K geographic segments)
+
+  - trade_exposure: export destinations + import sources (UN Comtrade, Thai customs); import-dependent vs export-dependent
+  flag
+
+  - sanction_sensitivity: entity-list exposure (OFAC/EU/UN), dual-use goods, banking corridors
+
+  - asset_location: factories/mines/HQ geography
+
+  - ownership_political: REUSE group registry OPS-2525 (state/military/foreign_controller tags already being harvested)
+
+  - fx_commodity: USD/THB, oil, gold sensitivity
+
+  - Deliverable: exposure matrix YAML/JSON + per-company exposure scores; pilot hand-map 5 names (PTT, AOT, CPALL,
+  DELTA, one US name) to validate the schema before scaling.
+
+
+  PART 3 — THEORY/HYPOTHESES (each pre-registered before testing):
+
+  - H1 mapping validity: direct-exposure names show CAR on event day, non-exposed don''t
+
+  - H2 sanctions: targeted-country firms underperform global peers post-listing
+
+  - H3 trade war: import-dependent sectors (TH auto parts, electronics assembly) hurt by tariff events
+
+  - H4 conflict proximity: defense names up, tourism/leisure down on Middle-East/East-Asia events
+
+  - H5 accident: company-specific drop but sector peers positive (capacity reallocation — same shape as tech-shock
+  peer finding)
+
+  - H6 Thailand transmission: SET beta/foreign-flow sensitivity to global political events (weaker expected — test
+  honestly)
+
+  - H7 regulatory shocks: sector re-rating with lag, not day-0
+
+
+  PART 4 — SYSTEM:
+
+  - Event catalog: GDELT (free, global, geo/theme/tone metadata) as primary source + ACLED for conflict + OFAC SDN
+  diffs for sanctions; JSONL append-mostly like tech-shock catalog; quarterly source reviews
+
+  - Event-study engine: reuse existing CAR machinery (abnormal returns, pre-window [-10d,0] for anticipation, mechanical-baseline
+  correction, random-pair controls)
+
+  - Phases: (1) taxonomy+exposure pilot, (2) catalog build 2015-2026 target 100+ events, (3) hypothesis battery,
+  (4) wiki lesson + benchmark (catalog size vs % events with detectable impact)
+
+
+  HONEST CAVEATS to bake in: wars are telegraphed (anticipation window mandatory), events overlap/confound, small-n
+  per type, Thailand transmission likely weak (tech-shock precedent). Report negative results as findings.
+
+
+  Refs: experiments/tech-shock-events/ (OPS-2490 catalog+report pattern), docs/reports/tech-shock-events-2026-12-14.md,
+  OPS-2525 group registry, ssot for GDELT/ACLED access notes.'
+ref: OPS-2558
+comms:
+- at: 2026-12-15 15:27
+  from: tony
+  text: card captured via board-api
