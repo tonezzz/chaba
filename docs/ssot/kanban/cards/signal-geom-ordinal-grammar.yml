@@ -1,7 +1,7 @@
 id: signal-geom-ordinal-grammar
 title: 'Ordinal grammar screen: SAX/n-gram market states -> Markov regime transitions'
 column: doing
-updated: 2026-12-15 23:34
+updated: 2026-12-15 23:38
 brief: SAX-discretize daily returns into letters; learn n-gram (n=3-5) transition probabilities on SET index + goldTHB;
   test whether specific ordinal patterns predict forward returns/vol beyond what entropy features give. Nonparametric
   'market vocabulary' — complements MED-2575 determinism screen.
@@ -78,6 +78,13 @@ comms:
     by a loop bug (ret20 computed twice, realized-vol target never evaluated) + 1199 dup rows. Ported script into
     experiments/trading-strategy-eval/ordinal_grammar.py with fix + pooled-BH + Markov grammar dump; rerunning full
     grid now.
+- at: 2026-12-15 23:38
+  from: devin
+  text: 'DONE (dispatch 25691215-233117). Prior /tmp run had dropped the rv20 leg (loop bug, ret20 computed twice)
+    — fixed, reran full grid: 4,809 cells, pooled-BH + 70/30 holdout. Report: docs/reports/edge-exhaust/ordinal-grammar-2026-12-15.md
+    (+ json/grid.gz/grammar/summary companions), script experiments/trading-strategy-eval/ordinal_grammar.py. Headline:
+    rv20 vol states PASS on SET/MAI/DXY (quiet patterns -17..-33% rel vol; whipsaw +vol — vol clustering as vocabulary);
+    returns only on MAI, downside-s'
 claim:
   since: 2026-12-15 23:30
   session: 25691215-233117-on-tony-dell-implement-sax-40-
