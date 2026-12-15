@@ -1797,9 +1797,11 @@ def guard(card: dict) -> dict:
 # kanban-dispatch's local drain and runner-agent's remote claim — so a
 # card's position doesn't depend on which host picks it up:
 #
-#   1. starvation tier — a card whose `updated` is >= starve_hours old
-#      claims ahead of every fresh card regardless of priority
-#      (priority is a bias, not a ban; starve_hours <= 0 disables)
+#   1. starvation tier — a card whose queue-entry stamp
+#      (action.queued_at, else `updated` for pre-stamp cards) is
+#      >= starve_hours old claims ahead of every fresh card regardless
+#      of priority (priority is a bias, not a ban; starve_hours <= 0
+#      disables)
 #   2. priority rank — high > medium > absent/unknown > low (the map
 #      render-board.py uses for the board's "next-up" column order)
 #   3. `updated` oldest-first
@@ -1825,14 +1827,37 @@ def card_updated_ts(card: dict) -> float:
     return 0.0
 
 
+def stamp_queued(action: dict) -> None:
+    """action.queued_at = epoch of the transition INTO status=queued.
+    claim_sort_key's starvation tier measures queue age from this
+    stamp, not card.updated — every defer-note/comms write bumps
+    `updated` and used to reset the starvation clock, so
+    chronically-deferred cards never reached the starve tier
+    (audit 2026-12-15 S5). Every status->queued writer calls this."""
+    action["queued_at"] = int(time.time())
+
+
+def _queued_ts(value) -> float:
+    """action.queued_at as epoch seconds; 0 when absent/unparseable."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def claim_sort_key(card: dict, starve_hours: float = 12.0,
                    now_ts: float | None = None) -> tuple:
-    """(starved?, priority rank, updated) — smaller claims first. A card
-    with no readable `updated` can't prove its age, so it never takes
-    the starvation tier (it still wins its own rank's oldest-first)."""
+    """(starved?, priority rank, updated) — smaller claims first. Starve
+    age measures action.queued_at (queue-entry epoch) when present,
+    falling back to `updated` for cards queued before the stamp
+    existed; a card that can't prove its age never takes the
+    starvation tier (it still wins its own rank's oldest-first)."""
     upd = card_updated_ts(card)
-    starved = (starve_hours > 0 and upd > 0 and
-               (time.time() if now_ts is None else now_ts) - upd
+    a = card.get("action")
+    qts = _queued_ts(a.get("queued_at")) if isinstance(a, dict) else 0.0
+    age_ts = qts or upd
+    starved = (starve_hours > 0 and age_ts > 0 and
+               (time.time() if now_ts is None else now_ts) - age_ts
                >= starve_hours * 3600)
     rank = PRIORITY_RANK.get(
         str(card.get("priority") or "").strip().lower(), 2)
@@ -2414,6 +2439,7 @@ REPO_TESTS = {
               "tests/board/test_merge_sweep.py "
               "tests/board/test_dispatch_repos_registry.py "
               "tests/board/test_claim_order.py "
+              "tests/board/test_claim_cycle_races.py "
               "tests/board/test_runner_push_guard.py "
               "tests/board/test_worktree_gc.py "
               "tests/board/test_board_api_mutations.py "

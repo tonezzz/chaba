@@ -95,6 +95,10 @@ os.environ.setdefault("DISPATCH_PERMISSION_MODE", "dangerous")
 API = os.environ.get("BOARD_API", "http://127.0.0.1:8787")
 HOST = os.uname().nodename
 SESSION = f"kanban-dispatch@{HOST}"
+# Whole-run mutex path (audit S10) — _run_mutex() explains the race.
+RUN_LOCK = Path(os.environ.get(
+    "KANBAN_DISPATCH_RUN_LOCK",
+    f"/tmp/kanban-dispatch-run-{os.getuid()}-{HOST}.lock"))
 INDEX_FILE = Path(os.environ.get(
     "KANBAN_DISPATCH_INDEX",
     f"/tmp/kanban-dispatch-index-{os.getuid()}-{HOST}.json"))
@@ -490,34 +494,6 @@ def bump_claims(state_file: Path) -> None:
     state_file.write_text(json.dumps(st))
 
 
-def _blocker_released(blocker_id: str) -> bool:
-    """blocked_by gate: released when the blocker card finished without
-    a failed merge (dependents need its code on origin), or when a
-    manual blocker was closed (column=done). Missing file = released."""
-    bp = CARD_DIR / f"{blocker_id}.yml"
-    if not bp.exists():
-        return True
-    b = load_card(bp)
-    if b.get("column") == "done":
-        return True
-    ba = _act(b)
-    return ba.get("status") == "done" and ba.get("verified") is not False
-
-
-def _blocker_released(blocker_id: str) -> bool:
-    """blocked_by gate: released when the blocker card finished without
-    a failed merge (dependents need its code on origin), or when a
-    manual blocker was closed (column=done). Missing file = released."""
-    bp = CARD_DIR / f"{blocker_id}.yml"
-    if not bp.exists():
-        return True
-    b = load_card(bp)
-    if b.get("column") == "done":
-        return True
-    ba = _act(b)
-    return ba.get("status") == "done" and ba.get("verified") is not False
-
-
 def runner_reachable(host: str) -> bool:
     r = sh(["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
             host, "true"], timeout=15)
@@ -534,6 +510,7 @@ def requeue_dead(path: Path, host: str) -> str:
         if a.get("status") != "running" or a.get("runner") != host:
             return "resolved itself"
         a["status"] = "queued"
+        dr.stamp_queued(a)
         a.pop("runner", None)
         a.pop("task_id", None)
         _ensure_claim(card).pop("session", None)
@@ -804,6 +781,7 @@ def _fail_or_requeue(card: dict, why: str) -> str:
     max_att = dr.dispatch_attempt_cap(card)
     if os.environ.get("KANBAN_AUTORETRY", "1") != "0" and att < max_att:
         a["status"] = "queued"
+        dr.stamp_queued(a)
         a.pop("runner", None)
         a.pop("task_id", None)
         if card.get("column") != "done":
@@ -916,6 +894,7 @@ def maybe_auto_rearm(path: Path, card: dict, retry_cap: int) -> str:
     a.pop("verified", None)
     a.pop("merge_pending", None)
     a.pop("cap_parked_at", None)
+    dr.stamp_queued(a)
     _ensure_claim(card).pop("session", None)
     if card.get("column") in ("done", "review", "doing"):
         card["column"] = "backlog"
@@ -1245,20 +1224,60 @@ def start_pending(path: Path) -> str:
     granted, why = devin_lane_acquire(cid)
     if not granted:
         return _lane_defer_revert(path, cid, why)
-    r = sh([DISPATCH, "start", repo, task], timeout=120, env=env)
+    started = time.time()
+    launch_err = ""
+    try:
+        r = sh([DISPATCH, "start", repo, task], timeout=120, env=env)
+    except Exception as e:
+        # timeout/OSError — cmd_start systemd-runs the unit BEFORE it
+        # echoes the task id, so a slow fetch/worktree/preflight can
+        # strand a LIVE session whose id we never saw (audit S2). An
+        # uncaught raise here used to kill the whole drain pass.
+        r = None
+        launch_err = f"{type(e).__name__}: {e}"
+    if r is None or r.returncode != 0 or not (r.stdout or "").strip():
+        # Recover the task id from the task dir before failing the
+        # claim — requeueing a card whose session is actually running
+        # double-launches it on the next pass. Any post-mkdir crash
+        # leaves prompt.txt ('kanban card <cid>' rail) or meta.json
+        # (card field) naming this card; a pre-mkdir crash left
+        # nothing and is safe to requeue.
+        tid = _recover_task_id(cid, started)
+        if tid:
+            r = subprocess.CompletedProcess(
+                DISPATCH, 0, stdout=tid + "\n", stderr="")
+            launch_err = ""
+        elif r is None:
+            # nothing launched that we can find — free the lease
+            # (network stays outside the card flock) and run the
+            # dead-claim lifecycle instead of dying mid-'starting'.
+            devin_lane_release(cid, ok=False)
+            return _start_crash_revert(path, cid, launch_err)
+        # rc!=0 / empty-stdout with no recoverable task dir: the failed
+        # result stands — apply() fails the claim honestly (no more
+        # IndexError on stdout[-1]).
 
     def apply():
         card = load_card(path)  # re-read — API may have touched the card
         a = _ensure_act(card)
-        if r.returncode != 0:
-            why = f"dispatch failed: {(r.stderr or r.stdout).strip()[:300]}"
+        # Ownership guard (audit S1): devin-dispatch start ran ~120s
+        # unlocked — a held/retried/reclaimed card must not be
+        # overwritten with this attempt's running stamp. Same rule
+        # _lane_defer_revert already applies.
+        if a.get("status") != "starting" or a.get("runner") != HOST:
+            return "claim moved on — write-back skipped"
+        out_lines = r.stdout.strip().splitlines()
+        task_id = out_lines[-1].strip() if out_lines else ""
+        if r.returncode != 0 or not task_id:
+            detail = (r.stderr or r.stdout or "").strip()[:300]
+            why = (f"dispatch failed: {detail}" if detail
+                   else "dispatch failed: empty output")
             a["result"] = why
             verdict = _fail_or_requeue(card, why)
             comms_add(card, "chaba",
                       f"dispatch failed — {verdict}: {why[:160]}")
             save_card(path, card)
             return "dispatch failed"
-        task_id = r.stdout.strip().splitlines()[-1].strip()
         a["status"] = "running"
         a["task_id"] = task_id
         a["runner"] = HOST
@@ -1282,12 +1301,70 @@ def start_pending(path: Path) -> str:
         save_card(path, card)
         return f"dispatched {task_id}"
     out = _with_lock(apply)
-    if out == "dispatch failed":
+    if out == "dispatch failed" or (
+            out == "claim moved on — write-back skipped"
+            and r is not None and r.returncode != 0):
         # lease release stays OUTSIDE the card flock — the semaphore
         # POST is network, and network under the lock is the 2026-11-17
         # convoy rule. Idempotent/no-op when acquire failed open.
+        # 'claim moved on' + rc==0 means a session DID launch for a
+        # card another owner now manages — the lease stays (TTL-bound)
+        # rather than freeing a slot a live session still occupies.
         devin_lane_release(cid, ok=False)
     return out
+
+
+def _recover_task_id(cid: str, since: float) -> str:
+    """Task id for a devin-dispatch start that crashed/timed out AFTER
+    cmd_start created the task dir — prompt.txt carries the
+    'kanban card <cid>' rail, meta.json the card field. Returns ''
+    when nothing new claims this card (the safe requeue case)."""
+    root = Path(os.environ.get(
+        "DISPATCH_DIR",
+        str(Path.home() / ".local/share/devin-dispatch"))) / "tasks"
+    try:
+        dirs = [d for d in root.iterdir() if d.is_dir()]
+    except OSError:
+        return ""
+    for d in dirs:
+        for probe in (d / "meta.json", d / "prompt.txt"):
+            try:
+                if probe.stat().st_mtime < since - 1:
+                    continue
+                text = probe.read_text(errors="replace")
+            except (OSError, ValueError):
+                continue
+            if probe.name == "meta.json":
+                try:
+                    if str(json.loads(text).get("card") or "") == cid:
+                        return d.name
+                except Exception:
+                    pass
+            elif f"kanban card '{cid}'" in text:
+                return d.name
+    return ""
+
+
+def _start_crash_revert(path: Path, cid: str, err: str) -> str:
+    """Phase-B launch crash (devin-dispatch start raised — timeout,
+    OSError, audit S2): the card sits 'starting' with its attempt
+    already burned. Route it through the standard dead-claim lifecycle
+    — _fail_or_requeue requeues under the cap or parks failed — instead
+    of leaving 'starting' for the next pass to burn attempts+1 and
+    possibly double-launch."""
+    def apply():
+        card = load_card(path)  # re-read — API may have touched it
+        a = _ensure_act(card)
+        if a.get("status") != "starting" or a.get("runner") != HOST:
+            return "claim moved on — nothing to revert"
+        why = f"dispatch start crashed: {err[:200]}"
+        a["result"] = why
+        verdict = _fail_or_requeue(card, why)
+        comms_add(card, "chaba",
+                  f"dispatch start crashed — {verdict}: {err[:160]}")
+        save_card(path, card)
+        return "dispatch start crashed"
+    return _with_lock(apply)
 
 
 def _lane_defer_revert(path: Path, cid: str, why: str) -> str:
@@ -1305,6 +1382,7 @@ def _lane_defer_revert(path: Path, cid: str, why: str) -> str:
             return "claim moved on — nothing to revert"
         a["attempts"] = max(0, int(a.get("attempts") or 0) - 1)
         a["status"] = "queued"
+        dr.stamp_queued(a)
         a.pop("runner", None)
         a.pop("task_id", None)
         _ensure_claim(card).pop("session", None)
@@ -1338,6 +1416,15 @@ def merge_pending_one(path: Path) -> str:
     def apply():
         card = load_card(path)
         a = _act(card)
+        # Ownership guard (audit S4): close_out ran for minutes
+        # unlocked — a mid-merge do=retry/hold re-queued the card and
+        # cleared merge_pending; stamping this attempt's verified/merge
+        # state onto the NEW cycle would corrupt it. Only the
+        # done+merge_pending state this pass set may be written back
+        # (merge-sweep's own stamp/requeue clears the marker first and
+        # correctly bails here too).
+        if a.get("status") != "done" or not a.get("merge_pending"):
+            return "claim moved on — merge write-back skipped"
         a.pop("merge_pending", None)
         if res.get("merged"):
             # verified = "the dispatch delivered": a merge whose session
@@ -1379,6 +1466,7 @@ def merge_pending_one(path: Path) -> str:
                        "merge/goals failed")[:280]
                 a["last_failure"] = why
                 a["status"] = "queued"
+                dr.stamp_queued(a)
                 a.pop("runner", None)
                 a.pop("task_id", None)
                 # requeued = claimable, not in-flight — the card goes
@@ -1598,7 +1686,30 @@ def verdict_pass() -> None:
         print(f"warn: verdict_pass failed: {e}")
 
 
+def _run_mutex():
+    """Whole-run mutex (audit S10): a manual `kanban-dispatch.py`
+    overlapping the timer pass can both phase-A claim the same
+    'starting' card — mark_start is not idempotent across processes
+    (attempts+1, two devin-dispatch starts; the unit-id differs so
+    systemd's same-unit skip doesn't help). Non-blocking flock: the
+    loser gets None and exits; the winner's pass covers the queue.
+    Caller holds the returned file for the run's duration."""
+    lf = RUN_LOCK.open("w")
+    try:
+        fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lf.close()
+        return None
+    return lf
+
+
 def main() -> int:
+    # S10 run mutex — held for the whole pass (phase A claim + phase B
+    # starts/merges); released when this frame's local drops at return.
+    run_lf = _run_mutex()
+    if run_lf is None:
+        print("another kanban-dispatch pass holds the run lock — exiting")
+        return 0
     starts, merges, remote = [], [], []
     lane_releases = []  # (cid, ok) — devin-lane lease frees, flushed
                         # in phase B: the release POST is network and

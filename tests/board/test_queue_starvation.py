@@ -304,6 +304,11 @@ class DispatchSkipLogTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = _load("kanban-dispatch.py")
+        # runner-agent's import leaks BOARD_API=<live idc03> into
+        # os.environ — without this the module's /devin-lane status
+        # POST hits the real fleet semaphore and a live rate-limit
+        # hold makes main() exit before the skip log under test.
+        cls.mod.DEVIN_LANE_ON = False
 
     def test_manual_queued_card_logs_skip(self):
         m = self.mod
@@ -517,6 +522,7 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = _load("kanban-dispatch.py")
+        cls.mod.DEVIN_LANE_ON = False  # same live-API leak guard
 
     def _run(self, *cards):
         import yaml

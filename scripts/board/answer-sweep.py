@@ -621,6 +621,10 @@ def apply_verb(card: dict, verb: str) -> str:
             a.setdefault("last_failure", reason)
             return f"DEFER:{reason}"
         a["status"] = "queued"
+        if dr is not None:
+            dr.stamp_queued(a)
+        else:
+            a["queued_at"] = int(datetime.now().timestamp())
         a.pop("runner", None)
         a.pop("task_id", None)
         a.pop("verified", None)
@@ -630,6 +634,10 @@ def apply_verb(card: dict, verb: str) -> str:
         return "queued for processing"
     if verb == "retry":
         a["status"] = "queued"
+        if dr is not None:
+            dr.stamp_queued(a)
+        else:
+            a["queued_at"] = int(datetime.now().timestamp())
         prev = a.pop("result", None)
         # Same contract as board-api do_action retry: only failure-
         # looking results become last_failure — a clean 'exit=0 …'
