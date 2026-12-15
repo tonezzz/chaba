@@ -1,7 +1,7 @@
 id: edge-exhaust-candlestick-screen
 title: 'Edge-exhaustion: candlestick-pattern family screen (tooling exists, no verdict yet)'
 column: backlog
-updated: 2026-12-15 15:50
+updated: 2026-12-15 16:51
 brief: scripts/candle-backtest.py was promoted to repo tooling (OPS-2096) but no strategy verdict exists - candlestick
   patterns are an untested family in the registry. Cheap screen on daily + 1h SET data before deciding whether it
   deserves a registry slot.
@@ -50,3 +50,12 @@ comms:
 
 
     8 cells ''survive'' but they are O'
+- at: 2026-12-15 16:51
+  from: devin
+  text: 'FOLLOW-UP: re-screened with clustered_edge (daily collapse + Newey-West h-1, commit 4982bddcc55) — the
+    honest-inference version. Artifact ~/set-eval/paper/candle_screen_clustered_2026-12-15.json.
+
+
+    RESULT: v1 edges shrank ~50-75% under daily collapse (e.g. shooting_star h5 +0.39%->+0.15%, h20 falls below
+    cost threshold). Only ONE of 42 cells clears the 0.3% cost bar: evening_star h20 edge +1.04%/t=1.99/p=0.047
+    — and with 42 cells tested, ~2 false positives at p<0.05 are expected; it does NOT surv'
