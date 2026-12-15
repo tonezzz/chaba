@@ -37,6 +37,70 @@ RECENT_BG, RECENT_COST = POS["recent_bg"], POS["recent_cost"]
 ASKS = POS["asks"]               # [(usd_per_bg, bg), ...]
 USD_LOTS = POS["usd_lots"]        # [{"usd", "at"}, ...] held sell proceeds
 FLOOR_THB_BG = POS["floor_thb_bg"]
+
+# OPS-2420: informational jump-hazard line — latest abs2/h5 row per leg.
+# lr/evt/ens3 = score_h5 / score_evt_h5 / score_ens3_h5 percentiles.
+# evt percentile saturates at 1.0 in persistent high-vol regimes, so
+# p_evt_h5 (raw exceedance prob) is appended when it pins >=0.995.
+# Informational only: NOT part of the change signature — hazard flips
+# alone never trigger a re-post.
+HAZARD_DIR = Path(__file__).resolve().parent.parent / "data"
+HAZARD_FILES = {"U": "jump_hazard_abs2.csv",
+                "THB": "jump_hazard_thb_abs2.csv"}
+HAZARD_STALE_D = 2
+
+
+def _tail_row(path: Path) -> dict | None:
+    """Last CSV row as dict — header line + tail-seek (files ~9k rows)."""
+    try:
+        with path.open() as f:
+            header = f.readline().strip().split(",")
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 65536))
+            lines = f.read().strip().splitlines()
+        if not lines:
+            return None
+        return dict(zip(header, lines[-1].split(",")))
+    except Exception:
+        return None
+
+
+def hazard_line(today) -> str | None:
+    parts, sat = [], []
+    for leg, fn in HAZARD_FILES.items():
+        row = _tail_row(HAZARD_DIR / fn)
+        if not row:
+            parts.append(f"{leg} n/a")
+            continue
+        try:
+            age = (today - datetime.strptime(
+                row.get("date", ""), "%Y-%m-%d").date()).days
+        except Exception:
+            age = 999
+        if age > HAZARD_STALE_D:
+            parts.append(f"{leg} stale")
+            continue
+        try:
+            lr = float(row["score_h5"])
+            evt = float(row["score_evt_h5"])
+            ens = float(row["score_ens3_h5"])
+        except (KeyError, TypeError, ValueError):
+            parts.append(f"{leg} n/a")
+            continue
+        parts.append(f"{leg} {lr:.2f}/{evt:.2f}/{ens:.2f}")
+        if evt >= 0.995:
+            try:
+                sat.append(f"{leg} p_evt "
+                           f"{float(row['p_evt_h5']):.3f}")
+            except (KeyError, TypeError, ValueError):
+                pass
+    if not parts:
+        return None
+    line = "hz abs2/h5 lr/evt/ens3 " + " | ".join(parts)
+    if sat:
+        line += " (evt pinned — " + ", ".join(sat) + ")"
+    return line
 CLIP_BG = 5.0
 BUY_OFFSETS = (0.0, -0.004, -0.008)     # eval_steps BUY_OFFSETS
 BUY_W = (0.4, 0.3, 0.3)
@@ -222,6 +286,9 @@ def main():
     if lab_stale:
         lines.append(f"WARN lab daily stale (last {lab_last}) — "
                      f"bias may be wrong")
+    hz = hazard_line(today)
+    if hz:
+        lines.append(hz)
 
     if b == "ACCUMULATE":
         lines.append(f"SUGGEST BUY ladder — {CLIP_BG:.0f} BG clip:")
