@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/ha-dashboard-deploy.yml",
+  "purpose": "Promote the checked-in chaba-admin 'hosts' Lovelace view snapshot into the live HA dashboard on tony-omen (probe -> backup -> promote -> verify).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Mutation safety follows the change procedure: dry-run probe first, timestamped backup of .storage/lovelace.chaba_admin before any write, post-write entity verification via HA REST API.",
+    "Token never enters play vars/logs: read from 0600 file by helper and via slurp with no_log; bearer extraction is no_log.",
+    "--check mode never touches the live dashboard (all websocket/API tasks gated on not ansible_check_mode) — correct preview semantics.",
+    "Every task is scoped to inventory_hostname == 'tony-omen', matching host-roles SSOT (tony-omen = primary web/HA host); snapshot src docs/home-assistant/dashboards/chaba-admin-current.json and helper scripts/home-assistant/promote-views.py both exist.",
+    "Companion host-load-guard.yml --tags ha telemetry documented in header; dashboard SSOT ssot.home-assistant.dashboards.yml records the hosts view path."
+  ],
+  "drift_or_risk": [
+    "No ansible_limit assert (unlike gemini-context-cache-proof.yml) — a bare run is harmless because all tasks are gated to tony-omen, but an explicit --limit assert would match the stated 'ALWAYS pass --limit' usage contract.",
+    "No *_approved approval var: mutation is gated only by non-check mode + tony-omen scoping. For a single-user HA dashboard promote this is proportionate, but if the play grows (multi-view/multi-host) it should adopt the standard approval var."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook + rubric SSOTs + ssot.home-assistant.dashboards.yml view records; yaml.safe_load parse OK; verified snapshot/helper/token-file paths referenced exist in repo"
+}
