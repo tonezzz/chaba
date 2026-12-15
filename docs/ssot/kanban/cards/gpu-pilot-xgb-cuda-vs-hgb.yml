@@ -1,7 +1,7 @@
 id: gpu-pilot-xgb-cuda-vs-hgb
 title: 'GPU pilot: xgboost-cuda vs sklearn-HGB on walk-forward kernel'
 column: doing
-updated: 2026-12-15 08:51
+updated: 2026-12-15 09:38
 spec: 'Pilot GPU libraries on tony-omen (GTX1650 4GB, CC7.5, driver 595; torch+cu130 already working in ~/.venvs/{ada-whisper,diarize,thai-tts})
   for the gold jump-hazard project (OPS-2437 lineage).
 
@@ -45,3 +45,10 @@ comms:
 
     Verdict: CUDA transfer overhead eats the GPU gain at 1260x30 — sequential walk-forward has no batching advantage,
     ex'
+- at: 2026-12-15 09:38
+  from: devin
+  text: 'CORRECTION (2026-12-15, via BEN-2520 fleet bench): the phase-1 finding ''xgboost-hist CPU 2.1x faster than
+    sklearn-HGB'' was measured on an idle omen and does NOT replicate under fleet-realistic load. Fleet bench on
+    pinned fixtures: dell (load~30) xgb-cpu 53.6s vs sklearn-HGB 0.91s; omen xgb-cpu bimodal median 3.83s/min 0.33s;
+    macbook ~tie 0.33s. xgb-cuda on omen 0.46s ~ sklearn-HGB 0.54s — GPU still no-pay for tabular GBDT at 1260x30.
+    Verdict unchanged (GPU not for GBDT; role = DL retry only) but'
