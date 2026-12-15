@@ -1,8 +1,8 @@
 id: repo-sync-recover-wip-rescue-reverts-tra-d05a83
 title: repo-sync-recover WIP-rescue reverts tracked lab data CSVs — gold-thb-usd outputs wiped each full-recover
   run
-column: doing
-updated: 2026-12-15 23:14
+column: review
+updated: 2026-12-15 23:18
 priority: medium
 tags:
 - git
@@ -402,9 +402,35 @@ comms:
     on master and strictly stronger. Landed the residual gaps as 15ebe09d82b: repo_sync_preserve_paths gains :(glob)experiments/*/data/**
     (all experiments, verified vs git diff/checkout) + preserve_failed guard — result JSON marks total re-apply
     failure and board notify lists preserve_fail'
+- at: 2026-12-15 23:18
+  from: tony-omen
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-230930-found-via-lab-usd-thb-stale-si/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 23:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 23:18
+  from: chaba
+  text: pushed dispatch/20261215-230930-found-via-lab-usd-thb-stale-si to origin
+- at: 2026-12-15 23:18
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 23:18
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 97.9s)
+- at: 2026-12-15 23:18
+  from: chaba
+  text: auto-merged 18ccf4ab (dispatch/20261215-230930-found-via-lab-usd-thb-stale-si) → origin/master
+- at: 2026-12-15 23:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-230930-found-via-lab-usd-thb-stale-si,
+    branch dispatch/20261215-230930-found-via-lab-usd-thb-stale-si'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -417,13 +443,13 @@ action:
   last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service:
     Failed with result ''exit-code''. | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service: Consumed
     3.151s CPU time.'
-  result: 'exit=0 /share/devin-dispatch/tasks/20261215-110427-found-via-lab-usd-thb-stale-si/transcript.json | devin-task-20261215-110427-found-via-lab-usd-thb-stale-si.service:
-    Consumed 58.177s CPU time over 5min 45.351s wall clock time, 427.1M memory peak.'
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-230930-found-via-lab-usd-thb-stale-si/transcript.json | devin-task-20261215-230930-found-via-lab-usd-thb-stale-si.service:
+    Consumed 1min 38ms CPU time over 5min 15.511s wall clock time, 1.2G memory peak.'
   runner: tony-omen
   task_id: 20261215-230930-found-via-lab-usd-thb-stale-si
+  verified: true
 claim:
   since: 2026-12-15 23:08
-  session: 20261215-230930-found-via-lab-usd-thb-stale-si
 review_kind: verify
 requests:
 - id: merge-conflict
