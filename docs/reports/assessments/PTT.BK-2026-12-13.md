@@ -1,7 +1,7 @@
 ---
 sym: PTT.BK
 date: 2026-12-13
-verdict: ""
+verdict: "watch"
 generated_by: scripts/vi-assess.py
 ---
 
@@ -67,8 +67,11 @@ Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does t
 
 ## 5. VERDICT (human)
 
-- Decision: `[ ] buy`  `[ ] watch`  `[ ] reject`
-- Size / entry plan:
-- What would change my mind:
-
-<!-- fill `verdict:` in the front-matter too — the aggregator reads it for the verdict-vs-returns calibration (same method as vi-flags-backtest) -->
+- Decision: `[ ] buy`  `[x] watch`  `[ ] reject`
+- Size / entry plan: paper-track only — no position
+- What would change my mind: dividend staying funded through the
+  energy-transition pressure on refining + cash build allowing
+  buybacks/special dividends. Political adjacency is the unpriced
+  risk — every administration renegotiates its deals. First
+  quasi-sovereign name in the verdict set — baseline judgment
+  before OPS-2463 political-alignment cluster data arrives.
