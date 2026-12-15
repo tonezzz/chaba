@@ -44,7 +44,7 @@ YEAR_URL = "https://siamchart.com/downloads/set-archive_EOD.zip"
 YEAR_PATH = Path("/tmp/fdi-set-archive-year.zip")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 EXTRA = ["SET", "SET50", "SET100", "SETHD", "MAI"]
-SET50_SRC = (ROOT.parent.parent / "gold-thb-usd-causality" / "live" /
+SET50_SRC = (ROOT.parent / "gold-thb-usd-causality" / "live" /
              "fetch_set50_stocks.py")
 
 

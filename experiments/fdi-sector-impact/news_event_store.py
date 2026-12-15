@@ -35,6 +35,7 @@ CATDIR = ROOT / "catalog"
 CAND = DATA / "news_candidates.jsonl"
 PROMOTED = DATA / "news_candidates_promoted.txt"
 DISMISSED = DATA / "news_candidates_dismissed.txt"
+INGESTED = DATA / "news_candidates_ingested.txt"
 
 DIRECTIONS = {"bullish", "bearish", "neutral"}
 MARKETS = {"th", "us"}
@@ -238,3 +239,97 @@ def dismiss(cid: str) -> None:
     if find_candidate(cid) is None:
         raise ValueError(f"unknown candidate cid {cid!r}")
     mark(cid, "dismissed")
+
+
+# --- ingest door (OPS-2616) -----------------------------------------
+# Primary-source producers on other hosts (SET newswire via tony-dell
+# playwright, etc.) can't write this gitignored file directly — they
+# POST records to board-api /news-candidates which lands here. cid
+# dedupe covers BOTH this ingest path and rows the idc03 RSS feeder
+# appended directly, so replays never double-land.
+
+_INGEST_SCAN = {"off": -1, "cids": set()}
+
+
+def _pool_cids(path: Path = CAND) -> set:
+    """Cids of every candidate already in the pool. The file is
+    append-only, so we parse only bytes past the last offset — the
+    first call scans once, later calls are incremental. A partial
+    trailing line (mid-append read) is left for the next scan."""
+    try:
+        size = path.stat().st_size if path.exists() else 0
+    except OSError:
+        size = 0
+    if _INGEST_SCAN["off"] == -1 or size < _INGEST_SCAN["off"]:
+        _INGEST_SCAN["off"], _INGEST_SCAN["cids"] = 0, set()
+    if size == _INGEST_SCAN["off"]:
+        return _INGEST_SCAN["cids"]
+    with open(path, "rb") as f:
+        f.seek(_INGEST_SCAN["off"])
+        blob = f.read()
+    end = blob.rfind(b"\n")
+    if end < 0:
+        return _INGEST_SCAN["cids"]
+    _INGEST_SCAN["off"] += end + 1
+    for line in blob[:end + 1].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            _INGEST_SCAN["cids"].add(cid_of(json.loads(line)))
+        except (ValueError, AttributeError):
+            continue
+    return _INGEST_SCAN["cids"]
+
+
+def ingest(records, path: Path = CAND) -> dict:
+    """Validate + append candidate records; cid-deduped against the
+    ingest-seen file AND every cid already in the pool.
+
+    Each record needs at least `title`; `market` must be th|us when
+    present (missing -> 'th'). cid is ALWAYS recomputed from
+    market|norm(title) — a caller-supplied cid is ignored. Returns
+    {"ingested": n, "skipped": m, "invalid": k, "cids": [...]}."""
+    DATA.mkdir(parents=True, exist_ok=True)
+    seen = _read_ids(INGESTED) | _pool_cids(path)
+    added, cids, invalid = [], [], 0
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for rec in records or []:
+        if not isinstance(rec, dict):
+            invalid += 1
+            continue
+        title = str(rec.get("title") or "").strip()
+        if not title:
+            invalid += 1
+            continue
+        row = dict(rec)
+        row.pop("cid", None)          # never trust a supplied cid
+        row["title"] = title
+        market = str(row.get("market") or "th").strip().lower()
+        if market not in MARKETS:
+            invalid += 1
+            continue
+        row["market"] = market
+        row["fetched_at"] = str(row.get("fetched_at") or now)
+        for k in ("tags_hint", "ticker_hint"):
+            v = row.get(k)
+            if v is None:
+                row[k] = []
+            elif not isinstance(v, list):
+                row[k] = [str(v)]
+        row["cid"] = cid_of(row)
+        if row["cid"] in seen:
+            continue
+        seen.add(row["cid"])
+        added.append(row)
+        cids.append(row["cid"])
+    if added:
+        with open(path, "a", encoding="utf-8") as f:
+            for row in added:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        with open(INGESTED, "a") as f:
+            for c in cids:
+                f.write(c + "\n")
+    skipped = len(records or []) - len(added) - invalid
+    return {"ingested": len(added), "skipped": max(0, skipped),
+            "invalid": invalid, "cids": cids}

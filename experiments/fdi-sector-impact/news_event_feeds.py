@@ -47,8 +47,8 @@ SEEN = OUT / "news_candidates_seen.txt"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 
 REPO = ROOT.parent.parent
-SET50_SRC = (REPO / "gold-thb-usd-causality" / "live" /
-             "fetch_set50_stocks.py")
+SET50_SRC = (REPO / "experiments" / "gold-thb-usd-causality" /
+             "live" / "fetch_set50_stocks.py")
 
 # market -> list of {name, q, hl, gl, ceid, tags, tickers?}
 # tags are FDI sector_tags / event-study hints, NOT final baskets.
@@ -62,6 +62,12 @@ FEEDS = {
          "tags": ["auto_assembly"]},
         {"name": "fdi", "q": "BOI OR การลงทุนต่างชาติ OR FDI ไทย",
          "hl": "th", "gl": "TH", "ceid": "TH:th", "tags": ["fdi"]},
+        # OPS-2616: main BOI site is Incapsula-walled for scripted
+        # access — site: query is the sanctioned fallback leg; the
+        # primary OSOS feed lives in primary_source_feeds.py.
+        {"name": "boi", "q": "site:boi.go.th",
+         "hl": "th", "gl": "TH", "ceid": "TH:th",
+         "tags": ["fdi", "boi"]},
         {"name": "macro", "q": "ดอกเบี้ย OR ธนาคารแห่งประเทศไทย OR เศรษฐกิจไทย",
          "hl": "th", "gl": "TH", "ceid": "TH:th", "tags": ["macro_thb"]},
         {"name": "property", "q": "อสังหาริมทรัพย์ OR ก่อสร้าง OR โรงงาน",
