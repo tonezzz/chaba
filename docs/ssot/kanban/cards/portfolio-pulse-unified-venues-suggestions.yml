@@ -1,0 +1,53 @@
+id: portfolio-pulse-unified-venues-suggestions
+title: 'Portfolio pulse: unified positions+signals across gold/SET/VI + SET/VI suggestion ladders'
+column: backlog
+updated: 2026-12-15 14:42
+brief: 'Tony directive 2026-12-15: cover usd buy/sell, SET, VI, eToro — unified position+signal surface (a) and
+  gold-style buy/sell suggestions for SET/VI (b).'
+priority: medium
+tags:
+- trading
+- gold
+- vi-quant
+- set
+- portfolio
+spec: "Tony directive 2026-12-15 (\"how can we also cover usd buy/sell, SET, VI, eToro?\" -> \"a & b\"): (a) unified
+  position+signal visibility across all venues, (b) extend gold-style buy/sell ladder suggestions to SET and VI
+  picks.\n\nVERIFIED CURRENT STATE (2026-12-15):\n- Gold/YLG: complete. gold_position.json (51 BG, audited buy_lots,
+  avg $2,116.51/BG; usd_lots empty — proceeds convert THB via Krungthai, slip-watch captures). gold_tg_report.py
+  bias ladder (ACCUMULATE/DISTRIBUTE/HOLD; BUY_OFFSETS 0/-0.4/-0.8% w 0.4/0.3/0.3, SELL_OFFSETS +0.4/+0.8/+1.2%
+  thirds). watch.py sell-window/zone/floor alerts. jump-hazard gauge: 6 daily CSVs (35y, LR+evt+emp+mid-tier+streaks+ensembles).\n-
+  VI (vi-quant): vi-th book live (6 positions: AEONTS.BK BBL.BK RCL.BK SIRI.BK SPALI.BK T), vi-us book (14 positions),
+  shadow variants pending-seed, vi-paper-monitor-state.json kill-switch (trail/spearman streaks). scripts/vi-scoreboard.py
+  already emits docs/reports/vi-scoreboard-<date>.{md,json} rolling ALL books (vi-th, vi-us, set-eval, gold-eval)
+  fwd-vs-bench — CONSUME this JSON, do not rebuild.\n- SET: set_stock_screen.py BUY ZONE = close>SMA200 AND r5<=0,
+  posts DevNestHA TG topic 393 via devnest-tg-relay on idc03, signature-gated edit-in-place. ~/set-eval/ paper ledgers
+  (oos + insample variants). REAL holdings: gold-eval/imports/settrade-email/trades.jsonl — 127 TNS fills 2011->2025-10
+  (acct 2039791) + thai-assets.json fund units (K-FIXED-A 18,234.81u, K-WPBALANCED 39,042.24u @2026-10-31). GAP:
+  one-time import, no live settlement-alert sync (ylg_email_sync pattern is the template).\n- eToro: catalog done
+  (data/etoro/instruments.csv 15,315 rows, weekly scan jobs declared) — NO account access yet, positions coverage
+  = none until then.\n\nPHASE A — unified portfolio pulse (daily, read-only aggregation):\n- New script (live/portfolio_pulse.py
+  or scripts/) emitting docs/reports/portfolio-pulse-<date>.{md,json} (vi-scoreboard pattern, committed via kanban-commit
+  path):\n  - REAL MONEY: BG lots + avg cost + unrealized vs usd_bg; usd_lots + 21d convert deadline; SET real holdings
+  reconstructed from trades.jsonl (open qty per ticker, est. cost, mark-to-market vs latest bars) + fund units NAV;
+  cash estimate where derivable — disclose coverage honestly.\n  - PAPER BOOKS: consume vi-scoreboard-<date>.json
+  (vi-th/vi-us/set-eval/gold-eval forward returns, positions, status) — link not duplicate.\n  - SIGNAL STATE per
+  venue: gold bias+gate pass/fail+hazard top scores (score_ens3_h5, score_emp_t015_h5, streaks) + sell_window/zone/floor;
+  SET screen buy-zone list + index regime; VI book adds/trims vs target.\n- Surface: docs/reports md+json committed;
+  TG card OPTIONAL (decision below).\n\nPHASE B — SET/VI suggestion ladders (advisory only):\n- Generalize gold
+  ladder: per-instrument tranche entries/exits.\n- SET: extend set_stock_screen BUY ZONE into tranche suggestions
+  (clip split across offsets, gold BUY_OFFSETS pattern) — Tony executes manually in TNS app.\n- VI: surface book
+  target-vs-current as suggested adds/trims (paper books — suggestions are for manual mirroring if desired).\n-
+  Same TG card style / report section format as gold SUGGEST lines.\n\nCONSTRAINTS: advisory only — no broker APIs,
+  no auto-execution, nothing trades. Honest coverage disclosure (eToro excluded until account access; SET marks
+  depend on bar freshness). Reuse vi-scoreboard JSON; reuse gold position/watch state files — do not fork their
+  logic.\n\nOPEN DECISIONS (requests on card): (1) pulse surface — docs/reports page only vs +daily TG card vs +dashboard
+  widget; (2) SET suggestion universe — screen buy-zone list vs VI-th book overlap vs both; (3) SET live sync —
+  build continuous TNS settlement-alert sync now (ylg_email_sync pattern) or defer.\n\nDONE WHEN: portfolio-pulse-<date>
+  report generating daily with all venue sections populated; SET+VI suggestion output defined and producing; refresh
+  job declared in ssot.jobs.yml."
+ref: OPS-2547
+comms:
+- at: 2026-12-15 14:42
+  from: tony
+  text: card captured via board-api
