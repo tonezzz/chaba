@@ -1,0 +1,99 @@
+title: 'god-benchmark-wiki-refresh — registry/scorecard -> Reports wiki anti-drift job'
+subtitle: ssot.jobs.yml entry + install record for wiki_benchmark_refresh.py (card god-benchmark-wiki-refresh)
+icon: clock
+
+decision:
+  summary: >
+    Card god-benchmark-wiki-refresh: the trading-eval wiki pages drifted
+    from machine sources (hand-written benchmark table went stale the
+    moment registry/scorecard state moved, and the master page was
+    blanked by bad writes three times — revids 1650/1658/1664). Added
+    job `god-benchmark-wiki-refresh` to docs/ssot/infrastructure/
+    ssot.jobs.yml plus
+    experiments/trading-strategy-eval/wiki_benchmark_refresh.py,
+    rendered units committed under systemd/generated/idc03/.
+  behavior: >
+    Daily 08:20 (Persistent, timeout 5m, emit_run alert on failure) on
+    idc03 exec checkout. Reads committed strategy-registry.json +
+    wave1-scorecards.json + wave1-oracle-replay.json (+ respec-liqgate
+    last-known evidence for retired liquidity-gated-momentum) and
+    splices freshly rendered machine-owned blocks between
+    <!-- CHABA-GEN:BEGIN/END name --> markers on
+    Reports:Trading-Strategy-Evaluation-Program:
+    benchmark-master (the always-current wikitable under
+    "=== 1. Master benchmark page ===") and wave1-verdict:<sid> (last
+    cell of each "== Wave 1" table row). Hand-written narrative outside
+    the markers is preserved byte-for-byte. First run bootstrap-wraps
+    the existing table + verdict cells via section anchors.
+    benchmark-master also carries hand-row preservation: rows whose
+    first cell claims no registry id (strategy or deferred_or_reference)
+    are carried through verbatim at the table tail; a curated row
+    claiming a deferred id replaces that id's compact queue row; rows
+    claiming a strategy id are regenerated. This keeps concurrent
+    curation (e.g. the in-flight PIT-liquidity-premium row) alive until
+    the registry lands the entry, at which point the generated row
+    claims and replaces it.
+  god_stubs: >
+    Reports:Trading-Gods/<Slug> per-God stubs (14 pages, sibling card
+    god-wiki-pages-template) are fully machine-owned: whole page
+    regenerated from god_wiki_pages.build_pages() + a refresh stamp.
+    Divergence guard: live page must equal last-good push OR (first
+    run) raw generator output — anything else is a hand edit, refresh
+    pauses and reports rather than clobbering. Orphan live stubs not
+    in the generator are warned.
+  io: >
+    Reads via api.php with ~/.config/secrets/wiki-h3-gizmo.env creds
+    (Reports: ns 3006 is Lockdown-protected — anonymous reads return
+    empty). Writes via board-api POST /wiki/page loopback
+    (BOARD_API=http://127.0.0.1:8787, WIKI_PAGE_PREFIXES admits
+    Reports:). Every write is followed by authenticated readback —
+    empty page or missing markers/fingerprint = hard failure. Per-page
+    last-good snapshot in
+    ~/.local/state/god-benchmark-wiki-refresh/last-good/ self-heals an
+    empty fetch (the observed blanking failure mode).
+  freshness_stamp: >
+    Meta line inside benchmark-master: verified <max artifact ts> +
+    src <last commit touching artifact paths> + scorecards/registry/data
+    timestamps + fp <sha256 of rendered payloads>. src uses
+    `git log -1 -- <artifact paths>` not HEAD so unrelated merges do
+    not churn the wiki; unchanged inputs -> no write (no revid churn).
+  cadence_choice: >
+    Daily timer after scorecard regeneration was chosen over a
+    post-merge hook: score_wave1.py runs are manual/ad-hoc, so a daily
+    08:20 ICT timer (after chaba-repo-sync has pulled overnight merges)
+    is the simpler reliable cadence.
+  verification: >
+    15 fixture tests in tests/test_wiki_benchmark_refresh.py (custom
+    PASS/FAIL harness — pytest absent on tony-dell; ~.venvs/chaba-pytest
+    exists on idc03/tony_omen for the nightly suite). Live run on idc03
+    2026-12-15 ~04:37Z against exec checkout: master page revid
+    1774->1775 (bootstrap markers + 4 blocks refreshed + 3 hand rows
+    preserved, readback verified), Journal skipped (no markers), 14/14
+    god stubs regenerated + verified. Registry-status simulation:
+    scratch --repo with mai-dual-momentum flipped to pilot-paper ->
+    page showed pilot/paper in stage + wave1-verdict cells (revid
+    1790); rerun against real repo restored incubate/paper (revid
+    1791). Idempotent: second plan_page on refreshed text = no-op.
+  files:
+    - experiments/trading-strategy-eval/wiki_benchmark_refresh.py (new)
+    - tests/test_wiki_benchmark_refresh.py (new)
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: god-benchmark-wiki-refresh)
+    - systemd/generated/idc03/god-benchmark-wiki-refresh.{service,timer}
+  install: >
+    Pending merge: dispatch close-out does not install units. After
+    merge + repo-sync lands the script in the idc03 exec checkout, run
+    `python3 scripts/render-jobs.py --host idc03 --ids
+    god-benchmark-wiki-refresh --install` on idc03 (or let
+    jobs-render-drift/ansible jobs-units-converge pick it up). Until
+    then the timer is not active — kanban-act holds the card in review
+    on service_active:god-benchmark-wiki-refresh.timer@idc03.
+  caveats:
+    - The master page has concurrent editors (revids 1772/1774 by the
+      god-pit-liquidity-premium session landed mid-build). Hand-row
+      preservation + last-good snapshots + readback verify exist
+      precisely because of this; if a future hand row SHOULD be
+      machine-owned, register the strategy/deferred id and the claim
+      match retires the hand row automatically.
+    - fetch_page requires rvprop=content — without it api.php returns
+      revisions with empty slots (looked like another blank-page
+      incident during dry-run; fixed).

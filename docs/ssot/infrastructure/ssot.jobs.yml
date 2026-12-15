@@ -6231,37 +6231,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ~/gold-eval/jump-hazard-thb.log; needs data/xau_usd_spliced.csv +
     data/usd_thb_x_full.csv (gitignored). Same observational tier.
     NOT a trading signal — no score_window/paper_trade/alert changes.'
-- id: news-sentiment-eval
-  name: News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl
-  host: tony_dell
-  dispatch: systemd
-  emit_run: true
-  on_calendar: 'Sun *-*-* 07:00:00'
-  persistent: true
-  timeout: 15m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python sentiment_eval.py"
-  note: 'news-sentiment-auto-eval / OPS-2293 — weekly evidence trail for
-    the sentiment-variant decision. sentiment_eval.py runs the
-    score_window.py sentgate/sentaug/sentsolo variants vs the threshold
-    baseline per asset: xau via build_predictions() verbatim (the lab''s
-    real THB->XAU model), thb/set via the same machinery on each
-    asset''s own TREND_WINDOW trend (direction also Sharpe-searched —
-    thb has no lab causality model; set target = SET index return).
-    Appends one JSON line per (asset, variant, metric) to
-    data/sentiment_eval.jsonl — {date, asset, variant, metric, value,
-    n_scored_days, n_eff_days, window, low_power, wilson90_ci, ...}.
-    LOW-POWER GUARD: n_eff_days < 60 (AR(1) discount on the sentiment
-    series — thb/set scores are 120h/168h trailing windows) -> every
-    line low_power:true, NO verdict emitted; the job accumulates
-    evidence for the ~2027-01-04 scorer-flip gate, OPS-2273
-    sentiment-as-feature decision, and OPS-2290 live-vs-GDELT-hist
-    comparison (same variant definitions). Read-only on data/ except
-    its own eval log; never touches the 06:30 chain outputs. Reads
-    returns.csv/set.csv (untracked) — the tracked data CSVs
-    (xau_usd/usd_thb/usd_eur/scored_window/predictions) are committed
-    snapshots that repo-sync rewinds to HEAD, so they are NOT used.
-    Sun 07:00 sits after the 06:30 lab chain and 06:50 thai-assets-lab,
-    clear of the 07:15+ paper-trade timers.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell
@@ -8345,6 +8314,52 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     wiki-market-news-digest --install + systemctl --user restart
     chaba-board-api.'
 
+- id: god-benchmark-wiki-refresh
+  name: 'Trading-eval benchmark wiki refresh — registry/scorecard to Reports master page'
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:20:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_benchmark_refresh.py
+  env_file: '%h/.config/secrets/wiki-h3-gizmo.env'
+  env:
+    BOARD_API: http://127.0.0.1:8787
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_benchmark_refresh.py'
+  note: 'Card god-benchmark-wiki-refresh (2026-12-15). Keeps
+    Reports:Trading-Strategy-Evaluation-Program from drifting: reads the
+    committed strategy-registry.json + wave1-scorecards.json +
+    wave1-oracle-replay.json (+ respec-liqgate last-known evidence) and
+    splices freshly rendered machine-owned blocks between
+    <!-- CHABA-GEN:BEGIN/END name --> markers — benchmark-master (the
+    always-current wikitable, all non-dead registry strategies +
+    deferred_or_reference queue rows; unclaimed hand-written rows are
+    preserved verbatim — a curated row claiming a deferred id replaces
+    its compact queue row) and wave1-verdict:<sid> (last cell
+    of each Wave-1 row). Hand-written narrative outside the markers is
+    preserved byte-for-byte; first run bootstrap-wraps the existing
+    table + verdict cells via section anchors. Reports:Trading-Gods/*
+    per-God stubs (god-wiki-pages-template, 14 pages live) are fully
+    machine-owned: whole page regenerated from god_wiki_pages.
+    build_pages() + refresh stamp; a live page diverging from both the
+    last push and raw generator output is a hand edit -> refresh paused
+    + reported, never clobbered. Orphan stubs (live but not in the
+    generator) are warned. Reads via api.php env creds (Reports: is
+    Lockdown-protected); writes via board-api /wiki/page loopback
+    (WIKI_PAGE_PREFIXES admits Reports:). Every write is followed by
+    authenticated readback — empty page or missing markers/fingerprint =
+    hard failure (master page was blanked 3x: revids 1650/1658/1664);
+    per-page last-good snapshot in
+    ~/.local/state/god-benchmark-wiki-refresh/last-good/ self-heals an
+    empty fetch. Meta line carries verified <artifact ts> + src <git
+    sha> + fp <payload hash>; unchanged inputs -> no write (no revid
+    churn). 08:20 ICT daily after chaba-repo-sync has pulled overnight
+    merges; scorecard regen (score_wave1.py) is manual so a daily timer
+    is the simpler reliable cadence vs a post-merge hook. Install after
+    merge + repo-sync: render-jobs.py --host idc03 --ids
+    god-benchmark-wiki-refresh --install.'
+
 - id: gmail-mail-watch
   name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
   host: idc03
@@ -8953,6 +8968,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml'
 
 
+- id: news-sentiment-eval
+  name: News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 07:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python sentiment_eval.py"
+  note: 'news-sentiment-auto-eval / OPS-2293 — weekly evidence trail for
+    the sentiment-variant decision. sentiment_eval.py runs the
+    score_window.py sentgate/sentaug/sentsolo variants vs the threshold
+    baseline per asset: xau via build_predictions() verbatim (the lab''s
+    real THB->XAU model), thb/set via the same machinery on each
+    asset''s own TREND_WINDOW trend (direction also Sharpe-searched —
+    thb has no lab causality model; set target = SET index return).
+    Appends one JSON line per (asset, variant, metric) to
+    data/sentiment_eval.jsonl — {date, asset, variant, metric, value,
+    n_scored_days, n_eff_days, window, low_power, wilson90_ci, ...}.
+    LOW-POWER GUARD: n_eff_days < 60 (AR(1) discount on the sentiment
+    series — thb/set scores are 120h/168h trailing windows) -> every
+    line low_power:true, NO verdict emitted; the job accumulates
+    evidence for the ~2027-01-04 scorer-flip gate, OPS-2273
+    sentiment-as-feature decision, and OPS-2290 live-vs-GDELT-hist
+    comparison (same variant definitions). Read-only on data/ except
+    its own eval log; never touches the 06:30 chain outputs. Reads
+    returns.csv/set.csv (untracked) — the tracked data CSVs
+    (xau_usd/usd_thb/usd_eur/scored_window/predictions) are committed
+    snapshots that repo-sync rewinds to HEAD, so they are NOT used.
+    Sun 07:00 sits after the 06:30 lab chain and 06:50 thai-assets-lab,
+    clear of the 07:15+ paper-trade timers.'
 - id: set-universe-sweep
   name: SET universe sweep — weekly tier-2 fundamentals + tier-3 probe coverage (all SET+MAI listings)
   host: tony_dell
