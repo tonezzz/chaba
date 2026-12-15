@@ -1,14 +1,14 @@
 # Portfolio pulse — 2026-12-15
-generated 2026-12-15T14:54:16.311959+07:00 · read-only aggregation (OPS-2547)
+generated 2026-12-15T15:01:01.826448+07:00 · read-only aggregation (OPS-2547)
 
 ## Real money (THB)
 - **Gold BG**: 51 BG held (23 lots, avg $2,117/BG) — mark $1,762/BG ≈ ฿59,758/BG → ~฿3,047,658; bias **HOLD**, sell_window=off, zone=unknown, floor=below
 - **USD lots**: none (proceeds convert to THB)
 - **KAsset funds** (202610): K-WPBALANCED 39,042u@10.3711≈฿404,911 + K-FIXED-A 18,235u@14.0845≈฿256,828 — total ฿661,739 (unrealized 2,121)
 - **Cash**: ฿365,946 across 9 accounts (2 stale >120d)
-- **SET equity**: 4 names held (~฿1,156,900 at cost) — ⚠ TNS settlement alerts 2011-05 -> 2025-10; pre-2011 opening lots missing — treat as approximate until e-statement holdings parse
-  ADVANC 400@208.50, CHG 260,000@1.88, OGC 2,000@85.58, SE-ED 55,000@7.51
-- **Total est**: ฿5,232,243 — gold@spot + funds@NAV + cash + SET@cost-basis (partial coverage — see set_equity.coverage)
+- **SET equity** (2026-08 statement): 4 positions ≈ ฿186,855 @statement marks — TTB Wealth monthly statement 2026-08 — positions as-of statement month; refreshes ~monthly
+  01-203979-0 (Cash Balance): BANPU 12,199@14.50=฿176,886, BANPUU 0@0.00=฿0, BLISS 71,018@0.14=฿9,943, WIN 100@0.27=฿27
+- **Total est**: ฿4,262,198 — gold@spot + funds@NAV + cash + SET@statement-marks (see set_equity.coverage)
 
 ## Paper books
 - **VI-TH**: NAV ฿998,498 vs ฿1,000,000 bench (2026-12-13); 6 positions; kill=alive
@@ -27,5 +27,5 @@ generated 2026-12-15T14:54:16.311959+07:00 · read-only aggregation (OPS-2547)
 
 ## Coverage notes
 - **etoro**: catalog only — no account access
-- **set_equity**: TNS settlement alerts 2011-05 -> 2025-10; pre-2011 opening lots missing — treat as approximate until e-statement holdings parse
+- **set_equity**: TTB Wealth monthly statement 2026-08 — positions as-of statement month; refreshes ~monthly
 - **cash**: balances as-of per account; stale flagged >120d
