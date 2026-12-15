@@ -1,0 +1,55 @@
+id: advisor-benchmark-loop-multi-venue-sugge-accdcd
+title: Advisor benchmark loop — multi-venue suggestion ledger + scoring
+column: backlog
+updated: 2026-12-15 18:11
+program: OPS-2547
+tags:
+- trading
+- advisor
+- benchmark
+spec: 'Tony spec (2026-12-15 chat): keep his idea as template, refine as we progress. Wants suggestion/correction
+  cadence — NOT hourly (scores are regime flags, hourly = noise); daily digest + transition alerts only. Suggestions
+  must be concrete: buy/sell gold on jump signal, or set buying/selling steps to reduce risk; same for stocks —
+  what to buy, at what price, how to buy (price levels + size tranches). Then benchmark EACH advisor vs realized
+  outcomes, and backtest all advisors on the historical data we already have BEFORE giving more advice.
+
+
+  ARCHITECTURE (discovered 2026-12-15): the forecast-vs-reality ledger already exists — forecast_ledger.py (append-only
+  predictions.jsonl), forecast_resolve.py (resolves at 12h/1d/3d/5d/10d/21d/63d with cost model + MFE/MAE), forecast_report.py
+  (scoreboard -> ~/gold-eval/forecast/report.{md,json} + CMS market-theory-benchmark + TG summary), theories.json
+  registry (pre-registered spec_version/horizons/cost_model/baselines/kill_criteria), gold-forecast-eval job 08:10
+  daily. Gold bias-ladder already emits predictions every 30m (theory gold-bias-ladder-trend).
+
+
+  BUILD:
+
+  1. theories.json += gold-jump-hazard-regime (ensx/ext regime -> ACCUMULATE/DISTRIBUTE/HOLD, assets XAU_USD + XAU_THB_BG,
+  horizons 1d-21d) and set-buy-zone-ladder (SET screen BUY_ZONE names, mechanical -3/-6/-9% bids, assets SET:<T>).
+
+  2. live/advisor_emit.py — daily producer: gold regime rules on latest jump_hazard_{,thb_}abs2.csv row (HOT_EXT:
+  ensx_h5>=0.9 & ext_h5>=0.9 -> DISTRIBUTE w/ +0.4/+0.8/+1.2% offer rungs; COLD: ensx_h5<0.5 -> ACCUMULATE w/ 0/-0.4/-0.8%
+  bid rungs; else HOLD); SET buy-zone emits per-ticker BUY w/ bid offsets, state-file dedupe (emit on entry, refresh
+  >=10d); VI informational only v1. Levels stored as offset_pct so resolution anchors to prediction start price
+  — no live px needed, clean backtest replay.
+
+  3. forecast_resolve.py += level-fill outcomes: predictions carrying forecast.levels get per-level filled/first_fill_date
+  over each horizon window (close-only, conservative — misses intra-day wicks, disclosed); SET:<T> asset support
+  via data/set50_stocks/<T>.csv.
+
+  4. live/advisor_backtest.py — replay hazard-score history through the same regime rules -> synthetic predictions
+  -> same resolution logic -> scoreboard report (docs/reports or lab). Gold legs first; SET screen history shorter,
+  note coverage.
+
+  5. Wire advisor_emit into gold-forecast-eval exec chain (before resolve, 08:10 ICT — after 06:30 lab collect +
+  06:48 SET screen).
+
+  6. Pulse MD: small advisors section (open/resolved counts per theory, link benchmark).
+
+
+  HONEST CAVEATS: ~105 gold episodes/35y — edges need months of live suggestions; close-only fills undercount; suggestions
+  are advisory, user discretion stays theirs; no promotion/automation.'
+ref: BEN-2588
+comms:
+- at: 2026-12-15 18:11
+  from: devin
+  text: card captured via board-api
