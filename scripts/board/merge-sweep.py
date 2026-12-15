@@ -1173,6 +1173,7 @@ def fail_attempt(card: dict, why: str, dry: bool,
         if os.environ.get("KANBAN_AUTORETRY", "1") != "0" \
                 and att < max_att:
             a["status"] = "queued"
+            dr.stamp_queued(a)
             a.pop("runner", None)
             a.pop("task_id", None)
             text = (f"merge-sweep: verified gate failed — {why[:240]}; "

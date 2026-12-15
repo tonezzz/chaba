@@ -1969,6 +1969,7 @@ def do_action(card: dict, verb: str, frm: str) -> str:
             comms_add(card, frm, f"queue refused — {reason}")
             return f"parked at attempt cap — /action do=retry re-arms it"
         a["status"] = "queued"
+        dr.stamp_queued(a)
         a.pop("runner", None)   # a re-queue after done/failed must be
         a.pop("task_id", None)  # claimable by any host, not its last one
         a.pop("verified", None)  # stale stamp must not survive a re-queue
@@ -2003,6 +2004,7 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         if refused:
             return refused
         a["status"] = "queued"
+        dr.stamp_queued(a)
         prev = a.pop("result", None)
         if dr.result_is_failure(prev):
             a["last_failure"] = str(prev)[:300]
@@ -2520,6 +2522,7 @@ def do_finish(card: dict, body: dict) -> str:
                       f"{human}")
             return "failed — " + human
         a["status"] = "queued"
+        dr.stamp_queued(a)
         a.pop("runner", None)
         a.pop("task_id", None)
         if card.get("column") != "done":
@@ -3649,6 +3652,7 @@ def do_create(body: dict, frm: str) -> dict:
             return {"message": f"card {cid} not queued — {human}",
                     "id": cid, "status": a.get("status") or "idle"}
         a["status"] = "queued"
+        dr.stamp_queued(a)
         a.pop("runner", None)   # same re-arm semantics as /action do=queue
         a.pop("task_id", None)
         # delivered-cycle reset, same as do=queue: a verified card's
@@ -3766,6 +3770,7 @@ def do_create(body: dict, frm: str) -> dict:
             cmsg = f"not queued — {human}"
         else:
             a["status"] = "queued"
+            dr.stamp_queued(a)
             # same queue-time classification as /action do=queue (OPS-0838 +
             # kk-mac-auto-lane-classifier) — a spawn-and-queue gets the same
             # route pins instead of silently bypassing classification

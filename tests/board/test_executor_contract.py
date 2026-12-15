@@ -1375,6 +1375,10 @@ class KanbanDispatchContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = _load("kanban-dispatch.py")
+        # runner-agent's import leaks BOARD_API=<live idc03> into
+        # os.environ — the module's /devin-lane status POST would hit
+        # the real fleet semaphore and a live hold exits main() early.
+        cls.mod.DEVIN_LANE_ON = False
 
     def _run(self, *cards):
         m = self.mod

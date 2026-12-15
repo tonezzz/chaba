@@ -1386,7 +1386,7 @@ class MergeRetryTest(unittest.TestCase):
         # auto-retry never fired (kanban-autoretry-off-by-one).
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 1}\n", self.RES)
+            "merge_pending: true, attempts: 1}\n", self.RES)
         a = card["action"]
         self.assertEqual(a["status"], "queued")
         self.assertIs(a["verified"], False)
@@ -1403,7 +1403,7 @@ class MergeRetryTest(unittest.TestCase):
         # no third dispatch, card stays unverified for a human.
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 2}\n", self.RES)
+            "merge_pending: true, attempts: 2}\n", self.RES)
         a = card["action"]
         self.assertNotEqual(a["status"], "queued")
         self.assertIs(a["verified"], False)
@@ -1414,7 +1414,7 @@ class MergeRetryTest(unittest.TestCase):
         # failure still leaves one retry slot.
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 2, max_attempts: 3}\n", self.RES)
+            "merge_pending: true, attempts: 2, max_attempts: 3}\n", self.RES)
         a = card["action"]
         self.assertEqual(a["status"], "queued")
         self.assertEqual(a["attempts"], 2)
@@ -1428,7 +1428,7 @@ class MergeRetryTest(unittest.TestCase):
         # second attempt even though the generic cap would allow it.
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 1, lane_envelope: {escalation: {max_retries: 0}}}\n",
+            "merge_pending: true, attempts: 1, lane_envelope: {escalation: {max_retries: 0}}}\n",
             self.RES)
         a = card["action"]
         self.assertNotEqual(a["status"], "queued")
@@ -1443,7 +1443,7 @@ class MergeRetryTest(unittest.TestCase):
         self.addCleanup(os.environ.pop, "KANBAN_AUTORETRY")
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 1}\n", self.RES)
+            "merge_pending: true, attempts: 1}\n", self.RES)
         a = card["action"]
         self.assertNotEqual(a["status"], "queued")
         self.assertIs(a["verified"], False)
@@ -1455,7 +1455,8 @@ class MergeRetryTest(unittest.TestCase):
         path = Path(td.name) / "ok-card.yml"
         path.write_text(
             "id: ok-card\ncolumn: review\n"
-            "action: {type: dispatch, status: done, task_id: t-ok}\n")
+            "action: {type: dispatch, status: done, task_id: t-ok, "
+            "merge_pending: true}\n")
         res = {"merged": True, "noop": True,
                "session": {"task_id": "t-ok"},
                "note": "dispatch/t-ok already in origin/master"}
@@ -1573,7 +1574,8 @@ class MergeRetryTest(unittest.TestCase):
             path = Path(td.name) / "bad-card.yml"
             path.write_text(
                 "id: bad-card\ncolumn: review\n"
-                "action: {type: dispatch, status: done, task_id: t-x}\n")
+                "action: {type: dispatch, status: done, task_id: t-x, "
+                "merge_pending: true}\n")
             res = {"merged": True, "session": {"task_id": "t-x"},
                    "note": "auto-merged abc12345 (dispatch/t-x) "
                            "→ origin/master"}

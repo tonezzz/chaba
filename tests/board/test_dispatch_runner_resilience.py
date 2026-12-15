@@ -355,7 +355,8 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         self._saved = {k: getattr(kd, k) for k in (
             "CARD_DIR", "LOCK", "INDEX_FILE", "RENDER", "DISPATCH",
             "MY_LABELS", "POLICY_FILE", "HOST_CAP", "MAX_LOAD_PC",
-            "WAITING_GATE", "RATELIMIT_FILE", "PUSH_GUARD")}
+            "WAITING_GATE", "RATELIMIT_FILE", "PUSH_GUARD",
+            "DEVIN_LANE_ON")}
         self.cards = self.tmp / "cards"
         self.cards.mkdir()
         kd.CARD_DIR = self.cards
@@ -368,6 +369,11 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         kd.MAX_LOAD_PC = 0
         kd.WAITING_GATE = "off"
         kd.RATELIMIT_FILE = self.tmp / "ratelimit.json"
+        # hermetic lane: runner-agent's import leaks BOARD_API=idc03
+        # into os.environ, so a kd module loaded after it would POST
+        # acquire/status to the LIVE fleet semaphore — a real cap deny
+        # flaked test_push_capable_host_claims into 'queued'.
+        kd.DEVIN_LANE_ON = False
         # dispatch launcher stub — last stdout line is the task id
         self.launcher = self.tmp / "dispatch-stub"
         self.launcher.write_text("#!/bin/sh\necho fake-task-1\n")
