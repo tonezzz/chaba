@@ -1,7 +1,7 @@
 id: signal-geom-lyapunov
 title: 'Predictability ceiling: largest Lyapunov exponent + attractor dimension on SET/gold returns'
 column: backlog
-updated: 2026-12-15 21:05
+updated: 2026-12-15 21:07
 brief: 'Before investing more in prediction methods, measure the ceiling: Rosenstein largest-Lyapunov + correlation-dimension
   estimate on SET index, MAI, XAU-THB daily returns. Strongly positive lambda => deterministic chaos, predictability
   horizon ~1/lambda days; near-zero => stochastic, only statistical edges possible. Cheap negative-result generator.'
@@ -22,7 +22,7 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: idle
+  status: queued
 ref: OPS-2580
 comms:
 - at: 2026-12-15 17:24
@@ -31,3 +31,20 @@ comms:
 - at: 2026-12-15 21:05
   from: devin
   text: put on hold
+- at: 2026-12-15 21:07
+  from: devin
+  text: 'IN-SESSION RESULT (free-lane, 2026-12-15 ~21:10) — predictability ceiling measured.
+
+
+    METHOD: daily log returns, z-scored; delay embedding m in {3,5,8}, tau=1; rolling 500d windows step 63d (43-97
+    windows/asset); Rosenstein largest-Lyapunov + Grassberger-Procaccia correlation dimension; null = phase-randomized
+    surrogates (FFT phases randomized, amplitudes kept) on 8 windows/asset/m.
+
+
+    RESULTS (lambda_med / surr_lambda_p95 / frac windows > surr95 / CD med):
+
+    - set:    m3 0.058/0.062/14%  CD 2.18 | m'
+- at: 2026-12-15 21:07
+  from: devin
+  text: queued for processing
+claim: {}
