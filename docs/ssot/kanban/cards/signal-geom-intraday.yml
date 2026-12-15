@@ -1,7 +1,7 @@
 id: signal-geom-intraday
 title: 'Intraday structure screen: seasonality + vol signature + overnight/intraday decomposition on 1h archive'
 column: doing
-updated: 2026-12-15 18:31
+updated: 2026-12-15 18:40
 brief: '322 names of set_intraday 1h data unused. Three cheap tests: (1) intraday seasonality — return/vol by hour-of-day
   for SET names + does gold show session effects; (2) volatility signature plot — realized vol vs sampling freq
   (microstructure + data-quality check); (3) overnight-vs-intraday return decomposition — known anomaly in US equities,
@@ -65,6 +65,13 @@ comms:
   from: devin
   text: dispatch started on tony-dell — building intraday_structure.py (per-hour seasonality + vol signature + ON/ID
     decomp) over set_intraday 1h/15m/5m + gold legs
+- at: 2026-12-15 18:40
+  from: devin
+  text: 'done — report docs/reports/edge-exhaust/intraday-structure-2026-12-15.md (+json/hours.csv), script experiments/trading-strategy-eval/intraday_structure.py,
+    run doc docs/ssot/jobs/experiments/2026-12-15-intraday-structure.yml. Findings: (1) SET ICT hour-10 bar is reliably
+    negative (-4..-6.5bp, clustered t -2..-3 across indexes AND pooled stocks, only 14% of stocks positive), h11+h14
+    positive — real but ~8-11bp gross vs 30bp RT = sub-cost, use as conditioning not signal; vol U-shaped. (2) vol
+    sign'
 claim:
   since: 2026-12-15 18:25
   session: 25691215-182632-on-tony-dell-data-set-intraday
