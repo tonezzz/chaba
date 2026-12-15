@@ -1,0 +1,31 @@
+id: gpu-pilot-xgb-cuda-vs-hgb
+title: 'GPU pilot: xgboost-cuda vs sklearn-HGB on walk-forward kernel'
+column: doing
+updated: 2026-12-15 08:50
+spec: 'Pilot GPU libraries on tony-omen (GTX1650 4GB, CC7.5, driver 595; torch+cu130 already working in ~/.venvs/{ada-whisper,diarize,thai-tts})
+  for the gold jump-hazard project (OPS-2437 lineage).
+
+
+  Phase 1 (this card): microbenchmark the proven bottleneck kernel — GBDT fit inside monthly walk-forward (sklearn
+  HGB ~3-12s/fit x ~430 refits/cell; caused Phase-B v1 ~4d ETA). Compare sklearn-HGB vs XGBoost device=cuda on a
+  REAL 1260x~30 train matrix extracted from the usd-leg AB feature set. Single-fit timing incl. H2D/D2H transfer
+  — if GPU loses at this data size it loses everywhere (no batching advantage in sequential walk-forward).
+
+
+  Phase 2 (separate card if phase-1 informative): DL retry at MID tiers — lane C failed on ~287 tail events; thr{0.5,1.0,1.5%}
+  labels have thousands of positives -> small TCN/MLP on return/vol sequences is a genuinely different regime. torch+cu130
+  already installed.
+
+
+  Guards (card omen-gpu-display-wedge): nice/ionice + VRAM preflight on any GPU job; GTX1650 4GB fits small models
+  only.
+
+
+  Decision value: if xgb-cuda wins per-fit -> sweep paradigm changes (10-100x more cells affordable); if it loses
+  -> GPU role narrows to DL-retry only, recorded as honest negative.'
+note: 'Tony 2026-12-15: pilot GPU libs for our project; first function = GBDT fit kernel (measured bottleneck).'
+ref: OPS-2518
+comms:
+- at: 2026-12-15 08:50
+  from: devin
+  text: card captured via board-api
