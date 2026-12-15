@@ -1,0 +1,97 @@
+title: 'vi-scoreboard-weekly — Sunday rollup of every live paper variant into one dated report'
+subtitle: ssot.jobs.yml entry + install record for scripts/vi-scoreboard.py + vi-scoreboard-commit.sh
+icon: clock
+
+decision:
+  summary: >
+    Card vi-scoreboard-weekly-job (OPS-2550). Wires the job_proposal
+    carried in docs/ssot/jobs/trading/2026-12-15-vi-scoreboard.yml and
+    report §5: scripts/vi-scoreboard.py existed and produced
+    docs/reports/vi-scoreboard-2026-12-15.{md,json} but was manual-run
+    only — the unified paper-variant board depended on someone
+    remembering. Added job `vi-scoreboard-weekly` to
+    docs/ssot/infrastructure/ssot.jobs.yml plus
+    scripts/vi-scoreboard-commit.sh (vi-paper-commit.sh twin),
+    rendered units committed under systemd/generated/tony_dell/,
+    installed on tony_dell via render-jobs --host tony_dell --ids
+    vi-scoreboard-weekly --install.
+  behavior: >
+    Weekly Sunday 08:00 Asia/Bangkok (RandomizedDelaySec=5min,
+    Persistent catchup). ExecStart[0] runs scripts/vi-scoreboard.py —
+    a READ-ONLY rollup (no ledger mutation, no network, no
+    re-marking) of every live paper track into
+    docs/reports/vi-scoreboard-<date>.{md,json}: VI TH book + shadow
+    variants, VI US book, all ~/set-eval/paper + ~/gold-eval/paper
+    ledger_*/summary_* pairs, latest vi-verdict-report-*.json
+    calibration, and per-variant distance to pre-registered
+    kill/promotion bars (PROMO_* imported from vi-paper.py so the
+    board cannot drift from registered criteria). In-sample rows are
+    labeled selected-in-sample; forward rows true OOS — never mixed.
+    ExecStart[1] vi-scoreboard-commit.sh pathspec-commits
+    docs/reports/vi-scoreboard-* (CHABA_ROLE_COMMIT_OK exec-role
+    escape, git-safe-push.sh push) — kanban-commit does not sweep
+    that path and git-safe-pull autostash would drop uncommitted
+    reports on the exec checkout.
+  timing: >
+    Sunday 08:00 Asia/Bangkok sits after every producer it consumes:
+    vi-us-paper-refresh (Sun 06:30, 60m timeout -> worst 07:30),
+    vi-paper-monitor (Sun 06:00, 15m -> 06:15), the daily 07:45
+    trading-shadow-alerts (10m timeout -> worst 07:55 — the proposal's
+    anchor), and clear of the Sun 09:00 set-factsheet-harvest. The
+    script is seconds of local file reads; 5min jitter still lands
+    ~08:05. Daily set-eval/gold-eval marks are up to ~24h stale at
+    run time (their Sunday-morning runs have not fired yet) —
+    acceptable for a weekly board; the next run catches up.
+  host_choice: >
+    tony_dell exec checkout, identical to every vi-*/set-* producer:
+    market-data cluster, residential-IP path, and the only checkout
+    where a job-side commit+push is precedented
+    (secrets-vault-sync). condition_path lists BOTH ExecStart
+    scripts — vi-scoreboard.py was already on master at install
+    time, vi-scoreboard-commit.sh lands via chaba-repo-sync
+    post-merge; the unit skips cleanly (condition fail is not a job
+    failure, no ExecStopPost emit) until then — the
+    vi-paper-monitor / vi-us-paper-refresh precedent.
+  timeout: >
+    10m. The script scans local JSON/CSV only (ledgers in
+    docs/reports/, ~/set-eval/paper, ~/gold-eval/paper) — measured in
+    seconds; the cap is pure headroom.
+  verification: >
+    render-jobs --check: OK 505 jobs. Rendered
+    systemd/generated/tony_dell/vi-scoreboard-weekly.{service,timer}
+    committed; docs/ssot/generated/jobs.tony_dell.yml regenerated.
+    Installed on tony_dell via render-jobs --host tony_dell --ids
+    vi-scoreboard-weekly --install (scp'd renderer + manifest to
+    /tmp/render-jobs preserving layout) — vi-scoreboard-weekly.timer
+    enabled+active. Producer verified on tony_dell exec checkout:
+    `python3 scripts/vi-scoreboard.py --date 2026-12-15 --out-dir
+    /tmp/vi-scoreboard-verify` rc=0, wrote both artifacts. First
+    scheduled fire is the next Sunday 08:00 Asia/Bangkok AFTER
+    merge+repo-sync lands vi-scoreboard-commit.sh (condition_path
+    skips earlier triggers — documented, not a failure).
+  files:
+    - scripts/vi-scoreboard-commit.sh (new — pathspec commit+push twin)
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: vi-scoreboard-weekly)
+    - systemd/generated/tony_dell/vi-scoreboard-weekly.{service,timer}
+    - docs/ssot/generated/jobs.tony_dell.yml (regenerated catalog)
+    - scripts/vi-scoreboard.py (§5 scheduling text updated — was
+      "job proposal, not wired")
+    - systemd/generated/tony_dell/portfolio-pulse.{service,timer} +
+      jobs.tony_dell.yml portfolio-pulse entry — pre-existing render
+      drift from the earlier portfolio-pulse dispatch, fixed by the
+      same render pass
+  caveats: >
+    Dated reports accumulate weekly (vi-scoreboard-<date>.{md,json})
+    — ~104 small files/year, intended: each week is a snapshot.
+    The commit step pushes from the exec checkout via
+    git-safe-push.sh like the other vi-* commit twins. If the job
+    ever moves hosts, ~/set-eval/paper + ~/gold-eval/paper must
+    exist there or those sections degrade to honest nulls (script
+    warns, does not fail). VI_PAPER_* env overrides do not apply —
+    the scoreboard has no env surface; --set-dir/--gold-dir/--no-gold
+    are CLI-only (job runs defaults).
+  note: >
+    No secrets required — local files only, plus the git-safe-push
+    path (deploy-key SSH to origin, already configured on the exec
+    checkout). emit_run: true wires job-emit.py ExecStopPost
+    (job-runs.jsonl + MDDB job-runs), matching fleet convention.

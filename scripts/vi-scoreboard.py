@@ -887,15 +887,17 @@ def render_md(sb: dict) -> str:
     for m in sb.get("method") or []:
         L.append(f"- {m}")
     L.append("")
-    L.append("### Job proposal (optional, not wired)")
+    L.append("### Scheduling")
     L.append("")
-    L.append("Weekly cadence fits the fastest-moving forward tracks "
-             "(gold daily, set-eval daily, VI books weekly/quarterly). "
-             "Candidate: `vi-scoreboard-weekly` on tony_dell after the "
-             "07:45 trading-shadow-alerts run — exec "
-             "`python3 scripts/vi-scoreboard.py` + pathspec-commit "
-             "`docs/reports/vi-scoreboard-*` (vi-paper-commit.sh twin). "
-             "Needs a card + ssot.jobs.yml entry before install.")
+    L.append("Wired 2026-12-15 as `vi-scoreboard-weekly` "
+             "(docs/ssot/infrastructure/ssot.jobs.yml): Sunday 08:00 "
+             "Asia/Bangkok on tony_dell — after vi-us-paper-refresh "
+             "(Sun 06:30) and the daily 07:45 trading-shadow-alerts "
+             "run. Exec `python3 scripts/vi-scoreboard.py` + "
+             "vi-scoreboard-commit.sh pathspec-commit of "
+             "docs/reports/vi-scoreboard-* (vi-paper-commit.sh twin). "
+             "Runbook: docs/ssot/jobs/trading/"
+             "2026-12-15-vi-scoreboard-weekly.yml.")
     L.append("")
     return "\n".join(L)
 

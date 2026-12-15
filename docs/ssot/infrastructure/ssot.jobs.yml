@@ -9052,6 +9052,63 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml'
 
 
+- id: vi-scoreboard-weekly
+  name: VI scoreboard weekly rollup — all paper variants -> dated report + commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 08:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path:
+  - '%h/CascadeProjects/chaba/scripts/vi-scoreboard.py'
+  - '%h/CascadeProjects/chaba/scripts/vi-scoreboard-commit.sh'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-scoreboard.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-scoreboard-commit.sh
+  note: 'card vi-scoreboard-weekly-job (OPS-2550) — wires the job_proposal
+    from docs/ssot/jobs/trading/2026-12-15-vi-scoreboard.yml + report
+    §5. Weekly rollup of EVERY live paper track into
+    docs/reports/vi-scoreboard-<date>.{md,json}: VI TH book + shadow
+    variants (pending-seed placeholders until the next vi-paper
+    refresh), VI US book, all ~/set-eval/paper + ~/gold-eval/paper
+    ledger/summary pairs, latest vi-verdict-report calibration, and
+    per-variant distance to pre-registered kill/promotion bars
+    (PROMO_* imported from vi-paper.py — cannot drift). READ-ONLY —
+    no ledger mutation, no network, no re-marking; in-sample vs
+    forward rows are never mixed. This is the single reporting
+    surface for the whole edge-exhaustion program: every dispatched
+    variant card''s results land on this one board. ExecStart[0]
+    vi-scoreboard.py writes the dated pair; ExecStart[1]
+    vi-scoreboard-commit.sh pathspec-commits
+    docs/reports/vi-scoreboard-* (vi-paper-commit.sh twin,
+    CHABA_ROLE_COMMIT_OK exec-role escape, git-safe-push) —
+    kanban-commit does NOT sweep that path and uncommitted reports
+    would be dropped by git-safe-pull autostash. ExecStart[1] runs
+    only on producer success, so a failed run never commits partial
+    state; producer failure = unit failure = emit_run rc!=0.
+    TIMING: Sun 08:00 Asia/Bangkok — after vi-us-paper-refresh
+    (Sun 06:30, 60m timeout -> worst 07:30), vi-paper-monitor
+    (Sun 06:00, 15m) and the daily 07:45 trading-shadow-alerts
+    (10m timeout -> worst 07:55); the proposal''s "after the 07:45
+    run" anchor. RandomizedDelaySec=5min still lands ~08:05, clear
+    of the Sun 09:00 set-factsheet-harvest. Persistent=true catches
+    missed weeks. HOST: tony_dell exec checkout — same market-data
+    cluster as every vi-*/set-* producer; the exec checkout is the
+    only place a job-side commit+push is precedented
+    (secrets-vault-sync). condition_path guards both ExecStart
+    scripts — vi-scoreboard-commit.sh lands via chaba-repo-sync
+    post-merge (vi-scoreboard.py is already on master); the unit
+    skips cleanly until then (vi-paper-monitor /
+    vi-us-paper-refresh precedent). timeout 10m — the script is
+    seconds of local file reads; generous cap only. No secrets —
+    local files only. Install via render-jobs --host tony_dell
+    --ids vi-scoreboard-weekly --install (or jobs-units-converge
+    post-merge); runbook:
+    docs/ssot/jobs/trading/2026-12-15-vi-scoreboard-weekly.yml'
+
+
 - id: news-sentiment-eval
   name: News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl
   host: tony_dell
