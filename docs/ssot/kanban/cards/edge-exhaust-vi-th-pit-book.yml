@@ -1,0 +1,43 @@
+id: edge-exhaust-vi-th-pit-book
+title: 'Edge-exhaustion: VI-TH book-level PIT backtest (gate rule, costs, turnover, survivorship bound)'
+column: backlog
+updated: 2026-12-15 14:19
+brief: vi-backtest.py proved score->return IC is PIT-clean but only tested rank-IC, not the tradable book, on a
+  survivorship-biased top-80 universe. Simulate the ACTUAL vi-paper.py selector (score>=60 & px<=0.77*IV, top-quintile
+  fallback, EW, quarterly, 0.4% RT) on a true PIT TH universe built from set_pit_stocks + set_constituents_pit.csv.
+priority: high
+program: edge-exhaust-program
+tags:
+- vi
+- set
+- research
+- backtest
+- pit
+- survivorship
+spec: 'On tony-dell, repo experiments/gold-thb-usd-causality + scripts/vi-*.py. CONTEXT: live book rule in scripts/vi-paper.py
+  (score>=60 AND price<=0.77*IV MOS_RATIO, top-quintile fallback if <5 gated, equal-weight, quarterly rebalance
+  near quarter-ends, COST_RT=0.004 round-trip charged on max(buys,sells) notional). Backtest precedent: scripts/vi-backtest.py
+  (PIT fundamentals +150d lag, Yahoo adjclose TR, quarter-ends 2022-06->2026-09, rank-scored IC vs EW universe)
+  - report docs/reports/vi-backtest-2026-12-13.md showed top-quintile +7pp/yr gross at 12m but edge decayed 2025
+  and lives in valuation/balance-sheet/dividends. TASKS: (1) Build TH PIT universe: per score-date, candidates =
+  set_pit_stocks symbols that are members_on(SET50,d) or members_on(SET100,d) OR top-80 by trailing-252d median
+  turnover computed PIT-style from pit prices (choose and document); require >=4/6 score components as vi-backtest
+  does. (2) Batch-simulate the book rule quarterly 2022-06->latest on BOTH universes (current top-80 vs PIT) - same
+  scorer code path (vi-score.py ranking semantics vs vi-backtest rank semantics - document which, ideally run both).
+  (3) Report per window: total_ret, CAGR, Sharpe, maxDD, turnover, cost drag, excess vs EW bench, hit rate by year
+  (2022/23/24/25/26) - the 2025 decay must be visible. (4) Survivorship bound = insample-current-universe minus
+  PIT-universe excess return. (5) Parameter audit: were score>=60 / 0.77 chosen in-sample? Grid {55,60,65,70} x
+  {0.70,0.77,0.85,none} on the PIT universe only, report surface - flag if canonical is a spike. (6) Verdict vs
+  the live book''s kill/promotion bars. Write docs/reports/edge-exhaust/vi-th-pit-book-<date>.md + .json; comment
+  on card. Read-only on docs/reports/vi-paper-ledger.json and ~/set-eval.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+ref: OPS-2543
+comms:
+- at: 2026-12-15 14:19
+  from: devin
+  text: card captured via board-api
