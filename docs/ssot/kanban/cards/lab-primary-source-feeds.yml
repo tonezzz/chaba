@@ -1,7 +1,7 @@
 id: lab-primary-source-feeds
 title: 'Primary-source event feeds: BOI announcements + SET filings watcher (OPS-2596 increment 3)'
 column: doing
-updated: 2026-12-15 23:02
+updated: 2026-12-15 23:11
 brief: Big investment news breaks at primary sources before aggregators — wire BOI announcement monitor + SET filing/newswire
   watcher into the news-event candidate pool.
 priority: medium
@@ -168,6 +168,13 @@ comms:
     works market-wide (no symbol param) — 874 items/5d. Plan: BOI leg on idc03 (plain HTTP -> candidates file),
     SET leg on tony-dell (playwright -> new board-api POST /news-candidates ingest door). Also found+fixing SET50_SRC
     path bug (experiments/ missing) that silently killed TH'
+- at: 2026-12-15 23:11
+  from: devin
+  text: 'DONE (pending install): primary_source_feeds.py ships 2 legs -> same news_candidates.jsonl pool. BOI leg
+    scrapes OSOS E-NEWS year groups (osos.boi.go.th NOT Incapsula-walled; www.boi.go.th is -> site:boi.go.th GN
+    RSS added as fallback in news_event_feeds.py). SET leg pulls market-wide /api/set/news/search via warmed headed-Chrome
+    on tony-dell, filtered to 82-name watch universe. New board-api POST /news-candidates ingest door (cid-deduped).
+    Jobs declared+rendered: primary-source-boi@idc03 (15m, '
 action:
   type: dispatch
   status: running
