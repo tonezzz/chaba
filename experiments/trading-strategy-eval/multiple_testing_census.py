@@ -63,6 +63,14 @@ CENSUS = [
      "cells; regime-calendar 889 re-slices + screen_robust "
      "costs/ensemble/stability 171 re-measurements + candlestick "
      "v1/v2/consolidated re-scores (counted in runs, not variants)"),
+    ("spectral-band-screen",
+     1680, 2400,
+     "spectral_screen.py (card signal-geom-spectral-screen): 7 series "
+     "(SET, MAI, XAUUSD, USDTHB, XAUTHB, DXY, SET-EW PIT bench) x 6 "
+     "wavelet/bandpass bands x 2 flavors (mom/rev) x 4 horizons x "
+     "2 sides = 672 evt cells + 168 vol cells per decomposition; "
+     "zero-phase DWT + causal Butterworth passes = 1680 variants; "
+     "allday timing cells + SOPWAV forecasts counted in runs"),
     ("vi-quant-backtests",
      45, 60,
      "vi-backtest v1/v2/v3-benchfix/midcap150 (4 scorers) + "
