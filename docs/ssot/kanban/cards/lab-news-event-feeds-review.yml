@@ -1,7 +1,7 @@
 id: lab-news-event-feeds-review
 title: 'News-event feeds: review surface + per-stock feeds + timer (OPS-2596 increment)'
 column: doing
-updated: 2026-12-15 20:50
+updated: 2026-12-15 21:05
 brief: 'Grow the news-event pipeline: candidates JSONL is write-only until there''s a review surface; sector feeds
   miss stock-specific news; nothing runs on a schedule.'
 priority: medium
@@ -104,6 +104,13 @@ comms:
   text: 'started: design settled — feeds+store+promote CLI in experiments/fdi-sector-impact, board-api GET /news-candidates
     + POST /news-event on idc03 served checkout, 2 timers (feeds digest + study refresh). Per-stock feeds reuse
     fetch_set50_stocks.TICKERS via importlib (single source).'
+- at: 2026-12-15 21:05
+  from: devin
+  text: 'OPS-2607 done on dispatch branch: review surface = board-api GET /news-candidates + POST /news-event (promote/dismiss
+    via shared news_event_store.py) + feeds --digest card comms; per-stock feeds live (~80 RSS: SET50+held TH via
+    fetch_set50_stocks import + 14 US instruments, cid+ticker_hint on every candidate); promote CLI news_event_promote.py
+    shares the same store; ssot.jobs.yml declares news-event-feeds (06:05) + news-event-study (06:35) on idc03 with
+    rendered units committed. Verified: feeds '
 ref: OPS-2607
 claim:
   since: 2026-12-15 20:36
