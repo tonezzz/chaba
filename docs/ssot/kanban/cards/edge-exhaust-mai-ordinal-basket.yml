@@ -1,0 +1,39 @@
+id: edge-exhaust-mai-ordinal-basket
+title: 'MAI ordinal-grammar book test: do the two MAI phenomena survive PIT-basket mapping + costs?'
+column: backlog
+updated: 2026-12-15 21:10
+brief: 'Follow-up to OPS-2578 (ordinal-grammar screen PASS on MAI). Two phenomena found at index level: (a) post-drop-stall
+  bearish drift — pattern ''100'' (down-day then 2 flat days) -> -2.86%/event over 20d, t=-5.4; (b) up-letter short-term
+  momentum — ''221''/''211''/''212'' -> +0.2-0.65% over 1-5d. Both IS/OOS consistent. Question: does either survive
+  when ''trade MAI'' becomes ''hold the PIT small-cap basket'' (OPS-2562 infrastructure: set_pit_factor_paper.py
+  + members_on + TR prices) with realistic costs? Same trap as MAI dual-mom: index-level edge may be microstructure.'
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- ordinal
+- mai
+- basket
+- signal-geometry
+spec: 'On tony-dell. Reuse OPS-2562 basket sim (PIT small-cap basket, BoP membership, TR prices, cost-model-v2 panel
+  if merged by then else flat+stress). Signals: compute ordinal letters on MAI index daily returns exactly as ordinal_grammar.py
+  (a=3, trailing-252d z-buckets); pattern ''100'' end -> go FLAT or hedge basket for next 20d; up-letter runs (''2''
+  repeated >=2) -> LONG basket for next 1-5d. Compare vs always-long basket and vs MAI dual-mom LONG/FLAT signal.
+  Metrics: total return, CAGR, Sharpe, maxDD, turnover, cost sensitivity 1x/2x. Verdict per phenomenon: survives-basket
+  / index-only mirage / cost-dead. Report docs/reports/edge-exhaust/mai-ordinal-basket-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+ref: OPS-2622
+comms:
+- at: 2026-12-15 21:10
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 21:10
+  from: devin
+  text: queued for processing
+claim: {}
