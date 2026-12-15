@@ -46,6 +46,7 @@ ICT = timezone(timedelta(hours=7))
 
 sys.path.insert(0, str(HERE))
 import forecast_ledger as fl  # noqa: E402
+import trail_overlay as to  # noqa: E402
 
 THEORY_GOLD = "gold-jump-hazard-regime"
 THEORY_SET = "set-buy-zone-ladder"
@@ -139,15 +140,20 @@ def hazard_tail(fname: str):
 
 def emit_gold(today: date) -> list[str]:
     out = []
-    # one hazard_tail read per leg, shared across variants
+    # one hazard_tail read per leg, shared across variants; trail
+    # overlay state rides along in each prediction's snapshot
     leg_rows = {}
     for fname, asset, leg in GOLD_LEGS:
-        leg_rows[leg] = (fname, asset, hazard_tail(fname))
+        try:
+            trail = to.leg_shadow(leg)
+        except Exception:
+            trail = {}
+        leg_rows[leg] = (fname, asset, hazard_tail(fname), trail)
     for theory, legs_ok, buy_r, sell_r, use_levels in GOLD_VARIANTS:
         for fname, asset, leg in GOLD_LEGS:
             if legs_ok is not None and leg not in legs_ok:
                 continue
-            row = leg_rows[leg][2]
+            fname, asset, row, trail = leg_rows[leg]
             if not row:
                 out.append(f"{theory}/{leg}: no hazard csv")
                 continue
@@ -171,6 +177,11 @@ def emit_gold(today: date) -> list[str]:
                      "score_ext_h5", "streak_ext_h5", "score_ensx_h5",
                      "streak_ensx_h5")}
             snap["hazard_date"] = hdate
+            if trail:
+                snap["trail"] = {
+                    v: {"pos": r["pos"], "state": r["state"],
+                        "stop_below_pct": r.get("stop_below_pct")}
+                    for v, r in trail.items()}
             rec = fl.record_prediction(
                 theory_id=theory,
                 variant_id=f"advisor-emit-{leg}",
@@ -293,6 +304,7 @@ def main() -> int:
     lines = [f"advisor_emit {today}:"]
     lines += ["  " + x for x in emit_gold(today)]
     lines += ["  " + x for x in emit_set(today)]
+    lines += ["  " + x for x in to.emit_lines()]
     print("\n".join(lines))
     return 0
 

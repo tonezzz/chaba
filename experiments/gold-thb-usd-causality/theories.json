@@ -357,6 +357,42 @@
       ],
       "pre_registered": true,
       "created_at": "2026-12-15"
+    },
+    {
+      "theory_id": "gold-jump-hazard-trail-overlay",
+      "spec_version": "2026-12-15.2",
+      "status": "shadow",
+      "owner": "gold-lab",
+      "hypothesis": "Position state machine, not a directional forecast (BEN-2588): armed when score_ensx_h5>=0.9 AND score_ext_h5>=0.9; while armed a -3% trailing stop from the running peak is live; stop-out -> flat until re-entry. Two re-entry variants shadowed: trail3_hot re-enters on stop-peak reclaim (sweep USD +0.175 logret vs bh, but h2 flat); trail3_cool re-enters ONLY when the regime cools (most era-stable — positive in both sample halves). Backtest: jh_trail_sweep 175 cells/leg — USD 46% of cells beat bh (family edge real, era-decayed); THB production config loses under every re-entry (do not deploy on THB leg). Live shadow equity tracked daily by live/trail_overlay.py into ~/gold-eval/forecast/trail_shadow.jsonl; scored vs buy&hold cumulative delta.",
+      "signal_type": "position_overlay",
+      "assets": [
+        "XAU_USD",
+        "XAU_THB_BG"
+      ],
+      "decision_time": "daily_after_lab_collect",
+      "producers": [
+        "trail_overlay.py",
+        "advisor_emit.py"
+      ],
+      "horizons": [],
+      "cost_model": {
+        "roundtrip_pct": 0.0012,
+        "source": "ylg-measured-spread"
+      },
+      "baselines": [
+        "buy_hold_xau",
+        "trail3_hot"
+      ],
+      "success_metrics": {
+        "min_days": 120,
+        "delta_vs_bh": "> 0 net of costs on USD leg; THB leg informational only"
+      },
+      "kill_criteria": [
+        "live delta_vs_bh negative after 120 shadow days on USD leg",
+        "stop-out clusters coincide with V-recoveries (whipsaw regime)"
+      ],
+      "pre_registered": true,
+      "created_at": "2026-12-15"
     }
   ],
   "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."

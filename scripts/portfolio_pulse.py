@@ -140,10 +140,12 @@ def advisors_section() -> dict:
     for p in rep.get("open") or []:
         tid = p.get("theory_id") or "?"
         open_by[tid] = open_by.get(tid, 0) + 1
+    trail = _jload(GOLD_EVAL / "forecast" / "trail_state.json") or {}
     return {"generated": rep.get("generated"),
             "n_predictions": rep.get("n_predictions"),
             "n_resolutions": rep.get("n_resolutions"),
-            "theories": theories, "open": open_by}
+            "theories": theories, "open": open_by,
+            "trail": trail}
 
 
 def hazard_tail(fname: str) -> dict | None:
@@ -676,6 +678,17 @@ def render_md(d: dict) -> str:
                 for h, c in sorted((t.get("cells") or {}).items()))
             L.append(f"- **{tid}**: {adv['open'].get(tid, 0)} open · "
                      f"{cells or 'no resolved yet'}")
+        trail = adv.get("trail") or {}
+        if trail:
+            for leg, vs in sorted(trail.items()):
+                parts = " | ".join(
+                    f"{v} {'LONG' if r.get('pos') else 'FLAT'}"
+                    f"/{r.get('state')}"
+                    + (f" stop -{r['stop_below_pct']}%"
+                       if r.get("stop_below_pct") else "")
+                    + f" Δ{r.get('delta_vs_bh', 0):+.2f}"
+                    for v, r in sorted(vs.items()))
+                L.append(f"- trail overlay {leg.upper()}: {parts}")
         L.append("- scoreboard: ada-cms `market-theory-benchmark`")
     L.append("\n## Coverage notes")
     for k, v in d["coverage"].items():
