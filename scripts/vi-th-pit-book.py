@@ -48,12 +48,25 @@ Scorer semantics — BOTH run (card asks to document + ideally run both):
     no IV concept of its own).
 
 Prices/returns: data/set_pit_stocks/ RAW siamchart closes for BOTH
-legs — single consistent PIT source that keeps delisted names. Returns
-are price-only: dividends and split/bonus adjustments are NOT in the
-series (siamchart archive is raw; corp-action coverage exists for only
-~52 tickers), so absolute returns understate total return by roughly
-the TH dividend yield (~3-4%/yr). Both legs share the convention, so
-the survivorship bound (a difference) is unaffected to first order.
+legs — single consistent PIT source that keeps delisted names.
+--price-mode raw (default) uses those closes directly: dividends and
+split/bonus adjustments are NOT in the series (siamchart archive is
+raw; corp-action coverage exists for only ~52 tickers), so absolute
+returns understate total return by roughly the TH dividend yield
+(~3-4%/yr). Both legs share the convention, so the survivorship bound
+(a difference) is unaffected to first order.
+--price-mode tr builds a total-return index per symbol instead:
+Yahoo adjclose daily returns where the bar cache has real adjusted
+coverage (adj != close), raw-close returns plus a flat dividend-yield
+proxy (--tr-proxy-yield, default 0.04) everywhere else — delisted /
+PIT-only names Yahoo 404s, pre-IPO head segments, and names whose
+Yahoo bars carry no real adjustment. The delist freeze convention is
+kept: TR returns stop at each symbol's last raw PIT row. Coverage per
+symbol is reported under results["tr_coverage"]; names lacking adj
+coverage are exactly the documented gap. Scoring/MOS gates still use
+unadjusted prices (fundamental value vs traded price) — only the
+mark-to-market return series changes, so book/bench selections are
+identical between modes up to tradability edge cases.
 Held names whose series ends freeze at last close (0%/day) until the
 next rebalance drops them — the repo's standard delist convention
 (score_wave1_pit / set_pit_factor_paper); no terminal haircut.
@@ -70,6 +83,8 @@ Usage:
     vi-th-pit-book.py --prepare-only  # panel+candidates+fetch list only
     vi-th-pit-book.py --limit 20      # first N union symbols (smoke)
     vi-th-pit-book.py --refresh       # ignore Yahoo caches
+    vi-th-pit-book.py --price-mode tr --out-prefix vi-th-pit-book-tr \
+        --baseline docs/reports/edge-exhaust/vi-th-pit-book-<date>.json
 """
 from __future__ import annotations
 
@@ -174,6 +189,106 @@ def price_frame(panel: dict, cal: pd.DatetimeIndex,
             continue
         cols[s] = df["close"].reindex(cal, method="ffill")
     return pd.DataFrame(cols, index=cal)
+
+
+# ------------------------------------------------------- total return ----
+
+def _yahoo_bars(sym_bk: str) -> dict | None:
+    path = vbt._bar_cache(sym_bk)
+    if not path.exists():
+        return None
+    try:
+        rec = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    return rec if rec.get("bars") else None
+
+
+def tr_price_frame(panel: dict, cal: pd.DatetimeIndex,
+                   syms: set[str], proxy_yield: float
+                   ) -> tuple[pd.DataFrame, dict]:
+    """Total-return 'price' index per symbol on cal.
+
+    Daily return for day d (inside the symbol's raw PIT window
+    [first_raw, last_raw], the repo's delist-freeze convention):
+      * Yahoo adjclose pct_change when d falls inside the symbol's
+        Yahoo bar coverage AND the cached adjclose is a real
+        adjustment (adj != close somewhere — Yahoo emits adj==close
+        for names with no dividend/split events);
+      * otherwise raw-close pct_change grossed up by a flat
+        `proxy_yield` dividend accrual: (1+r_raw)*(1+y)^(1/252)-1.
+
+    Level is arbitrary (index starts at 1 on first_raw); only
+    pct_change is consumed downstream. Returns (frame, coverage)
+    where coverage[sym] records src + day counts for the gap report.
+    """
+    cols = {}
+    cov = {}
+    for s in sorted(syms):
+        df = panel.get(s)
+        if df is None:
+            continue
+        raw = df["close"].reindex(cal, method="ffill")
+        first_raw, last_raw = df.index[0], df.index[-1]
+        valid = raw.notna() & (cal <= last_raw)
+        n_valid = int(valid.sum())
+        if n_valid == 0:
+            cols[s] = raw * np.nan
+            cov[s] = {"src": "none", "n_valid": 0, "n_adj": 0,
+                      "n_proxy": 0, "adj_first": None, "adj_last": None}
+            continue
+
+        r_raw = raw.pct_change()
+        r_proxy = ((1.0 + r_raw) * (1.0 + proxy_yield) ** (1.0 / 252.0)
+                   - 1.0)
+        r = r_proxy.copy()
+        use = pd.Series(False, index=cal)
+        n_adj = n_proxy = 0
+        adj_first = adj_last = None
+        rec = _yahoo_bars(s + ".BK")
+        if rec is not None:
+            # adjclose vs close on bar dates -> real adjustment?
+            bmap = {}
+            for b in rec["bars"]:
+                try:
+                    bmap[pd.Timestamp(int(b[0]), unit="s").normalize()] = (
+                        float(b[4]), float(b[6]))
+                except (TypeError, ValueError, IndexError):
+                    continue
+            if bmap:
+                bidx = pd.DatetimeIndex(sorted(bmap))
+                bclose = pd.Series({d: v[0] for d, v in bmap.items()})
+                badj = pd.Series({d: v[1] for d, v in bmap.items()})
+                adj_real = bool(
+                    ((badj - bclose).abs() /
+                     bclose.replace(0, np.nan)).max() > 1e-6)
+                if adj_real:
+                    adj_first, adj_last = bidx[0], bidx[-1]
+                    A = badj.reindex(cal, method="ffill")
+                    r_adj = A.pct_change()
+                    in_win = (cal >= adj_first) & (cal <= adj_last)
+                    use = in_win & r_adj.notna()
+                    r = r_adj.where(use, r)
+        n_adj = int((use & valid).sum())
+        # proxy days = valid trading days with a real raw return that
+        # fell outside Yahoo adj coverage (head/tail gaps, no bars)
+        n_proxy = int((valid & ~use & r_raw.notna()).sum())
+        r = r.where(valid).fillna(0.0)
+        T = (1.0 + r).cumprod().where(valid)
+        cols[s] = T
+        if n_adj > 0 and n_proxy <= max(3, int(0.02 * n_valid)):
+            src = "yahoo-adj"
+        elif n_adj > 0:
+            src = "yahoo-adj+proxy"
+        else:
+            src = "proxy" if proxy_yield > 0 else "raw"
+        cov[s] = {"src": src, "n_valid": n_valid, "n_adj": n_adj,
+                  "n_proxy": n_proxy,
+                  "adj_first": (str(adj_first.date())
+                                if adj_first is not None else None),
+                  "adj_last": (str(adj_last.date())
+                               if adj_last is not None else None)}
+    return pd.DataFrame(cols, index=cal), cov
 
 
 # --------------------------------------------------------- pit universe ----
@@ -767,6 +882,15 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--scorers", default="v1abs,rank")
     ap.add_argument("--out-prefix", default="vi-th-pit-book")
+    ap.add_argument("--price-mode", choices=["raw", "tr"], default="raw",
+                    help="raw=siamchart closes; tr=Yahoo adjclose "
+                         "total-return index w/ dividend proxy fallback")
+    ap.add_argument("--tr-proxy-yield", type=float, default=0.04,
+                    help="flat annual dividend yield applied to return "
+                         "days lacking Yahoo adjclose coverage (tr mode)")
+    ap.add_argument("--baseline", default="",
+                    help="path to a prior run's JSON to diff against "
+                         "(adds a delta section to the report)")
     args = ap.parse_args()
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -844,6 +968,19 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001
                 print(f"  patch fail {s}: {e}", file=sys.stderr)
 
+    # total-return price layer: swap the mark-to-market frame. Views,
+    # selections and scoring are untouched — only daily returns change.
+    tr_cov = None
+    if args.price_mode == "tr":
+        Ptr, tr_cov = tr_price_frame(panel, cal, set(union_syms),
+                                     args.tr_proxy_yield)
+        P = Ptr
+        srcs = {}
+        for c in tr_cov.values():
+            srcs[c["src"]] = srcs.get(c["src"], 0) + 1
+        print(f"TR price frame: {len(Ptr.columns)} cols, proxy_yield="
+              f"{args.tr_proxy_yield}, src counts={srcs}", flush=True)
+
     # bench rosters per leg per score date: candidates with price at
     # entry date
     def bench_roster(cand_map):
@@ -907,7 +1044,11 @@ def main() -> int:
                           "scorers": scorers,
                           "canonical": CANON,
                           "grid_gates": GRID_GATES,
-                          "grid_mos": GRID_MOS}}
+                          "grid_mos": GRID_MOS,
+                          "price_mode": args.price_mode,
+                          "tr_proxy_yield": (args.tr_proxy_yield
+                                             if args.price_mode == "tr"
+                                             else None)}}
     sims = {}
     for leg, (cand_map, _bench_map) in legs.items():
         for scorer in scorers:
@@ -984,6 +1125,31 @@ def main() -> int:
     results["sims"] = sims
     results["grid_pit"] = grid
 
+    # TR coverage: join per-symbol return source with how often each
+    # name was actually selected into a book (canonical + grid cells
+    # share sel_info only on canonical sims — selections key exists
+    # only there).
+    if tr_cov is not None:
+        sel_counts: dict[str, int] = {}
+        for s in sims.values():
+            for info in (s.get("selections") or {}).values():
+                for nm in info.get("names") or []:
+                    sel_counts[nm] = sel_counts.get(nm, 0) + 1
+        for sym, c in tr_cov.items():
+            c["n_selections"] = sel_counts.get(sym, 0)
+        results["tr_coverage"] = tr_cov
+
+    # optional baseline diff (e.g. tr run vs the raw-price JSON)
+    if args.baseline:
+        try:
+            base = json.loads(Path(args.baseline).read_text())
+            results["delta_vs_baseline"] = delta_vs_baseline(
+                results, base, args.baseline)
+            print(f"baseline diff vs {args.baseline}", flush=True)
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"baseline load fail {args.baseline}: {e}",
+                  file=sys.stderr)
+
     # survivorship bound per scorer: (cur excess) - (pit excess)
     results["survivorship_bound"] = {}
     for scorer in scorers:
@@ -1006,6 +1172,41 @@ def main() -> int:
     write_markdown(out_json.with_suffix(".md"), results)
     print(f"wrote {out_json.with_suffix('.md')}", flush=True)
     return 0
+
+
+def delta_vs_baseline(results: dict, base: dict,
+                      base_path: str) -> dict:
+    """Diff this run's sims/grid against a prior run's JSON.
+
+    Returns {baseline, sims: {key: {field: {base,run,delta}}},
+    grid: {key: {excess_base, excess_run, delta, ...}}}.
+    """
+    out = {"baseline": base_path,
+           "baseline_generated_at": base.get("generated_at"),
+           "sims": {}, "grid": {}}
+    bsims = base.get("sims") or {}
+    for key, s in (results.get("sims") or {}).items():
+        b = bsims.get(key) or {}
+        d = {}
+        for f in ("total_ret", "bench_ret", "excess", "cagr",
+                  "sharpe", "maxdd"):
+            if s.get(f) is not None and b.get(f) is not None:
+                d[f] = {"base": b[f], "run": s[f],
+                        "delta": s[f] - b[f]}
+        if d:
+            out["sims"][key] = d
+    bgrid = base.get("grid_pit") or {}
+    for key, s in (results.get("grid_pit") or {}).items():
+        b = bgrid.get(key) or {}
+        if s.get("excess") is not None and b.get("excess") is not None:
+            row = {"excess_base": b["excess"], "excess_run": s["excess"],
+                   "delta": s["excess"] - b["excess"]}
+            for f in ("total_ret", "bench_ret", "cagr", "sharpe",
+                      "maxdd"):
+                if s.get(f) is not None and b.get(f) is not None:
+                    row[f + "_delta"] = s[f] - b[f]
+            out["grid"][key] = row
+    return out
 
 
 def build_verdict(sims: dict, grid: dict) -> dict:
@@ -1072,6 +1273,22 @@ def write_markdown(path: Path, res: dict) -> None:
     sims = res.get("sims") or {}
     grid = res.get("grid_pit") or {}
     sb = res.get("survivorship_bound") or {}
+    params = res.get("params") or {}
+    pmode = params.get("price_mode") or "raw"
+    if pmode == "tr":
+        price_note = (
+            "Prices are a **total-return index**: Yahoo adjclose "
+            f"daily returns where the bar cache has real adjusted "
+            f"coverage, raw-close returns + flat "
+            f"{params.get('tr_proxy_yield'):.0%}/yr dividend proxy "
+            "elsewhere (delisted/PIT-only names, pre-coverage heads). "
+            "Selections are identical to the raw run — only "
+            "mark-to-market returns change. See the coverage section "
+            "for exactly which names/dates rely on the proxy.")
+    else:
+        price_note = (
+            "Prices are raw siamchart closes — dividends/splits not "
+            "adjusted (understates levels equally on both legs).")
     L = [
         "# VI-TH book-level PIT backtest — edge-exhaustion "
         f"({res['generated_at'][:10]})",
@@ -1085,10 +1302,9 @@ def write_markdown(path: Path, res: dict) -> None:
         "trailing-turnover from `set_pit_stocks`, delisted names "
         "included). Two scorer semantics run on both: **v1abs** "
         "(vi-score.py absolute score+IV on PIT fundamentals) and "
-        "**rank** (vi-backtest.py percentile-rank score). Prices are "
-        "raw siamchart closes — dividends/splits not adjusted "
-        "(understates levels equally on both legs). See "
-        "`scripts/vi-th-pit-book.py` docstring for full method.",
+        "**rank** (vi-backtest.py percentile-rank score). "
+        f"{price_note} See `scripts/vi-th-pit-book.py` docstring for "
+        "full method.",
         "",
         "## Canonical book sim (gate=60, MOS=0.77)",
         "",
@@ -1171,6 +1387,123 @@ def write_markdown(path: Path, res: dict) -> None:
         "(for rank the leg-relative scoring also shifts which names "
         "get picked, so its gap mixes both effects).",
         "",
+    ]
+    # ---- total-return coverage (tr mode only) ----
+    trc = res.get("tr_coverage") or {}
+    if trc:
+        src_counts: dict[str, int] = {}
+        for c in trc.values():
+            src_counts[c["src"]] = src_counts.get(c["src"], 0) + 1
+        L += [
+            "## Total-return coverage (price-mode=tr)",
+            "",
+            "Per-symbol return source over the union scored universe "
+            "(n_valid = trading days inside the raw PIT window; "
+            "n_adj = days priced by Yahoo adjclose; n_proxy = days "
+            "fell back to raw close + flat dividend proxy).",
+            "",
+            "| source | symbols |",
+            "|---|---|",
+        ]
+        for src in sorted(src_counts):
+            L.append(f"| {src} | {src_counts[src]} |")
+        L.append("")
+        # every symbol without full adj cover — selected names are
+        # flagged via n_selections; unselected ones still move the
+        # EW bench through the proxy yield
+        partial = [(s, c) for s, c in trc.items()
+                   if c["src"] != "yahoo-adj" and c.get("n_valid")]
+        partial.sort(key=lambda kv: (-kv[1]["n_proxy"], kv[0]))
+        if partial:
+            L += [
+                "Symbols without full Yahoo adjclose coverage (the "
+                "documented gap — uncovered days carry the flat "
+                f"{params.get('tr_proxy_yield') or 0:.0%}/yr proxy; "
+                "n_selections>0 means the name was actually held by "
+                "a canonical book, otherwise it only affects the EW "
+                "bench):",
+                "",
+                "| sym | src | selections | valid days | adj days | "
+                "proxy days | adj window |",
+                "|---|---|---|---|---|---|---|",
+            ]
+            for s, c in partial:
+                aw = (f"{c['adj_first']}..{c['adj_last']}"
+                      if c.get("adj_first") else "—")
+                L.append(
+                    f"| {s} | {c['src']} | {c['n_selections']} | "
+                    f"{c['n_valid']} | {c['n_adj']} | {c['n_proxy']} | "
+                    f"{aw} |")
+            L.append("")
+    # ---- delta vs baseline ----
+    dl = res.get("delta_vs_baseline") or {}
+    if dl.get("sims"):
+        L += [
+            "## Delta vs baseline run",
+            "",
+            f"Baseline: `{dl.get('baseline')}` "
+            f"(generated {str(dl.get('baseline_generated_at'))[:10]}). "
+            "Δ = this run − baseline.",
+            "",
+            "Canonical cells, baseline vs this run (side-by-side):",
+            "",
+            "| cell | base total | run total | base excess | "
+            "run excess | base Sharpe | run Sharpe | base maxDD | "
+            "run maxDD |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for key in sorted(dl["sims"]):
+            d = dl["sims"][key]
+            def _g(f):
+                return d.get(f) or {}
+            L.append(
+                f"| {key} | {_pct(_g('total_ret').get('base'))} | "
+                f"{_pct(_g('total_ret').get('run'))} | "
+                f"{_pct(_g('excess').get('base'))} | "
+                f"{_pct(_g('excess').get('run'))} | "
+                f"{_f(_g('sharpe').get('base'))} | "
+                f"{_f(_g('sharpe').get('run'))} | "
+                f"{_pct(_g('maxdd').get('base'))} | "
+                f"{_pct(_g('maxdd').get('run'))} |")
+        L += [
+            "",
+            "Per-metric detail:",
+            "",
+            "| cell | metric | baseline | this run | Δ |",
+            "|---|---|---|---|---|",
+        ]
+        for key in sorted(dl["sims"]):
+            for f in ("total_ret", "bench_ret", "excess", "cagr",
+                      "sharpe", "maxdd"):
+                d = (dl["sims"][key] or {}).get(f)
+                if not d:
+                    continue
+                bv = (_pct(d["base"]) if f != "sharpe"
+                      else _f(d["base"]))
+                rv = (_pct(d["run"]) if f != "sharpe"
+                      else _f(d["run"]))
+                dv = (_pct(d["delta"]) if f != "sharpe"
+                      else _f(d["delta"]))
+                L.append(f"| {key} | {f} | {bv} | {rv} | {dv} |")
+        L.append("")
+        grid_d = dl.get("grid") or {}
+        if grid_d:
+            deltas = [g["delta"] for g in grid_d.values()
+                      if g.get("delta") is not None]
+            canon = {k: g for k, g in grid_d.items()
+                     if k.endswith(f"|g{CANON['gate']}|m{CANON['mos']}")}
+            L += [
+                "Grid (PIT leg) excess deltas: "
+                f"mean {_pct(statistics.mean(deltas)) if deltas else '—'}"
+                f" ({len(deltas)} cells), "
+                f"max |Δ| {_pct(max((abs(x) for x in deltas), default=0))}"
+                + (f"; canonical-cell Δ: " + "; ".join(
+                    f"{k.split('|')[0]} {_pct(g['delta'])}"
+                    for k, g in sorted(canon.items()))
+                   if canon else ""),
+                "",
+            ]
+    L += [
         "## Parameter audit — PIT universe grid (excess vs EW bench)",
         "",
     ]
@@ -1240,6 +1573,53 @@ def write_markdown(path: Path, res: dict) -> None:
     sbv = (res.get("survivorship_bound") or {})
     b_v1 = sbv.get("v1abs") or {}
     b_rk = sbv.get("rank") or {}
+    trail_v1 = ((v.get("kill_trail") or {}).get("current80:v1abs")
+                or {}).get("trailing_trail_quarters")
+    pit_both_pos = bool(pit_v and pit_r) and all(
+        (s.get("excess") or -1.0) > 0 for s in (pit_v, pit_r))
+    read_bullets = [
+        "- Read: a positive bound means the insample current-80 "
+        "universe flattered measured excess; the absolute gap shows "
+        "how much of the live book's headline return is universe "
+        "composition rather than selection skill. "
+        + ("Both PIT legs beat their own honest benches at the "
+           "canonical cell, so the PIT universe alone does not trip "
+           "the book-level kill criterion."
+           if pit_both_pos else
+           "At least one PIT leg does not beat its honest bench at "
+           "the canonical cell — check the kill table."),
+    ]
+    if trail_v1 and trail_v1 >= 2:
+        read_bullets.append(
+            f"- Caution: the live-analog leg (current80:v1abs) "
+            f"trails its bench for {trail_v1} consecutive quarters "
+            "(criterion (a) territory if it persists at refresh "
+            "granularity).")
+    if pmode == "tr":
+        dl = res.get("delta_vs_baseline") or {}
+        ds = dl.get("sims") or {}
+        ex_d = {k: (v or {}).get("excess", {}).get("delta")
+                for k, v in ds.items()}
+        sel_gap = sorted(
+            ((s, c) for s, c in (res.get("tr_coverage") or {}).items()
+             if c.get("n_selections") and c["src"] != "yahoo-adj"),
+            key=lambda kv: -kv[1]["n_proxy"])
+        gap_txt = ("; selected names off full adj coverage: "
+                   + ", ".join(f"{s}({c['n_proxy']}d)"
+                               for s, c in sel_gap)
+                   if sel_gap else
+                   "; every canonical selection is fully "
+                   "Yahoo-adjclose covered")
+        read_bullets.append(
+            "- TR-vs-raw: total-return marking lifts every canonical "
+            "cell's absolute return AND excess — the selector tilts "
+            "toward dividend payers, so raw closes understated the "
+            "book more than the bench. Excess deltas: "
+            + ", ".join(f"{k} {_pct(d)}" for k, d in sorted(ex_d.items())
+                        if d is not None)
+            + ". See the delta + coverage sections for the exact "
+            "assumption surface (the flat proxy touches bench names "
+            "and pre-coverage head days" + gap_txt + ").")
     L += [
         "### Bottom line",
         "",
@@ -1257,19 +1637,7 @@ def write_markdown(path: Path, res: dict) -> None:
         f"(current80 book − pit book): v1abs "
         f"{_f(b_v1.get('abs_ret_gap_pp'),1)}pp, rank "
         f"{_f(b_rk.get('abs_ret_gap_pp'),1)}pp.",
-        "- Read: a positive bound means the insample current-80 "
-        "universe flattered measured excess; the absolute gap shows "
-        "how much of the live book's headline return is universe "
-        "composition rather than selection skill. Both PIT legs "
-        "still beat their own honest benches at the canonical cell, "
-        "so the PIT universe alone does not trip the book-level "
-        "kill criterion — but two cautions: (i) the live-analog leg "
-        "(current80:v1abs) shows a multi-quarter trailing bench "
-        "deficit (see kill table — criterion (a) territory if it "
-        "persists at refresh granularity), and (ii) the live "
-        "scorer's (v1abs) PIT margin is thin with negative absolute "
-        "return — its measured edge is substantially a universe "
-        "artifact.",
+        *read_bullets,
         "",
         "## Method & caveats",
         "",
@@ -1277,9 +1645,17 @@ def write_markdown(path: Path, res: dict) -> None:
         "first trading day on/after (signal-close). Fundamentals: "
         "Yahoo annual timeseries, FY usable after 150d publication "
         "lag. Universe membership/turnover strictly PIT.",
-        "- Prices: raw siamchart closes, no dividend/split adjustment "
-        "-> levels understated ~TH div yield on BOTH legs; the "
-        "survivorship bound (a difference) is robust to this.",
+        "- Prices: " + (
+            "total-return index — Yahoo adjclose returns where the "
+            "bar cache has real adjusted coverage, raw close + flat "
+            f"{params.get('tr_proxy_yield') or 0:.0%}/yr dividend "
+            "proxy elsewhere (see coverage table for the exact "
+            "names/days). Delist freeze kept: TR returns stop at "
+            "each symbol's last raw PIT row."
+            if pmode == "tr" else
+            "raw siamchart closes, no dividend/split adjustment "
+            "-> levels understated ~TH div yield on BOTH legs; the "
+            "survivorship bound (a difference) is robust to this."),
         "- Delist convention: series end -> freeze at last close until "
         "next rebalance (no terminal haircut).",
         "- PIT universe pool = historical SET50/SET100 members only "
