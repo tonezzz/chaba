@@ -1,7 +1,7 @@
 id: give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0
 title: Give ada-ocb (opencode on idc02) the playlive MCP — matrix deploy + serve-config wiring
-column: doing
-updated: 2026-12-15 22:07
+column: review
+updated: 2026-12-15 22:09
 brief: The playlive MCP entry in idc02's ~/.config/opencode/opencode.json was dead (retired repo path, disabled
   2026-12-15 as stopgap). The canonical loader lives at ansible/files/mcp-scripts/playlive-hosts-loader.py deployed
   to ~/.config/devin/mcp-scripts/ by deploy-mcp-scripts.yml — but idc02's matrix deliberately ships only mcp-allowlist.py
@@ -44,13 +44,17 @@ spec: 'Goal: ada-ocb OpenCode sessions on idc02 get a working playlive MCP.
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: con01
   attempts: 1
   task_id: 20261215-214928-goal-ada-ocb-opencode-sessions
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261215-214928-goal-ada-ocb-opencode-sessions/transcript.json
+    | devin-task-20261215-214928-goal-ada-ocb-opencode-sessions.service: Consumed 1min 8.304s CPU time, 351.8M memory
+    peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-15 20:48
   from: chaba
@@ -169,7 +173,14 @@ comms:
     mcp.playlive via mcp-allowlist.py 14-tool allowlist (backup .bak-playlive-20261215; legacy ~/.config/opencode
     entry left disabled — serve entry verified to win merge). Verified by surface: opencode run --server 100.123.163.11:4096
     called playlive_l'
+- at: 2026-12-15 22:09
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261215-214928-goal-ada-ocb-opencode-sessions/transcript.json
+    | devin-task-'
+- at: 2026-12-15 22:09
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 ref: ADA-2620
 claim:
   since: 2026-12-15 21:48
-  session: 20261215-214928-goal-ada-ocb-opencode-sessions
+review_kind: verify
