@@ -10,11 +10,14 @@ JSON verdict to stdout; writes nothing to ledgers or reports.
 Protocol ladder position (parent card DEV-2430):
     screen sweeps  ->  walk-forward PIT + bootstrap/DSR  ->  regime
     slices  ->  multi-window bootstrap  ->  sealed-OOS
-This door implements stages 1-2. Stage 5 (sealed-OOS) is slice 5 and
-not built yet, so `acceptance.sealed_oos` is an explicit stub and no
-skill can be 'accepted' until it lands.
+This door implements stages 1-2. Stage 5 (sealed-OOS, slice 5) is
+checked against the job-local sealed verdicts the monthly
+vi-eval-refresh.service writes into data/vi-eval/sealed/ — hosts
+without that artifact report sealed_oos "pending" and nothing can be
+'accepted' there.
 
-Screen stage: last SCREEN_DATES quarterly score dates, all horizons.
+Screen stage: last SCREEN_DATES quarterly TUNING score dates (the
+sealed tail is never evaluated here), all horizons.
 Pass = enough observations AND positive 3m IC mean. A screen is a
 filter, never a conclusion — see docs/kb/skill-gym.md.
 
@@ -88,12 +91,13 @@ def _slim_result(r: dict) -> dict:
     }
 
 
-def screen_stage(rows, fwd, bench, score_dates, eval_id, spec,
+def screen_stage(rows, fwd, bench, tuning_dates, eval_id, spec,
                  n_dates: int) -> dict:
-    """Cheap first rung: trailing-window eval, skill only."""
+    """Cheap first rung: trailing-window eval, skill only. Runs on the
+    pre-seal tuning dates only — the sealed tail is job-local."""
     signals = vie.compute_signals(rows, eval_id, spec)
-    win = score_dates[-n_dates:] if len(score_dates) > n_dates \
-        else score_dates
+    win = tuning_dates[-n_dates:] if len(tuning_dates) > n_dates \
+        else tuning_dates
     r = vie.evaluate(eval_id, spec, signals, rows, fwd, bench, win)
     r["n_signals"] = len(signals)
     h3 = (r.get("horizons") or {}).get(str(SCREEN_HORIZON)) or {}
@@ -111,9 +115,11 @@ def screen_stage(rows, fwd, bench, score_dates, eval_id, spec,
     }
 
 
-def full_stage(rows, fwd, bench, score_dates, eval_id, spec):
+def full_stage(rows, fwd, bench, tuning_dates, eval_id, spec):
     """Walk-forward PIT + stats layer across builtins + registered
-    skills + this skill file (which may live outside skills/)."""
+    skills + this skill file (which may live outside skills/). Runs on
+    the pre-seal tuning window only — same view as the committed
+    scoreboard."""
     strat_map = dict(vie.STRATEGIES)
     strat_map.update(vie.load_skill_registry()[0])
     strat_map[eval_id] = spec   # the door's file wins over any registry copy
@@ -121,7 +127,7 @@ def full_stage(rows, fwd, bench, score_dates, eval_id, spec):
     for sid, spec in strat_map.items():
         signals = vie.compute_signals(rows, sid, spec)
         r = vie.evaluate(sid, spec, signals, rows, fwd, bench,
-                         score_dates)
+                         tuning_dates)
         r["n_signals"] = len(signals)
         results.append(r)
         h12 = r["horizons"].get("12") or {}
@@ -134,7 +140,7 @@ def full_stage(rows, fwd, bench, score_dates, eval_id, spec):
 
 
 def build_verdict(skill: dict, eval_id: str, screen: dict,
-                  full: dict | None) -> dict:
+                  full: dict | None, sealed_oos: dict) -> dict:
     verdict = {
         "contract_version": 1,
         "kind": "skill-eval-verdict",
@@ -154,6 +160,7 @@ def build_verdict(skill: dict, eval_id: str, screen: dict,
             "sealed_oos": {"status": "not-run",
                            "detail": "screen stage failed — "
                                      "walk-forward never ran"},
+            "sealed_oos_pass": None,
             "accepted": False,
         }
         return verdict
@@ -165,6 +172,9 @@ def build_verdict(skill: dict, eval_id: str, screen: dict,
     insufficient = any(
         (result["horizons"].get(str(mo)) or {}).get("note")
         for mo in vie.HORIZONS)
+    sealed_pass = sealed_oos.get("status") == "pass"
+    accepted = bool(dsr_pass and sealed_pass and not insufficient)
+    verdict["accepted"] = accepted
     verdict["result"] = result
     verdict["stats_meta"] = stats_meta
     verdict["acceptance"] = {
@@ -172,20 +182,21 @@ def build_verdict(skill: dict, eval_id: str, screen: dict,
         "dsr_bar": DSR_BAR,
         "dsr_pass": bool(dsr_pass),
         "psr_vs_zero": sharpe.get("psr_vs_zero"),
-        "sealed_oos": {
-            "status": "stub",
-            "detail": "sealed-OOS holdout is DEV-2430 slice 5 and not "
-                      "built yet — acceptance is gated pending it",
-        },
-        "sealed_oos_pass": None,
-        "accepted": False,   # sealed-OOS stub can never pass yet
+        "sealed_oos": sealed_oos,
+        "sealed_oos_pass": sealed_pass if sealed_oos.get("status")
+        in ("pass", "fail") else None,
+        "accepted": accepted,
     }
     if insufficient:
         verdict["verdict"] = "insufficient-data"
-    elif dsr_pass:
-        verdict["verdict"] = "oos-pending"   # DSR cleared, awaiting slice 5
-    else:
+    elif not dsr_pass:
         verdict["verdict"] = "rejected"
+    elif sealed_pass:
+        verdict["verdict"] = "accepted"
+    elif sealed_oos.get("status") == "fail":
+        verdict["verdict"] = "sealed-fail"
+    else:
+        verdict["verdict"] = "oos-pending"   # DSR cleared, awaiting job
     return verdict
 
 
@@ -200,9 +211,21 @@ def main() -> int:
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--screen-dates", type=int, default=SCREEN_DATES)
+    ap.add_argument("--sealed-from", default="",
+                    help="override the sealed-window boundary "
+                         "YYYY-MM-DD (default: last "
+                         f"{vie.SEAL_QUARTERS} quarter-ends)")
     ap.add_argument("--out", default="",
                     help="also write the verdict JSON to this path")
     args = ap.parse_args()
+
+    if args.sealed_from:
+        try:
+            datetime.strptime(args.sealed_from, "%Y-%m-%d")
+        except ValueError:
+            print(f"--sealed-from must be YYYY-MM-DD, got "
+                  f"{args.sealed_from!r}", file=sys.stderr)
+            return 2
 
     skill_path = Path(args.skill)
     if not skill_path.is_absolute():
@@ -228,7 +251,21 @@ def main() -> int:
      score_dates) = vie.prepare_data(args.thai, args.limit, args.refresh,
                                      args.workers)
 
-    screen = screen_stage(rows, fwd, bench, score_dates, eval_id, spec,
+    # pre-seal tuning window only — the sealed tail is job-local and
+    # this door must never evaluate it (DEV-2430 slice 5)
+    default_sf = vie.default_sealed_from(score_dates)
+    if args.sealed_from and default_sf and args.sealed_from > default_sf:
+        print(f"warn: --sealed-from {args.sealed_from} is later than the "
+              f"default boundary {default_sf} — ignoring it (would "
+              "unseal the holdout)", file=sys.stderr)
+        args.sealed_from = ""
+    sealed_from = args.sealed_from or default_sf
+    tuning_dates, _sealed = vie.split_sealed(score_dates, sealed_from)
+    print(f"tuning window {tuning_dates[0]}..{tuning_dates[-1]} "
+          f"({len(tuning_dates)} dates); sealed from {sealed_from}",
+          flush=True)
+
+    screen = screen_stage(rows, fwd, bench, tuning_dates, eval_id, spec,
                           n_screen)
     print(f"screen: passed={screen['passed']} "
           f"ic3={screen['result'].get('ic_mean')}", flush=True)
@@ -237,12 +274,16 @@ def main() -> int:
     if screen["passed"]:
         print("screen passed — running full walk-forward + stats layer",
               flush=True)
-        results, stats_meta = full_stage(rows, fwd, bench, score_dates,
+        results, stats_meta = full_stage(rows, fwd, bench, tuning_dates,
                                          eval_id, spec)
         result = next(r for r in results if r["id"] == eval_id)
         full = (result, stats_meta)
 
-    verdict = build_verdict(doc, eval_id, screen, full)
+    sealed_oos = (vie.sealed_oos_status(eval_id) if full is not None
+                  else {"status": "not-run",
+                        "detail": "screen stage failed — "
+                                  "walk-forward never ran"})
+    verdict = build_verdict(doc, eval_id, screen, full, sealed_oos)
     text = json.dumps(verdict, indent=1, default=str)
     print(text)
     if args.out:

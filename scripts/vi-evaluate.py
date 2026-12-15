@@ -36,15 +36,20 @@ Usage:
     vi-evaluate.py --limit 12      # smoke test on first N universe names
     vi-evaluate.py --refresh       # refetch fundamentals/bars
     vi-evaluate.py --strategy vi-v1,mom-12-1   # subset
+    vi-evaluate.py --sealed-from 2025-01-01   # move the seal boundary
+    vi-evaluate.py --sealed        # + sealed-OOS pass (job host / vi-eval-refresh)
 """
 from __future__ import annotations
 
 import argparse
 import bisect
+import getpass
 import importlib.util
 import json
 import math
+import socket
 import statistics
+import subprocess
 import sys
 import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -64,6 +69,23 @@ MIN_SIM_DATES = 8
 COST_RATES = (0.0015, 0.0030)   # round-trip per unit turnover
 BASE_COST = 0.0015
 TOP_N_MIN = 5                   # portfolio floor even if quintile smaller
+
+# ---------------------------------------------------------- sealed OOS --
+# DEV-2430 slice 5 (card skill-gym-slice5-sealed-oos): the trailing
+# SEAL_QUARTERS quarterly score dates are the sealed holdout. Default
+# runs evaluate only the pre-seal ("tuning") window so dispatch/dev
+# sessions can never see sealed verdicts; the sealed pass runs ONLY
+# under the monthly vi-eval-refresh.service unit (auto-detected via
+# /proc/self/cgroup) or with an explicit --sealed flag on the job
+# host. Sealed verdicts are written to data/vi-eval/sealed/ — inside
+# the gitignored data/ tree, so they can never be committed or pushed —
+# and every write is appended to data/vi-eval/sealed-audit.jsonl.
+# Protocol: docs/kb/skill-gym.md "Sealed window".
+
+SEAL_QUARTERS = 8
+SEALED_DIR = EVAL_DIR / "sealed"
+SEALED_AUDIT = EVAL_DIR / "sealed-audit.jsonl"
+SEALED_JOB_UNIT = "vi-eval-refresh.service"
 
 
 def _load(name: str, path: Path):
@@ -804,6 +826,18 @@ def _f(x, nd=3):
     return "—" if x is None else f"{x:.{nd}f}"
 
 
+def _sealed_note(payload: dict) -> str:
+    sw = payload.get("sealed_window") or {}
+    dates = sw.get("dates") or []
+    if not sw.get("from") or not dates:
+        return ("No sealed OOS window configured for this run — "
+                "the full score-date range is the tuning view.")
+    return (f"Sealed OOS window ({sw['from']}..{dates[-1]}, "
+            f"{len(dates)} quarter-ends) is excluded from this tuning "
+            "view — evaluated only by the monthly vi-eval-refresh job; "
+            "verdicts stay job-local (docs/kb/skill-gym.md).")
+
+
 def write_report(path_md: Path, payload: dict) -> None:
     results = payload["results"]
     lines = [
@@ -815,6 +849,8 @@ def write_report(path_md: Path, payload: dict) -> None:
         f"({payload['score_dates'][0]}..{payload['score_dates'][-1]}), "
         f"PIT fundamentals (150d lag), adjclose total return. "
         f"Harness: scripts/vi-evaluate.py (DEV-2430 slice 1).",
+        "",
+        _sealed_note(payload),
         "",
         "Every strategy is reduced to a per-date cross-sectional signal "
         "and evaluated through the identical path. Random-control shows "
@@ -957,6 +993,133 @@ def write_report(path_md: Path, payload: dict) -> None:
     path_md.write_text("\n".join(lines))
 
 
+# ------------------------------------------------------- sealed window --
+
+def default_sealed_from(score_dates: list[str]) -> str | None:
+    """Seal boundary = first date of the trailing SEAL_QUARTERS tail.
+    None when the window is too short to seal anything."""
+    if len(score_dates) <= SEAL_QUARTERS:
+        return None
+    return score_dates[-SEAL_QUARTERS]
+
+
+def split_sealed(score_dates: list[str],
+                 sealed_from: str | None) -> tuple[list[str], list[str]]:
+    """(tuning_dates, sealed_dates) — tuning is everything before the
+    boundary, sealed is the boundary tail."""
+    if not sealed_from:
+        return list(score_dates), []
+    return ([d for d in score_dates if d < sealed_from],
+            [d for d in score_dates if d >= sealed_from])
+
+
+def running_under_sealed_job() -> bool:
+    """True iff this process runs inside the monthly vi-eval-refresh
+    systemd unit — the only sanctioned sealed-verdict writer. Detected
+    via the unit name in /proc/self/cgroup so no ExecStart change or
+    secret is needed."""
+    try:
+        return SEALED_JOB_UNIT in Path("/proc/self/cgroup").read_text()
+    except OSError:
+        return False
+
+
+def _git_head() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _extract_raw(results: list[dict]) -> dict:
+    """Move _sim/_ic out of result dicts into the compact raw_series
+    payload slot (same shape main() writes for reports)."""
+    raw_series = {}
+    for r in results:
+        sim = r.pop("_sim", None)
+        ic = r.pop("_ic", None)
+        if sim or ic:
+            raw_series[r["id"]] = {
+                "sim": sim,
+                "ic": {k: [[d, v] for d, v, _ in rows]
+                       for k, rows in (ic or {}).items()}}
+    return raw_series
+
+
+def write_sealed_artifact(payload: dict, sealed_dates: list[str],
+                          via: dict) -> Path:
+    """Write the sealed verdict under data/vi-eval/sealed/ (gitignored —
+    can never reach origin) and append the audit record."""
+    SEALED_DIR.mkdir(parents=True, exist_ok=True)
+    path = SEALED_DIR / f"sealed-{datetime.now():%Y-%m-%d}.json"
+    path.write_text(json.dumps(payload, indent=1, default=str))
+    audit = {
+        "at": datetime.now(timezone.utc).isoformat(),
+        "host": socket.gethostname(),
+        "user": getpass.getuser(),
+        "via": via,
+        "git_head": _git_head(),
+        "sealed_from": (payload.get("sealed_window") or {}).get("from"),
+        "n_sealed_dates": len(sealed_dates),
+        "n_strategies": len(payload.get("results") or []),
+        "partial": bool(payload.get("partial")),
+        "artifact": str(path),
+    }
+    with SEALED_AUDIT.open("a") as f:
+        f.write(json.dumps(audit) + "\n")
+    return path
+
+
+def sealed_verdicts() -> list[Path]:
+    """All local sealed verdict artifacts, oldest -> newest."""
+    if not SEALED_DIR.is_dir():
+        return []
+    return sorted(SEALED_DIR.glob("sealed-*.json"))
+
+
+def sealed_oos_status(eval_id: str) -> dict:
+    """Newest job-local sealed verdict row for eval_id -> acceptance
+    input for the eval door. The sealed window applies the screen bar:
+    enough observations AND positive 3m IC mean."""
+    newest = None
+    for path in reversed(sealed_verdicts()):
+        try:
+            blob = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        if newest is None:
+            newest = path.name
+        if blob.get("partial"):
+            continue    # debugging artifacts never gate acceptance
+        for r in blob.get("results") or []:
+            if r.get("id") != eval_id:
+                continue
+            h3 = (r.get("horizons") or {}).get(str(3)) or {}
+            sufficient = ((h3.get("n_obs") or 0) >= MIN_OBS
+                          and not h3.get("note"))
+            ic_pos = (h3.get("ic_mean") or 0) > 0
+            return {
+                "status": "pass" if sufficient and ic_pos else "fail",
+                "artifact": str(path),
+                "sealed_window": blob.get("sealed_window"),
+                "ic_mean_3m": h3.get("ic_mean"),
+                "n_obs": h3.get("n_obs"),
+                "generated_at": blob.get("generated_at"),
+            }
+    if newest:
+        return {"status": "pending",
+                "detail": f"{eval_id} not in sealed verdicts on this "
+                          f"host (newest: {newest}) — awaits the next "
+                          "monthly vi-eval run"}
+    return {"status": "pending",
+            "detail": "no sealed verdict on this host — sealed-OOS "
+                      "verdicts are written only by the monthly "
+                      "vi-eval-refresh.service job into "
+                      "data/vi-eval/sealed/ on the job host"}
+
+
 # ----------------------------------------------------------------- main --
 
 def prepare_data(thai_n: int = 80, limit: int = 0, refresh: bool = False,
@@ -1027,7 +1190,23 @@ def main() -> int:
     ap.add_argument("--no-skills", action="store_true",
                     help="evaluate builtins only, ignore skills/*.yml")
     ap.add_argument("--out-prefix", default="vi-eval")
+    ap.add_argument("--sealed-from", default="",
+                    help="seal boundary YYYY-MM-DD — score dates >= this "
+                         "form the sealed OOS window (default: start of "
+                         f"the last {SEAL_QUARTERS} quarter-ends)")
+    ap.add_argument("--sealed", action="store_true",
+                    help="also run the sealed-window pass and write the "
+                         "job-local sealed verdict + audit record "
+                         "(auto-enabled inside vi-eval-refresh.service)")
     args = ap.parse_args()
+
+    if args.sealed_from:
+        try:
+            datetime.strptime(args.sealed_from, "%Y-%m-%d")
+        except ValueError:
+            print(f"--sealed-from must be YYYY-MM-DD, got "
+                  f"{args.sealed_from!r}", file=sys.stderr)
+            return 2
 
     if args.no_skills:
         want = ([s.strip() for s in args.strategy.split(",") if s.strip()]
@@ -1044,12 +1223,44 @@ def main() -> int:
      score_dates) = prepare_data(args.thai, args.limit, args.refresh,
                                  args.workers)
 
+    # ---- sealed window split (DEV-2430 slice 5) ----
+    default_sf = default_sealed_from(score_dates)
+    if args.sealed_from and default_sf and args.sealed_from > default_sf:
+        # a later boundary would UNSEAL data — the flag may tighten the
+        # seal, never loosen it (unsealing is a code change)
+        print(f"warn: --sealed-from {args.sealed_from} is later than the "
+              f"default boundary {default_sf} — ignoring it (would "
+              "unseal the holdout)", file=sys.stderr)
+        args.sealed_from = ""
+    sealed_from = args.sealed_from or default_sf
+    tuning_dates, sealed_dates = split_sealed(score_dates, sealed_from)
+    via_cgroup = running_under_sealed_job()
+    sealed_mode = bool(args.sealed or via_cgroup)
+    do_sealed = sealed_mode and bool(sealed_dates)
+    if sealed_mode and not sealed_dates:
+        print("warn: sealed window is empty for this --sealed-from — "
+              "nothing to seal", file=sys.stderr)
+    if do_sealed and args.limit:
+        print("warn: --sealed with --limit produces a partial-window "
+              "smoke artifact — skipping sealed pass", file=sys.stderr)
+        do_sealed = False
+    print(f"score_dates={len(score_dates)} tuning={len(tuning_dates)} "
+          f"sealed={len(sealed_dates)} (from={sealed_from}) "
+          f"sealed_mode={sealed_mode} via_cgroup={via_cgroup}",
+          flush=True)
+
     results = []
+    seal_results = []
     for sid, spec in strat_map.items():
         signals = compute_signals(rows, sid, spec)
-        r = evaluate(sid, spec, signals, rows, fwd, bench, score_dates)
+        r = evaluate(sid, spec, signals, rows, fwd, bench, tuning_dates)
         r["n_signals"] = len(signals)
         results.append(r)
+        if do_sealed:
+            rs = evaluate(sid, spec, signals, rows, fwd, bench,
+                          sealed_dates)
+            rs["n_signals"] = len(signals)
+            seal_results.append(rs)
         h12 = r["horizons"].get("12") or {}
         net = (r["portfolio_sim"].get("net") or {}).get(
             f"{BASE_COST:.4f}") or {}
@@ -1059,21 +1270,13 @@ def main() -> int:
     stats_meta = run_stats_layer(results)
     print('stats layer: bootstrap CIs + paired tests + DSR done', flush=True)
 
-    # relocate raw series out of result dicts into a compact payload slot
-    raw_series = {}
-    for r in results:
-        sim = r.pop("_sim", None)
-        ic = r.pop("_ic", None)
-        if sim or ic:
-            raw_series[r["id"]] = {"sim": sim,
-                                   "ic": {k: [[d, v] for d, v, _ in rows]
-                                          for k, rows in (ic or {}).items()}}
+    raw_series = _extract_raw(results)
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "contract_version": 1,
         "n_universe": len(universe), "n_fetched": len(per_sym),
-        "n_dates": len(score_dates), "score_dates": score_dates,
+        "n_dates": len(tuning_dates), "score_dates": tuning_dates,
         "horizons": list(HORIZONS),
         "cost_rates": list(COST_RATES), "base_cost": BASE_COST,
         "floors": {"min_per_date": MIN_PER_DATE, "min_obs": MIN_OBS,
@@ -1081,6 +1284,16 @@ def main() -> int:
         "stats_meta": stats_meta,
         "results": results,
         "raw_series": raw_series,
+        "sealed_window": {
+            "from": sealed_from,
+            "quarters": SEAL_QUARTERS,
+            "dates": sealed_dates,
+            "policy": "sealed tail is evaluated only by the monthly "
+                      "vi-eval-refresh.service job; verdicts stay "
+                      "job-local in data/vi-eval/sealed/ (gitignored) "
+                      "+ data/vi-eval/sealed-audit.jsonl — see "
+                      "docs/kb/skill-gym.md",
+        },
     }
     stamp = f"{datetime.now():%Y-%m-%d}"
     out_json = ROOT / "docs" / "reports" / f"{args.out_prefix}-{stamp}.json"
@@ -1088,6 +1301,51 @@ def main() -> int:
     out_json.write_text(json.dumps(payload, indent=1, default=str))
     write_report(out_md, payload)
     print(f"\nwrote {out_json}\nwrote {out_md}")
+
+    # ---- sealed-OOS pass: job-local verdict, never committed ----
+    if do_sealed:
+        try:
+            seal_stats = run_stats_layer(seal_results)
+            seal_raw = _extract_raw(seal_results)
+            seal_payload = {
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "contract_version": 1,
+                "sealed": True,
+                "kind": "vi-eval-sealed-verdict",
+                "n_universe": len(universe), "n_fetched": len(per_sym),
+                "n_dates": len(sealed_dates),
+                "score_dates": sealed_dates,
+                "horizons": list(HORIZONS),
+                "cost_rates": list(COST_RATES), "base_cost": BASE_COST,
+                "floors": {"min_per_date": MIN_PER_DATE,
+                           "min_obs": MIN_OBS,
+                           "min_sim_dates": MIN_SIM_DATES},
+                "stats_meta": seal_stats,
+                "results": seal_results,
+                "raw_series": seal_raw,
+                "sealed_window": payload["sealed_window"],
+                "partial": bool(args.strategy) or bool(args.no_skills),
+                "strategies": sorted(strat_map),
+            }
+            via = {"job_cgroup": via_cgroup, "cli_flag": bool(args.sealed)}
+            sp = write_sealed_artifact(seal_payload, sealed_dates, via)
+            print(f"sealed verdict -> {sp} "
+                  f"(audit: {SEALED_AUDIT})", flush=True)
+        except Exception as e:  # noqa: BLE001 — never block the commit
+            print(f"SEALED PASS FAILED: {e}", file=sys.stderr)
+            try:
+                with SEALED_AUDIT.open("a") as f:
+                    f.write(json.dumps({
+                        "at": datetime.now(timezone.utc).isoformat(),
+                        "host": socket.gethostname(),
+                        "user": getpass.getuser(),
+                        "via": {"job_cgroup": via_cgroup,
+                                "cli_flag": bool(args.sealed)},
+                        "git_head": _git_head(),
+                        "error": str(e),
+                    }) + "\n")
+            except OSError:
+                pass
     return 0
 
 

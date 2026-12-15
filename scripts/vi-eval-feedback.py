@@ -160,6 +160,14 @@ def main() -> int:
                 if _passes_bar(r)]
     body.append(f"decision-grade pass list: "
                 f"{', '.join(dsr_pass) if dsr_pass else 'EMPTY'}")
+    # sealed-OOS layer runs on the same host — mention freshness only,
+    # never the verdict numbers (job-local by protocol)
+    sealed_dir = ROOT / "data" / "vi-eval" / "sealed"
+    sealed = sorted(sealed_dir.glob("sealed-*.json")) \
+        if sealed_dir.is_dir() else []
+    if sealed:
+        body.append(f"sealed-OOS verdict on file: {sealed[-1].name} "
+                    "(job-local, not published)")
     text = "\n".join(body)
     if args.dry_run:
         print(text)
