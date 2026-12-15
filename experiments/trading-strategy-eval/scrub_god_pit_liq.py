@@ -117,7 +117,7 @@ def main():
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    P, L, _b, raw_close = sw.load_stock_panel(
+    P, L, _b, raw_close, _dir = sw.load_stock_panel(
         data_dir, gpl.STOCKS_SUB, gpl.BENCH_CAL)
     first_raw, last_raw = gpl.raw_span(raw_close)
     gate = gpl.make_gate(first_raw, last_raw, live_days=args.live_days)

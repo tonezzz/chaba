@@ -141,7 +141,8 @@ def main():
         # Registry-equivalent basket def for universe metadata only.
         defn = {"id": "liquidity-gated-momentum",
                 "universe": {"benchmarks": {stocks_sub: bench_csv}}}
-        P, L, bench, raw_close = sw.load_stock_panel(a.data, stocks_sub, bench_csv)
+        P, L, bench, raw_close, _dir = sw.load_stock_panel(
+            a.data, stocks_sub, bench_csv)
         warm_start = pd.Timestamp(a.start) - pd.DateOffset(years=2)
         P = P[P.index >= warm_start]
         L = L[L.index >= warm_start]

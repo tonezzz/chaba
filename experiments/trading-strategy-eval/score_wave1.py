@@ -44,6 +44,16 @@ LIQUIDITY_FLOOR = 50_000_000
 # method="ffill" alone left NaN on every ticker-absent day; the bounded
 # ffill() is the actual carry.
 MISSING_CLOSE_CARRY_LIMIT = 60
+# Total-return sensitivity mode (card trading-corporate-action-total-return):
+# --price-mode total-return reads <stocks_sub>_tr/<T>.csv and uses the
+# tr_close column (dividend/split/rights-adjusted) for the price panel
+# P while turnover L and raw_close stay on raw close x volume. The
+# benchmark leg remains price-return (index TR series do not exist) —
+# the flag isolates the strategy-leg adjustment, which is the biased
+# side for stock-picking comparisons.
+TR_PRICE_MODE = "total-return"
+TR_PANEL_SUFFIX = "_tr"
+TR_PRICE_COL = "tr_close"
 
 
 def r2(x, nd=2):
@@ -70,33 +80,81 @@ def def_hash(defn):
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
-def load_stock_panel(data_dir, stocks_sub, bench_csv):
+def load_series_breaks(path, stocks_sub):
+    """Load detect_series_breaks.json -> {ticker: [dates]} for one
+    stocks_sub panel. Accepts {"panels": {sub: {"tickers": {...}}}}
+    or flat {sub: {ticker: {...}}} / {ticker: {...}} shapes."""
+    if not path:
+        return {}
+    raw = json.loads(Path(path).read_text())
+    node = raw
+    if "panels" in raw and isinstance(raw["panels"], dict):
+        node = raw["panels"].get(stocks_sub) or {}
+        if "tickers" in node:
+            node = node["tickers"]
+    elif stocks_sub in raw and isinstance(raw[stocks_sub], dict):
+        node = raw[stocks_sub]
+        if "tickers" in node:
+            node = node["tickers"]
+    out = {}
+    for t, tv in node.items():
+        if not isinstance(tv, dict):
+            continue
+        ud = tv.get("unmarkable_dates") or []
+        if ud:
+            out[t.upper()] = [pd.Timestamp(x) for x in ud]
+    return out
+
+
+def load_stock_panel(data_dir, stocks_sub, bench_csv, price_mode="raw",
+                     series_breaks=None):
     """Close panel P, trailing-turnover panel L, benchmark — same conventions
-    as research/liquidity_premium_test.py."""
+    as research/liquidity_premium_test.py.
+
+    price_mode="total-return" reads <stocks_sub>_tr/ CSVs and uses the
+    tr_close column for P; turnover and raw_close always use raw close
+    x volume. series_breaks (detect_series_breaks.json path) masks P to
+    NaN on detector-flagged basis-break interior dates — feeding the
+    missing-close policy's series-break-vs-halt distinction."""
     data_dir = Path(data_dir)
-    px, tv = {}, {}
-    for f in sorted((data_dir / stocks_sub).glob("*.csv")):
+    tr_mode = price_mode == TR_PRICE_MODE
+    dir_sub = stocks_sub + TR_PANEL_SUFFIX if tr_mode else stocks_sub
+    px, raw_px, tv = {}, {}, {}
+    for f in sorted((data_dir / dir_sub).glob("*.csv")):
         ticker = f.stem
         if ticker in IDX:
             continue
         df = pd.read_csv(f, parse_dates=["date"]).set_index("date").sort_index()
         close = df["close"].astype(float)
+        if tr_mode:
+            if TR_PRICE_COL not in df.columns:
+                raise ValueError(
+                    f"{f}: total-return panel missing {TR_PRICE_COL} "
+                    "column — rebuild with build_total_return.py")
+            px[ticker] = df[TR_PRICE_COL].astype(float)
+        else:
+            px[ticker] = close
+        raw_px[ticker] = close
         vol = df["volume"].astype(float)
-        px[ticker] = close
         tv[ticker] = (close * vol).replace([np.inf, -np.inf], np.nan).dropna()
     if not px:
-        raise FileNotFoundError(f"no stock CSVs under {data_dir / stocks_sub}")
+        raise FileNotFoundError(f"no stock CSVs under {data_dir / dir_sub}")
     bench = pd.read_csv(data_dir / bench_csv, parse_dates=["date"])
     bench = bench.set_index("date")["close"].astype(float).sort_index()
     cal = bench.index
     base_close = pd.DataFrame(px).sort_index()
     P = base_close.reindex(cal, method="ffill").ffill(
         limit=MISSING_CLOSE_CARRY_LIMIT)
-    raw_close = base_close.reindex(cal)
+    if series_breaks:
+        for t, dts in series_breaks.items():
+            if t in P.columns:
+                P.loc[P.index.intersection(dts), t] = np.nan
+    raw_base = pd.DataFrame(raw_px).sort_index()
+    raw_close = raw_base.reindex(cal)
     T = pd.DataFrame(tv).sort_index()
     L = T.rolling(TURNOVER_WIN, min_periods=TURNOVER_MIN_PERIODS).median()
     L = L.reindex(cal, method="ffill").reindex(columns=P.columns)
-    return P, L, bench, raw_close
+    return P, L, bench, raw_close, dir_sub
 
 
 def run_monthly_score(P, bench, score, start, end=None, topn=TOPN,
@@ -394,9 +452,11 @@ def equity_metrics(led, final_eq, picks=None):
 
 
 def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
-                    end=None, write_ledgers=None):
-    P, L, bench, raw_close = load_stock_panel(
-        data_dir, stocks_sub, defn["universe"]["benchmarks"][stocks_sub])
+                    end=None, write_ledgers=None, price_mode="raw",
+                    series_breaks=None):
+    P, L, bench, raw_close, dir_sub = load_stock_panel(
+        data_dir, stocks_sub, defn["universe"]["benchmarks"][stocks_sub],
+        price_mode=price_mode, series_breaks=series_breaks)
     # Same two-year warmup convention as liquidity_premium_test.py.
     warm_start = pd.Timestamp(start) - pd.DateOffset(years=2)
     P = P[P.index >= warm_start]
@@ -416,6 +476,10 @@ def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
     metrics["n_names"] = int(P.shape[1])
     metrics["cost_model"] = "0.15% x portfolio turnover at rebalance"
     metrics["rebalance"] = "month-end close; new weights earn next day"
+    if price_mode == TR_PRICE_MODE:
+        metrics["price_mode"] = TR_PRICE_MODE
+        metrics["price_panel_dir"] = dir_sub
+        metrics["benchmark_price_mode"] = "price-return (index TR n/a)"
     if write_ledgers:
         write_ledgers(led, f"{defn['id']}_{stocks_sub}")
     # Diagnostic: median liquidity of picks at selection time.
@@ -432,7 +496,7 @@ def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
             "p10": r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
     lots, paths, n_skipped = build_position_lots(
-        P, raw_close, picks, defn["id"], stocks_sub, end)
+        P, raw_close, picks, defn["id"], dir_sub, end)
     episodes = build_position_episodes(lots, paths)
     metrics["position_lots"] = int(len(lots))
     metrics["position_episodes"] = int(len(episodes))
@@ -723,6 +787,15 @@ def main():
                     help="optional pit-scorecard.json from "
                          "score_wave1_pit.py; merges a pit_rescore "
                          "evidence block into neglect-liquidity")
+    ap.add_argument("--price-mode", choices=["raw", TR_PRICE_MODE],
+                    default="raw",
+                    help="total-return reads <panel>_tr CSVs and scores "
+                         "on tr_close (dividend/split/rights-adjusted); "
+                         "benchmark stays price-return")
+    ap.add_argument("--series-breaks", default=None,
+                    help="optional detect_series_breaks.json — masks P "
+                         "to NaN on detector basis-break interior dates "
+                         "(series break vs tradable halt feed)")
     a = ap.parse_args()
     outdir = Path(a.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -753,17 +826,23 @@ def main():
             metrics["sensitivities"] = sens
         elif sid in ("neglect-liquidity", "liquidity-gated-momentum"):
             primary_univ = defn["universe"]["primary"]
+            sb = load_series_breaks(a.series_breaks, primary_univ) \
+                if a.series_breaks else None
             metrics, lots, paths, episodes = evaluate_basket(
-                a.data, defn, primary_univ, start=a.start_baskets, end=a.end,
-                write_ledgers=write_ledgers)
+                a.data, defn, primary_univ, start=a.start_baskets,
+                end=a.end, write_ledgers=write_ledgers,
+                price_mode=a.price_mode, series_breaks=sb)
             position_lot_frames.append(lots)
             position_path_frames.append(paths)
             position_episode_frames.append(episodes)
             sens = []
             for univ in defn["universe"].get("sensitivity", []):
+                sb_u = load_series_breaks(a.series_breaks, univ) \
+                    if a.series_breaks else None
                 sm, slots, spaths, seps = evaluate_basket(
-                    a.data, defn, univ, start=a.start_baskets, end=a.end,
-                    write_ledgers=write_ledgers)
+                    a.data, defn, univ, start=a.start_baskets,
+                    end=a.end, write_ledgers=write_ledgers,
+                    price_mode=a.price_mode, series_breaks=sb_u)
                 position_lot_frames.append(slots)
                 position_path_frames.append(spaths)
                 position_episode_frames.append(seps)
@@ -843,7 +922,16 @@ def main():
                 "SET stock data are current-constituent siamchart EOD CSVs; survivorship bias remains.",
                 "Generated by score_wave1.py; see strategy-registry.json for exact frozen rules.",
                 "Holdout discipline: a scorecard is 'verified' only when its evaluation window ends before the strategy's registry registration date or a frozen holdout window is declared; otherwise 'insample-only'.",
-            ] + ([f"Excluded from wave scoring (status=dead, p-it-artifact): {', '.join(dead_ids)} — see docs/reports/2026-12-13-set-momentum-pit-universe.md."]
+            ] + ([f"price_mode={a.price_mode}: stock legs priced on "
+                   f"{TR_PRICE_COL} from <panel>{TR_PANEL_SUFFIX}/ "
+                   "(corporate-action-adjusted); benchmark legs remain "
+                   "price-return index levels — relative comparison, "
+                   "not absolute TR."] if a.price_mode == TR_PRICE_MODE
+                  else []) + ([f"series_breaks={a.series_breaks}: "
+                               "detector-flagged basis-break interior "
+                               "dates masked to NaN (series break vs "
+                               "tradable halt)."]
+                              if a.series_breaks else []) + ([f"Excluded from wave scoring (status=dead, p-it-artifact): {', '.join(dead_ids)} — see docs/reports/2026-12-13-set-momentum-pit-universe.md."]
                if dead_ids else []) + ([
                    "neglect-liquidity carries a pit_rescore evidence block: the same exact_rules re-run on the true point-in-time SET membership universe (set_constituents_pit.csv + 45d liveness, set_pit_stocks prices) — see docs/reports/2026-12-14-neglect-liquidity-pit-universe.md."]
                if pit else []),
