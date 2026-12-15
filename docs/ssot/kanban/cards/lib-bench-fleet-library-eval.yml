@@ -1,7 +1,7 @@
 id: lib-bench-fleet-library-eval
 title: 'Fleet library-bench: systematic code-library eval for efficiency'
 column: doing
-updated: 2026-12-15 09:38
+updated: 2026-12-15 13:26
 priority: medium
 spec: 'Productize the ad-hoc GPU-pilot benchmark (OPS-2518) into a repeatable library-evaluation harness for chaba
   hot kernels.
@@ -51,3 +51,10 @@ comms:
     KEY CORRECTION to OPS-2518: xgb-cpu 2.1x-faster-than-HGB does NOT replicate under fleet load — dell 53.6s vs
     HGB 0.91s (load~30), omen bimodal median 3.8s/min 0.33s. sklearn-HGB is the robust gbdt choice; xgb-cuda ~ tie
     on omen only. Clear wins: faiss-cpu (knn up to 30x), polars ('
+- at: 2026-12-15 13:26
+  from: devin
+  text: 'RUN 1b (2026-12-15 13:40): clean dell re-run after the phaseB2 thread storm ended — xgb-cpu 0.134s vs sklearn-HGB
+    0.254s on idle (load~4), i.e. xgb-cpu ~1.9x faster. Run-1''s 53.6s was self-inflicted oversubscription, not
+    host reality. SYSTEM LESSON (now in SUMMARY.md): bench results MUST record host load — and the deeper finding
+    is that thread-oversubscription tail latency is the dominant risk for threaded numeric libs; candidates should
+    be timed both idle and under synthetic contention before a'
