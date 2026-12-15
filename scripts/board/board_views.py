@@ -335,7 +335,7 @@ def attention(cards: list[dict[str, Any]], oldest: int = 5) -> dict[str, Any]:
                               "suggested": r.get("suggested")} for r in open_reqs],
             })
     backlog = backlog_cards(cards)
-    backlog.sort(key=lambda c: c.get("updated") or "")
+    backlog.sort(key=lambda c: str(c.get("updated") or ""))
     oldest_cards = [{
         "id": c.get("id"), "ref": c.get("ref"), "title": c.get("title"),
         "priority": c.get("priority"), "updated": c.get("updated"),
