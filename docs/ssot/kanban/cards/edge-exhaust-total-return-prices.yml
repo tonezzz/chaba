@@ -1,0 +1,18 @@
+id: edge-exhaust-total-return-prices
+title: 'Edge-exhaust: dividend/split-adjusted prices in book-level sims'
+column: backlog
+updated: 2026-12-15 16:43
+priority: medium
+spec: 'Follow-on to edge-exhaust-vi-th-pit-book. The PIT book sim uses raw siamchart closes — dividends and splits
+  unadjusted, understating levels ~TH div yield (4-6%/yr for the names this strategy selects!) on BOTH legs. The
+  excess-vs-bench difference is partially robust, but absolute returns, Sharpe, maxDD, and any yield-tilted variant
+  comparison are biased. TASK: add a total-return price layer to scripts/vi-th-pit-book.py (or precompute adjusted
+  series into the bars cache): prefer Yahoo adjclose where available for non-delisted names; for delisted/PIT-only
+  names document the gap. Re-run canonical cells (v1abs + rank, current80 + pit) and the parameter grid; report
+  deltas vs the raw-price run. Acceptance: docs/reports/edge-exhaust/vi-th-pit-book-tr-<date>.md showing raw vs
+  adjusted side-by-side; if adjusted data coverage is poor, state exactly which names/dates are affected.'
+ref: OPS-2569
+comms:
+- at: 2026-12-15 16:43
+  from: tony
+  text: card captured via board-api
