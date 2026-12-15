@@ -51,6 +51,17 @@ VARIANTS = [
     ("base-trail15", {"trail": 15.0}),
     ("base-trail25", {"trail": 25.0}),
     ("sm2-t15-mh730", {"sell_max": 2.0, "trail": 15.0, "maxhold": 730}),
+    # inverted-MTF variants (edge-exhaust-gold-regime-map, OPS-2541):
+    # "neg" flips mtf_score sign before gating, so gate=+X becomes a
+    # buy-only-when-score<=-X (counter-trend) condition and sell_max=-X
+    # becomes sell-only-when-score>=X.
+    ("inv-g-2",   {"gate": 2.0,  "neg": True}),   # buy iff ms <= -2
+    ("inv-g-1",   {"gate": 1.0,  "neg": True}),   # buy iff ms <= -1
+    ("inv-g0",    {"gate": 0.0,  "neg": True}),   # buy iff ms <= 0
+    ("inv-g1",    {"gate": -1.0, "neg": True}),   # buy iff ms <= 1
+    ("inv-g2",    {"gate": -2.0, "neg": True}),   # buy iff ms <= 2
+    ("inv-sm2",   {"sell_max": -2.0, "neg": True}),  # sell iff ms >= 2
+    ("inv-sm0",   {"sell_max": 0.0,  "neg": True}),  # sell iff ms >= 0
 ]
 
 
@@ -66,7 +77,11 @@ def main():
 
     results = {}
     for name, kw in VARIANTS:
-        d = df.join(feats) if kw else df
+        fv = feats
+        if kw.get("neg"):
+            fv = feats.copy()
+            fv["mtf_score"] = -fv["mtf_score"]
+        d = df.join(fv) if kw else df
         led, trades = pt.run(d, START,
                              mtf_gate=kw.get("gate"),
                              mtf_sell_max=kw.get("sell_max"),
