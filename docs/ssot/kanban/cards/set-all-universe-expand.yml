@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
 column: doing
-updated: 2026-12-15 11:07
+updated: 2026-12-15 11:12
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -299,6 +299,13 @@ comms:
     minus tier1 -> 7 reduced endpoints weekly; tier3=all other types (V/F/X/W/L/Q/U, MAI, isIFF) -> 2 probe endpoints
     (stock_latest_full+overview) for curiosity coverage; universe snapshot append-only. Building set_universe_sweep.py
     + files-phase gate + ssot.jobs.yml entry; install on tony-d'
+- at: 2026-12-15 11:12
+  from: devin
+  text: 'DONE (repo side, commit 7de1607 + outcome doc). Built per Tony include-EVERYTHING scope: NEW live/set_universe_sweep.py
+    — snapshots /api/set/stock/list to data/set50_factsheets/universe/<date>.json (append-only drift timeline) +
+    tiers sidecar; tier2 = S/P operating cos (~885 est: 937 S+P minus ~52 daily tier1, incl. SET100 which daily
+    misses) -> 7 reduced endpoints weekly; tier3 = all other types (~3,133 est: V/F/X/W/L/Q/U funds,warrants,isIFF,MAI,foreign)
+    -> 2 probe endpoints (latest_full+overv'
 action:
   type: dispatch
   status: running
