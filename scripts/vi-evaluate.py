@@ -51,6 +51,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 EVAL_DIR = ROOT / "data" / "vi-eval"
 SCORE_START = "2022-06-30"
@@ -143,6 +145,86 @@ STRATEGIES: dict[str, dict] = {
         "kind": "random", "seed": 42,
         "desc": "seeded hash of symbol+date, reshuffled each quarter — the null hypothesis"},
 }
+
+
+# ------------------------------------------------------ skill registry --
+# DEV-2430 slice 4: agent-submitted skills live in skills/*.yml and merge
+# into the strategy set under a `skill-` namespace so they can never
+# shadow the builtins. Schema (see docs/kb/skill-gym.md):
+#   id, version, author_agent, parent_card, evidence_pointer,
+#   strategy_spec (same shape as the STRATEGIES entries above),
+#   provenance{episode_source, created}
+
+SKILLS_DIR = ROOT / "skills"
+SKILL_ID_PREFIX = "skill-"
+SKILL_REQUIRED = ("id", "version", "author_agent", "parent_card",
+                  "evidence_pointer", "strategy_spec", "provenance")
+
+
+def _validate_skill(doc: dict, path: Path) -> list[str]:
+    errs = []
+    if not isinstance(doc, dict):
+        return [f"{path}: top level must be a mapping"]
+    for k in SKILL_REQUIRED:
+        if k not in doc:
+            errs.append(f"{path}: missing required key '{k}'")
+    sid = doc.get("id")
+    if sid is not None and (not isinstance(sid, str)
+                            or not sid.replace("-", "").replace("_", "")
+                            .isalnum()):
+        errs.append(f"{path}: id must be a slug string, got {sid!r}")
+    spec = doc.get("strategy_spec")
+    if spec is not None:
+        if not isinstance(spec, dict):
+            errs.append(f"{path}: strategy_spec must be a mapping")
+        elif spec.get("kind") not in ("rank_combo", "price", "random"):
+            errs.append(f"{path}: strategy_spec.kind must be one of "
+                        f"rank_combo|price|random, got {spec.get('kind')!r}")
+    return errs
+
+
+def load_skill_registry(skills_dir: Path | None = None,
+                        strict: bool = False) -> tuple[dict, list[str]]:
+    """Read skills/*.yml -> ({eval_id: strategy_spec}, errors).
+
+    eval_id is `skill-<id>` — skills can never collide with the 13
+    builtins. strict=True raises RuntimeError on the first bad file
+    (used by the eval door); the monthly run uses strict=False and
+    skips bad files with a warning so one malformed skill can't kill
+    the scoreboard."""
+    sdir = Path(skills_dir) if skills_dir else SKILLS_DIR
+    out: dict[str, dict] = {}
+    errors: list[str] = []
+    if not sdir.is_dir():
+        return out, errors
+    for path in sorted(sdir.glob("*.yml")) + sorted(sdir.glob("*.yaml")):
+        try:
+            doc = yaml.safe_load(path.read_text())
+        except (OSError, yaml.YAMLError) as e:
+            errors.append(f"{path}: YAML parse error: {e}")
+            if strict:
+                raise RuntimeError(errors[-1])
+            continue
+        errs = _validate_skill(doc or {}, path)
+        if errs:
+            errors.extend(errs)
+            if strict:
+                raise RuntimeError("; ".join(errs))
+            continue
+        spec = dict(doc["strategy_spec"])
+        eval_id = SKILL_ID_PREFIX + doc["id"]
+        if eval_id in out:
+            errors.append(f"{path}: duplicate skill id {doc['id']!r}")
+            if strict:
+                raise RuntimeError(errors[-1])
+            continue
+        desc = spec.get("desc") or ""
+        tag = (f"[skill {doc['id']} v{doc.get('version')}]"
+               f" author={doc.get('author_agent')}")
+        spec["desc"] = f"{desc} {tag}".strip()
+        spec["_skill"] = {k: doc[k] for k in SKILL_REQUIRED}
+        out[eval_id] = spec
+    return out, errors
 
 
 # --------------------------------------------------------- price features --
@@ -373,14 +455,15 @@ def attach_returns(rows: list[dict], per_sym: dict[str, dict],
 
 
 def evaluate(strat_id: str, spec: dict, signals: dict, rows: list[dict],
-             fwd: dict, bench: dict, score_dates: list[str]) -> dict:
+             fwd: dict, bench: dict, score_dates: list[str],
+             horizons=HORIZONS) -> dict:
     res: dict = {"id": strat_id, "desc": spec.get("desc", ""),
                  "kind": spec["kind"], "horizons": {}, "warnings": []}
     by_date: dict[str, list[str]] = {}
     for (sym, sd) in signals:
         by_date.setdefault(sd, []).append(sym)
 
-    for mo in HORIZONS:
+    for mo in horizons:
         per_date_ic = []
         n_obs = 0
         quint_ret: dict[int, list[float]] = {q: [] for q in range(5)}
@@ -876,28 +959,15 @@ def write_report(path_md: Path, payload: dict) -> None:
 
 # ----------------------------------------------------------------- main --
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--thai", type=int, default=80)
-    ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--refresh", action="store_true")
-    ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--strategy", default="",
-                    help="comma list subset of strategy ids")
-    ap.add_argument("--out-prefix", default="vi-eval")
-    args = ap.parse_args()
-
-    want = ([s.strip() for s in args.strategy.split(",") if s.strip()]
-            or list(STRATEGIES))
-    unknown = [s for s in want if s not in STRATEGIES]
-    if unknown:
-        print(f"unknown strategies: {unknown}", file=sys.stderr)
-        return 2
-
-    thai = viscore.thai_universe(args.thai, args.refresh)
+def prepare_data(thai_n: int = 80, limit: int = 0, refresh: bool = False,
+                 workers: int = 6):
+    """Fetch/cache universe data, build the PIT panel, attach forward
+    returns. Shared by main() and the eval door (vi-skill-eval.py) so a
+    skill is always scored on identical data."""
+    thai = viscore.thai_universe(thai_n, refresh)
     universe = [(s, "TH") for s in thai]
-    if args.limit:
-        universe = universe[: args.limit]
+    if limit:
+        universe = universe[: limit]
     score_dates = vib.quarter_ends(SCORE_START, SCORE_END)
     print(f"universe={len(universe)} score_dates={len(score_dates)}",
           flush=True)
@@ -906,12 +976,12 @@ def main() -> int:
 
     def work(item):
         sym, region = item
-        ts = vib.fetch_timeseries(sym, args.refresh)
-        bars_rec = vib.fetch_bars(sym, args.refresh)
+        ts = vib.fetch_timeseries(sym, refresh)
+        bars_rec = vib.fetch_bars(sym, refresh)
         return sym, {"region": region, "ts": ts, "bars": bars_rec}
 
     done = 0
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         futs = {ex.submit(work, u): u for u in universe}
         for fut in as_completed(futs):
             sym, _ = futs[fut]
@@ -926,12 +996,56 @@ def main() -> int:
                 print(f"  fetched {done}/{len(universe)}", flush=True)
     print(f"fetched ok={len(per_sym)}", flush=True)
 
-    rows = build_panel(per_sym, score_dates, args.refresh)
+    rows = build_panel(per_sym, score_dates, refresh)
     fwd, bench = attach_returns(rows, per_sym, score_dates)
+    return universe, per_sym, rows, fwd, bench, score_dates
+
+
+def resolve_strategies(strategy_arg: str) -> tuple[dict, list[str]]:
+    """Builtin STRATEGIES merged with skills/*.yml under `skill-` ids.
+    Returns (strategy_map, warnings)."""
+    skills, warns = load_skill_registry()
+    for w in warns:
+        print(f"warn: skill registry: {w}", file=sys.stderr)
+    merged = dict(STRATEGIES)
+    merged.update(skills)
+    want = ([s.strip() for s in strategy_arg.split(",") if s.strip()]
+            or list(merged))
+    unknown = [s for s in want if s not in merged]
+    return {s: merged[s] for s in want if s in merged}, unknown
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--thai", type=int, default=80)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--strategy", default="",
+                    help="comma list subset of strategy ids "
+                         "(builtins + skill-<id> from skills/*.yml)")
+    ap.add_argument("--no-skills", action="store_true",
+                    help="evaluate builtins only, ignore skills/*.yml")
+    ap.add_argument("--out-prefix", default="vi-eval")
+    args = ap.parse_args()
+
+    if args.no_skills:
+        want = ([s.strip() for s in args.strategy.split(",") if s.strip()]
+                or list(STRATEGIES))
+        unknown = [s for s in want if s not in STRATEGIES]
+        strat_map = {s: STRATEGIES[s] for s in want if s in STRATEGIES}
+    else:
+        strat_map, unknown = resolve_strategies(args.strategy)
+    if unknown:
+        print(f"unknown strategies: {unknown}", file=sys.stderr)
+        return 2
+
+    (universe, per_sym, rows, fwd, bench,
+     score_dates) = prepare_data(args.thai, args.limit, args.refresh,
+                                 args.workers)
 
     results = []
-    for sid in want:
-        spec = STRATEGIES[sid]
+    for sid, spec in strat_map.items():
         signals = compute_signals(rows, sid, spec)
         r = evaluate(sid, spec, signals, rows, fwd, bench, score_dates)
         r["n_signals"] = len(signals)
