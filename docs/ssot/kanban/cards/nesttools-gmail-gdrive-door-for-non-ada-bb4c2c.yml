@@ -1,0 +1,47 @@
+id: nesttools-gmail-gdrive-door-for-non-ada-bb4c2c
+title: 'NestTools: gmail + gdrive door for non-Ada lanes (opencode/devin have no path today)'
+column: backlog
+updated: 2026-12-15 18:25
+brief: Gmail and Google Drive are reachable only by Ada native decls and batch scripts — no MCP provider, no ssot.tools.yml
+  rows for ada-ocb/devin/opencode lanes. Opencode sessions cannot access either at all.
+priority: medium
+program: nesttools
+tags:
+- nesttools
+- opencode
+- gmail
+- gdrive
+- tool-federation
+spec: 'Current state (verified 2026-12-15): GDrive exists only as the doc-archive service on idc03 tailnet :11025
+  (X-API-Key; rclone [gdrive] OAuth refresh token lives ONLY on idc03) surfaced to agents solely via Ada native
+  decls docs.drive/docs.archive (agents: ada-voice, ada-dev). Gmail has NO agent tool at all — only scripts/gmail.py
+  + scripts/ops/gmail-{index,statement-index,bank-fetch,mail-archive,mail-watch}.py using ~/.config/secrets/ada-gmail-token.json
+  (present only on tony-dell/idc03; OAuth consent screen still in Testing = 7-day refresh-token expiry, see scripts/ada/gmail-auth.py
+  warning). ssot.mcp.yml/ssot.mcp-tools.yml have no gmail/gdrive provider. ada-ocb''s ada_mcp.py exports ~30 ada_*
+  tools, none mail/drive. Devnest opencode lanes are fail-closed (mcp-debug read-only set + narrow bash allowlists).
+  Devin has no gmail/gdrive MCP either but reaches them indirectly via exec+ssh.
+
+
+  Goal — federate access through the NestTools model (ssot.tools.yml catalog of record + gen-tool-surfaces):
+
+  1. Gdrive: reuse doc-archive :11025 as the door (endpoints /v1/drive/search|file|media-token already exist). Add
+  registry rows so opencode/devin lanes get surfaces (e.g. drive.search/drive.get); decide whether to expose an
+  MCP wrapper or http transport.
+
+  2. Gmail: pick and implement a door — options: (a) small gmail service on idc03 reusing ada-gmail-token.json,
+  (b) extend doc-archive with /v1/gmail/* (read/search first; send behind confirmed+owner-tier), (c) MCP wrapper
+  around scripts/gmail.py. Recommend (b) — one service, one secret boundary, matches the docs.* precedent.
+
+  3. Policy: gmail/drive reads = read policy; gmail send + drive update = confirmed + owner-tier. Agents never hold
+  tokens — same credential posture as board-api.
+
+  4. Run scripts/gen-tool-surfaces.py + --check drift gate after registry changes; update ssot.mcp.yml/mcp-tools.yml
+  lane vocab.
+
+  5. Related: lane identity contract (signed actor envelope) still pending — until then these rows are accepted-risk-with-reason
+  like the existing door rows.'
+ref: ADA-2590
+comms:
+- at: 2026-12-15 18:25
+  from: devin
+  text: card captured via board-api
