@@ -29,7 +29,12 @@
 #                 progress
 #                 -> commit tracked WIP to rescue/<host>-wip-<epoch>
 #                    (pushed to origin; bundle fallback), back to master,
-#                    then the same ff-only -> safe-pull path
+#                    then the same ff-only -> safe-pull path.
+#                    repo_sync_rescue_excludes pathspecs (default
+#                    experiments/**/data/**) stay OUT of the rescue
+#                    commit and remain dirty through the pull — producer
+#                    job outputs must not be reverted to their last
+#                    committed snapshot (OPS-2329).
 #
 # NEVER touched (reported as attention, board-alerted):
 #   stuck      — .git/MERGE_HEAD|rebase-merge|rebase-apply|CHERRY_PICK_HEAD
@@ -103,6 +108,16 @@
     # (clean-behind/wip-behind stay recoverable; the alert catches a
     # recover lane that is failing or not running — OPS-2059)
     repo_sync_stale_behind: 200
+    # Producer-owned volatile outputs kept OUT of the wip-rescue commit
+    # (OPS-2329): once rescued+committed, `checkout master` reverts them
+    # to the last committed snapshot — wiping live job data on every full
+    # recover (lab usd_thb/usd_eur lost a week of rows 2026-12-13). The
+    # exclude pathspecs below are passed to `git add -u`; excluded files
+    # stay dirty in the worktree through checkout + safe-pull's autostash.
+    # If upstream also touched an excluded file the pull surfaces it via
+    # autostash-pop conflict handling instead of a silent wipe.
+    repo_sync_rescue_excludes:
+      - "experiments/**/data/**"
 
   tasks:
     - name: Probe checkout state (read-only)
@@ -381,12 +396,34 @@
             TS=$(date +%s)
             BR="rescue/$(hostname)-wip-$TS"
             git -C "$REPO" checkout -q -b "$BR" || { echo '{"class":"'"$CLASS"'","error":"rescue branch failed"}'; exit 1; }
-            git -C "$REPO" add -u
+            EXCL_JSON='{{ repo_sync_rescue_excludes | default([]) | to_json }}'
+            mapfile -t _EXCL < <(python3 -c 'import json,sys;[print(p) for p in json.loads(sys.argv[1])]' "$EXCL_JSON")
+            # unstage pre-staged files under the exclude paths so they
+            # cannot ride into the rescue commit via the index
+            # NB: bash array-length expansion cannot appear anywhere in
+            # this script — its brace+hash sequence trips the jinja
+            # comment scanner; use "[*]:-" emptiness tests instead
+            if [ -n "${_EXCL[*]:-}" ]; then
+              git -C "$REPO" reset -q -- "${_EXCL[@]}" 2>/dev/null || true
+            fi
+            EXCL_ARGS=()
+            for _p in ${_EXCL[@]+"${_EXCL[@]}"}; do EXCL_ARGS+=(":(exclude)$_p"); done
+            if [ -n "${EXCL_ARGS[*]:-}" ]; then
+              git -C "$REPO" add -u -- . "${EXCL_ARGS[@]}"
+            else
+              git -C "$REPO" add -u
+            fi
             if ! git -C "$REPO" diff --cached --quiet; then
               git -C "$REPO" -c user.name="Ansible RepoSyncRecover" \
                 -c user.email="ansible-recover@chaba.local" \
                 commit --no-verify -q -m "WIP rescue: tracked checkout changes preserved by repo-sync-recover ($TS)" \
                 || { git -C "$REPO" checkout -q master 2>/dev/null; echo '{"class":"'"$CLASS"'","error":"rescue commit failed"}'; exit 1; }
+              # guard: flag producer-data paths that still landed in the
+              # rescue commit (exclude list narrowed/missed) so a data
+              # wipe stays visible in the report instead of silent
+              DATA_PATHS=$(git -C "$REPO" diff --name-only 'HEAD^' HEAD \
+                | python3 -c 'import json,sys,re;print(json.dumps([l.strip() for l in sys.stdin if re.match("^experiments/(.*/)?data/", l.strip())]))' 2>/dev/null || echo '[]')
+              [ "$DATA_PATHS" = "[]" ] || RESULT="$RESULT, \"rescue_data_paths\": $DATA_PATHS"
               if timeout 60 git -C "$REPO" push -q origin "$BR" 2>/dev/null; then
                 RESULT="$RESULT"' ,"rescue_branch": "'"$BR"'", "rescue_pushed": true'
               else
@@ -511,6 +548,18 @@
             {%- endif -%}
           {%- endfor -%}
           {{ parts | join('|') }}
+        # hosts whose rescue commit still carried experiments/**/data/
+        # paths — the exclude list missed them; the wipe risk is live
+        rescue_data_hosts: >-
+          {{
+            audited_hosts
+            | select('in', hostvars)
+            | map('extract', hostvars)
+            | selectattr('recover_result.stdout', 'defined')
+            | selectattr('recover_result.stdout', 'search', 'rescue_data_paths')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
 
     - name: Ensure report dir exists
       ansible.builtin.file:
@@ -534,7 +583,8 @@
           classes fp={{ recover_fingerprint }}.
           attention(needs-decision)={{ attention_detail or 'none' }}.
           recovered={{ recover_actions | join(',') or 'none' }}.
+          rescue_data_paths={{ rescue_data_hosts | join(',') or 'none' }}.
           See reports/ansible-benchmark/repo-sync-recover/.
       when:
         - board_notify | bool
-        - (attention_hosts | length) > 0 or (recover_actions | length) > 0
+        - (attention_hosts | length) > 0 or (recover_actions | length) > 0 or (rescue_data_hosts | length) > 0
