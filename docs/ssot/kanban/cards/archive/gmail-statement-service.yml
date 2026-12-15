@@ -1,0 +1,266 @@
+id: gmail-statement-service
+title: Gmail bank-statement service — metadata index + targeted PDF fetch (all banks)
+column: done
+updated: 2026-12-16 04:28
+brief: 'Durable Gmail read service: ada-gmail-token (gmail.readonly, minted 2026-12-05 on tony-dell), stdlib-only
+  scanner proven on Kasikorn pilot (573 msgs indexed). Codify into repo scripts + ssot.secrets slot + ssot.jobs
+  timers; extend to all banks.'
+priority: medium
+tags:
+- gmail,bank,statements,ansible,ssot
+spec: 'CONTEXT: Tony wants all bank statements from Gmail (tonezzzz@gmail.com, 72k msgs). Gmail Library API dead-end
+  does NOT apply — Gmail API works fine with gmail.readonly. Token minted 2026-12-05 -> tony-dell:~/.config/secrets/ada-gmail-token.json
+  (chmod 600). Gmail API enabled on GCP project 517766007004 (gen-lang-client).
+
+
+  PILOT FINDINGS (Kasikornbank, 573 msgs 2008-2020):
+
+  - Senders: k-emailstatement@ (129 e-statements, 3 accounts ###-2-01396/08270/76657, monthly 2009-2012 only), k-cyberbanking@
+  (353 transaction alerts — per-transfer emails = transaction ledger without PDF parsing), k-expert_info@ (marketing,
+  filter out).
+
+  - Bank stopped email statements ~2012-2020; current statements likely app-only (K PLUS). Transaction alerts may
+  be richer source for reconciliation.
+
+  - Bank senders found via resultSizeEstimate probes: scb.co.th, krungthai, bangkokbank, ktc.co.th, hsbc all have
+  mail (>=201 est). ttb/uob/lhbank/gsb/bay/tisco/kkp = 0 matches.
+
+  - LESSON: English ''statement'' keyword misses Thai subjects — per-bank sender histogram is the reliable discovery
+  method.
+
+
+  BUILD:
+
+  1. scripts/gmail/gmail-index.py — promote /tmp/gmail-index.py (stdlib-only: estimate/scan/attachment cmds; token
+  refresh; doseq fix applied). Repo location scripts/gmail/ or scripts/board-adjacent — follow repo conventions.
+
+  2. scripts/gmail/gmail-fetch.py — targeted attachment download: given bank+date range, pull statement/alert attachments
+  -> gdrive:bank-statements/<bank>/<YYYY-MM>/. Reuse naming conventions.
+
+  3. ssot.secrets.yml — add ada-gmail-token slot (kind: oauth-refresh, sensitivity: high) + per-host file entries;
+  distribute via secrets-converge.yml vault lane. Hosts: tony-dell (primary), idc03/con01 candidates for the service.
+
+  4. ssot.jobs.yml — gmail-statement-index.timer (daily incremental: q=''newer_than:2d (from:bank1 OR from:bank2
+  ...)'' -> append JSONL -> rclone to gdrive:bank-statements/index/) + on-demand fetch job. Rendered units per existing
+  pipeline.
+
+  5. Bank watchlist SSOT: docs/ssot/apps/ or infrastructure entry listing confirmed sender addresses per bank (statement
+  vs alert vs marketing buckets) — the durable query config.
+
+
+  DONE WHEN: daily index timer runs on a declared host, gdrive:bank-statements/index/*.jsonl grows incrementally,
+  and a targeted fetch of e.g. all Kasikorn e-statements 2009-2012 lands PDFs on gdrive.
+
+
+  NOTE: full-history harvest is a separate one-off batch (per-bank scans take ~1s/msg on tony-dell; run overnight
+  via nest-worker packs if volume warrants — same pull-model pattern as takeout-nest).'
+ref: OPS-1797
+comms:
+- at: 2026-12-05 13:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-05 13:48
+  from: devin
+  text: '2026-12-05 ~13:45 ICT — HOTMAIL LANE DISCOVERED (bigger than Gmail). Full Graph sweep of tonezzz@hotmail.com:
+    77,015 msgs metadata -> /tmp/hotmail-meta.jsonl on tony-dell (scanner: /tmp/hotmail-scan.py, standalone replica
+    of hotmail-mail.py auth — file under dev elsewhere, NOT modified). Bank-mail lives HERE not Gmail: kasikornbank.com
+    4,689 msgs 2012->2026-12 incl. k-emailstatement@ (267 PDF attachments, LIVE to 2026-11), k-consolidatedstatement@
+    (149), k-electronicdocument@ (181, live to 2026-'
+- at: 2026-12-05 14:02
+  from: devin
+  text: 'dob.txt vaulted: raw file slot secrets_vault.dob.txt on tony-dell+idc03 vault.yml + secrets_slots vars.yml,
+    registered as personal-dob in ssot.secrets.yml (commit 76af479d3dd, pushed). Bank-PDF password ready; file lands
+    on hosts at next secrets-converge run.'
+- at: 2026-12-05 14:25
+  from: devin
+  text: 'SESSION HANDOFF PACKET (2026-12-05 ~14:45 +07)
+
+
+    objective: harvest bank statement PDFs from Hotmail via Graph → decrypt → gdrive:bank-statements/; takeout-nest
+    pipeline complete.
+
+
+    as_of: 2026-12-05 14:45 +07 — harvest LIVE on tony-dell.
+
+
+    current_state: IN PROGRESS — 300/1544 msgs done, 162 PDFs in manifest, 0 errors. Script ~/bank-harvest/bank-harvest.py
+    (PID via pgrep -f bank-harvest.py), log ~/bank-harvest/harvest.log, state ~/bank-harvest/state.json, manifest
+    ~/bank-harvest/manifest.jsonl, me'
+- at: 2026-12-05 14:54
+  from: devin
+  text: 'Harvest progress ~50% (750/1544). Key fixes this round: (1) locked-PDF preservation — decrypt failures
+    now upload original with enc=locked instead of skipping (Citi eStatements need barcode-card password — 89 candidates
+    exhausted, parked pending Tony); (2) REAL BUG found via non-PDF audit: pypdf PdfWriter.add_page rewrite failed
+    on bank PDFs even when password decrypted OK — Kasikorn CREDIT CARD statements (KBGC_*) were silently skipped,
+    ~422 msgs affected. Fixed with PdfWriter.append(); BACKFIL'
+- at: 2026-12-05 15:21
+  from: devin
+  text: 'Citi decision (Tony): eStatement PDFs are expired/undecryptable — noted, ignored for now. Locked originals
+    still preserved in gdrive:bank-statements/citi/ (enc=locked) for possible future re-issue. ALSO: cryptography
+    lib was missing from pdfenv — AES-encrypted bank PDFs (Kasikorn STM/KBTC card statements, KTC) were failing
+    at rewrite stage not password stage; installed cryptography 51.0.1, harvest restarted, decrypted count jumped
+    63->111+. BACKFILL watcher armed on tony-dell (run-backfill.sh wa'
+- at: 2026-12-06 16:46
+  from: devin
+  text: '2026-12-06 Gmail assessment (tonezzzz@gmail.com, 72k msgs): unread inbox was 95% automated — 92% netdata.cloud
+    alert history (stopped arriving ~Nov 30), AliExpress, YouTube (2161), Quora (656). Cleanup pass applied via
+    scripts/gmail.py: 4046 archived (INBOX label removed, reversible) + 1246 trashed (30d recovery). Kept unread:
+    security notices, MEA e-bill, Link.com, GCP invoice/billing alerts, Takeout. Pilot senders confirmed still relevant:
+    k-emailstatement@ KBank e-statements now sit among ~5.'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-08 21:23
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 21:23
+  from: chaba
+  text: '[auto-dispatch] wave 48 (2026-12-08 21:23): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.64 > 0.7)'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:34
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:02
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.10 > 1.5)'
+- at: 2026-12-09 03:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.84 > 0.7)'
+- at: 2026-12-09 03:27
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:27
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-09 03:35
+  from: chaba
+  text: started devin-task-20261209-033534-context-tony-wants-all-bank-st on tony-macbook (dispatch executor=claude)
+- at: 2026-12-09 03:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-ssot-policy-docs] primer injected 8 lesson(s): ansible-run.sh ledger
+    is; [nesttools-fleet-findings-triage-loop] primer injected 8 lesson(s): [job-auto-he; ansible-run.sh ledger
+    is per-host — a gated apply from tony-macbook posts the bo; [adhoc-timer-fleet-codify] primer injected 8 lesson(s):
+    [runner-auto-con01] ANSI; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    [opencode-json-provider-block-not-codified] primer injected 8'
+- at: 2026-12-09 03:40
+  from: devin
+  text: 'verify pass: most BUILD items already landed (gmail-index.py promoted to scripts/ops/, ada-gmail-token
+    in ssot.secrets+ansible vars, gmail-mail-archive/watch jobs live, gdrive:bank-statements/index/gmail-bank.jsonl
+    baseline 3144 rows). Gaps found: no daily statement-index job, no gmail-side fetch script, no bank watchlist
+    SSOT. Building those now.'
+- at: 2026-12-09 04:08
+  from: devin
+  text: 'DONE (dispatch 20261209-033534, commit 670165991d3 on dispatch branch, not pushed). Verify pass: spec mostly
+    pre-landed (gmail-index.py, ada-gmail-token slot, archive/watch jobs, 3144-row gdrive index baseline). Closed
+    gaps: (1) scripts/ops/gmail-statement-index.py — daily newer_than:2d scan over 21 watchlist domains -> dedupe/merge
+    -> gdrive:bank-statements/index/gmail-bank.jsonl (verified live on tony-dell, 9s); (2) scripts/ops/gmail-bank-fetch.py
+    — bank+date-range PDF fetch -> gdrive:bank-sta'
+- at: 2026-12-09 04:09
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261209-033534-context-tony-wants-all-bank-st/transcript.json
+    | devin-task-20261209-03353'
+- at: 2026-12-09 04:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 04:09
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 04:09
+  from: chaba
+  text: pushed dispatch/20261209-033534-context-tony-wants-all-bank-st to origin
+- at: 2026-12-09 04:09
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 04:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 04:16
+  from: chaba
+  text: 'merge-sweep: merged 0226d807 (dispatch/20261209-033534-context-tony-wants-all-bank-st from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-033534-context-tony-wants-all-bank-st.md)
+    — auto-closed'
+- at: 2026-12-09 04:16
+  from: local
+  text: 'pub milestone: card verified: gmail-statement-service on idc03 — merged 0226d807 (dispatch/20261209-033534-context-tony-wants-all-bank-st
+    from tony-macbook) -> origin/master — verified — merged 0226d807 (dispatch/20261209-033534-context-tony-wants-all-bank-st
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-c49004e24722c85f]'
+- at: 2026-12-09 04:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-033534-context-tony-wants-all-bank-st,
+    branch dispatch/20261209-033534-context-tony-wants-all-bank-st on tony-macbook'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261209-033534-context-tony-wants-all-bank-st/transcript.json | devin-task-20261209-033534-context-tony-wants-all-bank-st.service:
+    Consumed 2min 4.018s CPU time over 33min 15.856s wall clock time, 490.1M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-09 03:34
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 04:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-033534-context-tony-wants-all-bank-st.md

@@ -1,0 +1,125 @@
+id: ada-scenario-suite-classify-empty-transc-f44475
+title: 'ada scenario suite: classify empty-transcript provider outages + bench model-fit guard'
+column: done
+updated: 2026-12-16 04:28
+priority: medium
+spec: 'Follow-ups from ada-scenario-smoke-failure-loop-burning-fe82b2 (2026-12-07):
+
+
+  1. ada-voice scripts/scenario-report.py + scenario-live.py: when every turn returns an empty transcript because
+  the upstream LLM chain is dead (LiteLLM 429/400 cascade), scenarios record plain fail — the 2-consecutive quota/infra
+  sentinel never trips, so a total provider outage burns ~2h x all scenarios per fire. Classify connect-level/empty-transcript-during-provider-outage
+  as infra (or emit a distinct provider-dead signal scenario-live can stamp).
+
+
+  2. chaba scripts/bench-edu-manage.py: no model-fit or max-duration guard — --ollama-model hermes3:8b on omen''s
+  4GB GTX 1650 CPU-offloaded at ~4tok/s and ran 3.5h+ generating ~20k HTTP 400s on omen:11434 before being killed.
+  Add a preflight (model size vs VRAM / expected tok/s floor) or --max-duration, and prefer llama3.2:3b/qwen3:0.6b
+  on that host.
+
+
+  3. Optional: LiteLLM fallback-chain review — during total outage each text turn walks every leg incl. omen ollama;
+  consider circuit-breaking or trimming dead legs in stacks/idc02/litellm/config.yaml.'
+ref: ADA-2065
+comms:
+- at: 2026-12-07 17:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:56
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-08 20:56
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.95 > 0.7)'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.87 > 1.5)'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:58
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 20:59
+  from: chaba
+  text: started devin-task-20261208-205922-follow-ups-from-ada-scenario-s on tony-macbook (dispatch)
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): Empty-transcript scenario failures classify as plain ''fail'', so provider-wide
+    ou; Bench scripts need model-fit guards — hermes3:8b on a 4GB GTX 1650 CPU-offloads ; bench-edu-manage.py needs
+    `/home/tony/reports/skills/{filing,ops,recall}.md` (ho; [llm-speculative-decode-bench] primer injected 8 lesson(s):
+    [omen-ollama-model-z; [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s): [ollama-fleet-tune-b; LiteLLM
+    does NOT fail over between same-`model_name` deployme'
+- at: 2026-12-08 21:00
+  from: devin
+  text: dispatch started — reading scenario-report/scenario-live + bench-edu-manage + litellm config
+- at: 2026-12-08 21:22
+  from: devin
+  text: 'DONE — all 3 items. (1) ada-voice dispatch branch cb0d288: scenario-live aborts a failed Ada turn as INFRA(exit
+    3) on provider-dead evidence (live_reconnecting/budget_hold/stalled, reason-carrying response_interrupted, error,
+    connection_closed, silent turn); scenario-report maps PROVIDER-DEAD marker + rc3 to infra so the 2-streak sentinel
+    trips — 11/11 harness tests pass. (2) chaba 61406ae0cdd: bench-edu-manage.py ollama preflight (reachability,
+    /api/tags model check, /api/ps VRAM share, timed t'
+- at: 2026-12-08 21:23
+  from: tony-macbook
+  text: 'finished (ok): exit=0 ks/20261208-205922-follow-ups-from-ada-scenario-s/transcript.json | devin-task-20261208-205922-follow-ups-from-ad'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 21:23
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 21:23
+  from: chaba
+  text: pushed dispatch/20261208-205922-follow-ups-from-ada-scenario-s to origin
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 21:31
+  from: chaba
+  text: 'merge-sweep: merged 77621de1 (dispatch/20261208-205922-follow-ups-from-ada-scenario-s from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-205922-follow-ups-from-ada-scenario-s.md)
+    — auto-closed'
+- at: 2026-12-08 21:31
+  from: local
+  text: 'pub milestone: card verified: ada-scenario-suite-classify-empty-transc-f44475 on idc03 — merged 77621de1
+    (dispatch/20261208-205922-follow-ups-from-ada-scenario-s from tony-macbook) -> origin/master — verified — merged
+    77621de1 (dispatch/20261208-205922-follow-ups-from-ada-scenario-s from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-7ed60f066664447d]'
+- at: 2026-12-08 21:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-205922-follow-ups-from-ada-scenario-s,
+    branch dispatch/20261208-205922-follow-ups-from-ada-scenario-s on tony-macbook'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ks/20261208-205922-follow-ups-from-ada-scenario-s/transcript.json | devin-task-20261208-205922-follow-ups-from-ada-scenario-s.service:
+    Consumed 58.402s CPU time over 23min 5.253s wall clock time, 512.7M memory peak, 104.7M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-08 20:58
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-205922-follow-ups-from-ada-scenario-s.md

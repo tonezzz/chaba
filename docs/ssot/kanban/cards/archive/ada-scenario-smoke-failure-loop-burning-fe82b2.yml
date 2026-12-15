@@ -1,0 +1,201 @@
+id: ada-scenario-smoke-failure-loop-burning-fe82b2
+title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
+column: done
+updated: 2026-12-16 04:28
+priority: high
+action:
+  type: dispatch
+  executor: devin
+  prompt: 'Investigate + fix the ada-scenario-smoke hourly suite that has been failing every scenario in a hot loop
+    since 2026-12-06 ~15:35 (right after omen''s GPU driver-fix reboot). Evidence: omen ollama journal shows 20,837
+    HTTP 400 responses on /api/chat since Dec-05, each taking 15-17s; every scenario in the smoke tier reports ''fail
+    (2 runs)''; hermes3:8b (4.7GB) partially CPU-offloads on the 4GB GTX 1650 (llama-server 528% CPU, 2.6GB VRAM)
+    so responses exceed Ada''s timeout -> 400 -> retry loop. Side effect: omen''s only GPU never frees for bge-m3
+    embeds (embed requests >40s during bench windows). Suspects: driver-fix changed GPU offload layers, or hermes3:8b
+    simply doesn''t fit 4GB and the suite needs a smaller model (llama3.2:1b/3b, qwen3:0.6b already pulled on omen)
+    or reduced cadence (hourly timer x 7000s budget = near-continuous).'
+  status: done
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 17:34
+    session_gone: 2026-12-07 17:34
+  runner: tony-dell
+  result: 'exit=0 containers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691207-185154-ada-scenario-smoke-failure-loo.service:
+    Consumed 30.890s CPU time over 14min 14.682s wall clock time, 1.1G memory peak, 9.7M memory swap peak.'
+  verified: false
+ref: ADA-2059
+comms:
+- at: 2026-12-07 16:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 16:34
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 16:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.33 > 0.7)'
+- at: 2026-12-07 16:35
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 16:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.69 > 1.5)'
+- at: 2026-12-07 16:48
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 16:48
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 16:49
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 16:50
+  from: chaba
+  text: started devin-task-25691207-164954-ada-scenario-smoke-failure-loo on tony-dell (dispatch executor=devin)
+- at: 2026-12-07 16:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): gpu-queue :3001 is tailnet-reachable from mn01 (`http://100.68.142.13:3001/healt;
+    [board-api-accept-loop-wedge-auto-restart-7dd2f1] merge-sweep: no session/worktr; [timer-alert-tony-omen-chaba-pytest-suite]
+    Triaged 2026-12-02 03:59:43+07 failur; [tony-omen-snap-desktop-restart-loop] attempt 4 outcome: fix re-verified
+    stable ; runbook docs/kb/auto-chaba-1788266704105.md: Proved end-to-end remote task dispa; A card''s "likely
+    also affects X" hypothesis needs a live chec'
+- at: 2026-12-07 17:18
+  from: devin
+  text: 'investigating: root cause = ada-dev text chain fully exhausted (OR :free daily cap + OR paid key $30/$30
+    hard-cap + Gemini free quota) → every turn 429/400 → empty transcripts. Gate remote-mode has NO quota probe
+    (staged Nov-25 copy skips journal check for --live-url) so suite burns ~2h/run. Also found runaway bench-edu-manage
+    hermes3:8b on idc02 hammering omen:11434. Fix in progress: add REST canary probe to provider-gate remote mode.'
+- at: 2026-12-07 17:23
+  from: devin
+  text: 'DONE. Root cause: ada-dev whole text chain dead (OR :free daily cap + OR paid $30/$30 hard-cap + Gemini
+    free quota) — suite was victim not disease; gate remote-mode had NO upstream probe (staged copy drifted from
+    master 12d). Fix committed ac83c56: ported --live-url remote mode + new REST canary (1 tiny chat completion/run;
+    dead chain -> upstream-dead -> skip-quota, zero sessions). Killed runaway bench-edu-manage hermes3:8b on idc02
+    (omen GPU now 0%/62MiB). Verified: 17 tests pass + live dry-run'
+- at: 2026-12-07 17:31
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691207-164954-ada-scenario-smoke-failure-loo/transcript.json | devin-task-25691207-164954-ada-scenario-smoke-fa'
+- at: 2026-12-07 17:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 17:31
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:31
+  from: chaba
+  text: pushed dispatch/25691207-164954-ada-scenario-smoke-failure-loo to origin
+- at: 2026-12-07 17:31
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 17:31
+  from: chaba
+  text: auto-merged ad2de05f (dispatch/25691207-164954-ada-scenario-smoke-failure-loo) → origin/master
+- at: 2026-12-07 17:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-164954-ada-scenario-smoke-failure-loo,
+    branch dispatch/25691207-164954-ada-scenario-smoke-failure-loo'
+- at: 2026-12-07 17:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-164954-ada-scenario-smoke-failure-loo no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-07 17:34
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691207-164954-ada-scenario-smoke-failure-loo on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-07 17:35
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-07 18:50
+  from: devin
+  text: 'REOPEN — false close. merge-sweep auto-closed this when the dispatch session vanished without pushed work
+    (''no session/worktree found — work may be gone''). Verified STILL BROKEN 2026-12-07 ~18:40: omen ollama logged
+    107 HTTP 400s in the last 15min on /api/chat; ada-scenario-smoke container still Up 2h on idc03; GPU now 1%/28MiB
+    because hermes3 unloads between requests then reloads (worse churn). No fix commits on master — only board-api
+    comment commits. Re-queuing for a fresh dispatch.'
+- at: 2026-12-07 18:50
+  from: devin
+  text: retry requested
+- at: 2026-12-07 18:51
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 18:52
+  from: chaba
+  text: started devin-task-25691207-185154-ada-scenario-smoke-failure-loo on tony-dell (dispatch executor=devin)
+- at: 2026-12-07 18:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-scenario-smoke-failure-loop-burning-fe82b2] merge-sweep: no session/worktre;
+    [ada-scenario-smoke-failure-loop-burning-fe82b2] primer injected 8 lesson(s): gp; [ada-scenario-smoke-failure-loop-burning-fe82b2]
+    banked 5 outcome lesson(s) → de; gpu-queue :3001 is tailnet-reachable from mn01 (`http://100.68.142.13:3001/healt;
+    [board-api-accept-loop-wedge-auto-restart-7dd2f1] merge-sweep: no session/worktr; [timer-alert-tony-omen-chaba-pytest-suite]
+    Triaged 2026-12-02'
+- at: 2026-12-07 19:04
+  from: devin
+  text: 're-dispatch 18:51: prior fix (ac83c56) merged but staged gate on idc03 was still the Nov-25 copy — install.sh
+    never re-run, so the 17:17 hourly fire was mid-tier fail-looping again. Staged new gate+chaba_event.py manually,
+    stopped the doomed run at 18:55, timer re-fire at 18:55:29 exercised the REAL ExecCondition: upstream-dead ->
+    skip-quota on 50/50 scenarios, zero sessions. omen /api/chat = 0 since 18:56; GPU now only bge-m3 embed catch-up.
+    Filing follow-up card for auto-staging.'
+- at: 2026-12-07 19:05
+  from: devin
+  text: 'DONE (deploy-gap closeout). Prior fix was merged but never activated — staged gate on idc03 was still the
+    Nov-25 copy, so the 17:17 fire fail-looped ~1h38m until I stopped it 18:55. Hand-staged new gate+chaba_event.py
+    (rollback: .bak-20261207), both subsequent hourly fires (18:55, 19:00) exited exec-condition upstream-dead ->
+    skip-quota, zero sessions. omen /api/chat=0 since 18:56; GPU only bge-m3 embed catch-up. Job trail updated (deploy_note->DEPLOYED).
+    Follow-up carded: OPS-2067 auto-stage ru'
+- at: 2026-12-07 19:13
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-07 19:13
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 19:19
+  from: tony-dell
+  text: 'finished (ok): exit=0 containers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691207-185154-ada-scenario-sm'
+- at: 2026-12-07 19:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 19:19
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 19:19
+  from: chaba
+  text: pushed dispatch/25691207-185154-ada-scenario-smoke-failure-loo to origin
+- at: 2026-12-07 19:19
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-07 19:19
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 19:32
+  from: chaba
+  text: 'merge-sweep: merged 39952fa4 (dispatch/25691207-185154-ada-scenario-smoke-failure-loo from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691207-185154-ada-scenario-smoke-failure-loo.md)
+    — auto-closed'
+- at: 2026-12-07 19:32
+  from: local
+  text: 'pub milestone: card verified: ada-scenario-smoke-failure-loop-burning-fe82b2 on idc03 — merged 39952fa4
+    (dispatch/25691207-185154-ada-scenario-smoke-failure-loo from tony-dell) -> origin/master — verified — a — merged
+    39952fa4 (dispatch/25691207-185154-ada-scenario-smoke-failure-loo from tony-dell) -> origin/master — verified
+    — auto-closed [evt-5b129d307752cb2e]'
+- at: 2026-12-07 19:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-185154-ada-scenario-smoke-failure-loo,
+    branch dispatch/25691207-185154-ada-scenario-smoke-failure-loo on tony-dell'
+- at: 2026-12-08 21:08
+  from: tony
+  text: closed by tony
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, board over card cap)
+claim:
+  since: 2026-12-07 18:51
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 17:35
+  note: verified — evidence checks green, closing itself

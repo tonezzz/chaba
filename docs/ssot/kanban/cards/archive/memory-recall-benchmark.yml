@@ -1,0 +1,191 @@
+id: memory-recall-benchmark
+title: Memory recall efficiency benchmark (layered + distilled)
+column: done
+updated: 2026-12-16 04:28
+brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
+  ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
+priority: medium
+spec: 'Goal: prove which memory layer/arm improves recall efficiency and by how much. Metrics: recall@1/@5 pointer
+  hit, MRR, tokens injected per answered question, latency, stale-rate, false-confident rate. Arms: L0-only, L0+L1,
+  L0+L1+L2, +distilled draft notes, current-vs-candidate. Golden set: real asks from ssot.repeat-asks topics + cards
+  + lessons, each with expected canonical ref(s), stratified by domain; held-out split, no tuning on eval. Offline
+  runner uses render-memory.py output for a fixed as_of; online signal from info-find audit (time-to-find), repeat-ask
+  delta, miss rate. Evidence bar: >=3 seeds for LLM-dependent arms, report CIs, store artifacts under docs/reports/memory-recall/.
+  Ansible: memory-verify.yml asserts per-host L0 freshness/budgets/units and collects the artifacts; memory-prepare.yml
+  renders on schedule.'
+ref: MEM-1852
+comms:
+- at: 2026-12-06 10:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 10:33
+  from: devin
+  text: 'First steps done 2026-12-06 (commit 4d311aa5e6a, pushed):
+
+    1) Instrumentation: scripts/chaba/recall_event.py = append-only inject/query/cite ledger (~/.local/share/chaba/recall/recall-events.jsonl)
+    + metrics rollup; render-memory.py now emits an inject event per render with per-section chars.
+
+    2) Golden set: docs/ssot/chaba/recall-golden.yml, 8 curated question->canonical-ref cases (refs verified to
+    contain the expected term; do not tune against results).
+
+    3) Ablation: scripts/chaba/recall-ablation'
+- at: 2026-12-06 10:58
+  from: devin
+  text: 'Second pass 2026-12-06 (pushed):
+
+    - Golden set 8 -> 18 cases, with --validate-golden rot guard (18 cases, 0 problems).
+
+    - L2 ranker upgraded to BM25-lite + filename boost.
+
+    - NEW distilled arm D over the 925 draft notes (docs/ada-memory/inbox). Result: D hit 0.167 with 0.0 marginal
+    gain over L0 -> distilled notes do not help technical recall today (they are mostly personal/voice facts). Union
+    L0+L1+L2+D = 0.611.
+
+    - Capture loop closed: capture-event.py now mirrors handoff refs into the recall ledger'
+- at: 2026-12-06 12:07
+  from: devin
+  text: 'Improvement ideas ranked by evidence (2026-12-06), one already validated:
+
+    1. [DONE, measured] Chunk-level L2 ranking: hit 0.222 -> 0.278, union 0.667, payload 50k -> 33k (commit pushed).
+
+    2. Golden set scale-up: 18 cases is +/-11% noise; add multi-ref answers and no-answer cases to measure false-confident
+    rate before tuning thresholds.
+
+    3. L0 budget reallocation: per-section citation is now instrumented - allocate section budgets by measured citation,
+    prune never-cited sections (many render 0 char'
+- at: 2026-12-06 13:20
+  from: devin
+  text: 'Held-out tuning done 2026-12-06: 12/6 split (6 domain-stratified heldout cases). Grid k1 x b: flat surface,
+    best 0.333 on tune vs 0.25 for the defaults (a 1-case difference, noise), heldout 0.333 either way. Decision:
+    keep standard defaults k1=1.2 b=0.75 and spend effort on retrieval structure, not parameters. Router arm (L0,
+    L2 only on miss): 0.583 tune / 0.5 heldout; cost 44k chars/case whole-file vs 20.9k with snippet payload ->
+    L2 cost is a snippet-size problem, so return matched chunks, not'
+- at: 2026-12-06 15:19
+  from: devin
+  text: 'Progress 2026-12-06 (round 3):
+
+    - L0 budget reallocated by measured truncation: project soft 1500 -> 3000 recovered the write-path split + unified
+    mutation door lines (diff-verified); devin L0 5233 -> 6832 chars, well under the 12000 soft cap. Remaining 4
+    dropped lines noted (publication layer, exec-checkout sync at 4500).
+
+    - inject events now carry per-section truncated counts, so future budget decisions use data.
+
+    - Golden set 18 -> 22 verified cases.
+
+    - v7 ablation on 22 cases: L0=0.409, L1=0.227'
+- at: 2026-12-06 16:03
+  from: devin
+  text: 'Fleet-wide ledger aggregation DONE 2026-12-06: new ansible/playbooks/recall-ledger-aggregate.yml fetches
+    each session_capture host ledger read-only into ~/.local/share/chaba/recall/fleet/ and scripts/chaba/recall-fleet-rollup.py
+    merges (dedupe by event_id) into fleet-metrics.{md,json}. Verified live: 39 events (tony-dell 30, tony-omen
+    6, idc03 3). Weekly job recall-ledger-aggregate (tony-dell, Sun 11:00). First cost-share read: sessions 26.5%,
+    project 17.5%, home 16.4% of all injected L0 chars -'
+- at: 2026-12-08 20:49
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-08 20:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.10 > 0.7)'
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.89 > 0.7)'
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.53 > 1.5)'
+- at: 2026-12-08 20:51
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:53
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 21:15
+  from: devin
+  text: 'Progress 2026-12-08: FIXED master breakage — recall-ablation.py had unresolved merge-conflict markers committed
+    in aa8b9ded (unrelated mail commit also deleted v4 artifacts; both restored). Golden set 22->31 (4 repeat-asks-derived
+    answerable + 5 no-answer FCR probes). Ablation now reports recall@1/@5, MRR, per-arm latency, stale-rate, false-confident-rate,
+    bootstrap CIs, candidate-L0 arm. NEW recall-judge.py: LLM judge via LiteLLM tool-call class, 3 seeds x 6 arms
+    = 552 calls 0 fail. memory-prep'
+- at: 2026-12-08 21:19
+  from: devin
+  text: 'DONE 2026-12-08 (commit a761aab3e06 on dispatch branch, not pushed). Deliverables: docs/reports/memory-recall/2026-12-08-findings.md
+    + ablation-v8 + judge-v1 artifacts; recall-judge.py (3 seeds x 6 arms, 552 calls 0 fail); memory-prepare.yml
+    new; memory-verify.yml collects artifacts; monthly memory-recall-judge job in ssot.jobs.yml. VERDICT: router
+    (L0 + L2-on-miss) wins recall-per-token — judge recall 0.68 vs L0 0.36, det R@5 0.577 vs 0.308. Distilled draft
+    notes: ~0 gain, 100% stale hits — kee'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-205434-goal-prove-which-memory-layer- no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261208-205434-goal-prove-which-memory-layer- on tony-macbook still
+    dirty — 1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-08 21:21
+  from: tony-macbook
+  text: 'finished (ok): exit=0 261208-205434-goal-prove-which-memory-layer-/transcript.json | devin-task-20261208-205434-goal-prove-which-memory'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'session-end checkpoint 1805349b: 1 leftover file(s) committed'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 21:21
+  from: chaba
+  text: pushed dispatch/20261208-205434-goal-prove-which-memory-layer- to origin
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 21:33
+  from: chaba
+  text: 'merge-sweep: merged cb531ee6 (dispatch/20261208-205434-goal-prove-which-memory-layer- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-205434-goal-prove-which-memory-layer-.md)
+    — auto-closed'
+- at: 2026-12-08 21:33
+  from: local
+  text: 'pub milestone: card verified: memory-recall-benchmark on idc03 — merged cb531ee6 (dispatch/20261208-205434-goal-prove-which-memory-layer-
+    from tony-macbook) -> origin/master — verified — merged cb531ee6 (dispatch/20261208-205434-goal-prove-which-memory-layer-
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-434f3e45a31040b5]'
+- at: 2026-12-08 21:33
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-205434-goal-prove-which-memory-layer-,
+    branch dispatch/20261208-205434-goal-prove-which-memory-layer- on tony-macbook'
+- at: 2026-12-08 21:35
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261208-205434-goal-prove-which-memory-layer- on
+    tony-macbook — if the work was never pushed it may be gone'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 21:21
+    dirty: 1
+  result: 'exit=0 261208-205434-goal-prove-which-memory-layer-/transcript.json | devin-task-20261208-205434-goal-prove-which-memory-layer-.service:
+    Consumed 5min 17.887s CPU time over 24min 37.036s wall clock time, 721.6M memory peak, 37.5M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-08 20:53
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:33
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-205434-goal-prove-which-memory-layer-.md

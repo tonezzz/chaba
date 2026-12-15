@@ -1,0 +1,139 @@
+id: idc02-memory-swap-pressure-investigation
+title: 'Investigate idc02 memory/swap pressure: swap ~99% used, load ~10 sustained (read-only)'
+column: done
+updated: 2026-12-16 04:28
+brief: idc02 zram swap 8.1/8.2GB used, load ~10 sustained. Find top consumers, earlyoom verdict, root cause, recommendation.
+  No mutations.
+priority: high
+tags:
+- idc02
+- memory
+- ops
+- dispatch
+spec: 'Goal: explain and bound idc02''s sustained memory pressure. READ-ONLY investigation — no restarts, no service
+  changes, no sysctl writes. Any fix becomes a separate gated card.
+
+
+  Observed 2026-12-05 ~14:30 +07 (verify it''s still true first — state may have moved):
+
+  - uptime load ~8.8/10.4/12.1 (1/5/15min) — sustained, not a spike
+
+  - Mem: 16 GB total, ~10.6 GB used, ~5.3 GB "available" (mostly reclaimable cache)
+
+  - Swap: 8,191 MB zram total, ~8,182 MB used (~99%) — the zram pool deployed 2026-11-27 (OPS-1519) is nearly exhausted
+
+  - ~56 user units running; idc02 hosts the ada-ocb pane (ocb_pane primary), litellm gateway is idc03 not idc02,
+  plus rendered ssot.jobs.yml timers
+
+
+  Investigate:
+
+  1. Top memory consumers: `ps aux --sort=-rss | head -30`, cgroup memory.current for the big ones (systemd-cgtop
+  or /sys/fs/cgroup/user.slice), podman containers if any.
+
+  2. Is earlyoom firing? `journalctl -u earlyoom --since today` (system + user), dmesg/oom-kill lines, earlyoom
+  logs — is it protecting or thrashing?
+
+  3. What changed: correlate with recent deploys (openchamber/ocb upgrades, new jobs in ssot.jobs.yml, restic snapshots).
+  Swap was deployed for the 2026-11-27 incident — has the workload grown past 8 GB zram since?
+
+  4. Dispatch/lane pressure: are queued dispatch sessions or runner-agent jobs piling up on idc02?
+
+
+  Deliverable: card comms summary + optional docs/ssot/jobs/infrastructure/<date>-idc02-memory-pressure.yml with:
+  resident-set table, earlyoom verdict, root-cause hypothesis (ranked), and a concrete recommendation (e.g. zram
+  resize via playbooks/zram-swap-deploy.yml, move a service off idc02, tune earlyoom, or ''transient — monitor'').
+  Do NOT implement the fix.
+
+
+  Constraints: ssh BatchMode read-only commands only; no ansible mutation; secrets never in output; board-api (https://idc03.taila0626a.ts.net:10000)
+  is the only card write door.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  runner: tony-dell
+  attempts: 1
+  result: 'exit=0 ge.licenses=MIT, org.opencontainers.image.title=github-mcp-server) | devin-task-25691205-144725-goal-explain-and-bound-idc02-s.service:
+    Consumed 23.671s CPU time over 3min 7.459s wall clock time, 971.5M memory peak, 364.6M memory swap peak.'
+  sweep:
+    session_gone: 2026-12-05 14:59
+ref: MEM-1812
+comms:
+- at: 2026-12-05 14:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 14:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.18 > 1.5)'
+- at: 2026-12-05 14:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-05 14:46
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 14:47
+  from: chaba
+  text: started devin-task-25691205-144725-goal-explain-and-bound-idc02-s on tony-dell (dispatch executor=devin)
+- at: 2026-12-05 14:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [ollama-fleet-tune-bench-ansible]
+    Gated apply COMPLETE on all 4 hosts, verify gr; runbook docs/kb/board-api-write-door.md: board-api — the unified
+    write door — **; [adhoc-timer-fleet-codify] primer injected 8 lesson(s): [runner-auto-con01] ANSI; [emergency-watchdog-autonomous-local-thre-941ad9]
+    primer inje'
+- at: 2026-12-05 14:47
+  from: devin
+  text: dispatch started — read-only investigation on idc02 via ssh BatchMode
+- at: 2026-12-05 14:50
+  from: devin
+  text: 'INVESTIGATION DONE (read-only). Verdict: aggregate oversubscription, not a leak. 16G RAM vs ~14G+ touched
+    anon: open-jev 3.4G, ocb-hosted ansible benches inside openchamber cgroup (2.4G swap; bench-edu-manage 3.5h
+    + security-plan + archive-pack), mddb-embed 1.8G @60% CPU, ollama embed 228% CPU, jevos at its 2G memcg ceiling
+    (kernel OOM-killed 10:39, now 1.95G). earlyoom healthy — fired once correctly 12:19 (SIGTERM 3.2G ansible).
+    Swap drained monotonically 2.3G->61M free through the day. Dispatc'
+- at: 2026-12-05 14:55
+  from: tony-dell
+  text: 'finished (ok): exit=0 ge.licenses=MIT, org.opencontainers.image.title=github-mcp-server) | devin-task-25691205-144725-goal-explain-and-'
+- at: 2026-12-05 14:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 14:55
+  from: chaba
+  text: 'session-end checkpoint cee61eb8: 2 leftover file(s) committed'
+- at: 2026-12-05 14:55
+  from: chaba
+  text: banked 56 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 14:55
+  from: chaba
+  text: pushed dispatch/25691205-144725-goal-explain-and-bound-idc02-s to origin
+- at: 2026-12-05 14:55
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-12-05 14:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-144725-goal-explain-and-bound-idc02-s,
+    branch dispatch/25691205-144725-goal-explain-and-bound-idc02-s'
+- at: 2026-12-05 14:59
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691205-144725-goal-explain-and- on tony-dell —
+    if the work was never pushed it may be gone'
+- at: 2026-12-05 15:11
+  from: devin
+  text: 'merge-sweep stranded-branch rescue: close-out push lost the master race and the worktree was GCd, but the
+    session branch survived on origin. Merged --no-ff into master manually as ff958e912df (docs-only: dispatch outcome
+    + docs/ssot/jobs/infrastructure/2026-12-05-idc02-memory-pressure.yml). Verified: branch head is now ancestor
+    of origin/master.'
+- at: 2026-12-08 21:08
+  from: tony
+  text: closed by tony
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, board over card cap)
+claim:
+  since: 2026-12-05 14:46
+review_kind: verify
