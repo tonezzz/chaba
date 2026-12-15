@@ -1,6 +1,6 @@
 id: god-session-intraday-h0-eval1
 title: 'God: Session/Intraday H0 — initial eval on backfilled Yahoo window (discovery pass)'
-column: doing
+column: review
 updated: 2026-12-15 22:50
 brief: Initial H0 evaluation on the already-accumulated set_intraday archive. Follow-up to god-session-intraday-h0
   (registration card, done). Discovery pass now; forward-OOS re-run ~2027-01-25 is the arbiter.
@@ -43,13 +43,16 @@ spec: 'Evaluate Session/Intraday God candidate setups on experiments/gold-thb-us
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   executor: devin
   runner: tony-omen
   attempts: 1
   task_id: 20261215-221052-evaluate-session-intraday-god-
   sweep:
     stale_running: 2026-12-15 22:50
+  result: 'exit=0 261215-221052-evaluate-session-intraday-god-/transcript.json | devin-task-20261215-221052-evaluate-session-intraday-god-.service:
+    Consumed 17min 19.840s CPU time over 37min 46.406s wall clock time, 1.1G memory peak, 627.1M memory swap peak.'
+  verified: true
 ref: OPS-2453
 comms:
 - at: 2026-12-15 21:10
@@ -167,6 +170,28 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261215-221052-evaluate-session-intraday-god- no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-15 22:50
+  from: tony-omen
+  text: 'finished (ok): exit=0 261215-221052-evaluate-session-intraday-god-/transcript.json | devin-task-20261215-221052-evaluate-session-intrad'
+- at: 2026-12-15 22:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 22:50
+  from: chaba
+  text: pushed dispatch/20261215-221052-evaluate-session-intraday-god- to origin
+- at: 2026-12-15 22:50
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 102.6s)
+- at: 2026-12-15 22:50
+  from: chaba
+  text: auto-merged b86771a0 (dispatch/20261215-221052-evaluate-session-intraday-god-) → origin/master
+- at: 2026-12-15 22:50
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-221052-evaluate-session-intraday-god-,
+    branch dispatch/20261215-221052-evaluate-session-intraday-god-'
 claim:
   since: 2026-12-15 22:09
-  session: 20261215-221052-evaluate-session-intraday-god-
+review_kind: verify
