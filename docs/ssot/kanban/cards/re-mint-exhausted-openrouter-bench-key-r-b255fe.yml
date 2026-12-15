@@ -1,7 +1,7 @@
 id: re-mint-exhausted-openrouter-bench-key-r-b255fe
 title: Re-mint exhausted OpenRouter bench key — restore paid_frontier lane (or-claude-fable-5.1 403s fleet-wide)
 column: review
-updated: 2026-12-15 12:25
+updated: 2026-12-15 12:26
 priority: high
 tags:
 - litellm
@@ -41,6 +41,8 @@ action:
   task_id: 20261215-120215-found-2026-12-15-during-openco
   sweep:
     stale_running: 2026-12-15 12:23
+    conflict_sig: a02285a97197|Command '['git', '-C', '/tmp/merge-sweep-hmc0hwne', 'merge', '--no-ff', '--no-edit',
+      'a02285a9719728a2b0aaddfa6090eb53c90b8a16']' timed out after 90 seconds
   result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261215-120215-found-2026-12-15-during-openco/transcript.json
     | devin-task-20261215-120215-found-2026-12-15-during-openco.service: Consumed 2min 6.132s CPU time, 732.6M memory
     peak, 0B memory swap peak.'
@@ -126,6 +128,36 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-120215-found-2026-12-15-during-openco,
     branch dispatch/20261215-120215-found-2026-12-15-during-openco'
+- at: 2026-12-15 12:26
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-120215-found-2026-12-15-during-openco conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-hmc0hwne'', ''merge'', ''--no-ff'', ''--no-edit'', ''a02285a9719728a2b0aaddfa6090eb53c90b8a16'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-15 12:26
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-120215-found-2026-12-15-during-openco:
+    1 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-15 12:01
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-120215-found-2026-12-15-during-openco: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-hmc0hwne'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''a02285a9719728a2b0aaddfa6090eb53c90b8a16'']'' timed out after 90 seconds. Merge
+    idc02:/home/tony/CascadeProjects/dispatch-wt-20261215-120215-found-2026-12-15-during-openco by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-15 12:26
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
