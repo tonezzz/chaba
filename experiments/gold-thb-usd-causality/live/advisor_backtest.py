@@ -89,6 +89,7 @@ def replay_leg(fname, asset, daily, intra):
                 "opp_bp": outcome.get("opportunity_cost_bp"),
                 "hit": scores.get("direction_correct"),
                 "level_fills": outcome.get("level_fills") or [],
+                "lvl_pnl": outcome.get("level_pnl_bp_vs_end"),
             })
     return out
 
@@ -105,7 +106,8 @@ def _pct(x):
 def aggregate(rows):
     """rows -> per (action, regime, horizon) stats + unconditional base."""
     cell = defaultdict(lambda: {"n": 0, "fwd": [], "dec": [], "hit": 0,
-                                "hit_n": 0, "buy": [0, 0], "sell": [0, 0]})
+                                "hit_n": 0, "buy": [0, 0], "sell": [0, 0],
+                                "lvl_pnl": []})
     base = defaultdict(list)
     for r in rows:
         h = r["horizon"]
@@ -114,6 +116,8 @@ def aggregate(rows):
         c["n"] += 1
         c["fwd"].append(r["fwd_ret"])
         c["dec"].append(r["dec_bp"])
+        if r["lvl_pnl"] is not None:
+            c["lvl_pnl"].append(r["lvl_pnl"])
         if r["hit"] is not None:
             c["hit_n"] += 1
             c["hit"] += int(r["hit"])
@@ -136,8 +140,9 @@ def render(rows_by_leg):
         cell, base = aggregate(rows)
         base_mean = {h: _mean(base[h]) for h in HORIZONS}
         L += ["| action | regime | horizon | n | mean fwd% | "
-              "uncond fwd% | mean dec bp | hit% | buy-fill% | sell-fill% |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+              "uncond fwd% | mean dec bp | hit% | buy-fill% | "
+              "sell-fill% | ladder bp |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
         for (a, reg, h) in sorted(cell, key=lambda k: (k[0], k[1],
                                                       HORIZONS.index(k[2]))):
             c = cell[(a, reg, h)]
@@ -146,17 +151,22 @@ def render(rows_by_leg):
                   if c["buy"][1] else "—")
             sf = (f"{_pct(c['sell'][0] / c['sell'][1])}"
                   if c["sell"][1] else "—")
+            lp = _mean(c["lvl_pnl"])
+            lp_s = f"{lp:+.1f}" if lp is not None else "—"
             L.append(
                 f"| {a} | {reg} | {h} | {c['n']} | "
                 f"{_mean(c['fwd']):+.2f} | "
                 f"{(base_mean[h] or 0):+.2f} | "
-                f"{_mean(c['dec']):+.1f} | {_pct(hr)} | {bf} | {sf} |")
+                f"{_mean(c['dec']):+.1f} | {_pct(hr)} | {bf} | {sf} | "
+                f"{lp_s} |")
         L.append("")
     L += ["Notes: mean dec bp = direction-signed return minus cost "
           "(HOLD scores 0 with opportunity cost shown separately in the "
           "ledger). Uncond fwd% = all rows that horizon. Level fills "
-          "count rungs touched by closes inside the horizon window.",
-          ""]
+          "count rungs touched by closes inside the horizon window. "
+          "Ladder bp = weight-normalised edge of filled rungs vs the "
+          "horizon-end mark (sell: px_fill - end; buy: end - px_fill; "
+          "bp of start notional, unfilled tranches = 0).", ""]
     return "\n".join(L)
 
 

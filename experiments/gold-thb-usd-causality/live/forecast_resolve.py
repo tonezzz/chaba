@@ -238,9 +238,25 @@ def daily_outcome(asset_spec, created, resolve_at, horizon, levels=None):
         if start else None,
     }
     if levels:
-        out["level_fills"] = _level_fills(
-            dates[i0 + 1:i1 + 1], window, start, levels)
+        fills = _level_fills(dates[i0 + 1:i1 + 1], window, start, levels)
+        out["level_fills"] = fills
         out["level_fill_method"] = "close_only"
+        # ladder edge vs holding each tranche to the horizon-end mark:
+        # sell rung filled at px_f -> edge = px_f - end; buy rung ->
+        # end - px_f. bp of start notional, weight-normalised over the
+        # filled rungs only (unfilled tranches = held, zero edge).
+        pnl = 0.0
+        wsum = 0.0
+        for f in fills:
+            if not f.get("filled"):
+                continue
+            w = f.get("weight") or (1.0 / max(len(fills), 1))
+            diff = ((f["px"] - end) if f["side"] == "sell"
+                    else (end - f["px"]))
+            pnl += w * diff / start * 1e4 if start else 0.0
+            wsum += w
+        out["level_pnl_bp_vs_end"] = round(pnl, 2) if fills else None
+        out["level_pnl_weight"] = round(wsum, 4) if fills else None
     return out, None
 
 
