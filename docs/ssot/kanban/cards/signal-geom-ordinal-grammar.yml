@@ -1,7 +1,7 @@
 id: signal-geom-ordinal-grammar
 title: 'Ordinal grammar screen: SAX/n-gram market states -> Markov regime transitions'
-column: doing
-updated: 2026-12-15 23:38
+column: review
+updated: 2026-12-15 23:41
 brief: SAX-discretize daily returns into letters; learn n-gram (n=3-5) transition probabilities on SET index + goldTHB;
   test whether specific ordinal patterns predict forward returns/vol beyond what entropy features give. Nonparametric
   'market vocabulary' — complements MED-2575 determinism screen.
@@ -22,10 +22,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-233117-on-tony-dell-implement-sax-40-
+  result: 'exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691215-233117-on-tony-dell-implement-sax-40-.service:
+    Consumed 1min 17.199s CPU time over 7min 32.164s wall clock time, 2.2G memory peak, 763.5M memory swap peak.'
+  verified: true
 ref: OPS-2578
 comms:
 - at: 2026-12-15 17:24
@@ -85,6 +88,28 @@ comms:
     (+ json/grid.gz/grammar/summary companions), script experiments/trading-strategy-eval/ordinal_grammar.py. Headline:
     rv20 vol states PASS on SET/MAI/DXY (quiet patterns -17..-33% rel vol; whipsaw +vol — vol clustering as vocabulary);
     returns only on MAI, downside-s'
+- at: 2026-12-15 23:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691215-233117-on-tony-dell-implemen'
+- at: 2026-12-15 23:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 23:41
+  from: chaba
+  text: pushed dispatch/25691215-233117-on-tony-dell-implement-sax-40- to origin
+- at: 2026-12-15 23:41
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 78.2s)
+- at: 2026-12-15 23:41
+  from: chaba
+  text: auto-merged 833176dc (dispatch/25691215-233117-on-tony-dell-implement-sax-40-) → origin/master
+- at: 2026-12-15 23:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-233117-on-tony-dell-implement-sax-40-,
+    branch dispatch/25691215-233117-on-tony-dell-implement-sax-40-'
 claim:
   since: 2026-12-15 23:30
-  session: 25691215-233117-on-tony-dell-implement-sax-40-
+review_kind: verify
