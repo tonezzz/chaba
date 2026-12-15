@@ -1,0 +1,91 @@
+# Per-market registry — experiments/fdi-sector-impact
+#
+# Each market plugs into the SAME harness (event_study.py /
+# activity_regression.py / chain_ordering.py); only the data sources
+# differ. `status`: pilot | schema_only | planned.
+#
+# Event catalog: catalog/events_<mkt_lower>.jsonl (canonical schema in
+# catalog/RUBRIC.md).
+# Sector proxies: sector_map.yml (`<mkt_lower>:` section) — basket name ->
+# instrument list; for TH these are SET tickers in the siamchart archive,
+# for US they are Yahoo ETFs.
+
+markets:
+  TH:
+    status: pilot
+    catalog: catalog/events_th.jsonl
+    announcement_sources:
+      - "BOI press releases https://www.boi.go.th/upload/content/PR<N>_<BEyear>EN.pdf (Incapsula on index; PRs reachable by search/direct)"
+      - "OSOS news https://osos.boi.go.th/EN/news/"
+      - "SET filings market.sec.or.th (outbound leg)"
+      - "News seeding: Google News RSS en+th, Reuters/Bangkok Post"
+      - "Future: OPS-2449 contract-intel catalog when merged — consume its format"
+    sector_index_proxy:
+      type: hand_mapped_ew_baskets
+      map: sector_map.yml#th
+      benchmark: SET index (siamchart archive symbol SET)
+      data: data/set_stocks/<T>.csv (siamchart EOD archive harvest)
+    notes: >
+      Inbound FDI announcements cluster in EEC (Chonburi/Rayong/
+      Chachoengsao). Data-center wave 2022-2026 is the densest event
+      cluster; manufacturing (E&E, EV battery, auto parts) second.
+
+  US:
+    status: pilot
+    catalog: catalog/events_us.jsonl
+    announcement_sources:
+      - "Company press rooms (TSMC, Samsung, SK hynix, Honda, Hyundai, CATL)"
+      - "State economic-development announcements (GA, OH, IN, MI, TX)"
+      - "Future: EDGAR 8-K capex/FDI disclosures for systematic coverage"
+    sector_index_proxy:
+      type: sector_etfs
+      map: sector_map.yml#us
+      benchmark: SPY (Yahoo)
+      data: data/us_prices/<T>.csv (Yahoo chart API)
+    notes: >
+      Pilot restricted to foreign->US FDI announcements (excludes US
+      domestic mega-capex like Intel Ohio to keep direction semantics
+      clean). n is small (9 events) — treat as methodology proof, not
+      inference.
+
+  VN:
+    status: schema_only
+    catalog: null
+    announcement_sources:
+      - "MPI / provincial IP announcements"
+      - "Vietnam News, Reuters ASEAN coverage"
+    sector_index_proxy:
+      type: vn_index_or_etf
+      candidates: ["VNINDEX via data provider", "VNM ETF (US-listed proxy)"]
+      benchmark: VNINDEX or VNM
+    notes: >
+      High-value target (Thai outbound -> VN is a live corridor; also
+      China+1 FDI into VN). Needs a VN price source — not yet wired.
+
+  CN:
+    status: schema_only
+    catalog: null
+    announcement_sources:
+      - "MIIT / NDRC project announcements (Chinese-language)"
+      - "Local gov investment-promotion releases"
+    sector_index_proxy:
+      type: csi_sector_indexes
+      candidates: ["CSI 300 sector indexes", "CSI-level industry indexes"]
+      benchmark: CSI300
+    notes: >
+      Hardest source problem: announcements diffuse across provincial
+      releases; English coverage biased to mega-projects. Defer.
+
+  EU:
+    status: schema_only
+    catalog: null
+    announcement_sources:
+      - "Member-state investment-screening regimes (fragmented)"
+      - "EUR-Lex state-aid / IPCEI decisions"
+    sector_index_proxy:
+      type: stoxx_sector_indices
+      candidates: ["STOXX Europe 600 sector indexes", "country indexes"]
+      benchmark: SX5E
+    notes: >
+      FDI screening is national-level; a pan-EU event feed needs per-
+      country collectors. Defer until TH/US/VN pilots prove value.
