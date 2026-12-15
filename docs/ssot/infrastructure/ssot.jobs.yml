@@ -8690,6 +8690,65 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     only. Runbook: docs/ssot/jobs/trading/2026-12-13-vi-paper-monitor.yml'
 
 
+- id: contract-intel-collect
+  name: Contract intel daily collect — e-GP bids/awards + news RSS -> catalog -> scan report
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash -c 'rc=0; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_govradar.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_rss.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash %h/CascadeProjects/chaba/scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
+  note: 'card contract-intelligence-pipeline-governmen-b10102
+    (OPS-2449, Tony directive 2026-12-14 + scope expansion to ALL
+    projects). Daily contract-event pipeline: gov-radar e-GP mirror
+    (stage pages tor|invite|awarded, ~15s pacing vs its burst-403)
+    + The Standard/Bangkok Post RSS keyword filter ->
+    data/contract-intel/contract_events.db (SQLite upsert on
+    date|type|issuer|value|source_url) -> contract_scan.py matches
+    events to the VI watch universe (assessments + vi-paper holdings
+    + watch_peers) and emits docs/reports/contract-intel-<date>.{md,
+    json} committed via contract-intel-commit.sh (vi-paper-commit.sh
+    twin, CHABA_ROLE_COMMIT_OK exec escape + git-safe-push). Held/watch
+    names with >=100M THB events in 7d post one deduped board-api
+    /inbox alert (state data/contract-intel/alert_state.json).
+    Advisory only — never trades. Collector failures set rc=1 but do
+    NOT block the others or the scan (partial catalog > fake-complete
+    per spec); unit still fails so job-health sees it. condition_path
+    omitted deliberately — the exec line is a single bash -c; the
+    scripts arrive via chaba-repo-sync post-merge and a missing file
+    just logs FAIL into collect.log. --full/--deep govradar variants
+    documented in the script for manual deep runs. Runbook:
+    docs/ssot/jobs/experiments/2026-12-15-contract-intel-pipeline.yml'
+- id: contract-intel-setnews
+  name: Contract intel SET announcements — material disclosures on watch names (xvfb playwright)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00 Asia/Bangkok'
+  persistent: true
+  timeout: 45m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash -c 'rc=0; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python ../contract-intel/live/contract_set_news.py --days 14 >> %h/contract-intel/set-news.log 2>&1 || rc=1; cd %h/CascadeProjects/chaba && /usr/bin/python3 experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
+  note: 'card contract-intelligence-pipeline-governmen-b10102
+    (OPS-2449). SET leg of the contract-intel pipeline: per-symbol
+    /api/set/news/search over the ~39-name watch universe
+    (contract_universe.json), last 14d, contract-keyword headline
+    filter -> material_disclosure events; also refreshes
+    data/contract-intel/set_names.json (TH/EN company names + sector
+    via /api/set/stock/<t>/overview) which contract_scan.py uses for
+    Thai-name matching on gov-radar award winners. Incumbula: needs
+    the SAME xvfb+playwright warmed-Chrome pattern as
+    fetch_set_bulk.py/enum_set_filings.py — runs under the
+    gold-thb-usd-causality .venv on tony_dell (the only host with
+    playwright+chrome). Staggered 20min after contract-intel-collect
+    so the second scan+commit folds SET hits into the same-day
+    report. 45m timeout covers cold Incapsula warm + ~39 symbols x
+    ~2 pages x 0.4s pacing plus the names pass. Runbook:
+    docs/ssot/jobs/experiments/2026-12-15-contract-intel-pipeline.yml'
+
+
 - id: ci-master-transition-watch
   name: Alert on chaba master CI red/green transitions only
   host: tony_omen
