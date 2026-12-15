@@ -1,8 +1,8 @@
 id: trading-corporate-action-total-return
 title: Trading data — corporate-action & total-return layer (dividends, splits, basis breaks)
 column: backlog
-created: 2026-12-14
-updated: 2026-12-14
+created: '2026-12-14'
+updated: 2026-12-15 14:45
 priority: medium
 tags:
 - trading
@@ -10,22 +10,28 @@ tags:
 - research
 - data-quality
 brief: 'All Wave-1 scoring uses unadjusted siamchart EOD closes — dividends ignored (price return only) and corporate-action
-  basis breaks undetected. THAI is the concrete case: delist->relist prints +216% across a share-basis change that no
-  holder could realize. Harvest SET corporate-action/dividend history and add adjustment + break detection.'
+  basis breaks undetected. THAI is the concrete case: delist->relist prints +216% across a share-basis change that
+  no holder could realize. Harvest SET corporate-action/dividend history and add adjustment + break detection.'
 spec: 'From card trading-data-quality-execution-realism (report docs/reports/trading-strategy-eval/data-quality-execution-realism.md
-  sections 4.2-4.3). Facts: (1) no adjust/dividend handling exists anywhere in experiments/trading-strategy-eval or the
-  gold-lab fetchers — grep-verified. (2) THAI 2021-05-17 3.32 -> 2025-08-04 10.50 is a restructuring basis break, not a
-  return; the 2021-04-16 -41% reopen IS a real traded print (correctly booked under missing-close policy v3).
-  (3) Dividend yield ~2-4%/yr over the 10.9y window is a material cumulative understatement; strategy and benchmark are
-  both price-return so relative comparison is less biased than absolute levels. (4) Data sources: siamchart zips are
-  unadjusted EOD; SET factsheet API has stock_corpaction + stock_divhist(XD) endpoints behind Incapsula —
-  experiments/gold-thb-usd-causality/live/fetch_set_bulk.py already implements the playwright harvest path (never run
-  for this). Deliverable: corporate-action/dividend dataset for SET100+SET50 PIT symbols, total-return price series
-  variant, basis-break detector feeding the missing-close policy (series break vs tradable halt), scorer flag for
-  TR-adjusted sensitivity runs. Do NOT silently rewrite committed artifacts — versioned outputs only.'
+  sections 4.2-4.3). Facts: (1) no adjust/dividend handling exists anywhere in experiments/trading-strategy-eval
+  or the gold-lab fetchers — grep-verified. (2) THAI 2021-05-17 3.32 -> 2025-08-04 10.50 is a restructuring basis
+  break, not a return; the 2021-04-16 -41% reopen IS a real traded print (correctly booked under missing-close policy
+  v3). (3) Dividend yield ~2-4%/yr over the 10.9y window is a material cumulative understatement; strategy and benchmark
+  are both price-return so relative comparison is less biased than absolute levels. (4) Data sources: siamchart
+  zips are unadjusted EOD; SET factsheet API has stock_corpaction + stock_divhist(XD) endpoints behind Incapsula
+  — experiments/gold-thb-usd-causality/live/fetch_set_bulk.py already implements the playwright harvest path (never
+  run for this). Deliverable: corporate-action/dividend dataset for SET100+SET50 PIT symbols, total-return price
+  series variant, basis-break detector feeding the missing-close policy (series break vs tradable halt), scorer
+  flag for TR-adjusted sensitivity runs. Do NOT silently rewrite committed artifacts — versioned outputs only.'
 note: 'Incusula note: fetch_set_bulk.py needs xvfb-run + playwright; check .venv in experiments/gold-thb-usd-causality.
   33 PIT symbols had zero archive rows (never traded in window) — exclude from CA harvest scope.'
 comms:
 - at: 2026-12-14 20:10
   from: devin
-  text: 'filed from dispatch trading-data-quality-execution-realism — corp-action/TR gap confirmed with THAI evidence'
+  text: filed from dispatch trading-data-quality-execution-realism — corp-action/TR gap confirmed with THAI evidence
+- at: 2026-12-15 14:45
+  from: devin
+  text: 'PRIORITY NOTE 2026-12-15: this card is now on the critical path of program edge-exhaust-program (BEN-2535)
+    - step 2 of the edge gate order (PIT -> total-return -> costs -> walk-forward -> tournament) blocks on it for
+    every equity candidate. Three downstream cards (OPS-2536/2537/2538, OPS-2543) will hit this wall. Consider raising
+    priority.'
