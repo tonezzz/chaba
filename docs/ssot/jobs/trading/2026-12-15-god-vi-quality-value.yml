@@ -1,0 +1,48 @@
+title: 'god-vi-quality-value — VI Quality-Value God brought under the evaluation contract'
+subtitle: dispatch outcome record (card god-vi-quality-value, OPS-2452)
+icon: chart-line
+
+decision:
+  summary: >
+    Evaluated the VI Quality-Value God per the trading-strategy-
+    evaluation contract. Verdict recommendation: INCUBATE (registry
+    status incubate-paper) — keep the live vi-paper.py paper track as
+    the arbiter; do not adopt on backtest evidence, do not reject while
+    the PIT book beats its honest benchmark and kill criteria stay
+    un-tripped.
+  evidence: >
+    Canonical scorecard: docs/reports/trading-strategy-eval/
+    vi-quality-value/scorecard.{json,md} (schema trading-strategy-
+    scorecard/v1, definition_hash e498146a82bdc71c). Numbers trace to
+    docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json —
+    sims["pit:v1abs"]: total -0.2% vs EW-PIT-candidate bench -10.6%
+    (+10.4pp excess), CAGR -0.04%, Sharpe 0.09, maxDD -47.2%,
+    quarterly hit 72.2%, 18 rebalances 2022-06-30..2026-12-14,
+    mean one-side turnover 33.5%, cost drag 0.45pp/yr at COST_RT=0.4%.
+    Sensitivities: pit:rank +36.4%/Sharpe 0.48; current80:v1abs
+    +61.8%/Sharpe 0.70 (survivorship-bound inflated ~21.8pp on excess).
+  survivorship_pit_audit: >
+    Completed via same-day sibling cards before trusting numbers:
+    pit-universe-delisted-2026-12-15 (12 unscorable delisted names =
+    3.6% of candidate-quarters; residual bound ~1-3pp on excess; honest
+    PIT bench 2.0pp worse than reported) + vi-score-pit-audit-2026-12-15
+    (TH Yahoo fundamentals keyed on period-end; 150d lag is the PIT
+    guard; live scorer clean but ~8mo stale).
+  holdout: >
+    registered=2026-12-13 (rules frozen at vi-paper.py go-live),
+    holdout_start=2026-12-13 open-ended = docs/reports/
+    vi-paper-ledger.json forward OOS with kill criteria + PROMO bar +
+    AUTO-PROMOTE kill-switch already wired. Scorecard verification =
+    insample-only (holdout ~2 trading days old at scoring).
+  open_questions:
+    - 'rank vs v1abs scorer semantics: +36.4% vs -0.2% total on the identical PIT universe — biggest open question; register as a shadow variant before touching the live selector.'
+    - 'Re-score at >=4 quarterly paper refreshes against the PROMO bar.'
+  artifacts:
+    - experiments/trading-strategy-eval/strategy-registry.json (vi-quality-value moved deferred_or_reference -> strategies, status incubate-paper)
+    - docs/reports/trading-strategy-eval/vi-quality-value/scorecard.{json,md}
+    - experiments/trading-strategy-eval/wiki-pages/Vi-Quality-Value.wiki (published Reports:Trading-Gods/Vi-Quality-Value, revid 1817)
+    - experiments/trading-strategy-eval/god_wiki_pages.py (loads per-God scorecards from docs/reports/trading-strategy-eval/*/scorecard.json; vi-quality-value oracle note)
+  caveats:
+    - 'Only 18 quarterly observations; overlapping-window IC optimism; vi-eval DSR 0.68 does not clear under conservative effective-n.'
+    - 'Yahoo restates history; dark-cohort delisted names unscorable — PIT bound is a lower bound on true survivorship bias.'
+    - 'Basket-Oracle not applicable (quarterly EW selection book, not episode-level daily trading).'
