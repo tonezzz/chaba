@@ -1,7 +1,7 @@
 id: edge-exhaust-mai-dual-mom
 title: 'Edge-exhaustion: MAI dual-momentum deep historical eval (walk-forward, params, regimes, costs)'
 column: doing
-updated: 2026-12-15 16:25
+updated: 2026-12-15 16:38
 brief: 'Strongest surviving candidate: canonical insample +75.1%/Sharpe 0.63/54 trades vs MAI buyhold -67.9% (2015-06->2026-12,
   ~/set-eval/paper/summary_insample.json). Verify faithfully and stress it.'
 priority: high
@@ -84,6 +84,13 @@ comms:
   text: 'dispatch started: data staged (mai.csv+usd_thb.csv copied into worktree, gitignored), live set_paper_trade.py
     identical to exec checkout, canonical = ~/set-eval/paper/summary_insample.json (75.09%/54rt/sharpe0.63). Building
     faithful simulator + repro check now.'
+- at: 2026-12-15 16:38
+  from: devin
+  text: 'DONE — verdict: needs-more-OOS. (1) Canonical reproduces EXACTLY (all summary fields + all 108 trade events);
+    delta found: external re-impl added px>=sma200 ENTRY gate the live rule never had (50/54 entries are below sma200)
+    — gated variant +97%/0.76 on 5RT is a different unregistered strategy, carded OPS-2567. (2) 96-cell grid: canonical
+    95.8th pct, small plateau (sma150~200, mom189 ok, THB filter +0.23 Sharpe, survives 0.30% cost). (3) Eras -0.5%/+93.0%/-8.8%
+    vs BH -52.8%/+32.9%/-50.0% — ALL p'
 claim:
   since: 2026-12-15 16:22
   session: 25691215-162311-on-tony-dell-experiments-gold-
