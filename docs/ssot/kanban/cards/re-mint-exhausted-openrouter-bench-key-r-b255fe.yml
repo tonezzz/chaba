@@ -1,6 +1,6 @@
 id: re-mint-exhausted-openrouter-bench-key-r-b255fe
 title: Re-mint exhausted OpenRouter bench key — restore paid_frontier lane (or-claude-fable-5.1 403s fleet-wide)
-column: backlog
+column: doing
 updated: 2026-12-15 19:21
 priority: high
 tags:
@@ -33,10 +33,10 @@ spec: 'Found 2026-12-15 during opencode-models verification sweep. paid_frontier
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-15 12:23
     conflict_sig: a02285a97197|Command '['git', '-C', '/tmp/merge-sweep-hmc0hwne', 'merge', '--no-ff', '--no-edit',
@@ -46,6 +46,7 @@ action:
     | devin-task-20261215-120215-found-2026-12-15-during-openco.service: Consumed 2min 6.132s CPU time, 732.6M memory
     peak, 0B memory swap peak.'
   executor: devin
+  runner: tony-omen
 ref: OPS-2528
 comms:
 - at: 2026-12-15 12:00
@@ -157,8 +158,11 @@ comms:
 - at: 2026-12-15 19:21
   from: tony
   text: queued for processing
+- at: 2026-12-15 19:21
+  from: tony-omen
+  text: claimed
 claim:
-  since: 2026-12-15 12:01
+  since: 2026-12-15 19:21
 review_kind: verify
 requests:
 - id: merge-conflict
@@ -182,6 +186,7 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue (already queued)
 auto_close:
   by: merge-sweep
   at: 2026-12-15 19:19
