@@ -2,7 +2,7 @@ id: gold-jump-hazard-magnitude-tiers
 title: 'jump-hazard: magnitude term-structure (0.5/1.0/1.5/2.5%) + volume features — where does the edge live below
   the 2.5% tail?'
 column: backlog
-updated: 2026-12-15 14:10
+updated: 2026-12-15 16:45
 spec: 'Tony 2026-12-14: ''we have explored the big jumps, how about the mid-size and small size jumps? how can we
   classify and test our strategies this way too? also don''t forget the volume.''
 
@@ -110,3 +110,10 @@ comms:
     by components (e_16p only 1.76). Leg-dependent ensemble value. BT2 streak gating — helps THB only: evt score>=.9
     +streak>=10 lifts event rate 0.191->0.220; LR streak_h5 10+ bucket hits 0.325 rate (~4x base). USD: neutral-to-harmful
     (0.151->0.129, 10+ streaks saturate). BT3 TERM ST'
+- at: 2026-12-15 16:45
+  from: devin
+  text: 'Live-eval machinery landed 2026-12-15 (commit 5acff66438c): research/jh_live_eval.py scores all hazard
+    families (score_h5/evt/emp/ens/ens3 + emp_t010/t015 + p_evt) on trailing live window vs prior vs full history,
+    abs2/h5 label recomputed per add_labels recipe. First run docs/reports/jh-live-eval-2026-12-15.md: live 60d
+    base rate 0.467 (Nov crash cluster) compresses top10 lift to ~1.2 vs 2.8 history — expected saturation, discrimination
+    returns when regime calms. rerun monthly; the late-Jan deci'
