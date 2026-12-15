@@ -293,6 +293,86 @@
    ]
   },
   {
+   "id": "god-pit-liquidity-premium",
+   "name": "PIT-Native Liquidity Premium God (all listed names)",
+   "wave": null,
+   "status": "dead",
+   "status_reason": "fails-executable-size-gate",
+   "registered": "2026-12-15",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H3-months",
+   "edge_hypothesis": "Bottom-turnover names among ALL listed SET names (not just index members) earn a liquidity premium vs the equal-weight all-universe benchmark; resurrects the retired neglect-liquidity idea without the membership lookahead that killed it.",
+   "universe": {
+    "primary": "set_pit_stocks (all listed names, 290 tickers)",
+    "gate": "45-day liveness on raw series; NO index-membership dimension \u2014 PIT by construction",
+    "benchmarks": {
+     "bench_ew": "daily EW mean of live-universe returns",
+     "bench_median": "daily cross-sectional median"
+    }
+   },
+   "exact_rules": {
+    "score": "-median_turnover_252d(min126), turnover=close*volume THB",
+    "selection": "bottom decile (~23 names) / quintile / fixed-10 at month-end close",
+    "weighting": "equal weight, drift between rebalances",
+    "cost_model": "0.15% x portfolio turnover",
+    "delist": "ffill freeze at last close; held names drop at next rebalance"
+   },
+   "evidence": {
+    "report": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
+    "artifacts": "docs/reports/god-pit-liquidity-premium-2026-12-15/",
+    "scorer": "experiments/trading-strategy-eval/score_god_pit_liq.py",
+    "window": "2016-01-04..2026-12-14",
+    "decile": {
+     "total_ret_pct": 756.69,
+     "cagr_pct": 21.69,
+     "sharpe": 1.12,
+     "maxdd_pct": -53.57,
+     "bench_ew_ret_pct": 83.53,
+     "bench_median_ret_pct": -91.35
+    },
+    "quintile": {
+     "total_ret_pct": 307.6,
+     "sharpe": 0.89
+    },
+    "floor_sensitivity_total_ret_pct": {
+     "1m_thb": 59.73,
+     "5m_thb": 640.79,
+     "10m_thb": -45.03,
+     "50m_thb": -45.37
+    },
+    "pick_median_turnover_m_thb_per_day": {
+     "decile": 0.3,
+     "quintile": 0.8
+    },
+    "oracle": {
+     "decile": {
+      "episodes": 110,
+      "constrained_capture_median_pct": 86.78,
+      "hindsight_capture_median_pct": 15.5
+     }
+    },
+    "subperiod_decile_vs_bench_pct": {
+     "2016-2018": "17.2 vs 48.1",
+     "2019-2021": "180.4 vs 53.3",
+     "2022-2024": "-6.8 vs -27.7",
+     "2025-end": "173.9 vs 10.9"
+    }
+   },
+   "execution_notes": [
+    "REJECTED 2026-12-15 (card god-pit-native-liquidity-premium): headline +756.7%/Sharpe 1.12 vs +83.5% EW bench is real under PIT, but picks trade ~0.3M THB/day median and the edge collapses at >=10M THB/day floors (-45%) \u2014 a micro-cap lottery carried by few multi-baggers (JTS/SAM/GJS), not a harvestable premium. Median stock in universe: -91%.",
+    "Subperiod stability is poor: underperforms bench 2016-2018; alpha concentrated in 2019-2021 and 2025-end.",
+    "Artifacts and scorer retained for provenance; excluded from wave scoring.",
+    "PIT rescoring must run on the tony-dell exec checkout \u2014 set_pit_stocks is gitignored and only exists there. tony-dell chaba venv lacks numpy; use /usr/bin/python3."
+   ],
+   "decision": {
+    "date": "2026-12-15",
+    "outcome": "reject",
+    "card": "god-pit-native-liquidity-premium",
+    "evidence": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
+    "rationale": "fails executable-size gate (liquidity-floor sensitivity) + subperiod instability; effect is real but untradeable at size"
+   }
+  },
+  {
    "id": "mean-reversion",
    "name": "Mean-Reversion God (SET100 PIT z-score fade)",
    "wave": null,
