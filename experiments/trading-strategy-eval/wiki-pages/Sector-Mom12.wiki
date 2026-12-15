@@ -1,0 +1,102 @@
+= SET Sector Momentum 12m + Regime Gate — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: incubate-paper — insample-only (no frozen holdout yet)''' — horizon H1 month · asset class thai-equity-sectors. Registry id <code>sector-mom12</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-15; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Monthly: compute trailing-12-month momentum per fine SET sector (industry-group, ~15 usable groups, equal-weight member returns, ≥2 members); hold the top tercile (≥6 groups) equal weight; flat the month when SET trailing-6m return ≤ 0 (regime6m gate). 0.15%×|Δw| cost. Mark-only weights — NOT a tradable instrument ledger.
+
+== 2. Edge hypothesis — why it should work ==
+
+Fine-level sector trailing-12m momentum predicts next-month sector returns, conditioned on the SET trailing-6m regime — momentum crashes when the market trend breaks.
+
+== 3. When it fails ==
+
+The regime6m gate was SELECTED on the same 2007→2026 window (in-sample selection bias); the ungated fine mom12 (net 6.46%/yr spread) is the cleaner claim. Sector ETFs are thin — execution mapping undecided. ~43 delisted UNKNOWNs excluded from classification.
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2007-01-31 → 2026-12-11
+|-
+| Total return || +358.3%
+|-
+| CAGR || +8.0%
+|-
+| Sharpe || 0.55
+|-
+| Max drawdown || -44.1%
+|-
+| Exposure || 57.3%
+|-
+| Benchmark total return || +112.1%
+|-
+| Benchmark Sharpe || n/a
+|-
+| Rebalances || n/a
+|-
+| Final holdings || n/a
+|-
+| Definition hash || cdfb38eb186a7ca4
+|-
+| Holdout || — → —
+|}
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+In-sample 2007-01-31 → 2026-12-11: +358.3% total, CAGR 7.97%, Sharpe 0.55, maxDD -44.07% vs SET buy-hold +112.08%. Forward OOS accumulating via <code>set-sector-paper</code> job (monthly) — ledger_sector_sector-mom12{,-oos}_*.csv on tony-dell ~/set-eval/paper.
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+OPS-2369 eval (docs/reports/set-sector-rotation-2026-12-14.md): fine-level mom12 spread +17.4%/yr in bull regime (t=3.84, hit 65.7%) vs -5.3%/yr in bear — real-but-modest, regime-conditioned. Lead-lag linkage NOT supported (OPS-2446, negative).
+
+== 13. Oracle comparison ==
+
+Not yet run — mark-only sector weights are not a tradable instrument ledger. Basket-Oracle is part of the contract promotion under card god-sector-rotation-contract.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Regime conditioning matches the known momentum-crash pattern
+* Fine granularity beats coarse in eval
+* Forward paper ledger already accumulating OOS
+
+'''Cons'''
+* Insample-only — gate selected on the same window
+* Mark-only weights, no tradable instrument yet
+* Modest spread (+17.4%/yr bull-regime) vs costs
+
+== 15. Known failure modes ==
+
+* Regime gate overfit to the evaluation window
+* Sector classification snapshot bias (current mapping)
+* No executable vehicle — sector ETFs thin
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE-PAPER, insample-only — promising but the gate is in-sample selected; forward OOS decides.'''
+
+Card god-sector-rotation-contract: freeze exact_rules + declared OOS window, PIT sector-mapping check, basket-Oracle once an instrument ledger exists.
+
+== Sources ==
+
+* <code>docs/reports/set-sector-rotation-2026-12-14.md</code>
+* <code>docs/reports/trading-strategy-eval/wave1-scorecards.md</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-15 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

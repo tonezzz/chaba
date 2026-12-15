@@ -1,0 +1,77 @@
+= Session/Intraday God (H0) — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: candidate — first baseline complete 2026-12-14; one incubate sub-signal''' — horizon H0 minutes–hours / H1 days · asset class thai-equities intraday. Registry id <code>session-intraday</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-15; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Intraday session-timing edges on SET names: opening-range, first-hour momentum, lunch-gap, close drift, breadth-conditioned afternoon momentum. 5m/15m/1h bars from the set-intraday collector (106 symbols, live since 2026-12-14 17:15 ICT).
+
+== 2. Edge hypothesis — why it should work ==
+
+Session microstructure creates short-horizon predictability — e.g. strong-breadth mornings continue into the afternoon.
+
+== 3. When it fails ==
+
+Transaction costs dominate at H0: jump continuation is real at ~+26bp/day gross but sub-cost at 30bp round trip; the same-day hindsight Oracle ceiling (+140bp/day mean) shows the ceiling is high but no simple rule reaches it.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+Baseline docs/reports/trading-strategy-eval/session-intraday-baseline.md on a 49,890 symbol-day panel (106 symbols, 2024-12-16 → 2026-12-14): first-hour/morning momentum does NOT reliably predict afternoon; close strength does not predict next day; global overnight direction orders the opening gap only. One survivor: breadth-conditioned afternoon momentum tilt ≈ +12bp net per traded day on 31–74 event days (day-level t≈3.2, not annualized Sharpe; 74% afternoon hit).
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Only untouched horizon class; collector now accumulating honest forward data
+* Breadth-conditioned tilt is a real, cost-aware survivor
+* Same-day Oracle quantifies the ceiling
+
+'''Cons'''
+* Small event-day sample; needs 6–12 months of 15m/5m bars
+* Full-market breadth history incomplete
+* Real spread/cost evidence still missing
+* Execution vehicle undecided
+
+== 15. Known failure modes ==
+
+* Cost drag kills sub-30bp edges
+* Breadth measure currently partial-universe
+* H0 signals are the most multiple-testing-prone
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE forward-paper only — one small candidate (breadth-conditioned afternoon tilt); everything else rejected at baseline.'''
+
+Card god-session-intraday-h0: pre-register candidate setups (open-range breakout, first-hour momentum, lunch-gap fade, close drift), first eval after ~4–6 weeks of accumulated bars.
+
+== Sources ==
+
+* <code>docs/reports/trading-strategy-eval/session-intraday-baseline.md</code>
+* <code>docs/reports/trading-strategy-eval/session-intraday-baseline.json</code>
+* <code>docs/ssot/kanban/cards/god-session-intraday-h0.yml</code>
+
+<small>''Generated 2026-12-15 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>
