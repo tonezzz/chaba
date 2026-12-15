@@ -1,7 +1,7 @@
 id: vi-scoreboard-weekly-job
 title: Wire vi-scoreboard weekly job (candidate spec already in report §5)
-column: doing
-updated: 2026-12-15 15:37
+column: review
+updated: 2026-12-15 15:39
 brief: scripts/vi-scoreboard.py exists and produced docs/reports/vi-scoreboard-2026-12-15.{md,json} but is not scheduled
   - the unified paper-variant board depends on manual runs. Job proposal is already written in the report.
 priority: medium
@@ -19,9 +19,12 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   runner: mn01
   attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-153048-per-docs-ssot-jobs-trading-202/transcript.json | devin-task-20261215-153048-per-docs-ssot-jobs-trading-202.service:
+    Consumed 24.557s CPU time over 6min 39.290s wall clock time, 484.5M memory peak.'
+  verified: true
 ref: OPS-2550
 comms:
 - at: 2026-12-15 14:46
@@ -76,5 +79,32 @@ comms:
     + catalog committed, runbook docs/ssot/jobs/trading/2026-12-15-vi-scoreboard-weekly.yml. INSTALLED on tony-dell
     via render-jobs --ids --install: timer enabled+active, next fire Sun 2026-12-20 ~08:03. Producer verified rc=0
     on tony-dell exec checkout. First scheduled run gated only by '
+- at: 2026-12-15 15:39
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-153048-per-docs-ssot-jobs-trading-202/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 15:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 15:39
+  from: chaba
+  text: pushed dispatch/20261215-153048-per-docs-ssot-jobs-trading-202 to origin
+- at: 2026-12-15 15:39
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 15:39
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 78.2s)
+- at: 2026-12-15 15:39
+  from: chaba
+  text: auto-merged e4f910a2 (dispatch/20261215-153048-per-docs-ssot-jobs-trading-202) → origin/master
+- at: 2026-12-15 15:39
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-153048-per-docs-ssot-jobs-trading-202,
+    branch dispatch/20261215-153048-per-docs-ssot-jobs-trading-202'
 claim:
   since: 2026-12-15 15:30
+review_kind: verify
