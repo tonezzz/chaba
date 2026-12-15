@@ -1,0 +1,18 @@
+id: gmail-auth-health-timer
+title: Daily gmail/google OAuth token health-check timer (tony-dell)
+column: backlog
+updated: 2026-12-15 18:09
+brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
+  so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
+  jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
+  die every 7 days while GCP consent screen is in Testing mode (card gmail-oauth-publish-consent-screen / SEC-2586).'
+priority: low
+tags:
+- gmail
+- oauth
+- timer
+ref: SEC-2587
+comms:
+- at: 2026-12-15 18:09
+  from: tony
+  text: card captured via board-api
