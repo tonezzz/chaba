@@ -46,6 +46,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -67,6 +68,30 @@ HAZARD_SERIES = [
 ]
 HAZARD_COLS = ["score_h5", "score_emp_h5", "score_ens3_h5",
                "score_emp_t015_h5", "streak_ens3_h5"]
+GOLDTRADERS_URL = "https://goldtraders.or.th/dailyprices"
+
+
+def fetch_thai_gold() -> dict | None:
+    """สมาคมค้าทองคำ latest fix — ทองคำแท่ง/รูปพรรณ 96.5% per บาท.
+    The site appends ~12 fixes/day; last embedded row wins. Returns
+    None on any failure (pulse must never break on this feed)."""
+    try:
+        req = urllib.request.Request(
+            GOLDTRADERS_URL, headers={"User-Agent": "Mozilla/5.0"})
+        html = urllib.request.urlopen(req, timeout=12).read().decode(
+            "utf-8", "replace")
+    except Exception:
+        return None
+    h = html.replace('\\"', '"')
+    rows = re.findall(
+        r'"asTime":"([^"]+)"[^{}]*?"bL_BuyPrice":(\d+),'
+        r'"bL_SellPrice":(\d+)[^{}]*?"oM965_BuyPrice":([\d.]+),'
+        r'"oM965_SellPrice":(\d+)', h)
+    if not rows:
+        return None
+    t, bb, bs, ob, os_ = rows[-1]
+    return {"as_time": t, "bar_buy": int(bb), "bar_sell": int(bs),
+            "orn_buy": float(ob), "orn_sell": int(os_)}
 
 
 def _jload(path: Path):
@@ -377,6 +402,7 @@ def build(date_str: str) -> dict:
                      "sell_window": gold.get("sell_window"),
                      "zone": gold.get("zone"), "floor": gold.get("floor"),
                      "hazard": hazards},
+            "thai_gold": fetch_thai_gold(),
             "set": setsig,
         },
         "coverage": {
@@ -464,6 +490,14 @@ def render_md(d: dict) -> str:
              f" ({d['paper_books']['scoreboard_date']})\n")
 
     L.append("## Signals")
+    tg = sg.get("thai_gold")
+    if tg:
+        L.append(f"- **Thai gold 96.5%** (สมาคมค้าทองคำ {tg['as_time']}): "
+                 f"แท่ง รับ ฿{tg['bar_buy']:,.0f} / ขาย ฿{tg['bar_sell']:,.0f}"
+                 f" · รูปพรรณ รับ ฿{tg['orn_buy']:,.0f} / ขาย "
+                 f"฿{tg['orn_sell']:,.0f} ต่อบาท")
+    else:
+        L.append("- **Thai gold 96.5%**: feed n/a")
     hz = sg["gold"]["hazard"]
     L.append("| series | date | prim h5 | emp h5 | ens3 h5 | emp@1.5% h5 | ens3 streak |")
     L.append("|---|---|---|---|---|---|---|")
@@ -492,42 +526,69 @@ TG_PROJECT = "portfolio-pulse"       # DevNestHA 'PRJ portfolio-pulse' topic
 
 
 def render_tg(d: dict) -> str:
-    """Condensed TG card — the MD report carries detail; this is the
-    once-daily glance. Gold tactical detail stays in the 'Gold trade'
-    topic — pulse shows one-line state only."""
+    """Glance card (Tony 2026-12-15): line 1 = Thai gold 96.5% shop
+    price (the number he actually sees), line 2 = portfolio totals,
+    line 3 = ⚠️ only when something needs attention. Tactical gold
+    detail stays in the 'Gold trade' topic; full breakdown in the MD."""
     g = d["real_money"]["gold"]
     f = d["real_money"]["funds"]
     c = d["real_money"]["cash"]
     s = d["real_money"]["set_equity"]
     vt = d["paper_books"]["vi_th"]
     vu = d["paper_books"]["vi_us"]
-    sg = d["signals"]
+    tg = d["signals"].get("thai_gold")
+
+    if tg:
+        hhmm = (tg.get("as_time") or "")[11:16] or "?"
+        gold_line = (f"🥇 ทอง 96.5% แท่ง ฿{tg['bar_sell']:,.0f}/บาท "
+                     f"(รับ ฿{tg['bar_buy']:,.0f}) · รูปพรรณ "
+                     f"฿{tg['orn_sell']:,.0f} · {hhmm}")
+    elif g.get("thb_bg"):
+        gold_line = (f"🥇 ทอง ~฿{_num(g['thb_bg'])}/BG (96.5% feed n/a"
+                     f" — est)")
+    else:
+        gold_line = "🥇 ทอง n/a"
 
     if s.get("source") == "tns-estatement":
-        set_txt = (f"SET ฿{s['total_mkt_value_thb']:,.0f} "
-                   f"({s['as_of_month']} stmt)")
+        set_txt = f"SET ฿{s['total_mkt_value_thb']:,.0f}"
     else:
-        set_txt = (f"SET ~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f} "
-                   f"(alerts, partial)")
-    hz = sg["gold"]["hazard"].get("USD abs2") or {}
-    hz_txt = (f"ens3 {_num(hz.get('score_ens3_h5'),2)}"
-              f"/streak {_num(hz.get('streak_ens3_h5'),0)}"
-              if hz else "n/a")
-    st = sg["set"]
-    return "\n".join([
-        f"[portfolio-pulse] {d['date']}",
-        f"Real ~฿{_num(d['real_money']['total_est_thb'])}: "
-        f"gold {g['held_bg']:,.0f}BG≈฿{_num(g['value_thb'])} "
-        f"({g['bias']}, {g['sell_window']}/{g['zone']}/{g['floor']}) | "
-        f"funds ฿{f['total_value_thb']:,.0f} | cash ฿{c['total_thb']:,.0f}"
-        f" | {set_txt}",
-        f"Paper: VI-TH ฿{_num(vt['nav_thb'])} "
-        f"({vt['nav_date']}, kill {vt['kill'].get('status') if vt['kill'] else '?'})"
-        f" | VI-US ${_num(vu['nav_usd'])} ({vu['n_names']} names)",
-        f"Signals: gold hazard {hz_txt} | SET buy-zone "
-        f"{st['n_buy_zone']} idx_above={st['idx_above']}",
-        f"detail: docs/reports/portfolio-pulse-{d['date']}.md",
-    ])
+        set_txt = (f"SET ~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f}"
+                   f"?")
+    port_line = (
+        f"💼 ~฿{_num(d['real_money']['total_est_thb'])}: "
+        f"ทอง {g['held_bg']:,.0f}BG ฿{_num(g['value_thb'])} | "
+        f"กองทุน ฿{f['total_value_thb']:,.0f} | "
+        f"เงินสด ฿{c['total_thb']:,.0f} | {set_txt} | "
+        f"paper VI-TH ฿{_num(vt['nav_thb'])}/US ${_num(vu['nav_usd'])}")
+
+    warns = []
+    if not tg:
+        warns.append("ทอง feed n/a")
+    try:
+        cutoff = (date.fromisoformat(d["date"]) - timedelta(days=2)
+                  ).isoformat()
+        for label, h in (d["signals"]["gold"]["hazard"] or {}).items():
+            if h and h.get("date") and h["date"] < cutoff:
+                warns.append(f"hazard {label} stale @{h['date']}")
+                break
+    except Exception:
+        pass
+    kill = (vt.get("kill") or {}).get("status")
+    if kill and kill != "alive":
+        warns.append(f"VI-TH kill={kill}")
+    if s.get("source") == "tns-estatement" and s.get("as_of_month"):
+        try:
+            m = datetime.strptime(s["as_of_month"], "%Y-%m").date()
+            if (date.today() - m).days > 45:
+                warns.append(f"SET stmt {s['as_of_month']} stale")
+        except Exception:
+            pass
+
+    lines = [f"[portfolio-pulse] {d['date']}", gold_line, port_line]
+    if warns:
+        lines.append("⚠️ " + " · ".join(warns))
+    lines.append(f"detail: docs/reports/portfolio-pulse-{d['date']}.md")
+    return "\n".join(lines)
 
 
 def send_tg(text: str, date_str: str) -> str:
