@@ -40,6 +40,14 @@ def load_json(p):
 REGISTRY = load_json("experiments/trading-strategy-eval/strategy-registry.json")
 SCORECARDS = load_json("docs/reports/trading-strategy-eval/wave1-scorecards.json")
 SC_BY_ID = {s["id"]: s for s in SCORECARDS["strategies"]}
+# Per-God scorecards outside wave1-scorecards.json (e.g. vi-quality-value
+# evaluated under docs/reports/trading-strategy-eval/<id>/scorecard.json).
+for _extra in (REPO / "docs/reports/trading-strategy-eval").glob("*/scorecard.json"):
+    try:
+        for _s in json.loads(_extra.read_text()).get("strategies", []):
+            SC_BY_ID[_s["id"]] = _s
+    except (OSError, json.JSONDecodeError):
+        pass
 REG_BY_ID = {s["id"]: s for s in REGISTRY["strategies"]}
 
 
@@ -237,6 +245,13 @@ ORACLE = {
         "Not yet run — mark-only sector weights are not a tradable "
         "instrument ledger. Basket-Oracle is part of the contract "
         "promotion under card god-sector-rotation-contract."
+    ),
+    "vi-quality-value": (
+        "Not run — quarterly equal-weight selection book over ~7-20 "
+        "names is outside the episode-level basket-Oracle machinery "
+        "built for daily-trading strategies. Cross-sectional evidence "
+        "instead: vi-eval-2026-12-14.md rank-IC and the PIT book sim's "
+        "+10.4pp excess vs the honest EW candidate bench."
     ),
 }
 
@@ -675,37 +690,70 @@ def build_pages():
 
     pages["Vi-Quality-Value"] = page(
         "VI Quality-Value God", "vi-quality-value",
-        "candidate — positive cross-sectional evidence; live OOS accumulating",
+        "incubate-paper — PIT-honest: flat absolute, +10.4pp vs bench; forward OOS accumulating",
         "H3–H4 months-years", "thai-equities (VI framework)",
+        scorecard_id="vi-quality-value",
         definition=("Quality/value/dividend composite selects Thai stocks "
                     "— a months-years holding-period selection input, not "
-                    "a timing trigger. VI layer machinery scores the "
-                    "universe; paper ledger accumulating forward OOS."),
+                    "a timing trigger. Live rule (vi-paper.py): vi-score v1 "
+                    "absolute score≥60 & price≤0.77·IV gated book, "
+                    "top-quintile fallback, equal-weight, quarterly, "
+                    "0.4% RT cost, TH top-80 turnover universe."),
         hypothesis=("Quality-at-a-reasonable-price Thai stocks compound "
                     "over years; dividends and value provide the return "
                     "engine where daily-trading signals have all failed."),
         fails=("Value traps; sector decay (vi-sector-decay report); the "
                "current VI layer-2 entry trigger is on the program's "
-               "do-not-prioritize list; US-degenerate flags exist."),
-        sensitivity_note="_VI score phase-0 + backtest v1/v2/v3 + midcap universe reports in docs/reports/vi-*.md._",
-        oracle_key=None,
+               "do-not-prioritize list; US-degenerate flags exist. On the "
+               "honest PIT universe the live rule is ~flat absolute "
+               "(CAGR -0.04%, Sharpe 0.09, maxDD -47%) — the +10.4pp "
+               "excess is vs a benchmark that itself lost -10.6%."),
+        sensitivity_note=("PIT book sim sensitivities (same window, "
+                          "docs/reports/edge-exhaust/vi-th-pit-book-tr-"
+                          "2026-12-15.md): rank-percentile scorer on PIT "
+                          "+36.4% total / Sharpe 0.48; current80 "
+                          "(survivorship-biased) v1abs +61.8% / Sharpe "
+                          "0.70 — survivorship bound ~21.8pp on excess. "
+                          "Full VI research base: docs/reports/vi-*.md."),
+        oracle_key="vi-quality-value",
         pros=["Different horizon class (H3–H4) — diversifies away from "
               "the dead daily signals",
-              "Live paper ledger since 2026-12-13 (vi-paper-ledger.json)",
-              "Large existing evidence base"],
-        cons=["Not yet under the unified scorecard contract",
-              "Survivorship/PIT audit of the VI universe still required",
-              "Layer-2 trigger specifically deprioritized"],
+              "Live paper ledger since 2026-12-13 (vi-paper-ledger.json) "
+              "= declared frozen holdout with kill/promotion machinery",
+              "PIT rescore done: survivorship bias bounded (~1-3pp "
+              "residual on excess), honest bench beat +10.4pp, 72% "
+              "quarterly hit",
+              "Large existing evidence base (vi-eval 13-strategy "
+              "scoreboard, cohort decay, sector decay)"],
+        cons=["PIT absolute return ~flat — edge is relative-to-bench, "
+              "and the bench is a weak EW candidate portfolio",
+              "Scorer-semantics sensitivity is large (rank +36.4% vs "
+              "v1abs -0.2% on identical PIT picks universe)",
+              "Only 18 quarterly observations; IC stats suffer "
+              "overlapping-window optimism; DSR does not clear",
+              "Layer-2 trigger specifically deprioritized; US sleeve "
+              "degenerate"],
         failure_modes=["Value traps in cyclical sectors",
-                       "Universe survivorship (same lesson as SET)",
-                       "Dividend/corporate-action data quality"],
-        verdict="CANDIDATE — bring existing evidence under the contract.",
-        next_exp=("Card god-vi-quality-value: freeze exact_rules, unified "
-                  "scorecard vs benchmark, survivorship/PIT audit BEFORE "
-                  "trusting numbers, basket-Oracle where applicable."),
-        source_files=["docs/reports/vi-paper-ledger.json",
+                       "Universe survivorship (bounded but material: "
+                       "~22pp excess inflation on current80)",
+                       "Dividend/corporate-action data quality "
+                       "(Yahoo restatements; dark-cohort delisted names "
+                       "unscorable)",
+                       "2025-style edge decay cohorts (vi-sector-decay)"],
+        verdict="INCUBATE — keep the live paper track as arbiter; do not adopt on backtest evidence, do not reject while the PIT book beats its honest bench and kill criteria stay un-tripped.",
+        next_exp=("Forward OOS decides: vi-paper-ledger accumulates "
+                  "quarterly; re-score at >=4 refreshes against the "
+                  "PROMO bar. Open question worth a card: rank vs v1abs "
+                  "scorer semantics (+36.4% vs -0.2% on PIT) — register "
+                  "as a shadow variant before touching the live selector."),
+        source_files=["docs/reports/trading-strategy-eval/vi-quality-value/scorecard.json",
+                      "docs/reports/trading-strategy-eval/vi-quality-value/scorecard.md",
+                      "docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.md",
+                      "docs/reports/edge-exhaust/pit-universe-delisted-2026-12-15.md",
+                      "docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md",
+                      "docs/reports/vi-paper-ledger.json",
+                      "docs/reports/vi-eval-2026-12-14.md",
                       "docs/reports/vi-verdict-report-2026-12-14.md",
-                      "docs/reports/2026-12-13-vi-value-panel-set50.md",
                       "docs/ssot/kanban/cards/god-vi-quality-value.yml"],
     )
 

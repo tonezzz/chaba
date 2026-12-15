@@ -529,6 +529,60 @@
     "verdict": "dead",
     "note": "SCREEN stage killed the family: 0/78 cells direction-consistent after FDR+cost+inspection across 14 candlestick patterns x {1,5,20}d horizons on daily (287 symbols) and 1h intraday (30 symbols) legs. All 8 mechanical survivors are anti-predictive continuation, not reversal alpha; the sole positive (evening_star h20) fails BH-FDR and flips sign IS->OOS. Per the TRL shortcut rule a terminal screen kill still files a stage-6 VERDICT artifact so the registry writeback path is exercised uniformly."
    }
+  },
+  {
+   "id": "vi-quality-value",
+   "name": "VI Quality-Value God (TH paper book, v1abs selector)",
+   "wave": null,
+   "status": "incubate-paper",
+   "status_reason": "evaluated-insample-PIT; forward OOS accumulating via vi-paper-ledger",
+   "registered": "2026-12-13",
+   "holdout_start": "2026-12-13",
+   "holdout_end": null,
+   "asset_class": "thai-equities",
+   "primary_horizon": "H3-H4 months-years",
+   "edge_hypothesis": "Quality-at-a-reasonable-price Thai stocks (vi-score v1 composite + IV gate) compound over years; dividends/value carry the return engine where daily-trading signals have all failed. Selection input, not a timing trigger.",
+   "universe": {
+    "primary": "thai-top80-siamchart-turnover (live) / PIT: SET50+SET100 members_on ∪ PIT top-80 trailing-turnover (eval)",
+    "benchmarks": "EW of TH scored universe (live, gross) / EW all priced PIT candidates (eval, gross)",
+    "survivorship_caveat": "RESOLVED-BEST-EFFORT 2026-12-15: PIT book rescore on true membership bounds the bias — v1abs excess +32.2pp (current80) -> +10.4pp (PIT); residual dark-cohort (12 unscorable delisted names, 3.6% of candidate-quarters) ~1-3pp. See pit-book + pit-universe-delisted evidence."
+   },
+   "exact_rules": {
+    "source": "scripts/vi-paper.py + scripts/vi-score.py (vi-score v1 absolute scorer)",
+    "universe": "TH only: top-80 SET common stocks by median daily turnover value (close*vol, current-year) from siamchart EOD zip; TH_EXCLUDE non-operating names removed; NO US names",
+    "scoring": "vi-score.py Layer-1 business score 0-100 (valuation/balance-sheet/quality/dividend components) + intrinsic-value (IV) estimate; fundamentals via Yahoo quoteSummary + fundamentals-timeseries (annual, asOfDate period-end keying; live scorer has no PIT mode)",
+    "selection": "each refresh: names with score>=60 AND price <= 0.77*IV are 'gated'; if >=5 gated names, select all gated ranked by score desc; else widen to top quintile k=max(3,ceil(0.2*n_tradable)) of scored TH names by score; equal-weight; only names with usable bars are tradable",
+    "rebalance": "quarterly, run near quarter-ends; paper positions as lots tracked in THB",
+    "cost_model": "COST_RT=0.004 (0.4% round-trip per rebalance) charged on one-side turnover = max(buys,sells) notional fraction of pre-trade NAV (full-book turnover => 0.4% of NAV)",
+    "benchmark": "equal-weight mean of the TH scored universe (same names, same dates), gross of costs; NOT an index",
+    "kill_criteria": "(a) two consecutive refreshes where paper book trails EW scored-universe bench; (b) live score-vs-forward Spearman <=0 for 2+ refreshes",
+    "shadow_variants": "SHADOW_VARIANTS mark-only books (scorer-v2, sector caps, top-6) race the live selector; promotion bar PROMO_MIN_REFRESHES=4, window=4 quarters, >=3/4 quarter wins, retire gap <-15pp; AUTO-PROMOTE with VI_AUTO_PROMOTE=0 kill-switch",
+    "layer2_excluded": "VI+/VI-/200d-SMA/ADX entry trigger explicitly excluded (backtest inconclusive-negative)"
+   },
+   "evidence": {
+    "report": "docs/reports/trading-strategy-eval/vi-quality-value/scorecard.md",
+    "scorecard": "docs/reports/trading-strategy-eval/vi-quality-value/scorecard.json",
+    "artifacts": "docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json + pit-universe-delisted-2026-12-15 + vi-score-pit-audit-2026-12-15",
+    "window": "2022-06-30->2026-12-14 (18 quarterly rebalances)",
+    "headline": "PIT book (live v1abs rule): total -0.2% vs bench -10.6% (+10.4pp excess), CAGR -0.04%, Sharpe 0.09, maxDD -47.2%, q-hit 72.2%. Rank-scorer sensitivity on same PIT universe: +36.4% total, CAGR 7.2%, Sharpe 0.48. Survivorship bound: current80 flattered v1abs excess by ~21.8pp.",
+    "forward": "docs/reports/vi-paper-ledger.json live OOS since 2026-12-13 (holdout); scoreboard docs/reports/vi-scoreboard-2026-12-15.md"
+   },
+   "execution_notes": [
+    "Brought under contract 2026-12-15 (card god-vi-quality-value): exact_rules frozen, unified scorecard published, survivorship/PIT audit completed via sibling edge-exhaust cards, holdout = live paper ledger from 2026-12-13.",
+    "Kill criteria live in vi-paper.py: 2 consecutive refreshes trailing bench OR score-vs-forward Spearman<=0 for 2+ refreshes; shadow variants race with PROMO bar (4 refreshes, 3/4 quarter wins, retire gap <-15pp); AUTO-PROMOTE kill-switch VI_AUTO_PROMOTE=0.",
+    "Rank-percentile scorer beat v1abs on PIT (+36.4% vs -0.2%) — scorer-semantics sensitivity is the biggest open question; any respec must register a new variant and race forward, not swap the live selector on backtest evidence.",
+    "US sleeve exists (vi-us-paper-ledger) but VI-US evidence is degenerate (vi-us-degenerate-flags) — TH only scored here.",
+    "Layer-2 VI entry trigger remains excluded/do-not-prioritize per program."
+   ],
+   "decision": {
+    "date": "2026-12-15",
+    "outcome": "incubate",
+    "card": "god-vi-quality-value",
+    "evidence": "docs/reports/trading-strategy-eval/vi-quality-value/scorecard.md",
+    "trl_stage": null,
+    "verdict": "incubate",
+    "note": "PIT-honest read: flat absolute, +10.4pp vs honest bench, episodic edge, material survivorship bound. Forward paper ledger is the arbiter; re-score at >=4 quarterly refreshes."
+   }
   }
  ],
  "multiple_testing": {
@@ -561,7 +615,8 @@
    "stock-mom6-PIT": "DSR 0.01 @N=1000 — dead regardless",
    "gold-paper-base": "DSR 0.19 @N=1000 — does NOT clear; also below buy-hold Sharpe 0.74",
    "gold-sm2-mh730": "DSR 0.25 @N=1000 — best active MTF variant, still does NOT clear",
-   "vi-score-TH-fwd12m": "rho +0.18/date clears VI-family bar only under pooled-n; fails under conservative effective-n (overlapping 12m windows)"
+   "vi-score-TH-fwd12m": "rho +0.18/date clears VI-family bar only under pooled-n; fails under conservative effective-n (overlapping 12m windows)",
+   "vi-quality-value-pit-v1abs": "PIT book Sharpe 0.09 / excess +10.4pp vs honest bench; DSR not computed (18 quarterly obs); forward OOS arbiter"
   }
  },
  "deferred_or_reference": [
@@ -572,10 +627,6 @@
   {
    "id": "session-intraday",
    "role": "requires SET intraday data build"
-  },
-  {
-   "id": "vi-quality-value",
-   "role": "months-years selection input"
   },
   {
    "id": "news-event",
