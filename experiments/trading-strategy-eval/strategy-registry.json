@@ -583,6 +583,60 @@
     "verdict": "incubate",
     "note": "PIT-honest read: flat absolute, +10.4pp vs honest bench, episodic edge, material survivorship bound. Forward paper ledger is the arbiter; re-score at >=4 quarterly refreshes."
    }
+  },
+  {
+   "id": "session-intraday",
+   "name": "Session/Intraday God (H0)",
+   "wave": null,
+   "status": "candidate",
+   "status_reason": "eval1 discovery pass pre-registered 2026-12-15 (card god-session-intraday-h0-eval1); baseline CAND-1 breadth-conditioned pm tilt remains the only incubate sub-signal",
+   "registered": "2026-12-14",
+   "asset_class": "thai-equities-intraday",
+   "primary_horizon": "H0-minutes-hours",
+   "edge_hypothesis": "SET session microstructure creates short-horizon predictability: opening-range breakouts, first-hour momentum, lunch-gap repricing, and closing-auction drift may be harvestable intraday if gross edges exceed ~30bp round-trip costs.",
+   "universe": {
+    "primary": "set_intraday archive: 5 indexes (^SET/^SET50/^SET100/^MAI/TDEX) + ~101 current SET100-PIT stocks + JTS; tiers idx / liq(top-20 turnover) / all-stocks(survivorship-flagged)",
+    "survivorship_caveat": "stock universe = current/latest-known SET100 PIT members; no delisted names. Index-tier headline preferred; stock-tier numbers flagged."
+   },
+   "exact_rules": {
+    "data": "set_intraday 1h (~480d, 2024-12-16->2026-12-15) PRIMARY; 15m (~60d) sensitivity for orb15+gap15 only; 5m (~30d) skipped - too thin for any verdict",
+    "session_model": "ICT=UTC+7; bars labelled by period start; trading day = bars 10..16 ICT + rare >=16:30 auction prints; 13:00 bar = lunch/pre-open (excluded from continuous-session scans); day_close = last >=16:30 print else close(16:00 bar)",
+    "windows_1h": {
+     "day_open": "open(10:00 bar)",
+     "first1h_ret": "close(10:00)/open(10:00)-1",
+     "close10": "close(10:00 bar) ~11:00 ICT",
+     "am_close": "close(12:00 bar) ~12:30 session-I end",
+     "pm_open": "open(14:00 bar) ~14:30 afternoon open (baseline-validated ~6bp conservative vs true 14:30)",
+     "lunch_gap": "pm_open/am_close-1",
+     "pm_ret": "day_close/pm_open-1",
+     "close15": "close(15:00 bar) ~16:00",
+     "open16": "open(16:00 bar) ~16:00",
+     "last1h_ret": "close(16:00)/open(16:00)-1 ~16:30",
+     "auc_ret": "day_close/close(16:00 bar)-1 (closing auction increment ~16:30->16:40)"
+    },
+    "variants_1h": {
+     "orb1h": "OR=high/low of 10:00 bar; scan closes of bars 11,12,14,15,16 (13:00 excluded); first close>OR_hi->long / <OR_lo->short at that close; exit day_close; max 1 trade/symbol-day",
+     "fh1-cont": "dir=sign(first1h_ret); entry close10; exit day_close (unconditional)",
+     "fh1-rev": "dir=-sign(first1h_ret); same window",
+     "gap-fade": "dir=-sign(lunch_gap); entry pm_open; exit day_close",
+     "gap-cont": "dir=+sign(lunch_gap); same window",
+     "auc-mom": "dir=sign(last1h_ret); entry close(16:00 bar)~16:30; exit day_close",
+     "close-trend": "sig=close(15:00 bar)/pm_open-1 (known ~16:00); dir=sign(sig); entry open16; exit day_close"
+    },
+    "sensitivity_15m": {
+     "orb15": "OR=hi/lo of 10:00+10:15 bars (first 30min); scan continuous-session 15m bars (labels <13:00 or >=14:30) from 10:30 bar; exit last bar close; idx tier only, provisional ~60d",
+     "gap15-fade": "gap=open(first bar >=14:30)/close(last bar <13:00)-1; dir=-sign(gap); exit last bar close; idx tier only"
+    },
+    "cost_model": "0.15%/side = ~30bp RT flat (registry convention, additive on trade return); gross + breakeven-RT reported per variant; no bid/ask in bars - conservative flat-spread assumption documented in report",
+    "stats": "per-symbol-day net pnl -> day-level collapse (cross-sectional mean per date) -> t/hit over days; split-half IS/OOS sign check; clustered_edge.daily_collapsed_edge vs same-window all-days baseline (nw_lag=4); daily equal-weight mean-net equity -> Sharpe(ann.)/maxDD/total return; turnover = trades/day + traded fraction; regime splits = split-half + calendar-year + SET 50d-SMA trend regime",
+    "scored_variants": "7 rules x 3 tiers (idx/liq/all) = 21 on 1h + orb15+gap15 on idx = 23 new scored variants; multiple_testing trials +23"
+   },
+   "execution_notes": [
+    "Pre-registered BEFORE scoring per card god-session-intraday-h0-eval1; first-hour FADE is settled evidence (edge-exhaust intraday-structure-2026-12-15: real but sub-cost) and is NOT re-run; fh1-cont is the untested opposite sign.",
+    "Discovery pass only - the ~2027-01-25 forward re-run on newly accumulated bars is the OOS arbiter; no promotion from this pass.",
+    "Supersedes the deferred_or_reference 'session-intraday' stub (data build now exists).",
+    "Universe survivorship: current SET100 constituents; delisted names absent - stock-tier results flagged, index-tier headline."
+   ]
   }
  ],
  "multiple_testing": {
@@ -597,8 +651,9 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1083,
+   "cumulative_scored_variants": 1106,
    "last_census": "2026-12-15",
+   "last_increment": "god-session-intraday-h0-eval1: +23 pre-registered before scoring (7 rules x 3 tiers on 1h + orb15/gap15 on 15m)",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment"
   },
   "dsr_bar_annualized_sharpe": {
@@ -623,10 +678,6 @@
   {
    "id": "gold-macro",
    "role": "reference implementation and benchmark control"
-  },
-  {
-   "id": "session-intraday",
-   "role": "requires SET intraday data build"
   },
   {
    "id": "news-event",
