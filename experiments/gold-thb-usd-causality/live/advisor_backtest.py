@@ -49,9 +49,11 @@ def load_rows(fname):
 
 
 def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
-               variant):
+               variant, bear_max=None, bear_map=None):
     """Resolve every historical hazard row -> list of outcome dicts for
-    one advisor variant (theory x rung spec x leg scope)."""
+    one advisor variant (theory x rung spec x leg scope). bear_map:
+    {date_str: bear_comp} for bear-gated variants — same gate as live
+    via ae.apply_bear_gate."""
     spec = fr.series_for_asset(asset, daily, intra)
     out = []
     for row in load_rows(fname):
@@ -61,6 +63,10 @@ def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
         except Exception:
             continue
         action, regime = ae.regime_action(row)
+        if bear_max is not None:
+            action, regime = ae.apply_bear_gate(
+                action, regime,
+                (bear_map or {}).get(d), bear_max)
         levels = None
         if use_levels:
             if action == "DISTRIBUTE":
@@ -187,14 +193,28 @@ def main():
     daily = fr.load_daily()
     intra = fr.load_intraday()
     legs = ["usd", "thb"] if args.leg == "both" else [args.leg]
+    # bear_comp series per leg (computed once — rolling 5y PIT ranks
+    # are too heavy to redo per variant)
+    import trail_overlay as to
+    bear_maps = {}
+    for leg in legs:
+        loaded = to.load_leg(leg)
+        if loaded is not None:
+            df, rc = loaded
+            bear_maps[leg] = {
+                str(ix.date()): to._f(v)
+                for ix, v in to.bear_comp(df, rc).items()}
     rows_by_variant = {}
-    for theory, legs_ok, buy_r, sell_r, use_levels in ae.GOLD_VARIANTS:
+    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max \
+            in ae.GOLD_VARIANTS:
         leg_rows = {}
         for fname, asset, leg in ae.GOLD_LEGS:
             if leg not in legs or (legs_ok and leg not in legs_ok):
                 continue
             rows = replay_leg(fname, asset, daily, intra,
-                              buy_r, sell_r, use_levels, theory)
+                              buy_r, sell_r, use_levels, theory,
+                              bear_max=bear_max,
+                              bear_map=bear_maps.get(leg))
             leg_rows[leg] = rows
             print(f"{theory}/{leg}: {len(rows)} resolved cells",
                   file=sys.stderr)

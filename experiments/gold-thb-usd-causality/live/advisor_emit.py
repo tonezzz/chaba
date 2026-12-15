@@ -47,6 +47,8 @@ ICT = timezone(timedelta(hours=7))
 sys.path.insert(0, str(HERE))
 import forecast_ledger as fl  # noqa: E402
 import trail_overlay as to  # noqa: E402
+# set_trail_overlay imported lazily in main() — it pulls
+# set_screen_backtest which imports advisor_emit (cycle otherwise)
 
 THEORY_GOLD = "gold-jump-hazard-regime"
 THEORY_SET = "set-buy-zone-ladder"
@@ -58,6 +60,15 @@ PRODUCER = "advisor_emit.py"
 THEORY_GOLD_WIDE = "gold-jump-hazard-regime-wide"
 THEORY_GOLD_THB = "gold-jump-hazard-regime-thb"
 THEORY_GOLD_FLAT = "gold-jump-hazard-regime-flat"
+# v3 bear-gated candidates (BEN-2588): ACCUMULATE suppressed when the
+# cold-grind bear_comp score is hot — jh_bear_score showed bear<0.5 is
+# the accumulate sweet spot on BOTH legs (USD fwd63 +3.3%, THB +3.1%)
+# while bear>=0.8 days bleed (THB >=0.9 fwd21 -0.49%). bear_max=None
+# passes; bear NaN passes (no score -> no veto).
+THEORY_GOLD_BEARVETO = "gold-jump-hazard-regime-bearveto"
+THEORY_GOLD_BEARGATE = "gold-jump-hazard-regime-beargate"
+BEAR_VETO_MAX = 0.9    # veto only deep-bear days
+BEAR_GATE_MAX = 0.5    # accumulate ONLY when bear-comp is cold
 
 # regime thresholds — pre-registered in theories.json spec_version
 HOT_EXT_ENSX = 0.9
@@ -79,12 +90,19 @@ GOLD_LEGS = [  # (hazard csv, asset, leg label)
 ]
 
 # (theory_id, allowed leg labels or None=all, buy rungs, sell rungs,
-#  emit_levels) — v1 champion + 3 shadow candidates
+#  emit_levels, bear_max) — v1 champion + shadow candidates.
+# bear_max gates ACCUMULATE: bear_comp >= bear_max -> HOLD/cold_bear.
 GOLD_VARIANTS = [
-    (THEORY_GOLD, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True),
-    (THEORY_GOLD_WIDE, None, GOLD_BUY_RUNGS_W, GOLD_SELL_RUNGS_W, True),
-    (THEORY_GOLD_THB, ("thb",), GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True),
-    (THEORY_GOLD_FLAT, None, None, None, False),
+    (THEORY_GOLD, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True, None),
+    (THEORY_GOLD_WIDE, None, GOLD_BUY_RUNGS_W, GOLD_SELL_RUNGS_W,
+     True, None),
+    (THEORY_GOLD_THB, ("thb",), GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
+     True, None),
+    (THEORY_GOLD_FLAT, None, None, None, False, None),
+    (THEORY_GOLD_BEARVETO, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
+     True, BEAR_VETO_MAX),
+    (THEORY_GOLD_BEARGATE, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
+     True, BEAR_GATE_MAX),
 ]
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane
@@ -121,6 +139,17 @@ def regime_action(row: dict) -> tuple[str, str]:
     return "HOLD", "neutral"
 
 
+def apply_bear_gate(action, regime, bear, bear_max):
+    """Suppress ACCUMULATE when bear_comp >= bear_max (cold-grind
+    downtrend — buying dips into a pinned bear loses on both legs).
+    Shared live/backtest; bear=None or bear_max=None -> passthrough.
+    Returns (action, regime)."""
+    if (bear_max is not None and action == "ACCUMULATE"
+            and bear is not None and bear >= bear_max):
+        return "HOLD", f"cold_bear>={bear_max}"
+    return action, regime
+
+
 def _levels(rungs, side):
     return [{"side": side, "offset_pct": off, "label": f"rung{i + 1}",
              "weight": round(w, 4)} for i, (off, w) in enumerate(rungs)]
@@ -149,7 +178,8 @@ def emit_gold(today: date) -> list[str]:
         except Exception:
             trail = {}
         leg_rows[leg] = (fname, asset, hazard_tail(fname), trail)
-    for theory, legs_ok, buy_r, sell_r, use_levels in GOLD_VARIANTS:
+    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max \
+            in GOLD_VARIANTS:
         for fname, asset, leg in GOLD_LEGS:
             if legs_ok is not None and leg not in legs_ok:
                 continue
@@ -166,6 +196,10 @@ def emit_gold(today: date) -> list[str]:
                 out.append(f"{theory}/{leg}: hazard stale ({hdate})")
                 continue
             action, regime = regime_action(row)
+            bear = next((r.get("bear") for r in trail.values()
+                         if r.get("bear") is not None), None)
+            action, regime = apply_bear_gate(
+                action, regime, bear, bear_max)
             levels = None
             if use_levels:
                 if action == "DISTRIBUTE":
@@ -177,6 +211,7 @@ def emit_gold(today: date) -> list[str]:
                      "score_ext_h5", "streak_ext_h5", "score_ensx_h5",
                      "streak_ensx_h5")}
             snap["hazard_date"] = hdate
+            snap["bear"] = bear
             if trail:
                 snap["trail"] = {
                     v: {"pos": r["pos"], "state": r["state"],
@@ -302,11 +337,14 @@ def emit_set(today: date) -> list[str]:
 
 
 def main() -> int:
+    import set_trail_overlay as sto  # lazy: import cycle via
+                                     # set_screen_backtest->advisor_emit
     today = datetime.now(ICT).date()
     lines = [f"advisor_emit {today}:"]
     lines += ["  " + x for x in emit_gold(today)]
     lines += ["  " + x for x in emit_set(today)]
     lines += ["  " + x for x in to.emit_lines()]
+    lines += ["  " + x for x in sto.emit_lines()]
     print("\n".join(lines))
     return 0
 
