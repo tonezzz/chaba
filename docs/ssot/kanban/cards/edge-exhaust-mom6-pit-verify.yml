@@ -1,0 +1,34 @@
+id: edge-exhaust-mom6-pit-verify
+title: 'Edge-exhaustion: SET50-PIT mom6 factor - walk-forward + cost/liquidity stress'
+column: backlog
+updated: 2026-12-15 14:10
+brief: mom6 on SET50-PIT insample +29.7%/Sharpe 0.22 vs bench +24.4% (summary_insample_mom6.json) - marginal edge,
+  needs to prove it survives realistic costs and parameter perturbation or be retired.
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- set
+- research
+- backtest
+- pit
+spec: 'On tony-dell, experiments/gold-thb-usd-causality. Live: live/set_pit_factor_paper.py --index SET50 --score
+  mom6 (already true PIT membership via set_constituents_pit.csv + liveness gate). Insample ledger ~/set-eval/paper/ledger_insample_mom6.csv
+  + summary_insample_mom6.json (2016-01->2026-12, +29.67%/0.22/-43.3%maxdd vs bench +24.37%). TASKS: (1) Perturbation
+  grid around canonical: lookback {3,6,9,12}m x topn {5,10,15} x min-turnover {0,25M,50M,100M THB} - is +5.3pp excess
+  robust or a single-cell spike? (2) Cost sensitivity: current COST constant - rerun at 0.15/0.30/0.50/1.0% per
+  side; monthly rebalance of 10 names means turnover matters. (3) Walk-forward: select (lookback,topn) on trailing
+  3y, trade next year, roll - vs fixed canonical. (4) Regime split: does the edge exist only in specific SET regimes
+  (reuse mkt mom6 or drawdown buckets)? (5) Verdict vs kill bar: does mom6 deserve to keep incubating or join the
+  dead list? Write docs/reports/edge-exhaust/mom6-pit-<date>.md; comment on card. Read-only on ~/set-eval/paper.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+ref: OPS-2538
+comms:
+- at: 2026-12-15 14:10
+  from: devin
+  text: card captured via board-api

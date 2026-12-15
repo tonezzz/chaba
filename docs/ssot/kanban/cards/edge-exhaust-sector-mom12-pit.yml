@@ -1,0 +1,40 @@
+id: edge-exhaust-sector-mom12-pit
+title: 'Edge-exhaustion: sector-mom12 universe bias audit + PIT membership gating'
+column: backlog
+updated: 2026-12-15 14:10
+brief: sector-mom12 insample +358.3%/Sharpe 0.55 vs bench +112.1% (2007-01->2026-12, summary_sector_sector-mom12_mom12_regime6m.json)
+  but the universe is all-ever-index-members from set_pit_stocks (295 names) - stocks selectable before they joined
+  SET50/100 and absent if never members. Quantify and bound the residual lookahead/survivorship.
+priority: high
+program: edge-exhaust-program
+tags:
+- trading
+- set
+- research
+- backtest
+- pit
+spec: 'On tony-dell, experiments/gold-thb-usd-causality. Live script: live/set_sector_paper.py --score 12 --regime6m
+  (monthly rebalance, top-tercile sectors by 12m momentum, EW within sector, 0.15% cost, regime6m flat filter).
+  Universe today: live/set_stock_screen.py load_symbols over data/set_pit_stocks/*.csv + data/set_pit_sectors.csv
+  - NO members_on() gating, so a stock is eligible on dates before its actual index membership and forever after
+  delisting from the archive. TASKS: (1) Confirm whether set_pit_stocks = union of SET50+SET100 PIT members (check
+  live/fetch_set_pit_stocks.py) and whether set_pit_sectors.csv status is current-only (point-in-time sector mapping
+  gap). (2) Re-run sector-mom12 with universe restricted per date to members_on(SET100,d) UNION members_on(SET50,d)
+  intersect live series - i.e., trade only names that were actually index members that month (PIT-gated variant,
+  tag pit-gated, write to /tmp or docs/reports only - do NOT touch ~/set-eval/paper ledgers). (3) Report insample
+  vs PIT-gated: total_ret, sharpe, maxdd, bench deltas; if collapse >50% of excess, recommend retire like neglect-liquidity.
+  (4) Also test sector-momentum on the index-level only (SET sector indices if available, else sector EW of PIT
+  members is fine). (5) Write docs/reports/edge-exhaust/sector-mom12-pit-<date>.md + .json; comment on card. Data
+  note: set_pit_stocks prices are unadjusted - flag but do not fix here (trading-corporate-action-total-return owns
+  that).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+ref: OPS-2537
+comms:
+- at: 2026-12-15 14:10
+  from: devin
+  text: card captured via board-api
