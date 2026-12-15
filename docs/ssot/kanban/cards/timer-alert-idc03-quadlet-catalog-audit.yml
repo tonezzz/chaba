@@ -1,7 +1,7 @@
 id: timer-alert-idc03-quadlet-catalog-audit
 title: Timer quadlet-catalog-audit on idc03 failing
-column: backlog
-updated: 2026-12-15 11:02
+column: doing
+updated: 2026-12-15 11:04
 priority: high
 tags:
 - timer-alert
@@ -312,6 +312,9 @@ comms:
 - at: 2026-12-15 11:02
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:04
+  from: idc02
+  text: claimed
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
@@ -319,7 +322,7 @@ spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.ser
   exit-code failure on `idc03` is identified from the journal logs and recorded on the card.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -360,12 +363,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-13 17:17
     zero_commit: 2026-12-14 20:16
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
     denied_path:reports/ | exit=2 le. | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797254014.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-'
+  runner: idc02
 claim:
-  since: 2026-12-14 20:13
+  since: 2026-12-15 11:04
