@@ -1,7 +1,7 @@
 id: dispatch-auto-re-arm-retry-capped-cards-734426
 title: 'Dispatch: auto re-arm retry-capped cards after cooldown (no silent freezes)'
-column: doing
-updated: 2026-12-15 10:40
+column: review
+updated: 2026-12-15 10:41
 priority: high
 tags:
 - dispatch
@@ -27,19 +27,19 @@ spec: 'Evidence 2026-12-15: OPS-2463 political-alignment hit ''retry cap: 3 cons
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   attempts: 2
-  result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service:
-    Failed with result ''exit-code''. | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service: Consumed
-    19.109s CPU time.'
+  result: 'exit=0 devin-dispatch/tasks/20261215-095511-evidence-2026-12-15-ops-2463-p/transcript.json | devin-task-20261215-095511-evidence-2026-12-15-ops-2463-p.service:
+    Consumed 29min 48.558s CPU time over 45min 15.195s wall clock time, 538.7M memory peak.'
   last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service:
     Failed with result ''exit-code''. | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service: Consumed
     19.109s CPU time.'
   runner: tony-macbook
   task_id: 20261215-095511-evidence-2026-12-15-ops-2463-p
+  verified: false
 ref: OPS-2521
 comms:
 - at: 2026-12-15 09:14
@@ -167,6 +167,22 @@ comms:
     + lifecycle alert. kanban-dispatch also now LOADS held/failed cards (the freeze mechanism). runner-tooling manifest
     pin bumped for runner-agent.py. 12 new tests + ~300 regression tests OK; dry-run: all 28 live capped cards ->
     auto re-arm 1/2. Outcome doc: dispatch-outcome-202612'
+- at: 2026-12-15 10:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 devin-dispatch/tasks/20261215-095511-evidence-2026-12-15-ops-2463-p/transcript.json
+    | devin-task-20261215-095511-'
+- at: 2026-12-15 10:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 10:41
+  from: chaba
+  text: pushed dispatch/20261215-095511-evidence-2026-12-15-ops-2463-p to origin
+- at: 2026-12-15 10:41
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 10:41
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-15 09:54
-  session: 20261215-095511-evidence-2026-12-15-ops-2463-p
+review_kind: verify
