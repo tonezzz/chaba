@@ -210,7 +210,8 @@ def llm_keys(env):
 
 # xau — bullish for the gold price (unchanged from the gold-only era).
 BULL_XAU = [
-    "safe-haven", "safe haven", "central bank", "record high",
+    "safe-haven", "safe haven", "central bank buy", "central bank buying",
+    "central bank purchase", "central bank hoard", "record high",
     "record surge", "rally", "soar", "jump", "gain", "rise", "climb",
     "rebound", "inflation", "geopolitical", "tariff", "rate cut",
     "easing", "weaken", "dollar falls", "dollar drops",
@@ -219,6 +220,8 @@ BULL_XAU = [
 ]
 BEAR_XAU = [
     "plunge", "slump", "tumble", "drop", "fall", "selloff", "sell-off",
+    " sells ", " sold ", " sale ", " sales ", " offload", " divest",
+    " dumps ", "central bank sell",
     "decline", "loss", "rate hike", "hike", "tightening",
     "strong dollar", "dollar rises", "dollar gains",
     "dollar strengthens", "etf outflow", "profit-taking", "overbought",
@@ -464,6 +467,8 @@ BEAR_XAU_TH = [
     "อัตราผลตอบแทนเพิ่ม",
     # profit-taking / selling
     "ขายทอง", "เทขายทอง", "ทำกำไร", "ขายทำกำไร",
+    # central-bank selling (direction-specific pair to ธนาคารกลางซื้อทอง)
+    "ธนาคารกลางขาย", "ขายทองคำ",
 ]
 
 # Each asset's "feeds" are merged into ONE headline pool before
