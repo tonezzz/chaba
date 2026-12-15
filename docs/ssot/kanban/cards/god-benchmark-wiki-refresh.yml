@@ -1,7 +1,7 @@
 id: god-benchmark-wiki-refresh
 title: God benchmark wiki refresh — keep strategy-registry ↔ wiki benchmark in sync automatically
-column: backlog
-updated: 2026-12-14 20:33
+column: doing
+updated: 2026-12-15 11:09
 brief: 'Tony directive 2026-12-14: ''keep them update''. The wiki benchmark (Reports:Trading-Strategy-Evaluation-Program)
   is currently hand-updated per slice — it already drifted once today (Neglect retirement needed a manual edit).
   Registry statuses change via dispatches; the wiki table should reflect them without manual edits. Build the refresh
@@ -157,23 +157,53 @@ comms:
 - at: 2026-12-14 20:33
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 21:33'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.16 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.45 > 0.7)'
+- at: 2026-12-15 11:02
+  from: mn01
+  text: claimed
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: started devin-task-20261215-110331-automate-the-wiki-benchmark-re on mn01 (dispatch)
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-benchmark-wiki-refresh] primer injected 8 lesson(s): ssot.jobs.yml has
+    mani; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; [god-benchmark-wiki-refresh]
+    primer injected 8 lesson(s): [god-benchmark-wiki-re; [timer-alert-tony-omen-chaba-pytest-suite] FIXED 2026-12-05
+    ~14:1x ICT: nightly ; `render-jobs.py --host <h>` regenerates ALL of a host''s units — running it surfa; runner-agent
+    `_self_update()` ignores the manifest pin (mtime'
+- at: 2026-12-15 11:09
+  from: devin
+  text: 'attempt 3 (mn01): prior failures were provider rate-limits, no work lost. Found live issue: master page
+    Reports:Trading-Strategy-Evaluation-Program is BLANK again (revid 1664, 3rd blanking incident after 1650/1658).
+    Restoring revid 1660 content, then building marker-splice refresh job (registry+scorecards -> generated blocks
+    via /wiki/page + readback verify).'
 action:
   type: dispatch
-  status: failed
+  status: running
   lane: paid_frontier
   lane_source: kw
   repo: chaba
-  attempts: 2
-  result: 'exit=1 RE | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Failed with result ''exit-code''.
-    | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Consumed 21.879s CPU time, 408.9M memory
-    peak, 0B memory swap peak.'
+  attempts: 1
   last_failure: 'exit=1 RE | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Failed with result
     ''exit-code''. | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Consumed 21.879s CPU time,
     408.9M memory peak, 0B memory swap peak.'
-  runner: idc02
-  task_id: 20261214-202845-automate-the-wiki-benchmark-re
   sweep:
     stale_running: 2026-12-14 20:29
     verify_hold: 2026-12-14 20:29
+  runner: mn01
+  task_id: 20261215-110331-automate-the-wiki-benchmark-re
 claim:
-  since: 2026-12-14 20:28
+  since: 2026-12-15 11:02
+  session: 20261215-110331-automate-the-wiki-benchmark-re

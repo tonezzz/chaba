@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
-column: backlog
-updated: 2026-12-13 18:52
+column: done
+updated: 2026-12-15 11:24
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -166,24 +166,102 @@ comms:
 - at: 2026-12-13 18:52
   from: chaba
   text: 'tony-macbook retry backoff: fail 2/3 — next claim not before 12-13 19:52'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.45 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.16 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:03
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: started devin-task-20261215-110438-root-cause-verified-2026-12-13 on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    "Stale CSV" on tony-dell exec checkout → check `git reflog` for `rescue/*-wip-*`; [lab-job-output-csvs-vs-repo-sync-recover]
+    primer injected 8 lesson(s): [lab-usd; `git commit -- <pathspec>` is the right scope primitive: it commits only
+    the nam; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified live 2026-12-13 — ; [ops-kanban-commit-guard]
+    [root cause + fix 17:28 +07] Not a '
+- at: 2026-12-15 11:13
+  from: devin
+  text: 'DONE (option B): repo-sync-recover.yml now captures the live diff for repo_sync_preserve_paths before wip-behind
+    rescue and re-applies it after the pull (apply -> apply --3way -> rescue-branch checkout fallback); result JSON
+    gains preserve_reapplied. Defaults cover lab data/, ssot.ui.ha.yml, tony-live ssot.ui.*, focus decision-tree.json.
+    Verified: --syntax-check PASS + scratch-repo sim of clean and upstream-conflict paths. Runbook: docs/ssot/jobs/infrastructure/2026-12-15-repo-sync-recover-prese'
+- at: 2026-12-15 11:17
+  from: tony-omen
+  text: 'finished (ok): exit=0 /20261215-110438-root-cause-verified-2026-12-13/transcript.json | devin-task-20261215-110438-root-cause-verified-'
+- at: 2026-12-15 11:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 11:17
+  from: chaba
+  text: pushed dispatch/20261215-110438-root-cause-verified-2026-12-13 to origin
+- at: 2026-12-15 11:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 11:17
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 119.9s)
+- at: 2026-12-15 11:17
+  from: chaba
+  text: auto-merged 860c0368 (dispatch/20261215-110438-root-cause-verified-2026-12-13) → origin/master
+- at: 2026-12-15 11:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-110438-root-cause-verified-2026-12-13,
+    branch dispatch/20261215-110438-root-cause-verified-2026-12-13'
+- at: 2026-12-15 11:24
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110438-root-cause-verified-2026-12-13 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-110438-root-cause-verified-2026-12-13.md) — auto-closed'
+- at: 2026-12-15 11:24
+  from: local
+  text: 'pub milestone: card verified: lab-job-output-csvs-vs-repo-sync-recover on idc03 — dispatch/20261215-110438-root-cause-verified-2026-12-13
+    already in origin/master — verified — auto-closed — dispatch/20261215-110438-root-cause-verified-2026-12-13
+    already in origin/master — verified — auto-closed [evt-ef234bc975f05d0b]'
 action:
   type: dispatch
-  status: failed
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 2
+  attempts: 1
   sweep:
     stale_running: 2026-12-13 18:15
     zero_commit: 2026-12-13 18:16
-  verified: false
   last_failure: 'exit=1 sk-20261213-185005-root-cause-verified-2026-12-13.service: Failed with result ''exit-code''.
     | devin-task-20261213-185005-root-cause-verified-2026-12-13.service: Consumed 15.201s CPU time over 1min 37.285s
     wall clock time, 314.6M memory peak.'
-  runner: tony-macbook
-  result: 'exit=1 sk-20261213-185005-root-cause-verified-2026-12-13.service: Failed with result ''exit-code''. |
-    devin-task-20261213-185005-root-cause-verified-2026-12-13.service: Consumed 15.201s CPU time over 1min 37.285s
-    wall clock time, 314.6M memory peak.'
+  runner: tony-omen
+  task_id: 20261215-110438-root-cause-verified-2026-12-13
+  result: 'exit=0 /20261215-110438-root-cause-verified-2026-12-13/transcript.json | devin-task-20261215-110438-root-cause-verified-2026-12-13.service:
+    Consumed 2min 21.081s CPU time over 9min 8.820s wall clock time, 1.1G memory peak, 740.5M memory swap peak.'
+  verified: true
 claim:
-  since: 2026-12-13 18:49
+  since: 2026-12-15 11:03
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 11:24
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-110438-root-cause-verified-2026-12-13.md
