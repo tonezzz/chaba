@@ -1,7 +1,7 @@
 id: skill-gym-slice4-skill-registry-eval-door
 title: Skill gym slice 4 - versioned skill files + agent-facing eval door + verifier-gated acceptance
-column: doing
-updated: 2026-12-15 15:34
+column: review
+updated: 2026-12-15 15:35
 brief: Slices 1-3 built the evaluation harness (vi-evaluate.py, stats layer, monthly job). Nothing lets an agent
   submit a skill and get a verdict. Build the skill registry schema, the eval door, and wire acceptance to the existing
   DSR/sealed-OOS/promotion bars.
@@ -114,20 +114,37 @@ comms:
     untouched, lenient in monthly runs; (2) scripts/vi-skill-eval.py eval door — strict validate -> screen (last
     10 score dates, data+pos-3m-IC) -> full walk-forward+stats layer with builtins for DSR comparability -> skill-eval-verdict
     JSON, read-only on ledgers; (3) acceptance gate DSR>='
+- at: 2026-12-15 15:35
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261215-152543-parent-card-trading-skill-gym-/transcript.json
+    | devin-task-20261215-1525'
+- at: 2026-12-15 15:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 15:35
+  from: chaba
+  text: pushed dispatch/20261215-152543-parent-card-trading-skill-gym- to origin
+- at: 2026-12-15 15:35
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 15:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 4-parent-card-trading-skill-gym-.service: Failed with result ''exit-code''. | devin-task-20261215-151704-parent-card-trading-skill-gym-.service:
-    Consumed 3.806s CPU time over 6.483s wall clock time, 280.7M memory peak, 12.1M memory swap peak.'
+  result: 'exit=0 re/devin-dispatch/tasks/20261215-152543-parent-card-trading-skill-gym-/transcript.json | devin-task-20261215-152543-parent-card-trading-skill-gym-.service:
+    Consumed 1min 7.966s CPU time over 8min 21.883s wall clock time, 575.7M memory peak.'
   last_failure: 'exit=1 4-parent-card-trading-skill-gym-.service: Failed with result ''exit-code''. | devin-task-20261215-151704-parent-card-trading-skill-gym-.service:
     Consumed 3.806s CPU time over 6.483s wall clock time, 280.7M memory peak, 12.1M memory swap peak.'
   runner: tony-macbook
   task_id: 20261215-152543-parent-card-trading-skill-gym-
+  verified: false
 claim:
   since: 2026-12-15 15:24
-  session: 20261215-152543-parent-card-trading-skill-gym-
+review_kind: verify
