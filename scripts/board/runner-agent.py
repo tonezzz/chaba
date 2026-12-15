@@ -372,6 +372,10 @@ CLAUDE_LANES = os.environ.get("CLAUDE_LANES", "0") == "1"
 # it is disabled until its own card enables it.
 LANE_PROFILES = {
     "free_lane": "ops-readonly",
+    # OPS-2555 mirror of dispatch_repos.LANE_PROFILES — billable
+    # report lane, explicit action.lane=paid_frontier pin +
+    # action.paid_approved only; never auto-classified.
+    "paid_frontier": "paid-frontier-report",
 }
 # Executor contract (opencode-explicit-executor-routing). Mirrors
 # dispatch_repos.EXECUTORS — kept local because this file deploys as a
@@ -571,15 +575,18 @@ def classify_lane(card: dict) -> str:
     if any(k in title for k in LANE_KW["manual"]):
         return "manual"
     if re.search(LANE_COMPARE, text):
-        return "paid_frontier"
+        # OPS-2555 lockstep: compare/versus never auto-routes the
+        # billable lane — explicit pin + paid_approved only.
+        return "devin"
     codemod_kw = _codemod_hit(title, text)
     # audit-ro — lockstep: evaluated at the free_lane slot, after
     # manual/compare/paid_frontier/codemod, before devin.
     audit_ro = bool(AUDIT_RO_TITLE_RE.search(title)
                     and not AUDIT_RO_MUTATION_RE.search(title))
     # DEV-0045 reroute — lockstep: free_lane before devin.
-    for lane, kws in (("paid_frontier", LANE_KW["paid_frontier"]),
-                      ("codemod", LANE_KW["codemod"]),
+    # OPS-2555 lockstep: paid_frontier removed from auto
+    # classification — explicit action.lane pin + paid_approved only.
+    for lane, kws in (("codemod", LANE_KW["codemod"]),
                       ("free_lane", LANE_KW["free_lane"]),
                       ("devin", LANE_KW["devin"])):
         if lane == "free_lane" and audit_ro:
@@ -2042,6 +2049,79 @@ def _self_stale_check() -> str:
             "missing scp")
 
 
+# ------------------------------------------------- paid_frontier gate --
+# OPS-2555: the billable lane. Reached ONLY by explicit
+# action.lane=paid_frontier + action.paid_approved; auto
+# classification (kw/JEV) never emits it (dispatch_repos +
+# classify_lane mirrors above). Two runtime guards live here:
+#   * _paid_frontier_defer — claim-time board-visible hold (no
+#     attempt burned) when approval is missing or today's paid spend
+#     is at the cap;
+#   * prepare_profile_dispatch re-checks both at start — the hard
+#     gate for author-staged envelopes that bypass claim routing.
+PAID_FRONTIER_DAILY_CAP_USD = float(
+    os.environ.get("PAID_FRONTIER_DAILY_CAP_USD", "10") or 10)
+# Strong-tier paid models — a dispatch resolving one of these is
+# spend-bearing even if the lane field was hand-edited. Mirrors
+# lane_gate.STRONG_MODELS (litellm/openrouter paid aliases).
+PAID_MODELS = frozenset({
+    "litellm/or-claude-fable-5.1", "litellm/claude-fable-5.1",
+    "litellm/gemini-3-pro", "litellm/gpt-5.2-codex",
+    "openrouter/anthropic/claude-fable-5.1",
+    "litellm/or-gemini-3.1-pro-preview"})
+
+
+def _paid_approved(action: dict) -> bool:
+    """OPS-2555 spend gate: action.paid_approved truthy
+    (true/yes/1) — the explicit budget-approval flag."""
+    v = (action or {}).get("paid_approved")
+    return v is True or str(v or "").strip().lower() in ("true", "yes", "1")
+
+
+def _paid_dispatch(card: dict, model: str = "") -> bool:
+    """True when this dispatch is spend-bearing: lane pinned
+    paid_frontier, or the resolved model is a paid strong-tier id."""
+    a = _act(card)
+    return (str(a.get("lane") or "") == "paid_frontier"
+            or (model or str(a.get("model") or "")) in PAID_MODELS)
+
+
+def _paid_spend_today(ocp=None) -> float:
+    """Today's provider_cost_usd across the lane_gate metrics ledger
+    (opencode lane runs only — devin spend is quota, not USD)."""
+    if ocp is None:
+        ocp = oc_profiles_module()
+    lg = getattr(ocp, "lane_gate", None) if ocp else None
+    if lg is None:
+        return 0.0
+    try:
+        today = datetime.now().strftime("%Y-%m-%d")
+        return round(sum(
+            float(m.get("provider_cost_usd") or 0.0)
+            for m in lg.load_ledger()
+            if str(m.get("at") or "")[:10] == today), 6)
+    except Exception:
+        return 0.0
+
+
+def _paid_frontier_defer(card: dict) -> str:
+    """Claim-time hold reason for a paid_frontier dispatch, "" when the
+    card may proceed. Approval flag first (cheap), then the daily cap
+    against the lane ledger — a capped card stays queued and retries
+    next pass (cap resets at local midnight)."""
+    if not _paid_approved(_act(card)):
+        return ("lane paid_frontier requires action.paid_approved "
+                "(explicit budget approval) — the billable lane never "
+                "runs on a bare pin (no attempt burned)")
+    spent = _paid_spend_today()
+    if spent >= PAID_FRONTIER_DAILY_CAP_USD:
+        return (f"paid_frontier daily cap reached: ${spent:.2f} >= "
+                f"${PAID_FRONTIER_DAILY_CAP_USD:.2f} "
+                "(PAID_FRONTIER_DAILY_CAP_USD) — stays queued until "
+                "the cap window resets (no attempt burned)")
+    return ""
+
+
 def _claimable(card: dict) -> tuple:
     """(task type, block reason) — typ ""/reason text when unclaimable.
     The gate order IS claimable(); the reason feeds /ready verdicts so
@@ -2182,6 +2262,10 @@ def _claimable(card: dict) -> tuple:
                 return "", ("executor=opencode declared but no task "
                             "profile resolves — set action.agent_profile "
                             "or a lane mapped in LANE_PROFILES")
+            if str(a.get("lane") or "") == "paid_frontier":
+                paid_why = _paid_frontier_defer(card)
+                if paid_why:
+                    return "", paid_why
         elif ex in ("", "devin", "kk_mac_local"):
             # the devin path launches devin-dispatch, which drives
             # systemd-run itself — outside the launchd seam's reach. On
@@ -2220,6 +2304,10 @@ def _claimable(card: dict) -> tuple:
             # the try-first fallback, where the same guarantee applies.
             if ex != "devin" and OPENCODE_LANES and opencode_bin():
                 lane0 = str(a.get("lane") or "") or classify_lane(card)
+                if lane0 == "paid_frontier":
+                    paid_why = _paid_frontier_defer(card)
+                    if paid_why:
+                        return "", paid_why
                 if lane0 in LANE_MODELS and \
                         (card_profile(card) or LANE_PROFILES.get(lane0)) \
                         and not isinstance(a.get("lane_envelope"), dict):
@@ -2337,6 +2425,10 @@ def executor_defer_reason(card: dict) -> str:
                     "queued for a profile pin or a LANE_PROFILES-mapped "
                     "lane rather than failing 'no task profile' at "
                     "start (no attempt burned)")
+        if str(a.get("lane") or "") == "paid_frontier":
+            paid_why = _paid_frontier_defer(card)
+            if paid_why:
+                return paid_why
     if ex == "claude":
         missing = []
         if not CLAUDE_LANES:
@@ -3922,7 +4014,7 @@ def finish_kk_mac_lane(cid: str, ent: dict, card: dict) -> tuple:
 # added 2026-11-12 (option A on the S3-source request). Other profiles
 # that merely declare stages:[S3] (doc-draft, gs-capture-eval,
 # mddb-sequence) stay unadmitted until their own cards approve them.
-S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun"}
+S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun", "paid-frontier-report"}
 # OPS-1025: ops-remote-read is admitted under its own bounds — the
 # subject may be a declared REMOTE host and the envelope MUST
 # allowlist the mcp_debug read surface (an empty allowlist renders no
@@ -3973,6 +4065,19 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp):
                          " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "
                          "allowlist")
+    # OPS-2555 hard gate — author-staged envelopes bypass claim
+    # routing, so approval + daily cap re-check here at start.
+    if _paid_dispatch(card, model):
+        if not _paid_approved(a):
+            raise ValueError("paid_frontier dispatch requires "
+                             "action.paid_approved (explicit budget "
+                             "approval) — refusing billable run")
+        spent = _paid_spend_today(ocp)
+        if spent >= PAID_FRONTIER_DAILY_CAP_USD:
+            raise ValueError(f"paid_frontier daily cap reached: "
+                             f"${spent:.2f} >= "
+                             f"${PAID_FRONTIER_DAILY_CAP_USD:.2f} "
+                             "(PAID_FRONTIER_DAILY_CAP_USD)")
     art = str((env.get("artifact") or {}).get("path") or "")
     if not art or Path(art).is_absolute() or ".." in Path(art).parts or art != a.get("artifact"):
         raise ValueError("lane artifact must match the declared relative artifact path")

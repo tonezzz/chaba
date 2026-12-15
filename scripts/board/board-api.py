@@ -3795,10 +3795,11 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, tags?}")
-    bad = set(s) - {"lane", "executor", "model", "tags"}
+    bad = set(s) - {"lane", "executor", "model", "tags",
+                    "paid_approved"}
     if bad:
         raise ValueError(
-            f"set only admits lane|executor|model|tags "
+            f"set only admits lane|executor|model|tags|paid_approved "
             f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
 
@@ -3833,6 +3834,12 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 f"model {mn!r} doesn't resolve for executor="
                 f"{eff_ex or 'devin'!r} — litellm/* ids need the "
                 "opencode executor; devin takes bare model ids")
+    pa = None
+    if "paid_approved" in s:
+        pv = s["paid_approved"]
+        if isinstance(pv, str):
+            pv = pv.strip().lower() in ("1", "true", "yes", "on")
+        pa = bool(pv)
     if "tags" in s:
         t = s["tags"]
         cur = card.get("tags")
@@ -3893,6 +3900,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             a.pop("model", None)
             changed.append("model cleared")
+    if "paid_approved" in s:
+        if pa:
+            a["paid_approved"] = True
+            changed.append("paid_approved=on")
+        else:
+            a.pop("paid_approved", None)
+            changed.append("paid_approved=off")
     if "tags" in s:
         card["tags"] = new_tags
         changed.append("tags")

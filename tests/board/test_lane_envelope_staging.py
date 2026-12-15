@@ -287,15 +287,30 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         self.assertIsInstance(a.get("lane_envelope"), dict)
         self.assertEqual(a.get("executor"), "opencode")
 
-    def test_paid_frontier_lane_not_staged(self):
-        """paid_frontier has no LANE_PROFILES mapping — no profile
-        resolves, so no envelope is staged."""
-        card = _card(title="design a versus benchmark for the router",
-                     spec="compare the two approaches")
+    def test_paid_frontier_unapproved_not_staged(self):
+        """OPS-2555: an explicit paid_frontier pin WITHOUT
+        action.paid_approved stages nothing — the spend gate refuses
+        before profile resolution."""
+        card = _card(action={"type": "dispatch", "lane": "paid_frontier"})
         res = self.queue(card)
         self.assertTrue(res.startswith("queued"), res)
         a = card["action"]
         self.assertNotIn("lane_envelope", a)
+
+    def test_paid_frontier_approved_stages_paid_profile(self):
+        """OPS-2555: explicit pin + paid_approved stages the
+        paid-frontier-report envelope — billable model, idc02, S3."""
+        card = _card(action={"type": "dispatch", "lane": "paid_frontier",
+                             "paid_approved": True})
+        plan = self.dr.lane_envelope_plan(card, "paid_frontier", REPO)
+        self.assertIsNotNone(plan)
+        env = plan["envelope"]
+        self.assertEqual(env["profile"], "paid-frontier-report")
+        self.assertEqual(env["model"], "litellm/or-claude-fable-5.1")
+        self.assertEqual(env["executor"], "opencode")
+        self.assertEqual(env["target_host"], "idc02")
+        self.assertEqual(env["stage"], "S3")
+        self.assertTrue(env["unattended"])
 
     def test_non_opencode_lane_not_staged(self):
         card = _card(title="remove the deprecated config knob",
@@ -398,6 +413,8 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         self.assertIsNone(plan)
 
     def test_unmapped_lane_returns_none(self):
+        # paid_frontier resolves a profile now but refuses staging
+        # without paid_approved — still None, different guard.
         self.assertIsNone(
             self.dr.lane_envelope_plan(_card(), "paid_frontier", REPO))
         self.assertIsNone(

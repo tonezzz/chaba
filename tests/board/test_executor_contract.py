@@ -306,20 +306,18 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         c = _card(executor="devin", lane="free_lane")
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
-    def test_paid_frontier_without_profile_not_held(self):
-        """paid_frontier is in LANE_MODELS but has no LANE_PROFILES
-        mapping — without a declared profile it keeps the devin path."""
+    def test_paid_frontier_unapproved_held(self):
+        """OPS-2555: paid_frontier maps to paid-frontier-report via
+        LANE_PROFILES, but a bare lane pin without action.paid_approved
+        is held at claim — the billable lane never runs on a pin alone."""
         self.assertEqual(
-            self.mod.claimable(_card(lane="paid_frontier")),
-            "dispatch")
+            self.mod.claimable(_card(lane="paid_frontier")), "")
 
     def test_paid_frontier_with_profile_held(self):
-        """A declared profile routes even paid_frontier to opencode —
-        the same unstaged hold applies."""
+        """A declared profile + paid pin still holds without
+        paid_approved — approval is checked before envelope staging."""
         c = _card(lane="paid_frontier", agent_profile="ops-readonly")
         self.assertEqual(self.mod.claimable(c), "")
-        self.assertIn("lane_envelope",
-                      self.mod.executor_defer_reason(c))
 
     def test_declared_opencode_mapped_lane_without_profile_claims(self):
         """executor=opencode + lane=free_lane + staged envelope, no
@@ -330,16 +328,15 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         self.assertEqual(self.mod.claimable(c), "dispatch")
         self.assertEqual(self.mod.executor_defer_reason(c), "")
 
-    def test_declared_opencode_unmapped_lane_held(self):
-        """executor=opencode + lane=paid_frontier + staged envelope, no
-        agent_profile: no profile resolves — held at claim instead of
-        the ops-1244d-janitor-merge 'no task profile' start failure."""
+    def test_declared_opencode_paid_unapproved_held(self):
+        """OPS-2555: executor=opencode + lane=paid_frontier + staged
+        envelope now RESOLVES a profile (paid-frontier-report) — the
+        hold moved to the spend gate: no paid_approved, no claim."""
         c = _card(executor="opencode", lane="paid_frontier",
                   lane_envelope={"id": "env-1"})
         self.assertEqual(self.mod.claimable(c), "")
         r = self.mod.executor_defer_reason(c)
-        self.assertIn("agent_profile", r)
-        self.assertIn("paid_frontier", r)
+        self.assertIn("paid_approved", r)
         self.assertIn("no attempt burned", r)
 
     def test_declared_opencode_no_lane_no_profile_held(self):

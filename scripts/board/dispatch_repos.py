@@ -714,8 +714,9 @@ def classify_lane(card: dict, with_detail: bool = False):
     if kw:
         return ("manual", f"kw:{kw}", 1.0) if with_detail else "manual"
     if re.search(LANE_COMPARE, text):
-        return ("paid_frontier", "kw:compare", 1.0) if with_detail \
-            else "paid_frontier"
+        # OPS-2555: compare/versus used to auto-route paid_frontier —
+        # the billable lane is explicit-pin + paid_approved only now.
+        return ("devin", "kw:compare", 1.0) if with_detail else "devin"
     codemod_kw = _codemod_hit(title, text)
     # Read-only audit-class lead-in — evaluated at the free_lane slot
     # of the lane loop below (after manual/compare/paid_frontier/
@@ -726,8 +727,9 @@ def classify_lane(card: dict, with_detail: bool = False):
     # the lane catalog's cheapest-capable-first entry rule. The old
     # order let one broad devin keyword pre-empt a cheaper lane on
     # bounded ops/data cards; gate failure still escalates one lane.
-    for lane, kws in (("paid_frontier", LANE_KW["paid_frontier"]),
-                      ("codemod", LANE_KW["codemod"]),
+    # OPS-2555: paid_frontier removed from auto classification — the
+    # lane is explicit action.lane pin + action.paid_approved only.
+    for lane, kws in (("codemod", LANE_KW["codemod"]),
                       ("free_lane", LANE_KW["free_lane"]),
                       ("devin", LANE_KW["devin"])):
         if lane == "free_lane" and audit_ro:
@@ -747,6 +749,8 @@ def classify_lane(card: dict, with_detail: bool = False):
                 else "devin"  # safe multi-step default when unsure
         lane = lane if lane in LANE_MODELS or lane in LANE_EXECUTORS \
             else "devin"
+        if lane == "paid_frontier":
+            lane = "devin"  # OPS-2555: JEV never auto-spends
         return (lane, "jevos", conf) if with_detail else lane
     except Exception:
         return ("devin", "fallback", 0.0) if with_detail \
@@ -777,6 +781,11 @@ def classify_lane(card: dict, with_detail: bool = False):
 # for queue-time staging).
 LANE_PROFILES = {
     "free_lane": "ops-readonly",
+    # OPS-2555: paid_frontier -> billable report profile. Reachable ONLY
+    # via explicit action.lane=paid_frontier + action.paid_approved —
+    # classify_lane never emits the lane from keywords/JEV, and
+    # _lane_envelope_plan refuses to stage without the approval flag.
+    "paid_frontier": "paid-frontier-report",
 }
 # The admitted staged-dispatch window (runner-agent
 # prepare_profile_dispatch hard-requires HOST == idc02 + stage S3 +
@@ -794,7 +803,7 @@ STAGED_LANE_CLASSES = ("read_only", "report")
 # (ops-remote-read needs a declared subject_host + mcp_debug
 # allowlist the queue can't derive, supervised/pilot profiles aren't
 # unattended-staged) keeps the claim hold.
-STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun"}
+STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun", "paid-frontier-report"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
@@ -916,6 +925,17 @@ def _lane_profile_yaml(repo_root, pid: str):
     return data if isinstance(data, dict) else None
 
 
+def _paid_approved(action: dict) -> bool:
+    """OPS-2555 spend gate, part 1: the billable lane requires an
+    explicit budget-approval flag on the card action —
+    action.paid_approved truthy (true/yes/1). Anything else keeps the
+    paid route closed."""
+    v = (action or {}).get("paid_approved")
+    if v is True:
+        return True
+    return str(v or "").strip().lower() in ("true", "yes", "1")
+
+
 def _lane_envelope_plan(card: dict, lane: str,
                         repo_root=None) -> tuple:
     """lane_envelope_plan + the None-reason slug.
@@ -935,6 +955,8 @@ def _lane_envelope_plan(card: dict, lane: str,
     lane = str(lane or a.get("lane") or "").strip()
     if not lane or lane == "manual" or lane not in LANE_MODELS:
         return None, "lane-not-opencode"
+    if lane == "paid_frontier" and not _paid_approved(a):
+        return None, "paid-unapproved"  # OPS-2555: no spend without flag
     if a.get("lane_envelope"):
         return None, "author-envelope"  # author-staged wins
     # Declared host pins win: a card pinned away from the staged host
