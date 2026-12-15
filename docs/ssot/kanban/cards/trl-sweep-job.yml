@@ -1,0 +1,30 @@
+id: trl-sweep-job
+title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
+column: backlog
+updated: 2026-12-15 19:24
+brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
+  trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
+  exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
+  >7d in digest); (4) regenerates scoreboard; (5) posts one digest to card comms/Telegram. DEPENDS on trl-schema-and-registry.'
+priority: medium
+program: trading-lifecycle
+tags:
+- trading
+- lifecycle
+- ansible
+- automation
+- sweep
+spec: 'On idc03. ansible/playbooks/trading-lifecycle-sweep.yml + role; timer trading-lifecycle-sweep.timer weekly
+  (suggest Sun 08:00 after vi-eval). Read board via board-api /cards, artifacts via repo checkout, write digest
+  via /comment on program card. --check mode first. Verify: dry-run produces correct stage map for current ~30 trading
+  cards. Report docs/reports/trading-lifecycle/sweep-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+ref: OPS-2599
+comms:
+- at: 2026-12-15 19:24
+  from: devin
+  text: card captured via board-api

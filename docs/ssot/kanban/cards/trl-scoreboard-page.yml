@@ -1,0 +1,31 @@
+id: trl-scoreboard-page
+title: 'TRL scoreboard: single review surface — every strategy x every stage x verdict x artifact link'
+column: backlog
+updated: 2026-12-15 19:25
+brief: '''Bring all info on the table for team review.'' A generated scoreboard (markdown + ada-cms-pages report)
+  showing the full funnel: ideas -> screened -> PIT-clean -> cost-survived -> book-positive -> stress-passed ->
+  verdict -> paper -> live. Per strategy: current stage, gate status, key metrics, artifact links, days-in-stage.
+  Fed by trl-sweep-job; also manually regenerable. This is the page Tony/team reviews weekly instead of reading
+  scattered card comms.'
+priority: medium
+program: trading-lifecycle
+tags:
+- trading
+- lifecycle
+- scoreboard
+- reporting
+- review
+spec: 'On idc03. scripts/trading/trl-scoreboard.py reads stage artifacts + strategy-registry + board card states
+  -> docs/reports/trading-lifecycle/scoreboard-<date>.md + CMS page via /report endpoint. Columns: strategy, family,
+  stage, verdict, sharpe/excess/IC, cost-verdict, pit-verdict, paper-age, artifact. Sort by stage desc. Unittest
+  on fixture set. DEPENDS on trl-schema-and-registry (can build against schema before sweep exists).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+ref: KNB-2600
+comms:
+- at: 2026-12-15 19:25
+  from: devin
+  text: card captured via board-api
