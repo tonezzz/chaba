@@ -1,0 +1,21 @@
+id: ops-ssot-sync-scope-fix
+title: 'ssot-mddb-sync: exclude volatile kanban/cards + add circuit-breaker'
+column: backlog
+updated: 2026-12-15 14:43
+priority: high
+tags:
+- mddb
+- ssot
+- infra
+spec: 'Follow-up to MEM-2534 (MDDB write storm 2026-12-15). sync-ssot-to-mddb.py iterates ALL docs/ssot/**/*.yml
+  (~10,476 files) incl. docs/ssot/kanban/cards/*.yml — every board mutation rewrites card YAML (updated:/comms:)
+  so md5 dedup never skips them -> thousands of re-embeds per run. Fixes: (a) exclude kanban/cards/** from sync
+  scope (cards have their own idx/search surface — verify before excluding); (b) circuit-breaker: abort run after
+  N consecutive /v1/add timeouts instead of urllib3 Retry(total=5) per doc; (c) consider batching or skip-unchanged-by-revision.
+  AFTER this lands: re-enable ssot-mddb-sync.timer on tony-omen (currently stopped+disabled via unit-lifecycle,
+  card MEM-2534) and do a manual sync run to verify add-rate stays sane. Refs: scripts/sync-ssot-to-mddb.py, ansible/playbooks/unit-lifecycle.yml'
+ref: MEM-2548
+comms:
+- at: 2026-12-15 14:43
+  from: tony
+  text: card captured via board-api

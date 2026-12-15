@@ -1,0 +1,19 @@
+id: ops-mddb-watchdog-write-probe
+title: 'mddb-cms-wedge-watchdog: add write-latency canary (health=200 masked a dead write path)'
+column: backlog
+updated: 2026-12-15 14:43
+priority: medium
+tags:
+- mddb
+- monitoring
+- infra
+spec: 'Follow-up to MEM-2534. mddb-cms-wedge-watchdog probes only GET /health -> stayed green through a 5h write
+  wedge (adds taking 18-32min, embed queue 4000/4000). Add a write canary: tiny /v1/add to a dedicated probe collection
+  (or /v1/get+add roundtrip) with tight timeout (~10s); alert when it fails/times out even if /health is 200. Also
+  surface embed-queue depth (embed-probe already measures cms queue depth=4000/4000 — wire that into the alert path).
+  Refs: job mddb-cms-wedge-watchdog in ssot.jobs.yml, mddb-embed-probe output format'
+ref: MEM-2549
+comms:
+- at: 2026-12-15 14:43
+  from: tony
+  text: card captured via board-api
