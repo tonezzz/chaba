@@ -1,7 +1,7 @@
 id: lab-news-event-feeds-review
 title: 'News-event feeds: review surface + per-stock feeds + timer (OPS-2596 increment)'
-column: doing
-updated: 2026-12-15 21:05
+column: review
+updated: 2026-12-15 21:09
 brief: 'Grow the news-event pipeline: candidates JSONL is write-only until there''s a review surface; sector feeds
   miss stock-specific news; nothing runs on a schedule.'
 priority: medium
@@ -33,13 +33,16 @@ spec: 'Follow-on to OPS-2596 (news_event_study.py + news_event_feeds.py merged o
   Done-when: a candidate can go RSS -> review -> catalog -> CAR row without manual file editing.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   runner: tony-omen
   repo: chaba
   attempts: 1
   task_id: 20261215-203844-follow-on-to-ops-2596-news-eve
+  result: 'exit=0 0261215-203844-follow-on-to-ops-2596-news-eve/transcript.json | devin-task-20261215-203844-follow-on-to-ops-2596-news-eve.service:
+    Consumed 3min 16.263s CPU time over 28min 14.905s wall clock time, 1.1G memory peak, 803.2M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-15 19:58
   from: chaba
@@ -111,7 +114,29 @@ comms:
     fetch_set50_stocks import + 14 US instruments, cid+ticker_hint on every candidate); promote CLI news_event_promote.py
     shares the same store; ssot.jobs.yml declares news-event-feeds (06:05) + news-event-study (06:35) on idc03 with
     rendered units committed. Verified: feeds '
+- at: 2026-12-15 21:09
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261215-203844-follow-on-to-ops-2596-news-eve/transcript.json | devin-task-20261215-203844-follow-on-to-ops-2596-'
+- at: 2026-12-15 21:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 21:09
+  from: chaba
+  text: pushed dispatch/20261215-203844-follow-on-to-ops-2596-news-eve to origin
+- at: 2026-12-15 21:09
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 95.6s)
+- at: 2026-12-15 21:09
+  from: chaba
+  text: auto-merged ecb2c902 (dispatch/20261215-203844-follow-on-to-ops-2596-news-eve) → origin/master
+- at: 2026-12-15 21:09
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-203844-follow-on-to-ops-2596-news-eve,
+    branch dispatch/20261215-203844-follow-on-to-ops-2596-news-eve'
 ref: OPS-2607
 claim:
   since: 2026-12-15 20:36
-  session: 20261215-203844-follow-on-to-ops-2596-news-eve
+review_kind: verify
