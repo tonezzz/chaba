@@ -1,7 +1,7 @@
 id: edge-exhaust-mom6-pit-verify
 title: 'Edge-exhaustion: SET50-PIT mom6 factor - walk-forward + cost/liquidity stress'
-column: doing
-updated: 2026-12-15 17:09
+column: review
+updated: 2026-12-15 17:12
 brief: mom6 on SET50-PIT insample +29.7%/Sharpe 0.22 vs bench +24.4% (summary_insample_mom6.json) - marginal edge,
   needs to prove it survives realistic costs and parameter perturbation or be retired.
 priority: medium
@@ -26,10 +26,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-170125-on-tony-dell-experiments-gold-
+  result: 'exit=0 25691215-170125-on-tony-dell-experiments-gold-/transcript.json | devin-task-25691215-170125-on-tony-dell-experiments-gold-.service:
+    Consumed 3min 52.922s CPU time over 8min 43.372s wall clock time, 1.3G memory peak, 173.9M memory swap peak.'
+  verified: true
 ref: OPS-2538
 comms:
 - at: 2026-12-15 14:10
@@ -82,9 +85,30 @@ comms:
   from: devin
   text: 'raised request mom6-verdict-is-retire-the-daily-set-fac-1b5680: mom6 verdict is RETIRE — the daily set-factor-paper
     job still runs 3 set_pit_factor_paper.py --score mom6 legs (insample'
+- at: 2026-12-15 17:12
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691215-170125-on-tony-dell-experiments-gold-/transcript.json | devin-task-25691215-170125-on-tony-dell-experime'
+- at: 2026-12-15 17:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:12
+  from: chaba
+  text: pushed dispatch/25691215-170125-on-tony-dell-experiments-gold- to origin
+- at: 2026-12-15 17:12
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 94.0s)
+- at: 2026-12-15 17:12
+  from: chaba
+  text: auto-merged 29e6b7e1 (dispatch/25691215-170125-on-tony-dell-experiments-gold-) → origin/master
+- at: 2026-12-15 17:12
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-170125-on-tony-dell-experiments-gold-,
+    branch dispatch/25691215-170125-on-tony-dell-experiments-gold-'
 claim:
   since: 2026-12-15 17:00
-  session: 25691215-170125-on-tony-dell-experiments-gold-
 requests:
 - id: mom6-verdict-is-retire-the-daily-set-fac-1b5680
   ask: mom6 verdict is RETIRE — the daily set-factor-paper job still runs 3 set_pit_factor_paper.py --score mom6
@@ -99,3 +123,4 @@ requests:
   - Park the whole set-factor-paper job
   suggested: Strip mom6 legs, keep fetch_set_pit_stocks --refresh (it is the only daily updater of set_pit_stocks/
     which set-sector-paper depends on)
+review_kind: verify
