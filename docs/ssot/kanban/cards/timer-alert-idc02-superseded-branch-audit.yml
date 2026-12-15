@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
-column: backlog
-updated: 2026-12-15 20:47
+column: doing
+updated: 2026-12-15 21:17
 priority: high
 tags:
 - timer-alert
@@ -487,6 +487,9 @@ comms:
 - at: 2026-12-15 20:47
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 21:17'
+- at: 2026-12-15 21:17
+  from: idc02
+  text: claimed
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -494,7 +497,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -535,7 +538,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-15 20:07
@@ -544,5 +547,6 @@ action:
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797342379.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797342379.service:
     Failed with result'
+  runner: idc02
 claim:
-  since: 2026-12-15 20:46
+  since: 2026-12-15 21:17
