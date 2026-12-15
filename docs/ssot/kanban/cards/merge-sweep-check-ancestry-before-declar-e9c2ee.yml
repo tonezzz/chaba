@@ -1,7 +1,7 @@
 id: merge-sweep-check-ancestry-before-declar-e9c2ee
 title: 'Merge-sweep: check ancestry before declaring auto-merge failed (false negatives)'
 column: doing
-updated: 2026-12-15 12:58
+updated: 2026-12-15 13:05
 priority: high
 tags:
 - dispatch
@@ -140,6 +140,13 @@ comms:
     primer injected 8 lesson(s): D; [timer-alert-idc03-board-janitor] diagnosed via idc03-uncarded-failed-units:
     mer; Dispatch auto-merge can strand a completed worktree commit when master moves mid; Dispatch branches for
     blocked sessions stay LOCAL-ONLY (never'
+- at: 2026-12-15 13:05
+  from: devin
+  text: 'done — merge paths now re-prove ancestry before crying failure. close_out: _post_merge_failure_state re-fetches
+    base+branch on every merge/push failure exit and checks merge-base --is-ancestor across head/local/origin branch
+    (+outcome-doc fallback); landed -> merged+noop already_merged, stranded -> comm names the unmerged count. merge-sweep:
+    merge_strict returns error-not-conflicts for refusals, detects Already-up-to-date, and _merge_head re-checks
+    ancestry before merge_err (landed mid-merge -> '
 claim:
   since: 2026-12-15 12:57
   session: 20261215-125830-evidence-2026-12-14-15-ops-243
