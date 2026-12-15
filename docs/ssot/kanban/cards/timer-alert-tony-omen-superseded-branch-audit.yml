@@ -191,6 +191,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-timer-alert-tony-omen-superseded-branch-audit-1797318 no longer active on idc02
     but card still says running — sweeping its branch'
+- at: 2026-12-15 14:09
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -240,8 +245,8 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797318.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen-superseded-branch-audit-1797318.service'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797318.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen-superseded-branch-audit-1797318.service:
     Failed with result'
@@ -249,5 +254,7 @@ action:
   task_id: timer-alert-tony-omen-superseded-branch-audit-1797318
   sweep:
     stale_running: 2026-12-15 14:09
+    zero_commit: 2026-12-15 14:09
+  verified: false
 claim:
   since: 2026-12-15 14:06
