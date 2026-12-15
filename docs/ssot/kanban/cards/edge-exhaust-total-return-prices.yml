@@ -1,7 +1,7 @@
 id: edge-exhaust-total-return-prices
 title: 'Edge-exhaust: dividend/split-adjusted prices in book-level sims'
-column: doing
-updated: 2026-12-15 18:10
+column: review
+updated: 2026-12-15 18:13
 priority: medium
 spec: 'Follow-on to edge-exhaust-vi-th-pit-book. The PIT book sim uses raw siamchart closes — dividends and splits
   unadjusted, understating levels ~TH div yield (4-6%/yr for the names this strategy selects!) on BOTH legs. The
@@ -71,9 +71,32 @@ comms:
     — pit:v1abs -22.2->-0.2% abs/+3.5->+10.4pp, pit:rank +7.5->+36.4%/+33.2->+47.0pp, cur80 similar; grid mean excess
     delta +9.8pp. Coverage: 130/149 full Yahoo-adj; only SCB(71d head) among selections off full cover; 11 names
     404 on Yahoo chart (DTAC/INTUCH/KEX/MAKRO/SABUY/...) pro'
+- at: 2026-12-15 18:13
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261215-175207-follow-on-to-edge-exhaust-vi-t/transcript.json
+    | devin-task-20261215-175207'
+- at: 2026-12-15 18:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 18:13
+  from: chaba
+  text: pushed dispatch/20261215-175207-follow-on-to-edge-exhaust-vi-t to origin
+- at: 2026-12-15 18:13
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 72.6s)
+- at: 2026-12-15 18:13
+  from: chaba
+  text: auto-merged 22036fff (dispatch/20261215-175207-follow-on-to-edge-exhaust-vi-t) → origin/master
+- at: 2026-12-15 18:13
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-175207-follow-on-to-edge-exhaust-vi-t,
+    branch dispatch/20261215-175207-follow-on-to-edge-exhaust-vi-t'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
@@ -81,6 +104,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261215-175207-follow-on-to-edge-exhaust-vi-t
+  result: 'exit=0 /devin-dispatch/tasks/20261215-175207-follow-on-to-edge-exhaust-vi-t/transcript.json | devin-task-20261215-175207-follow-on-to-edge-exhaust-vi-t.service:
+    Consumed 4min 24.612s CPU time over 18min 35.857s wall clock time, 664.5M memory peak.'
+  verified: true
 claim:
   since: 2026-12-15 17:51
-  session: 20261215-175207-follow-on-to-edge-exhaust-vi-t
+review_kind: verify
