@@ -1,7 +1,7 @@
 id: hurst-regime-detector
 title: Hurst exponent regime detector — trend vs mean-revert gate for all Gods
-column: doing
-updated: 2026-12-15 10:10
+column: review
+updated: 2026-12-15 10:14
 brief: 'Cross-cutting upgrade identified 2026-10-14: Hurst exponent (H<0.45 mean-reverting, ~0.5 random, >0.55 trending)
   tells whether a series is in spring-mode or trend-mode — exactly the regime question every God faces. Current
   regime gates are crude (sector-mom12 uses fixed 6m momentum >0). Build rolling Hurst (R/S + DFA) on our price
@@ -337,20 +337,42 @@ comms:
     JSONs). Findings: (1) sector-mom12 — all pure H gates lose to regime6m at both windows; w126 OR-combo edge flips
     sign at w252 → rejected. (2) MAI dual-mom — W=126 overlays all lose; single positive cell h_dfa(mai,w252)>=0.45
     veto = +102.8%/0.91/-13.2% vs +75.1%/0.63/-20.9%, wins '
+- at: 2026-12-15 10:14
+  from: tony-omen
+  text: 'finished (ok): exit=0 /20261215-095621-build-a-rolling-hurst-exponent/transcript.json | devin-task-20261215-095621-build-a-rolling-hurs'
+- at: 2026-12-15 10:14
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 10:14
+  from: chaba
+  text: pushed dispatch/20261215-095621-build-a-rolling-hurst-exponent to origin
+- at: 2026-12-15 10:14
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 110.6s)
+- at: 2026-12-15 10:14
+  from: chaba
+  text: auto-merged 6923857f (dispatch/20261215-095621-build-a-rolling-hurst-exponent) → origin/master
+- at: 2026-12-15 10:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-095621-build-a-rolling-hurst-exponent,
+    branch dispatch/20261215-095621-build-a-rolling-hurst-exponent'
 action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   attempts: 2
   last_failure: 'exit=1 sk-20261215-091952-build-a-rolling-hurst-exponent.service: Failed with result ''exit-code''.
     | devin-task-20261215-091952-build-a-rolling-hurst-exponent.service: Consumed 30.236s CPU time over 3min 40.026s
     wall clock time, 401.8M memory peak.'
-  result: 'exit=1 sk-20261215-091952-build-a-rolling-hurst-exponent.service: Failed with result ''exit-code''. |
-    devin-task-20261215-091952-build-a-rolling-hurst-exponent.service: Consumed 30.236s CPU time over 3min 40.026s
-    wall clock time, 401.8M memory peak.'
+  result: 'exit=0 /20261215-095621-build-a-rolling-hurst-exponent/transcript.json | devin-task-20261215-095621-build-a-rolling-hurst-exponent.service:
+    Consumed 5min 55.389s CPU time over 14min 37.340s wall clock time, 1.2G memory peak, 775M memory swap peak.'
   runner: tony-omen
   task_id: 20261215-095621-build-a-rolling-hurst-exponent
+  verified: true
 claim:
   since: 2026-12-15 09:55
-  session: 20261215-095621-build-a-rolling-hurst-exponent
+review_kind: verify
