@@ -1,7 +1,7 @@
 id: decision-paid-frontier-fallback-policy-w-6cb5ea
 title: 'DECISION: paid_frontier fallback policy when devin-lane rate-limited'
-column: doing
-updated: 2026-12-15 10:02
+column: review
+updated: 2026-12-15 10:03
 priority: medium
 tags:
 - dispatch
@@ -31,13 +31,12 @@ spec: 'Context: fleet-shared Devin API quota rate-limits ~30min cycles; ALL disp
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   attempts: 2
-  result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-092032-context-fleet-shared-devin-api.service:
-    Failed with result ''exit-code''. | devin-task-20261215-092032-context-fleet-shared-devin-api.service: Consumed
-    17.310s CPU time.'
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-095609-context-fleet-shared-devin-api/transcript.json | devin-task-20261215-095609-context-fleet-shared-devin-api.service:
+    Consumed 24.226s CPU time over 4min 39.692s wall clock time, 522.6M memory peak.'
   last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-092032-context-fleet-shared-devin-api.service:
     Failed with result ''exit-code''. | devin-task-20261215-092032-context-fleet-shared-devin-api.service: Consumed
     17.310s CPU time.'
@@ -45,6 +44,7 @@ action:
   task_id: 20261215-095609-context-fleet-shared-devin-api
   sweep:
     stale_running: 2026-12-15 10:02
+  verified: true
 ref: OPS-2523
 comms:
 - at: 2026-12-15 09:14
@@ -191,9 +191,31 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261215-095609-context-fleet-shared-devin-api no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-15 10:03
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-095609-context-fleet-shared-devin-api/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 10:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 10:03
+  from: chaba
+  text: pushed dispatch/20261215-095609-context-fleet-shared-devin-api to origin
+- at: 2026-12-15 10:03
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 73.5s)
+- at: 2026-12-15 10:03
+  from: chaba
+  text: auto-merged 1a310801 (dispatch/20261215-095609-context-fleet-shared-devin-api) → origin/master
+- at: 2026-12-15 10:03
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-095609-context-fleet-shared-devin-api,
+    branch dispatch/20261215-095609-context-fleet-shared-devin-api'
 claim:
   since: 2026-12-15 09:55
-  session: 20261215-095609-context-fleet-shared-devin-api
 requests:
 - id: paid-frontier-fallback-policy-verificati-3c0193
   ask: 'paid_frontier fallback policy — verification changed the option math (details: card comms + docs/ssot/jobs/board/2026-12-15-paid-frontier-fallback-verification.yml).
@@ -217,3 +239,4 @@ requests:
     parking'
   suggested: '★ Attempt-burn fix + status quo: rate-limit exit=1 stops consuming attempts (auto re-arm on that signature);
     lanes unchanged, $0 spend; card the unattended paid-lane build separately if holds stay painful'
+review_kind: verify
