@@ -341,6 +341,15 @@ comms:
   text: 'pub milestone: card verified: god-pit-native-liquidity-premium on idc03 — merged b1824292 (dispatch/20261215-111717-new-god-candidate-per-tony-dir
     from tony-omen) -> origin/master — verified — h — merged b1824292 (dispatch/20261215-111717-new-god-candidate-per-tony-dir
     from tony-omen) -> origin/master — verified — held in review (open request(s) [''pit-nat [evt-e6042bee3916504e]'
+- at: 2026-12-15 11:50
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110619-new-god-candidate-per-tony-dir conflicts with origin/master: docs/reports/2026-12-15-god-pit-liquidity-premium.md,
+    docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json,
+    experiments/trading-strategy-eval/strategy-registry.json — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:50
+  from: chaba
+  text: 'raised request merge-conflict-4: merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -355,7 +364,8 @@ action:
     stale_running: 2026-12-14 20:29
     session_gone: 2026-12-14 20:30
     zero_commit: 2026-12-15 11:03
-    conflict_sig: dc79161ccfbd|experiments/trading-strategy-eval/strategy-registry.json
+    conflict_sig: dc79161ccfbd|docs/reports/2026-12-15-god-pit-liquidity-premium.md, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json,
+      docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json, experiments/trading-strategy-eval/strategy-registry.json
   verified: true
   runner: tony-omen
   task_id: 20261215-110619-new-god-candidate-per-tony-dir
@@ -418,6 +428,26 @@ requests:
     by hand, or retry/abandon the card.'
   status: open
   at: 2026-12-15 11:48
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-4
+  ask: 'merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/reports/2026-12-15-god-pit-liquidity-premium.md, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json,
+    docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json, experiments/trading-strategy-eval/strategy-registry.json.
+    Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261215-110619-new-god-candidate-per-tony-dir by hand,
+    or retry/abandon the card.'
+  status: open
+  at: 2026-12-15 11:50
   from: chaba
   options:
   - id: resolve
