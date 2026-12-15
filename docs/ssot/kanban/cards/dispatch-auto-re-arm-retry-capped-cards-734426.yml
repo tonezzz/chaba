@@ -1,7 +1,7 @@
 id: dispatch-auto-re-arm-retry-capped-cards-734426
 title: 'Dispatch: auto re-arm retry-capped cards after cooldown (no silent freezes)'
-column: doing
-updated: 2026-12-15 09:19
+column: backlog
+updated: 2026-12-15 09:23
 priority: high
 tags:
 - dispatch
@@ -27,13 +27,17 @@ spec: 'Evidence 2026-12-15: OPS-2463 political-alignment hit ''retry cap: 3 cons
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: idc02
   attempts: 1
-  task_id: 20261215-091902-evidence-2026-12-15-ops-2463-p
+  result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service:
+    Failed with result ''exit-code''. | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service: Consumed
+    19.109s CPU time.'
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service:
+    Failed with result ''exit-code''. | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service: Consumed
+    19.109s CPU time.'
 ref: OPS-2521
 comms:
 - at: 2026-12-15 09:14
@@ -72,6 +76,16 @@ comms:
     finished (failed): profile admission ; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
     ; runner-agent `_request_answer()` returns ANY answered `job-input-<cid>` request ; runner-agent and kanban-dispatch
     implement the SAME claim gat'
+- at: 2026-12-15 09:23
+  from: idc02
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 09:23
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-091902-evidence-2026-12-15-ops-2463-p (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 09:23
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:53'
 claim:
   since: 2026-12-15 09:18
-  session: 20261215-091902-evidence-2026-12-15-ops-2463-p
