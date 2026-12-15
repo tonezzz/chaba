@@ -1,7 +1,7 @@
 id: kanban-dispatch-claim-cycle-race-fixes-w-cfa54a
 title: kanban-dispatch claim-cycle race fixes — write-back guards, launch crash paths, starvation clock
 column: doing
-updated: 2026-12-15 21:11
+updated: 2026-12-15 21:15
 tags:
 - dispatch
 - kanban-dispatch
@@ -92,6 +92,13 @@ comms:
   from: devin
   text: S1/S2/S4/S5/S10 implemented + tested (19 new tests in test_claim_cycle_races.py); fixing a live-API test-isolation
     flake (runner-agent BOARD_API leak) found along the way; full suite re-running, outcome doc next
+- at: 2026-12-15 21:15
+  from: devin
+  text: 'DONE: S1/S2/S4/S5/S10 all implemented in kanban-dispatch.py + dispatch_repos.py (+queued_at stamps across
+    board-api/answer-sweep/merge-sweep). 19 new tests in tests/board/test_claim_cycle_races.py (added to REPO_TESTS
+    chaba gate); 390 passed / 16 subtests across the claim-cycle suite. Also fixed a pre-existing test-isolation
+    flake: runner-agent import leaks live BOARD_API into os.environ -> pinned DEVIN_LANE_ON=False in 4 test classes.
+    Outcome doc: dispatch-outcome-20261215-204021-audit-2026-12-'
 action:
   type: dispatch
   status: running
