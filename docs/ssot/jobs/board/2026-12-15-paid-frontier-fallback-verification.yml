@@ -1,0 +1,93 @@
+id: paid-frontier-fallback-verification
+title: paid_frontier fallback mechanics verified ahead of OPS-2523 decision
+date: 2026-12-15
+card: decision-paid-frontier-fallback-policy-w-6cb5ea
+ref: OPS-2523
+host: fleet (runner-agent.py / dispatch_repos.py / board-api.py / evals/opencode-lane/profiles)
+status: verified-findings
+
+goal: >
+  Card OPS-2523 asks Tony to pick a fallback policy for dispatch lanes
+  during fleet-shared Devin API quota holds (~30min rate-limit cycles).
+  The spec assumes "paid_frontier lane (litellm/or-claude-fable-5.1 via
+  gateway) is live and unthrottled". This note records what the code
+  and live board actually show before the decision request went out.
+
+state_found: >
+  1. Rate-limit governance is executor-family attributed and works as
+     described: a finished unit whose output matches a provider
+     rate-limit signature arms a ~30min (RUNNER_RATELIMIT_COOLDOWN_S
+     default 1800) fleet-shared brake via board-api /brake; the claim
+     pass defers every card whose claim_executor resolves into the
+     throttled family (runner-agent.py ratelimit_record ~5190,
+     claim-pass defer ~5710-5732). executor-unset/devin cards are
+     family "devin"; opencode/claude/script families keep flowing.
+  2. lane=paid_frontier is a classification LABEL, not a route.
+     LANE_MODELS["paid_frontier"]="litellm/or-claude-fable-5.1" resolves
+     ONLY for the opencode executor (dispatch_repos.py:357-369,
+     lane_model ~535). DEVIN_LANE_MODELS deliberately has no
+     paid_frontier entry ("the paid route requires explicit budget
+     approval"). Live proof: OPS-2459 and OPS-2490 carry
+     action.lane=paid_frontier and both closed with comms
+     "ran under executor=devin provider=devin" — they spent Devin
+     quota, not gateway credits, and were held by the same devin
+     family brake.
+  3. The real paid route needs ALL of: executor=opencode (or the
+     executor-unset opencode route, which additionally requires
+     OPENCODE_LANES=1 + a resolvable profile), a task profile that
+     admits litellm/or-claude-fable-5.1, and a complete
+     action.lane_envelope (start_opencode_lane hard-requires it;
+     _claimable holds unstaged cards without burning attempts).
+  4. NO unattended path admits fable today:
+     - STAGED_LANE_PROFILES = {ops-readonly, ssot-research,
+       storage-dryrun} (dispatch_repos.py:797); their profile.yml
+       model.allowed lists exclude or-claude-fable-5.1 -> queue-time
+       lane_envelope_plan would refuse "model-not-admitted".
+     - branch-code: status=disabled, stages=[S5], unattended:false.
+     - branch-code-supervised-pilot: status=enabled but
+       unattended:false, stages=[S5], target_host=[idc02],
+       "one-off Tony-approved supervised pilot" — lane_gate denies
+       unattended envelopes for it.
+     - lane_envelope_fallback explicitly excludes paid_frontier:
+       "the paid route needs a human" (dispatch_repos.py:1112-1113).
+  5. /card-set cannot complete a manual re-lane: it admits only
+     lane|executor|model|tags (board-api.py do_card_set ~3768). It
+     cannot set action.agent_profile or action.lane_envelope, so even
+     option B's "operator re-lanes via /card-set" does not reach the
+     paid route — a lane flip alone leaves the card on executor=devin.
+  6. Cost surface (ssot.llm-gateway.yml + ssot.devnest-lanes.yml +
+     lane_gate.py PRICE_TABLE): fable $10/$50 per Mtok in/out, typical
+     contained task $0.05-0.30, ~50-200k tokens/task; OpenRouter key is
+     weekly-capped ($10/wk, "burned once"); litellm proxy cap $120/30d
+     ($85.87 used at 2026-11-30); per-alias virtual-key budgets exist
+     (chaba $40/30d etc.). NO per-day token/spend cap mechanism exists
+     for this lane — stage quotas are job-counts, not spend.
+  7. Secondary finding — the deeper stall cause: provider rate-limit
+     deaths still burn the dispatch attempt cap (default
+     KANBAN_MAX_ATTEMPTS=2, dispatch_attempt_cap). The cooldown stops
+     NEW claims during the window but cannot save a unit already
+     in-flight when the quota wall hits. Overnight evidence:
+     OPS-2449/OPS-2460/OPS-2448 each logged "provider rate-limit
+     signature ... attempt cap 2 reached; moved doing -> backlog, a
+     manual retry re-arms it"; this decision card's attempt 1 died the
+     same way (exit=1 at 09:23, provider rate-limit signature).
+
+immediate_implications: >
+  - Spec options A and C ("auto re-lane to paid_frontier") are not
+    implementable as stated: they require first building an
+    unattended fable-admitting opencode profile + envelope staging +
+    a spend cap, THEN a >2h-queued-during-hold re-lane trigger.
+  - Spec option B (manual re-lane) is weaker than assumed: /card-set
+    cannot express executor=opencode+profile+envelope; the only fable
+    profiles are supervised/disabled.
+  - Cheapest stall mitigation available today: stop rate-limit-signature
+    failures from consuming the attempt cap (or auto re-arm on that
+    signature) — $0 spend, helps every lane policy.
+  - paid_frontier-via-devin-executor + a paid devin model id
+    (e.g. claude-fable-5-2-medium) does NOT dodge the hold: the brake
+    is family-level on the whole devin executor.
+
+decision_request: >
+  Raised via board-api /request on the card 2026-12-15 ~10:0x with four
+  options; recommended = attempt-burn fix + status-quo lanes now, card
+  the unattended paid-lane build separately. Awaiting Tony.
