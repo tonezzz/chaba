@@ -1,0 +1,44 @@
+id: set-index-reconstitution-event-study-do-eb53cc
+title: SET index reconstitution event study — do SET50/SET100 adds/drops drift?
+column: backlog
+updated: 2026-12-15 21:14
+tags:
+- trading-strategy-eval
+- set
+- event-study
+- index-reconstitution
+spec: 'Unused data asset: experiments/gold-thb-usd-causality/data/set_index_reviews/rosters.jsonl — historical SET50/SET100
+  constituent rosters with review dates. Classic market anomaly: index additions get bought by trackers (price pop
+  pre/post effective date), deletions get sold. On SET the effect may be stronger because passive AUM is smaller
+  and free-float weights differ.
+
+
+  Test:
+
+  - Parse rosters.jsonl -> addition/deletion events with announcement vs effective dates (check which dates the
+  file carries).
+
+  - Event study: abnormal returns vs SET index at [-10,+10] days around announcement and effective dates; volume
+  response.
+
+  - Tradeable variant: buy announced additions / short announced deletions (deletions shortable only if still SET100-eligible
+  — check the April-2025 eligibility rule; pre-2025 sample is cleaner for shorts).
+
+  - Condition on regime (SET mom6) and size; report gross+net of 0.15% and borrow cost where applicable.
+
+  - Survivorship: rosters give true PIT membership — no lookahead.
+
+
+  Deliverable: docs/reports/set-index-reconstitution-<date>.md + .json. If a drift exists, it''s a calendar-known
+  edge (reviews are semi-annual, announced in advance).
+
+
+  NOTE: needs tony-dell data — executor=devin pinned at creation.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-2624
+comms:
+- at: 2026-12-15 21:14
+  from: tony
+  text: card captured via board-api
