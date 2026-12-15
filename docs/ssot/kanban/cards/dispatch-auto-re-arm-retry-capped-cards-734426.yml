@@ -1,0 +1,48 @@
+id: dispatch-auto-re-arm-retry-capped-cards-734426
+title: 'Dispatch: auto re-arm retry-capped cards after cooldown (no silent freezes)'
+column: backlog
+updated: 2026-12-15 09:14
+priority: high
+tags:
+- dispatch
+- kanban
+- ops
+spec: 'Evidence 2026-12-15: OPS-2463 political-alignment hit ''retry cap: 3 consecutive failures — held on this
+  host; a manual retry re-arms'' and sat frozen ~11h until manually re-queued. OPS-2439 gold-DXY similarly sat in
+  backlog ~11h after bouncing back from doing. Cards that exhaust retries need a human to notice — overnight this
+  silently stalls work.
+
+
+  FIX in scripts/board/kanban-dispatch.py (find the retry-cap enforcement — comm text ''retry cap: N consecutive
+  failures''): when a card hits cap, instead of indefinite hold: (a) park with a cooldown timestamp (e.g. 2-4h),
+  (b) auto re-arm ONCE or TWICE after cooldown with the same do=retry semantics (reset attempts), (c) after auto
+  re-arms exhausted, escalate visibly — move to review column OR emit a board comm + optionally a board-api alert
+  so a human sees ''this card keeps failing, needs eyes''. Keep manual do=retry working as today. Respect per-host
+  vs global failure distinction if the code distinguishes them (host-down failures shouldn''t burn the card''s retry
+  budget the same way provider rate-limits do — check existing semantics first).
+
+
+  DONE WHEN: capped cards auto re-arm after cooldown (bounded), exhausted cards surface visibly, unit-test or dry-run
+  evidence in dispatch-outcome doc. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+ref: OPS-2521
+comms:
+- at: 2026-12-15 09:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 09:14
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 09:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 09:14
+  from: devin
+  text: queued for processing
+claim: {}
