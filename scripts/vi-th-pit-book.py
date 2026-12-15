@@ -676,12 +676,23 @@ def select(view: list[dict], scorer: str, gate: float,
 
 
 def simulate(views, cand, P, cal, scorer: str,
-             gate: float, mos: float | None) -> dict:
+             gate: float, mos: float | None,
+             cost_panel: "pd.DataFrame | None" = None,
+             cost_scale: float = 1.0,
+             cost_fallback_bps: float = 15.0) -> dict:
     """Daily-mark book sim. views/cand keyed by score-date str.
     Bench = EW of the leg's SCORED universe per date (vi-paper.py
     convention: same names that produced a score under this scorer,
     gross of costs, same rebalance schedule). Returns records +
-    summary."""
+    summary.
+
+    cost_panel (optional): DataFrame[cal x sym] per-side cost in BPS
+    (cost_model_v2.py output). When given, the rebalance charge becomes
+    sum_s |diff_s| * cost_bps(s,d)/1e4 * cost_scale instead of the flat
+    COST_RT * max(sells,buys); names missing from the panel fall back
+    to the panel's per-date median, then cost_fallback_bps. Per-name
+    cost attribution is accumulated into name_cost_frac (fraction of
+    pre-trade NAV) and per-rebalance cost_detail rows."""
     sds = sorted(views.keys() | cand.keys())
     # entry date per score date: first cal day >= sd
     cal_dates = list(cal)
@@ -743,6 +754,31 @@ def simulate(views, cand, P, cal, scorer: str,
     records = []
     turnovers = []
     costs = []
+    cost_detail = []
+    name_cost_frac: dict[str, float] = {}
+    # per-date median fallback for names missing from the cost panel
+    cp_med = (cost_panel.median(axis=1) if cost_panel is not None
+              else None)
+    cp_cols = set(cost_panel.columns) if cost_panel is not None else set()
+
+    def _rate(s: str, d: pd.Timestamp) -> float:
+        """Per-side cost fraction for sym s at date d (bps -> frac)."""
+        if s in cp_cols:
+            try:
+                v = cost_panel[s].get(d)
+            except Exception:  # noqa: BLE001
+                v = None
+            if v is not None and np.isfinite(v):
+                return float(v) / 1e4
+        if cp_med is not None:
+            try:
+                m = cp_med.get(d)
+            except Exception:  # noqa: BLE001
+                m = None
+            if m is not None and np.isfinite(m):
+                return float(m) / 1e4
+        return cost_fallback_bps / 1e4
+
     for d in window:
         if d != window[0]:
             r = R.loc[d]
@@ -759,10 +795,12 @@ def simulate(views, cand, P, cal, scorer: str,
             selset = set(sel)
             sells = buys = 0.0
             newpos = {}
+            diffs: dict[str, float] = {}
             for s in set(pos) | selset:
                 cur = pos.get(s, 0.0)
                 tgt = target if s in selset else 0.0
                 diff = tgt - cur
+                diffs[s] = diff
                 if diff < 0:
                     sells += -diff
                 elif diff > 0:
@@ -770,7 +808,28 @@ def simulate(views, cand, P, cal, scorer: str,
                 if tgt > 0:
                     newpos[s] = tgt
             turnover = max(sells, buys)
-            cost = COST_RT * turnover
+            if cost_panel is None:
+                cost = COST_RT * turnover
+            else:
+                cost = 0.0
+                for s, diff in diffs.items():
+                    if diff == 0:
+                        continue
+                    c = abs(diff) * _rate(s, d) * cost_scale
+                    cost += c
+                    if nav_pre:
+                        name_cost_frac[s] = name_cost_frac.get(s, 0.0) \
+                            + c / nav_pre
+                if diffs:
+                    cost_detail.append({
+                        "date": str(d.date()),
+                        "cost_frac": (cost / nav_pre) if nav_pre else 0.0,
+                        "top": sorted(
+                            ((s, round(abs(df) * _rate(s, d)
+                                       * cost_scale / nav_pre, 6)
+                              if nav_pre else 0.0)
+                             for s, df in diffs.items() if df != 0),
+                            key=lambda kv: -kv[1])[:8]})
             cash += sells - buys - cost
             pos = newpos
             costs.append(cost)
@@ -788,6 +847,8 @@ def simulate(views, cand, P, cal, scorer: str,
                         "bench": float(sum(bpos.values()))})
     return {"records": records, "turnovers": turnovers,
             "costs": costs, "sel_by_entry": sel_by_entry,
+            "cost_detail": cost_detail,
+            "name_cost_frac": name_cost_frac,
             "sel_info": {str(k.date()): v for k, v in sel_info.items()}}
 
 
@@ -891,6 +952,16 @@ def main() -> int:
     ap.add_argument("--baseline", default="",
                     help="path to a prior run's JSON to diff against "
                          "(adds a delta section to the report)")
+    ap.add_argument("--cost-panel", default="",
+                    help="path to cost_model_v2 cost_panel.pkl "
+                         "(date x sym bps/side); enables per-name cost "
+                         "re-sims in results['sims_costv2']")
+    ap.add_argument("--cost-scales", default="1,2",
+                    help="comma list of cost multipliers for the "
+                         "per-name re-sims")
+    ap.add_argument("--cost-fallback-bps", type=float, default=15.0,
+                    help="per-side bps used when a name/date is missing "
+                         "from the cost panel and its date median")
     args = ap.parse_args()
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1049,6 +1120,46 @@ def main() -> int:
                           "tr_proxy_yield": (args.tr_proxy_yield
                                              if args.price_mode == "tr"
                                              else None)}}
+    def summarize(sim):
+        if "records" not in sim:
+            return sim
+        p = perf(sim["records"])
+        to = sim["turnovers"]
+        mean_to = (statistics.mean(t[1] for t in to)
+                   if to else None)
+        total_cost = sum(sim["costs"])
+        qp = quarterly_periods(sim["records"],
+                               sim["sel_by_entry"])
+        hits = [q["hit"] for q in qp]
+        hit_by_year = {}
+        for q in qp:
+            y = q["to"][:4]
+            hit_by_year.setdefault(y, []).append(q["hit"])
+        rule_counts = {}
+        for info in (sim.get("sel_info") or {}).values():
+            rule_counts[info["rule"]] = \
+                rule_counts.get(info["rule"], 0) + 1
+        ncf = sim.get("name_cost_frac") or {}
+        return {
+            **p,
+            "n_rebalances": len(to),
+            "mean_one_side_turnover": mean_to,
+            "total_cost_frac": total_cost,
+            "cost_drag_pp_yr": (total_cost / p["years"] * 100
+                                if p.get("years") else None),
+            "quarter_hit_rate": (statistics.mean(hits)
+                                 if hits else None),
+            "quarter_hit_by_year": {
+                y: statistics.mean(v) for y, v in hit_by_year.items()},
+            "quarters": qp,
+            "selections": sim.get("sel_info"),
+            "rule_counts": rule_counts,
+            "n_bench_names_first": (to[0][3] if to else 0),
+            "name_cost_frac_top": dict(
+                sorted(ncf.items(), key=lambda kv: -kv[1])[:15]),
+            "cost_detail": sim.get("cost_detail"),
+        }
+
     sims = {}
     for leg, (cand_map, _bench_map) in legs.items():
         for scorer in scorers:
@@ -1056,47 +1167,45 @@ def main() -> int:
             print(f"sim {key} canonical ...", flush=True)
             sim = simulate(views[leg], cand_map, P, cal,
                            scorer, CANON["gate"], CANON["mos"])
-            if "records" not in sim:
-                sims[key] = sim
+            sims[key] = summarize(sim)
+            s = sims[key]
+            if "total_ret" not in s:
                 continue
-            p = perf(sim["records"])
-            to = sim["turnovers"]
-            mean_to = (statistics.mean(t[1] for t in to)
-                       if to else None)
-            total_cost = sum(sim["costs"])
-            qp = quarterly_periods(sim["records"],
-                                   sim["sel_by_entry"])
-            hits = [q["hit"] for q in qp]
-            # hit rate by year of quarter-end
-            hit_by_year = {}
-            for q in qp:
-                y = q["to"][:4]
-                hit_by_year.setdefault(y, []).append(q["hit"])
-            rule_counts = {}
-            for info in (sim.get("sel_info") or {}).values():
-                rule_counts[info["rule"]] = \
-                    rule_counts.get(info["rule"], 0) + 1
-            sims[key] = {
-                **p,
-                "n_rebalances": len(to),
-                "mean_one_side_turnover": mean_to,
-                "total_cost_frac": total_cost,
-                "cost_drag_pp_yr": (total_cost / p["years"] * 100
-                                    if p.get("years") else None),
-                "quarter_hit_rate": (statistics.mean(hits)
-                                     if hits else None),
-                "quarter_hit_by_year": {
-                    y: statistics.mean(v) for y, v in hit_by_year.items()},
-                "quarters": qp,
-                "selections": sim.get("sel_info"),
-                "rule_counts": rule_counts,
-                "n_bench_names_first": (to[0][3] if to else 0),
-            }
-            print(f"  {key}: total={p['total_ret']*100:+.1f}% "
-                  f"bench={p['bench_ret']*100:+.1f}% "
-                  f"excess={p['excess']*100:+.1f}% "
-                  f"cagr={p['cagr']*100:+.1f}% sharpe={p['sharpe']}",
+            print(f"  {key}: total={s['total_ret']*100:+.1f}% "
+                  f"bench={s['bench_ret']*100:+.1f}% "
+                  f"excess={s['excess']*100:+.1f}% "
+                  f"cagr={s['cagr']*100:+.1f}% sharpe={s['sharpe']}",
                   flush=True)
+
+    # ---- per-name cost re-sims (cost model v2, OPS-2585) ----
+    sims_v2 = {}
+    if args.cost_panel:
+        cp = pd.read_pickle(args.cost_panel)
+        cost_panel = cp.reindex(cal)
+        cov = int(cost_panel.notna().sum().sum())
+        print(f"cost panel {cost_panel.shape} "
+              f"({cov} finite cells) scales={args.cost_scales}",
+              flush=True)
+        scales = [float(x) for x in args.cost_scales.split(",")
+                  if x.strip()]
+        for leg, (cand_map, _bm) in legs.items():
+            for scorer in scorers:
+                for sc_ in scales:
+                    key = f"{leg}:{scorer}@x{sc_:g}"
+                    print(f"sim {key} per-name costs ...", flush=True)
+                    sim = simulate(views[leg], cand_map, P, cal,
+                                   scorer, CANON["gate"], CANON["mos"],
+                                   cost_panel=cost_panel,
+                                   cost_scale=sc_,
+                                   cost_fallback_bps=
+                                   args.cost_fallback_bps)
+                    sims_v2[key] = summarize(sim)
+                    s = sims_v2[key]
+                    if "total_ret" in s:
+                        print(f"  {key}: total={s['total_ret']*100:+.1f}% "
+                              f"excess={s['excess']*100:+.1f}% "
+                              f"cost_drag={s.get('cost_drag_pp_yr')}",
+                              flush=True)
 
     # ---- parameter grid on PIT leg ----
     grid = {}
@@ -1123,6 +1232,15 @@ def main() -> int:
         print(f"grid done scorer={scorer}", flush=True)
 
     results["sims"] = sims
+    results["sims_costv2"] = sims_v2
+    if args.cost_panel:
+        results["params"]["cost_model_v2"] = {
+            "panel": args.cost_panel,
+            "scales": args.cost_scales,
+            "fallback_bps": args.cost_fallback_bps,
+            "note": "per-side bps/1e4 on |delta weight| per name; "
+                    "flat COST_RT=0.004 leg kept in sims[] for "
+                    "comparison"}
     results["grid_pit"] = grid
 
     # TR coverage: join per-symbol return source with how often each
