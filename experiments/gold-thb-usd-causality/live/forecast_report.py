@@ -277,7 +277,7 @@ def tg_send_summary(text):
     if sent:
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         TG_STATE.write_text(json.dumps(
-            {"hash": h, "at": datetime.now(UTC).isoformat()}))
+            {"hash": h, "at": datetime.now(timezone.utc).isoformat()}))
         return "sent"
     return "failed"
 
