@@ -1,7 +1,7 @@
 id: dispatch-auto-re-arm-retry-capped-cards-734426
 title: 'Dispatch: auto re-arm retry-capped cards after cooldown (no silent freezes)'
 column: doing
-updated: 2026-12-15 10:39
+updated: 2026-12-15 10:40
 priority: high
 tags:
 - dispatch
@@ -160,6 +160,13 @@ comms:
     attempt cap: 3h cooldown, ≤2 auto re-arms per human-rearm window, then awaiting_action+alert) and runner-agent
     retry ledger (same bounds, per-host forgive). 12 new tests pass; dry-run over live corpus: all 28 capped cards
     would re-arm 1/2. Writing outcome doc + committing.'
+- at: 2026-12-15 10:40
+  from: devin
+  text: 'done — commit 72a4b735844 on dispatch/20261215-095511-evidence-2026-12-15-ops-2463-p. Both cap systems
+    now cool down 3h, auto re-arm ≤2x per human-rearm window (do=retry semantics), then escalate once via awaiting_action
+    + lifecycle alert. kanban-dispatch also now LOADS held/failed cards (the freeze mechanism). runner-tooling manifest
+    pin bumped for runner-agent.py. 12 new tests + ~300 regression tests OK; dry-run: all 28 live capped cards ->
+    auto re-arm 1/2. Outcome doc: dispatch-outcome-202612'
 claim:
   since: 2026-12-15 09:54
   session: 20261215-095511-evidence-2026-12-15-ops-2463-p
