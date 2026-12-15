@@ -23,7 +23,7 @@ Candidate record adds (OPS-2607):
   ticker_hint  instruments the candidate likely maps to; promote uses
                it to pre-fill catalog baskets
 
-Run: python3 news_event_feeds.py [--hours N] [--dry-run]
+Run: python3 news_event_feeds.py [--dry-run]
      [--market th|us] [--no-stocks] [--digest]
 State: data/news_candidates_seen.txt (normalized-title dedupe,
 persists across runs on the job host).
