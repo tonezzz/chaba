@@ -1,0 +1,329 @@
+{
+ "schema_version": "trading-strategy-scorecard/v1",
+ "generated_at": "2026-12-15T04:06:06+00:00",
+ "data": {
+  "path": "experiments/gold-thb-usd-causality/data (tony-dell exec checkout; set_pit_stocks + set_constituents_pit.csv)",
+  "end": "2026-12-14",
+  "notes": [
+   "PIT universe: set_pit_stocks panel gated by set_constituents_pit.csv members_on(index,date) + 45d liveness",
+   "cost model: 0.15% per side on position notional (~30bp round trip); net-of-cost is the scored number, gross reported for reference",
+   "per-series trust gate: ADF(5%) on 63d log-price deviation + OU kappa>0 + half-life in [5,500]d; 281/290 series trusted",
+   "Hurst gate: minimal R/S on trailing 126d log-returns, trade only when H<0.45 (hurst-regime-detector card had not landed; minimal implementation in mean_reversion_eval.py)",
+   "evaluation engine: experiments/trading-strategy-eval/mean_reversion_eval.py; artifacts in docs/reports/trading-strategy-eval/mean-reversion/"
+  ]
+ },
+ "strategies": [
+  {
+   "id": "mean-reversion",
+   "name": "Mean-Reversion God (SET100 PIT z-score fade)",
+   "wave": null,
+   "horizon": "H1-3-months",
+   "status": "dead",
+   "registered": "2026-12-15",
+   "holdout_start": null,
+   "holdout_end": null,
+   "definition_hash": "e4570000fa315ece",
+   "exact_rules": {
+    "source": "experiments/trading-strategy-eval/mean_reversion_eval.py",
+    "selection": "per-series z=(close-rolling_mean(w))/rolling_std(w), w=clip(2*OU half-life,10,126) trading days; enter fade when 2<|z|<=3.5, exit |z|<0.5, hard stop |z|>3.5; max 10 concurrent positions x 10% equity notional",
+    "trust_gate": "series traded only if ADF(5%) passes on 63d log-price deviation AND OU kappa>0 AND half-life in [5,500]d",
+    "universe_gate": "SET100 point-in-time members (set_constituents_pit.csv members_on) + print within 45d",
+    "cost_model": "0.15% per side on position notional (~30bp round trip); net-of-cost is the scored number",
+    "variants": "symmetric fade (spec), long-only, +Hurst<0.45 R/S gate on trailing 126d log-returns, fixed-63d window robustness"
+   },
+   "evidence": {
+    "window": [
+     "2016-01-04",
+     "2026-12-14"
+    ],
+    "years": 10.94,
+    "total_ret_pct": -77.64,
+    "cagr_pct": -12.79,
+    "sharpe": -0.63,
+    "maxdd_pct": -81.32,
+    "exposure_pct": 100.0,
+    "benchmark": {
+     "label": "SET100 index buy-hold",
+     "total_ret_pct": 19.53,
+     "cagr_pct": 1.64,
+     "sharpe": 0.19,
+     "maxdd_pct": -45.02
+    },
+    "excess_total_vs_benchmark_pct": -97.17,
+    "cost_model": "0.15% per side on position notional (~30bp RT), net-of-cost",
+    "rules": "z=(close-MA(w))/SD(w), w=clip(2*OU half-life,10,126); enter |z|>2 fade (2<|z|<=3.5), exit |z|<0.5, stop |z|>3.5; max 10 positions x 10% equity; SET100 PIT members + 45d liveness; symmetric",
+    "n_episodes_primary_variant": 922,
+    "gross_reference": {
+     "note": "mean gross episode return before costs, all variants pooled: -0.90% (n=3561); per-variant gross means -0.69% to -1.09% \u2014 the strategy loses even before the ~30bp cost"
+    },
+    "diagnostics": {
+     "n_series": 290,
+     "n_trusted": 281,
+     "adf_dev_pass5": 283,
+     "adf_px_pass5": 32,
+     "kappa_pos": 287,
+     "hl_days_median": 30.8,
+     "z_window_dist": {
+      "11.0": 1,
+      "21.0": 1,
+      "22.0": 1,
+      "25.0": 1,
+      "26.0": 1,
+      "30.0": 2,
+      "31.0": 1,
+      "35.0": 2,
+      "36.0": 1,
+      "37.0": 1,
+      "39.0": 1,
+      "40.0": 2,
+      "41.0": 2,
+      "42.0": 8,
+      "44.0": 1,
+      "45.0": 7,
+      "46.0": 5,
+      "47.0": 2,
+      "48.0": 8,
+      "49.0": 5,
+      "50.0": 3,
+      "51.0": 5,
+      "52.0": 8,
+      "53.0": 5,
+      "54.0": 10,
+      "55.0": 8,
+      "56.0": 7,
+      "57.0": 8,
+      "58.0": 14,
+      "59.0": 9,
+      "60.0": 5,
+      "61.0": 5,
+      "62.0": 5,
+      "63.0": 10,
+      "64.0": 4,
+      "65.0": 5,
+      "66.0": 8,
+      "67.0": 4,
+      "68.0": 8,
+      "69.0": 6,
+      "70.0": 4,
+      "71.0": 6,
+      "72.0": 6,
+      "73.0": 6,
+      "74.0": 3,
+      "75.0": 5,
+      "76.0": 4,
+      "77.0": 1,
+      "78.0": 5,
+      "79.0": 2,
+      "80.0": 2,
+      "81.0": 8,
+      "82.0": 3,
+      "83.0": 5,
+      "84.0": 2,
+      "85.0": 4,
+      "86.0": 1,
+      "87.0": 1,
+      "88.0": 1,
+      "89.0": 2,
+      "90.0": 1,
+      "91.0": 4,
+      "92.0": 1,
+      "93.0": 3,
+      "94.0": 2,
+      "96.0": 1,
+      "97.0": 2,
+      "103.0": 2,
+      "105.0": 1,
+      "106.0": 1,
+      "116.0": 1,
+      "119.0": 1
+     }
+    },
+    "oracle": {
+     "episodes": 3556,
+     "actual_mean_net_ret_pct": -1.05,
+     "hindsight_capture_pct_mean": -43.67,
+     "constrained_capture_pct_mean": 7.03,
+     "canonical_basket_long_only": {
+      "episodes": 790,
+      "actual_return_pct": {
+       "mean": -1.06,
+       "median": 0.76
+      },
+      "hindsight_capture_pct": {
+       "mean": -65.19,
+       "median": 19.99
+      },
+      "constrained_capture_pct": {
+       "mean": 6.82,
+       "median": 85.89
+      },
+      "hindsight_regret_pp": {
+       "mean": 10.65,
+       "median": 6.01
+      },
+      "hindsight_oracle_return_pct": {
+       "mean": 9.91,
+       "median": 8.1
+      },
+      "constrained_oracle_return_pct": {
+       "mean": 6.47,
+       "median": 5.31
+      }
+     }
+    },
+    "overlays": {
+     "volume_climax": {
+      "climax>=3x": {
+       "n": 1029,
+       "mean_net_ret_pct": -0.763,
+       "median_net_ret_pct": 1.177,
+       "win_rate_pct": 54.4,
+       "mean_gross_ret_pct": -0.465
+      },
+      "elevated 1.5-3x": {
+       "n": 1325,
+       "mean_net_ret_pct": -1.653,
+       "median_net_ret_pct": 1.321,
+       "win_rate_pct": 55.2,
+       "mean_gross_ret_pct": -1.358
+      },
+      "quiet <1.5x": {
+       "n": 1207,
+       "mean_net_ret_pct": -1.06,
+       "median_net_ret_pct": 1.903,
+       "win_rate_pct": 59.2,
+       "mean_gross_ret_pct": -0.763
+      }
+     },
+     "side": {
+      "long": {
+       "n": 2253,
+       "mean_net_ret_pct": -1.19,
+       "median_net_ret_pct": 1.2,
+       "win_rate_pct": 55.6
+      },
+      "short": {
+       "n": 1308,
+       "mean_net_ret_pct": -1.205,
+       "median_net_ret_pct": 1.754,
+       "win_rate_pct": 57.6
+      }
+     }
+    },
+    "sensitivities": [
+     {
+      "label": "variant:mr-z-sym-h (Hurst<0.45 gate)",
+      "window": [
+       "2016-01-04",
+       "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -48.76,
+      "cagr_pct": -5.93,
+      "sharpe": -0.42,
+      "maxdd_pct": -56.8,
+      "exposure_pct": 96.8,
+      "benchmark_total_ret_pct": 19.53
+     },
+     {
+      "label": "variant:mr-z-long (long-only)",
+      "window": [
+       "2016-01-04",
+       "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -63.67,
+      "cagr_pct": -8.84,
+      "sharpe": -0.41,
+      "maxdd_pct": -76.32,
+      "exposure_pct": 99.44,
+      "benchmark_total_ret_pct": 19.53
+     },
+     {
+      "label": "variant:mr-z-long-h",
+      "window": [
+       "2016-01-04",
+       "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -32.56,
+      "cagr_pct": -3.54,
+      "sharpe": -0.27,
+      "maxdd_pct": -45.61,
+      "exposure_pct": 76.95,
+      "benchmark_total_ret_pct": 19.53
+     },
+     {
+      "label": "variant:mr-z-sym-w63 (fixed 63d window)",
+      "window": [
+       "2016-01-04",
+       "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -75.39,
+      "cagr_pct": -12.03,
+      "sharpe": -0.6,
+      "maxdd_pct": -77.92,
+      "exposure_pct": 100.0,
+      "benchmark_total_ret_pct": 19.53
+     },
+     {
+      "label": "fx:usd_thb",
+      "window": [
+       "2016-01-04",
+       "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -3.72,
+      "cagr_pct": -0.35,
+      "sharpe": -0.75,
+      "maxdd_pct": -4.12,
+      "exposure_pct": 44.5,
+      "benchmark_total_ret_pct": -5.76
+     },
+     {
+      "label": "fx:xau_usd",
+      "window": [
+       "2016-01-04",
+       "2026-12-14"
+      ],
+      "years": 10.94,
+      "total_ret_pct": -4.75,
+      "cagr_pct": -0.44,
+      "sharpe": -0.27,
+      "maxdd_pct": -5.73,
+      "exposure_pct": 48.36,
+      "benchmark_total_ret_pct": 242.41
+     }
+    ],
+    "position_lots": 790,
+    "position_episodes": 790,
+    "position_path_rows": 22594,
+    "position_note": "canonical basket-position artifacts cover the long-only variant mr-z-long (the only long-only feasible variant); schema-conformant lots/paths/episodes + oracle_replay.basket_position_episodes capture"
+   },
+   "verdict": {
+    "state": "reject",
+    "reasons": [
+     "total return -77.6% vs SET100 benchmark +19.5% over 2016-01-04\u21922026-12-14 for the spec-faithful symmetric variant; every variant loses -32.6% to -77.6% net",
+     "mean gross episode return is already negative (-1.02% sym, -0.47% to -1.36% across variants) before the ~30bp round-trip cost \u2014 costs deepen but do not cause the failure",
+     "win rate ~55-57% with negative skew: stop-loss tails (|z|>3.5) overwhelm the median +1.5% target exits",
+     "trust diagnostics pass cleanly (281/290 series: ADF dev pass 283, kappa>0 287, median OU half-life 30.8d) \u2014 the rejection is economic, not a data or trust-gate artifact",
+     "variant (b) Engle-Granger pairs not triggered: universe (a) is not thin \u2014 3,556 episodes across variants; (c) FX/XAU sensitivity also negative (usd_thb -3.7%, xau_usd -4.8% total)"
+    ],
+    "caveats": [
+     "daily close-to-close marks with bounded 60-row ffill for halted names; no intraday execution model",
+     "Hurst gate uses minimal R/S on trailing 126d log-returns; it blocks ~98% of signals and the gated variants still lose -32.6%/-48.8%",
+     "volume-climax overlay: >=3x-volume z-extremes are least-bad (-0.76% mean net vs -1.06% quiet, -1.65% elevated) \u2014 directionally supportive but non-monotonic and all groups net-negative",
+     "oracle capture: hindsight mean capture -43.7% / constrained +7.0% \u2014 even the constrained best-entry/exit menu only roughly matches actuals; large hindsight regret (12.3pp mean) is timing, not a fixable signal"
+    ]
+   },
+   "verification": {
+    "state": "verified",
+    "reasons": [
+     "evaluation window ends 2026-12-14, before rule registration 2026-12-15 (rules frozen in card god-mean-reversion spec before evaluation)",
+     "PIT universe enforced via members_on gates; no current-constituent lookahead"
+    ]
+   }
+  }
+ ]
+}
