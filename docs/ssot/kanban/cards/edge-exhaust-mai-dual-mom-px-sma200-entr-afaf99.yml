@@ -1,0 +1,25 @@
+id: edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99
+title: 'Edge-exhaust: MAI dual-mom px>=sma200 entry-gated variant — register as separate candidate'
+column: backlog
+updated: 2026-12-15 16:37
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- set
+- research
+- backtest
+spec: 'Found during edge-exhaust-mai-dual-mom (OPS-2536): adding an entry gate px>=sma200 to the MAI dual-mom rule
+  yields +97.3%/Sharpe 0.76/maxDD -15.2% on 5 round-trips (10 trade events) vs canonical +75.1%/0.63/54 RT — this
+  is the delta behind the earlier unfaithful external re-implementation. The live rule (live/set_paper_trade.py)
+  and original research/set_backtest.py D_dual_mom have NO entry SMA gate — 50/54 canonical entries occur below
+  sma200. The gated variant is a DIFFERENT strategy: better in-sample but only 5 RT (even less statistically meaningful;
+  would also fail DSR). If pursued: register it as its own candidate in experiments/trading-strategy-eval (registry
+  + scorecard), give it a separate OOS ledger tag, and evaluate honestly — do NOT patch the live rule silently.
+  Full numbers: docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.{md,json} (wrong_variant_entry_px_ge_sma).'
+note: follow-up from edge-exhaust-mai-dual-mom dispatch 2026-12-15
+ref: OPS-2567
+comms:
+- at: 2026-12-15 16:37
+  from: devin
+  text: card captured via board-api
