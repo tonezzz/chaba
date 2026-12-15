@@ -1,6 +1,6 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
-column: doing
+column: backlog
 updated: 2026-12-16 03:26
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
@@ -654,9 +654,19 @@ comms:
 - at: 2026-12-16 03:26
   from: chaba
   text: started devin-task-mcp-devin-lane-coverage-1797366372 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-16 03:26
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 -coverage staged
+    read-only profile. | devin-tas — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-16 03:26
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-16 03:26
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-16 03:56'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -698,21 +708,20 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; concurrency_cap:1>=1 | exit=2
-    -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797355448.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-mcp-devin-lane-cover'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 -coverage staged read-only
+    profile. | devin-task-mcp-devin-lane-coverage-1797366372.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+    | devin-task-mcp-devin-lane-coverage-1797366372.service'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 18:47
   queued_at: 1797355506
-  result: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; concurrency_cap:1>=1 | exit=2 -coverage
-    staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797355448.service: Main process exited, code=exited,
-    status=2/INVALIDARGUMENT | devin-task-mcp-devin-lane-coverage-1797355448.servi'
+  result: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 -coverage staged read-only profile.
+    | devin-task-mcp-devin-lane-coverage-1797366372.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+    | devin-task-mcp-devin-lane-coverage-1797366372.service: Failed with result'
   runner: idc02
   task_id: mcp-devin-lane-coverage-1797366372
 claim:
   since: 2026-12-16 03:26
-  session: mcp-devin-lane-coverage-1797366372
 requests:
 - id: the-previous-execution-failed-795196
   ask: The previous execution failed with 'exit=2 -coverage staged read-only profile' because the runner used the
