@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: backlog
-updated: 2026-12-15 09:05
+updated: 2026-12-15 09:18
 priority: high
 tags:
 - timer-alert
@@ -298,6 +298,11 @@ comms:
 - at: 2026-12-15 09:05
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:35'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2)'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -349,11 +354,12 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 17:22
-    zero_commit: 2026-12-14 16:18
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797300293.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797300293.service'
+    zero_commit: 2026-12-15 09:18
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797300293.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797300293.service:
     Failed with result'
+  verified: false
 claim:
   since: 2026-12-15 09:04
