@@ -1,0 +1,101 @@
+{
+ "_doc": "contract-intel source registry — every upstream the pipeline can draw from, its verified access method, status, and coverage. Tony's 2026-12-14 scope expansion: coverage = ALL projects (gov + private), and the system must expand systematically — adding coverage means adding/updating a row here (or a collector that reads it), never ad-hoc scripts. Status: live | degraded | blocked | planned.",
+ "generated": "2026-12-15",
+ "sources": [
+  {
+   "id": "govradar-egp",
+   "name": "GovRadar e-GP mirror (Department of Comptroller General procurement)",
+   "url": "https://www.gov-radar.app",
+   "collector": "contract_govradar.py",
+   "status": "live",
+   "verified": "2026-12-15",
+   "method": "plain HTTPS GET, server-rendered Next.js; .tn-row anchors carry name/stage-pill/agency/dates/value; award rows also carry winner + agreed price. Rate limit: ~1 req/15s sustained, 403 on bursts (60s+ penalty) — collector paces 15s + 60/90/120s backoff.",
+   "coverage": "all e-GP agencies/categories; stage pages tor|invite|awarded x newest ~50 each per day; --full adds category pages, --deep adds construction sub-groups",
+   "gaps": "bidder lists + PDF docs are Pro-paywalled (winners on award rows are free); pagination beyond ~50/stage not yet mapped; historical depth accrues daily",
+   "yields_types": ["bid_notice", "award", "program_announcement"]
+  },
+  {
+   "id": "egp-official",
+   "name": "Official e-GP (gprocurement.go.th / process3-5.gprocurement.go.th)",
+   "url": "https://www.gprocurement.go.th/wps/portal/egp/",
+   "collector": null,
+   "status": "blocked",
+   "verified": "2026-12-15",
+   "method": "F5 BIG-IP ASM cookie challenge (f5_cspm) + Java webapp (procsearch.sch, tis-620); needs headed-browser session like the SET Incapsula pattern",
+   "coverage": "canonical source — bidder lists, full award docs, contract registers gov-radar lacks",
+   "gaps": "not collected; would upgrade award detail (all bidders, not just winner)",
+   "followup": "playwright collector on tony-dell reusing fetch_set_bulk warm-session pattern; candidate card"
+  },
+  {
+   "id": "set-news",
+   "name": "SET company announcements (material disclosures)",
+   "url": "https://www.set.or.th/th/market/news-and-alert/news",
+   "collector": "contract_set_news.py",
+   "status": "live",
+   "verified": "2026-12-13 (enum_set_filings.py); endpoint shape re-verified by job run",
+   "method": "xvfb-run + playwright headed Chrome on tony-dell (Incapsula); page-context fetch of /api/set/news/search?symbol=<T>&perPage=20&page=N&fromDate&toDate&lang=th + /api/set/stock/<t>/overview for names",
+   "coverage": "watch universe only (~39 .BK names): contract-keyword headlines, rolling window (default 14d)",
+   "gaps": "keyword-filtered — non-contract disclosures skipped by design; value_thb rarely disclosed in headline (detail endpoint has attachments, not parsed yet)",
+   "yields_types": ["material_disclosure"]
+  },
+  {
+   "id": "rss-thestandard",
+   "name": "The Standard RSS",
+   "url": "https://thestandard.co/feed/",
+   "collector": "contract_rss.py",
+   "status": "live",
+   "verified": "2026-12-15",
+   "method": "plain GET RSS 2.0, keyword filter (TH contract/project terms)",
+   "coverage": "latest ~15-50 items/feed per run; daily cadence captures the flow",
+   "gaps": "RSS window is shallow — no history; English-translated wires may carry contract news SET filings miss",
+   "yields_types": ["news_context"]
+  },
+  {
+   "id": "rss-bangkokpost",
+   "name": "Bangkok Post Business RSS",
+   "url": "https://www.bangkokpost.com/rss/data/business.xml",
+   "collector": "contract_rss.py",
+   "status": "live",
+   "verified": "2026-12-15",
+   "method": "plain GET RSS 2.0, keyword filter (EN contract/project terms)",
+   "coverage": "latest business headlines; English names match the watch universe directly",
+   "gaps": "same shallow RSS window",
+   "yields_types": ["news_context"]
+  },
+  {
+   "id": "boi-promotions",
+   "name": "BOI promoted-projects list (FDI factories/hotels/malls/airports)",
+   "url": "https://www.boi.go.th",
+   "collector": null,
+   "status": "blocked",
+   "verified": "2026-12-15 (attempt-4 recon on sibling FDI card: BOI site blocks scripted access)",
+   "method": "unknown — likely needs browser or manual seed; news RSS partially covers BOI announcements",
+   "coverage": "project approvals BEFORE construction — earliest signal in the chain",
+   "gaps": "owned by sibling card fdi-project-announcement-sector-impact (OPS-2446 lane); contract-intel catalog schema already carries project_type+lifecycle for it",
+   "followup": "coordinate with FDI card; shared catalog is the intended home"
+  },
+  {
+   "id": "sector-authorities",
+   "name": "Sector regulators/authorities (MRTA, EXAT, port/airport, EPPO)",
+   "url": null,
+   "collector": null,
+   "status": "planned",
+   "verified": null,
+   "method": "per-authority recon needed — most publish announcement pages; some have RSS",
+   "coverage": "mega-program announcements before tenders appear (transit lines, expressways, airports)",
+   "gaps": "not started; each authority = one sources.json row + thin parser",
+   "followup": "next expansion card — start with EXAT (motorway program) + MRTA (Orange Line)"
+  },
+  {
+   "id": "set-pit-sectors",
+   "name": "SET sector classification (match enrichment, not a source)",
+   "url": null,
+   "collector": "fetch_set_sectors.py (gold-thb-usd-causality)",
+   "status": "live",
+   "verified": "2026-12",
+   "method": "data/set_pit_sectors.csv on the exec checkout — symbol->sector/industry (fine+coarse); contract_scan.py joins it for sector_tags on symbol-matched events",
+   "coverage": "all SET names; CURRENT snapshot (not PIT) — disclosed in reports",
+   "gaps": "non-SET symbols (agencies, private winners) keep keyword-assigned tags"
+  }
+ ]
+}
