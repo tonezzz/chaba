@@ -1,0 +1,47 @@
+id: opencode-lane-s3-promotion-execute
+title: 'Execute decision C: promote opencode lane S0→S3 for free read-only/report dispatch'
+column: backlog
+updated: 2026-12-15 20:13
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- cost
+spec: 'Tony decided option C on opencode-lane-promotion-decision (answered 2026-12-15 19:57): hybrid — promote the
+  opencode lane only to S3 (read_only + report task classes on free/local models); branch_code/artifact_write stays
+  on devin permanently, no S4/S5 evaluation.
+
+
+  Evidence base: docs/ssot/jobs/devnest/2026-12-15-opencode-lane-promotion-decision-analysis.yml — ~20% of last-30d
+  devin dispatch sessions (≈230-315/30d, ~0.8-1.1B tokens/mo order-of-magnitude) are read-only/report-shaped and
+  S3-eligible.
+
+
+  Current state: lane sits at S0 on idc02 after the 2026-12-14 evidence reset (OPS-2102); prior S2 run-dir evidence
+  was destroyed (untracked) — this is a clean re-pilot. Stage is host-local at ~/.local/state/opencode-lane/stage.json
+  per host; prior stall + repair history in opencode-lane-s2-stuck-promotion-blocked (done) and docs/kb/auto-kb-20261125-opencode-lane-gate-runbook.md.
+  Gate code: scripts/devnest/lane_gate.py + opencode_profiles.py.
+
+
+  Work: (a) sanity-check lane_gate.py review path post-fix (resolve_independent_reviews FileNotFoundError was repaired
+  in the S2-stall card); (b) S0→S1: run supervised read-only canary jobs on real report-class cards (heartbeat file
+  required, S1 quota 15, concurrency 1); (c) S1→S2: 5-job pilot — EACH job needs an independent_devin verification
+  session (~5 devin sessions of cost; this was budgeted into decision C); (d) S2→S3: satisfy promote_gate (10-20
+  sampled jobs @≥80% verified per lane_gate rules); (e) repeat per host that serves free_lane dispatches — check
+  the runner map before assuming one host''s stage.json covers the fleet.
+
+
+  Guardrails: do NOT route gate/promotion traffic through the live lane while qualifying (host-local evidence is
+  append-only — pollution is permanent); mutating commands must stay denied at S3 (the October rollback was real
+  — mutating commands escaped a read-only profile); keep branch_code envelopes off opencode entirely (classifier-staging-impossible-envelopes
+  is done — verify staging still behaves).
+
+
+  Done-when: stage.json current_stage=S3 on each free_lane-serving host; ≥1 real free_lane read-only/report card
+  completes with executor=opencode and verified comms; dated *-promotion-review.{json,md} pair committed under evals/opencode-lane/;
+  card comms carry the evidence.'
+ref: OPS-2610
+comms:
+- at: 2026-12-15 20:13
+  from: tony
+  text: card captured via board-api
