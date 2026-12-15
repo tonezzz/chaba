@@ -1,7 +1,7 @@
 id: set-sector-momentum-dollar-neutral-long-0bda5d
 title: SET sector momentum — dollar-neutral long-short variant for FLAT regime
-column: doing
-updated: 2026-12-15 19:42
+column: review
+updated: 2026-12-15 19:57
 tags:
 - trading-strategy-eval
 - set
@@ -67,9 +67,44 @@ comms:
   text: Started. Staged PIT data (set_pit_stocks 295 files, set.csv, set_pit_sectors.csv) into worktree; writing
     research/set_sector_ls.py reusing set_sector_rotation panels — LS tercile spread net of asymmetric long/short
     costs, conditioned on SET trailing-6m regime, vs the gated LO ledger.
+- at: 2026-12-15 19:53
+  from: devin
+  text: 'Done. Hypothesis REJECTED: fine mom12 LS spread is -5.25%/yr gross in SET-mom6-down regimes, negative net
+    at all cost levels — FLAT gate is not a long-only-beta artifact. BUT gated LS is better risk-adjusted: +405.8%/Sharpe
+    0.75/maxDD -25.8% vs LO gated +358.3%/0.55/-44.1% (asym 15/45 short still 0.65). Short-leg implementability
+    is the binding caveat (Thai short-sale list; CFD/ETF-pair feasibility check suggested as follow-up). Registered
+    sector-mom12-ls as status=candidate in strategy-registry'
+- at: 2026-12-15 19:57
+  from: tony-dell
+  text: 'finished (ok): exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-194101-origin-2026-12-15-scan'
+- at: 2026-12-15 19:57
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 19:57
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-25691215-194101-origin-2026-12-15-scan-sector-'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 1 le'
+- at: 2026-12-15 19:57
+  from: chaba
+  text: pushed dispatch/25691215-194101-origin-2026-12-15-scan-sector- to origin
+- at: 2026-12-15 19:57
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 19:57
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 90.8s)
+- at: 2026-12-15 19:57
+  from: chaba
+  text: auto-merged de57b75f (dispatch/25691215-194101-origin-2026-12-15-scan-sector-) → origin/master
+- at: 2026-12-15 19:57
+  from: chaba
+  text: 'worktree kept: dirty — 2 uncommitted file(s)'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -77,6 +112,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691215-194101-origin-2026-12-15-scan-sector-
+  result: 'exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-194101-origin-2026-12-15-scan-sector-.service:
+    Consumed 5min 52.105s CPU time over 12min 49.245s wall clock time, 1.2G memory peak, 749.8M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-15 19:40
-  session: 25691215-194101-origin-2026-12-15-scan-sector-
+review_kind: verify

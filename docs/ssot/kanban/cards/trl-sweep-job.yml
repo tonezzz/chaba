@@ -1,7 +1,7 @@
 id: trl-sweep-job
 title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
 column: backlog
-updated: 2026-12-15 19:24
+updated: 2026-12-15 19:55
 brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
   trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
   exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
@@ -28,3 +28,9 @@ comms:
 - at: 2026-12-15 19:24
   from: devin
   text: card captured via board-api
+- at: 2026-12-15 19:55
+  from: devin
+  text: 'TRIPWIRE (add to spec): the sweep must self-limit — if weekly runtime exceeds 30min OR the stall digest
+    flags >50% of mapped cards as stalled, collapse stages 1-5 into a single ''eval'' stage and file a card noting
+    the process overhead is exceeding its value. Guardrail against TRL becoming the bureaucracy it was designed
+    to prevent.'
