@@ -1,7 +1,7 @@
 id: devins-lane-serialization-global-concurr-9b0ff1
 title: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
 column: doing
-updated: 2026-12-15 11:58
+updated: 2026-12-15 12:06
 priority: high
 tags:
 - dispatch
@@ -75,6 +75,12 @@ comms:
     cards burn dispatch attempts on admission refusals for ; idc02''s kanban-dispatch.service was a linked unit
     running a stale scripts/-only ; [news-jobs-duplicate-timers-cleanup] VERIFY DONE on idc02 dispatch. Live state
     c; Always read the card''s comms first on a retry: a parallel dis'
+- at: 2026-12-15 12:06
+  from: devin
+  text: 'attempt 1 in progress: mapped the claim lanes — kanban-dispatch (idc03, file-claim) + runner-agent (fleet,
+    /action claim) both funnel to devin-dispatch; fleet brake (/brake) exists but kanban-dispatch neither posts
+    nor reads it, and no global concurrency cap exists. Implementing: board-api /devin-lane semaphore (cap+staggered
+    release+daily metrics), wired into both claim lanes.'
 claim:
   since: 2026-12-15 11:57
   session: 20261215-115801-tony-directive-2026-12-15-what
