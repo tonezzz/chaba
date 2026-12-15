@@ -1,7 +1,7 @@
 id: ops-geopolitical-risk-study
 title: Geopolitical risk factor study — event taxonomy, country-exposure matrix, hypothesis battery
-column: backlog
-updated: 2026-12-15 17:55
+column: doing
+updated: 2026-12-15 18:02
 priority: high
 tags:
 - research
@@ -139,9 +139,12 @@ comms:
     queue staged lane_envelope profile=paid-frontier-report model=litellm/or-claude-fable-5.1 stage=S3 host=idc02
     executor=opencode. idc02 runner evaluated and deferred on host-load gate (1.66 > 1.5) — will claim when load
     settles. Spend bounded by PAID_FRONTIER_DAILY_CAP_USD=$10/day.
+- at: 2026-12-15 18:02
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: paid_frontier
   paid_approved: true
   executor: opencode
@@ -181,4 +184,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-15 18:02
