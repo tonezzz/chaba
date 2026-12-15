@@ -700,6 +700,14 @@ def render_tg(d: dict) -> str:
     kill = (vt.get("kill") or {}).get("status")
     if kill and kill != "alive":
         warns.append(f"VI-TH kill={kill}")
+    try:
+        sug_date = (d["signals"].get("set_suggestions") or {}
+                    ).get("screen_date")
+        if sug_date and sug_date < (date.fromisoformat(d["date"])
+                                    - timedelta(days=4)).isoformat():
+            warns.append(f"SET screen stale @{sug_date}")
+    except Exception:
+        pass
     if s.get("source") == "tns-statement+settlement-sync":
         age = s.get("sync_age_days")
         if age is not None and age > 10:
