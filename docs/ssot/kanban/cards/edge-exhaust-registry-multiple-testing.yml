@@ -1,7 +1,7 @@
 id: edge-exhaust-registry-multiple-testing
 title: 'Edge-exhaustion: multiple-testing / deflated-Sharpe accounting across strategy registry'
 column: doing
-updated: 2026-12-15 14:32
+updated: 2026-12-15 14:37
 brief: ~9 registered strategies x multiple variants each have been tried; the best survivors (MAI dual-mom Sharpe
   0.63, sector-mom12 0.55) may be within the expected max of pure noise. Quantify the multiple-testing bar every
   candidate must clear.
@@ -80,6 +80,13 @@ comms:
   text: 'picked up (BEN-2540): census in progress — registry 9 strategies, wave1 scorecards, eval_mtf 15-grid, gold
     books, VI shadow books, signal-screen grids (~1.5k cells), research grids (trended 39, jump-hazard ~20, VI backtests
     ~10). Next: deflated-Sharpe impl + survivor table.'
+- at: 2026-12-15 14:37
+  from: devin
+  text: 'done (BEN-2540, commit 1627b8a5930 on dispatch branch). Census: ~1,005 scored variants / ~2,124 runs across
+    8 families (registry+wave1 ~50, eval_mtf 15, gold books+research ~86, signal screens 624 cells, VI ~45, misc
+    ~185). Implemented Bailey-Lopez de Prado DSR (deflated_sharpe.py, verified vs closed-form). RESULT: NO survivor
+    clears DSR>=0.95 at ANY N — even N=5: MAI 0.63->DSR 0.81, sector-mom12 0.55->0.89, gold base 0.69->0.88, gold
+    sm2-mh730 0.75->0.91; at census N~1000 required Sharpe ~1.1-1'
 claim:
   since: 2026-12-15 14:27
   session: 20261215-142819-repo-chaba-experiments-trading
