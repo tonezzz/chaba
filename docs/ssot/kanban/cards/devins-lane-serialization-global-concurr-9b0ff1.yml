@@ -1,7 +1,7 @@
 id: devins-lane-serialization-global-concurr-9b0ff1
 title: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
 column: doing
-updated: 2026-12-15 12:06
+updated: 2026-12-15 12:35
 priority: high
 tags:
 - dispatch
@@ -81,6 +81,12 @@ comms:
     /action claim) both funnel to devin-dispatch; fleet brake (/brake) exists but kanban-dispatch neither posts
     nor reads it, and no global concurrency cap exists. Implementing: board-api /devin-lane semaphore (cap+staggered
     release+daily metrics), wired into both claim lanes.'
+- at: 2026-12-15 12:35
+  from: devin
+  text: 'implementation complete + tests green: board-api /devin-lane semaphore (cap=1 default, per-host sha1 stagger
+    60-300s after brake expiry, devin-family /brake mirror with hold_s accounting, per-ICT-day metrics), runner-agent
+    acquire-before-claim + presence/release, kanban-dispatch slot gate + acquire/revert. 22 new tests pass; claim_pass
+    suites made hermetic vs live fleet brake. committing next.'
 claim:
   since: 2026-12-15 11:57
   session: 20261215-115801-tony-directive-2026-12-15-what
