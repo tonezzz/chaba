@@ -1,0 +1,50 @@
+id: re-mint-exhausted-openrouter-bench-key-r-b255fe
+title: Re-mint exhausted OpenRouter bench key — restore paid_frontier lane (or-claude-fable-5.1 403s fleet-wide)
+column: backlog
+updated: 2026-12-15 12:00
+priority: high
+tags:
+- litellm
+- openrouter
+- dispatch
+- cost
+spec: 'Found 2026-12-15 during opencode-models verification sweep. paid_frontier lane model litellm/or-claude-fable-5.1
+  returns HTTP 403 on ALL hosts (verify state: tony-omen fails=30 dis=True, idc02 fails=3 dis=True, tony-dell fails=2,
+  con01 fails=2; only idc03 got 2 oks — per-key route view). SSOT ssot.llm-gateway.yml documents root cause: OPENROUTER_BENCH_API_KEY
+  exhausted — usage $30.002 vs limit $30, limit_remaining 0 (verified 2026-12-09 via OR /api/v1/auth/key); every
+  bench-key or-* leg hard-fails until re-mint. or-deepseek-v4-flash and other bench-key or-* entries fail the same
+  way.
+
+
+  BLOCKS: OPS-2523 paid_frontier fallback decision — options A/C are not viable until this lane actually answers.
+
+
+  WORK: (1) determine re-mint path — OR dashboard mint is likely Tony/manual (rotate-or-key.sh handles the FLEET
+  key only, requires Tony mint at openrouter.ai/keys); check whether bench key can be re-minted via OR API or whether
+  it needs dashboard + budget top-up; (2) if mintable by agent: mint new bench key with same $30/30d budget + model
+  allowlist (or-claude-fable-5.1, or-deepseek-v4-flash, or-gemini-*-preview set per ssot.llm-gateway.yml), update
+  litellm.env on idc02 (gateway host since OPS-1931 migration), restart litellm, verify probes go green; (3) if
+  Tony-required: file a request on this card with exact dashboard steps; (4) update ssot.llm-gateway.yml bench-key
+  entry after restore.
+
+
+  DONE WHEN: litellm/or-claude-fable-5.1 probes return oks on >=3 hosts in ocb-model-verify state, paid_frontier
+  lane verified claimable, SSOT updated. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+ref: OPS-2528
+comms:
+- at: 2026-12-15 12:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 12:00
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-15 12:00
+  from: devin
+  text: queued for processing
+claim: {}
