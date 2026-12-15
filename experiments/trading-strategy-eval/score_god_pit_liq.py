@@ -310,7 +310,7 @@ def main():
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    P, L, _bench_csv_unused, raw_close = sw.load_stock_panel(
+    P, L, _bench_csv_unused, raw_close, _dir = sw.load_stock_panel(
         data_dir, STOCKS_SUB, BENCH_CAL)
     first_raw, last_raw = raw_span(raw_close)
     gate = make_gate(first_raw, last_raw, live_days=args.live_days)

@@ -128,9 +128,11 @@ def run_monthly_score_pit(P, bench, score, start, end=None, topn=TOPN,
 
 
 def evaluate_pit(data_dir, index, bench_csv, label, start="2016-01-04",
-                 end=None, live_days=LIVE_DAYS, pit_csv=None):
-    P, L, bench, raw_close = sw.load_stock_panel(
-        data_dir, STOCKS_SUB, bench_csv)
+                 end=None, live_days=LIVE_DAYS, pit_csv=None,
+                 price_mode="raw", series_breaks=None):
+    P, L, bench, raw_close, dir_sub = sw.load_stock_panel(
+        data_dir, STOCKS_SUB, bench_csv, price_mode=price_mode,
+        series_breaks=series_breaks)
     warm_start = pd.Timestamp(start) - pd.DateOffset(years=2)
     P = P[P.index >= warm_start]
     L = L[L.index >= warm_start]
@@ -160,6 +162,10 @@ def evaluate_pit(data_dir, index, bench_csv, label, start="2016-01-04",
                              "no terminal-loss haircut; held names "
                              "drop at next rebalance",
     })
+    if price_mode == sw.TR_PRICE_MODE:
+        metrics["price_mode"] = sw.TR_PRICE_MODE
+        metrics["price_panel_dir"] = dir_sub
+        metrics["benchmark_price_mode"] = "price-return (index TR n/a)"
     # Diagnostic: median liquidity of picks at selection time.
     l_at_pick = []
     for ds, names in picks.items():
@@ -173,8 +179,9 @@ def evaluate_pit(data_dir, index, bench_csv, label, start="2016-01-04",
             "median": sw.r2(np.median(l_at_pick) / 1e6, 1),
             "p10": sw.r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
+    lot_univ = label + "_tr" if price_mode == sw.TR_PRICE_MODE else label
     lots, paths, n_skipped = sw.build_position_lots(
-        P, raw_close, picks, "neglect-liquidity", label, end)
+        P, raw_close, picks, "neglect-liquidity", lot_univ, end)
     episodes = sw.build_position_episodes(lots, paths)
     metrics["position_lots"] = int(len(lots))
     metrics["position_episodes"] = int(len(episodes))
@@ -201,6 +208,14 @@ def main():
     ap.add_argument("--start", default="2016-01-04")
     ap.add_argument("--end", default=None)
     ap.add_argument("--live-days", type=int, default=LIVE_DAYS)
+    ap.add_argument("--price-mode", choices=["raw", sw.TR_PRICE_MODE],
+                    default="raw",
+                    help="total-return reads set_pit_stocks_tr CSVs and "
+                         "scores on tr_close; benchmark stays "
+                         "price-return")
+    ap.add_argument("--series-breaks", default=None,
+                    help="optional detect_series_breaks.json — masks P "
+                         "on detector basis-break dates")
     args = ap.parse_args()
 
     outdir = Path(args.out)
@@ -210,11 +225,19 @@ def main():
     lot_frames, path_frames, ep_frames = [], [], []
     oracle_eps_all = []
     oracle_aggs = {}
+    sb_cache = {}
     for index, bench_csv, label in UNIVERSES:
+        sb = None
+        if args.series_breaks:
+            if STOCKS_SUB not in sb_cache:
+                sb_cache[STOCKS_SUB] = sw.load_series_breaks(
+                    args.series_breaks, STOCKS_SUB)
+            sb = sb_cache[STOCKS_SUB]
         metrics, led, picks, lots, paths, episodes = evaluate_pit(
             args.data, index, bench_csv, label,
             start=args.start, end=args.end, live_days=args.live_days,
-            pit_csv=args.pit_csv)
+            pit_csv=args.pit_csv, price_mode=args.price_mode,
+            series_breaks=sb)
         led.to_csv(outdir / f"ledger_neglect-liquidity_{label}.csv",
                    index=False)
         results[label] = metrics

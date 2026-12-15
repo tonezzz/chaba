@@ -233,7 +233,7 @@ def basket_signal(data_dir: Path, defn: dict, stocks_sub: str,
     trading-day convention — so alerts can never diverge from the scored
     ledgers. P is the ffilled close panel used for entry/exit/mark
     prices (same series build_position_lots calls close_oracle)."""
-    P, L, bench, _raw = sw.load_stock_panel(
+    P, L, bench, _raw, _dir = sw.load_stock_panel(
         data_dir, stocks_sub, defn["universe"]["benchmarks"][stocks_sub])
     warm = pd.Timestamp(start) - pd.DateOffset(years=2)
     P = P[P.index >= warm]
