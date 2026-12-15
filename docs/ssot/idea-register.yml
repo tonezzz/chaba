@@ -206,6 +206,49 @@ ideas:
     revisit_after: '2027-12'   # one more CNY cycle -> 14 observations (OPS-2408)
     updated: 2026-12-15
 
+  - id: event-calendar
+    idea: Scheduled event classes (central-bank decisions, index reviews, expos) recur on published calendars — pre-compute watch windows and test whether pre-event CAR drift vs placebo is tradeable.
+    domain: macro
+    source: card
+    stage: verdict-survives
+    hypothesis: >-
+      Scheduled classes recur tightly enough (interval CV <= ~0.2) to
+      pre-compute advance-monitoring windows, AND at least one class
+      shows pre-event CAR distinct from an all-days placebo after
+      multiple-testing correction.
+    data_needs: [SET sector-basket EOD, US sector-ETF EOD, primary-source event calendars]
+    cards:
+      - lab-event-calendar-analysis
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-15
+        ref: docs/reports/event-calendar-2026-12-15.md
+        summary: >-
+          8 classes scored (360 CAR cells, 2555 obs; placebo = all-days
+          CAR grid per basket + month-matched subset, bootstrap mean
+          tests). Timing PROVEN for 4 classes: bot_mpc 58.1+-8.8d
+          CV=0.15, set_index_review 182.1+-2.1d CV=0.011, motor_show
+          367.1+-5.4d CV=0.015 (week_R=0.99), fomc 46.1+-6.4d CV=0.14 —
+          concrete watch windows emitted (e.g. FOMC ~2027-01-24 ->
+          watch 01-13..01-30; SET review ~2027-06-15 -> 06-08..06-17;
+          BOT MPC announced 2026-12-23 -> 12-10..12-31). Anticipation
+          drift NULL for every scheduled class after cell correction
+          (FOMC m60_0 XLU +3.07% vs placebo +2.74%, p=0.13 — apparent
+          FOMC drift is unconditional volatility). One survivor of the
+          opposite sign: boi_approval pre-windows anomalously CALM
+          (construction m5_0 |CAR| 0.66% vs placebo 2.27%, month-matched
+          p=0.004; banks same direction) — consistent with BOI batches
+          being anticipated/leaked; falsifiable forward test = signed
+          pre-BOI-window returns vs placebo. fdi_* catalog classes:
+          irregular timing (CV 0.84-1.61) as expected for unscheduled
+          announcements; CAR cells fail correction at current density.
+        confirms: [advance-monitoring watch windows for bot_mpc / set_index_review / motor_show / fomc]
+        contradicts: [pre-event CAR drift as a tradeable edge for scheduled macro classes]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
   - id: vi-us
     idea: Extend the VI value/forensic scoring edge to US-listed names via EDGAR fundamentals — shadow book accumulates mark-only evidence until promotion criteria are met.
     domain: vi
@@ -426,6 +469,11 @@ experiment_counts:
     tests: 5
     approx: true
     basis: "first pass 2 windows (oil, gold-CNY) + harness screen 3 cells (Dec-Jan XAU)"
+    updated: 2026-12-15
+  event-calendar:
+    tests: 360
+    approx: true
+    basis: "8 classes x baskets x 5 CAR windows x 2 placebo kinds (all-days + month-matched), bootstrap mean tests B=4000"
     updated: 2026-12-15
   gold-thb-causality:
     tests: 1

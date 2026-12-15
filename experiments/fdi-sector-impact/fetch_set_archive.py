@@ -25,7 +25,7 @@ Modes:
               once for full history on them).
 
 Run: .venv/bin/python fetch_set_archive.py [--force|--refresh]
-Stdlib only.
+Needs pyyaml (sector_map.yml -> watch.txt generation).
 """
 import csv
 import importlib.util
@@ -34,6 +34,8 @@ import sys
 import urllib.request
 import zipfile
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "data" / "set_stocks"
@@ -44,7 +46,7 @@ YEAR_URL = "https://siamchart.com/downloads/set-archive_EOD.zip"
 YEAR_PATH = Path("/tmp/fdi-set-archive-year.zip")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 EXTRA = ["SET", "SET50", "SET100", "SETHD", "MAI"]
-SET50_SRC = (ROOT.parent.parent / "gold-thb-usd-causality" / "live" /
+SET50_SRC = (ROOT.parent / "gold-thb-usd-causality" / "live" /
              "fetch_set50_stocks.py")
 
 
@@ -63,7 +65,23 @@ def _set50_extra():
         return set()
 
 
+def ensure_watch_file():
+    """data/watch.txt is generated (gitignored): union of every ticker in
+    sector_map.yml's TH baskets. Regenerate only when missing so manual
+    additions survive."""
+    if WATCH_FILE.exists():
+        return
+    smap = yaml.safe_load(
+        open(ROOT / "sector_map.yml"))["th"]
+    syms = sorted({t for ts in smap.values() for t in ts})
+    WATCH_FILE.parent.mkdir(parents=True, exist_ok=True)
+    WATCH_FILE.write_text("\n".join(syms) + "\n")
+    print(f"generated {WATCH_FILE} ({len(syms)} tickers from "
+          "sector_map.yml)", flush=True)
+
+
 def symbols():
+    ensure_watch_file()
     syms = {l.strip().upper() for l in open(WATCH_FILE) if l.strip()} \
         if WATCH_FILE.exists() else set()
     syms |= _set50_extra() | set(EXTRA)
