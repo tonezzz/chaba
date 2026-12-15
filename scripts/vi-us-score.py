@@ -354,6 +354,12 @@ def main() -> int:
                      help="score top-N of data/vi-us/universe.json "
                           "(0 = all passing)")
     src.add_argument("--symbols", nargs="*", default=None)
+    ap.add_argument("--symbols-file", type=Path, default=None,
+                    help="JSON file with a symbol list (bare list or "
+                         "{symbols|universe|tiers.<key>} shapes); "
+                         "combines with --symbols as union")
+    ap.add_argument("--tier", default=None,
+                    help="tier key inside --symbols-file's tiers dict")
     ap.add_argument("--scorer", choices=("v1", "v2", "both"),
                     default="v1")
     ap.add_argument("--include-reits", action="store_true")
@@ -368,8 +374,25 @@ def main() -> int:
     args = ap.parse_args()
 
     ed, vi, cb = load_modules()
-    if args.symbols:
-        symbols, desc = args.symbols, "explicit list"
+    file_syms = []
+    if args.symbols_file:
+        sj = json.loads(args.symbols_file.read_text())
+        if isinstance(sj, list):
+            file_syms = sj
+        elif isinstance(sj, dict):
+            file_syms = (sj.get("symbols") or sj.get("universe")
+                         or (sj.get("tiers") or {}).get(args.tier)
+                         or next(iter((sj.get("tiers") or {}).values()),
+                                 []))
+        else:
+            raise SystemExit(f"--symbols-file: bad shape "
+                             f"{args.symbols_file}")
+        print(f"--symbols-file {args.symbols_file}: "
+              f"{len(file_syms)} symbols", flush=True)
+    if args.symbols or file_syms:
+        symbols = list(dict.fromkeys(
+            (args.symbols or []) + file_syms))
+        desc = "explicit list" + ("+file" if file_syms else "")
     elif args.universe is not None:
         symbols = universe_symbols(args.universe)
         desc = f"top-{len(symbols)} of filtered US universe"
