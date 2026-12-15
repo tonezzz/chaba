@@ -1,0 +1,41 @@
+id: lane-routing-consistency-fixes-stale-lan-9fc314
+title: Lane-routing consistency fixes — stale lane_envelope, claim-time executor check, data-locality routing
+column: backlog
+updated: 2026-12-15 20:14
+tags:
+- dispatch
+- board-api
+- lane-routing
+- bugfix
+spec: 'Found 2026-12-15 dispatching OPS-2601 (SET daily-gainer eval): queue-time classifier pinned free_lane/opencode/idc02
+  ops-readonly, but the task needed the tony-dell PIT stock panel. Manual /card-set executor=devin left a STALE
+  lane_envelope (executor=opencode, target_host=idc02) on the card — two contradictory routing decisions coexisting.
+
+
+  Three fixes, all in board-api.py / dispatch_repos.py / claim path:
+
+
+  1. STALE ENVELOPE: /card-set edits to action.lane or action.executor must drop action.lane_envelope (classifier
+  output, not author intent — same provenance rule as lane_source). Currently the envelope survives routing edits
+  and can silently override the author''s pin.
+
+
+  2. CLAIM-TIME CONSISTENCY: a runner claiming a card must verify lane_envelope.executor == action.executor (or
+  envelope absent). Mismatch -> skip claim + comms note ''routing conflict, needs requeue'' instead of executing
+  the wrong profile. Today the opencode runner could have claimed OPS-2601 off the stale envelope.
+
+
+  3. DATA-LOCALITY ROUTING: classify_lane is keyword-blind to where data lives. Minimum viable: spec convention
+  ''Runs on: <host>'' or ''host: <host>'' pins action.runner/target_host at queue time and skips lanes lacking the
+  checkout (repo->host map exists in ssot.jobs.yml). Better: free_lane must not win when spec references repo paths
+  (experiments/, set_pit_*, backtest, panel) or deliverable requires running code — ops-readonly allowed_paths whitelists
+  can''t compute on repo data.
+
+
+  Acceptance: unit tests for each; OPS-2601-class card (eval needing host-local data) routes to devin on first queue
+  without manual card-set; re-route after card-set leaves no contradictory envelope.'
+ref: OPS-2612
+comms:
+- at: 2026-12-15 20:14
+  from: tony
+  text: card captured via board-api
