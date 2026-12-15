@@ -33,17 +33,17 @@ Universe/window sensitivities of one rule likewise count once.
 | eval_mtf.py gold grid | 15 | ~30 | full VARIANTS list × close/next-open fills where run |
 | gold paper books | ~6 | 8 | insample, insample-hyst, insample-vol + oos, oos-hyst, oos-mtf-verify, oos-sm2t15mh730, oos-vol |
 | gold research evals | ~80 | ~120 | trended_grid 15 + trended_knn_grid 24 cells; flow/score_window/sentiment/walkforward/VAH/bias/mm-dir ~30; jump-hazard family ~20 (LR baseline + 8 classical + 4 LLM-judge + 3 DL + ensembles + THB/DXY legs) |
-| signal screens | 624 | ~1,584 | daily grid 464 cells + SET intraday 128 + gold intraday 32 = 624 unique (asset×signal×horizon) cells; regime-calendar 889 re-slices + screen_robust costs/ensemble/stability 171 re-measurements counted as runs |
+| signal screens | 702 | ~1,746 | daily grid 464 cells + SET intraday 128 + gold intraday 32 + candlestick screen 78 cells (42 PIT-daily + 36 1h top-30 liquid, edge-exhaust-candlestick-screen) = 702 unique (asset×signal×horizon) cells; regime-calendar 889 re-slices + screen_robust costs/ensemble/stability 171 re-measurements + candlestick v1/v2/consolidated re-scores counted as runs |
 | VI quant backtests | ~45 | ~60 | vi-backtest v1/v2/v3-benchfix/midcap150 scorers; replay-ablation 16 variants; midcap replays ×3; US replay; EDGAR pilots ×2; flags/divstudy/mom-interact/sector-decay/div-decomp/us-validation ~15; phase0 run1/run2 |
 | shadow books | 0 new | ~12 | VI 6 shadow variants + vi-us + set-eval OOS books — forward trackers of already-counted variants |
 | misc research evals | ~185 | ~220 | session-intraday ~40 cells (self-reported "7 questions × ~4–8 variants"), Hurst gates ~18, news-sentiment ~70 cells + ~5 overlays, liquidity-disentangle 2, global-index waves ~20, industry/FDI/corporate linkage ~15, impulse-response ~10, misc ~10 |
-| **total** | **~1,005** | **~2,124** | |
+| **total** | **~1,083** | **~2,286** | |
 
 The census is an estimate at the family level where sources don't
 publish exact counts (marked `~`); the durable per-variant record is
 in `docs/reports/` scorecards, grid CSVs, and the registry itself.
-**N ≈ 1,000 scored variants** is the honest headline; the exhaustive
-count including every regime re-slice is ~2,100.
+**N ≈ 1,080 scored variants** is the honest headline; the exhaustive
+count including every regime re-slice is ~2,300.
 
 ## 2. Method — deflated Sharpe (Bailey & López de Prado 2014)
 
@@ -154,7 +154,7 @@ Added `multiple_testing` block to `strategy-registry.json`:
    exist as a registry entry (or a declared variant under one)
    *before* its first scored run. Holdout discipline already enforces
    the window side; this closes the selection side.
-2. **Trials counter**: `trials.cumulative_scored_variants` = 1,005 at
+2. **Trials counter**: `trials.cumulative_scored_variants` = 1,083 at
    census; +1 per newly scored variant; re-scores of an
    already-counted variant (PIT rescore, scrub, robustness pass) do
    NOT increment.
@@ -171,7 +171,7 @@ Added `multiple_testing` block to `strategy-registry.json`:
   solid, exact N is not — and the conclusion is insensitive to it
   (nothing clears even at N=5).
 - Trials are correlated (same data, nested variants); effective
-  independent N is lower than 1,005 — but even N=50 fails everyone.
+  independent N is lower than 1,083 — but even N=50 fails everyone.
 - Sector/mom6 Sharpes assume normal moments (ledgers live on
   tony-dell); fat tails would only raise their bars.
 - Gold equity-curve Sharpe is a reconstruction convention
