@@ -1,7 +1,7 @@
 id: trl-schema-and-registry
 title: 'TRL stage-0: artifact schema + strategy-registry integration + graveyard-search gate'
-column: doing
-updated: 2026-12-15 20:05
+column: review
+updated: 2026-12-15 20:08
 brief: 'Foundation layer. Define the standard stage-artifact schema (docs/reports/trading-lifecycle/<card-id>/stage-<N>.json:
   stage, metrics{}, verdict{pass|fail|marginal|dead}, reproduce_cmd, data_snapshot, cost_model_version, created).
   Integrate with strategy-registry.json (already has expansion queue + verdicts) so every VERDICT stage writes back.
@@ -24,10 +24,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-193501-on-idc03-or-tony-dell-delivera
+  result: 'exit=0 25691215-193501-on-idc03-or-tony-dell-delivera/transcript.json | devin-task-25691215-193501-on-idc03-or-tony-dell-delivera.service:
+    Consumed 8min 44.847s CPU time over 31min 3.963s wall clock time, 1.5G memory peak, 922.9M memory swap peak.'
+  verified: true
 ref: OPS-2598
 comms:
 - at: 2026-12-15 19:24
@@ -73,6 +76,28 @@ comms:
     contract, graveyard gate w/ OPS-2581 fallback, registry writeback contract; (2) schemas/trading-stage-artifact.schema.json
     + scripts/trading/trl_stage.py (validate/gate/next/registry-apply, dry-run default, resurrect+live guards, idempotent);
     (3) registry writer: no prior writer exi'
+- at: 2026-12-15 20:08
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691215-193501-on-idc03-or-tony-dell-delivera/transcript.json | devin-task-25691215-193501-on-idc03-or-tony-dell'
+- at: 2026-12-15 20:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 20:08
+  from: chaba
+  text: pushed dispatch/25691215-193501-on-idc03-or-tony-dell-delivera to origin
+- at: 2026-12-15 20:08
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 102.8s)
+- at: 2026-12-15 20:08
+  from: chaba
+  text: auto-merged 8a96a522 (dispatch/25691215-193501-on-idc03-or-tony-dell-delivera) → origin/master
+- at: 2026-12-15 20:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-193501-on-idc03-or-tony-dell-delivera,
+    branch dispatch/25691215-193501-on-idc03-or-tony-dell-delivera'
 claim:
   since: 2026-12-15 19:34
-  session: 25691215-193501-on-idc03-or-tony-dell-delivera
+review_kind: verify
