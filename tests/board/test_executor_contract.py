@@ -786,6 +786,54 @@ class StagedProfileAdmissionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._try("doc-draft", "p1-ssot-research-idc02.yaml", "read_only")
 
+    def test_paid_frontier_admits_declared_s1_canary(self):
+        """OPS-2555 S1 canary: paid-frontier-report declares
+        stages:[S1,S2,S3], so an author-staged S1 envelope (the
+        supervised first-spend run while the lane re-climbs from the
+        OPS-2102 demotion) passes prepare_profile_dispatch. The
+        lane_gate admit() wrong_stage check still pins estage to the
+        lane's CURRENT stage at claim — this only widens which
+        declared stages the profile may carry."""
+        import dispatch_repos as dr
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("paid-frontier-report")
+        card = _card(executor="opencode", agent_profile="paid-frontier-report",
+                     lane="paid_frontier", paid_approved=True,
+                     model="litellm/or-claude-fable-5.1",
+                     target_host="idc02")
+        plan = dr.lane_envelope_plan(card, "paid_frontier", REPO)
+        self.assertIsNotNone(plan, "paid envelope must stage")
+        env = dict(plan["envelope"])
+        env["stage"] = "S1"  # author-staged canary: lane is at S1
+        card["action"].update(plan["action"])
+        card["action"]["lane_envelope"] = env
+        out = mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                           env["model"], ocp)
+        self.assertEqual(out["profile"], "paid-frontier-report")
+        self.assertEqual(out["stage"], "S1")
+
+    def test_undeclared_stage_still_rejected(self):
+        """The stage check is profile-declared, not a free pass: an
+        admitted profile carrying a stage it never declared (S5 —
+        branch-code territory) stays refused at prepare."""
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("ops-readonly")
+        env = ocp.lane_gate.load_envelope(
+            REPO / "evals/opencode-lane/jobs/p1-ops-readonly-idc02.yaml")
+        env.update(id="job", card="ex-card", stage="S5",
+                   profile="ops-readonly")
+        card = _card(executor="opencode", agent_profile="ops-readonly",
+                     model=env["model"], task_class="report",
+                     target_host="idc02",
+                     artifact=env["artifact"]["path"], lane_envelope=env)
+        with self.assertRaises(ValueError):
+            mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                         env["model"], ocp)
+
 
 class RemoteReadAdmissionTest(unittest.TestCase):
     """OPS-1025: ops-remote-read is admitted only with a declared
