@@ -34,7 +34,13 @@ TLI TOP TRUE TTB TU VGI WHA""".split()
 
 # index rows live in the same files — keep them too for joins
 EXTRA = ["SET", "SET50", "SET100", "SETHD", "MAI"]
-WATCH = set(TICKERS) | set(EXTRA)
+
+# portfolio-held names outside SET50 — price coverage for
+# portfolio-pulse ladders + sync marks (OPS-2547). BLISS excluded:
+# absent from siamchart feed since ~Oct-2026 (delisted/suspended?) —
+# stays on statement marks, disclosed.
+HELD = ["AEONTS", "RCL", "SIRI", "SPALI", "WIN"]
+WATCH = set(TICKERS) | set(EXTRA) | set(HELD)
 
 
 def download():
