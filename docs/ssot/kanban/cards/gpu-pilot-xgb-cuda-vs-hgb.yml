@@ -1,7 +1,7 @@
 id: gpu-pilot-xgb-cuda-vs-hgb
 title: 'GPU pilot: xgboost-cuda vs sklearn-HGB on walk-forward kernel'
 column: doing
-updated: 2026-12-15 09:38
+updated: 2026-12-15 13:26
 spec: 'Pilot GPU libraries on tony-omen (GTX1650 4GB, CC7.5, driver 595; torch+cu130 already working in ~/.venvs/{ada-whisper,diarize,thai-tts})
   for the gold jump-hazard project (OPS-2437 lineage).
 
@@ -52,3 +52,10 @@ comms:
     pinned fixtures: dell (load~30) xgb-cpu 53.6s vs sklearn-HGB 0.91s; omen xgb-cpu bimodal median 3.83s/min 0.33s;
     macbook ~tie 0.33s. xgb-cuda on omen 0.46s ~ sklearn-HGB 0.54s — GPU still no-pay for tabular GBDT at 1260x30.
     Verdict unchanged (GPU not for GBDT; role = DL retry only) but'
+- at: 2026-12-15 13:26
+  from: devin
+  text: 'CORRECTION-OF-CORRECTION (2026-12-15 13:40): my earlier ''retraction'' was itself contaminated. The 53.6s
+    xgb-cpu figure on dell was measured DURING a phaseB2 OpenMP thread storm (6 workers x unbounded threads on 8
+    cores -> load ~30, mostly self-inflicted). Clean re-run at load ~3-5 (bench_reps=7): xgboost-cpu 0.134s vs sklearn-HGB
+    0.254s — xgb-cpu IS ~1.9x faster on an idle host, confirming the original phase-1 finding. REVISED VERDICT:
+    xgb-cpu is the faster gbdt impl on quiet hosts but has catas'
