@@ -1,6 +1,6 @@
 id: decision-paid-frontier-fallback-policy-w-6cb5ea
 title: 'DECISION: paid_frontier fallback policy when devin-lane rate-limited'
-column: backlog
+column: doing
 updated: 2026-12-15 09:55
 priority: medium
 tags:
@@ -31,16 +31,17 @@ spec: 'Context: fleet-shared Devin API quota rate-limits ~30min cycles; ALL disp
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-  attempts: 1
+  attempts: 2
   result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-092032-context-fleet-shared-devin-api.service:
     Failed with result ''exit-code''. | devin-task-20261215-092032-context-fleet-shared-devin-api.service: Consumed
     17.310s CPU time.'
   last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-092032-context-fleet-shared-devin-api.service:
     Failed with result ''exit-code''. | devin-task-20261215-092032-context-fleet-shared-devin-api.service: Consumed
     17.310s CPU time.'
+  runner: mn01
 ref: OPS-2523
 comms:
 - at: 2026-12-15 09:14
@@ -152,5 +153,8 @@ comms:
 - at: 2026-12-15 09:55
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-15 09:55
+  from: mn01
+  text: claimed
 claim:
-  since: 2026-12-15 09:19
+  since: 2026-12-15 09:55
