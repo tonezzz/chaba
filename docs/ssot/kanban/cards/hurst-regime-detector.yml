@@ -1,7 +1,7 @@
 id: hurst-regime-detector
 title: Hurst exponent regime detector — trend vs mean-revert gate for all Gods
 column: doing
-updated: 2026-12-15 09:57
+updated: 2026-12-15 10:10
 brief: 'Cross-cutting upgrade identified 2026-10-14: Hurst exponent (H<0.45 mean-reverting, ~0.5 random, >0.55 trending)
   tells whether a series is in spring-mode or trend-mode — exactly the regime question every God faces. Current
   regime gates are crude (sector-mom12 uses fixed 6m momentum >0). Build rolling Hurst (R/S + DFA) on our price
@@ -330,6 +330,13 @@ comms:
   text: attempt 3 on tony-omen. Prior fails were provider rate-limit exits, not code. Worktree lacks gitignored
     index CSVs (set50/set100/mai) — re-collecting via live/fetch_funds.py siamchart path (in-worktree, sanctioned),
     then building hurst.py R/S + DFA.
+- at: 2026-12-15 10:10
+  from: devin
+  text: 'DONE — verdict: useful-descriptor-only, NOT adopted as gate. Deliverables: hurst.py + hurst_eval.py in
+    experiments/trading-strategy-eval/, report docs/reports/trading-strategy-eval/hurst-regime-2026-12-15.md (+w126/w252
+    JSONs). Findings: (1) sector-mom12 — all pure H gates lose to regime6m at both windows; w126 OR-combo edge flips
+    sign at w252 → rejected. (2) MAI dual-mom — W=126 overlays all lose; single positive cell h_dfa(mai,w252)>=0.45
+    veto = +102.8%/0.91/-13.2% vs +75.1%/0.63/-20.9%, wins '
 action:
   type: dispatch
   repo: chaba
