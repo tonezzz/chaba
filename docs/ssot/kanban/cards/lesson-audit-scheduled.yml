@@ -1,7 +1,7 @@
 id: lesson-audit-scheduled
 title: schedule lesson-polish audit as a recurring nest job (self-perpetuating loop)
 column: done
-updated: 2026-12-15 07:41
+updated: 2026-12-15 07:57
 brief: 'The lesson-polish audit is one-shot. Make it recurring: a nest job (e.g. weekly) runs the lesson-polish
   pack, and any new R1/R3/R4 flags get routed to the Fable polish pass automatically — the education system audits
   + fixes itself.'
@@ -687,6 +687,20 @@ comms:
   text: 'lesson-audit 2026-12-15: 347 lessons, 120 flagged (R1:overdue x40, R2:thin(257ch) x1, R2:thin(29ch) x1,
     R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x10, R5:consider-thai x84); polish new-flags -> lesson-polish-run
     — docs/reports/lesson-audit/lesson-audit-2026-12-15.json'
+- at: 2026-12-15 07:57
+  from: devin
+  text: 'polish pass complete — commit 438acdcfcdd on dispatch branch (unpushed).
+
+    Before: 347 lessons / 120 flagged rows / 50 R1/R3/R4 flags (40x R1:overdue nr=2026-12-14, 10x R3:no-pointer
+    nr=2026-12-21, 0 R4).
+
+    After fresh op:list content=1 re-audit: 347 lessons / 77 flagged rows / 0 R1/R3/R4 (remainder R5 x74 + R2 thin
+    x4, both out of scope; R5 84->74 because 10 Thai-free non-exempt lessons gained === ไทย ===).
+
+
+    Per-lesson actions (all via /lesson door, format=wikitext, action=updated x50, 0 errors):
+
+    -'
 action:
   type: dispatch
   status: done
