@@ -1,7 +1,7 @@
 id: trading-cost-model-v2-pername
 title: 'Cost model v2: per-name spread/impact estimates from turnover+vol panel; re-score survivors'
 column: doing
-updated: 2026-12-15 18:39
+updated: 2026-12-15 18:43
 brief: 'Flat cost assumptions (0.15% SET / 0.4% VI RT) are now the biggest known measurement flaw: mom6 died on
   cost sensitivity, and surviving strategies pick the LEAST liquid names where flat costs are most wrong. Total-return
   layer landed 2026-12-15 so price data is TR-clean. Build per-name cost estimates: effective-spread proxy from
@@ -62,6 +62,13 @@ comms:
     rerun done — per-name costs LOWER than flat 40bps RT (rank scorer improves); sector-mom12 rerun reproduces +362.7%
     flat and survives at ~355% under v2 costs; dividend-owner eval rerun — v2 ≈ flat (liquid dividend names). gold
     variants = XAU/USDT broker book, equity cost model N/A. writing consolidated report'
+- at: 2026-12-15 18:43
+  from: devin
+  text: 'DONE — cost model v2 built + all survivors re-scored. Model: cost_bps = a + 15*z(Amihud60) + 6*z(vol60),
+    liquid cohort calibrated to 15bps/side; all-name median 27bps, p90 51, max 101 (TWZ). Verdicts @1x/@2x: sector-mom12
+    base +354%/+297% vs +114% bench SURVIVES; +overlay +231%/+181% SURVIVES; vi-th-pit-book pit:rank +37.3%/+34.2%
+    (+47.9/+44.8pp xs) SURVIVES — flat 40bps was over-conservative (median selected-name 18.7bps); pit:v1abs stays
+    MARGINAL; dividend-owner +21.7%/+21.2% CAGR SURVIVES; go'
 claim:
   since: 2026-12-15 18:25
   session: 25691215-182542-on-tony-dell-lab-data-local-id
