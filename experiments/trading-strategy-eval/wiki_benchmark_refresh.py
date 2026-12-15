@@ -12,10 +12,20 @@ content is spliced between ``<!-- CHABA-GEN:BEGIN <name> -->`` /
 Machine-owned blocks:
   benchmark-master            the wikitable under
                               "=== 1. Master benchmark page ==="
+                              (generated rows for every registry
+                              strategy + deferred queue entries;
+                              hand-written rows that claim no registry
+                              id are carried through verbatim, and a
+                              curated row claiming a deferred id
+                              replaces its compact queue row)
   wave1-verdict:<sid>         last cell of each "== Wave 1" table row
-  god-summary:<sid>           per-God stub card (activates when
-                              god-wiki-pages-template lands stubs that
-                              carry the marker)
+
+Per-God stub pages (Reports:Trading-Gods/<Slug>, created by card
+god-wiki-pages-template) are fully machine-owned: the whole page is
+regenerated from god_wiki_pages.build_pages() and pushed verbatim plus a
+refresh stamp. A divergent live page (live != last pushed AND live !=
+raw generator output) is treated as a hand edit — refresh is skipped and
+reported loudly rather than clobbering human work.
 
 Reads use api.php with the host wiki env (the Reports: namespace is
 Lockdown-protected); writes go through the board-api ``/wiki/page`` door
@@ -49,11 +59,23 @@ from pathlib import Path
 
 MASTER_TITLE = "Reports:Trading-Strategy-Evaluation-Program"
 PROGRAM_PREFIX = "Reports:Trading-Strategy-Evaluation-Program/"
+GODS_PREFIX = "Reports:Trading-Gods/"
 REPORTS_NS = 3006  # custom namespace id (verified via api.php siteinfo)
 
 REGISTRY_PATH = "experiments/trading-strategy-eval/strategy-registry.json"
 SCORECARDS_PATH = "docs/reports/trading-strategy-eval/wave1-scorecards.json"
 ORACLE_PATH = "docs/reports/trading-strategy-eval/wave1-oracle-replay.json"
+# machine inputs whose last-touching commit is the honest "source commit"
+# for the verified stamp — unrelated merges must not churn the wiki.
+ARTIFACT_PATHS = [
+    REGISTRY_PATH,
+    SCORECARDS_PATH,
+    ORACLE_PATH,
+    "docs/reports/trading-strategy-eval/respec-liqgate/"
+    "respec-scorecards.json",
+    "experiments/trading-strategy-eval/god_wiki_pages.py",
+    "experiments/trading-strategy-eval/wiki-pages",
+]
 # last-known-evidence for registry strategies that have no wave1 scorecard
 EXTRA_EVIDENCE = {
     "liquidity-gated-momentum": {
@@ -217,7 +239,7 @@ def fetch_page(opener, api: str, title: str):
     """-> (wikitext, revid). Missing page -> ('', None)."""
     res = api_call(opener, api, {
         "action": "query", "titles": title, "prop": "revisions",
-        "rvprop": "ids|timestamp|comment", "rvslots": "main"})
+        "rvprop": "ids|content|timestamp|comment", "rvslots": "main"})
     page = (res.get("query", {}).get("pages") or [{}])[0]
     revs = page.get("revisions") or []
     if page.get("missing") or not revs:
@@ -227,10 +249,10 @@ def fetch_page(opener, api: str, title: str):
     return content, rev.get("revid")
 
 
-def list_program_pages(opener, api: str) -> list[str]:
-    """All page titles under Reports:Trading-Strategy-Evaluation-Program/."""
+def list_prefix_pages(opener, api: str, full_prefix: str) -> list[str]:
+    """All page titles under a Reports:-namespaced prefix."""
     out, cont = [], {}
-    prefix = PROGRAM_PREFIX.split(":", 1)[1]
+    prefix = full_prefix.split(":", 1)[1]
     while True:
         params = {"action": "query", "list": "allpages",
                   "apnamespace": str(REPORTS_NS),
@@ -243,16 +265,35 @@ def list_program_pages(opener, api: str) -> list[str]:
             return out
 
 
+def list_program_pages(opener, api: str) -> list[str]:
+    return list_prefix_pages(opener, api, PROGRAM_PREFIX)
+
+
 # --- context --------------------------------------------------------------------
 
 def repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
+    try:
+        return Path(__file__).resolve().parents[2]
+    except IndexError:
+        return Path.cwd()
 
 
 def source_sha(repo: Path) -> str:
+    """Commit that last touched the machine artifacts (registry,
+    scorecards, oracle replay, god-page generator). Falls back to HEAD,
+    then env overrides for tests."""
     sha = os.environ.get("SOURCE_SHA") or os.environ.get("GIT_SHA")
     if sha:
         return sha[:12]
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(repo), "log", "-1", "--format=%h", "--"]
+            + ARTIFACT_PATHS,
+            capture_output=True, text=True, timeout=10)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()[:12]
+    except (OSError, subprocess.SubprocessError):
+        pass
     try:
         r = subprocess.run(["git", "-C", str(repo), "rev-parse",
                             "--short", "HEAD"],
@@ -416,15 +457,18 @@ def verdict_label(reg: dict) -> str:
 
 # --- block renderers --------------------------------------------------------------
 
-def _meta_line(ctx: dict, fp: str) -> str:
+def _meta_line(ctx: dict, fp: str, note: str = "") -> str:
     return ("<small>''Auto-generated by <code>god-benchmark-wiki-refresh</code>"
             f" — verified {ctx.get('verified_at') or '—'}"
             f" · src {ctx['source_sha']}"
             f" · scorecards {ctx.get('scorecards_generated') or '—'}"
             f" · registry {ctx.get('registry_updated') or '—'}"
             f" · data end {ctx.get('data_end') or '—'}"
-            f" · fp {fp}. Machine-owned: do not hand-edit inside the"
-            " markers.''</small>")
+            + (f" · {note}" if note else "")
+            + f" · fp {fp}. Rows for registered strategies regenerate"
+            " from machine sources; unrecognized hand rows are carried"
+            " through verbatim. Do not hand-edit generated rows inside"
+            " the markers.''</small>")
 
 
 def _fingerprint(payloads: dict) -> str:
@@ -437,9 +481,125 @@ def _fingerprint(payloads: dict) -> str:
     return h.hexdigest()[:12]
 
 
-def _benchmark_table(ctx: dict) -> str:
+def _norm_key(s) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
+
+
+def _claim_keys(ctx: dict) -> dict:
+    """norm_key -> owner for every registry strategy (incl. dead) and
+    deferred_or_reference id. Used to decide whether a hand-written table
+    row is owned by a generated row (drop it) or foreign (preserve it)."""
+    keys = {}
+    reg = ctx["registry"]
+    for s in reg.get("strategies", []):
+        sid = s.get("id")
+        if not sid:
+            continue
+        for v in (sid.replace("-", ""), s.get("name") or ""):
+            k = _norm_key(v)
+            if len(k) >= 4:
+                keys.setdefault(k, sid)
+    for d in reg.get("deferred_or_reference", []):
+        did = d.get("id")
+        if not did:
+            continue
+        for v in (did.replace("-", ""), did.replace("-", " ").title()):
+            k = _norm_key(v)
+            if len(k) >= 4:
+                keys.setdefault(k, f"deferred:{did}")
+    return keys
+
+
+def _row_claim(h_norm: str, keys: dict):
+    """-> owner label if a hand row's first cell is claimed by a registry
+    strategy or deferred id, else None. Substring match both ways (min 6
+    chars) so 'Neglect/Liquidity' claims 'neglect-liquidity' and
+    'PIT Liquidity Premium (all-listed)' will claim 'pit-liquidity-premium'
+    once that id lands in the registry."""
+    if not h_norm:
+        return None
+    for k, owner in keys.items():
+        if k == h_norm:
+            return owner
+        if len(k) >= 6 and k in h_norm:
+            return owner
+        if len(h_norm) >= 6 and h_norm in k:
+            return owner
+    return None
+
+
+def _table_data_rows(inner: str) -> list[str]:
+    """Raw '|'-lines inside the {|...|} table of a block's inner wikitext.
+    Rows here are single-line (both '| a || b' and '|| a || b' styles)."""
+    rows, in_table = [], False
+    for ln in inner.splitlines():
+        s = ln.strip()
+        if not in_table:
+            if s.startswith("{|"):
+                in_table = True
+            continue
+        if s.startswith("|}"):
+            break
+        if s.startswith(("{|", "|-", "!", "#")) or not s:
+            continue
+        if s.startswith("|"):
+            rows.append(ln.rstrip())
+    return rows
+
+
+def _first_cell_of(row_line: str) -> str:
+    m = re.match(r"^\|+\s*(.*?)\s*(?:\|\||$)", row_line.strip())
+    return m.group(1).strip() if m else ""
+
+
+def _deferred_row(ctx: dict, d: dict) -> str | None:
+    did = d.get("id")
+    if not did:
+        return None
+    role = d.get("role") or ""
+    name = did.replace("-", " ").title()
+    stage = "reference" if "reference" in role else "deferred"
+    cells = [_cell(name), "—", _cell(stage), "—", "—", "—", "—",
+             "—", "—", _cell(role)]
+    return "|| " + " || ".join(cells)
+
+
+def _preserved_table_rows(inner: str, ctx: dict) -> list[dict]:
+    """Hand-written rows inside the current benchmark-master inner that no
+    generated row claims. Rows claiming a strategy id are regenerated (not
+    preserved); rows claiming a deferred id replace that id's compact queue
+    row (unless they ARE that compact row — machine self-output); unclaimed
+    rows are carried through verbatim at the table tail."""
+    keys = _claim_keys(ctx)
+    compact = {}
+    for d in ctx["registry"].get("deferred_or_reference", []):
+        line = _deferred_row(ctx, d)
+        if line and d.get("id"):
+            compact[d["id"]] = line.strip()
+    out = []
+    for ln in _table_data_rows(inner):
+        cell = _first_cell_of(ln)
+        h = _norm_key(re.sub(r"'''+", "", cell))
+        owner = _row_claim(h, keys)
+        if owner and not owner.startswith("deferred:"):
+            continue  # strategy-owned row -> regenerated
+        claims = None
+        if owner and owner.startswith("deferred:"):
+            claims = owner.split(":", 1)[1]
+            if ln.strip() == compact.get(claims):
+                continue  # our own compact queue row -> regenerated
+        out.append({"raw": ln, "claims": claims, "cell": cell})
+    return out
+
+
+def _benchmark_table(ctx: dict,
+                     preserved: list[dict] | None = None) -> str:
     """The always-current benchmark wikitable (all non-dead registry
-    strategies; scorecard metrics where they exist)."""
+    strategies; scorecard metrics where they exist). Hand-written rows that
+    claim no registry id are appended verbatim so concurrent curation is
+    never silently dropped."""
+    preserved = preserved or []
+    claimed_deferred = {p["claims"] for p in preserved if p.get("claims")}
     lines = ['{| class="wikitable sortable"',
              "! God !! Horizon !! Stage !! OOS age !! Return !! Sharpe"
              " !! Max DD !! Hit % !! Capture vs Oracle !! Verdict"]
@@ -499,8 +659,19 @@ def _benchmark_table(ctx: dict) -> str:
             cap_label = "median canonical"
         cells.append(_cell(f"{_pct(cap)} {cap_label}".strip()
                            if cap is not None else "—"))
-        # Verdict
-        if ev and (ev.get("verdict_state") or ev.get("verification_state")):
+        # Verdict — registry lifecycle is authoritative; scorecard
+        # verdict/verification states are evidence qualifiers. A retired
+        # strategy's stale scorecard verdict (e.g. 'paper') must not leak
+        # into the verdict cell.
+        if reg.get("status") == "retire":
+            v = verdict_label(reg)
+            if dec.get("card"):
+                v += f" · {dec['card']}"
+            if dec.get("note"):
+                v += f" — {_first_sentence(dec['note'])}"
+            cells.append(_cell(v))
+        elif ev and (ev.get("verdict_state")
+                     or ev.get("verification_state")):
             cells.append(_cell(" · ".join(x for x in (
                 ev.get("verdict_state"), ev.get("verification_state"))
                 if x)))
@@ -513,30 +684,36 @@ def _benchmark_table(ctx: dict) -> str:
         lines.append("|| " + " || ".join(cells))
     # deferred_or_reference registry entries — compact queue rows so the
     # table mirrors the full registry state (anti-drift), not just
-    # scorecarded strategies.
+    # scorecarded strategies. Skipped when a preserved hand row already
+    # covers that queue entry (e.g. a richer curated row).
     for d in ctx["registry"].get("deferred_or_reference", []):
         did = d.get("id")
-        if not did:
+        if not did or did in claimed_deferred:
             continue
-        role = d.get("role") or ""
-        name = did.replace("-", " ").title()
-        stage = "reference" if "reference" in role else "deferred"
-        cells = [_cell(name), "—", _cell(stage), "—", "—", "—", "—",
-                 "—", "—", _cell(role)]
+        line = _deferred_row(ctx, d)
+        if line:
+            lines.append("|-")
+            lines.append(line)
+    # preserved hand rows (unclaimed by any registry id, plus deferred-
+    # claiming rows that replaced their compact queue row)
+    for p in preserved:
         lines.append("|-")
-        lines.append("|| " + " || ".join(cells))
+        lines.append(p["raw"])
     lines.append("|}")
     return "\n".join(lines)
 
 
-def render_block(ctx: dict, name: str, fp: str = "") -> str:
+def render_block(ctx: dict, name: str, fp: str = "",
+                 preserved: list[dict] | None = None) -> str:
     kind, _, arg = name.partition(":")
     if kind == "benchmark-master":
-        return _benchmark_table(ctx) + "\n\n" + _meta_line(ctx, fp)
+        preserved = preserved or []
+        note = (f"{len(preserved)} hand row(s) preserved"
+                if preserved else "")
+        return (_benchmark_table(ctx, preserved) + "\n\n"
+                + _meta_line(ctx, fp, note))
     if kind == "wave1-verdict":
         return render_wave1_verdict(ctx, arg)
-    if kind == "god-summary":
-        return render_god_summary(ctx, arg, fp)
     raise WikiError(f"unknown block kind {kind!r}")
 
 
@@ -568,49 +745,6 @@ def render_wave1_verdict(ctx: dict, sid: str) -> str:
     return cell
 
 
-def render_god_summary(ctx: dict, sid: str, fp: str = "") -> str:
-    reg = ctx["strategies"].get(sid)
-    if reg is None:
-        raise WikiError(f"god-summary: unknown strategy id {sid!r}")
-    ev = evidence_for(ctx, sid)
-    lines = [f"'''{reg.get('name') or sid}''' — "
-             f"{verdict_label(reg)}"
-             f" · wave {reg.get('wave') if reg.get('wave') is not None else '—'}"
-             f" · registered {reg.get('registered') or '—'}"]
-    if reg.get("edge_hypothesis"):
-        lines.append(f"*edge:* {reg['edge_hypothesis']}")
-    uni = reg.get("universe") or {}
-    lines.append("*horizon:* "
-                 f"{reg.get('primary_horizon') or '—'}"
-                 f" · {reg.get('asset_class') or '—'}"
-                 f" · universe {uni.get('primary') or '—'}")
-    if ev:
-        bits = []
-        if isinstance(ev.get("window"), list) and ev["window"]:
-            bits.append(f"window {ev['window'][0]} → {ev['window'][-1]}")
-        if ev.get("total_ret_pct") is not None:
-            bench = (ev.get("benchmark") or {}).get("total_ret_pct")
-            bits.append(f"{_pct(ev['total_ret_pct'])} vs {_pct(bench)} bench")
-        if ev.get("sharpe") is not None:
-            bits.append(f"Sharpe {fmt(ev['sharpe'])}")
-        if ev.get("verdict_state") or ev.get("verification_state"):
-            bits.append(" · ".join(x for x in (
-                ev.get("verdict_state"), ev.get("verification_state")) if x))
-        if bits:
-            lines.append("*scorecard:* " + " · ".join(bits))
-        if ev.get("capture_median") is not None:
-            tag = " (true-PIT)" if ev.get("pit") else ""
-            lines.append(f"*oracle capture:* "
-                         f"{_pct(ev['capture_median'])} median{tag}")
-    srcs = [f"`{REGISTRY_PATH}`"]
-    if ctx["scorecards"]:
-        srcs.append(f"`{SCORECARDS_PATH}`")
-    lines.append("*sources:* " + ", ".join(srcs))
-    lines.append("")
-    lines.append(_meta_line(ctx, fp))
-    return "\n".join(lines)
-
-
 # --- splice -----------------------------------------------------------------------
 
 def block_names_in(text: str) -> list[str]:
@@ -632,33 +766,53 @@ def splice_block(text: str, name: str, inner: str, inline: bool) -> str | None:
     return text[:body_start] + "\n" + inner.rstrip() + "\n" + text[j:]
 
 
-def splice_all(text: str, ctx: dict) -> tuple[str, list[str], list[str]]:
+def _inner_content(text: str, name: str) -> str | None:
+    begin = BEGIN.format(name=name)
+    end = END.format(name=name)
+    i = text.find(begin)
+    j = text.find(end)
+    if i < 0 or j < 0 or j < i + len(begin):
+        return None
+    return text[i + len(begin):j]
+
+
+def splice_all(text: str, ctx: dict) -> tuple[str, list[str], list[str], dict]:
     """Refresh every known CHABA-GEN block found in `text`.
-    -> (new_text, refreshed_names, problems)."""
+    -> (new_text, refreshed_names, problems, info)."""
     names = []
     for m in BLOCK_RE.finditer(text):
         if m.group(1) not in names:
             names.append(m.group(1))
     if not names:
-        return text, [], []
-    # pass 1: render all inners (fp empty), fingerprint the payload
+        return text, [], [], {}
+    # pass 1: render all inners (fp empty), fingerprint the payload.
+    # benchmark-master first extracts unclaimed hand rows from its current
+    # inner so curated rows survive regeneration.
     inners = {}
+    preserved = {}
     problems = []
     for name in names:
         kind = name.partition(":")[0]
-        if kind not in ("benchmark-master", "wave1-verdict", "god-summary"):
+        if kind not in ("benchmark-master", "wave1-verdict"):
             problems.append(f"unknown block {name!r} — left as-is")
             continue
         try:
-            inners[name] = render_block(ctx, name, fp="")
+            pres = None
+            if kind == "benchmark-master":
+                old = _inner_content(text, name)
+                if old is not None:
+                    pres = _preserved_table_rows(old, ctx)
+            preserved[name] = pres
+            inners[name] = render_block(ctx, name, fp="", preserved=pres)
         except WikiError as e:
             problems.append(str(e))
     fp = _fingerprint({n: META_RE.sub("", i)
                        for n, i in inners.items()}) if inners else ""
     # pass 2: re-render meta-line blocks with the real fingerprint
     for name in list(inners):
-        if name.partition(":")[0] in ("benchmark-master", "god-summary"):
-            inners[name] = render_block(ctx, name, fp=fp)
+        if name.partition(":")[0] == "benchmark-master":
+            inners[name] = render_block(ctx, name, fp=fp,
+                                        preserved=preserved.get(name))
     refreshed = []
     for name, inner in inners.items():
         inline = name.startswith("wave1-verdict:")
@@ -668,7 +822,11 @@ def splice_all(text: str, ctx: dict) -> tuple[str, list[str], list[str]]:
             continue
         text = new
         refreshed.append(name)
-    return text, refreshed, problems
+    info = {}
+    if preserved.get("benchmark-master"):
+        info["preserved_hand_rows"] = [
+            p["cell"] for p in preserved["benchmark-master"]]
+    return text, refreshed, problems, info
 
 
 # --- bootstrap (first run: insert markers around existing content) -----------------
@@ -788,11 +946,13 @@ def plan_page(title: str, text: str, ctx: dict,
             if any("section" in w for w in vw):
                 rep["problems"].append(
                     "Wave-1 section missing — verdict cells cannot refresh")
-    new_text, refreshed, problems = splice_all(work, ctx)
+    new_text, refreshed, problems, info = splice_all(work, ctx)
     rep["refreshed"] = refreshed
     rep["problems"] += problems
     rep["warnings"] += ctx["warnings"]
     ctx["warnings"] = []
+    if info.get("preserved_hand_rows"):
+        rep["preserved_hand_rows"] = info["preserved_hand_rows"]
     if new_text == text:
         return None, rep
     return new_text, rep
@@ -904,6 +1064,129 @@ def verify_readback(title: str, expected: str, actual: str,
     return problems
 
 
+# --- per-God stub pages (Reports:Trading-Gods/<Slug>) ------------------------------
+
+def _norm_wikitext(s: str) -> str:
+    return s.rstrip() + "\n"
+
+
+def god_pages(repo: Path):
+    """-> ({slug: wikitext}, error|None) from
+    <repo>/experiments/trading-strategy-eval/god_wiki_pages.py
+    build_pages(), with the module's repo paths rebound to `repo` when
+    it differs (tests/--repo)."""
+    import importlib.util
+    gwp_path = (repo / "experiments" / "trading-strategy-eval"
+                / "god_wiki_pages.py")
+    if not gwp_path.exists():
+        return {}, f"missing {gwp_path}"
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "god_wiki_pages", gwp_path)
+        gwp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gwp)
+    except Exception as e:
+        return {}, f"cannot load god_wiki_pages: {e}"
+    try:
+        return gwp.build_pages(), None
+    except Exception as e:
+        return {}, f"god_wiki_pages.build_pages() failed: {e}"
+
+
+def _god_stamp(ctx: dict, slug: str, gen_text: str) -> str:
+    fp = _fingerprint({f"god:{slug}": gen_text})
+    return ("<small>''Auto-refreshed by <code>god-benchmark-wiki-refresh</code>"
+            f" — verified {ctx.get('verified_at') or '—'}"
+            f" · src {ctx['source_sha']}"
+            f" · fp {fp}. Machine-owned stub — hand edits on-wiki pause"
+            " refresh rather than being overwritten.''</small>")
+
+
+def refresh_god_stub(slug: str, gen_text: str, ctx: dict,
+                     sd: Path, opener, api: str, dry_run: bool,
+                     api_base: str) -> dict:
+    """Full-page regen for one Reports:Trading-Gods/<slug> stub."""
+    title = f"{GODS_PREFIX}{slug}"
+    rep = {"title": title, "kind": "god-stub", "dry_run": dry_run}
+    pushed = _norm_wikitext(gen_text) + "\n" + _god_stamp(ctx, slug, gen_text)
+    lg = last_good_path(sd, title)
+    try:
+        live, revid = fetch_page(opener, api, title)
+    except WikiError as e:
+        rep.update({"ok": False, "error": f"fetch failed: {e}"})
+        return rep
+    rep["revid_before"] = revid
+    live_n = _norm_wikitext(live) if live.strip() else ""
+    # --- divergence guard: never clobber a hand edit ---
+    if live_n:
+        if lg.exists() and live_n == _norm_wikitext(lg.read_text()):
+            pass  # live == last push — safe to overwrite
+        elif not lg.exists():
+            # first refresh: live must be pure generator output
+            if live_n != _norm_wikitext(gen_text):
+                rep.update({
+                    "ok": False,
+                    "error": "live page diverges from god_wiki_pages "
+                             "output and no last-good baseline exists — "
+                             "possible hand edit; refusing to clobber"})
+                return rep
+        else:
+            rep.update({
+                "ok": False,
+                "error": "live page differs from last pushed revision — "
+                         "hand edit detected; refresh paused (update "
+                         "god_wiki_pages.py prose or accept regen)"})
+            return rep
+    # --- nothing to do? ---
+    if live_n == _norm_wikitext(pushed):
+        rep.update({"ok": True, "unchanged": True})
+        return rep
+    summary = (f"{ACTOR}: regen god stub {slug} · src {ctx['source_sha']}"
+               f" · verified {ctx.get('verified_at')}")
+    rep["summary"] = summary
+    rep["new_size"] = len(pushed)
+    if dry_run:
+        rep.update({"ok": True, "would_write": True})
+        return rep
+    try:
+        r = push_wiki_page(title, pushed, summary, base=api_base)
+    except Exception as e:
+        rep.update({"ok": False,
+                    "error": f"wiki/page write failed: {e}"})
+        return rep
+    rep["write_result"] = {k: r.get(k) for k in
+                           ("ok", "revid", "wiki_title", "actor")
+                           if k in r}
+    try:
+        back, revid2 = fetch_page(opener, api, title)
+    except WikiError as e:
+        rep.update({"ok": False,
+                    "error": f"readback fetch failed after write: {e}"})
+        return rep
+    rep["revid_after"] = revid2
+    problems = []
+    if not back or not back.strip():
+        problems.append("readback content is EMPTY")
+    elif "God page" not in back:
+        problems.append("readback missing 'God page' header")
+    fp = re.search(r"· fp ([0-9a-f]{12})", pushed)
+    if fp and fp.group(1) not in back:
+        problems.append("fingerprint not found in readback")
+    if problems:
+        rep.update({"ok": False,
+                    "error": "readback verification failed: "
+                             + "; ".join(problems)})
+        return rep
+    try:
+        lg.parent.mkdir(parents=True, exist_ok=True)
+        lg.write_text(pushed)
+    except OSError as e:
+        rep.setdefault("warnings", []).append(
+            f"last-good snapshot write failed: {e}")
+    rep["ok"] = True
+    return rep
+
+
 # --- main -------------------------------------------------------------------------
 
 def main() -> int:
@@ -917,6 +1200,8 @@ def main() -> int:
                     help="explicit page titles (skip discovery)")
     ap.add_argument("--no-discover", action="store_true",
                     help="only refresh the master page")
+    ap.add_argument("--no-god-stubs", action="store_true",
+                    help="skip Reports:Trading-Gods/* stub regen")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
@@ -951,6 +1236,28 @@ def main() -> int:
                                   "error": f"page discovery failed: {e}"}))
                 return 1
 
+    god_results = []
+    god_orphans = []
+    pages_map = {}
+    if a.pages is None and not a.no_god_stubs:
+        pages_map, god_error = god_pages(repo)
+        if god_error:
+            # record now, fail at the end — master page still refreshes
+            god_results.append({"title": GODS_PREFIX,
+                                "kind": "god-stub", "ok": False,
+                                "error": god_error})
+        else:
+            # orphan detection: live Trading-Gods pages not in generator
+            try:
+                live_gods = {t.split("/", 1)[1] for t in
+                             list_prefix_pages(opener, api, GODS_PREFIX)}
+                god_orphans = sorted(live_gods - set(pages_map))
+            except WikiError as e:
+                god_results.append({"title": GODS_PREFIX,
+                                    "kind": "god-stub", "ok": False,
+                                    "error": f"god page discovery failed: {e}"})
+                pages_map = {}
+
     sd = Path(a.state_dir)
     results = []
     ok = True
@@ -960,14 +1267,23 @@ def main() -> int:
         results.append(rep)
         if not rep.get("ok"):
             ok = False
+    for slug, gen_text in pages_map.items():
+        rep = refresh_god_stub(slug, gen_text, ctx, sd, opener, api,
+                               a.dry_run, a.board_api)
+        god_results.append(rep)
+        if not rep.get("ok"):
+            ok = False
     summary = {
         "ok": ok,
         "actor": ACTOR,
         "verified_at": ctx.get("verified_at"),
         "source_sha": ctx["source_sha"],
         "data_end": ctx.get("data_end"),
-        "warnings": ctx["warnings"],
+        "warnings": ctx["warnings"] + ([f"orphan god stub pages: "
+                                        f"{', '.join(god_orphans)}"]
+                                       if god_orphans else []),
         "pages": results,
+        "god_stubs": god_results,
         "finished_at": _now_iso(),
     }
     if not a.dry_run:

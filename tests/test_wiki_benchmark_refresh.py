@@ -156,12 +156,50 @@ def test_wave1_verdict_render(tmp_path):
     assert "Second sentence" not in b       # first sentence only
 
 
-def test_god_summary_render(tmp_path):
+def test_god_stub_first_run_and_idempotent(tmp_path, monkeypatch):
     ctx = ctx_for(make_repo(tmp_path))
-    out = wbr.render_block(ctx, "god-summary:god-a", fp="deadbeef0000")
-    assert "'''God A'''" in out
-    assert "*edge:* edge a" in out
-    assert "fp deadbeef0000" in out
+    gen = "= God A — God page =\n\n== 1. Plain-language definition ==\n\nhi\n"
+    wiki = {}  # title -> wikitext, simulates the live wiki
+
+    def fake_fetch(opener, api, title):
+        return wiki.get(title, ""), 1 if title in wiki else None
+
+    def fake_push(title, text, summary, base=None):
+        wiki[title] = text
+        return {"ok": True, "revid": len(wiki)}
+
+    monkeypatch.setattr(wbr, "fetch_page", fake_fetch)
+    monkeypatch.setattr(wbr, "push_wiki_page", fake_push)
+    rep = wbr.refresh_god_stub("God-A", gen, ctx, tmp_path / "state",
+                               None, "api", False, "base")
+    assert rep["ok"] is True
+    assert rep["write_result"]["revid"] == 1
+    pushed = wiki["Reports:Trading-Gods/God-A"]
+    assert "Auto-refreshed by" in pushed and "fp " in pushed
+    # second run: live == last pushed -> unchanged, no write
+    rep2 = wbr.refresh_god_stub("God-A", gen, ctx, tmp_path / "state",
+                                None, "api", False, "base")
+    assert rep2["ok"] is True and rep2.get("unchanged")
+
+
+def test_god_stub_hand_edit_pauses_refresh(tmp_path, monkeypatch):
+    ctx = ctx_for(make_repo(tmp_path))
+    gen = "= God A — God page =\n\nbody\n"
+    state = tmp_path / "state"
+    # seed last-good with what a previous push looked like
+    pushed = wbr._norm_wikitext(gen) + "\n" + wbr._god_stamp(ctx, "God-A", gen)
+    lg = wbr.last_good_path(state, "Reports:Trading-Gods/God-A")
+    lg.parent.mkdir(parents=True, exist_ok=True)
+    lg.write_text(pushed)
+
+    def fake_fetch(opener, api, title):
+        return pushed + "\nHuman note added on-wiki.\n", 9
+
+    monkeypatch.setattr(wbr, "fetch_page", fake_fetch)
+    rep = wbr.refresh_god_stub("God-A", gen + "changed\n", ctx, state,
+                               None, "api", False, "base")
+    assert rep["ok"] is False
+    assert "hand edit" in rep["error"]
 
 
 def test_plan_page_bootstrap_and_idempotent(tmp_path):
@@ -191,6 +229,60 @@ def test_plan_page_preserves_hand_edits(tmp_path):
     assert "EDITED by a human" in new_text
 
 
+def _page_with_hand_rows() -> str:
+    hand_rows = (
+        "|-\n"
+        "|| PIT Liquidity Premium (all-listed) || H3 || evaluated || "
+        "hand numbers || hand sharpe || hand dd || n/a || hand cap || "
+        "recommend reject — curated ahead of registry\n"
+        "|-\n"
+        "| Gold Macro || H0-H2 || reference || existing ledgers || "
+        "curated reference row ||")
+    return MASTER_PAGE.replace(
+        "\n|}\n\nTail narrative stays untouched.",
+        "\n" + hand_rows + "\n|}\n\nTail narrative stays untouched.")
+
+
+def test_benchmark_table_preserves_unclaimed_hand_rows(tmp_path):
+    ctx = ctx_for(make_repo(tmp_path))
+    page = _page_with_hand_rows()
+    new_text, rep = wbr.plan_page(wbr.MASTER_TITLE, page, ctx, True)
+    # unclaimed curated row carried through verbatim
+    assert "PIT Liquidity Premium (all-listed)" in new_text
+    assert "recommend reject — curated ahead of registry" in new_text
+    # deferred-claiming hand row replaces the compact queue row
+    assert "curated reference row" in new_text
+    assert "reference implementation" not in new_text  # compact row gone
+    # generated strategy row still refreshed (old cells replaced)
+    assert "75.09% vs -67.9% bench" in new_text
+    assert rep["preserved_hand_rows"] == [
+        "PIT Liquidity Premium (all-listed)", "Gold Macro"]
+    # idempotent: second plan is a no-op
+    again, _ = wbr.plan_page(wbr.MASTER_TITLE, new_text, ctx, True)
+    assert again is None
+
+
+def test_benchmark_table_hand_row_claimed_when_registry_lands(tmp_path):
+    ctx = ctx_for(make_repo(tmp_path))
+    page = _page_with_hand_rows()
+    new_text, _ = wbr.plan_page(wbr.MASTER_TITLE, page, ctx, True)
+    # registry gains the PIT strategy -> hand row is claimed and dropped
+    repo = make_repo(tmp_path / "r2")
+    reg = json.loads((repo / wbr.REGISTRY_PATH).read_text())
+    reg["strategies"].append(
+        {"id": "pit-liquidity-premium", "name": "PIT Liquidity Premium",
+         "status": "retire", "registered": "2026-12-15",
+         "primary_horizon": "H3-months",
+         "decision": {"date": "2026-12-15", "outcome": "reject"}})
+    _write_json(repo, wbr.REGISTRY_PATH, reg)
+    ctx2 = ctx_for(repo)
+    new_text2, rep2 = wbr.plan_page(wbr.MASTER_TITLE, new_text, ctx2, True)
+    assert new_text2 is not None
+    # generated row present once; curated hand phrasing gone
+    assert new_text2.count("PIT Liquidity Premium") == 1
+    assert "curated ahead of registry" not in new_text2
+
+
 def test_registry_status_change_flows_through(tmp_path):
     repo = make_repo(tmp_path)
     ctx = ctx_for(repo)
@@ -214,16 +306,13 @@ def test_subpage_without_markers_skipped(tmp_path):
     assert rep["skipped"] == "no CHABA-GEN markers"
 
 
-def test_subpage_with_god_summary_marker(tmp_path):
+def test_unknown_block_kind_is_problem(tmp_path):
     ctx = ctx_for(make_repo(tmp_path))
-    page = ("'''God A''' stub intro.\n\n"
-            "<!-- CHABA-GEN:BEGIN god-summary:god-a -->\nold\n"
+    page = ("intro\n<!-- CHABA-GEN:BEGIN god-summary:god-a -->\nold\n"
             "<!-- CHABA-GEN:END god-summary:god-a -->\n")
-    new_text, rep = wbr.plan_page(
-        "Reports:Trading-Strategy-Evaluation-Program/God/A", page, ctx, False)
-    assert rep["refreshed"] == ["god-summary:god-a"]
-    assert "*edge:* edge a" in new_text
-    assert "stub intro" in new_text
+    new_text, refreshed, problems, _info = wbr.splice_all(page, ctx)
+    assert "god-summary:god-a" not in refreshed
+    assert any("unknown block" in p for p in problems)
 
 
 def test_verify_readback(tmp_path):
