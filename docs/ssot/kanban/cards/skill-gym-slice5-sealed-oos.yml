@@ -1,7 +1,7 @@
 id: skill-gym-slice5-sealed-oos
 title: 'Skill gym slice 5: sealed OOS window — only scheduled job sees verdict'
-column: doing
-updated: 2026-12-15 18:23
+column: review
+updated: 2026-12-15 18:24
 brief: 'DEV-2430 slices 1-4 done (harness, stats, actuator, skill registry+eval door). Slice 5: freeze last ~8 quarters
   as sealed window evaluated ONLY by the monthly vi-eval job; dispatch/dev sessions tune on earlier data but can
   never see sealed verdicts. Anti-overfit layer.'
@@ -17,10 +17,13 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   runner: tony-macbook
   attempts: 1
   task_id: 20261215-181405-on-top-of-slice-4-eval-door-ch
+  result: 'exit=0 re/devin-dispatch/tasks/20261215-181405-on-top-of-slice-4-eval-door-ch/transcript.json | devin-task-20261215-181405-on-top-of-slice-4-eval-door-ch.service:
+    Consumed 1min 3.101s CPU time over 9min 22.144s wall clock time, 575.8M memory peak.'
+  verified: false
 ref: OPS-2563
 comms:
 - at: 2026-12-15 16:07
@@ -80,6 +83,22 @@ comms:
     view (10 dates) with sealed_window metadata; (2) sealed pass auto-runs ONLY inside vi-eval-refresh.service via
     /proc/self/cgroup match (zero ExecStart/jobs-yml exec changes) or --sealed on job host → writes gitignored data/vi-eval/sealed/sealed-<date>.json
     + sealed-audit.jsonl'
+- at: 2026-12-15 18:24
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261215-181405-on-top-of-slice-4-eval-door-ch/transcript.json
+    | devin-task-20261215-1814'
+- at: 2026-12-15 18:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 18:24
+  from: chaba
+  text: pushed dispatch/20261215-181405-on-top-of-slice-4-eval-door-ch to origin
+- at: 2026-12-15 18:24
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 18:24
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-15 18:13
-  session: 20261215-181405-on-top-of-slice-4-eval-door-ch
+review_kind: verify
