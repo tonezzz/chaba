@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-15 20:31
+updated: 2026-12-15 22:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -3934,5 +3934,26 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: line-chat-timeline — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-line-chat-timeline-rec-e4
+- at: 2026-12-15 22:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: backup-freshness-watch (Backup freshness watch — declared-repo
+    heartbeat staleness (30min)) — timer-no-next-elapse — journal: 124 attempt(s), 124 success(es), consec-fail=0'
+  req: jhs-idc03-backup-freshness-watch-new-e2
+- at: 2026-12-15 22:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: gmail-mail-archive (Gmail auto-archive — old inbox mail -> Archive/<topic>
+    labels) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es),
+    consec-fail=2 — last error: ''{"ok": true, "job": "gmail-mail-archive", "service_result": "exit-code", "rc":
+    1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_er'''
+  req: jhs-idc03-gmail-mail-archive-new-e1
+- at: 2026-12-15 22:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-board-render — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-chaba-board-render-rec-e27
+- at: 2026-12-15 22:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-cached-videos — was failing (consecutive-failures:5), now
+    green.'
+  req: jhs-idc03-chaba-cached-videos-rec-e2
 action:
   status: done
