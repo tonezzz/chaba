@@ -12,7 +12,9 @@ OUT = os.path.join(ROOT, "data", "us_prices")
 os.makedirs(OUT, exist_ok=True)
 P1, P2 = 1420070400, 1798761600  # 2015-01-01 .. 2027-01-01 UTC
 TICKERS = ["SPY", "XLK", "XLE", "XLF", "XLI", "XLY", "XLP", "XLV",
-           "XLB", "XLU", "XLRE", "XLC"]
+           "XLB", "XLU", "XLRE", "XLC",
+           # news-event-study extras (OPS-2596): gold ETF + AUD/USD fx
+           "GLD", "AUDUSD=X"]
 
 def fetch(t):
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{t}"
