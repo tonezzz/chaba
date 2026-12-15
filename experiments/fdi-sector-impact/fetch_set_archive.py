@@ -9,16 +9,28 @@ experiments/gold-thb-usd-causality/live/fetch_set50_stocks.py:
 Archive is organized by trading DAY (one CSV per day covering every
 security), so delisted names are present for the days they traded.
 
-Watch list: data/watch.txt (generated from sector_map.yml).
-Indexes SET/SET50/SET100/SETHD/MAI always included.
+Watch list: data/watch.txt (generated from sector_map.yml) UNION the
+SET50+held single-stock list imported from
+gold-thb-usd-causality/live/fetch_set50_stocks.py (OPS-2607 — per-stock
+news candidates promote to single-ticker baskets that need prices) UNION
+EXTRA indexes (SET/SET50/SET100/SETHD/MAI always included).
 
-Run: .venv/bin/python fetch_set_archive.py [--force]
+Modes:
+  (default)   bootstrap — skip if data/set_stocks populated; else
+              download BOTH zips and rebuild every CSV (full history).
+  --force     same, ignoring the populated check.
+  --refresh   incremental — download ONLY the current-year zip and
+              upsert rows into existing CSVs by date. Tickers with no
+              existing CSV get current-year-only history (run --force
+              once for full history on them).
+
+Run: .venv/bin/python fetch_set_archive.py [--force|--refresh]
 Stdlib only.
 """
 import csv
+import importlib.util
 import io
 import sys
-import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -32,30 +44,47 @@ YEAR_URL = "https://siamchart.com/downloads/set-archive_EOD.zip"
 YEAR_PATH = Path("/tmp/fdi-set-archive-year.zip")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 EXTRA = ["SET", "SET50", "SET100", "SETHD", "MAI"]
+SET50_SRC = (ROOT.parent.parent / "gold-thb-usd-causality" / "live" /
+             "fetch_set50_stocks.py")
+
+
+def _set50_extra():
+    """SET50 TICKERS + HELD from the gold lab's canonical list."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "fetch_set50_stocks", SET50_SRC)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return set(mod.TICKERS) | set(mod.HELD)
+    except Exception as ex:
+        print(f"!! SET50 source {SET50_SRC} unreadable "
+              f"({type(ex).__name__}: {ex}) — stock coverage limited "
+              "to watch.txt", flush=True)
+        return set()
 
 
 def symbols():
-    syms = {l.strip().upper() for l in open(WATCH_FILE) if l.strip()}
-    return syms | set(EXTRA)
+    syms = {l.strip().upper() for l in open(WATCH_FILE) if l.strip()} \
+        if WATCH_FILE.exists() else set()
+    syms |= _set50_extra() | set(EXTRA)
+    return syms
 
 
-def download():
-    for url, path in ((ZIP_URL, ZIP_PATH), (YEAR_URL, YEAR_PATH)):
-        if path.exists() and path.stat().st_size > 1_000_000:
-            print(f"reuse {path} ({path.stat().st_size/1e6:.0f}MB)",
-                  flush=True)
-            continue
-        print(f"downloading {url} ...", flush=True)
-        req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=900) as r, \
-                open(path, "wb") as f:
-            while True:
-                chunk = r.read(1 << 20)
-                if not chunk:
-                    break
-                f.write(chunk)
-        print(f"saved {path} ({path.stat().st_size/1e6:.0f}MB)",
+def download(url, path):
+    if path.exists() and path.stat().st_size > 1_000_000:
+        print(f"reuse {path} ({path.stat().st_size/1e6:.0f}MB)",
               flush=True)
+        return
+    print(f"downloading {url} ...", flush=True)
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=900) as r, \
+            open(path, "wb") as f:
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            f.write(chunk)
+    print(f"saved {path} ({path.stat().st_size/1e6:.0f}MB)", flush=True)
 
 
 def harvest(zpath, rows, watch):
@@ -80,15 +109,74 @@ def harvest(zpath, rows, watch):
     print(f"{zpath.name}: {len(names)} files, {bad} bad", flush=True)
 
 
+def _iso(dt):
+    return f"{dt[:4]}-{dt[4:6]}-{dt[6:8]}"
+
+
+def _write_ticker(t, seen):
+    """seen: {iso_date: [o,h,l,c,v]} -> sorted CSV."""
+    rs = sorted(seen.items())
+    with open(OUT / f"{t}.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date", "open", "high", "low", "close", "volume"])
+        for dt, (o, h, l, c, v) in rs:
+            w.writerow([dt, o, h, l, c, v])
+    return len(rs)
+
+
+def refresh(watch):
+    """Year-zip upsert: merge current-year rows into existing CSVs."""
+    download(YEAR_URL, YEAR_PATH)
+    OUT.mkdir(parents=True, exist_ok=True)
+    delta = {t: [] for t in watch}
+    harvest(YEAR_PATH, delta, watch)
+    partial = []
+    n_upd = 0
+    for t in sorted(watch):
+        rs = delta.get(t) or []
+        if not rs:
+            continue
+        path = OUT / f"{t}.csv"
+        seen = {}
+        if path.exists():
+            with open(path, newline="") as f:
+                for row in csv.DictReader(f):
+                    seen[row["date"]] = [row["open"], row["high"],
+                                         row["low"], row["close"],
+                                         row["volume"]]
+        else:
+            partial.append(t)
+        for dt, o, h, l, c, v in rs:
+            seen[_iso(dt)] = [o, h, l, c, v]
+        n = _write_ticker(t, seen)
+        n_upd += 1
+        print(f"  {t}: {n} rows", flush=True)
+    if partial:
+        print(f"!! {len(partial)} tickers have ONLY current-year data "
+              f"(no prior CSV): {','.join(sorted(partial)[:20])}"
+              + (" ..." if len(partial) > 20 else "")
+              + " — run --force once for full history", flush=True)
+    print(f"refresh done: {n_upd} tickers upserted", flush=True)
+
+
 def main():
     force = "--force" in sys.argv
+    do_refresh = "--refresh" in sys.argv
     watch = symbols()
+    if do_refresh and not (OUT.exists() and any(OUT.glob("*.csv"))):
+        print(f"{OUT} empty/missing — --refresh needs existing "
+              "history; running full bootstrap instead", flush=True)
+        do_refresh = False
+    if do_refresh:
+        refresh(watch)
+        return
     if OUT.exists() and not force:
         n = len(list(OUT.glob("*.csv")))
         if n >= len(watch):
             print(f"{OUT} already populated ({n} files) — use --force")
             return
-    download()
+    download(ZIP_URL, ZIP_PATH)
+    download(YEAR_URL, YEAR_PATH)
     OUT.mkdir(parents=True, exist_ok=True)
     rows = {t: [] for t in watch}
     harvest(ZIP_PATH, rows, watch)
@@ -100,15 +188,10 @@ def main():
             continue
         seen = {}
         for r in rs:
-            seen[r[0]] = r
-        rs = sorted(seen.values())
-        with open(OUT / f"{t}.csv", "w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["date", "open", "high", "low", "close", "volume"])
-            for dt, o, h, l, c, v in rs:
-                w.writerow([f"{dt[:4]}-{dt[4:6]}-{dt[6:8]}",
-                            o, h, l, c, v])
-        print(f"  {t}: {len(rs)} rows {rs[0][0]}..{rs[-1][0]}", flush=True)
+            seen[_iso(r[0])] = r[1:]
+        n = _write_ticker(t, seen)
+        print(f"  {t}: {n} rows "
+              f"{min(seen)}..{max(seen)}", flush=True)
     if misses:
         print(f"no archive rows for {len(misses)}: {','.join(misses)}")
 

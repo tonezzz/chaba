@@ -6403,6 +6403,63 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     append/dedupe forward accumulation before history expires. 17:15 ICT
     is after the 16:30 SET close; persistent=true catches missed days.
     Research data collection only — no alerts or trading action.'
+- id: news-event-feeds
+  name: News-event candidate feeds — Google News RSS -> candidates + review digest
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:05:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact'
+  exec: /usr/bin/python3 news_event_feeds.py --digest
+  env:
+    BOARD_API: http://127.0.0.1:8787
+    NEWS_EVENT_DIGEST_CARD: lab-news-event-stock-study
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/news_event_feeds.py'
+  note: 'OPS-2607 / card lab-news-event-feeds-review — daily candidate
+    collector for the news-event study lane (OPS-2596). Runs in the
+    SERVED checkout (chaba-tony-dell) on purpose: candidates land in
+    experiments/fdi-sector-impact/data/news_candidates.jsonl inside the
+    same tree board-api serves, so GET /news-candidates and POST
+    /news-event (promote->catalog) see them — data/ is gitignored so
+    kanban-commit/git-safe-pull never touch it. Feeds: 13 theme queries
+    + per-ticker stock feeds (SET50+held TH via fetch_set50_stocks
+    TICKERS import, 14 US instruments) -> ~80 RSS fetches, ~2-4min.
+    --digest posts new-candidate comms to the lane card via board-api
+    /comment (BOARD_API=127.0.0.1:8787 local door). Stdlib only, no
+    secrets. First run backfills thousands of candidates (seen-file
+    dedupe); digest still posts once with the top-10 + endpoint
+    pointer. Install: render-jobs.py --host idc03 --ids
+    news-event-feeds,news-event-study --install after merge + pull.'
+- id: news-event-study
+  name: News-event study refresh — price upserts + CAR recompute
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:35:00'
+  persistent: true
+  timeout: 1h
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact && { [ -x .venv/bin/python ] || { command -v uv >/dev/null 2>&1 && uv venv .venv >/dev/null 2>&1 && uv pip install --python .venv/bin/python pandas numpy pyyaml >/dev/null 2>&1 || { python3 -m venv .venv && .venv/bin/pip install -q pandas numpy pyyaml; }; }; } && .venv/bin/python fetch_us_prices.py --force; python3 fetch_set_archive.py --refresh; .venv/bin/python news_event_study.py all'
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/news_event_study.py'
+  note: 'OPS-2607 / card lab-news-event-feeds-review — keeps the
+    news-event CAR lane fresh so a promoted candidate gets CAR rows on
+    the next run without manual file editing. Chain: (1) self-bootstrap
+    .venv (pandas/numpy/pyyaml — uv preferred, python3 -m venv+pip
+    fallback; one-time ~2min, then skipped); (2)
+    fetch_us_prices.py --force refetches all 14 US instruments full
+    history (Yahoo, ~1min — --force IS the refresh mode, the default
+    skip-if-exists is bootstrap-only); (3) fetch_set_archive.py
+    --refresh upserts the siamchart current-year zip into
+    data/set_stocks (auto-falls-back to the ~102MB full bootstrap when
+    the dir is empty — first run on idc03 is the heavy one, hence
+    timeout 1h); (4) news_event_study.py all recomputes
+    data/news_event_study_{th,us}.csv + es summaries. Fetch legs are
+    ;-separated (best-effort — a Yahoo/siamchart outage still leaves a
+    study run on the last good prices); the study leg is last so its
+    rc is the unit result. First run also bootstraps the SET50+held
+    single-stock coverage added to the archive watch list (OPS-2607 —
+    per-stock candidates promote to single-ticker baskets).'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell
