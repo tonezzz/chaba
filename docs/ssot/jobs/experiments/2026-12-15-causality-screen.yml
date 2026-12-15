@@ -1,0 +1,45 @@
+title: Causality screen — transfer entropy + wavelet coherence, gold/THB/DXY/SET/MAI
+subtitle: Card signal-geom-causality (OPS-2577) — card hypotheses refuted, global→Thai next-day channel survives
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: |
+    Nonparametric lead-lag screen across 6 nodes (xau, thb-extended,
+    dxy, set, mai, goldthb=xau*thb) on daily log returns. 30 directed
+    pairs x 24-cell grid (lag {0,1,2,5,10,21,42,63} x horizon
+    {1,5,21}d). IDTxl-style histogram TE (B=4 quantile bins, ky=1,
+    sklearn-free) with two surrogate nulls: circular-shift (any
+    dependence, NS=999) and FIR(63)+AR(5) linear-coupling surrogates
+    (NS=399, preserves the linear cross-correlation function —
+    answers "does nonlinearity add anything"). Max-statistic
+    subsets FRESH(L<=5)/STALE(L>=10)/LAG0; BH-FDR q<0.05 across the
+    30 directions. Manual Morlet CWT wavelet coherence (pycwt-free)
+    with AR(1) per-scale thresholds as corroboration; same-day corr
+    + NW-t as the coincident measure and linear baseline.
+
+    Card hypotheses REFUTED: thb->goldthb p=.092 (coincident — the
+    regime-map THB edge is same-day comovement, gold beta in THB
+    terms); dxy->xau p=.74 / xau->dxy .83 (coincident, c0r=-0.354).
+
+    Surviving leads (all [0,1]-cell "today->tomorrow", all [nonlin]):
+    dxy->thb TE=0.034 p=.003 q=.030 p_lin=.008; dxy->mai .015
+    p=.001 q=.030; xau->thb .025 p=.004 q=.030; goldthb->thb .023
+    p=.003 (mechanical — the xau->thb channel via the composite).
+    Pattern = global/block assets lead Thai assets one day — the
+    wave2 overnight-info channel. Borderline misses flip with
+    surrogate seed: dxy->set, set->thb, set<->mai.
+
+    Deliverables:
+    - experiments/trading-strategy-eval/causality_screen.py
+    - docs/reports/edge-exhaust/causality-screen-2026-12-15.{md,json}
+    - docs/reports/edge-exhaust/causality-screen-2026-12-15-grid.csv
+
+    Method notes: TE target is always a FORWARD return so every cell
+    is a lead cell — coincident coupling lives in the separate
+    same-day corr stat, not in the TE grid. Linear surrogates
+    verified to reproduce the observed cross-correlation function
+    (lag-0 0.634->0.650, -0.354->-0.390). Wavelet coherence
+    saturates under scale-proportional smoothing — only
+    AR(1)-exceedance fraction + phase are meaningful.
