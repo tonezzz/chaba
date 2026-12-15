@@ -87,6 +87,8 @@ Evaluation (pooled OOS across walk-forward months):
 Outputs (per --label; suffixed so the three hazard series coexist):
   data/jump_hazard_{label}.csv          date, p_{label}_h1, p_{label}_h5,
                                 score_h1, score_h5, model_h1, model_h5,
+                                evt/emp/ext score+streak columns,
+                                score_ens/ens3/ensx ensembles,
                                 top feature contributions
   data/jump_hazard_report_{label}.json  all metrics/tables
   data/jump_hazard_preds_{label}_*.csv  per-combo OOS prediction checkpoints
@@ -1432,6 +1434,26 @@ def main():
                     out[f"p_emp_{ttag}_h{h}"])
                 out[f"streak_emp_{ttag}_h{h}"] = hot_streak(
                     out[f"score_emp_{ttag}_h{h}"])
+    # extension-vs-200dMA percentile columns (OPS-2437 Jan-2026 autopsy):
+    # parabolic melt-ups drain realized vol — vol scores go cold exactly
+    # when positioning risk peaks (2026-01-28: evt 0.34 pre-onset while
+    # ext200 sat at its 15y max). score_ext = PIT trailing-5y rank of
+    # distance above the 200d MA on the leg's cumret price index;
+    # score_ensx = elementwise max(score_evt, score_ext) — union of the
+    # vol-regime and positioning detectors (~2x episode recall in the
+    # events-mode eval, both legs). Horizon-free score emitted per-h
+    # for schema consistency.
+    px_idx = np.exp(df[RET_COL].fillna(0.0).cumsum())
+    ext_ma = px_idx / px_idx.rolling(200).mean() - 1.0
+    ext_score = ext_ma.rolling(1260, min_periods=250).rank(pct=True)
+    for h in HORIZONS:
+        out[f"score_ext_h{h}"] = ext_score
+        out[f"streak_ext_h{h}"] = hot_streak(out[f"score_ext_h{h}"])
+        evt_sc = f"score_evt_h{h}"
+        if evt_sc in out.columns:
+            out[f"score_ensx_h{h}"] = out[[evt_sc,
+                                          f"score_ext_h{h}"]].max(axis=1)
+            out[f"streak_ensx_h{h}"] = hot_streak(out[f"score_ensx_h{h}"])
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
     report["feature_importance"] = {}
