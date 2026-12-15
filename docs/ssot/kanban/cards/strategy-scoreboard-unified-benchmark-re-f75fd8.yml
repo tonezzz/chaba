@@ -1,7 +1,7 @@
 id: strategy-scoreboard-unified-benchmark-re-f75fd8
 title: 'Strategy scoreboard: unified benchmark report across all live paper variants'
-column: doing
-updated: 2026-12-15 12:57
+column: review
+updated: 2026-12-15 13:00
 priority: medium
 tags:
 - vi-quant
@@ -42,7 +42,7 @@ spec: 'Tony directive 2026-12-15: ''what does our VI strategy say about the mark
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -50,14 +50,14 @@ action:
   last_failure: 'exit=1  devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Failed with result ''exit-code''.
     | devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Consumed 4.384s CPU time over 5.687s wall
     clock time, 269M memory peak.'
-  result: 'exit=1  devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Failed with result ''exit-code''.
-    | devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Consumed 4.384s CPU time over 5.687s wall
-    clock time, 269M memory peak.'
+  result: 'exit=0 b/github-mcp-server, org.opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691215-124810-tony-directive-2026-12-15-what.service:
+    Consumed 2min 24.964s CPU time over 9min 20.321s wall clock time, 1.1G memory peak.'
   runner: tony-dell
   task_id: 25691215-124810-tony-directive-2026-12-15-what
   sweep:
     stale_running: 2026-12-15 12:50
     session_gone: 2026-12-15 12:50
+  verified: true
 ref: KNB-2519
 comms:
 - at: 2026-12-15 08:52
@@ -256,6 +256,29 @@ comms:
     variants ahead of benchmark; oldest forward window 42d (gold oos-vol only). VI TH book -0.15pp/2d, US book +
     set-eval oos tags ~flat at 0-2d; VI shadow books + sector-mom12-oos pending-seed. Read-only, in-sample vs forward
     never mixed, honest nulls, Sharpe>=20obs gate, PROMO_* bar'
+- at: 2026-12-15 13:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 b/github-mcp-server, org.opencontainers.image.description=GitHub''s official MCP
+    Server) | devin-task-25691215-124'
+- at: 2026-12-15 13:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 13:00
+  from: chaba
+  text: pushed dispatch/25691215-124810-tony-directive-2026-12-15-what to origin
+- at: 2026-12-15 13:00
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 73.8s)
+- at: 2026-12-15 13:00
+  from: chaba
+  text: auto-merged 8fa21e0e (dispatch/25691215-124810-tony-directive-2026-12-15-what) → origin/master
+- at: 2026-12-15 13:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-124810-tony-directive-2026-12-15-what,
+    branch dispatch/25691215-124810-tony-directive-2026-12-15-what'
 claim:
   since: 2026-12-15 12:47
-  session: 25691215-124810-tony-directive-2026-12-15-what
+review_kind: verify
