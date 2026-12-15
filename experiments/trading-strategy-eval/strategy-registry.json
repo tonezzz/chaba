@@ -429,6 +429,39 @@
    ]
   }
  ],
+ "multiple_testing": {
+  "rule": "Every new strategy or variant MUST be registered here BEFORE its first score. Every scored variant increments trials.cumulative_scored_variants. Promotion requires deflated Sharpe DSR>=0.95 (Bailey-Lopez de Prado 2014) against trials.cumulative at the candidate's own T — see experiments/trading-strategy-eval/deflated_sharpe.py + multiple_testing_census.py.",
+  "effective": "2026-12-15",
+  "card": "edge-exhaust-registry-multiple-testing",
+  "report": "docs/reports/edge-exhaust/multiple-testing-2026-12-15.md",
+  "artifact": "docs/reports/edge-exhaust/multiple-testing-2026-12-15.json",
+  "census_2026_12_15": {
+   "variants": 1005,
+   "scored_runs": 2124,
+   "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
+  },
+  "trials": {
+   "cumulative_scored_variants": 1005,
+   "last_census": "2026-12-15",
+   "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment"
+  },
+  "dsr_bar_annualized_sharpe": {
+   "note": "minimum Sharpe to clear DSR>=0.95 at 5%, normal moments (skew=0, kurt=3), T=2800 daily obs; fat-tailed candidates need ~0.05-0.08 more",
+   "N_50": 1.18,
+   "N_150": 1.30,
+   "N_500": 1.41,
+   "N_1000": 1.47,
+   "N_2000": 1.53
+  },
+  "survivor_verdicts_2026_12_15": {
+   "mai-dual-momentum": "DSR 0.13 @N=1000 — does NOT clear; keep incubate-paper, forward OOS is the arbiter",
+   "sector-mom12": "DSR 0.21 @N=1000 — does NOT clear; PIT audit + forward OOS pending",
+   "stock-mom6-PIT": "DSR 0.01 @N=1000 — dead regardless",
+   "gold-paper-base": "DSR 0.19 @N=1000 — does NOT clear; also below buy-hold Sharpe 0.74",
+   "gold-sm2-mh730": "DSR 0.25 @N=1000 — best active MTF variant, still does NOT clear",
+   "vi-score-TH-fwd12m": "rho +0.18/date clears VI-family bar only under pooled-n; fails under conservative effective-n (overlapping 12m windows)"
+  }
+ },
  "deferred_or_reference": [
   {
    "id": "gold-macro",
