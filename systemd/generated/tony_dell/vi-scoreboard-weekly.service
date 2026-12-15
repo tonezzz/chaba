@@ -1,0 +1,12 @@
+[Unit]
+Description=VI scoreboard weekly rollup — all paper variants -> dated report + commit (job:vi-scoreboard-weekly, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-scoreboard.py
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-scoreboard-commit.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-scoreboard.py
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/vi-scoreboard-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job vi-scoreboard-weekly --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
