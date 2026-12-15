@@ -1,7 +1,7 @@
 id: jev-promotion-gate-dryrun
 title: 'Jev promotion-gate dry run: backtest /v1/systemone promote/kill judgments against known trading verdicts'
 column: backlog
-updated: 2026-12-15 17:27
+updated: 2026-12-15 21:28
 brief: 'Before Jev ever gates a real strategy promotion, validate it: feed /v1/systemone the evidence dossiers of
   KNOWN outcomes — sector-mom12 (survivor), mom6 (retire), candlestick (negative), MAI dual-mom (demote), VI-US
   rank (artifact), gold-regime (regime-conditional), dividend-owner (lead). Score its promote/hold/kill + confidence
@@ -25,8 +25,27 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
+  status: queued
 ref: OPS-2582
 comms:
 - at: 2026-12-15 17:27
   from: devin
   text: card captured via board-api
+- at: 2026-12-15 21:28
+  from: devin
+  text: 'IN-SESSION RESULT (free-lane, 2026-12-15 ~21:30) — dry run executed, verdict: NOT VALIDATED, do not give
+    Jev the gate yet.
+
+
+    METHOD: 9 dossiers of known verdicts (sector-mom12 SURVIVOR, dividend-owner LEAD, vi-th-rank MARGINAL, gold-regime
+    CONDITIONAL, mom6 DEAD, candlestick DEAD, mai-dual-mom-tradable DEAD, vi-us-rank DEAD-ARTIFACT, news-sentiment
+    DEAD) each asked one noul question ''promote to forward paper book?'' on both backends.
+
+
+    RESULTS:
+
+    - jev-student (100.75.102.88:8780, distilmulti): respo'
+- at: 2026-12-15 21:28
+  from: devin
+  text: queued for processing
+claim: {}
