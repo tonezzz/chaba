@@ -1,7 +1,7 @@
 id: god-mean-reversion
 title: 'God: Mean-Reversion — OU half-life + ADF + Hurst gate + volume climax'
 column: doing
-updated: 2026-12-15 10:11
+updated: 2026-12-15 11:08
 brief: 'Tony directive 2026-12-14: ''all downtrends eventually revert'' — evaluate honestly. Spec: Ornstein-Uhlenbeck
   framework (deviation from mean pulled back at speed kappa, half-life=ln2/kappa), ADF stationarity pre-check (single
   prices usually FAIL — spreads/cointegrated pairs are the honest venue), rolling Hurst regime gate (only trade
@@ -291,6 +291,13 @@ comms:
     shipped to tony-dell exec data dir (set_pit_stocks is gitignored, lives only there); full PIT run in progress
     — ADF/OU per-series + 5 z-fade variants + Hurst R/S gate + volume overlay + USD/THB & XAU sensitivity + basket-Oracle
     via oracle_replay.'
+- at: 2026-12-15 11:08
+  from: devin
+  text: 'DONE — verdict REJECT (registry dead). All 5 z-fade variants lose -32.6% to -77.6% net vs SET100 +19.5%
+    (2016→2026-12, PIT universe, ~30bp RT). Gross episode mean already -0.90% pre-cost; win~55% but stop-loss skew.
+    Diagnostics clean: 281/290 trusted, ADF pass 283, median OU HL 30.8d. Variant (b) pairs not triggered (3,561
+    eps — not thin); FX/XAU also negative. Deliverables: docs/reports/trading-strategy-eval/mean-reversion/ (scorecard.json/md
+    + full artifacts), mean_reversion_eval.py engine, re'
 action:
   type: dispatch
   repo: chaba
