@@ -9,7 +9,11 @@ when ~/.config/secrets/gold-tg-bot.env exists (OPS-2107), else Tony's
 Ada DM via ada-tg-relay :8911 — the DM is also the fallback if the gold
 bot send fails. Aux state files (watch_state.json, my_gold_state.json)
 are watched too — those scripts self-SKIP on stale feeds, so a dead
-watcher looks like a clean run without this check.
+watcher looks like a clean run without this check. Since OPS-2421 it
+also asserts mtime freshness (<26h) of the daily lab-chain artifacts —
+benchmark.json + the six jump_hazard_{,thb_}{up,dn,abs2}.csv — because
+the chain masks every back-half step with `|| true` and a dead hazard
+step otherwise holes the evidence clock silently.
 Alerts once per incident-set; re-arms when all sources recover or the
 window closes.
 
@@ -34,6 +38,21 @@ AUX_STATES = [                      # name -> state file written every run
     ("gold-my-page", HOME / "my_gold_state.json"),
 ]
 STALE_MIN = 75          # ~2 missed 30-min runs + margin
+# Daily-chain output freshness (OPS-2421): the lab ExecStart masks
+# every back-half step with `|| true`, so a dead jump_hazard/benchmark
+# step leaves the unit green while the evidence clock silently holes.
+# The chain runs daily 06:30 (OnCalendar=*-*-*, incl. weekends) so a
+# flat 26h mtime threshold has no weekend false-positive. Checked only
+# inside the market window — worst-case detection ~48h (Sat fail ->
+# Mon 06:00 first in-window tick), still far better than silence.
+LAB_DATA = (Path(__file__).resolve().parent.parent / "data")
+LAB_ARTIFACTS = (
+    [("lab-benchmark", LAB_DATA / "benchmark.json")]
+    + [(f"hazard-{leg}{lbl}",
+        LAB_DATA / f"jump_hazard_{leg}{lbl}.csv")
+       for leg in ("", "thb_") for lbl in ("up", "dn", "abs2")]
+)
+LAB_STALE_H = 26.0
 
 
 def in_window(now):
@@ -117,6 +136,16 @@ def main():
                 ts = None
         age = ((now - ts).total_seconds() / 60 if ts else float("inf"))
         if age > STALE_MIN:
+            silent.append(name)
+
+    # daily lab-chain artifacts: mtime freshness (OPS-2421)
+    now_ts = now.timestamp()
+    for name, path in LAB_ARTIFACTS:
+        try:
+            age_h = (now_ts - path.stat().st_mtime) / 3600.0
+        except OSError:
+            age_h = float("inf")
+        if age_h > LAB_STALE_H:
             silent.append(name)
 
     if silent:
