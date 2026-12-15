@@ -1,0 +1,36 @@
+id: edge-exhaust-vi-score-pit-audit
+title: 'Edge-exhaustion: VI/US score lookahead audit (EDGAR filing dates, fundamentals publication lag)'
+column: backlog
+updated: 2026-12-15 14:10
+brief: vi-us-shadow-book and vi-th book are accumulating forward marks, but if the scorer uses data before it was
+  public (EDGAR period-end vs acceptance datetime, SET factsheet filing dates vs period end) every backtest number
+  is inflated. Audit before the books mature.
+priority: high
+program: edge-exhaust-program
+tags:
+- trading
+- vi
+- us
+- research
+- pit
+- audit
+spec: 'Repo: chaba. Scorers: scripts/vi-score.py (TH), scripts/vi-us-score.py (US, EDGAR + sector overrides), universe
+  vi-us-universe-2026-10-14 overlap. TASKS: (1) EDGAR path: verify every fundamental fact is keyed on SEC acceptanceDatetime
+  (or filed date), NEVER on fiscal period end - grep the fetch/parse code and sample-check 5 tickers against EDGAR
+  full-text/search API. (2) TH path: check what vi-score.py reads - if it uses SET factsheet/XLS fundamentals, verify
+  each datapoint''s availability date (filing date ~45-60d after period end for SET) vs the date the score assumes.
+  (3) Price/IV inputs: confirm prices used at score time t are closes <= t, not revised. (4) Produce a lookahead-exposure
+  table: per input field, {source, timestamp used, true public availability, lag days, verdict clean/suspect}. (5)
+  If suspect fields found, quantify: re-score a 2024-2025 sample with lagged fundamentals and report score/rank
+  deltas. Write docs/reports/edge-exhaust/vi-score-pit-audit-<date>.md; comment on card. Read-only audit - no scorer
+  changes without a follow-up card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: queued
+ref: AUD-2539
+comms:
+- at: 2026-12-15 14:10
+  from: devin
+  text: card captured via board-api

@@ -1,0 +1,33 @@
+id: edge-exhaust-registry-multiple-testing
+title: 'Edge-exhaustion: multiple-testing / deflated-Sharpe accounting across strategy registry'
+column: backlog
+updated: 2026-12-15 14:10
+brief: ~9 registered strategies x multiple variants each have been tried; the best survivors (MAI dual-mom Sharpe
+  0.63, sector-mom12 0.55) may be within the expected max of pure noise. Quantify the multiple-testing bar every
+  candidate must clear.
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- research
+- benchmark
+- statistics
+spec: 'Repo: chaba, experiments/trading-strategy-eval/strategy-registry.json + docs/reports/. TASKS: (1) Enumerate
+  EVERY tried variant ever scored (registry entries + wave-1 scorecards + eval_mtf.py 15-variant grid + gold paper
+  variants + shadow books) - build trials-count table by family. (2) Implement deflated Sharpe ratio (Bailey-Lopez
+  de Prado) or equivalent: given N trials and return moments, the Sharpe a strategy must show to be significant
+  at 5%. (3) Apply to survivors: MAI dual-mom 0.63, sector-mom12 0.55, mom6-PIT 0.22, gold insample variants, VI
+  score backtest rho. State which clear the bar. (4) Recommend a registry rule: every new variant must be registered
+  BEFORE scoring (already partially enforced via holdout discipline) + a trials counter that increments on every
+  scored variant so the bar stays honest. (5) Write docs/reports/edge-exhaust/multiple-testing-<date>.md; comment
+  on card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: queued
+ref: BEN-2540
+comms:
+- at: 2026-12-15 14:10
+  from: devin
+  text: card captured via board-api
