@@ -25,7 +25,10 @@ strategy_spec:              # EXACTLY the shape vi-evaluate consumes:
     div_yield_ttm: [1, 1]
     div_consistency: [1, 1]
   min_metrics: 1
-  # two_level mode instead uses: v2: true|false, drop_components: [...]
+  # two_level mode instead uses: v2: true|false, drop_components: [...],
+  #   or component_weights: {comp: weight} — explicit component weights
+  #   (added 2026-12-15 for vi-score-reweight-evidence-based; zero/negative
+  #   weights drop the component, missing comps renormalize like drop)
   desc: one-line human description
 provenance:
   episode_source: <where the episode/idea came from>
