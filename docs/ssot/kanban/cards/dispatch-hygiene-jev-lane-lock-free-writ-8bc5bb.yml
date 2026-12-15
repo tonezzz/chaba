@@ -1,0 +1,34 @@
+id: dispatch-hygiene-jev-lane-lock-free-writ-8bc5bb
+title: Dispatch hygiene — JEV_LANE lock-free write, ops_event dead collection, push-probe under flock
+column: backlog
+updated: 2026-12-15 20:18
+tags:
+- dispatch
+- kanban-dispatch
+- hygiene
+- bugfix
+spec: 'Audit 2026-12-15 (dispatch pipeline review). DEPENDS on the claim-cycle race card landing first (same file).
+
+
+  S7 kanban-dispatch.py:1181-1210 — JEV_LANE=1 path mutates a.lane/lane_source/model on a card loaded BEFORE any
+  lock and save_card()s lock-free: read-modify-write stomp vs board-api writes. Fix: move classification persist
+  inside _with_lock with fresh re-read.
+
+
+  S8 kanban-dispatch.py:626-640 — ops_event still POSTs collection ''ada-ha-events-tony'' though comment says events
+  moved to mddb-ops (''pre-split residue''). kanban_retry audit lines may land in a dead collection — invisible
+  to ops digest. Fix: repoint collection or verify mddb-ops alias resolves; drop stale comment.
+
+
+  S9 kanban-dispatch.py:1836 vs 1698-1699 — push_capable can run ~45s git push --dry-run INSIDE the card flock when
+  _PUSH_PROBE_CACHE misses (TTL 300s, repo not in prescan warm set). Recreates the 2026-11-17 lock-convoy on slow
+  path. Fix: fail-closed defer (skip claim + note) on cache miss under lock instead of probing.
+
+
+  Acceptance: JEV_LANE path persists under lock; ops_event lands in live collection (verify one retry event visible
+  in digest); no network probe inside flock (add cache-miss defer + test).'
+ref: OPS-2615
+comms:
+- at: 2026-12-15 20:18
+  from: tony
+  text: card captured via board-api

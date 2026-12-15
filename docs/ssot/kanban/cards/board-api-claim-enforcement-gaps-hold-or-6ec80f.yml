@@ -1,0 +1,31 @@
+id: board-api-claim-enforcement-gaps-hold-or-6ec80f
+title: board-api claim enforcement gaps — hold orphans live sessions, /claim skips blocked_by/labels/column scope
+column: backlog
+updated: 2026-12-15 20:18
+tags:
+- dispatch
+- board-api
+- bugfix
+- claim-path
+spec: 'Audit 2026-12-15 (dispatch pipeline review). Both in scripts/board/board-api.py:
+
+
+  S3 do=hold on a RUNNING card (~L2024-2031): sets status=idle + column=backlog with no status check. The devin-task
+  unit keeps running but load_dispatch_cards only loads queued|starting|running|held|failed -> unit becomes invisible
+  to finish_one forever; do_finish refuses (status!=running); session finishes into a worktree nobody closes out.
+  Completely silent. Fix: refuse hold while status==running (or record hold flag the finish path honors).
+
+
+  S6 do_claim (~L2296-2441) doesn''t enforce what kanban-dispatch''s local loop enforces (L1714-1816): blocked_by,
+  action.labels vs claiming host, target_host, column scope. A buggy/stale runner claims a blocked/unsatisfiable
+  card first-wins and locks out honest hosts. Fix: replicate _blocker_released + unsatisfiable_reasons + column
+  in (backlog,doing) checks in do_claim.
+
+
+  Acceptance: hold on running card returns error + comms note; do_claim refuses blocked_by-unsatisfied and wrong-host
+  claims with reason; tests for both.'
+ref: OPS-2614
+comms:
+- at: 2026-12-15 20:18
+  from: tony
+  text: card captured via board-api

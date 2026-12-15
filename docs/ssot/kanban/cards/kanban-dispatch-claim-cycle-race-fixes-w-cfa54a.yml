@@ -1,0 +1,44 @@
+id: kanban-dispatch-claim-cycle-race-fixes-w-cfa54a
+title: kanban-dispatch claim-cycle race fixes — write-back guards, launch crash paths, starvation clock
+column: backlog
+updated: 2026-12-15 20:18
+tags:
+- dispatch
+- kanban-dispatch
+- race-condition
+- bugfix
+spec: 'Audit 2026-12-15 (dispatch pipeline review). All in scripts/board/kanban-dispatch.py claim/start/merge cycle:
+
+
+  S1 start_pending phase-B write-back has no ownership guard (~L1250-1290): mark_start claims under lock, then devin-dispatch
+  start runs unlocked (~120s window); apply() unconditionally stamps status=running/task_id/runner even if card
+  was held/retried/reclaimed meanwhile. Sibling _lane_defer_revert DOES check status==starting and runner==HOST
+  — apply() lacks it. Fix: bail unless a.status==''starting'' and a.runner==HOST.
+
+
+  S2 devin-dispatch start crash paths (~L1248,1261): subprocess timeout raises uncaught -> kills whole drain pass;
+  rc==0 with empty stdout -> IndexError on [-1]; card stuck ''starting'', next pass burns attempts+1 and double-launches
+  (first systemd-run may have succeeded). Fix: try/except -> _fail_or_requeue; verify stdout non-empty; release
+  devin-lane lease on exception path.
+
+
+  S4 merge_pending_one write-back (~L1338-1422): close_out runs minutes unlocked; apply() stamps verified/merge_pending
+  without checking card still status==done with merge_pending — a mid-merge do=retry gets overwritten, false verified
+  lands on new cycle. Fix: early-return unless status==''done'' and merge_pending set.
+
+
+  S5 starvation tier resets on own writes (dispatch_repos.py:1828-1839 + kanban-dispatch.py:765-767): claim_sort_key
+  starve promotion measures card.updated, but save_card bumps updated on every defer-note/comms write — chronically-deferred
+  cards never reach starve tier. Fix: stamp action.queued_at on transition into queued; sort starvation on that.
+
+
+  S10 minor: _blocker_released defined twice verbatim (L493,507); no run-level mutex — manual run + timer overlap
+  can both mark_start a ''starting'' card (systemd skips when active, exposure is manual+timer).
+
+
+  Acceptance: each fix has a test or documented manual verification; no behavior change for the happy path.'
+ref: OPS-2613
+comms:
+- at: 2026-12-15 20:18
+  from: tony
+  text: card captured via board-api
