@@ -232,18 +232,60 @@ def cash_section() -> dict:
 
 
 def set_equity_section() -> dict:
-    """SET equity book — authoritative e-statement first, alerts fallback.
+    """SET equity book — live-sync first, then e-statement, alerts last.
 
-    Primary: ~/bank-harvest/tns_positions.json written by
-    scripts/tns-estatement-positions.py from the latest TTB Wealth
-    monthly statement Securities Statement table (per-account qty,
-    avg cost, statement market marks). Monthly cadence — positions are
-    as-of the statement month, staleness disclosed.
+    Primary: ~/set-eval/set_positions_live.json written by
+    scripts/settrade_email_sync.py — tns_positions.json baseline plus
+    settlement-alert fills after the statement period, marked with
+    set50-screen EOD prices where covered (statement marks are months
+    stale; live px caught BANPU -14.5% on day one).
 
-    Fallback: trades.jsonl settlement alerts — PARTIAL (2011->2025-10
-    only, pre-2011 opening lots missing -> phantom shorts; positive-qty
-    rows only, warrants excluded).
+    Fallback 1: ~/bank-harvest/tns_positions.json — TTB Wealth monthly
+    e-statement Securities Statement table (~monthly cadence).
+
+    Fallback 2: trades.jsonl settlement alerts — PARTIAL (2011->2025-10
+    only, pre-2011 opening lots missing -> phantom shorts).
     """
+    live = _jload(SET_EVAL / "set_positions_live.json")
+    if live and live.get("ok") and live.get("accounts"):
+        sync = live.get("sync") or {}
+        accounts = []
+        total_mv = 0.0
+        for a in live["accounts"]:
+            poss = a.get("positions") or []
+            mv = sum(float(p.get("mkt_value") or 0) for p in poss)
+            total_mv += mv
+            accounts.append({
+                "account": a.get("account"),
+                "account_type": a.get("account_type"),
+                "n_positions": len(poss),
+                "mkt_value_thb": mv,
+                "positions": [{
+                    "ticker": p.get("ticker"),
+                    "qty": p.get("qty", p.get("qty_cf")),
+                    "avg_cost": p.get("avg_cost"),
+                    "mkt_price": p.get("mkt_price"),
+                    "mkt_value": p.get("mkt_value"),
+                    "status": p.get("status"),
+                    "px_src": p.get("px_src")}
+                    for p in poss]})
+        age_d = None
+        try:
+            gen = datetime.fromisoformat(
+                str(live.get("generated_at", ""))).date()
+            age_d = (date.today() - gen).days
+        except Exception:
+            pass
+        return {"source": "tns-statement+settlement-sync",
+                "as_of_month": live.get("as_of_month"),
+                "generated_at": live.get("generated_at"),
+                "sync_age_days": age_d,
+                "accounts": accounts,
+                "total_mkt_value_thb": total_mv,
+                "coverage": (sync.get("coverage") or
+                             "statement + settlement sync") +
+                            (f" — sync {age_d}d old" if age_d else "")}
+
     tns = _jload(BANK / "tns_positions.json")
     if tns and tns.get("accounts"):
         accounts = []
@@ -311,6 +353,62 @@ def set_equity_section() -> dict:
             "n_truncated": max(0, len(held) - 15)}
 
 
+# mechanical ladder rungs (fractions of screen EOD px) — disclosed
+# approximation, not a model output
+LADDER_BIDS = (0.97, 0.94, 0.91)
+LADDER_OFFERS = (1.03, 1.06, 1.09)
+
+
+def set_suggestions_section() -> dict:
+    """SET ladder suggestions — OPS-2547 decision: universe = BOTH the
+    daily screen buy-zone list AND VI-TH book holdings.
+
+    px/zone/sma come from set50_stock_screen.json (siamchart EOD,
+    SET50+EXTRA universe). Names outside that universe are listed with
+    px=None — no ladder until a price feed covers them."""
+    scr = _jload(LAB_DATA / "set50_stock_screen.json") or {}
+    stocks = {s.get("t"): s for s in scr.get("stocks") or []}
+    scr_date = scr.get("date")
+
+    state = _jload(SET_EVAL / "screen_state.json") or {}
+    buy_zone = []
+    try:
+        sig = json.loads(state.get("signature") or "{}")
+        buy_zone = sig.get("buy_zone") or []
+    except Exception:
+        pass
+    if not buy_zone:
+        buy_zone = [s["t"] for s in scr.get("stocks") or []
+                    if s.get("zone") == "BUY_ZONE"]
+
+    led = _jload(REPORTS / "vi-paper-ledger.json") or {}
+    vi_names = sorted({(sym.split(".")[0])
+                       for sym in (led.get("positions") or {})})
+
+    def row(ticker, universe):
+        s = stocks.get(ticker)
+        r = {"ticker": ticker, "universe": universe,
+             "screen_px": s.get("px") if s else None,
+             "zone": s.get("zone") if s else None,
+             "dist_sma": s.get("dist_sma") if s else None,
+             "screen_date": scr_date if s else None}
+        if s and s.get("px"):
+            px = float(s["px"])
+            r["bids"] = [round(px * f, 2) for f in LADDER_BIDS]
+            r["offers"] = [round(px * f, 2) for f in LADDER_OFFERS]
+        return r
+
+    picks = [row(t, "screen-buy-zone") for t in buy_zone]
+    held = [row(t, "vi-th-holding") for t in vi_names]
+    return {"screen_date": scr_date,
+            "n_buy_zone": len(buy_zone),
+            "idx_above": (json.loads(state.get("signature") or "{}")
+                          .get("idx_above")),
+            "picks": picks, "vi_holdings": held,
+            "note": "bids -3/-6/-9%, offers +3/+6/+9% off screen EOD px "
+                    "(mechanical); px=None -> outside screen universe"}
+
+
 def vi_th_section() -> dict:
     led = _jload(REPORTS / "vi-paper-ledger.json") or {}
     pos = led.get("positions") or {}
@@ -367,6 +465,7 @@ def build(date_str: str) -> dict:
     vith = vi_th_section()
     vius = vi_us_section()
     setsig = set_signal_section()
+    setsug = set_suggestions_section()
     hazards = {label: hazard_tail(fname)
                for label, fname in HAZARD_SERIES}
 
@@ -404,6 +503,7 @@ def build(date_str: str) -> dict:
                      "hazard": hazards},
             "thai_gold": fetch_thai_gold(),
             "set": setsig,
+            "set_suggestions": setsug,
         },
         "coverage": {
             "etoro": "catalog only — no account access",
@@ -449,11 +549,15 @@ def render_md(d: dict) -> str:
     stale_n = sum(1 for a in c["accounts"] if a["stale"])
     L.append(f"- **Cash**: ฿{c['total_thb']:,.0f} across "
              f"{len(c['accounts'])} accounts ({stale_n} stale >120d)")
-    if s.get("source") == "tns-estatement":
+    if s.get("source") in ("tns-estatement",
+                           "tns-statement+settlement-sync"):
         n_pos = sum(a["n_positions"] for a in s["accounts"])
-        L.append(f"- **SET equity** ({s['as_of_month']} statement): "
+        src_lbl = ("settlement-synced" if "sync" in s["source"]
+                   else "statement")
+        L.append(f"- **SET equity** ({s.get('as_of_month')} {src_lbl}"
+                 f"{', sync ' + str(s['sync_age_days']) + 'd old' if s.get('sync_age_days') is not None else ''}): "
                  f"{n_pos} positions ≈ ฿{s['total_mkt_value_thb']:,.0f} "
-                 f"@statement marks — {s['coverage']}")
+                 f"— {s['coverage']}")
         for a in s["accounts"]:
             if not a["positions"]:
                 continue
@@ -515,6 +619,25 @@ def render_md(d: dict) -> str:
              f"idx_above={st['idx_above']}, buy-zone "
              f"{st['n_buy_zone']} names: "
              + (", ".join(st["buy_zone"][:15]) or "none"))
+
+    sug = sg.get("set_suggestions") or {}
+    if sug.get("picks") or sug.get("vi_holdings"):
+        L.append(f"\n### SET ladders ({sug.get('screen_date')} EOD) — "
+                 f"{sug.get('note','')}")
+        L.append("| name | px | zone | dist SMA200 | bids -3/-6/-9% | "
+                 "offers +3/+6/+9% |")
+        L.append("|---|---|---|---|---|---|")
+        for r in (sug.get("picks") or []) + (sug.get("vi_holdings") or []):
+            uni = {"screen-buy-zone": "BZ", "vi-th-holding": "VI"}.get(
+                r["universe"], r["universe"])
+            if r.get("screen_px"):
+                bids = "/".join(f"{b:,.2f}" for b in r["bids"])
+                offs = "/".join(f"{o:,.2f}" for o in r["offers"])
+            else:
+                bids = offs = "—"
+            L.append(f"| {r['ticker']} {uni} | {_num(r.get('screen_px'),2)} "
+                     f"| {r.get('zone') or '—'} "
+                     f"| {_pct(r.get('dist_sma'))} | {bids} | {offs} |")
     L.append("\n## Coverage notes")
     for k, v in d["coverage"].items():
         L.append(f"- **{k}**: {v}")
@@ -549,7 +672,8 @@ def render_tg(d: dict) -> str:
     else:
         gold_line = "🥇 ทอง n/a"
 
-    if s.get("source") == "tns-estatement":
+    if s.get("source") in ("tns-estatement",
+                           "tns-statement+settlement-sync"):
         set_txt = f"SET ฿{s['total_mkt_value_thb']:,.0f}"
     else:
         set_txt = (f"SET ~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f}"
@@ -576,7 +700,11 @@ def render_tg(d: dict) -> str:
     kill = (vt.get("kill") or {}).get("status")
     if kill and kill != "alive":
         warns.append(f"VI-TH kill={kill}")
-    if s.get("source") == "tns-estatement" and s.get("as_of_month"):
+    if s.get("source") == "tns-statement+settlement-sync":
+        age = s.get("sync_age_days")
+        if age is not None and age > 10:
+            warns.append(f"SET sync {age}d stale")
+    elif s.get("source") == "tns-estatement" and s.get("as_of_month"):
         try:
             m = datetime.strptime(s["as_of_month"], "%Y-%m").date()
             if (date.today() - m).days > 45:

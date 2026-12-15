@@ -8083,6 +8083,30 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
     x spot FX -> THB approx; cash/untracked assets excluded.'
+- id: settrade-email-sync
+  name: TNS settlement-alert sync — Hotmail -> SET live positions
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/settrade_email_sync.py
+  note: 'card OPS-2547 phase B (Tony: build now) — continuous counterpart
+    of scripts/lab/settrade_email_ingest.py. Scans hotmail inbox via
+    hotmail-graph.py for TNS Trade Settlement Alert mail (from
+    ~settrade.com, subject ~settlement), parses doc+contract rows with
+    the ingest extract(), dedups on doc_number, appends fills to
+    ~/set-eval/settrade-sync/fills.jsonl, then rebuilds
+    ~/set-eval/set_positions_live.json = tns_positions.json statement
+    baseline + post-period fills, marked with set50-screen EOD px
+    where covered. Accounts merged (email acct id does not map to
+    statement sub-accounts). Corporate actions NOT captured — disclosed.
+    Settlement alerts only arrive on trade days (last observed
+    2025-10-14) so zero-fill runs are normal; state.json records
+    watermark+stats so silence is distinguishable from a dead feed.
+    Off switch: ~/.config/settrade-email-sync.off. portfolio-pulse
+    (07:15) prefers set_positions_live.json when fresh.'
 - id: portfolio-pulse
   name: Portfolio pulse — unified positions+signals daily report
   host: tony_dell
