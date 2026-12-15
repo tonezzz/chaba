@@ -1,0 +1,97 @@
+id: corporate-group-registry-v1-canonical-th-afcd69
+title: 'Corporate-group registry v1: canonical Thai group map from Form 56-1 shareholder data'
+column: backlog
+updated: 2026-12-15 11:50
+priority: high
+tags:
+- set
+- groups
+- data
+- registry
+spec: 'Tony directive 2026-12-15: ''keep continuously expanding to cover more groups, how can we catalog them and
+  keep searching? shareholders name surely can tell a strong relation.''
+
+
+  BUILD the canonical group catalog — the shared artifact every group study consumes (OPS-2524 linkage, OPS-2463
+  political classifier, group drafts all need it):
+
+
+  1. DATA SOURCE: Form 56-1 annual filings (SET) disclose major shareholders (>5%); annual reports have ''shareholders
+  holding >X%'' tables. For the top-80 VI universe + extended SET100, harvest major-shareholder names. Cross-shareholding
+  chains (A owns B owns C) need care — record direct edges with %.
+
+  2. SCHEMA: groups.json/yaml — {group_id, name, members[], controller {name,type,confidence}, edges[{holder,held,pct,source,date}],
+  controller_type in {royal_establishment,state,family_conglomerate,founder,foreign,widely_held,mixed}, notes}.
+  Member roles: parent/subsidiary/sibling/jv/associate.
+
+  3. SEED KNOWN FAMILIES first (verify against filings, don''t trust memory): PTT, SCG, CP (Charoen Poothawat),
+  Central (Chirathivat), Gulf Energy, Minor, True, BJC, ThaiBev, CP Axtra... let the filings confirm/correct. Royal-establishment
+  cluster is its own controller_type — SCB, SCG and Crown-Property-adjacent names get tagged, with confidence levels
+  (the ''royal'' label is perception + documented shareholding, not assertion).
+
+  4. COVERAGE REPORT: % of universe mapped to a group, % widely-held, unclassified list — the honest gaps.
+
+  5. KEEP-SEARCHING LOOP: quarterly refresh job proposal — new listings get classified, filings update edges. Registry
+  is append-mostly; version it.
+
+
+  DONE WHEN: groups artifact committed (yaml/json + generator script + raw harvest cached), coverage report in docs/reports/group-registry-<date>.{md,json},
+  seeds for >=8 families verified against filings. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/corporate-group-registry-v1-canonical-th-afcd69.json
+  target_host: idc02
+  lane_envelope:
+    id: corporate-group-registry-v1-canonical-th-afcd69
+    card: corporate-group-registry-v1-canonical-th-afcd69
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/corporate-group-registry-v1-canonical-th-afcd69.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+ref: OPS-2525
+comms:
+- at: 2026-12-15 11:50
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 11:50
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 11:50
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-15 11:50
+  from: devin
+  text: queued for processing
+claim: {}
