@@ -1,0 +1,58 @@
+id: nesttools-phase-4-wire-gen-tool-surfaces-382494
+title: 'NestTools phase 4: wire gen-tool-surfaces --check into CI + make lanes consume generated surfaces'
+column: backlog
+updated: 2026-12-15 18:29
+brief: 'Phase 3 generators landed 2026-12-06 (OPS-1891) but phase 4 adoption is partial: generated artifacts in
+  docs/ssot/generated/tool-surfaces/ are review references, not consumed by lanes, and the --check drift gate is
+  not wired into tools-lint/CI. This is the highest-leverage tool-federation item — it stops surface drift at the
+  source.'
+priority: high
+program: nesttools
+tags:
+- nesttools
+- ci
+- tool-federation
+- drift-gate
+spec: 'Context: docs/kb/agent-tool-federation.md — ssot.tools.yml is the catalog of record; scripts/gen-tool-surfaces.py
+  emits per-surface artifacts (ada-voice manifest rows + decl stubs, opencode.json mcp block, devin mcpServers +
+  ssot.mcp-wrappers.yml bindings) into docs/ssot/generated/tool-surfaces/. --check diffs generated output against
+  live surfaces (ada-voice manifest/decls, opencode.json, ada_mcp.py bridge, devin mcp_config.json, ssot.mcp-wrappers.yml
+  + ansible pool coverage), normalizing secret-ish keys/headers/<PRIVATE_*> tails.
+
+
+  Work:
+
+  1. Wire `python3 scripts/gen-tool-surfaces.py --check` into the existing lint/CI path (find where tools-lint or
+  ssot-validate runs — likely ssot.ci.yml / pre-commit / a job in ssot.jobs.yml; follow existing conventions, do
+  NOT create a parallel CI).
+
+  2. Audit current drift: run --check, file/route any real mismatches it reports (generated-vs-live divergence is
+  expected until adoption — distinguish ''generated artifact stale'' from ''live surface hand-edited outside markers'').
+
+  3. Adoption step 1 (scoped): pick ONE consumer lane and make it load generated output rather than hand-maintained
+  config — recommended: devin mcp_config.json mcpServers block OR opencode.json mcp block, whichever has cleaner
+  marker boundaries. Keep hand-edits outside `# generated from ssot.tools.yml — do not edit` markers legal during
+  transition.
+
+  4. Document the remaining adoption steps as follow-on cards if full cutover is too big for one dispatch.
+
+
+  Done when: --check runs in CI and fails on drift; at least one lane consumes a generated block; drift report committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-15 18:29
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-15 18:29
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 18:29
+  from: devin
+  text: card captured via board-api
+ref: OPS-2591
