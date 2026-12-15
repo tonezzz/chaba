@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`hotmail-mail-archive.timer` on `tony-dell` is disabled but expected active (audit census / critical list).
-  Deliberate? If not: `systemctl --user enable --now hotmail-mail-archive.timer`. See CMS `timer-timeline`.'
+note: '`hotmail-mail-archive.timer` on `tony-dell` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now hotmail-mail-archive.timer`. See CMS `timer-timeline`.'
 ref: OPS-2468
 comms:
 - at: 2026-12-14 20:38
@@ -16,5 +16,14 @@ comms:
   text: card captured via board-api
 - at: 2026-12-14 20:48
   from: devin
-  text: '[still suspicious] `hotmail-mail-archive.timer` on `tony-dell` is disabled but expected active (audit census
-    / critical list). Deliberate? If not: `systemctl --user enable --now hotmail-mail-archive.timer`. See CMS `timer-timeline`.'
+  text: '[still suspicious] `hotmail-mail-archive.timer` on `tony-dell` is disabled but expected active
+    (audit census / critical list). Deliberate? If not: `systemctl --user enable --now hotmail-mail-archive.timer`.
+    See CMS `timer-timeline`.'
+- at: 2026-12-15 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: Verify and if necessary enable the disabled `hotmail-mail-archive.timer` on host `tony-dell`.
+  Host: tony-dell. Repo: chaba. Constraints: Run systemctl under user scope as specified in the card note
+  (`systemctl --user enable --now hotmail-mail-archive.timer`). Testable done-condition: `systemctl --user
+  is-active hotmail-mail-archive.timer` and `systemctl --user is-enabled hotmail-mail-archive.timer` both
+  return active/enabled states on `tony-dell`.'
