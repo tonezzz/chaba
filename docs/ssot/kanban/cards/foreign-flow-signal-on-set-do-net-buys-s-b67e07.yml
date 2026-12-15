@@ -1,0 +1,46 @@
+id: foreign-flow-signal-on-set-do-net-buys-s-b67e07
+title: Foreign-flow signal on SET — do net buys/sells by foreign investors predict returns?
+column: backlog
+updated: 2026-12-15 21:14
+tags:
+- trading-strategy-eval
+- set
+- foreign-flow
+- flows
+- regime
+spec: 'Unused data asset: experiments/gold-thb-usd-causality/data/set-foreign-trade.csv (monthly foreign net buy/sell
+  in M baht back to 1995) + set-investor-type-wayback* (investor-category breakdown snapshots). Classic SET anomaly:
+  foreign flows are the marginal price-setter in a retail-dominated market; persistent foreign selling/buying has
+  historically led or coincided with index direction.
+
+
+  Test:
+
+  - Align monthly foreign net flow (set_buy - set_sell) with next-month SET/SET50/SET100 returns; contemporaneous
+  vs lead-lag (does flow lead returns or chase them?).
+
+  - Threshold strategies: e.g. 3-month cumulative net outflow -> forward returns; extreme decile flows -> next-month
+  index return.
+
+  - Investor-type version: foreign vs domestic institution vs retail divergence (wayback files are snapshots — check
+  coverage window first; may be short).
+
+  - Condition on regime6m gate state — does flow add signal ON TOP of the existing sector-mom12 gate, or is it the
+  same information?
+
+  - If predictive: this is a REGIME/timing input for existing strategies, not a standalone book — spec the overlay
+  (e.g. flow-confirmation veto on sector-mom12 entries).
+
+
+  Deliverable: docs/reports/set-foreign-flow-<date>.md + .json.
+
+
+  NOTE: needs tony-dell data — executor=devin pinned at creation.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-2625
+comms:
+- at: 2026-12-15 21:14
+  from: tony
+  text: card captured via board-api
