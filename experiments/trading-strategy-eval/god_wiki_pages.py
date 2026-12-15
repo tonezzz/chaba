@@ -455,8 +455,11 @@ def build_pages():
                     "positive while USD/THB momentum is negative (domestic "
                     "equity strength + stable currency); the SMA200 filter "
                     "avoids bear regimes."),
-        fails=("MAI is an index, not a tradable instrument — without an "
-               "executable proxy the signal can never be traded. Also: "
+        fails=("MAI is an index, not a tradable instrument — the 2026-12-15 "
+               "proxy study found NO adequate executable proxy (best "
+               "tracker is a 199-name equal-weight basket at corr 0.81 "
+               "but ~0.5M THB/day median member turnover; all SET ETFs "
+               "track large/dividend names; no MAI futures exist). Also: "
                "long flat stretches (24.3% exposure) mean most of the "
                "edge is a few good regimes; whipsaw costs can eat the "
                "timing gain."),
@@ -478,18 +481,19 @@ def build_pages():
               "Low exposure (24.3%) → small drawdown (-20.9%)",
               "Clean daily signal, live shadow-alert lane already running",
               "Oracle capture 100% median — execution is not the problem"],
-        cons=["MAI not directly tradable — needs proxy",
+        cons=["MAI not directly tradable — proxy study 2026-12-15 found none adequate",
               "Edge concentrated in few regimes (2021 +72.4%)",
-              "Signal-only evidence until proxy chosen"],
-        failure_modes=["No executable instrument (blocking)",
+              "Signal-only evidence; stays in incubate-paper"],
+        failure_modes=["No executable instrument (blocking — confirmed 2026-12-15)",
                        "Regime dependency — long flat periods earn nothing",
                        "FX leg (USD/THB momentum) is a coarse proxy for capital flows"],
         verdict=("INCUBATE/PAPER — mild positive signal-quality evidence; "
-                 "promotion blocked on executable proxy."),
-        next_exp=("[[Reports:Trading-Gods/Mai-Executable-Proxy]] — test "
-                  "TDEX.BK / liquid MAI-constituent basket / futures as "
-                  "the tradeable leg (card god-mai-executable-proxy), then "
-                  "re-run identical rules on the proxy series."),
+                 "promotion blocked: no adequate executable proxy exists "
+                 "(see [[Reports:Trading-Gods/Mai-Executable-Proxy]])."),
+        next_exp=("[[Reports:Trading-Gods/Mai-Executable-Proxy]] — proxy "
+                  "question answered 2026-12-15 (no adequate proxy). Only "
+                  "remaining path: PIT mai universe + capacity-constrained "
+                  "basket, likely uneconomic at current liquidity."),
         source_files=["docs/reports/trading-strategy-eval/ledger_mai-dual-momentum.csv",
                       "docs/reports/trading-strategy-eval/wave1-oracle-replay.md",
                       "docs/reports/trading-strategy-eval/wave1-scorecards.json"],
@@ -756,36 +760,96 @@ def build_pages():
                       "docs/ssot/kanban/cards/god-session-intraday-h0.yml"],
     )
 
+    proxy_scorecard = ""
+    psc_path = (REPO / "docs/reports/trading-strategy-eval/"
+                "mai-proxy-2026-12-15/proxy-scorecard.json")
+    if psc_path.exists():
+        psc = json.loads(psc_path.read_text())
+        rows = ["{| class=\"wikitable sortable\"",
+                "! Candidate !! Corr vs MAI !! TE (ann.) !! "
+                "Dual-mom native !! Dual-mom MAI-sig !!",
+                "|-"]
+        first = True
+        base = psc.get("mai_index_dualmom") or {}
+        base_s = (f"{pct(base.get('total_ret_pct'))} / "
+                  f"{fnum(base.get('sharpe'), 2)}")
+        rows.append(f"| MAI index (untradeable) || — || — || "
+                    f"{base_s} || —")
+        first = False
+        for name, v in (psc.get("candidates") or {}).items():
+            t = v.get("tracking") or {}
+            pn = v.get("dualmom_proxy_native") or {}
+            ms = v.get("dualmom_mai_signal_on_proxy") or {}
+            def cell(d):
+                if not d:
+                    return "n/a"
+                return (f"{pct(d.get('total_ret_pct'))} / "
+                        f"{fnum(d.get('sharpe'), 2)}")
+            if not first:
+                rows.append("|-")
+            first = False
+            rows.append(
+                f"| {name} || {fnum(t.get('corr_daily'), 2)} || "
+                f"{pct(t.get('te_ann_pct'))} || {cell(pn)} || {cell(ms)}")
+        rows.append("|}")
+        proxy_scorecard = "\n".join(rows)
+
     pages["Mai-Executable-Proxy"] = page(
-        "MAI Executable Proxy", "mai-proxy (candidate — support God for mai-dual-momentum)",
-        "candidate — blocking promotion of MAI Dual-Momentum",
+        "MAI Executable Proxy",
+        "mai-proxy (evaluated 2026-12-15 — no adequate executable proxy)",
+        "evaluated — verdict: NO ADEQUATE PROXY",
         "inherits H2–H3", "thai-equity-index proxy instruments",
         definition=("Find the best tradeable instrument that tracks MAI "
                     "exposure so [[Reports:Trading-Gods/MAI-Dual-Momentum]] "
-                    "can leave signal-only status. Candidates: TDEX.BK ETF, "
-                    "equal-weight basket of liquid MAI constituents, MAI "
-                    "futures if they exist."),
+                    "can leave signal-only status. Candidates tested: "
+                    "TDEX.BK ETF, equal-weight / turnover-weighted baskets "
+                    "of current mai constituents, SET mid-small-cap ETF "
+                    "(BMSCG), SET100 ETF (BSET100), SET-high-dividend ETF "
+                    "(1DIV), MAI futures."),
         hypothesis=("A low-tracking-error, liquid proxy preserves enough "
                     "of the dual-momentum signal to make the strategy "
                     "actually tradeable."),
         fails=("If no instrument tracks MAI with acceptable tracking "
                "error + liquidity, the sole surviving Wave-1 God stays "
                "signal-only forever."),
-        sensitivity_note="_Pending proxy candidates evaluation._",
+        sensitivity_note=("_Full candidate scorecard in §17._"),
         oracle_key=None,
-        pros=["Unblocks the only surviving Wave-1 God",
-              "TDEX.BK already in the intraday collector + daily data"],
-        cons=["MAI-constituent list publication unclear",
-              "ETF liquidity on SET is thin",
-              "Futures may not exist for retail"],
+        pros=["Unblocked the only surviving Wave-1 God question — answer is no",
+              "MAI-constituent universe assembled (199 current members, "
+              "name-matched to tickers)"],
+        cons=["No MAI futures exist (TFEX lists SET50 futures only)",
+              "Every SET ETF tracks large/dividend names, not mai "
+              "(best corr 0.69 = BMSCG, which trades ~0.02M THB/day — dead)",
+              "Equal-weight mai basket tracks best (corr 0.81) but "
+              "median member turnover is 0.52M THB/day and liquid "
+              "subsets lose the signal",
+              "Current-membership basket carries survivorship lookahead "
+              "(basket B&H +14~22% vs MAI −68%)"],
         failure_modes=["Tracking error swamps the timing edge",
-                       "Proxy liquidity worse than signal decay"],
-        verdict="CANDIDATE — prerequisite for MAI Dual-Momentum promotion.",
-        next_exp=("Card god-mai-executable-proxy: measure daily-return "
-                  "correlation/tracking error/turnover vs mai.csv for "
-                  "each candidate, then re-run dual-mom rules on the "
-                  "proxy series."),
-        source_files=["docs/ssot/kanban/cards/god-mai-executable-proxy.yml"],
+                       "Proxy liquidity worse than signal decay",
+                       "Survivorship-inflated basket returns mimic a "
+                       "tradeable edge that isn't there"],
+        verdict="NO ADEQUATE PROXY — MAI dual-momentum remains "
+                "signal-quality evidence only; do not promote.",
+        next_exp=("Keep mai-dual-momentum in incubate-paper. The only "
+                  "remaining path is a point-in-time mai universe + "
+                  "capacity-constrained basket — likely uneconomic at "
+                  "0.5M THB/day median member turnover. Report: "
+                  "docs/reports/2026-12-15-mai-executable-proxy.md"),
+        extra_sections=[
+            ("17. Proxy candidate scorecard (2026-12-15)",
+             "Daily-return correlation / tracking error vs MAI index "
+             "(2015→2026-12-14) and dual-momentum re-run on each proxy "
+             "series (same exact_rules, 0.15%/side; 'MAI-sig' = signals "
+             "computed on the published MAI index, P&L on the proxy).\n\n"
+             + (proxy_scorecard or "_scorecard json missing_")),
+        ],
+        source_files=[
+            "docs/ssot/kanban/cards/god-mai-executable-proxy.yml",
+            "docs/reports/2026-12-15-mai-executable-proxy.md",
+            "docs/reports/trading-strategy-eval/mai-proxy-2026-12-15/proxy-scorecard.json",
+            "experiments/trading-strategy-eval/mai_proxy_eval.py",
+        ],
     )
 
     pages["News-Event-Overlay"] = page(
