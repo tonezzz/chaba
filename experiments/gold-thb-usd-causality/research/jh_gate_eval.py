@@ -45,7 +45,7 @@ from jh_trade_eval import (LEGS, calm_cost, episode_attrib,  # noqa: E402
 from trail_overlay import trail_frame  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-REPORTS = Path(__file__).resolve().parents[2] / "docs" / "reports"
+REPORTS = Path(__file__).resolve().parents[3] / "docs" / "reports"
 K = 0.03
 REENTRY = "cool"
 FRESH_MAX = 30
