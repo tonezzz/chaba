@@ -1,7 +1,7 @@
 id: ops-mddb-write-storm
 title: MDDB cms write storm — ssot-mddb-sync retry flood wedging /v1/add
 column: doing
-updated: 2026-12-15 14:05
+updated: 2026-12-15 14:08
 priority: high
 tags:
 - mddb
@@ -34,3 +34,16 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=7s git=d30edf9392d
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-15 14:08
+  from: devin
+  text: 'ACTIONS TAKEN 2026-12-15 ~14:05 ICT (ansible unit-lifecycle playbook, card-gated):
+
+    - ssot-mddb-sync.service on tony-omen STOPPED (was activating 38h, pid 1033201 killed)
+
+    - ssot-mddb-sync.timer STOPPED (Persistent=true had refired the service once after first stop; timer now inactive
+    so no refire)
+
+    - Unit-file state still ENABLED — timer will refire at next boot/login. MUST re-scope sync-ssot-to-mddb.py BEFORE
+    re-enabling (see follow-ups) or the flood recurs.
+
+    - Verified: sync process dead, timer i'
