@@ -1,7 +1,7 @@
 id: gpu-pilot-xgb-cuda-vs-hgb
 title: 'GPU pilot: xgboost-cuda vs sklearn-HGB on walk-forward kernel'
 column: doing
-updated: 2026-12-15 08:50
+updated: 2026-12-15 08:51
 spec: 'Pilot GPU libraries on tony-omen (GTX1650 4GB, CC7.5, driver 595; torch+cu130 already working in ~/.venvs/{ada-whisper,diarize,thai-tts})
   for the gold jump-hazard project (OPS-2437 lineage).
 
@@ -29,3 +29,19 @@ comms:
 - at: 2026-12-15 08:50
   from: devin
   text: card captured via board-api
+- at: 2026-12-15 08:51
+  from: devin
+  text: 'PHASE-1 RESULT (2026-12-15, tony-omen GTX1650): GPU does NOT pay for the walk-forward kernel.
+
+
+    Real matrix: 1260x30 AB features, 24% NaN (usd-leg, 2015-06 refit month), fit+predict timed, median of 5:
+
+    - sklearn-HGB (production params): 0.778s
+
+    - xgboost hist CPU (n_jobs=6):   0.375s  <- 2.1x faster than sklearn-HGB
+
+    - xgboost hist CUDA (device=cuda): 0.324s <- only 14% over xgb-CPU
+
+
+    Verdict: CUDA transfer overhead eats the GPU gain at 1260x30 — sequential walk-forward has no batching advantage,
+    ex'
