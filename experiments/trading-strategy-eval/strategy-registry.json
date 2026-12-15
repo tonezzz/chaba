@@ -180,6 +180,58 @@
     "benchmark": "mai.csv buy-and-hold",
     "execution_caveat": "MAI index is not directly tradable. This is signal-quality evidence only until an executable proxy is chosen."
    },
+   "executable_proxy": {
+    "date": "2026-12-15",
+    "card": "god-mai-executable-proxy",
+    "report": "docs/reports/2026-12-15-mai-executable-proxy.md",
+    "scorecard": "docs/reports/trading-strategy-eval/mai-proxy-2026-12-15/proxy-scorecard.json",
+    "eval_script": "experiments/trading-strategy-eval/mai_proxy_eval.py",
+    "window": "2015-06-02→2026-12-14",
+    "index_baseline": {
+     "total_ret_pct": 75.09,
+     "sharpe": 0.626,
+     "maxdd_pct": -20.9,
+     "bench_ret_pct": -67.94
+    },
+    "candidates": {
+     "tdex_set50_etf": {
+      "corr_daily": 0.598,
+      "te_ann_pct": 14.4,
+      "note": "tracks SET50 TRI (corr 0.92 vs SET50) — wrong index; dual-mom proxy-native +13.2%/Sharpe 0.17"
+     },
+     "bset100_etf": {
+      "corr_daily": 0.590,
+      "te_ann_pct": 15.35,
+      "note": "SET100 tracker; proxy-native −12.1%/−0.12"
+     },
+     "bmscg_mid_small_etf": {
+      "corr_daily": 0.693,
+      "te_ann_pct": 14.04,
+      "note": "best ETF corr but ~0.02M THB/day median turnover (dead fund), history only from 2018-03"
+     },
+     "1div_high_div_etf": {
+      "corr_daily": 0.478,
+      "te_ann_pct": 17.06,
+      "note": "dividend tilted; poor MAI proxy"
+     },
+     "ew_basket_199_current_mai_members": {
+      "corr_daily": 0.812,
+      "te_ann_pct": 10.56,
+      "beta": 0.847,
+      "dualmom_proxy_native": "+69.2%/Sharpe 0.53/maxDD −33.4%",
+      "med_member_turnover_mthb": 0.522,
+      "members_ge2m_thb_day": 35,
+      "caveat": "current-membership lookahead (basket B&H +14~22% vs MAI −68%); basket breadth grew 56→198 names over sample; only 14 names have complete 2015+ history"
+     },
+     "ew_basket_liquid_subsets": {
+      "corr_daily": "0.59–0.73",
+      "note": "turnover-filtered subsets (≥1M/≥2M/≥5M THB/day) track worse AND lose the dual-mom signal (Sharpe −0.19 to +0.29)"
+     },
+     "mai_futures": "do not exist — TFEX lists SET50 index futures only"
+    },
+    "verdict": "NO ADEQUATE PROXY — keep incubate-paper; the edge lives in the illiquid mai long tail that no tradeable instrument replicates",
+    "recommendation": "Do not promote. Only remaining path: PIT mai universe + capacity-constrained basket, likely uneconomic at 0.5M THB/day median member turnover."
+   },
    "exact_rules": {
     "momentum_window_trading_days": 126,
     "entry": "long when mom6m(MAI) > 0 and mom6m(USD/THB) < 0",
