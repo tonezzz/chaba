@@ -1,0 +1,54 @@
+id: ops-incident-analog-matcher
+title: Incident->history analog matcher + wave-riding playbook (get ahead, ride, jump off)
+column: backlog
+updated: 2026-12-15 15:30
+priority: high
+spec: 'Tony idea 2026-12-15, expanded: when an incident occurs, relate it to history, match with PROVED theories,
+  get ahead of the wave and jump off at the right time. Everything backtested, number-supported.
+
+
+  CONCEPT: an ''analog event trading'' system. Live incident -> fingerprint -> retrieve historical analogs -> check
+  which hypotheses proved significant for that analog class -> candidate positions -> entry/exit rules from event-study
+  distributions.
+
+
+  PIPELINE:
+
+  1. INCIDENT FINGERPRINT: live event classified into {type, geography, severity, affected_exposure_classes, market_regime}
+  — same schema as OPS-2558 catalog
+
+  2. ANALOG RETRIEVAL: k-NN over the event catalog on fingerprint features (type exact, geo region, severity band,
+  regime) — returns the k most similar PAST events with their measured outcomes
+
+  3. THEORY MATCH: for the analog set, look up which hypotheses (OPS-2558 H1-H7 + future) were statistically significant
+  — only ride analogs whose pattern is PROVED, not hypothesized
+
+  4. POSITION MAP: exposure matrix (OPS-2558) x event direction -> candidate names on the right side (e.g., sanction
+  event + import-dependent TH names = short/underweight candidates; accident event + sector peers = long candidates
+  per H5)
+
+  5. WAVE-RIDING RULES (the ''jump off at the right time'' part): entry on event confirmation or pattern-completion
+  signal; exit rules derived from measured CAR decay curves (e.g., exit at +20d or when abnormal-return drift ends);
+  position sizing from historical hit-rate x magnitude of the analog class
+
+  6. BACKTEST FIRST: replay every cataloged incident through the matcher as if live — measure: would the system
+  have flagged it, what positions, what P&L vs benchmark. Only promote rules that survive; kill criteria pre-registered.
+
+
+  DEPENDENCIES: OPS-2558 (event catalog + exposure matrix + hypothesis results — the matcher''s entire knowledge
+  base), OPS-2525 group registry (ownership context for position map), verdict drafts (human judgment overlay).
+
+
+  HONEST CAVEATS: analog matching suffers small-n (few true analogs per incident type), regime dependence (2024
+  events may not match 2016), anticipation means ''getting ahead'' is really ''getting positioned at first credible
+  signal'' — define that signal precisely or the edge is illusory. This is a research program, not a trading signal
+  — paper-track only until backtest proves it.
+
+
+  DELIVERABLE: docs/reports/incident-analog-matcher-<date>.md + experiments/incident-matcher/ code + catalog of
+  proven playbooks (incident-type -> position -> exit-rule -> historical hit-rate).'
+ref: OPS-2559
+comms:
+- at: 2026-12-15 15:30
+  from: tony
+  text: card captured via board-api
