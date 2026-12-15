@@ -350,6 +350,25 @@ def _rank_map(vals: list[tuple[str, float]]) -> dict[str, float]:
     return {vals[i][0]: ranks[i] for i in range(n)}
 
 
+def _component_weights(spec: dict, drop: set) -> dict:
+    """two_level component weights: explicit `component_weights` map
+    (zero/negative entries dropped) wins over the vi-v1 WEIGHTS minus
+    `drop_components`. Malformed entries are skipped, never fatal."""
+    cw = spec.get("component_weights")
+    if cw:
+        weights = {}
+        for c, w in cw.items():
+            try:
+                w = float(w)
+            except (TypeError, ValueError):
+                continue
+            if w > 0 and c not in drop:
+                weights[c] = w
+        if weights:
+            return weights
+    return {c: w for c, w in VI_COMPONENTS.items() if c not in drop}
+
+
 def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
     """{(sym,date): raw signal}. Missing/None = excluded."""
     by_date: dict[str, list[dict]] = {}
@@ -382,7 +401,8 @@ def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
             # route valuation through mid-cycle earnings variant
             mmap = dict(mmap)
         drop = set(spec.get("drop_components") or [])
-        weights = {c: w for c, w in VI_COMPONENTS.items() if c not in drop}
+        explicit = bool(drop) or bool(spec.get("component_weights"))
+        weights = _component_weights(spec, drop)
         for sd, grp in by_date.items():
             syms = [r["sym"] for r in grp]
             metric_rank: dict[str, dict[str, float]] = {}
@@ -413,7 +433,7 @@ def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
                     if rs:
                         comps[comp] = sum(rs) / len(rs)
                 if len(comps) >= vib.MIN_COMPONENTS or (
-                        drop and len(comps) >= max(2, len(weights) - 1)):
+                        explicit and len(comps) >= max(2, len(weights) - 1)):
                     wsum = sum(weights[c] for c in comps)
                     out[(sym, sd)] = sum(
                         weights[c] * comps[c] for c in comps) / wsum
