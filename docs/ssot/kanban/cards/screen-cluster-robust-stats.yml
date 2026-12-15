@@ -1,7 +1,7 @@
 id: screen-cluster-robust-stats
 title: 'Screen tooling: cluster-robust inference for overlapping signals'
 column: backlog
-updated: 2026-12-15 16:07
+updated: 2026-12-15 16:29
 brief: 'Candlestick screen (2026-12-15) showed Welch t-stats are cross-correlation inflated: 19k overlapping signals
   treated as independent. Any factor screen with event clustering needs day-level aggregation or cluster-robust
   SEs before p-values mean anything.'
@@ -23,3 +23,10 @@ comms:
 - at: 2026-12-15 16:07
   from: devin
   text: card captured via board-api
+- at: 2026-12-15 16:29
+  from: devin
+  text: 'DONE in-session (commit 4982bddcc55 on master). experiments/trading-strategy-eval/clustered_edge.py: daily_collapsed_edge()
+    collapses signals to one obs per calendar day (cross-sectional mean signal ret minus that day''s baseline mean)
+    + newey_west_t with Bartlett weights, nw_lag=h-1 for overlapping forward returns. day_baselines() builds per-day
+    baseline means. Stdlib only. tests/test_clustered_edge.py: 6 unittest cases incl. the key property — 100 same-day
+    signals yield n_days=1 -> no fake sign'
