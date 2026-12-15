@@ -190,10 +190,10 @@ def main():
     ret_df = close_df.pct_change()
     dates = close_df.index
 
-    L = ["# SET per-name trail overlay backtest", ""]
-    L.append(f"{N} tickers, close-only, {COST_RT * 100:.1f}% roundtrip "
-             "per trade. Portfolio = equal weight across names; flat "
-             "name earns 0. pos[t-1] earns ret[t].", "")
+    L = ["# SET per-name trail overlay backtest", "",
+         f"{N} tickers, close-only, {COST_RT * 100:.1f}% roundtrip "
+         "per trade. Portfolio = equal weight across names; flat "
+         "name earns 0. pos[t-1] earns ret[t].", ""]
 
     # ---------- per-trade stats ----------
     L += ["## Per-trade stats (zone-entry strategies)", "",
