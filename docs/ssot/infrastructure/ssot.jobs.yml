@@ -8115,7 +8115,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:15:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/tns-estatement-positions.py --if-new; python3 scripts/portfolio_pulse.py && bash scripts/portfolio-pulse-commit.sh"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/tns-estatement-positions.py --if-new; python3 scripts/portfolio_pulse.py && python3 scripts/portfolio_equity_curve.py && bash scripts/portfolio-pulse-commit.sh"
   note: 'card OPS-2547 phase A — read-only aggregation over existing
     surfaces into docs/reports/portfolio-pulse-<date>.{md,json}.
     tns-estatement-positions.py --if-new runs first (~2s when the
@@ -8131,7 +8131,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     gold-thb-usd-lab (06:30) + portfolio-morning-advice (07:00).
     Consumes vi-scoreboard-<latest>.json (weekly) — paper-book rows may
     lag up to 7d, disclosed in report. eToro excluded (no account
-    access). Advisory only — nothing trades.'
+    access). Advisory only — nothing trades. portfolio_equity_curve.py
+    rebuilds docs/reports/portfolio-equity.{csv,md} from the dated
+    pulse JSONs each run (self-healing, no incremental state).'
 - id: backup-heartbeat-watchdog
   name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
   host: tony_dell

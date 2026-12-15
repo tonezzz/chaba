@@ -17,7 +17,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-SPEC='docs/reports/portfolio-pulse-*'
+SPEC='docs/reports/portfolio-pulse-* docs/reports/portfolio-equity.*'
 
 git add -- "$SPEC"
 if git diff --cached --quiet -- "$SPEC"; then
