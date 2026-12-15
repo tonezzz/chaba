@@ -1,0 +1,39 @@
+id: recurring-set-gainer-loser-anomaly-scan-823be4
+title: Recurring SET gainer/loser anomaly scan — auto-file cards for persistent patterns
+column: backlog
+updated: 2026-12-15 19:36
+tags:
+- trading-strategy-eval
+- set
+- automation
+- hypothesis-generation
+spec: 'Origin: 2026-12-15 manual top-gainer scan (script /tmp/top_gainers.py pattern — Yahoo daily bars for SET50+SET100
+  PIT union, joined to set_pit_sectors.csv sector momentum + regime gate). Worked well as a one-off; make it a recurring
+  hypothesis generator.
+
+
+  Spec:
+
+  - Scheduled job (weekly, e.g. Monday after close, or daily EOD) on tony-dell exec checkout where set_pit_stocks
+  + sector map live.
+
+  - Each run: top/bottom 25 gainers+losers by 1d change, tagged with sector mom12 rank/tercile, stock mom6/mom12,
+  regime6m gate state, MAI+USDTHB dual-momentum state.
+
+  - ANOMALY RULE (the important part — avoid card spam): only file a card when a pattern REPEATS, e.g. same sector
+  produces >=3 momentum-fit gainers in a week, or a phenotype (dead-cat pop vs continuation) dominates >=60% of
+  gainers for 2+ consecutive runs. Single-day noise stays in the JSON report.
+
+  - Output: docs/reports/set-anomaly-scan-<date>.{md,json} + board-api /card only on trigger + /comment on a standing
+  tracker card.
+
+  - Dedupe: check open cards for same hypothesis slug before filing.
+
+
+  This is the ''generate more speculation'' layer of the trading-eval flywheel: cheap daily surface scan -> recurring
+  anomalies become cards -> dispatch runs the event study.'
+ref: OPS-2603
+comms:
+- at: 2026-12-15 19:36
+  from: tony
+  text: card captured via board-api
