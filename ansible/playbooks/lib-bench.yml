@@ -34,6 +34,16 @@
     bench_reps: 5
 
   tasks:
+    - name: ensure bench dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ bench_home }}"
+        - "{{ bench_home }}/assets"
+        - "{{ bench_home }}/results"
+
     - name: stage bench script + assets
       ansible.builtin.copy:
         src: "{{ item.src }}"
