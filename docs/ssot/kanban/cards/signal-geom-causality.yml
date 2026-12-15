@@ -1,0 +1,31 @@
+id: signal-geom-causality
+title: 'Causality screen: transfer entropy / wavelet coherence — does THB lead goldTHB? does DXY lead XAU?'
+column: backlog
+updated: 2026-12-15 17:24
+brief: 'Gold regime map (OPS-2541) found the edge is a THB-weakness phenomenon. Next question: direction of causality.
+  Test transfer entropy + wavelet coherence/phase lag between XAU, USDTHB, DXY, SET index, MAI at lags 1-63d. If
+  THB weakness LEADS goldTHB returns, it''s a tradeable predictor; if coincident, the ''edge'' is just gold beta
+  in disguise. Also DXY->XAU lead-lag (classic). Nonparametric, no linearity assumption.'
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- transfer-entropy
+- gold
+- causality
+spec: 'On tony-dell. Data all local: xau_usd.csv, usd_thb.csv (+extended), dxy_1d.csv, set index, mai.csv. Tools:
+  transfer entropy via pyunicorn or IDTxl-style histogram estimator (implement ~50 lines, sklearn-free); wavelet
+  coherence via pycwt or manual CWT+ smoothing. Grid: pair x lag x horizon; clustered_edge for significance; compare
+  vs plain cross-correlation baseline (does nonlinearity add anything?). Report docs/reports/edge-exhaust/causality-screen-<date>.md.
+  Verdict per pair: leads / coincident / none.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+ref: OPS-2577
+comms:
+- at: 2026-12-15 17:24
+  from: devin
+  text: card captured via board-api

@@ -1,0 +1,29 @@
+id: signal-geom-intraday
+title: 'Intraday structure screen: seasonality + vol signature + overnight/intraday decomposition on 1h archive'
+column: backlog
+updated: 2026-12-15 17:24
+brief: '322 names of set_intraday 1h data unused. Three cheap tests: (1) intraday seasonality — return/vol by hour-of-day
+  for SET names + does gold show session effects; (2) volatility signature plot — realized vol vs sampling freq
+  (microstructure + data-quality check); (3) overnight-vs-intraday return decomposition — known anomaly in US equities,
+  unknown for SET/goldTHB. Directly informs WHEN to hold, not just what.'
+priority: medium
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- intraday
+- microstructure
+- seasonality
+spec: 'On tony-dell, data/set_intraday/*.csv (1h bars, ~322 syms). Timebox: start with SET index proxy (equal-weight
+  top-20 liquid) + XAU-THB if mappable, expand if signal. Stats: per-hour mean ret/vol with clustered_edge; vol
+  signature log-log slope; overnight gap vs intraday drift split. Report docs/reports/edge-exhaust/intraday-structure-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+ref: OPS-2579
+comms:
+- at: 2026-12-15 17:24
+  from: devin
+  text: card captured via board-api
