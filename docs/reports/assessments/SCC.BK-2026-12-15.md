@@ -14,7 +14,8 @@ Draft generated 2026-12-15 from committed caches/reports. Blocks 1-4 machine-fil
 - Sector: Industrials (scorecard)
 - Industry: Conglomerates
 - Region guess: TH
-- Business: — (no longBusinessSummary in cache; run with network or on a host holding data/vi-score/fundamentals)
+- Business: The Siam Cement Public Company Limited, together with its subsidiaries, operates in the cement and building materials, chemicals, and packaging businesses in Thailand and internationally. It operates through SCG Cement and Green Solutions; SCG Smart Living and SCG Distribution and Retail; SCG Decor; SCG Chemicals; SCGP; and Other segments. The SCG Cement and Green Solutions segment produces...
+- Name: The Siam Cement Public Company Limited
 
 ## 2. SCORECARD
 
@@ -58,7 +59,9 @@ Note: alternate scorecard run scores this name 49.7 (scorer versions differ — 
 | P/E (ttm) | 17.0 | run-2 |
 | div yield (ttm) | 3.00% | run-2 |
 | div coverage (FCF/div) | clean — FCF/div=3.63 | vi-flags |
-| price trend | — (no bars cache/fetch) | — |
+| vs 52w range | 65% of range (lo 162.31 / hi 278.00, last 237.00) | bars |
+| 6m momentum (adj) | 3.08% | bars |
+| vs sma200 | above | bars |
 | mkt cap | 279.60B THB | run-1 |
 
 Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does the dividend look funded by FCF or by hope?

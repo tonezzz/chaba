@@ -14,7 +14,8 @@ Draft generated 2026-12-15 from committed caches/reports. Blocks 1-4 machine-fil
 - Sector: Energy (scorecard)
 - Industry: Oil & Gas Refining & Marketing
 - Region guess: TH
-- Business: — (no longBusinessSummary in cache; run with network or on a host holding data/vi-score/fundamentals)
+- Business: IRPC Public Company Limited, together with its subsidiaries, engages in petroleum and petrochemical business in Thailand, Singapore, and internationally. It offers refinery, lubricant, asphalt, olefins, aromatics, and other petrochemical products; liquefied petroleum gas, naphtha, gasoline, diesel, and Jet A-1 commercial aviation fuel; and high density polyethylene, polypropylene,...
+- Name: IRPC Public Company Limited
 
 ## 2. SCORECARD
 
@@ -58,7 +59,9 @@ Note: alternate scorecard run scores this name 41.1 (scorer versions differ — 
 | P/E (ttm) | 2.8 | run-2 |
 | div yield (ttm) | 2.48% | run-2 |
 | div coverage (FCF/div) | clean — FCF/div=24.58 | vi-flags |
-| price trend | — (no bars cache/fetch) | — |
+| vs 52w range | 51% of range (lo 0.95 / hi 3.20, last 2.10) | bars |
+| 6m momentum (adj) | 16.23% | bars |
+| vs sma200 | below | bars |
 | mkt cap | 41.23B THB | run-1 |
 
 Human reads: does cheapness (EY/FCF/PB vs own history) survive the flags? Does the dividend look funded by FCF or by hope?
