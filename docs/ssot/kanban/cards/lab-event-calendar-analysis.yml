@@ -1,0 +1,42 @@
+id: lab-event-calendar-analysis
+title: 'Event-calendar analysis: prove timing regularity + anticipation drift (OPS-2596 increment 4)'
+column: backlog
+updated: 2026-12-15 20:27
+brief: Some event classes are calendar-regular or drift — prove it on history, then advance-monitor the predicted
+  windows instead of reacting to headlines.
+priority: medium
+tags:
+- lab,trading,news
+spec: 'Follow-on to OPS-2596/OPS-2607/OPS-2616. Question from Tony: ''some events are always on time or drift a
+  little — plan advance monitoring, catch the opportunity when it arrives; prove it with history data.''
+
+
+  Deliverable: experiments/fdi-sector-impact/research/event_calendar.py (or sibling) that, per event class:
+
+  1. TIMING REGULARITY — month/week-of-year histogram of past event dates + chi-square vs uniform; successive-interval
+  stats (mean/std) to size the monitoring window. Sources: catalog/events_th.jsonl (29 FDI), news_events_*.jsonl
+  as it grows, harvestable primary archives (BOI announcements, SET index-review schedule, motor-show dates).
+
+  2. ANTICIPATION DRIFT — extend event-study pre-window to m20_0/m60_0 cumulative abnormal returns vs expected direction;
+  compare against PLACEBO dates (experiments/tech-shock-events/placebo.py pattern) so seasonal ''always up in December''
+  can''t fake event linkage.
+
+  3. OUTPUT — per-class verdict {scheduled|drifting|irregular} + recommended watch-window; surviving classes become
+  falsifiable hypotheses in docs/ssot/idea-register.yml (seasonal family exists; respect FDR experiment_counts).
+
+
+  Done-when: at least 3 event classes scored with timing stats + pre-window CAR vs placebo, written up in docs/reports/
+  or job yml.'
+action:
+  type: dispatch
+  status: queued
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-15 20:27
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-15 20:27
+  from: tony
+  text: card captured via board-api
+ref: OPS-2617
