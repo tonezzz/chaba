@@ -17,8 +17,14 @@ wrappers:
     HEALTH_CONFIG: /home/tony/CascadeProjects/chaba-tony-dell/docs/ssot/infrastructure/ssot.health.yml
     POSTGRES_HOST: localhost
     POSTGRES_PORT: "5432"
-  status: active
+  status: legacy
   server: mcp-health
+  note: >-
+    Superseded 2026-12-09 (SEC-2125 restricted allowlist) — live
+    mcp_config.json on tony-omen + tony-dell routes mcp-health through
+    mcp-allowlist.py + allowlist.mcp-health.json (verified live
+    2026-12-15, nesttools-phase-4 drift audit). Script stays deployed
+    (unmanaged-never-deleted) as a manual fallback.
 - name: mcp-debug-ssh
   file: ~/.config/devin/mcp-scripts/mcp-debug-ssh.sh
   type: stdio
@@ -194,8 +200,12 @@ wrappers:
   type: stdio
   target_host: local
   description: iCloud MCP bridge (tony-omen)
-  status: active
+  status: legacy
   server: icloud
+  note: >-
+    Superseded — live tony-omen mcp_config.json routes icloud through
+    mcp-allowlist.py + allowlist.icloud.json (verified live 2026-12-15,
+    nesttools-phase-4 drift audit). Script stays deployed as fallback.
 - name: mcp-yomi
   file: ~/.config/devin/mcp-scripts/mcp-yomi.sh
   type: stdio
@@ -248,3 +258,39 @@ wrappers:
   status: active
   server: mcp-kornia
   note: tony-dell mcp_config.json verified 2026-12-06; tony-omen runs server.py directly.
+- name: allowlist-mcp-health
+  file: ~/.config/devin/mcp-scripts/allowlist.mcp-health.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for mcp-health on tony-omen + tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: mcp-health
+  note: >-
+    SEC-2125 restricted allowlist (2026-12-09) — keeps the 15 read tools,
+    filters acknowledge/resolve/restart/reload/recovery/sync. ansible-managed
+    via deploy-mcp-scripts.yml shared pool; live binding verified
+    2026-12-15.
+- name: allowlist-icloud
+  file: ~/.config/devin/mcp-scripts/allowlist.icloud.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for icloud on tony-omen, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: icloud
+  note: >-
+    Live tony-omen mcp_config.json binding verified 2026-12-15
+    (nesttools-phase-4 drift audit); ansible-managed shared pool.
+- name: allowlist-ha-michael
+  file: ~/.config/devin/mcp-scripts/allowlist.ha-michael.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for michael-ha (third-party household prod HA), consumed by mcp-allowlist.py --allowfile on tony-omen + tony-dell
+  status: active
+  server: michael-ha
+  note: >-
+    Added 2026-12-15 (nesttools-phase-4-wire-gen-tool-surfaces-382494
+    drift fix). Restricted-allowlist verdict SEC-1910 / card
+    nesttools-restrict-devin-mcp-ha-michael-484d06 — admits only the 32
+    readOnlyHint tools; ansible-managed via deploy-mcp-scripts.yml
+    (allowlist.ha-michael.json + mcp-allowlist.py in the shared pool).
+    tony-macbook's hand-managed config needs the same wiring by hand.

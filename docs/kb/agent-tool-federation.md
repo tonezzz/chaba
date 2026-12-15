@@ -137,10 +137,26 @@ mis-declare a tool to a model but cannot grant a write the door refuses.
    URL tails are normalized before comparison so secret rotation never
    reads as drift.
 4. **Phase 4 — adopt (partial):** drift CI exists as the `--check`
-   mode above; remaining work is wiring it into tools-lint/CI and having
-   ada-voice actually load manifest rows from generated output (today
-   the artifacts are review references, not consumed). T2 read-only MCP
-   additions to `opencode.json` land here.
+   mode above; remaining work is having ada-voice actually load
+   manifest rows from generated output (today the artifacts are
+   review references, not consumed). T2 read-only MCP additions to
+   `opencode.json` land here.
+   - *2026-12-15 (card nesttools-phase-4-wire-gen-tool-surfaces):*
+     `--check --repo-only` (new flag — artifact freshness +
+     ssot.mcp-wrappers/ansible-pool bindings, no fleet checkouts) is
+     wired into `.github/workflows/ssot.yml`, `scripts/ci-standard.sh`
+     and the `.husky/pre-commit` staged gate (both devin-lane hosts).
+     Live-surface drift stays with the scheduled
+     `tool-surfaces-drift-check` job on idc03 (ssot.jobs.yml, weekly).
+     **Devin lane adopted:** `generate-mcp-config.py` now overlays
+     `mcpServers.<host>.json` from the generated artifact for
+     registry-covered servers (default profile + devin target only;
+     `--no-tool-surfaces` opts out). Verified: generated output ==
+     ssot.mcp.yml-only derivation on tony_dell; tony_omen differs only
+     by the `google-home` blocked-server `disabled: true` entry the
+     artifact correctly preserves. Remaining lanes (ada-voice manifest
+     consumption, ada-ocb opencode.json/ada_mcp.py) are follow-on
+     cards.
 
 ## Non-goals / boundaries
 

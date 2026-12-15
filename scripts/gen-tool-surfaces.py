@@ -77,6 +77,8 @@ URL tails, header values and env values before diffing.
 Usage:
   gen-tool-surfaces.py                      # write artifacts to --out-dir
   gen-tool-surfaces.py --check              # drift gate vs live surfaces
+  gen-tool-surfaces.py --check --repo-only  # CI-safe subset: artifacts +
+                                            # wrappers/pool bindings only
   gen-tool-surfaces.py --check --json       # machine-readable report
   gen-tool-surfaces.py --host tony_omen --profile home
   gen-tool-surfaces.py --surface ada-voice --outdir <dir>   # emit subset
@@ -818,8 +820,17 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
             report["failures"].append(f"artifact drift: {rel}")
 
     # -- ada-voice live surfaces (canonical checkout pinned by
-    # --ada-voice-host; fleet clones drift — never assume uniformity)
-    live_texts, live_src = _ada_live_texts(args)
+    # --ada-voice-host; fleet clones drift — never assume uniformity).
+    # --repo-only skips every live-surface read (CI has no fleet
+    # checkout): artifact freshness + ssot.mcp-wrappers/ansible-pool
+    # binding checks still gate; live drift stays with the scheduled
+    # tool-surfaces-drift-check job on idc03.
+    if args.repo_only:
+        report["checks"]["live-surfaces"] = "skipped (--repo-only)"
+        live_texts: dict[str, str | None] = {}
+        live_src = ""
+    else:
+        live_texts, live_src = _ada_live_texts(args)
 
     manifest_text = live_texts.get("backend/tools.d/manifest.yml")
     if manifest_text is not None:
@@ -845,7 +856,7 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
                 f"ada-voice manifest declared_not_live: {name}")
         report["checks"]["ada-voice.manifest"] = {
             "live": len(live_tools), "generated": len(gen_manifest)}
-    else:
+    elif not args.repo_only:
         report["warnings"].append(
             f"ada-voice manifest not readable at {live_src} "
             "— manifest check skipped")
@@ -885,7 +896,7 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
                     f"opencode.json mcp {k}: entry mismatch")
         report["checks"]["ada-ocb.opencode"] = {
             "live": sorted(live_mcp), "generated": sorted(gen)}
-    else:
+    elif not args.repo_only:
         report["warnings"].append(
             f"opencode.json not readable at {live_src} — skipped")
 
@@ -906,7 +917,7 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
                 f"ada_mcp.py declared_not_live tool: {n}")
         report["checks"]["ada-ocb.bridge"] = {
             "live": len(bridge_names), "generated": len(gen_names)}
-    else:
+    elif not args.repo_only:
         report["warnings"].append(
             f"ada_mcp.py not readable at {live_src} — skipped")
 
@@ -1001,6 +1012,13 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
                     help="drift gate: artifacts + live surfaces vs registry")
+    ap.add_argument("--repo-only", action="store_true",
+                    help="with --check: skip live-surface reads (ada-voice/"
+                         "opencode/ada_mcp/mcp_config) — gates artifact "
+                         "freshness + ssot.mcp-wrappers/ansible-pool "
+                         "bindings only. For CI runners with no fleet "
+                         "checkout; live drift stays with the scheduled "
+                         "tool-surfaces-drift-check job on idc03.")
     ap.add_argument("--out-dir", "--outdir", dest="out_dir",
                     default=str(DEFAULT_OUT),
                     help="artifact output root "

@@ -1,0 +1,125 @@
+title: NestTools phase 4 — wire gen-tool-surfaces --check into CI + devin-lane adoption
+subtitle: kanban card nesttools-phase-4-wire-gen-tool-surfaces-382494 —
+  drift gate into repo CI, drift audit + remediation, first consumer lane
+  (devin mcp_config.json) loads generated output
+icon: plug
+
+planning:
+  goal: |
+    Phase 3 (OPS-1891) landed scripts/gen-tool-surfaces.py emitting
+    per-surface artifacts into docs/ssot/generated/tool-surfaces/, but
+    the --check drift gate was manual-only and no lane consumed the
+    generated output. DONE WHEN: --check runs in CI and fails on drift;
+    at least one lane consumes a generated block; drift report committed.
+
+processing:
+  status: done
+  last_updated: "2026-12-15"
+
+context:
+  prior_state: |
+    A scheduled live-drift job already existed — ssot.jobs.yml
+    `tool-surfaces-drift-check` (idc03, weekly Sun 06:15, rendered units
+    committed under systemd/generated/idc03/) runs the FULL --check
+    (live ada-voice manifest/decls via ssh to the idc03 canonical
+    checkout, opencode.json, ada_mcp.py bridge, wrappers bindings).
+    What was missing: a repo-local gate that fails commits/PRs when the
+    committed artifacts go stale relative to ssot.tools.yml /
+    ssot.mcp.yml — exactly the drift this dispatch found.
+
+changes:
+  drift_gate:
+    - >-
+      scripts/gen-tool-surfaces.py gained `--repo-only` (with --check):
+      skips every live-surface read (ada-voice checkout, opencode.json,
+      ada_mcp.py, devin mcp_config.json) and gates only artifact
+      freshness + ssot.mcp-wrappers.yml/ansible-pool binding coverage.
+      Live drift remains the scheduled job's job — CI runners have no
+      fleet checkout.
+    - >-
+      Wired into three existing paths (no parallel CI):
+      .github/workflows/ssot.yml validate job (new "Tool-surfaces drift
+      gate (repo-local)" step, both devin hosts; path filters extended
+      to scripts/gen-tool-surfaces.py, generate-mcp-config.py,
+      mcp-config-merge.py, ansible/files/mcp-scripts/**),
+      scripts/ci-standard.sh check 3d, and .husky/pre-commit — the
+      staged gate fires when ssot.tools.yml / ssot.mcp.yml /
+      ssot.mcp-wrappers.yml / generated artifacts / the generator /
+      generate-mcp-config.py / ansible mcp-scripts pool are staged,
+      forcing artifact regeneration into the same commit as a registry
+      edit (opt-out CHABA_PRECOMMIT_TOOL_SURFACES=0).
+  drift_audit_2026_12_15:
+    method: |
+      Ran full --check --host tony_omen|tony_dell (live surfaces via the
+      idc03 ada-voice pin) plus --mcp-config against live
+      ~/.config/devin/mcp_config.json slurped over ssh from both
+      agent-lane hosts.
+    findings:
+      - >-
+        ARTIFACT STALE (generated artifact behind registry): committed
+        devin/mcpServers.*.json + mcp-wrappers.expected.*.yml predated
+        the SEC-2125 allowlist reroute — mcp-health, icloud,
+        michael-ha, postgres, yomi still showed ssh-wrapper/http forms
+        while ssot.mcp.yml declares mcp-allowlist.py +
+        allowlist.*.json. Fixed by regenerating both hosts'
+        artifacts.
+      - >-
+        WRAPPERS SSOT STALE (hand-maintained doc behind live): live
+        mcp_config.json on tony-omen + tony-dell already routes
+        mcp-health/michael-ha/icloud/postgres/yomi through
+        mcp-allowlist.py, but ssot.mcp-wrappers.yml still bound
+        mcp-health-ssh.sh and mcp-icloud-ssh.sh as ACTIVE and had no
+        michael-ha/mcp-health/icloud allowlist rows. Fixed: added
+        allowlist-ha-michael, allowlist-mcp-health, allowlist-icloud
+        rows; marked the two ssh wrappers status: legacy (files stay
+        deployed — unmanaged-never-deleted).
+      - >-
+        declared_not_live WARNs are expected transition state, not
+        drift: asset_save, kk_places, wp_read, wp_update are staged
+        tools.d drops not yet merged into the idc03 ada-voice checkout.
+      - >-
+        Post-fix verification: --check --repo-only rc=0 both hosts;
+        full --check with live mcp_config.json rc=0 both hosts
+        (devin.mcp_config live 17/23 servers == generated, secrets
+        normalized).
+  adoption:
+    lane: devin (mcp_config.json mcpServers)
+    change: >-
+      scripts/generate-mcp-config.py now overlays
+      docs/ssot/generated/tool-surfaces/devin/mcpServers.<host>.json
+      onto the ssot.mcp.yml derivation: artifact entries win on key
+      collision, uncataloged ssot.mcp.yml servers keep the old path
+      (transition — hand-maintained config stays legal until cataloged).
+      Gates: devin target only, default profile only (artifact embeds
+      profile-resolved endpoints), --no-tool-surfaces / --tool-surfaces
+      override. Artifact-sourced entries get the same local-existence
+      arg check as loop-built ones.
+    verified: >-
+      tony_dell generated output byte-identical with and without the
+      overlay (17 servers); tony_omen differs only by the google-home
+      blocked-server entry emitted as {"disabled": true} — the live
+      mcp_config convention the ssot.mcp.yml loop used to drop.
+    why_this_lane: >-
+      Chosen over opencode.json because the devin lane's consumer
+      (generate-mcp-config.py) lives in THIS repo — opencode.json's
+      canonical file lives in the ada-voice repo and cannot be edited
+      from a chaba worktree.
+
+remaining_adoption:
+  - >-
+    ada-voice lane: realtime_provider/tools.d must load
+    tools.d.manifest.yml + realtime_provider.decls.yml generated rows
+    (or a merge step) — needs an ada-voice-repo change, separate card.
+  - >-
+    ada-ocb lane: opencode.json mcp block + ada_mcp.py bridge consume
+    ada-ocb/opencode.mcp.json + ada-control.tools.json — also
+    ada-voice-repo-side, separate card.
+  - >-
+    tony-macbook devin config is hand-managed (not ansible-converged) —
+    needs the same allowlist wiring by hand or a converge lane.
+
+verification:
+  - python3 scripts/gen-tool-surfaces.py --check --repo-only --host tony_omen  # rc=0
+  - python3 scripts/gen-tool-surfaces.py --check --repo-only --host tony_dell   # rc=0
+  - python3 scripts/gen-tool-surfaces.py --check --host tony_dell --mcp-config <live>  # rc=0
+  - bash scripts/ci-standard.sh  # tool-surfaces drift (repo) PASS
