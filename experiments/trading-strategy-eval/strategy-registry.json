@@ -346,6 +346,41 @@
    ]
   },
   {
+   "id": "sector-mom12-ls",
+   "name": "SET Sector Momentum 12m Dollar-Neutral LS + Regime Gate",
+   "wave": null,
+   "status": "candidate",
+   "status_reason": "evaluated-insample; execution feasibility pending (Thai short-sale restriction)",
+   "registered": "2026-12-15",
+   "asset_class": "thai-equity-sectors",
+   "primary_horizon": "H1-month",
+   "edge_hypothesis": "Dollar-neutral long top-tercile / short bottom-tercile fine SET sector groups on trailing-12m momentum earns the sector spread with less beta; gated flat when SET trailing-6m <= 0. Down-regime spread is NEGATIVE - LS does not harvest bear regimes, it only improves risk-adjusted returns while gated.",
+   "universe": {
+    "primary": "union of SET50+SET100 PIT members (set_constituents_pit.csv)",
+    "classification": "set_pit_sectors.csv current snapshot; ~43 delisted UNKNOWNs excluded",
+    "execution_caveat": "Sector-level LS needs shorting bottom-tercile sector stocks - SET short-sale list is narrow, borrow thin; realistic expression is CFD/total-return-swap baskets or sector ETFs (thin). Structure-level evidence only until feasibility is proven."
+   },
+   "exact_rules": {
+    "source": "experiments/gold-thb-usd-causality/research/set_sector_ls.py",
+    "score": "mom12 = prod(1+r)-1 over trailing 12 monthly group returns (fine level = set.or.th sector code, ~27 groups, EW member returns, >=2 members)",
+    "pick": "top tercile LONG (+1/n each) / bottom tercile SHORT (-1/n each), dollar-neutral, monthly rebalance",
+    "gate": "flat month when SET trailing-6m return <= 0 (same regime6m convention as sector-mom12)",
+    "cost_model": "per-leg 0.15% x |dw| base; sensitivity 0.15%/0.45% asymmetric short and flat 0.30%/0.50%",
+    "benchmark": "sector-mom12 LO gated ledger + SET buy-hold + EW-all-PIT"
+   },
+   "evidence": {
+    "report": "docs/reports/set-sector-ls-2026-12-15.md",
+    "json": "docs/reports/set-sector-ls-2026-12-15.json",
+    "finding": "Hypothesis rejected: down-regime (SET mom6<=0) mom12 spread is -5.25%/yr gross, negative net at all cost levels. Up-regime spread +17.4%/yr gross survives 50bps costs. Gated LS equity: +405.8% total, CAGR 8.53%, Sharpe 0.75, maxDD -25.8% vs LO gated +358.3%/Sharpe 0.55/maxDD -44.1%; asym short cost still Sharpe 0.65."
+   },
+   "execution_notes": [
+    "In-sample 2007->2026-12 only; regime6m gate carries the parent eval's in-sample selection bias.",
+    "NOT wired to a paper ledger: short-leg execution (CFD basket vs ETF pair vs short-sale-list coverage of bottom-tercile sectors) must be feasibility-checked first - suggested follow-up card.",
+    "LS always-on is WORSE than LO ungated (bear-regime spread bleed); the gate is still required.",
+    "Incumbent sector-mom12 LO ledger remains the live pilot; this variant is a candidate pending execution feasibility."
+   ]
+  },
+  {
     "id": "god-pit-liquidity-premium",
     "name": "PIT-Native Liquidity Premium God (all listed SET names)",
     "wave": null,
