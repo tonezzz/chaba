@@ -1,0 +1,11 @@
+[Unit]
+Description=VI eval scoreboard monthly refresh — evaluate+commit+feedback (job:vi-eval-refresh, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=2700
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-evaluate.py
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/vi-eval-commit.sh
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-eval-feedback.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job vi-eval-refresh --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
