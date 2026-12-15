@@ -8963,6 +8963,75 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml'
 
 
+- id: news-sentiment-eval
+  name: News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 07:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python sentiment_eval.py"
+  note: 'news-sentiment-auto-eval / OPS-2293 — weekly evidence trail for
+    the sentiment-variant decision. sentiment_eval.py runs the
+    score_window.py sentgate/sentaug/sentsolo variants vs the threshold
+    baseline per asset: xau via build_predictions() verbatim (the lab''s
+    real THB->XAU model), thb/set via the same machinery on each
+    asset''s own TREND_WINDOW trend (direction also Sharpe-searched —
+    thb has no lab causality model; set target = SET index return).
+    Appends one JSON line per (asset, variant, metric) to
+    data/sentiment_eval.jsonl — {date, asset, variant, metric, value,
+    n_scored_days, n_eff_days, window, low_power, wilson90_ci, ...}.
+    LOW-POWER GUARD: n_eff_days < 60 (AR(1) discount on the sentiment
+    series — thb/set scores are 120h/168h trailing windows) -> every
+    line low_power:true, NO verdict emitted; the job accumulates
+    evidence for the ~2027-01-04 scorer-flip gate, OPS-2273
+    sentiment-as-feature decision, and OPS-2290 live-vs-GDELT-hist
+    comparison (same variant definitions). Read-only on data/ except
+    its own eval log; never touches the 06:30 chain outputs. Reads
+    returns.csv/set.csv (untracked) — the tracked data CSVs
+    (xau_usd/usd_thb/usd_eur/scored_window/predictions) are committed
+    snapshots that repo-sync rewinds to HEAD, so they are NOT used.
+    Sun 07:00 sits after the 06:30 lab chain and 06:50 thai-assets-lab,
+    clear of the 07:15+ paper-trade timers.'
+- id: set-universe-sweep
+  name: SET universe sweep — weekly tier-2 fundamentals + tier-3 probe coverage (all SET+MAI listings)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 11:00:00
+  persistent: true
+  timeout: 3h
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/set_universe_sweep.py >> %h/set-eval/universe-sweep.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/universe-sweep.log 2>&1'
+  note: 'Card set-all-universe-expand / parent vi-value-investor — weekly
+    coverage for the FULL SET+MAI universe per Tony scope decision
+    2026-12-13 ("include EVERYTHING ... just for curiosity"). Chain:
+    set_universe_sweep.py fetches /api/set/stock/list?lang=th through the
+    same warmed-xvfb Incapsula session as fetch_set_bulk, appends the raw
+    payload to data/set50_factsheets/universe/<date>.json (append-only =
+    survivorship-drift timeline) + a <date>.tiers.json sidecar, then
+    classifies by securityType: tier2 = S/P operating cos not in the
+    daily set50 price dir (~937 names incl. SET100) -> 7 reduced endpoints
+    (fin bs/is/cf, ratio, highlight, submission, latest_full); tier3 =
+    all other types (V/F/X/W/L/Q/U funds, warrants, isIFF, MAI, foreign
+    listings) -> 2 probe endpoints (latest_full + overview) so every
+    instrument has a presence row. tier1 (data/set50_stocks csvs) is
+    skipped — the daily set50-factsheet-collect chain owns it unchanged.
+    Resumable per-file: api/<T>/<slug>.json younger than 6d is skipped,
+    so a timeout continues next run and the weekly cadence re-pulls;
+    HTTP 404/410 writes a .fail marker (6d TTL) so dead endpoints on
+    funds/warrants do not retry weekly. Est ~1.5-2.5h for ~4-5k fetches,
+    fits the 3h timeout. Output lands in the shared api/<T>/ dirs so
+    parse_set_factsheets.py (universe-aware glob) rebuilds
+    fundamentals_panel.jsonl + fundamentals_latest.csv (~900 rows).
+    Companion change in fetch_set_bulk.py: files phase is now gated to
+    tier-1 + tickers whose factsheet_submission shows a filing date
+    <=10d old (FILES_RECENT_DAYS) — required now that api/ holds ~900
+    tickers; weblink zips for the long tail stay unfetched. Sun 11:00
+    sits after set-factsheet-harvest (Sun 09:00, 1h timeout) and before
+    the 18:30 daily collect re-parses everything. Install via
+    jobs-units-converge / render-jobs --host tony_dell --install after
+    merge + repo-sync on tony-dell.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

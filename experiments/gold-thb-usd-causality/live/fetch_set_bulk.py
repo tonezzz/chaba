@@ -20,8 +20,7 @@ Usage:
   xvfb-run -a .venv/bin/python live/fetch_set_bulk.py files
   xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all
 """
-import json, os, sys, time, argparse
-from playwright.sync_api import sync_playwright
+import json, os, re, sys, time, argparse, datetime
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DATA = os.path.join(ROOT, "data", "set50_factsheets")
@@ -105,6 +104,7 @@ def api_fetch(pg, path, retries=2):
 
 
 def phase_api(tickers_arg, refresh=False):
+    from playwright.sync_api import sync_playwright
     ts = tickers(tickers_arg)
     stats = {"ok": 0, "skip": 0, "fail": 0}
     with sync_playwright() as p:
@@ -153,8 +153,54 @@ def find_urls(o):
             yield from find_urls(v)
 
 
-def collect_manifest():
-    """Scan saved API JSONs for weblink downloadUrls -> manifest jsonl."""
+ISO_DATE = re.compile(r"20\d{2}-\d{2}-\d{2}")
+DMY_DATE = re.compile(r"(\d{2})/(\d{2})/(20\d{2})")
+
+# files-phase scope (card set-all-universe-expand): tier-1 price-dir
+# tickers unconditionally + any other api/<T>/ whose
+# factsheet_submission.json shows a filing date within the last 10 days.
+# Without this gate the ~900-ticker universe sweep would make the files
+# phase try to download weblink zips for every listed company (many GB).
+FILES_RECENT_DAYS = 10
+
+
+def newest_submission_date(t):
+    """Newest ISO-ish date found in api/<T>/factsheet_submission.json."""
+    try:
+        raw = open(slug_path(t, "factsheet_submission"),
+                   encoding="utf-8", errors="replace").read()
+    except OSError:
+        return None
+    dates = ISO_DATE.findall(raw)
+    dates += ["%s-%s-%s" % (m.group(3), m.group(2), m.group(1))
+              for m in DMY_DATE.finditer(raw)]
+    return max(dates) if dates else None
+
+
+def files_scope():
+    """Tickers allowed into manifest scan + files phase."""
+    scope = set(tickers())          # tier-1: set50_stocks csvs
+    cutoff = (datetime.date.today()
+              - datetime.timedelta(days=FILES_RECENT_DAYS)).isoformat()
+    if os.path.isdir(API_DIR):
+        for t in os.listdir(API_DIR):
+            tdir = os.path.join(API_DIR, t)
+            if t in scope or not os.path.isdir(tdir):
+                continue
+            d = newest_submission_date(t)
+            if d and d >= cutoff:
+                scope.add(t)
+    return scope
+
+
+def collect_manifest(scope=None):
+    """Scan saved API JSONs for weblink downloadUrls -> manifest jsonl.
+
+    scope=None scans every api/<T>/ (legacy); pass files_scope() to
+    restrict to tier-1 + new filers.
+    """
+    if scope is None:
+        scope = set(os.listdir(API_DIR))
     seen = set()
     n = 0
     if os.path.exists(MANIFEST):
@@ -164,7 +210,7 @@ def collect_manifest():
             except Exception:
                 pass
     with open(MANIFEST, "a") as mf:
-        for t in sorted(os.listdir(API_DIR)):
+        for t in sorted(scope):
             tdir = os.path.join(API_DIR, t)
             if not os.path.isdir(tdir):
                 continue
@@ -188,7 +234,8 @@ def collect_manifest():
 
 
 def phase_files():
-    collect_manifest()
+    scope = files_scope()
+    collect_manifest(scope)
     entries = []
     for line in open(MANIFEST):
         try:
@@ -197,9 +244,11 @@ def phase_files():
             pass
     by_ticker = {}
     for e in entries:
-        by_ticker.setdefault(e["ticker"], []).append(e["url"])
+        if e.get("ticker") in scope:
+            by_ticker.setdefault(e["ticker"], []).append(e["url"])
     done = {"ok": 0, "skip": 0, "fail": 0}
     todo = [(t, u) for t, urls in sorted(by_ticker.items()) for u in sorted(set(urls))]
+    from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome",
                               headless=False, args=["--no-sandbox"])

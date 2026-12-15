@@ -1,0 +1,95 @@
+title: repo-sync-recover preserves-and-reapplies tracked job-output diffs on wip-behind rescue (option B)
+subtitle: append-only data series + generated UI snapshots no longer snap back to the last committed snapshot after a recover pull
+icon: git-branch
+version: 1
+date: 2026-12-15
+card: lab-job-output-csvs-vs-repo-sync-recover
+host: fleet (playbook targets all:!disabled:!macos; runs from idc02 systemd units)
+playbook: ansible/playbooks/repo-sync-recover.yml
+
+summary: |
+  Root cause (verified 2026-12-13 via card lab-usd-thb-stale-since-1206):
+  scheduled jobs mutate TRACKED files in place on exec checkouts —
+  experiments/gold-thb-usd-causality/data/* (collect.py / analyze.py /
+  score_window.py daily), stacks/web/public/apps/ha/ssot.ui.ha.yml
+  (network-scan-tony -> build-ha-devices-ui.py every 15m), and the same
+  generated-UI family. The exec checkout is therefore perpetually
+  wip-behind; when repo-sync-recover fires it commits ALL tracked WIP to
+  rescue/<host>-wip-<epoch>, resets to master and fast-forwards — so the
+  live files revert to the last committed snapshot until the next job
+  run, and re-diverge the same day. Fresh rows survive on the rescue
+  branch but consumers see stale data (the 12-06 vs 12-11 usd_thb.csv
+  incident).
+
+  Fix (card option B — preserve-and-reapply): the recover task now
+  captures `git diff HEAD --binary` restricted to repo_sync_preserve_paths
+  BEFORE the rescue branch is cut (report dir artifact
+  wip-preserve-<epoch>.patch + preserve-paths.txt), then after the
+  pull — ff-only or git-safe-pull — re-applies that patch:
+
+    1. git apply --whitespace=nowarn          (clean case: upstream did
+                                               not touch the paths)
+    2. git apply --3way --whitespace=nowarn   (upstream moved the file)
+    3. git checkout <rescue-branch> -- <paths> + git reset
+       (last resort: rescued content is the freshest superset for
+       append-only series; unstaged to match pre-recover dirty state)
+
+  The result JSON gains `preserve_reapplied: true|"rescue-branch"|false`.
+  Re-apply runs even when the pull fails — the checkout still sits on
+  the old master and the live outputs would otherwise stay reverted.
+  Non-preserved WIP is unchanged: still rescued to rescue/* and reverted
+  live, exactly as before.
+
+decision:
+  summary: >
+    Option B chosen over A (untrack — loses git-shipped PIT snapshots and
+    the dispatch-worktree data access pattern), C (daily writer commit —
+    band-aid, still leaves a daily revert window between collect and
+    commit), D (accept snap-back — recurring confusion, already burned
+    one investigation).
+  preserve_paths_default:
+    - 'experiments/gold-thb-usd-causality/data/'
+    - 'stacks/web/public/apps/ha/ssot.ui.ha.yml'
+    - 'stacks/web/public/apps/tony-live/ssot.ui.tony-family.yml'
+    - 'stacks/web/public/apps/tony-live/ssot.ui.tony-live.yml'
+    - 'stacks/web/public/apps/focus/data/decision-tree.json'
+  notes: >
+    repo_sync_preserve_paths is a play var — extend per-run with
+    -e repo_sync_preserve_paths='[...]' (JSON list of git pathspecs).
+    Git pathspec globs match across directories ('*.csv' hits nested
+    paths). Adding a path is safe: worst case a legit local edit to it
+    stays live instead of being reverted — the rescue branch still
+    preserves everything regardless.
+
+verification: |
+  ansible-playbook playbooks/repo-sync-recover.yml --syntax-check — PASS
+  (two real bugs found and fixed during bring-up: bash array-length
+  expansion `${#arr[@]}` contains a `{#` sequence that jinja2 reads as
+  an unclosed comment → ansible "unbalanced jinja2 block or quotes";
+  and an apostrophe in a shell comment unbalances ansible's quote
+  counting — both avoided in the merged script).
+
+  Scratch-repo simulation of the exact script sequence (bare origin,
+  exec checkout reset to base + dirty preserved CSVs/ssot.ui + dirty
+  non-preserved app.py, upstream commit, ff-only):
+    - clean case: fresh CSV rows + ui-v2 survived the ff; app.py
+      correctly reverted to committed version; files left unstaged-dirty
+    - conflict case (upstream also appended to the same CSV): plain
+      apply failed -> rescue-branch fallback restored the freshest
+      local rows (superset of upstream snapshot); status shows the
+      file modified, no conflict markers
+
+  Live verification after the playbook next runs with recover=true on
+  an exec checkout: report JSON carries preserve_reapplied, and
+  `git status` on the exec checkout still shows the preserved paths
+  modified while non-preserved WIP is clean.
+
+followups:
+  - >-
+    If a preserved path ever needs TRUE upstream-wins semantics, remove
+    it from repo_sync_preserve_paths — the rescue branch always keeps a
+    copy so nothing is lost either way.
+  - >-
+    The same snap-back class exists for any FUTURE tracked job output;
+    the durable habit is: job writes a tracked file -> add its pathspec
+    to repo_sync_preserve_paths (or keep outputs untracked under data/).
