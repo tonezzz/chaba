@@ -1,7 +1,7 @@
 id: trading-cost-model-v2-pername
 title: 'Cost model v2: per-name spread/impact estimates from turnover+vol panel; re-score survivors'
-column: doing
-updated: 2026-12-15 18:43
+column: review
+updated: 2026-12-15 18:46
 brief: 'Flat cost assumptions (0.15% SET / 0.4% VI RT) are now the biggest known measurement flaw: mom6 died on
   cost sensitivity, and surviving strategies pick the LEAST liquid names where flat costs are most wrong. Total-return
   layer landed 2026-12-15 so price data is TR-clean. Build per-name cost estimates: effective-spread proxy from
@@ -28,10 +28,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-182542-on-tony-dell-lab-data-local-id
+  result: 'exit=0 /25691215-182542-on-tony-dell-lab-data-local-id/transcript.json | devin-task-25691215-182542-on-tony-dell-lab-data-local-id.service:
+    Consumed 3min 8.172s CPU time over 18min 8.748s wall clock time, 1.1G memory peak, 782.9M memory swap peak.'
+  verified: true
 ref: OPS-2585
 comms:
 - at: 2026-12-15 18:08
@@ -69,6 +72,31 @@ comms:
     base +354%/+297% vs +114% bench SURVIVES; +overlay +231%/+181% SURVIVES; vi-th-pit-book pit:rank +37.3%/+34.2%
     (+47.9/+44.8pp xs) SURVIVES — flat 40bps was over-conservative (median selected-name 18.7bps); pit:v1abs stays
     MARGINAL; dividend-owner +21.7%/+21.2% CAGR SURVIVES; go'
+- at: 2026-12-15 18:45
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691215-182542-on-tony-dell-lab-data-local-id/transcript.json | devin-task-25691215-182542-on-tony-dell-lab-dat'
+- at: 2026-12-15 18:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 18:45
+  from: chaba
+  text: pushed dispatch/25691215-182542-on-tony-dell-lab-data-local-id to origin
+- at: 2026-12-15 18:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 18:45
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 82.9s)
+- at: 2026-12-15 18:46
+  from: chaba
+  text: auto-merged 5651f059 (dispatch/25691215-182542-on-tony-dell-lab-data-local-id) → origin/master
+- at: 2026-12-15 18:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-182542-on-tony-dell-lab-data-local-id,
+    branch dispatch/25691215-182542-on-tony-dell-lab-data-local-id'
 claim:
   since: 2026-12-15 18:25
-  session: 25691215-182542-on-tony-dell-lab-data-local-id
+review_kind: verify
