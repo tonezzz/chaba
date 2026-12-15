@@ -1,7 +1,7 @@
 id: dispatch-auto-re-arm-retry-capped-cards-734426
 title: 'Dispatch: auto re-arm retry-capped cards after cooldown (no silent freezes)'
 column: doing
-updated: 2026-12-15 09:55
+updated: 2026-12-15 10:39
 priority: high
 tags:
 - dispatch
@@ -154,6 +154,12 @@ comms:
     finished (failed): profile admission ; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts
     the bo; runner-agent `_request_answer()` returns ANY answered `job-input-<cid>` request ; runner-agent and kanban-dispatch
     implement the SAME claim gat'
+- at: 2026-12-15 10:39
+  from: devin
+  text: 'attempt 2: implemented bounded auto re-arm on both cap systems — kanban-dispatch sweep (held/failed at
+    attempt cap: 3h cooldown, ≤2 auto re-arms per human-rearm window, then awaiting_action+alert) and runner-agent
+    retry ledger (same bounds, per-host forgive). 12 new tests pass; dry-run over live corpus: all 28 capped cards
+    would re-arm 1/2. Writing outcome doc + committing.'
 claim:
   since: 2026-12-15 09:54
   session: 20261215-095511-evidence-2026-12-15-ops-2463-p
