@@ -1,7 +1,7 @@
 id: edge-exhaust-candlestick-screen
 title: 'Edge-exhaustion: candlestick-pattern family screen (tooling exists, no verdict yet)'
 column: doing
-updated: 2026-12-15 17:02
+updated: 2026-12-15 17:06
 brief: scripts/candle-backtest.py was promoted to repo tooling (OPS-2096) but no strategy verdict exists - candlestick
   patterns are an untested family in the registry. Cheap screen on daily + 1h SET data before deciding whether it
   deserves a registry slot.
@@ -75,6 +75,12 @@ comms:
     primer injected 8 lesson(s): i; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly against `http://100;
     SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; When two dispatches backfill
     the same registry rows under dif'
+- at: 2026-12-15 17:06
+  from: devin
+  text: 'dispatch 17:02 picked up where 16:51 comms left off: daily PIT leg already screened (v1 Welch + v2 clustered_edge
+    artifacts in ~/set-eval/paper/). Gap found: the set_intraday 1h leg was never run, and no report file exists.
+    Running consolidated candle_screen.py (experiments/trading-strategy-eval/) covering both legs with clustered
+    inference + IS/OOS + BH-FDR; daily leg in progress.'
 claim:
   since: 2026-12-15 17:01
   session: 25691215-170211-repo-chaba-tony-dell-data-tool
