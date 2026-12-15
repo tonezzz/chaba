@@ -218,18 +218,22 @@ providers:
     OPENROUTER_BENCH_API_KEY (litellm.env on idc02) serves the 7 paid
     or-* chat/model entries (or-gemini-2.5/3.5-flash{,-lite},
     or-claude-fable-5.1, or-gemini-3.1-pro-preview, or-deepseek-v4-flash).
-    consult-claude stays on the fleet OPENROUTER_API_KEY. STATE
-    2026-12-09 (verified via OR /api/v1/auth/key): EXHAUSTED — usage
-    $30.002 vs limit $30, limit_remaining 0; every bench-key or-* leg
-    hard-fails until re-mint.
-    CORRECTION to the 2026-11-25 mint record: OR reports
-    limit_reset=null / resets_at=null — the $30 is a de-facto LIFETIME
-    cap, NOT weekly as intended; it will NOT self-reset. Key expires
-    2026-12-25 regardless. usage_daily=0/weekly=$0.33 at check time —
-    spend stopped at exhaustion ~2026-12-08. Re-mint path:
+    consult-claude stays on the fleet OPENROUTER_API_KEY. RESTORED
+    2026-12-15 (card re-mint-exhausted-openrouter-bench-key): prior key
+    sk-or-v1-0e2…579 exhausted 2026-12-08 ($30.002 lifetime cap,
+    limit_reset=null despite weekly intent, exp 2026-12-25) — all bench
+    or-* legs 403'd fleet-wide. Re-minted via OR provisioning API
+    (POST /api/v1/keys, or-management.txt on idc03) — new key
+    sk-or-v1-f1a…1a8, hash d1a8d396, $30 limit with limit_reset=weekly
+    VERIFIED applied via /api/v1/auth/key (the 2026-11-25 mint's weekly
+    reset silently did not take — always re-check), expires 2027-06-30.
+    Old key deleted via DELETE /api/v1/keys/{hash}. litellm.env updated
+    on idc02 (live) + idc03 (dormant rollback copy); litellm restarted,
+    6/7 or-* legs probed 200 — or-gemini-2.5-flash 404s upstream
+    ("no longer available", OR model deprecation — key-independent,
+    pre-existing dead route). Re-mint path:
     ssot.secrets.yml openrouter-litellm-bench rotate steps (provisioning
-    API + litellm.env rewrite + litellm restart on idc02). Board request
-    raised on litellm-leg-hygiene-20261208.
+    API + litellm.env rewrite + litellm restart on idc02).
   ollama: >-
     ollama/nomic-embed-text @ http://100.102.134.91:11434 DIRECT (embed
     LB leg 1 of 2; sibling = gated tony-dell leg). Briefly wired through
