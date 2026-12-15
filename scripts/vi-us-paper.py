@@ -379,6 +379,10 @@ def write_report(path_json: Path, path_md: Path, payload: dict) -> None:
         "**Advisory only — no promotion path, no TH book "
         "contamination.**",
         "",
+        f"- pit_mode: **{payload.get('pit_mode')}**"
+        + (f" (asof={payload.get('asof')}; Yahoo quoteSummary fill "
+           f"stays current — fundamentals-PIT only)"
+           if payload.get('asof') else ""),
         f"- rule fired: **{per.get('rule')}** ({'; '.join(per.get('notes') or []) or 'gate'})",
         f"- book NAV: ${per.get('nav'):,.2f} (cum {_pctf(per.get('cum_ret'))})",
         f"- period return: {_pctf(per.get('period_ret'))} | bench: {_pctf(per.get('bench_ret'))} (cum {_pctf(per.get('bench_cum_ret'))})",
@@ -446,6 +450,8 @@ def cmd_refresh(us, args) -> int:
 
     period = {
         "date": today,
+        "pit_mode": us.pit_mode(args.asof),
+        "asof": args.asof,
         "rule": rule,
         "notes": notes,
         "n_scored": len(scored),
@@ -472,6 +478,8 @@ def cmd_refresh(us, args) -> int:
     payload = {
         "date": today,
         "generated_at": _now(),
+        "pit_mode": us.pit_mode(args.asof),
+        "asof": args.asof,
         "card": "vi-us-shadow-book-start-accumulating-us-7dcd7a",
         "period": period,
         "scored": [{k: r.get(k) for k in
@@ -517,7 +525,11 @@ def main() -> int:
     ap.add_argument("cmd", nargs="?", default="refresh",
                     choices=("refresh", "status"))
     ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--asof", default=None)
+    ap.add_argument("--asof", default=None,
+                    help="PIT refresh date — scores use EDGAR facts "
+                         "filed<=date and the close on/before date; "
+                         "Yahoo fill stays current "
+                         "(pit_mode=fundamentals_pit_only)")
     ap.add_argument("--no-yahoo", action="store_true")
     ap.add_argument("--include-reits", action="store_true")
     ap.add_argument("--refresh", action="store_true",

@@ -49,6 +49,13 @@ Usage:
     vi-us-score.py --symbols JPM V NEE
     vi-us-score.py --scorer v2 --include-reits
     vi-us-score.py --no-yahoo           # skip quoteSummary secondary fill
+    vi-us-score.py --symbols AAPL --asof 2025-06-30
+                                     # PIT score: EDGAR facts filed<=asof,
+                                     # price = close on/before asof. Yahoo
+                                     # quoteSummary fill (sector, shares
+                                     # fallback, insider/institution %)
+                                     # has NO PIT variant — output is
+                                     # stamped pit_mode=fundamentals_pit_only.
 """
 from __future__ import annotations
 
@@ -57,7 +64,7 @@ import importlib.util
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +72,7 @@ DATA_DIR = ROOT / "data" / "vi-us"
 RUN2_JSON = ROOT / "docs" / "reports" / "2026-12-12-vi-score-phase0-run2.json"
 REPORTS = ROOT / "docs" / "reports"
 BAR_START = "2025-06-01"     # ~18mo of bars: price + 200d trend context
+BAR_LOOKBACK_DAYS = 550      # --asof window: asof - ~18mo
 WEIGHTS = {"profitability": 20, "earnings_consistency": 15,
            "balance_sheet": 20, "moat_proxies": 15,
            "owner_alignment": 10, "valuation": 20}
@@ -97,6 +105,36 @@ def run2_us_symbols() -> list[str]:
 def universe_symbols(top: int) -> list[str]:
     d = json.loads((DATA_DIR / "universe.json").read_text())
     return d["universe"][:top] if top else d["universe"]
+
+
+def bars_window(asof: str | None) -> tuple[str, str]:
+    """(start, end) for candle-backtest.fetch_bars.
+
+    Live mode (no asof): BAR_START .. today, unchanged. --asof mode:
+    the score must price at the asof date's close, so the window ends
+    at asof+1d — Yahoo chart period2 is EXCLUSIVE at day granularity
+    (verified 2026-12-15: period2=2025-06-30 returns bars only through
+    2025-06-27). bars[-1] is then the last trading day <= asof.
+    """
+    if not asof:
+        return BAR_START, datetime.now().strftime("%Y-%m-%d")
+    start = (datetime.fromisoformat(asof)
+             - timedelta(days=BAR_LOOKBACK_DAYS)).date().isoformat()
+    end = (datetime.fromisoformat(asof)
+           + timedelta(days=1)).date().isoformat()
+    return start, end
+
+
+def pit_mode(asof: str | None) -> str:
+    """Output stamp so consumers can't mistake a fundamentals-only-PIT
+    score for a fully-PIT one (card vi-us-asof-pit-completeness)."""
+    return "fundamentals_pit_only" if asof else "full_pit"
+
+
+PIT_CURRENT_ONLY_FIELDS = (
+    "sector", "industry", "shares (yahoo_secondary fallback only — "
+    "XBRL wavg/dei/eps-implied chains stay PIT)",
+    "held_insiders", "held_institutions")
 
 
 def sector_adjustments(sector: str):
@@ -142,7 +180,6 @@ def degenerate_reasons(rec: dict) -> list[str]:
 
 
 def score_one(sym: str, ed, vi, cb, y, args) -> dict:
-    today = datetime.now().strftime("%Y-%m-%d")
     rec = {"symbol": sym}
     try:
         fr = ed.fetch_companyfacts(sym, refresh=args.refresh,
@@ -157,14 +194,22 @@ def score_one(sym: str, ed, vi, cb, y, args) -> dict:
         rec["error"] = "cik_guard_fail: no periodic filings"
         return rec
 
+    bar_start, bar_end = bars_window(args.asof)
     try:
-        bars = cb.fetch_bars(sym, BAR_START, today,
+        bars = cb.fetch_bars(sym, bar_start, bar_end,
                              cache_dir=DATA_DIR / "bars",
                              refresh=args.refresh)
         price = bars[-1].c
+        rec["price_asof"] = datetime.fromtimestamp(
+            bars[-1].t, tz=timezone.utc).date().isoformat()
     except Exception as e:  # noqa: BLE001
         rec["error"] = f"price: {e}"[:200]
         return rec
+    if args.asof:
+        # Yahoo quoteSummary fill has no PIT variant — flag the
+        # current-only fields on the record so a fundamentals-PIT
+        # score can't be mistaken for a fully-PIT one.
+        rec["pit_current_fields"] = list(PIT_CURRENT_ONLY_FIELDS)
 
     yf = {}
     if not args.no_yahoo:
@@ -261,6 +306,12 @@ def write_markdown(path: Path, payload: dict) -> None:
     gated = [x for x in scored if x.get("gate_eligible")]
     lines = [
         f"# VI-US scores — {payload['generated_at'][:10]}",
+        "",
+        f"**pit_mode: `{payload.get('pit_mode')}`**"
+        + (f" (asof={payload.get('asof')})"
+           if payload.get('asof') else "")
+        + (f" — {payload['pit_notes']}" if payload.get('pit_notes')
+           else ""),
         "",
         "Advisory VI-US extension scorecard (card "
         "vi-us-build-edgar-adapter-universe-secto-3c0d75). Fundamentals: "
@@ -367,7 +418,9 @@ def main() -> int:
                     help="skip quoteSummary secondary fill (no sector, "
                          "no shares/insider fill)")
     ap.add_argument("--asof", default=None,
-                    help="PIT scoring date — only facts filed <= date")
+                    help="PIT scoring date — EDGAR facts filed<=date, "
+                         "price = close on/before date; Yahoo fill "
+                         "stays current (pit_mode=fundamentals_pit_only)")
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--json", type=Path, default=None)
     ap.add_argument("--md", type=Path, default=None)
@@ -432,6 +485,19 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "card": "vi-us-build-edgar-adapter-universe-secto-3c0d75",
         "scorer": args.scorer, "asof": args.asof,
+        "pit_mode": pit_mode(args.asof),
+        "pit_notes": (
+            "fundamentals_pit_only: EDGAR facts filtered filed<=asof "
+            "and price = last close on/before asof, BUT the Yahoo "
+            "quoteSummary secondary fill (sector, industry, shares "
+            "fallback when XBRL chains miss, heldPercentInsiders/"
+            "Institutions) is a CURRENT snapshot — no PIT variant "
+            "exists. Sector/ownership-derived components are "
+            "lookahead-contaminated for historical asofs; per-record "
+            "'pit_current_fields' lists them."
+            if args.asof else
+            "full_pit: live score — every input is the current "
+            "snapshot; no historical/PIT claim is made or needed."),
         "universe_desc": desc,
         "sector_overrides": {
             "financials": "balance_sheet+moat_proxies=0.5 neutral, "
