@@ -360,8 +360,9 @@ def load_thb_returns(data, index):
 def load_thb_leg(data):
     """THB-leg master frame (OPS-2340): XAU/THB = xau * usdthb.
 
-    Inner-joins data/xau_usd_spliced.csv (1991+, GC=F after 2000-08-30)
-    and load_usdthb_close() — deep history (usd_thb_extended.csv
+    Inner-joins load_xau_close() (xau_usd_spliced.csv 1991+ spliced
+    under the live xau_usd.csv GC=F tail, 2000-08-30 seam) and
+    load_usdthb_close() — deep history (usd_thb_extended.csv
     FRED DEXTHUS 1991+ head, or usd_thb_x_full.csv fallback) spliced
     under the live usd_thb.csv tail — on date.
       xau_ret  USD-gold log returns (feature leg)
@@ -369,16 +370,14 @@ def load_thb_leg(data):
       thb_ret  USDTHB log returns
       thb_px   USDTHB close (level, for drawdown features)
     """
-    xau_f = data / "xau_usd_spliced.csv"
+    xau = load_xau_close(data)
     thb = load_usdthb_close(data)
-    if thb is None or not xau_f.exists():
+    if thb is None or xau is None:
         raise SystemExit(
-            f"--leg thb needs {xau_f.name} and a USDTHB series "
+            f"--leg thb needs a XAU series (xau_usd_spliced.csv + "
+            f"xau_usd.csv live tail) and a USDTHB series "
             f"(usd_thb_extended.csv/usd_thb_x_full.csv + usd_thb.csv) "
             f"in {data}")
-    xau = (pd.read_csv(xau_f, parse_dates=["date"])
-           .sort_values("date").drop_duplicates("date")
-           .set_index("date")["close"].astype(float))
     j = pd.concat([xau.rename("x"), thb.rename("t")], axis=1,
                   sort=True).dropna()
     xaut = j["x"] * j["t"]
