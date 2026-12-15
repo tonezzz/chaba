@@ -1,0 +1,61 @@
+id: give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0
+title: Give ada-ocb (opencode on idc02) the playlive MCP — matrix deploy + serve-config wiring
+column: backlog
+updated: 2026-12-15 20:48
+brief: The playlive MCP entry in idc02's ~/.config/opencode/opencode.json was dead (retired repo path, disabled
+  2026-12-15 as stopgap). The canonical loader lives at ansible/files/mcp-scripts/playlive-hosts-loader.py deployed
+  to ~/.config/devin/mcp-scripts/ by deploy-mcp-scripts.yml — but idc02's matrix deliberately ships only mcp-allowlist.py
+  + mcp-debug-ssh.sh. Meanwhile the ada-ocb serve config ~/.config/opencode-serve/opencode.json has mcp:[] — no
+  playlive reaches sessions at all.
+priority: medium
+program: nesttools
+tags:
+- playlive
+- ada-ocb
+- opencode
+- idc02
+- mcp
+spec: 'Goal: ada-ocb OpenCode sessions on idc02 get a working playlive MCP.
+
+
+  1. Repo side (chaba): add playlive-hosts-loader.py (+ any required allowlist JSON, e.g. allowlist.playlive.json
+  — check whether the opencode lane needs the allowlist wrapper or can call the loader directly; the loader execs
+  mcp-servers/mcp-playlive/playlive-server.py derived from PLAYLIVE_HOSTS_FILE=docs/ssot/infrastructure/playlive-hosts.yml)
+  to the idc02 subset in ansible/playbooks/deploy-mcp-scripts.yml mcp_scripts_matrix. Keep the subset comment accurate.
+
+  2. Run `ansible-playbook playbooks/deploy-mcp-scripts.yml --limit idc02` to deploy.
+
+  3. Host side (idc02): add a playlive MCP server entry to ~/.config/opencode-serve/opencode.json (the config the
+  OpenChamber serve process actually uses via OPENCODE_CONFIG — NOT ~/.config/opencode/opencode.json which is the
+  interactive/legacy config; decide whether to also fix or leave the legacy entry disabled). Command shape follows
+  the existing local-MCP entries: python3 ~/.config/devin/mcp-scripts/playlive-hosts-loader.py with PLAYLIVE_HOSTS_FILE
+  env pointing at the idc02 chaba checkout''s docs/ssot/infrastructure/playlive-hosts.yml.
+
+  4. Verify by surface: start an opencode session on idc02 (OPENCODE_CONFIG=opencode-serve) and confirm playlive
+  tools list + a read-only playlive call works; check `opencode` MCP connect logs show no transport error.
+
+  5. Update ssot.tools.yml / ssot.mcp.yml rows for the playlive surface on the ada-ocb lane if they exist; run gen-tool-surfaces
+  --check if the opencode.json block is generated (OPS-2591 just landed phase-4 wiring — check whether opencode-serve/opencode.json
+  is a generated artifact before hand-editing; if generated, change the registry/generator input instead).
+
+
+  Constraints: secrets never enter git; declared-or-dead (matrix entry IS the declaration); backup opencode.json
+  before edit.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-15 20:48
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 20:48
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 20:48
+  from: devin
+  text: card captured via board-api
+ref: ADA-2620
