@@ -65,6 +65,11 @@ eligible for primary. Output CSV also carries p_evt_h*, score_evt_h*,
 score_ens_h* (mean of primary+evt trailing percentiles), and
 streak_{,evt_,ens_}h* — consecutive days each score stayed >=0.90
 (the persistence signal a saturated percentile cannot express).
+Empirical-CDF scorer (OPS-2437 Phase A, 2026-12-15): same residual
+construction, empirical exceedance freq over ALL train residuals —
+resolves jump thresholds below the GPD's ~top-5% floor; output adds
+p_emp_h*, score_emp_h*, streak_emp_h* and score_ens3_h* (3-way
+percentile mean; score_ens stays the 2-way series).
 Point-in-time only: every feature at t uses data <= t; labels use t+1..t+h.
 
 Evaluation (pooled OOS across walk-forward months):
@@ -727,6 +732,65 @@ def evt_walk_forward(df, ret_col, label, horizon, from_month=None):
     return preds
 
 
+def emp_walk_forward(df, ret_col, label, horizon, from_month=None):
+    """Empirical-CDF vol-conditioned hazard — OPS-2437 Phase-A winner.
+
+    Same monthly walk-forward cadence and vol-standardized residual
+    construction as evt_walk_forward(), but replaces the GPD tail fit
+    with the empirical exceedance frequency over ALL train residuals:
+      p_day = (count(e_train > thr/rv20) + 1) / (n + 2)
+      score  = 1 - (1 - p_day)**h   (exact horizon math, Phase-A form)
+    The GPD only resolves thresholds above ~u_e (~top-5% residuals) —
+    its scores cap flat below ~1.5-2% jumps. The empirical CDF resolves
+    any threshold: Phase A showed lift 1.3-2.4 at thr 1.0-1.5% on both
+    legs and parity-or-better vs evt at the 2.5% production tier
+    (usd abs: 3.88 vs 2.93). Univariate like evt — no feature set.
+    """
+    ret = df[ret_col]
+    rv20 = ret.rolling(20).std()
+    if label == "abs2":
+        thr = float(ret.abs().quantile(0.98))
+        e = ret.abs() / (rv20 + 1e-9)
+    elif label == "dn":
+        thr = float(-DOWN_JUMP)
+        e = -ret / (rv20 + 1e-9)
+    else:
+        thr = UP_JUMP
+        e = ret / (rv20 + 1e-9)
+
+    months = pd.Series(df.index).dt.to_period("M").unique()
+    if from_month is not None:
+        months = [m for m in months if m >= from_month]
+    preds = pd.Series(np.nan, index=df.index, dtype=float,
+                      name=f"p_emp_h{horizon}")
+    pos = df.index
+    e_arr = e.values
+    rv_arr = rv20.values
+    for month in months:
+        month_mask = (pd.Series(pos).dt.to_period("M") == month).values
+        if not month_mask.any():
+            continue
+        test_idx = np.where(month_mask)[0]
+        first_test = test_idx[0]
+        train_idx = np.arange(max(0, first_test - TRAIN_DAYS),
+                              first_test)
+        train_idx = train_idx[-TRAIN_DAYS:]
+        if len(train_idx) < MIN_TRAIN_DAYS:
+            continue
+        e_tr = e_arr[train_idx]
+        e_tr = e_tr[np.isfinite(e_tr)]
+        if len(e_tr) < EVT_MIN_OBS:
+            continue
+        ets = np.sort(e_tr)
+        n = len(ets)
+        ct = thr / (rv_arr[test_idx] + 1e-9)
+        okv = np.isfinite(ct)
+        cnt = n - np.searchsorted(ets, ct, side="right")
+        p_day = np.where(okv, (cnt + 1.0) / (n + 2.0), np.nan)
+        preds.iloc[test_idx] = 1.0 - (1.0 - p_day) ** horizon
+    return preds
+
+
 # ---------------------------------------------------------------- metrics
 def decile_lift(df, pcol, ycol):
     d = df[[pcol, ycol]].dropna()
@@ -1171,6 +1235,46 @@ def main():
                            "p", "y"),
         }
 
+    # ---- empirical-CDF vol-conditioned hazard (OPS-2437 Phase A) ----
+    # Univariate like evt; resolves thresholds below the GPD floor.
+    # Same ckpt/incremental discipline.
+    for h in HORIZONS:
+        key = f"EMP|h{h}|emp"
+        ckpt = data / f"jump_hazard_preds_{TAG}_EMP_h{h}_emp.csv"
+        if ckpt.exists():
+            p_old = pd.read_csv(ckpt, parse_dates=["date"]
+                                ).set_index("date").iloc[:, 0]
+            p_old.index = pd.DatetimeIndex(p_old.index)
+            if len(p_old):
+                redo = (p_old.index.max()
+                        + pd.Timedelta(days=1)).to_period("M")
+                cutoff = redo.start_time
+                p_new = emp_walk_forward(df, RET_COL, LABEL, h,
+                                         from_month=redo)
+                p = pd.concat(
+                    [p_old[p_old.index < cutoff],
+                     p_new.dropna()]).sort_index()
+                print(f"  [ckpt+] {key}: {len(p_old)} old + "
+                      f"{int(p_new.notna().sum())} new preds")
+            else:
+                p = emp_walk_forward(df, RET_COL, LABEL, h)
+                print(f"  [ckpt] {key}: empty ckpt, full refit")
+        else:
+            print(f"  fitting {key} (emp-CDF)...")
+            p = emp_walk_forward(df, RET_COL, LABEL, h)
+        pdf = pd.DataFrame({"date": p.index, "p": p.values})
+        pdf.to_csv(ckpt, index=False)
+        pc = f"p_EMP_h{h}_emp"
+        oos[pc] = p
+        d = pd.DataFrame({pc: p, "y": df[f"y_{LABEL}_h{h}"]})
+        report["models"][key] = {
+            "n_oos": int(d[pc].notna().sum()),
+            "lift": decile_lift(d.rename(columns={pc: "p", "y": "y"}),
+                                "p", "y"),
+            "brier": brier(d.rename(columns={pc: "p", "y": "y"}),
+                           "p", "y"),
+        }
+
     # ---- primary score choice: best top-decile lift among combos ----
     # (disclosed selection; both models reported regardless)
     best = {}
@@ -1231,6 +1335,21 @@ def main():
                 out[f"score_ens_h{h}"] = (
                     out[f"score_h{h}"] + out[f"score_evt_h{h}"]) / 2.0
                 out[f"streak_ens_h{h}"] = hot_streak(out[f"score_ens_h{h}"])
+    # EMP columns + 3-way ensemble (primary + evt + emp percentile mean;
+    # score_ens stays the 2-way series for continuity)
+    for h in HORIZONS:
+        pcol_emp = f"p_EMP_h{h}_emp"
+        if pcol_emp in oos.columns:
+            out[f"p_emp_h{h}"] = oos[pcol_emp]
+            out[f"score_emp_h{h}"] = trailing_pct(out[f"p_emp_h{h}"])
+            out[f"streak_emp_h{h}"] = hot_streak(out[f"score_emp_h{h}"])
+            parts3 = [c for c in (f"score_h{h}", f"score_evt_h{h}",
+                                  f"score_emp_h{h}") if c in out.columns]
+            if len(parts3) == 3:
+                out[f"score_ens3_h{h}"] = (
+                    out[parts3].mean(axis=1))
+                out[f"streak_ens3_h{h}"] = hot_streak(
+                    out[f"score_ens3_h{h}"])
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
     report["feature_importance"] = {}
