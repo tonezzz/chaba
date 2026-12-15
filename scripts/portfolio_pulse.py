@@ -44,6 +44,7 @@ import csv
 import json
 import os
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
@@ -486,11 +487,90 @@ def render_md(d: dict) -> str:
     return "\n".join(L) + "\n"
 
 
+TG_STATE = BANK / "portfolio_pulse_tg_state.json"
+TG_PROJECT = "portfolio-pulse"       # DevNestHA 'PRJ portfolio-pulse' topic
+
+
+def render_tg(d: dict) -> str:
+    """Condensed TG card — the MD report carries detail; this is the
+    once-daily glance. Gold tactical detail stays in the 'Gold trade'
+    topic — pulse shows one-line state only."""
+    g = d["real_money"]["gold"]
+    f = d["real_money"]["funds"]
+    c = d["real_money"]["cash"]
+    s = d["real_money"]["set_equity"]
+    vt = d["paper_books"]["vi_th"]
+    vu = d["paper_books"]["vi_us"]
+    sg = d["signals"]
+
+    if s.get("source") == "tns-estatement":
+        set_txt = (f"SET ฿{s['total_mkt_value_thb']:,.0f} "
+                   f"({s['as_of_month']} stmt)")
+    else:
+        set_txt = (f"SET ~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f} "
+                   f"(alerts, partial)")
+    hz = sg["gold"]["hazard"].get("USD abs2") or {}
+    hz_txt = (f"ens3 {_num(hz.get('score_ens3_h5'),2)}"
+              f"/streak {_num(hz.get('streak_ens3_h5'),0)}"
+              if hz else "n/a")
+    st = sg["set"]
+    return "\n".join([
+        f"[portfolio-pulse] {d['date']}",
+        f"Real ~฿{_num(d['real_money']['total_est_thb'])}: "
+        f"gold {g['held_bg']:,.0f}BG≈฿{_num(g['value_thb'])} "
+        f"({g['bias']}, {g['sell_window']}/{g['zone']}/{g['floor']}) | "
+        f"funds ฿{f['total_value_thb']:,.0f} | cash ฿{c['total_thb']:,.0f}"
+        f" | {set_txt}",
+        f"Paper: VI-TH ฿{_num(vt['nav_thb'])} "
+        f"({vt['nav_date']}, kill {vt['kill'].get('status') if vt['kill'] else '?'})"
+        f" | VI-US ${_num(vu['nav_usd'])} ({vu['n_names']} names)",
+        f"Signals: gold hazard {hz_txt} | SET buy-zone "
+        f"{st['n_buy_zone']} idx_above={st['idx_above']}",
+        f"detail: docs/reports/portfolio-pulse-{d['date']}.md",
+    ])
+
+
+def send_tg(text: str, date_str: str) -> str:
+    """Post/edit today's pulse card in the DevNestHA portfolio-pulse
+    topic via devnest-tg-relay /send on idc03. Same-day reruns edit in
+    place (gold-report signature pattern); a new day posts a fresh
+    card so the topic keeps a dated history. Returns status string."""
+    edit_id = None
+    try:
+        st = json.loads(TG_STATE.read_text())
+        if st.get("date") == date_str:
+            edit_id = st.get("message_id")
+    except Exception:
+        pass
+    body = {"text": text[:3500], "project_id": TG_PROJECT}
+    if edit_id:
+        body["edit_message_id"] = int(edit_id)
+    try:
+        r = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+             "idc03",
+             "curl -s -m 8 -X POST http://127.0.0.1:8919/send "
+             "-H 'Content-Type: application/json' --data-binary @-"],
+            input=json.dumps(body), text=True, timeout=25,
+            capture_output=True)
+        res = json.loads(r.stdout or "{}")
+    except Exception as exc:
+        return f"tg-send failed: {exc}"
+    if not res.get("ok"):
+        return f"tg-send rejected: {str(res)[:120]}"
+    TG_STATE.write_text(json.dumps(
+        {"date": date_str, "message_id": res.get("message_id"),
+         "edited": bool(res.get("edited"))}))
+    return ("tg-edited" if res.get("edited") else "tg-sent") + \
+        f" msg={res.get('message_id')}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=date.today().isoformat())
     ap.add_argument("--out-dir", default=str(REPORTS))
     ap.add_argument("--json-only", action="store_true")
+    ap.add_argument("--no-tg", action="store_true")
     args = ap.parse_args()
 
     d = build(args.date)
@@ -502,6 +582,8 @@ def main() -> int:
         (out / f"portfolio-pulse-{args.date}.md").write_text(
             render_md(d))
     print(f"wrote portfolio-pulse-{args.date}.{{md,json}} -> {out}")
+    if not args.no_tg:
+        print(send_tg(render_tg(d), args.date))
     return 0
 
 
