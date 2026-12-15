@@ -1,0 +1,26 @@
+id: openchamber-ada-ocb-wedged-silently-add-e659b5
+title: openchamber (ada-ocb) wedged silently — add auto-restart on health-check timeout
+column: backlog
+updated: 2026-12-15 19:57
+brief: '2026-12-15: openchamber.service on idc02 was systemd-active and listening on 127.0.0.1:3000 but HTTP hung
+  indefinitely — the 10-day-old OpenCode child wedged (Transport timeouts, periodic health check failed class=timeout).
+  Manual `systemctl --user restart` fixed it. The built-in lifecycle health check detected the failure but nothing
+  restarted the service.'
+priority: medium
+program: chaba-ci
+tags:
+- openchamber
+- ada-ocb
+- watchdog
+- idc02
+spec: 'Add a watchdog so a wedged-but-active openchamber self-heals: (a) a timer/cron on idc02 that curls http://127.0.0.1:3000/health
+  with a short timeout and restarts openchamber.service after N consecutive failures (follow existing watchdog patterns
+  — check ssot.jobs.yml for similar units e.g. memory-guard or host-ready-check timers); or (b) wire the existing
+  [lifecycle] periodic health check failure signal into a restart. Declare the unit in ssot.jobs.yml + render under
+  systemd/generated/idc02/ per host-hygiene rules (declared-or-dead). Verify: kill -STOP the serve process or block
+  the port, confirm watchdog restarts within its interval.'
+ref: ADA-2606
+comms:
+- at: 2026-12-15 19:57
+  from: devin
+  text: card captured via board-api
