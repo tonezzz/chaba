@@ -1,0 +1,36 @@
+id: set-sector-momentum-dollar-neutral-long-0bda5d
+title: SET sector momentum — dollar-neutral long-short variant for FLAT regime
+column: backlog
+updated: 2026-12-15 19:29
+tags:
+- trading-strategy-eval
+- set
+- sector-rotation
+- long-short
+spec: 'Origin: 2026-12-15 scan — sector mom12 dispersion is still extreme (CONS +149%, FIN -1.7%, FASHION -3.0%)
+  while SET 6m momentum is -9%, so the live sector-mom12 ledger is gated FLAT. The 2026-12-14 eval (docs/reports/set-sector-rotation-2026-12-14.md)
+  only tested long-only top-tercile EW with the regime gate; it never tested whether the cross-sectional SPREAD
+  survives in bear regimes.
+
+
+  Hypothesis: long top-tercile fine sectors / short bottom-tercile (dollar-neutral) earns the sector-momentum spread
+  even when the market gate says flat — the FLAT verdict may be an artifact of long-only beta, not absence of sector
+  signal.
+
+
+  Test: extend research/set_sector_rotation.py (or sibling script) with an LS variant — monthly rebalance, fine-level
+  sector groups, mom12 signal, gross and net of 0.15% cost x turnover (short leg costs higher in practice; test
+  0.3-0.5% sensitivity). Condition results on market regime (SET mom6 >0 vs <=0) and report spread t-stats per regime.
+  Compare vs the existing long-only gated ledger.
+
+
+  Caveat to check: Thai single-stock shorting is restricted; if LS is not implementable, the honest output is ''spread
+  exists but not harvestable'' — still worth knowing for pair/CFD structures.
+
+
+  Deliverable: docs/reports/set-sector-ls-<date>.md + .json; registry candidate if net edge survives.'
+ref: OPS-2602
+comms:
+- at: 2026-12-15 19:29
+  from: tony
+  text: card captured via board-api
