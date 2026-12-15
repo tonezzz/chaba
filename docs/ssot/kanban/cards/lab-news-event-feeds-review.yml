@@ -1,7 +1,7 @@
 id: lab-news-event-feeds-review
 title: 'News-event feeds: review surface + per-stock feeds + timer (OPS-2596 increment)'
-column: backlog
-updated: 2026-12-15 20:11
+column: doing
+updated: 2026-12-15 20:36
 brief: 'Grow the news-event pipeline: candidates JSONL is write-only until there''s a review surface; sector feeds
   miss stock-specific news; nothing runs on a schedule.'
 priority: medium
@@ -33,9 +33,12 @@ spec: 'Follow-on to OPS-2596 (news_event_study.py + news_event_feeds.py merged o
   Done-when: a candidate can go RSS -> review -> catalog -> CAR row without manual file editing.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-15 19:58
   from: chaba
@@ -82,4 +85,9 @@ comms:
 - at: 2026-12-15 20:11
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:36
+  from: tony-omen
+  text: claimed
 ref: OPS-2607
+claim:
+  since: 2026-12-15 20:36

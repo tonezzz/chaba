@@ -1,7 +1,7 @@
 id: corporate-group-registry-v1-canonical-th-afcd69
 title: 'Corporate-group registry v1: canonical Thai group map from Form 56-1 shareholder data'
-column: doing
-updated: 2026-12-15 20:35
+column: review
+updated: 2026-12-15 20:36
 priority: high
 tags:
 - set
@@ -40,7 +40,7 @@ spec: 'Tony directive 2026-12-15: ''keep continuously expanding to cover more gr
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -83,13 +83,14 @@ action:
   attempts: 2
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973.service'
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973.service:
-    Failed with result'
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261215-200945-tony-directive-2026-12-15-keep/transcript.json
+    | devin-task-20261215-200945-tony-directive-2026-12-15-keep.service: Consumed 5min 38.316s CPU time, 2.1G memory
+    peak, 0B memory swap peak.'
   runner: idc02
   task_id: 20261215-200945-tony-directive-2026-12-15-keep
   sweep:
     stale_running: 2026-12-15 20:35
+  verified: true
 ref: OPS-2525
 comms:
 - at: 2026-12-15 11:50
@@ -321,6 +322,32 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261215-200945-tony-directive-2026-12-15-keep no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-15 20:36
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261215-200945-tony-directive-2026-12-15-keep/transcript.json
+    | devin-task'
+- at: 2026-12-15 20:36
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-15 20:36
+  from: chaba
+  text: 'session-end checkpoint 0f947341: 1 leftover file(s) committed'
+- at: 2026-12-15 20:36
+  from: chaba
+  text: pushed dispatch/20261215-200945-tony-directive-2026-12-15-keep to origin
+- at: 2026-12-15 20:36
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 103.6s)
+- at: 2026-12-15 20:36
+  from: chaba
+  text: auto-merged b876cb11 (dispatch/20261215-200945-tony-directive-2026-12-15-keep) → origin/master
+- at: 2026-12-15 20:36
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-200945-tony-directive-2026-12-15-keep,
+    branch dispatch/20261215-200945-tony-directive-2026-12-15-keep'
 claim:
   since: 2026-12-15 20:09
-  session: 20261215-200945-tony-directive-2026-12-15-keep
+review_kind: verify
