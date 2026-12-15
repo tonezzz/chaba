@@ -759,7 +759,7 @@ def build_pages():
 
     pages["Session-Intraday"] = page(
         "Session/Intraday God (H0)", "session-intraday",
-        "candidate — first baseline complete 2026-12-14; one incubate sub-signal",
+        "candidate — eval1 2026-12-15 rejected all four canonical setups at cost; CAND-1 breadth tilt remains sole incubate",
         "H0 minutes–hours / H1 days", "thai-equities intraday",
         definition=("Intraday session-timing edges on SET names: opening-"
                     "range, first-hour momentum, lunch-gap, close drift, "
@@ -769,43 +769,61 @@ def build_pages():
         hypothesis=("Session microstructure creates short-horizon "
                     "predictability — e.g. strong-breadth mornings "
                     "continue into the afternoon."),
-        fails=("Transaction costs dominate at H0: jump continuation is "
-               "real at ~+26bp/day gross but sub-cost at 30bp round trip; "
-               "the same-day hindsight Oracle ceiling (+140bp/day mean) "
-               "shows the ceiling is high but no simple rule reaches it."),
+        fails=("Transaction costs dominate at H0: eval1 (2026-12-15, "
+               "23 pre-registered variants on 49,996 symbol-days) found "
+               "orb1h anti-predictive on stocks, first-hour momentum and "
+               "close-trend ~zero edge, closing-auction unobservable in "
+               "the feed; the only real gross effect — stock lunch-gap "
+               "fade +13.5–15.7bp (day-t 7.5–9.9, IS/OOS stable) — needs "
+               "≤~15bp RT vs the 30bp bar. Baseline Oracle ceiling "
+               "+140bp/day mean shows the ceiling is high but no simple "
+               "rule reaches it."),
         sensitivity_note=("Baseline docs/reports/trading-strategy-eval/"
-                          "session-intraday-baseline.md on a 49,890 "
-                          "symbol-day panel (106 symbols, 2024-12-16 → "
-                          "2026-12-14): first-hour/morning momentum does "
-                          "NOT reliably predict afternoon; close strength "
-                          "does not predict next day; global overnight "
-                          "direction orders the opening gap only. One "
-                          "survivor: breadth-conditioned afternoon momentum "
-                          "tilt ≈ +12bp net per traded day on 31–74 "
-                          "event days (day-level t≈3.2, not annualized "
-                          "Sharpe; 74% afternoon hit)."),
+                          "session-intraday-baseline.md (49,890 "
+                          "symbol-days, 106 symbols, 2024-12-16 → "
+                          "2026-12-14): CAND-1 breadth-conditioned "
+                          "afternoon momentum tilt ≈ +12bp net per traded "
+                          "day on 31–74 event days (day-level t≈3.2, "
+                          "74% hit). Eval1 "
+                          "docs/reports/trading-strategy-eval/"
+                          "session-intraday-h0-eval1-2026-12-15.md: "
+                          "orb1h/fh1-cont/fh1-rev/gap-fade/gap-cont/"
+                          "auc-mom/close-trend × {idx,liq,all} + 15m "
+                          "sensitivity — all fail cost; gap-fade logged "
+                          "as sub-cost watch item."),
         oracle_key=None,
         pros=["Only untouched horizon class; collector now accumulating "
               "honest forward data",
               "Breadth-conditioned tilt is a real, cost-aware survivor",
-              "Same-day Oracle quantifies the ceiling"],
-        cons=["Small event-day sample; needs 6–12 months of 15m/5m bars",
+              "Same-day Oracle quantifies the ceiling",
+              "eval1 cheaply retired the four canonical H0 setups"],
+        cons=["CAND-1 event-day sample small; needs 6–12 months of "
+              "15m/5m bars",
               "Full-market breadth history incomplete",
               "Real spread/cost evidence still missing",
+              "Closing-auction prints absent from Yahoo feed",
               "Execution vehicle undecided"],
-        failure_modes=["Cost drag kills sub-30bp edges",
+        failure_modes=["Cost drag kills sub-30bp edges (eval1: 6/7 "
+                       "setups dead or sub-cost)",
                        "Breadth measure currently partial-universe",
-                       "H0 signals are the most multiple-testing-prone"],
-        verdict=("INCUBATE forward-paper only — one small candidate "
-                 "(breadth-conditioned afternoon tilt); everything else "
-                 "rejected at baseline."),
-        next_exp=("Card god-session-intraday-h0: pre-register candidate "
-                  "setups (open-range breakout, first-hour momentum, "
-                  "lunch-gap fade, close drift), first eval after ~4–6 "
-                  "weeks of accumulated bars."),
+                       "H0 signals are the most multiple-testing-prone",
+                       "pm_open proxy less verified for stocks than "
+                       "indexes"],
+        verdict=("INCUBATE forward-paper only — CAND-1 breadth-conditioned "
+                 "afternoon tilt is the sole survivor; eval1 rejected "
+                 "all four canonical setups (orb1h, first-hour momentum, "
+                 "lunch-gap fade/cont, close-auction drift). God retires "
+                 "if CAND-1's forward paper also fails."),
+        next_exp=("Forward re-run ~2027-01-25 on accumulated 15m/5m bars "
+                  "is the OOS arbiter for CAND-1; gap-fade watch item "
+                  "revisits only with <~15bp RT execution or sharper "
+                  "pm_open window (would need fresh registration)."),
         source_files=["docs/reports/trading-strategy-eval/session-intraday-baseline.md",
                       "docs/reports/trading-strategy-eval/session-intraday-baseline.json",
-                      "docs/ssot/kanban/cards/god-session-intraday-h0.yml"],
+                      "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.md",
+                      "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.json",
+                      "docs/ssot/kanban/cards/god-session-intraday-h0.yml",
+                      "docs/ssot/kanban/cards/god-session-intraday-h0-eval1.yml"],
     )
 
     proxy_scorecard = ""
