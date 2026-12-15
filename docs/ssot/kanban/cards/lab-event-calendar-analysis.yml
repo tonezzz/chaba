@@ -1,7 +1,7 @@
 id: lab-event-calendar-analysis
 title: 'Event-calendar analysis: prove timing regularity + anticipation drift (OPS-2596 increment 4)'
-column: doing
-updated: 2026-12-15 23:05
+column: review
+updated: 2026-12-15 23:08
 brief: Some event classes are calendar-regular or drift — prove it on history, then advance-monitor the predicted
   windows instead of reacting to headlines.
 priority: medium
@@ -29,13 +29,16 @@ spec: 'Follow-on to OPS-2596/OPS-2607/OPS-2616. Question from Tony: ''some event
   or job yml.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: tony-omen
   repo: chaba
   attempts: 1
   task_id: 20261215-221627-follow-on-to-ops-2596-ops-2607
+  result: 'exit=0 261215-221627-follow-on-to-ops-2596-ops-2607/transcript.json | devin-task-20261215-221627-follow-on-to-ops-2596-ops-2607.service:
+    Consumed 28min 43.686s CPU time over 49min 43.849s wall clock time, 1.2G memory peak, 902.1M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-15 20:27
   from: chaba
@@ -164,7 +167,29 @@ comms:
     classes vs all-days+month-matched placebo (FOMC m60_0 XLU +3.07% vs +2.74% p=0.13). Survivor: boi_approval pre-windows
     anomalously CALM (construction m5_0 |CAR| 0.66% vs 2.27%, month p=0.004) — BOI news anticipated, filed as falsifiable
     hypothesis. Deliverables: research/'
+- at: 2026-12-15 23:08
+  from: tony-omen
+  text: 'finished (ok): exit=0 261215-221627-follow-on-to-ops-2596-ops-2607/transcript.json | devin-task-20261215-221627-follow-on-to-ops-2596-o'
+- at: 2026-12-15 23:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 23:08
+  from: chaba
+  text: pushed dispatch/20261215-221627-follow-on-to-ops-2596-ops-2607 to origin
+- at: 2026-12-15 23:08
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 95.5s)
+- at: 2026-12-15 23:08
+  from: chaba
+  text: auto-merged 2f6fed09 (dispatch/20261215-221627-follow-on-to-ops-2596-ops-2607) → origin/master
+- at: 2026-12-15 23:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-221627-follow-on-to-ops-2596-ops-2607,
+    branch dispatch/20261215-221627-follow-on-to-ops-2596-ops-2607'
 ref: OPS-2617
 claim:
   since: 2026-12-15 22:15
-  session: 20261215-221627-follow-on-to-ops-2596-ops-2607
+review_kind: verify
