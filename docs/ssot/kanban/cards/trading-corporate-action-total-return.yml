@@ -2,7 +2,7 @@ id: trading-corporate-action-total-return
 title: Trading data — corporate-action & total-return layer (dividends, splits, basis breaks)
 column: doing
 created: '2026-12-14'
-updated: 2026-12-15 16:09
+updated: 2026-12-15 16:51
 priority: medium
 tags:
 - trading
@@ -88,6 +88,13 @@ comms:
   text: 'progress: CA dataset built (6730 events, 244/290 symbols; SET API harvest for 239 non-SET50 tickers already
     complete on tony-dell, Yahoo events harvest ~60% done). Fixed SET ratio convention (A:B = A old : B new). Detector+TR
     builder+scorer flag implemented; trial runs in progress.'
+- at: 2026-12-15 16:51
+  from: devin
+  text: 'DONE. Deliverables: corporate-actions-v1.jsonl (7,529 events, 244/290 symbols — SET API extended to all
+    PIT tickers + Yahoo deep history), <panel>_tr/ total-return series (verified vs hand-computed factors), series-breaks.json
+    (THAI 2021->2025 = series_break/1,021 masked dates; -41% reopen stays tradable), scorer flag --price-mode total-return
+    --series-breaks on score_wave1{,_pit}.py + tr_sensitivity.py. Result: TR leg adds ~+4.5%/yr dividends (PIT set100
+    -22.9%->+25.7%); benchmark stays price-r'
 action:
   type: dispatch
   status: running
