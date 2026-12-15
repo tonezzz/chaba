@@ -1447,11 +1447,25 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
                      "--diff-filter=U"]).stdout.split()
                 if not conflicts:
                     # merge refused outright (dirty state can't exist in
-                    # a fresh worktree — this is a real refusal)
-                    conflicts = [(r.stderr or r.stdout).strip()[:200]]
+                    # a fresh worktree — this is a real refusal, NOT a
+                    # conflict: report it as error so the caller's
+                    # ancestry re-check can tell 'already landed' from
+                    # 'genuinely stranded' instead of filing a bogus
+                    # merge-conflict request (the OPS-2438 class)
+                    sh(["git", "-C", str(mwt), "merge", "--abort"],
+                       timeout=30)
+                    return {"merged": False,
+                            "error": (r.stderr or r.stdout).strip()[:200]
+                                     or "merge failed"}
                 sh(["git", "-C", str(mwt), "merge", "--abort"],
                    timeout=30)
                 return {"merged": False, "conflicts": conflicts}
+            if "Already up to date" in (r.stdout or ""):
+                # the head reached base between _merge_head's ancestry
+                # check and this merge — a no-op merge must not report
+                # a fresh merge sha nor push anything
+                return {"merged": True, "already": True,
+                        "sha": dr._rev_parse(mwt, "HEAD")}
             shadows = dr.shadow_paths(mwt, base_ref, "HEAD")
             if shadows:
                 # gitignored-dir shadow (card dispatch-gitignore-shadow-
@@ -1939,9 +1953,18 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
         if br:
             sh(["git", "-C", str(repo), "push", "-q", "origin",
                 f"{head}:refs/heads/{br}"], timeout=60)
-        stamp_gate_result(
-            f"merged {res['sha'][:8]} ({probe.get('branch')} from "
-            f"{runner or HOST}) -> origin/{base}")
+        if res.get("already"):
+            # 'Already up to date' — the head landed on base between
+            # the ancestry check and the merge; report it as
+            # already-in-base, never as a fresh merge sha (OPS-2438:
+            # comms must reflect reality in both directions)
+            stamp_gate_result(
+                f"{probe.get('branch')} already in {base_ref} "
+                "(ancestor check — landed mid-sweep)")
+        else:
+            stamp_gate_result(
+                f"merged {res['sha'][:8]} ({probe.get('branch')} from "
+                f"{runner or HOST}) -> origin/{base}")
         gc_runner_worktree(card, runner, probe, head, tid, dry)
         return True
     if res.get("shadows"):
@@ -1981,9 +2004,27 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
                          "by hand, or retry/abandon the card.", dry)
             stamp(cid, "conflict_sig", sig, dry)
         return True
+    # no conflicts, no shadows — a merge/push refusal or transport
+    # failure. Re-prove ancestry on a freshly fetched base before
+    # flagging: merge-sweep/close-out races can land the head
+    # mid-merge, and the old unconditional 'landing failed' comm was
+    # false on OPS-2438 (the branch tip was already an ancestor of
+    # master). A head still carrying commits outside base IS the
+    # stranded case — name the count so the comm stays honest.
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    m2 = dr.merge_state(repo, head, base_ref)
+    if m2.get("checked") and m2.get("ancestor"):
+        gc_runner_worktree(card, runner, probe, head, tid, dry)
+        return stamp_gate_result(
+            f"{probe.get('branch')} already in {base_ref} "
+            "(ancestor re-check after merge failure)")
+    left = m2.get("unmerged") if m2.get("checked") else "?"
     flag_once(card, "merge_err",
               f"merge-sweep: landing devin-task-{tid} failed: "
-              f"{res.get('error') or 'unknown'}", dry)
+              f"{res.get('error') or 'unknown'} — {left} commit(s) "
+              f"not in {base_ref}: work stranded, not merged",
+              dry)
     return False
 
 
