@@ -1,7 +1,7 @@
 id: edge-exhaust-mom6-pit-verify
 title: 'Edge-exhaustion: SET50-PIT mom6 factor - walk-forward + cost/liquidity stress'
 column: backlog
-updated: 2026-12-15 14:51
+updated: 2026-12-15 15:50
 brief: mom6 on SET50-PIT insample +29.7%/Sharpe 0.22 vs bench +24.4% (summary_insample_mom6.json) - marginal edge,
   needs to prove it survives realistic costs and parameter perturbation or be retired.
 priority: medium
@@ -38,3 +38,15 @@ comms:
 - at: 2026-12-15 14:51
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-15 15:50
+  from: devin
+  text: 'RESULTS (in-session exec, faithful run_pit() via module import; artifacts ~/set-eval/paper/mom6_stress_2026-12-15.json).
+    Canonical reproduces: +30.46%/Sharpe 0.23/maxdd -43.0% vs bench +24.37% (ledger said +29.67 — small end-date
+    delta, consistent).
+
+
+    VERDICT: RETIRE mom6 — joins the dead list. Four independent failure modes:
+
+
+    1) COST-FRAGILE: at 0.15%/side excess = +6.09pp; at 0.30%/side excess = -6.09pp; 0.50% -> -20.6pp; 1.0% -> -49.6pp.
+    87 monthly rebalances make turnover brutal — the edge ex'
