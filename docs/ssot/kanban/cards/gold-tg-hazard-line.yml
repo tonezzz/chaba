@@ -1,7 +1,7 @@
 id: gold-tg-hazard-line
 title: 'gold-tg-report: add informational jump-hazard score line (LR/evt/ens, USD+THB legs)'
 column: backlog
-updated: 2026-12-14 16:13
+updated: 2026-12-15 16:44
 spec: 'Tony asked 2026-12-14: ''what can I expect on TG each day now?'' — hazard scores currently have ZERO TG surface
   (verified: nothing under live/ or scripts/ reads jump_hazard*.csv). Add an informational-only hazard line to the
   30-min gold card.
@@ -47,3 +47,10 @@ comms:
 - at: 2026-12-14 16:13
   from: tony
   text: card captured via board-api
+- at: 2026-12-15 16:44
+  from: devin
+  text: 'SHIPPED 2026-12-15 (commit 354b6607d78 → master, live on tony-dell). gold_tg_report.py now appends one
+    compact hazard line to the 30-min card: `hz abs2/h5 lr/evt/ens3 U 1.00/1.00/0.97 | THB 0.89/1.00/0.88 (evt pinned
+    — U p_evt 0.250, THB p_evt 0.250)`. Per spec: abs2/h5 only, lr/evt/ens3 triple per leg, p_evt appended when
+    evt saturates >=0.995, tail-read of jump_hazard_{,thb_}abs2.csv (no full parse), stale>2d or missing -> stale/n/a
+    never crashes, NOT in change signature (verified mode=edit — '
