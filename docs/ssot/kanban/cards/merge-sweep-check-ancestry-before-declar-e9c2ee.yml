@@ -1,7 +1,7 @@
 id: merge-sweep-check-ancestry-before-declar-e9c2ee
 title: 'Merge-sweep: check ancestry before declaring auto-merge failed (false negatives)'
 column: backlog
-updated: 2026-12-15 09:56
+updated: 2026-12-15 12:57
 priority: high
 tags:
 - dispatch
@@ -24,19 +24,14 @@ spec: 'Evidence 2026-12-14/15: OPS-2438 card comm said ''auto-merge not done: me
 action:
   type: dispatch
   repo: chaba
-  status: failed
+  status: queued
   task_class: repo_fix
   executor: claude
   executor_source: queue
-  attempts: 2
-  result: 'exit=1 evin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
-    | devin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Consumed 3.740s CPU time over 4.793s wall
-    clock time, 266.4M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
     | devin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Consumed 3.740s CPU time over 4.793s wall
     clock time, 266.4M memory peak.'
-  runner: tony-omen
-  task_id: 20261215-095502-evidence-2026-12-14-15-ops-243
 ref: OPS-2522
 comms:
 - at: 2026-12-15 09:14
@@ -119,5 +114,13 @@ comms:
 - at: 2026-12-15 09:56
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-15 10:56'
+- at: 2026-12-15 12:57
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 12:57
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 claim:
   since: 2026-12-15 09:53
