@@ -8083,6 +8083,25 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
     x spot FX -> THB approx; cash/untracked assets excluded.'
+- id: portfolio-pulse
+  name: Portfolio pulse — unified positions+signals daily report
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:15:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/portfolio_pulse.py && bash scripts/portfolio-pulse-commit.sh"
+  note: 'card OPS-2547 phase A — read-only aggregation over existing
+    surfaces into docs/reports/portfolio-pulse-<date>.{md,json}:
+    real money (gold BG lots+cost+marks+bias/hazard, usd_lots, KAsset
+    funds@NAV, cash, SET equity from TNS alerts [PARTIAL — pre-2011
+    lots missing]) + paper books (VI-TH/VI-US ledgers + vi-scoreboard
+    headline) + signals (gold bias/hazard table, SET screen buy-zone).
+    Runs 07:15 after gold-thb-usd-lab (06:30) + portfolio-morning-advice
+    (07:00). Consumes vi-scoreboard-<latest>.json (weekly) — paper-book
+    rows may lag up to 7d, disclosed in report. eToro excluded (no
+    account access). Advisory only — nothing trades.'
 - id: backup-heartbeat-watchdog
   name: Backup heartbeat dead-man watchdog — board-api freshness floor (30min)
   host: tony_dell

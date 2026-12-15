@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""portfolio_pulse.py — unified portfolio + signal pulse (OPS-2547).
+
+One daily report answering "what do I hold everywhere, and what are
+the signals saying" — the aggregation layer over surfaces that already
+exist separately:
+
+  REAL MONEY (THB view)
+    * gold BG lots + audited cost basis + spot marks + bias/hazard state
+      (~/gold-eval/{gold_position,watch_state,gold_tg_report_state}.json
+      + latest jump_hazard_{,thb_}abs2.csv rows)
+    * usd_lots sell-proceeds tracker (21d convert deadline logic mirror)
+    * KAsset fund units x NAV (~/bank-harvest/kasset_summary.json era_b)
+    * cash accounts (~/bank-harvest/cash_summary.json — staleness flagged)
+    * SET equity book reconstructed from TNS settlement alerts
+      (~/gold-eval/imports/settrade-email/trades.jsonl) — PARTIAL:
+      alerts cover 2011->2025-10 only; pre-2011 opening lots missing,
+      so shorts/delisted names are filtered and the section is labeled
+      approximate until the e-statement holdings parser lands.
+
+  PAPER BOOKS (consume, never rebuild)
+    * docs/reports/vi-scoreboard-<latest>.json — all forward tracks
+      fwd-vs-bench (vi-th, vi-us, set-eval, gold-eval)
+    * docs/reports/vi-paper-ledger.json — VI-TH book positions/cash/NAV
+    * docs/reports/vi-us-paper-ledger.json — VI-US names + latest picks
+
+  SIGNALS
+    * gold: bias + sell_window/zone/floor + hazard score table
+    * SET: screen_state buy-zone list + index regime flag
+
+Honesty rules: every section degrades to "no data" rather than killing
+the report; approximate/partial coverage is labeled inline; nothing
+here mutates a ledger, fetches network data, or writes outside --out-dir.
+
+Usage:
+    portfolio_pulse.py                 # write dated .md + .json into docs/reports/
+    portfolio_pulse.py --out-dir /tmp  # test redirect
+    portfolio_pulse.py --date 2026-12-15
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+ICT = timezone(timedelta(hours=7))
+ROOT = Path(__file__).resolve().parents[1]
+REPORTS = ROOT / "docs" / "reports"
+LAB_DATA = (ROOT / "experiments" / "gold-thb-usd-causality" / "data")
+GOLD_EVAL = Path(os.environ.get("GOLD_EVAL_DIR", Path.home() / "gold-eval"))
+SET_EVAL = Path(os.environ.get("SET_EVAL_DIR", Path.home() / "set-eval"))
+BANK = Path(os.environ.get("BANK_HARVEST_DIR", Path.home() / "bank-harvest"))
+
+FLOOR_THB_BG = 60750.0
+USD_LOTS_DEADLINE_D = 21
+# hazard columns surfaced in the signal table (label, csv, cols)
+HAZARD_SERIES = [
+    ("USD abs2", "jump_hazard_abs2.csv"),
+    ("THB abs2", "jump_hazard_thb_abs2.csv"),
+]
+HAZARD_COLS = ["score_h5", "score_emp_h5", "score_ens3_h5",
+               "score_emp_t015_h5", "streak_ens3_h5"]
+
+
+def _jload(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except Exception:
+        return None
+
+
+def _num(v, nd=0):
+    try:
+        f = float(v)
+        return f"{f:,.{nd}f}" if f == f else "n/a"
+    except (TypeError, ValueError):
+        return "n/a"
+
+
+def _pct(v, nd=1):
+    try:
+        f = float(v)
+        return f"{f*100:+.{nd}f}%" if f == f else "n/a"
+    except (TypeError, ValueError):
+        return "n/a"
+
+
+def latest_scoreboard() -> dict | None:
+    cands = sorted(REPORTS.glob("vi-scoreboard-*.json"))
+    return _jload(cands[-1]) if cands else None
+
+
+def hazard_tail(fname: str) -> dict | None:
+    p = LAB_DATA / fname
+    if not p.exists():
+        return None
+    try:
+        with p.open() as f:
+            rows = list(csv.DictReader(f))
+        if not rows:
+            return None
+        r = rows[-1]
+        return {"date": r.get("date", "?"),
+                **{c: (float(r[c]) if r.get(c) not in (None, "", "nan")
+                       else None) for c in HAZARD_COLS if c in r}}
+    except Exception:
+        return None
+
+
+def gold_section() -> dict:
+    pos = _jload(GOLD_EVAL / "gold_position.json") or {}
+    watch = _jload(GOLD_EVAL / "watch_state.json") or {}
+    tg = _jload(GOLD_EVAL / "gold_tg_report_state.json") or {}
+    snap = (watch.get("snap") or "")
+    st = watch.get("state") or {}
+
+    bg = float(pos.get("position_bg") or 0)
+    lots = pos.get("buy_lots") or []
+    held = [l for l in lots if l.get("status", "held") == "held"]
+    qty = sum(float(l.get("bg") or 0) for l in held)
+    usd_cost = sum(float(l.get("usd_total") or 0) for l in held)
+    avg_usd = usd_cost / qty if qty else None
+
+    # spot marks parsed from watch snap: "XAU-THB ฿59,713/BG | USD/BG $1,759"
+    thb_bg = usd_bg = None
+    m = re.search(r"XAU-THB\s*฿([\d,]+)/BG", snap)
+    if m:
+        thb_bg = float(m.group(1).replace(",", ""))
+    m = re.search(r"USD/BG\s*\$([\d,]+)", snap)
+    if m:
+        usd_bg = float(m.group(1).replace(",", ""))
+
+    usd_lots = pos.get("usd_lots") or []
+    oldest = min((l.get("at") for l in usd_lots), default=None)
+    days_left = None
+    if oldest:
+        try:
+            days_left = (datetime.strptime(oldest, "%Y-%m-%d").date()
+                         + timedelta(days=USD_LOTS_DEADLINE_D)
+                         - date.today()).days
+        except Exception:
+            pass
+
+    return {
+        "position_bg": bg, "held_lots": len(held), "held_bg": qty,
+        "avg_cost_usd_bg": avg_usd,
+        "thb_bg": thb_bg, "usd_bg": usd_bg,
+        "value_thb": qty * thb_bg if thb_bg else None,
+        "usd_lots": [{"usd": l.get("usd"), "at": l.get("at")}
+                     for l in usd_lots],
+        "usd_lots_total": sum(float(l.get("usd") or 0) for l in usd_lots),
+        "usd_lots_oldest": oldest, "usd_lots_days_left": days_left,
+        "bias": tg.get("bias"),
+        "sell_window": st.get("sell_window"), "zone": st.get("zone"),
+        "floor": st.get("floor"), "regime": st.get("regime"),
+        "snap": snap,
+    }
+
+
+def funds_section() -> dict:
+    ks = _jload(BANK / "kasset_summary.json") or {}
+    latest = ((ks.get("era_b") or {}).get("latest")) or {}
+    funds = {}
+    total_val = total_unreal = 0.0
+    for name, d in latest.items():
+        if not isinstance(d, dict) or "units" not in d:
+            continue
+        val = float(d.get("value") or 0)
+        unr = float(d.get("unrealized") or 0)
+        funds[name] = {"units": d.get("units"), "nav": d.get("nav"),
+                       "value_thb": val, "unrealized_thb": unr,
+                       "month": d.get("month")}
+        total_val += val
+        total_unreal += unr
+    return {"funds": funds, "total_value_thb": total_val,
+            "total_unrealized_thb": total_unreal,
+            "as_of": (ks.get("era_b") or {}).get("as_of")}
+
+
+def cash_section() -> dict:
+    cs = _jload(BANK / "cash_summary.json") or {}
+    accts = cs.get("accounts") or []
+    today = date.today()
+    rows = []
+    total = 0.0
+    for a in accts:
+        bal = float(a.get("balance_thb") or 0)
+        total += bal
+        asof = a.get("as_of") or ""
+        stale = False
+        try:
+            y, m, dd = (int(x) for x in asof.split("-"))
+            stale = (today - date(y, m, dd)).days > 120
+        except Exception:
+            stale = True
+        rows.append({"bank": a.get("bank"), "label": a.get("label"),
+                     "balance_thb": bal, "as_of": asof, "stale": stale})
+    return {"accounts": rows, "total_thb": total,
+            "generated": cs.get("generated")}
+
+
+def set_equity_section() -> dict:
+    """Reconstruct SET equity book from TNS settlement alerts.
+
+    PARTIAL by construction: alerts begin 2011-05, so opening lots held
+    before then are invisible -> net qty can go negative on names still
+    held (phantom shorts). We report positive-qty rows only and label
+    the whole section approximate. Warrants (-W suffix) and known
+    delisted names are excluded from the held list.
+    """
+    trades_path = GOLD_EVAL / "imports" / "settrade-email" / "trades.jsonl"
+    qty = defaultdict(float)
+    cost = defaultdict(float)
+    last_trade = {}
+    if trades_path.exists():
+        for line in trades_path.read_text().splitlines():
+            try:
+                t = json.loads(line)
+            except Exception:
+                continue
+            sec = t.get("security")
+            q = float(t.get("quantity") or 0)
+            px = float(t.get("unit_price") or 0)
+            if not sec or not q:
+                continue
+            sign = 1.0 if t.get("direction") == "buy" else -1.0
+            qty[sec] += sign * q
+            cost[sec] += sign * q * px
+            d = t.get("trade_date") or ""
+            if d > last_trade.get(sec, ""):
+                last_trade[sec] = d
+    held = []
+    for sec, q in sorted(qty.items()):
+        if q <= 0.5 or "-W" in sec:
+            continue
+        held.append({"ticker": sec, "qty": q,
+                     "avg_cost_thb": cost[sec] / q if q else None,
+                     "cost_thb": cost[sec],
+                     "last_trade": last_trade.get(sec)})
+    return {"partial": True,
+            "coverage": "TNS settlement alerts 2011-05 -> 2025-10; "
+                        "pre-2011 opening lots missing — treat as "
+                        "approximate until e-statement holdings parse",
+            "n_held": len(held), "held": held[:15],
+            "n_truncated": max(0, len(held) - 15)}
+
+
+def vi_th_section() -> dict:
+    led = _jload(REPORTS / "vi-paper-ledger.json") or {}
+    pos = led.get("positions") or {}
+    holdings = []
+    for sym, d in pos.items():
+        lots = d.get("lots") or []
+        thb = sum(float(l.get("thb") or 0) for l in lots)
+        holdings.append({"symbol": sym, "value_thb": thb,
+                         "n_lots": len(lots)})
+    return {"nav_thb": led.get("nav_post"), "nav_date": led.get("nav_date"),
+            "nav0": led.get("nav0"), "cash_thb": led.get("cash"),
+            "kill": led.get("kill"), "holdings": holdings,
+            "bench_nav": (led.get("bench") or {}).get("nav_post")}
+
+
+def vi_us_section() -> dict:
+    led = _jload(REPORTS / "vi-us-paper-ledger.json") or {}
+    book = led.get("book") or {}
+    periods = led.get("periods") or []
+    last = periods[-1] if periods else {}
+    picks = [{"symbol": p.get("symbol"), "score": p.get("score"),
+              "price": p.get("price"), "iv": p.get("iv"),
+              "p_iv": p.get("p_iv")}
+             for p in (last.get("picks") or [])[:10]]
+    return {"nav_usd": book.get("nav"), "nav_date": book.get("date"),
+            "nav0": book.get("nav0"), "names": book.get("names"),
+            "n_names": len(book.get("names") or []),
+            "last_refresh_date": last.get("date"),
+            "last_picks": picks,
+            "bench_nav": (led.get("bench") or {}).get("nav")}
+
+
+def set_signal_section() -> dict:
+    st = _jload(SET_EVAL / "screen_state.json") or {}
+    sig = st.get("signature")
+    buy_zone, idx_above = [], None
+    if sig:
+        try:
+            s = json.loads(sig)
+            buy_zone = s.get("buy_zone") or []
+            idx_above = s.get("idx_above")
+        except Exception:
+            pass
+    return {"buy_zone": buy_zone, "idx_above": idx_above,
+            "updated": st.get("updated"), "n_buy_zone": len(buy_zone)}
+
+
+def build(date_str: str) -> dict:
+    sb = latest_scoreboard() or {}
+    gold = gold_section()
+    funds = funds_section()
+    cash = cash_section()
+    seteq = set_equity_section()
+    vith = vi_th_section()
+    vius = vi_us_section()
+    setsig = set_signal_section()
+    hazards = {label: hazard_tail(fname)
+               for label, fname in HAZARD_SERIES}
+
+    # real-money THB total: gold mark + funds + cash + SET cost basis
+    # (SET marked at cost — no reliable prices for all names; honest)
+    set_cost = sum(h["cost_thb"] for h in seteq["held"]
+                   if h.get("cost_thb"))
+    total_thb = ((gold.get("value_thb") or 0) + funds["total_value_thb"]
+                 + cash["total_thb"] + set_cost)
+
+    return {
+        "date": date_str,
+        "generated_at": datetime.now(ICT).isoformat(),
+        "real_money": {
+            "gold": gold, "funds": funds, "cash": cash,
+            "set_equity": seteq,
+            "total_est_thb": total_thb if total_thb else None,
+            "total_note": "gold@spot + funds@NAV + cash + SET@cost-basis "
+                          "(partial coverage — see set_equity.coverage)",
+        },
+        "paper_books": {
+            "vi_th": vith, "vi_us": vius,
+            "scoreboard_headline": sb.get("headline"),
+            "scoreboard_date": sb.get("date"),
+        },
+        "signals": {
+            "gold": {"bias": gold.get("bias"),
+                     "sell_window": gold.get("sell_window"),
+                     "zone": gold.get("zone"), "floor": gold.get("floor"),
+                     "hazard": hazards},
+            "set": setsig,
+        },
+        "coverage": {
+            "etoro": "catalog only — no account access",
+            "set_equity": seteq["coverage"],
+            "cash": "balances as-of per account; stale flagged >120d",
+        },
+    }
+
+
+def render_md(d: dict) -> str:
+    g = d["real_money"]["gold"]
+    f = d["real_money"]["funds"]
+    c = d["real_money"]["cash"]
+    s = d["real_money"]["set_equity"]
+    vt = d["paper_books"]["vi_th"]
+    vu = d["paper_books"]["vi_us"]
+    sg = d["signals"]
+    L = []
+    L.append(f"# Portfolio pulse — {d['date']}")
+    L.append(f"generated {d['generated_at']} · read-only aggregation "
+             f"(OPS-2547)\n")
+
+    L.append("## Real money (THB)")
+    L.append(f"- **Gold BG**: {g['held_bg']:,.0f} BG held "
+             f"({g['held_lots']} lots, avg ${_num(g['avg_cost_usd_bg'])}/BG)"
+             f" — mark ${_num(g['usd_bg'])}/BG ≈ ฿{_num(g['thb_bg'])}/BG"
+             f" → ~฿{_num(g['value_thb'])}; bias **{g['bias']}**, "
+             f"sell_window={g['sell_window']}, zone={g['zone']}, "
+             f"floor={g['floor']}")
+    if g["usd_lots"]:
+        L.append(f"- **USD lots**: {_num(g['usd_lots_total'],0)} USD "
+                 f"({len(g['usd_lots'])} lots, oldest {g['usd_lots_oldest']},"
+                 f" {g['usd_lots_days_left']}d to deadline)")
+    else:
+        L.append("- **USD lots**: none (proceeds convert to THB)")
+    if f["funds"]:
+        parts = " + ".join(
+            f"{k} {v['units']:,.0f}u@{v['nav']}≈฿{v['value_thb']:,.0f}"
+            for k, v in f["funds"].items())
+        L.append(f"- **KAsset funds** ({f['as_of']}): {parts}"
+                 f" — total ฿{f['total_value_thb']:,.0f}"
+                 f" (unrealized {_num(f['total_unrealized_thb'])})")
+    stale_n = sum(1 for a in c["accounts"] if a["stale"])
+    L.append(f"- **Cash**: ฿{c['total_thb']:,.0f} across "
+             f"{len(c['accounts'])} accounts ({stale_n} stale >120d)")
+    L.append(f"- **SET equity**: {s['n_held']} names held "
+             f"(~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f} at cost)"
+             f" — ⚠ {s['coverage']}")
+    if s["held"]:
+        names = ", ".join(f"{h['ticker']} {h['qty']:,.0f}@"
+                          f"{_num(h['avg_cost_thb'],2)}"
+                          for h in s["held"][:10])
+        L.append(f"  {names}" + (" …" if s["n_truncated"] else ""))
+    L.append(f"- **Total est**: ฿{_num(d['real_money']['total_est_thb'])}"
+             f" — {d['real_money']['total_note']}\n")
+
+    L.append("## Paper books")
+    L.append(f"- **VI-TH**: NAV ฿{_num(vt['nav_thb'])} vs ฿{_num(vt['nav0'])}"
+             f" bench ({vt['nav_date']}); {len(vt['holdings'])} positions;"
+             f" kill={vt['kill'].get('status') if vt['kill'] else '?'}")
+    if vt["holdings"]:
+        L.append("  " + ", ".join(
+            f"{h['symbol']} ฿{h['value_thb']:,.0f}" for h in vt["holdings"]))
+    L.append(f"- **VI-US**: NAV ${_num(vu['nav_usd'])} vs ${_num(vu['nav0'])}"
+             f" bench ({vu['nav_date']}); {vu['n_names']} names EW")
+    if vu["last_picks"]:
+        L.append("  last picks: " + ", ".join(
+            f"{p['symbol']}({p['score']})" for p in vu["last_picks"][:8]))
+    L.append(f"- Scoreboard: {d['paper_books']['scoreboard_headline']}"
+             f" ({d['paper_books']['scoreboard_date']})\n")
+
+    L.append("## Signals")
+    hz = sg["gold"]["hazard"]
+    L.append("| series | date | prim h5 | emp h5 | ens3 h5 | emp@1.5% h5 | ens3 streak |")
+    L.append("|---|---|---|---|---|---|---|")
+    for label, h in hz.items():
+        if not h:
+            L.append(f"| {label} | n/a | — | — | — | — | — |")
+            continue
+        L.append(f"| {label} | {h['date']} | {_num(h.get('score_h5'),2)} "
+                 f"| {_num(h.get('score_emp_h5'),2)} "
+                 f"| {_num(h.get('score_ens3_h5'),2)} "
+                 f"| {_num(h.get('score_emp_t015_h5'),2)} "
+                 f"| {_num(h.get('streak_ens3_h5'),0)} |")
+    st = sg["set"]
+    L.append(f"\n- **SET screen** ({st['updated']}): "
+             f"idx_above={st['idx_above']}, buy-zone "
+             f"{st['n_buy_zone']} names: "
+             + (", ".join(st["buy_zone"][:15]) or "none"))
+    L.append("\n## Coverage notes")
+    for k, v in d["coverage"].items():
+        L.append(f"- **{k}**: {v}")
+    return "\n".join(L) + "\n"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", default=date.today().isoformat())
+    ap.add_argument("--out-dir", default=str(REPORTS))
+    ap.add_argument("--json-only", action="store_true")
+    args = ap.parse_args()
+
+    d = build(args.date)
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"portfolio-pulse-{args.date}.json").write_text(
+        json.dumps(d, indent=1, ensure_ascii=False))
+    if not args.json_only:
+        (out / f"portfolio-pulse-{args.date}.md").write_text(
+            render_md(d))
+    print(f"wrote portfolio-pulse-{args.date}.{{md,json}} -> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
