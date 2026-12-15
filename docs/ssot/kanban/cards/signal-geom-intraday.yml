@@ -1,7 +1,7 @@
 id: signal-geom-intraday
 title: 'Intraday structure screen: seasonality + vol signature + overnight/intraday decomposition on 1h archive'
-column: doing
-updated: 2026-12-15 18:40
+column: review
+updated: 2026-12-15 18:44
 brief: '322 names of set_intraday 1h data unused. Three cheap tests: (1) intraday seasonality — return/vol by hour-of-day
   for SET names + does gold show session effects; (2) volatility signature plot — realized vol vs sampling freq
   (microstructure + data-quality check); (3) overnight-vs-intraday return decomposition — known anomaly in US equities,
@@ -22,10 +22,13 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   task_id: 25691215-182632-on-tony-dell-data-set-intraday
+  result: 'exit=0 ntainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691215-182632-on-tony-dell-data-set-intraday.service:
+    Consumed 3min 27.545s CPU time over 14min 15.831s wall clock time, 1G memory peak, 713.6M memory swap peak.'
+  verified: true
 ref: OPS-2579
 comms:
 - at: 2026-12-15 17:24
@@ -72,6 +75,28 @@ comms:
     negative (-4..-6.5bp, clustered t -2..-3 across indexes AND pooled stocks, only 14% of stocks positive), h11+h14
     positive — real but ~8-11bp gross vs 30bp RT = sub-cost, use as conditioning not signal; vol U-shaped. (2) vol
     sign'
+- at: 2026-12-15 18:44
+  from: tony-dell
+  text: 'finished (ok): exit=0 ntainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691215-182632-on-tony-dell-data-se'
+- at: 2026-12-15 18:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 18:44
+  from: chaba
+  text: pushed dispatch/25691215-182632-on-tony-dell-data-set-intraday to origin
+- at: 2026-12-15 18:44
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 101.2s)
+- at: 2026-12-15 18:44
+  from: chaba
+  text: auto-merged 080cc71d (dispatch/25691215-182632-on-tony-dell-data-set-intraday) → origin/master
+- at: 2026-12-15 18:44
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-182632-on-tony-dell-data-set-intraday,
+    branch dispatch/25691215-182632-on-tony-dell-data-set-intraday'
 claim:
   since: 2026-12-15 18:25
-  session: 25691215-182632-on-tony-dell-data-set-intraday
+review_kind: verify
