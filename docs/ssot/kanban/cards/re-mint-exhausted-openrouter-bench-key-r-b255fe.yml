@@ -1,7 +1,7 @@
 id: re-mint-exhausted-openrouter-bench-key-r-b255fe
 title: Re-mint exhausted OpenRouter bench key — restore paid_frontier lane (or-claude-fable-5.1 403s fleet-wide)
-column: doing
-updated: 2026-12-15 12:23
+column: review
+updated: 2026-12-15 12:25
 priority: high
 tags:
 - litellm
@@ -33,7 +33,7 @@ spec: 'Found 2026-12-15 during opencode-models verification sweep. paid_frontier
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: idc02
@@ -41,6 +41,10 @@ action:
   task_id: 20261215-120215-found-2026-12-15-during-openco
   sweep:
     stale_running: 2026-12-15 12:23
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261215-120215-found-2026-12-15-during-openco/transcript.json
+    | devin-task-20261215-120215-found-2026-12-15-during-openco.service: Consumed 2min 6.132s CPU time, 732.6M memory
+    peak, 0B memory swap peak.'
+  verified: true
 ref: OPS-2528
 comms:
 - at: 2026-12-15 12:00
@@ -98,6 +102,30 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261215-120215-found-2026-12-15-during-openco no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-15 12:25
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261215-120215-found-2026-12-15-during-openco/transcript.json
+    | devin-task-'
+- at: 2026-12-15 12:25
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 12:25
+  from: chaba
+  text: pushed dispatch/20261215-120215-found-2026-12-15-during-openco to origin
+- at: 2026-12-15 12:25
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-15 12:25
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_order.py::RunnerAgentClaimOrderTest::test_claims_drain_in_priority_order,
+    tests/board/test_claim_order.py::RunnerAgentClaimOrderTest::test_ineligible_cards_keep_gating, tests/board/test_claim_order.py::RunnerAgentClaimOrderTest::test_starving_card_claims_first'
+- at: 2026-12-15 12:25
+  from: chaba
+  text: auto-merged 6dc1a892 (dispatch/20261215-120215-found-2026-12-15-during-openco) → origin/master
+- at: 2026-12-15 12:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-120215-found-2026-12-15-during-openco,
+    branch dispatch/20261215-120215-found-2026-12-15-during-openco'
 claim:
   since: 2026-12-15 12:01
-  session: 20261215-120215-found-2026-12-15-during-openco
+review_kind: verify
