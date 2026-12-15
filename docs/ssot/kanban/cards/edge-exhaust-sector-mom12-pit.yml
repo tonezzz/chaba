@@ -1,7 +1,7 @@
 id: edge-exhaust-sector-mom12-pit
 title: 'Edge-exhaustion: sector-mom12 universe bias audit + PIT membership gating'
 column: doing
-updated: 2026-12-15 15:41
+updated: 2026-12-15 15:46
 brief: sector-mom12 insample +358.3%/Sharpe 0.55 vs bench +112.1% (2007-01->2026-12, summary_sector_sector-mom12_mom12_regime6m.json)
   but the universe is all-ever-index-members from set_pit_stocks (295 names) - stocks selectable before they joined
   SET50/100 and absent if never members. Quantify and bound the residual lookahead/survivorship.
@@ -72,6 +72,13 @@ comms:
     by that code. Real residual gap found: group returns use END-of-month membership for the month just ended (EoP),
     vs set_pit_factor_paper.py convention of members_on(rebalance date) = BoP. Also set_pit_sectors.csv confirmed
     current-only snapshot (51 delisted names retain sector, 42 UNKNO'
+- at: 2026-12-15 15:46
+  from: devin
+  text: 'DONE — verdict: NO COLLAPSE, do not retire. Findings: (1) set_pit_stocks = union of SET50+SET100 PIT symbols
+    + 5 index series (290 stock + 5 idx files; 33 PIT syms lack prices, immaterial post-2007); set_pit_sectors.csv
+    confirmed CURRENT-only snapshot. (2) Card premise partially stale — set_sector_rotation.py already gates membership
+    per month-end via members_at + 45d liveness; real residual flaw was EoP-vs-BoP timing (earned month weighted
+    by NEXT month-end roster). Rebuilt panels with BoP (mem'
 claim:
   since: 2026-12-15 15:35
   session: 25691215-153603-on-tony-dell-experiments-gold-
