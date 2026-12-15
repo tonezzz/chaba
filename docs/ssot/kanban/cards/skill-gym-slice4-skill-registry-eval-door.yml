@@ -1,7 +1,7 @@
 id: skill-gym-slice4-skill-registry-eval-door
 title: Skill gym slice 4 - versioned skill files + agent-facing eval door + verifier-gated acceptance
 column: doing
-updated: 2026-12-15 15:29
+updated: 2026-12-15 15:34
 brief: Slices 1-3 built the evaluation harness (vi-evaluate.py, stats layer, monthly job). Nothing lets an agent
   submit a skill and get a verdict. Build the skill registry schema, the eval door, and wire acceptance to the existing
   DSR/sealed-OOS/promotion bars.
@@ -107,6 +107,13 @@ comms:
   text: 'attempt 2 on tony-macbook: prior failure was executor-lane exit=1 in ~7s (no work product). Building now:
     skills/*.yml schema + loader in vi-evaluate.py, vi-skill-eval.py door (screen->walkforward->acceptance gate
     w/ sealed-OOS stub), docs/kb/skill-gym.md, dogfood dividend-owner + vi-v1-no-quality.'
+- at: 2026-12-15 15:34
+  from: devin
+  text: 'SLICE 4 DONE (attempt 2, devin/tony-macbook, committed on dispatch branch — not pushed). Delivered: (1)
+    skills/*.yml versioned schema + load_skill_registry() in vi-evaluate.py merging under skill-<id> ids, builtins
+    untouched, lenient in monthly runs; (2) scripts/vi-skill-eval.py eval door — strict validate -> screen (last
+    10 score dates, data+pos-3m-IC) -> full walk-forward+stats layer with builtins for DSR comparability -> skill-eval-verdict
+    JSON, read-only on ledgers; (3) acceptance gate DSR>='
 action:
   type: dispatch
   status: running
