@@ -1,0 +1,58 @@
+title: Impulse-response study — empirical + VAR IRFs on the gold/THB/USD/SET panel
+subtitle: Card impulse-response-study (OPS-2477) — research/impulse_response.py; research-only, no registry entry
+icon: target
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  card: impulse-response-study
+  summary: |
+    Two-lens impulse-response study on the 5-var causality panel
+    (xau, usd_eur, usd_thb, set50, set100; 2,934 inner-joined obs
+    2014-11-07 -> 2026-12-11). Part A: |r|>2sigma lagged-rolling-sigma
+    impulse events, >=20d non-overlap, mean forward cumulative returns
+    h=1..20 split by sign x |z|-tercile (600 cells, NW-t + block-bootstrap
+    CIs, BH-FDR). Part B: VAR(2) by AIC, Cholesky IRFs h=0..60,
+    500-rep moving-block bootstrap CIs, reversed-ordering sensitivity.
+    Findings: (1) only robust cross-transmission is thb->SET ~-0.2%
+    SAME-DAY (CI excludes 0, survives ordering) — contemporaneous, not a
+    lead; (2) xau->SET tail comovement +0.6%/20d after 2sigma gold days
+    is symmetric but linear-VAR ~0 and sub-cost — watch item only;
+    (3) set50/set100 are Cholesky-inseparable (~99% corr) — treat as one
+    factor; (4) own-shock IRF half-life ~0.5-0.7d with slight h1 reversal;
+    (5) OU kappa on levels mostly insignificant (only eur kappa_t=2.95,
+    eur-thb spread 3.74, HL 91-233d) — IRF decay (days) and OU half-life
+    (months) are different objects; no short-horizon reversion edge.
+    No pair cleared the tradeable bar -> no registry/wiki entry (negative
+    result documented in the report). god-mean-reversion still in-flight;
+    our OU uses the identical estimator for direct comparison later.
+  verification: |
+    - research/impulse_response.py runs clean on the exec-checkout data
+      dir with the experiment .venv (pandas 3.1.2 / numpy 2.5.5, no
+      statsmodels needed — VAR/OU implemented manually).
+    - JSON: docs/reports/2026-12-15-impulse-response.json (600 Part-A
+      cells + decay curves + 20 pair verdicts; 25 IRF metric rows +
+      theta CIs at h=0,1,2,5,10,20,40,60 + reversed-ordering sensitivity;
+      OU levels/pairs + returns AR(1)).
+    - Report: docs/reports/2026-12-15-impulse-response.md.
+    - Smoke-tested at --boot-a 50 --boot-b 30 before the full
+      1000/500-rep run; results stable across rep counts.
+
+lessons:
+  - Sign-x-tercile event-study grids on ~70 events/var yield n=8-16 per
+    cell — cell stats are exploratory; pool to pair level (n~70) for
+    inference and flag thin cells explicitly.
+  - Raw pooled impulse responses CANCEL under symmetric propagation —
+    always sign-align (response x impulse sign) before averaging, and
+    report raw up/down context to catch asymmetric artifacts (thb->SET
+    looked like +0.84%/20d aligned but is an asymmetry artifact).
+  - Cholesky IRFs cannot separate ~99%-correlated assets (set50/set100
+    swap attribution exactly under ordering reversal) — check
+    ordering_sensitivity before quoting any cross-IRF.
+  - Empirical event-study tail comovement can be 100x the linear VAR IRF
+    (xau->SET +0.6%/20d vs +0.0007) — divergence means regime/tail
+    clustering, not stable propagation; say so plainly.
+  - tony-macbook has a full exec checkout at ~/CascadeProjects/chaba
+    (role=exec, hourly-synced) whose experiment .venv has pandas+numpy —
+    usable read-only for gitignored data/ + compute; system python3 has
+    no pandas.
