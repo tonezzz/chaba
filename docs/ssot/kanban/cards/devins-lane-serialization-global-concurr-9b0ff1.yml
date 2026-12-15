@@ -1,0 +1,53 @@
+id: devins-lane-serialization-global-concurr-9b0ff1
+title: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
+column: backlog
+updated: 2026-12-15 11:57
+priority: high
+tags:
+- dispatch
+- rate-limit
+- ops
+spec: 'Tony directive 2026-12-15: ''what if we test by doing devin lane one by one, and hold out when hit the limit.''
+
+
+  PROBLEM (evidence 2026-12-14/15): fleet-shared Devin API quota trips ~30min holds; during holds ALL hosts defer
+  devin-lane claims; when hold expires every queued card claims at once -> thundering herd -> quota trips again
+  -> repeat. Cards burn retry attempts on rate-limit ''failures'' (OPS-2463 hit cap, OPS-2439/2448/2459/2460 all
+  cycled). Effective throughput is lower than serial would be because dead 30-min windows dominate.
+
+
+  DESIGN: global semaphore for executor=devin dispatches — max N concurrent devin sessions fleet-wide (config, default
+  start 1-2). On provider rate-limit signature: stop issuing NEW devin claims for the cooldown window (existing
+  hold logic), and when resuming STAGGER releases (jitter 1-5min) instead of releasing the whole queue at once.
+  Non-devin lanes (paid_frontier/free_lane/deterministic/script/kk_mac) unaffected — they keep flowing. Investigate
+  existing knobs first: kanban-dispatch.py / runner-agent.py may already have per-host or global claim caps — extend,
+  don''t duplicate.
+
+
+  MEASURE (the ''test'' part): log per-day {devin claims issued, rate-limit events, cards completed, hours-in-hold};
+  compare 3 days before/after. If serial-1 still stalls >2h continuously, that''s the trigger evidence for the OPS-2523
+  paid_frontier fallback decision — the two cards are complementary: serialize first, fallback only if serial proves
+  insufficient.
+
+
+  DONE WHEN: global devin concurrency cap live (config flag, default conservative), staggered release on cooldown,
+  measurement logging in place, dispatch-outcome doc with before/after numbers after >=48h soak OR documented early
+  verdict. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: codemod
+  lane_source: kw
+ref: OPS-2527
+comms:
+- at: 2026-12-15 11:57
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 11:57
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-15 11:57
+  from: devin
+  text: queued for processing
+claim: {}
