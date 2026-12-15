@@ -1,7 +1,7 @@
 id: merge-sweep-check-ancestry-before-declar-e9c2ee
 title: 'Merge-sweep: check ancestry before declaring auto-merge failed (false negatives)'
-column: doing
-updated: 2026-12-15 09:55
+column: backlog
+updated: 2026-12-15 09:56
 priority: high
 tags:
 - dispatch
@@ -24,17 +24,17 @@ spec: 'Evidence 2026-12-14/15: OPS-2438 card comm said ''auto-merge not done: me
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: failed
   task_class: repo_fix
   executor: claude
   executor_source: queue
   attempts: 2
-  result: 'exit=1 evin-task-20261215-092154-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
-    | devin-task-20261215-092154-evidence-2026-12-14-15-ops-243.service: Consumed 4.704s CPU time over 7.120s wall
-    clock time, 316.9M memory peak.'
-  last_failure: 'exit=1 evin-task-20261215-092154-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
-    | devin-task-20261215-092154-evidence-2026-12-14-15-ops-243.service: Consumed 4.704s CPU time over 7.120s wall
-    clock time, 316.9M memory peak.'
+  result: 'exit=1 evin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
+    | devin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Consumed 3.740s CPU time over 4.793s wall
+    clock time, 266.4M memory peak.'
+  last_failure: 'exit=1 evin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Failed with result ''exit-code''.
+    | devin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Consumed 3.740s CPU time over 4.793s wall
+    clock time, 266.4M memory peak.'
   runner: tony-omen
   task_id: 20261215-095502-evidence-2026-12-14-15-ops-243
 ref: OPS-2522
@@ -111,6 +111,13 @@ comms:
     diagnosed via idc03-uncarded-failed-units: mer; Dispatch auto-merge can strand a completed worktree commit when
     master moves mid; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later a; Dispatch
     re-queues can re-claim already-merged work: check `g'
+- at: 2026-12-15 09:56
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261215-095502-evidence-2026-12-14-15-ops-243.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-15 09:56
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-15 10:56'
 claim:
   since: 2026-12-15 09:53
-  session: 20261215-095502-evidence-2026-12-14-15-ops-243
