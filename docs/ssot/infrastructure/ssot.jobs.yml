@@ -8314,6 +8314,47 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     wiki-market-news-digest --install + systemctl --user restart
     chaba-board-api.'
 
+- id: god-benchmark-wiki-refresh
+  name: 'Trading-eval benchmark wiki refresh — registry/scorecard to Reports master page'
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:20:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_benchmark_refresh.py
+  env_file: '%h/.config/secrets/wiki-h3-gizmo.env'
+  env:
+    BOARD_API: http://127.0.0.1:8787
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_benchmark_refresh.py'
+  note: 'Card god-benchmark-wiki-refresh (2026-12-15). Keeps
+    Reports:Trading-Strategy-Evaluation-Program from drifting: reads the
+    committed strategy-registry.json + wave1-scorecards.json +
+    wave1-oracle-replay.json (+ respec-liqgate last-known evidence) and
+    splices freshly rendered machine-owned blocks between
+    <!-- CHABA-GEN:BEGIN/END name --> markers — benchmark-master (the
+    always-current wikitable, all non-dead registry strategies +
+    deferred_or_reference queue rows) and wave1-verdict:<sid> (last cell
+    of each Wave-1 row). Hand-written narrative outside the markers is
+    preserved byte-for-byte; first run bootstrap-wraps the existing
+    table + verdict cells via section anchors. god-summary:<sid> blocks
+    activate automatically when god-wiki-pages-template lands per-God
+    stub pages carrying the marker (discovery: allpages ns 3006 under
+    the program prefix). Reads via api.php env creds (Reports: is
+    Lockdown-protected); writes via board-api /wiki/page loopback
+    (WIKI_PAGE_PREFIXES admits Reports:). Every write is followed by
+    authenticated readback — empty page or missing markers/fingerprint =
+    hard failure (master page was blanked 3x: revids 1650/1658/1664);
+    per-page last-good snapshot in
+    ~/.local/state/god-benchmark-wiki-refresh/last-good/ self-heals an
+    empty fetch. Meta line carries verified <artifact ts> + src <git
+    sha> + fp <payload hash>; unchanged inputs -> no write (no revid
+    churn). 08:20 ICT daily after chaba-repo-sync has pulled overnight
+    merges; scorecard regen (score_wave1.py) is manual so a daily timer
+    is the simpler reliable cadence vs a post-merge hook. Install after
+    merge + repo-sync: render-jobs.py --host idc03 --ids
+    god-benchmark-wiki-refresh --install.'
+
 - id: gmail-mail-watch
   name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
   host: idc03

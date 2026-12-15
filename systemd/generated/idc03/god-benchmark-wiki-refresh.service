@@ -1,0 +1,11 @@
+[Unit]
+Description=Trading-eval benchmark wiki refresh — registry/scorecard to Reports master page (job:god-benchmark-wiki-refresh, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_benchmark_refresh.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_benchmark_refresh.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job god-benchmark-wiki-refresh --host idc03 --unit %n
+EnvironmentFile=%h/.config/secrets/wiki-h3-gizmo.env
+Environment="BOARD_API=http://127.0.0.1:8787"
