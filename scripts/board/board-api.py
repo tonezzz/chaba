@@ -169,6 +169,13 @@ Endpoints (after prefix strip):
                   reads experiments/fdi-sector-impact/data/
                   news_candidates.jsonl in the served checkout;
                   state=unreviewed|promoted|dismissed|all.
+  POST /news-candidates {records: [{title, market?, feed?,
+                  tags_hint?, ticker_hint?, source?, pub?, url?,
+                  fetched_at?}, ...]}
+                  candidate ingest door (OPS-2616) — primary-source
+                  producers on hosts that can't write the served
+                  checkout's gitignored data file push records here;
+                  appended cid-deduped against the whole pool.
   POST /news-event {op: promote|dismiss, cid, market?, direction?,
                   baskets?, dir_map?, date?, event_type?, headline?,
                   note?, source?, sector_tags?, card?}
@@ -3205,6 +3212,31 @@ def do_news_candidates(q: dict) -> dict:
     return nes.candidates_view(
         market=market, state=state, since=since,
         limit=max(1, min(limit, 500)), offset=max(0, offset))
+
+
+def do_news_candidates_ingest(body: dict, frm: str):
+    """POST /news-candidates — candidate ingest door (OPS-2616).
+
+    Primary-source producers on hosts that can't reach the served
+    checkout's gitignored data/news_candidates.jsonl (SET newswire via
+    tony-dell playwright, future BOI/EDGAR legs) push records here; they
+    land in the same pool GET /news-candidates reads, cid-deduped
+    against both this door and direct-file rows. Body:
+    {records: [{title, market?, feed?, tags_hint?, ticker_hint?,
+                source?, pub?, url?, fetched_at?}, ...]}
+    (a bare single-record body with `title` is also accepted)."""
+    nes = _news_store()
+    recs = body.get("records")
+    if recs is None and str(body.get("title") or "").strip():
+        recs = [body]
+    if not isinstance(recs, list):
+        raise ValueError("records must be a list of candidate objects")
+    if len(recs) > 500:
+        raise ValueError("too many records (max 500 per POST)")
+    res = nes.ingest(recs)
+    res["from"] = frm
+    return (f"ingested {res['ingested']} news candidates "
+            f"({res['skipped']} dupes, {res['invalid']} invalid)", res)
 
 
 def do_news_event(body: dict, frm: str):
@@ -9231,6 +9263,10 @@ class H(BaseHTTPRequestHandler):
                 elif path == "/news-event":
                     frm = actor(body)
                     msg, resp_extra = do_news_event(body, frm)
+                elif path == "/news-candidates":
+                    frm = actor(body)
+                    msg, resp_extra = do_news_candidates_ingest(
+                        body, frm)
                 else:
                     return self._send(404, {"error": "not found"})
             except ValueError as e:

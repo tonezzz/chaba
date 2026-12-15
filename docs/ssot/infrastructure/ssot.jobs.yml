@@ -6460,6 +6460,59 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     rc is the unit result. First run also bootstraps the SET50+held
     single-stock coverage added to the archive watch list (OPS-2607 —
     per-stock candidates promote to single-ticker baskets).'
+- id: primary-source-boi
+  name: BOI/OSOS primary-source feed — e-News items -> news candidates
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact'
+  exec: /usr/bin/python3 primary_source_feeds.py --leg boi --sink file
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/primary_source_feeds.py'
+  note: 'OPS-2616 / card lab-primary-source-feeds — polls the BOI
+    One-Start-One-Stop (OSOS) E-NEWS year groups on osos.boi.go.th
+    (plain HTTPS, NOT Incapsula-walled — verified 2026-12-15) and
+    appends each new item to data/news_candidates.jsonl in the SERVED
+    checkout via news_event_store.ingest() (cid-deduped against the
+    whole pool). Runs on idc03 with --sink file because the candidates
+    file is gitignored and must live in the tree board-api serves.
+    www.boi.go.th main site is Incapsula-blocked fleet-wide (same
+    household egress IP) — the site:boi.go.th Google News RSS feed in
+    news_event_feeds.py is the fallback leg for main-site PRs. OSOS
+    publishes monthly e-news digests today; cadence is 15m so a new
+    PDF is a candidate within ~15min of appearing. Stdlib only, no
+    secrets. State: data/primary_source_seen.txt (leg|url dedupe).
+    Install: render-jobs.py --host idc03 --ids primary-source-boi
+    --install after merge + pull.'
+- id: primary-source-set
+  name: SET newswire feed — watch-universe filings -> news candidates
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python ../fdi-sector-impact/primary_source_feeds.py --leg set --days 2 --sink api'
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+  condition_path: '%h/CascadeProjects/chaba/experiments/fdi-sector-impact/primary_source_feeds.py'
+  note: 'OPS-2616 / card lab-primary-source-feeds — market-wide SET
+    disclosure feed via /api/set/news/search (no symbol param; ~260
+    items/day, per-item symbol field) filtered to the 82-name watch
+    universe (SET50+held fetch_set50_stocks.py UNION sector_map.yml#th
+    baskets — only watch names have price coverage for CARs). set.or.th
+    is Incapsula-walled: ONE warmed headed-Chrome session under
+    xvfb-run on tony-dell, same pattern as contract-intel-setnews
+    (gold-lab .venv has playwright+chrome). Candidates POST to
+    board-api POST /news-candidates {records:[...]} on idc03 — the
+    OPS-2616 ingest door appends them cid-deduped into the served
+    checkout''s data/news_candidates.jsonl where GET /news-candidates
+    reads them; tailnet-authed write, no creds in the unit. ~18
+    watch candidates/2d observed 2026-12-15 (~9/day — reviewable).
+    --days 2 lookback + seen-file dedupe absorbs timer gaps; first run
+    backfills the window once. Stdlib+playwright only, no secrets.
+    Install: render-jobs.py --host tony_dell --ids primary-source-set
+    --install after merge + pull.'
 - id: set50-factsheet-collect
   name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
   host: tony_dell
