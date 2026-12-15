@@ -1,7 +1,7 @@
 id: edge-exhaust-vi-score-pit-audit
 title: 'Edge-exhaustion: VI/US score lookahead audit (EDGAR filing dates, fundamentals publication lag)'
-column: doing
-updated: 2026-12-15 14:22
+column: review
+updated: 2026-12-15 14:27
 brief: vi-us-shadow-book and vi-th book are accumulating forward marks, but if the scorer uses data before it was
   public (EDGAR period-end vs acceptance datetime, SET factsheet filing dates vs period end) every backtest number
   is inflated. Audit before the books mature.
@@ -28,10 +28,14 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   runner: con01
   attempts: 1
   task_id: 20261215-141134-repo-chaba-scorers-scripts-vi-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261215-141134-repo-chaba-scorers-scripts-vi-/transcript.json
+    | devin-task-20261215-141134-repo-chaba-scorers-scripts-vi-.service: Consumed 1min 33.618s CPU time, 449.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
 ref: AUD-2539
 comms:
 - at: 2026-12-15 14:10
@@ -66,6 +70,16 @@ comms:
     branch). Verdict: EDGAR fundamentals clean (filed==acceptanceDate verified x5 tickers); TH Yahoo has no filed
     dates — period-end keying inflates up to +20.7pts at FY boundaries but repo backtests already use 150d lag;
     vi-us-score --asof mixes PIT fundamentals with today''s price+Yahoo fill (suspect). No scorer changes per card.'
+- at: 2026-12-15 14:27
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261215-141134-repo-chaba-scorers-scripts-vi-/transcript.json
+    | devin-task-2'
+- at: 2026-12-15 14:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 14:27
+  from: chaba
+  text: pushed dispatch/20261215-141134-repo-chaba-scorers-scripts-vi- to origin
 claim:
   since: 2026-12-15 14:10
-  session: 20261215-141134-repo-chaba-scorers-scripts-vi-
+review_kind: verify
