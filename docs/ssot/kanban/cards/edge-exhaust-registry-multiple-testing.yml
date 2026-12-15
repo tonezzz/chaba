@@ -1,7 +1,7 @@
 id: edge-exhaust-registry-multiple-testing
 title: 'Edge-exhaustion: multiple-testing / deflated-Sharpe accounting across strategy registry'
-column: doing
-updated: 2026-12-15 14:37
+column: review
+updated: 2026-12-15 14:39
 brief: ~9 registered strategies x multiple variants each have been tried; the best survivors (MAI dual-mom Sharpe
   0.63, sector-mom12 0.55) may be within the expected max of pure noise. Quantify the multiple-testing bar every
   candidate must clear.
@@ -25,10 +25,13 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   runner: tony-macbook
   attempts: 1
   task_id: 20261215-142819-repo-chaba-experiments-trading
+  result: 'exit=0 re/devin-dispatch/tasks/20261215-142819-repo-chaba-experiments-trading/transcript.json | devin-task-20261215-142819-repo-chaba-experiments-trading.service:
+    Consumed 1min 3.100s CPU time over 9min 54.539s wall clock time, 590.9M memory peak.'
+  verified: false
 ref: BEN-2540
 comms:
 - at: 2026-12-15 14:10
@@ -87,6 +90,22 @@ comms:
     ~185). Implemented Bailey-Lopez de Prado DSR (deflated_sharpe.py, verified vs closed-form). RESULT: NO survivor
     clears DSR>=0.95 at ANY N — even N=5: MAI 0.63->DSR 0.81, sector-mom12 0.55->0.89, gold base 0.69->0.88, gold
     sm2-mh730 0.75->0.91; at census N~1000 required Sharpe ~1.1-1'
+- at: 2026-12-15 14:39
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261215-142819-repo-chaba-experiments-trading/transcript.json
+    | devin-task-20261215-1428'
+- at: 2026-12-15 14:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 14:39
+  from: chaba
+  text: pushed dispatch/20261215-142819-repo-chaba-experiments-trading to origin
+- at: 2026-12-15 14:39
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 14:39
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-15 14:27
-  session: 20261215-142819-repo-chaba-experiments-trading
+review_kind: verify
