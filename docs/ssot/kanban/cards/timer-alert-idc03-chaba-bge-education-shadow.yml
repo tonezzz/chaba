@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: backlog
-updated: 2026-12-16 02:01
+column: doing
+updated: 2026-12-16 03:33
 priority: high
 tags:
 - timer-alert
@@ -609,12 +609,19 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 03:33
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-16 03:33
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -656,7 +663,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-16 00:33
@@ -664,5 +671,6 @@ action:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   queued_at: 1797355992
   verified: false
+  runner: idc02
 claim:
-  since: 2026-12-16 00:32
+  since: 2026-12-16 03:33
