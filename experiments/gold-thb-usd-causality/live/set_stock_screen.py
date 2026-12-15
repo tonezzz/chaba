@@ -31,7 +31,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_set50_stocks import TICKERS, EXTRA, WATCH, YEAR_URL, YEAR_PATH, UA
+from fetch_set50_stocks import (TICKERS, EXTRA, HELD, WATCH,
+                                YEAR_URL, YEAR_PATH, UA)
 import tg_send
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -204,7 +205,9 @@ def main():
     n_new = sum(upsert(t, rows[t]) for t in WATCH)
     print(f"upserted {n_new} new rows across {len(WATCH)} tickers")
 
-    states = [s for t in TICKERS if (s := stock_state(t))]
+    # TICKERS = SET50 screen universe; +HELD so portfolio-held names get
+    # px/zone in screen JSON for pulse ladders + sync marks (OPS-2547)
+    states = [s for t in TICKERS + HELD if (s := stock_state(t))]
     idx = index_ctx()
     text = card_text(states, idx)
     print("\n" + text + "\n")
