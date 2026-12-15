@@ -1,7 +1,7 @@
 id: devins-lane-serialization-global-concurr-9b0ff1
 title: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
 column: doing
-updated: 2026-12-15 12:35
+updated: 2026-12-15 12:36
 priority: high
 tags:
 - dispatch
@@ -87,6 +87,13 @@ comms:
     60-300s after brake expiry, devin-family /brake mirror with hold_s accounting, per-ICT-day metrics), runner-agent
     acquire-before-claim + presence/release, kanban-dispatch slot gate + acquire/revert. 22 new tests pass; claim_pass
     suites made hermetic vs live fleet brake. committing next.'
+- at: 2026-12-15 12:36
+  from: devin
+  text: 'DONE (attempt 1, commits 25e3b0b3994 + 17e0061f4d1 on dispatch/20261215-115801-tony-directive-2026-12-15-what).
+    Fleet devin semaphore live in code: board-api /devin-lane (cap=1 default via BOARD_API_DEVIN_CAP, 60-300s per-host
+    sha1 stagger after brake expiry, devin-family /brake mirror w/ hold_s accounting, per-ICT-day stats claims/denied_*/completed/failed/rate_limits/hold_s
+    14d); runner-agent acquire-before-claim + presence/release; kanban-dispatch slot gate + acquire/_lane_defer_revert
+    + phas'
 claim:
   since: 2026-12-15 11:57
   session: 20261215-115801-tony-directive-2026-12-15-what
