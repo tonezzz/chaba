@@ -45,13 +45,19 @@ SHADOW_JSONL = OUT_DIR / "trail_shadow.jsonl"
 STATE_JSON = OUT_DIR / "trail_state.json"
 
 HOT = 0.9
+PERSIST_MIN = 5        # evt&ext_perst gate: streak_evt must persist
 LEGS = {  # leg -> (hazard csv, return col)
     "usd": ("jump_hazard_abs2.csv", "xau_ret"),
     "thb": ("jump_hazard_thb_abs2.csv", "xaut_ret"),
 }
-VARIANTS = {  # name -> (K, reentry)
-    "trail3_hot": (0.03, "peak"),
-    "trail3_cool": (0.03, "cool"),
+VARIANTS = {  # name -> (K, reentry, gate_kind)
+    # gate_kind: "ensx" = ensx&ext@.9 (production, == ext alone since
+    # ensx=max(evt,ext) >= ext pointwise — jh_gate_eval finding);
+    # "perst" = evt&ext@.9 AND streak_evt>=5 — best sweep gate:
+    # USD +0.277 (both halves +), THB +0.077 (rescues ext-only -0.120)
+    "trail3_hot": (0.03, "peak", "ensx"),
+    "trail3_cool": (0.03, "cool", "ensx"),
+    "trail3_perst": (0.03, "cool", "perst"),
 }
 
 _CACHE = {}
@@ -76,7 +82,15 @@ def _gate(df):
     return ((df["score_ensx_h5"] >= HOT) & (df["score_ext_h5"] >= HOT))
 
 
-def trail_frame(df, ret_col, K, reentry, gate=None):
+def _gate_perst(df):
+    """evt&ext@.9 AND streak_evt>=5 — jh_gate_eval best gate:
+    genuine evt∩ext conjunction (not ensx's redundant max),
+    anti-flicker via persistence. USD +0.277 / THB +0.077 Δbh."""
+    return ((df["score_evt_h5"] >= HOT) & (df["score_ext_h5"] >= HOT)
+            & (df["streak_evt_h5"].fillna(0) >= PERSIST_MIN))
+
+
+def trail_frame(df, ret_col, K, reentry, gate=None, gate_kind="ensx"):
     """Position series + diagnostics, indexed like df.
 
     Returns DataFrame[pos, state, peak_ratio] where peak_ratio is
@@ -84,9 +98,11 @@ def trail_frame(df, ret_col, K, reentry, gate=None):
     of current price; state in {long, armed, stopped}.
     gate: optional boolean Series override (default production
     ensx&ext@0.9) — used by research/jh_gate_eval.py to A/B gates
-    without touching production."""
+    without touching production. gate_kind selects the built-in
+    gate when gate is None: "ensx" (production) or "perst"."""
     n = len(df)
-    gate = _gate(df) if gate is None else gate
+    if gate is None:
+        gate = _gate(df) if gate_kind == "ensx" else _gate_perst(df)
     px = (1.0 + df[ret_col]).cumprod().astype(float)
     pos = np.ones(n)
     state = np.array(["long"] * n, dtype=object)
@@ -133,8 +149,9 @@ def leg_shadow(leg):
     df, ret_col = loaded
     ret = df[ret_col]
     rows = {}
-    for name, (K, reentry) in VARIANTS.items():
-        fr = trail_frame(df, ret_col, K, reentry)
+    for name, (K, reentry, gk) in VARIANTS.items():
+        fr = trail_frame(df, ret_col, K, reentry, gate_kind=gk)
+        gser = _gate(df) if gk == "ensx" else _gate_perst(df)
         p = fr["pos"].fillna(1.0).clip(0, 1)
         strat = (p.shift(1).fillna(1.0) * ret).dropna()
         bh = ret.loc[strat.index]
@@ -152,7 +169,7 @@ def leg_shadow(leg):
             "n_rows": int(len(df)),
             "pos": int(last["pos"]),
             "state": str(last["state"]),
-            "hot": bool(_gate(df).iat[-1]),
+            "hot": bool(gser.iat[-1]),
             "ensx": _f(df["score_ensx_h5"].iat[-1]),
             "ext": _f(df["score_ext_h5"].iat[-1]),
             "peak_ratio": (round(float(last["peak_ratio"]), 4)
