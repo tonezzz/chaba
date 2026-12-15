@@ -1,7 +1,7 @@
 id: lab-job-output-csvs-vs-repo-sync-recover
 title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
 column: doing
-updated: 2026-12-15 11:03
+updated: 2026-12-15 11:04
 brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
   but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
   wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
@@ -189,6 +189,16 @@ comms:
 - at: 2026-12-15 11:03
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: started devin-task-20261215-110438-root-cause-verified-2026-12-13 on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    "Stale CSV" on tony-dell exec checkout → check `git reflog` for `rescue/*-wip-*`; [lab-job-output-csvs-vs-repo-sync-recover]
+    primer injected 8 lesson(s): [lab-usd; `git commit -- <pathspec>` is the right scope primitive: it commits only
+    the nam; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified live 2026-12-13 — ; [ops-kanban-commit-guard]
+    [root cause + fix 17:28 +07] Not a '
 action:
   type: dispatch
   status: running
@@ -204,5 +214,7 @@ action:
     | devin-task-20261213-185005-root-cause-verified-2026-12-13.service: Consumed 15.201s CPU time over 1min 37.285s
     wall clock time, 314.6M memory peak.'
   runner: tony-omen
+  task_id: 20261215-110438-root-cause-verified-2026-12-13
 claim:
   since: 2026-12-15 11:03
+  session: 20261215-110438-root-cause-verified-2026-12-13
