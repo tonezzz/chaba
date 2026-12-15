@@ -1,0 +1,43 @@
+id: lib-bench-fleet-library-eval
+title: 'Fleet library-bench: systematic code-library eval for efficiency'
+column: doing
+updated: 2026-12-15 09:04
+priority: medium
+spec: 'Productize the ad-hoc GPU-pilot benchmark (OPS-2518) into a repeatable library-evaluation harness for chaba
+  hot kernels.
+
+
+  Motivation (measured 2026-12-15): xgboost-hist CPU is 2.1x faster than sklearn-HGB on our real 1260x30 walk-forward
+  matrix; xgb-CUDA only +14% over xgb-CPU (transfer-bound at this size); GPU verdict = not for tabular fits. One-off
+  finding -> needs a system so every kernel gets the same evidence-based treatment.
+
+
+  Design:
+
+  - Kernel registry: each entry = {id, extractor (real data -> npz matrix), candidate impls, parity check, timing
+  protocol}
+
+  - v1 kernels: gbdt_fit (sklearn-HGB vs xgb-cpu vs xgb-cuda), knn_fit_predict (sklearn NN vs faiss-cpu vs numpy
+  brute), data_load (pandas vs polars read_csv+ops), rolling_features (pandas vs bottleneck/numba-lite)
+
+  - Timing protocol: warmup separated, median-of-N, fit+predict end-to-end incl. transfer; parity gate = score rank-correlation
+  / metric delta within tolerance (speed without parity is useless)
+
+  - Fleet dimension: same bench on tony-dell (i7-6700), tony-macbook (i7-6700HQ), tony-omen (i7-9750H + GTX1650)
+  -> per-host winner table
+
+  - Ansible playbook lib-bench.yml: --limit per host, copies npz+script, runs in dedicated ~/.venvs/lib-bench (uv
+  py3.12), fetches results JSON to reports/lib-bench/<ts>/ on controller
+
+  - Results ledger: JSON per run + summary table; feeds card comms + wiki lesson (lesson-add.py)
+
+
+  Non-goals v1: no production code swaps (xgb stays screening-only until parity re-validated); no GPU beyond the
+  gbdt cuda cell already proven; no new deps on production checkouts.'
+note: 'Tony 2026-12-15: expand search+eval for code libraries for efficiency; benchmark; ansible where possible;
+  wiki accordingly.'
+ref: BEN-2520
+comms:
+- at: 2026-12-15 09:04
+  from: devin
+  text: card captured via board-api
