@@ -1,6 +1,6 @@
 id: edge-exhaust-vi-score-pit-audit
 title: 'Edge-exhaustion: VI/US score lookahead audit (EDGAR filing dates, fundamentals publication lag)'
-column: backlog
+column: doing
 updated: 2026-12-15 14:10
 brief: vi-us-shadow-book and vi-th book are accumulating forward marks, but if the scorer uses data before it was
   public (EDGAR period-end vs acceptance datetime, SET factsheet filing dates vs period end) every backtest number
@@ -28,7 +28,9 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: queued
+  status: running
+  runner: con01
+  attempts: 1
 ref: AUD-2539
 comms:
 - at: 2026-12-15 14:10
@@ -38,3 +40,11 @@ comms:
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 14:10
+  from: con01
+  text: claimed
+- at: 2026-12-15 14:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.40 > 0.7)'
+claim:
+  since: 2026-12-15 14:10
