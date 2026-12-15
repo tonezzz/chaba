@@ -1,0 +1,28 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "edge-exhaust-sector-mom12-pit",
+ "strategy": "sector-mom12",
+ "stage": 7,
+ "verdict": "marginal",
+ "retrofit": true,
+ "metrics": {
+  "paper_oos_days": 1,
+  "paper_marks_completed": 0,
+  "oos_start": "2026-12-14",
+  "paper_cadence": "monthly mark-only ledger (set-sector-paper job); first OOS month-end pending 2026-12-31",
+  "ledger": "~/set-eval/paper/ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv + summary_sector_*.json on tony-dell",
+  "min_paper_days_required": 63,
+  "status": "in-progress — forward OOS accumulating untouched; not a promotion candidate yet"
+ },
+ "reproduce_cmd": "cat ~/set-eval/paper/summary_sector_sector-mom12_mom12_regime6m.json  # on tony-dell; forward ledger grows via set-sector-paper monthly job",
+ "data_snapshot": {
+  "window": ["2026-12-14", "2026-12-15"],
+  "sources": ["~/set-eval/paper/ forward ledgers (tony-dell, not in repo)"]
+ },
+ "cost_model_version": "cost-model-v2",
+ "created": "2026-12-15",
+ "notes": "Retrofit: stage-7 PAPER opened 2026-12-14 (registry oos_start). Emitted as marginal to fix the pipeline position — the stage-7 exit gate (>=63 paper_oos_days + pass) correctly blocks LIVE promotion until forward OOS matures.",
+ "evidence": [
+  "experiments/trading-strategy-eval/strategy-registry.json#sector-mom12"
+ ]
+}

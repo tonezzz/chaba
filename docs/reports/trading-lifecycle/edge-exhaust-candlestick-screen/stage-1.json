@@ -1,0 +1,38 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "edge-exhaust-candlestick-screen",
+ "strategy": "candlestick-pattern-reversals",
+ "stage": 1,
+ "verdict": "dead",
+ "retrofit": true,
+ "metrics": {
+  "cells_tested": 78,
+  "cells_direction_consistent": 0,
+  "mechanical_survivors": 8,
+  "mechanical_survivors_all_bearish_labels": true,
+  "symbols_daily": 287,
+  "symbols_intraday": 30,
+  "horizons": [1, 5, 20],
+  "patterns": 14,
+  "cost_rt": 0.003,
+  "fdr_q": 0.05,
+  "inference": "daily-collapsed edge + Newey-West lag h-1; IS/OOS split-half; BH-FDR per leg grid",
+  "evening_star_h20": "sole positive from 2026-12-08 fact-check fails BH-FDR and flips sign IS->OOS (+2.30% -> -0.22%)",
+  "window": ["~2005", "2026-12"]
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/candle_screen.py --data-dir ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data --legs daily,intraday --out candle_screen.json  # tony-dell exec checkout; gitignored lab data",
+ "data_snapshot": {
+  "window": ["~2005-01", "2026-12"],
+  "sources": [
+   "set_pit_stocks member-gated daily (287 symbols)",
+   "set_intraday 1h archive top-30 by trailing median turnover (~2y)"
+  ]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2026-12-15",
+ "notes": "Retrofit of card edge-exhaust-candlestick-screen (MED-2551). Screen-level kill: 0/78 cells direction-consistent after FDR+cost+inspection; all 8 mechanical survivors are anti-predictive continuation, not reversal alpha. Registry entry candlestick-pattern-reversals carries status=reject/screened-negative — this artifact is the TRL SCREEN record; a stage-6 VERDICT dead artifact may be filed for symmetry but the screen kill already wrote the registry verdict manually.",
+ "evidence": [
+  "docs/reports/edge-exhaust/candlestick-screen-2026-12-15.md",
+  "docs/reports/edge-exhaust/candlestick-screen-2026-12-15.json"
+ ]
+}
