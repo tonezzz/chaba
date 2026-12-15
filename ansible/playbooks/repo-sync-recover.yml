@@ -29,7 +29,14 @@
 #                 progress
 #                 -> commit tracked WIP to rescue/<host>-wip-<epoch>
 #                    (pushed to origin; bundle fallback), back to master,
-#                    then the same ff-only -> safe-pull path
+#                    then the same ff-only -> safe-pull path.
+#                    Afterwards the live diff for repo_sync_preserve_paths
+#                    (tracked files scheduled jobs mutate in place —
+#                    append-only data series, generated UI snapshots) is
+#                    re-applied on top of the pulled tree, so consumers
+#                    keep fresh rows instead of snapping back to the last
+#                    committed snapshot until the next job run. Card
+#                    lab-job-output-csvs-vs-repo-sync-recover (option B).
 #
 # NEVER touched (reported as attention, board-alerted):
 #   stuck      — .git/MERGE_HEAD|rebase-merge|rebase-apply|CHERRY_PICK_HEAD
@@ -76,7 +83,9 @@
 #   ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e recover_scope=ff-only
 #
 # Artifacts: reports/ansible-benchmark/repo-sync-recover/<host>.yml
-#            reports/ansible-benchmark/repo-sync-recover/<host>-wip-<epoch>.patch
+#            reports/ansible-benchmark/repo-sync-recover/<host>/wip-staged-<epoch>.patch
+#            reports/ansible-benchmark/repo-sync-recover/<host>/wip-preserve-<epoch>.patch
+#            reports/ansible-benchmark/repo-sync-recover/<host>/preserve-paths.txt
 
 - name: Probe + classify chaba checkouts (all declared roles)
   # tony-macbook is a sleeping laptop: when off-net it made every run exit 4
@@ -103,6 +112,22 @@
     # (clean-behind/wip-behind stay recoverable; the alert catches a
     # recover lane that is failing or not running — OPS-2059)
     repo_sync_stale_behind: 200
+    # Tracked paths that scheduled jobs mutate in place on exec
+    # checkouts. On wip-behind rescue their live diff is captured before
+    # the reset and re-applied after the pull (plain apply, then
+    # --3way, then wholesale checkout of the rescue branch as last
+    # resort). Override/extend with -e repo_sync_preserve_paths=...
+    repo_sync_preserve_paths:
+      # gold-thb-usd-causality lab: collect.py/analyze.py/score_window.py
+      # append market CSVs + rewrite predictions/scored_window daily
+      - 'experiments/gold-thb-usd-causality/data/'
+      # network-scan-tony rebuilds the HA devices UI every 15m
+      # (scripts/build-ha-devices-ui.py via network-scan.py --push)
+      - 'stacks/web/public/apps/ha/ssot.ui.ha.yml'
+      # same generated-UI family (ssot.ui snapshots / focus tree)
+      - 'stacks/web/public/apps/tony-live/ssot.ui.tony-family.yml'
+      - 'stacks/web/public/apps/tony-live/ssot.ui.tony-live.yml'
+      - 'stacks/web/public/apps/focus/data/decision-tree.json'
 
   tasks:
     - name: Probe checkout state (read-only)
@@ -375,6 +400,24 @@
         # dump tracked-diff patch before any mutation (evidence + fallback)
         git -C "$REPO" diff --cached --binary > "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
         git -C "$REPO" diff --binary >> "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
+        # Preserve set (option B): capture the live diff for job-mutated
+        # tracked paths BEFORE the rescue/reset so it can be re-applied
+        # after the pull. The rescue branch still carries the full WIP —
+        # this only decides what the live tree shows post-pull.
+        PRESERVE_PATCH="$REPORT/wip-preserve-$(date +%s).patch"
+        PRESERVE_LIST="$REPORT/preserve-paths.txt"
+        : > "$PRESERVE_PATCH"
+        PRESERVE_ARGS=()
+        if [ -n "${PRESERVE_PATHS_JSON:-}" ] && [ "$PRESERVE_PATHS_JSON" != "[]" ]; then
+          python3 -c 'import json,sys; [print(p) for p in json.loads(sys.argv[1])]' \
+            "$PRESERVE_PATHS_JSON" > "$PRESERVE_LIST" 2>/dev/null || : > "$PRESERVE_LIST"
+          mapfile -t PRESERVE_ARGS < "$PRESERVE_LIST"
+          # NB: never use bash array-length expansion in this script —
+          # the dollar-brace-hash sequence breaks the jinja2 parse.
+          if [ -s "$PRESERVE_LIST" ]; then
+            git -C "$REPO" diff HEAD --binary -- "${PRESERVE_ARGS[@]}" > "$PRESERVE_PATCH" 2>/dev/null || : > "$PRESERVE_PATCH"
+          fi
+        fi
         RESULT='{"class": "'"$CLASS"'", "actions": []'
         if [ "$CLASS" = "clean-behind" ] || [ "$CLASS" = "wip-behind" ]; then
           if [ "$CLASS" = "wip-behind" ]; then
@@ -424,7 +467,32 @@
         else
           RESULT="$RESULT"' ,"action": "skipped-'"$CLASS"'"'
         fi
+        # Re-apply preserved job-output diffs (option B). Runs whenever
+        # the capture was non-empty — including pull-failed, where the
+        # checkout still sits on the old master and the live outputs
+        # would otherwise stay reverted until the next job run.
+        if [ -s "$PRESERVE_PATCH" ]; then
+          if git -C "$REPO" apply --whitespace=nowarn "$PRESERVE_PATCH" 2>/dev/null \
+             || git -C "$REPO" apply --3way --whitespace=nowarn "$PRESERVE_PATCH" 2>/dev/null; then
+            RESULT="$RESULT"', "preserve_reapplied": true'
+          elif [ "$CLASS" = "wip-behind" ] && [ -n "${BR:-}" ] && [ -s "$PRESERVE_LIST" ]; then
+            # Last resort: take the rescued content wholesale. For
+            # append-only series the rescued version is the freshest
+            # superset; reset unstages it to match the pre-recover
+            # dirty state.
+            if git -C "$REPO" checkout -q "$BR" -- "${PRESERVE_ARGS[@]}" 2>/dev/null \
+               && git -C "$REPO" reset -q -- "${PRESERVE_ARGS[@]}" 2>/dev/null; then
+              RESULT="$RESULT"', "preserve_reapplied": "rescue-branch"'
+            else
+              RESULT="$RESULT"', "preserve_reapplied": false'
+            fi
+          else
+            RESULT="$RESULT"', "preserve_reapplied": false'
+          fi
+        fi
         echo "$RESULT}"
+      environment:
+        PRESERVE_PATHS_JSON: "{{ repo_sync_preserve_paths | default([]) | to_json }}"
       args:
         executable: /bin/bash
       register: recover_result
