@@ -1,7 +1,7 @@
 id: skill-gym-slice5-sealed-oos
 title: 'Skill gym slice 5: sealed OOS window — only scheduled job sees verdict'
 column: doing
-updated: 2026-12-15 18:14
+updated: 2026-12-15 18:18
 brief: 'DEV-2430 slices 1-4 done (harness, stats, actuator, skill registry+eval door). Slice 5: freeze last ~8 quarters
   as sealed window evaluated ONLY by the monthly vi-eval job; dispatch/dev sessions tune on earlier data but can
   never see sealed verdicts. Anti-overfit layer.'
@@ -67,6 +67,12 @@ comms:
     SLICE 3 DONE (2026-12-14, comm; runbook docs/kb/skill-gym.md: skill-gym — trading skill registry + eval door
     — *; "The render_job writer" is NOT in chaba — writers are ada-voice tools; chaba onl; Dispatch branches for
     blocked sessions stay LOCAL-ONLY (never'
+- at: 2026-12-15 18:18
+  from: devin
+  text: 'started: slice-4 door confirmed live (skills/*.yml + vi-skill-eval.py + DSR gate w/ sealed stub). Plan:
+    --sealed-from boundary (auto = last 8 quarter-ends => 2024-12-31), default runs evaluate pre-seal only; sealed
+    pass auto-enables under vi-eval-refresh.service cgroup or --sealed, writes job-local data/vi-eval/sealed/*.json
+    (gitignored) + sealed-audit.jsonl; door reads sealed verdicts for acceptance.'
 claim:
   since: 2026-12-15 18:13
   session: 20261215-181405-on-top-of-slice-4-eval-door-ch
