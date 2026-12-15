@@ -140,6 +140,15 @@ def load_sector_decay() -> dict | None:
     return _json(p) if p else None
 
 
+def load_sanity() -> dict:
+    """Newest scorer-sanity-*.json -> {sym: entry}. Post-score bounds/
+    plausibility/drift flags from scripts/vi-score-sanity.py (card
+    scorer-sanity-harness-bounds-checks-dege-8bcbfb)."""
+    p = _newest(sorted(REPORT_DIR.glob("scorer-sanity-*.json")))
+    d = _json(p) if p else None
+    return (d or {}).get("names") or {}
+
+
 def load_obs() -> dict[str, dict]:
     """sym -> latest PIT obs row, preferring the newest backtest file
     that carries it (v2 refined scorer first by generated_at order)."""
@@ -516,7 +525,8 @@ def flags_backtest_line(bt: dict | None, worst: str | None) -> str:
 
 def build_draft(sym: str, *, cards, srows, flags, flags_bt, sd, obs_map,
                 meta: MetaCache, supp_map, allow_fetch: bool,
-                holdings: set, today: str) -> tuple[str, dict]:
+                holdings: set, today: str,
+                sanity_names: dict | None = None) -> tuple[str, dict]:
     slot = srows.get(sym) or {}
     prim = slot.get("primary") or {}
     supp_row = slot.get("supplement") or {}
@@ -533,6 +543,9 @@ def build_draft(sym: str, *, cards, srows, flags, flags_bt, sd, obs_map,
                        and sector and sector in inv)
     gate, gate_src = gate_status(sym, srows, cards)
     region = "TH" if sym.upper().endswith(".BK") else "non-TH"
+    sane = (sanity_names or {}).get(sym) or {}
+    sane_flags = sane.get("flags") or []
+    sane_worst = sane.get("worst") or "clean"
 
     # run-1 fallback when no run-2 row at all
     primary_label = "run-2"
@@ -546,6 +559,10 @@ def build_draft(sym: str, *, cards, srows, flags, flags_bt, sd, obs_map,
     L.append(f"date: {today}")
     L.append('verdict: ""')
     L.append("generated_by: scripts/vi-assess.py")
+    if sane_flags:
+        L.append("sanity_worst: " + sane_worst)
+        L.append("sanity_flags: " + json.dumps(
+            sorted({f["check"] for f in sane_flags})))
     L.append("---")
     L.append("")
     L.append(f"# VI assessment — {sym}")
@@ -667,6 +684,24 @@ def build_draft(sym: str, *, cards, srows, flags, flags_bt, sd, obs_map,
             L.append("- No severity flags fired.")
         if infos:
             L.append(f"- Info signals (not flags): {', '.join(infos)}")
+    if sane_flags:
+        noninfo = [f for f in sane_flags if f["severity"] != "info"]
+        shown, n_infos = noninfo[:4], len(sane_flags) - len(noninfo)
+        extra = []
+        if len(noninfo) > len(shown):
+            extra.append(f"+{len(noninfo) - len(shown)} more")
+        if n_infos:
+            extra.append(f"+{n_infos} info")
+        L.append(f"- score_sanity: worst={sane_worst} — " + "; ".join(
+            f"`{f['check']}`[{f['severity']}] {f['detail'][:70]}"
+            for f in shown)
+            + ("; " + ", ".join(extra) if extra else "")
+            + " (scorer-sanity harness; degenerate = do not trust "
+              "the score)")
+    else:
+        L.append("- score_sanity: clean — bounds/plausibility/drift "
+                 "checks all pass (or name not in a committed "
+                 "scorecard)")
     bt_line = flags_backtest_line(flags_bt,
                                   (flags_name or {}).get("worst_severity"))
     if bt_line:
@@ -704,6 +739,7 @@ def build_draft(sym: str, *, cards, srows, flags, flags_bt, sd, obs_map,
         "inverted": is_inverted, "gate": gate,
         "score": prim.get("score"),
         "worst_flag": (flags_name or {}).get("worst_severity"),
+        "sanity_worst": sane_worst,
         "holding": sym in holdings,
     }
     return "\n".join(L), index_row
@@ -740,6 +776,7 @@ def main() -> int:
     flags = load_flags()
     flags_bt = load_flags_backtest()
     sd = load_sector_decay()
+    sanity_names = load_sanity()
     obs_map = load_obs()
     holdings = set(load_ledger_positions())
 
@@ -787,7 +824,7 @@ def main() -> int:
             sym, cards=cards, srows=srows, flags=flags,
             flags_bt=flags_bt, sd=sd, obs_map=obs_map, meta=meta,
             supp_map=supp_map, allow_fetch=allow_fetch,
-            holdings=holdings, today=today)
+            holdings=holdings, today=today, sanity_names=sanity_names)
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", sym)
         fname = outdir / f"{safe}-{today}.md"
         fname.write_text(text)
@@ -813,6 +850,11 @@ def main() -> int:
             note = "⚠ inverted-sector gated name — extra skepticism"
         elif r["inverted"]:
             note = "inverted sector"
+        if r.get("sanity_worst") in ("error", "degenerate"):
+            note = (note + "; " if note else "") + \
+                f"⚠ sanity={r['sanity_worst']} — score untrusted"
+        elif r.get("sanity_worst") == "warn" and not note:
+            note = "sanity warn"
         L.append(f"| {r['file']} | {r['sym']} | {r['sector']} | "
                  f"{'YES' if r['inverted'] else 'no'} | "
                  f"{'YES' if r['gate'] else ('no' if r['gate'] is False else '—')} | "
