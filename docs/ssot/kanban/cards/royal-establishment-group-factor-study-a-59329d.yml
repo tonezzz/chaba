@@ -1,7 +1,7 @@
 id: royal-establishment-group-factor-study-a-59329d
 title: 'Royal/establishment-group factor study: are SCB/SCG-type firms measurably more reliable?'
-column: doing
-updated: 2026-12-15 23:21
+column: review
+updated: 2026-12-15 23:25
 priority: medium
 tags:
 - set
@@ -42,7 +42,7 @@ spec: 'Tony directive 2026-12-15: ''I also believe that SCB and other royal comp
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -52,10 +52,12 @@ action:
     conflict_sig: e08f94a80087|docs/reports/assessments/IRPC.BK-2026-12-15.md, docs/reports/assessments/SCC.BK-2026-12-15.md,
       docs/reports/assessments/index-2026-12-15.md
     merge_err: 2026-12-15 16:29
-  result: 'exit=0 20261215-115306-tony-directive-2026-12-15-i-al/transcript.json | devin-task-20261215-115306-tony-directive-2026-12-15-i-al.service:
-    Consumed 4min 6.474s CPU time over 39min 36.097s wall clock time, 1.1G memory peak, 810.7M memory swap peak.'
+  result: 'exit=0 ocal/share/devin-dispatch/tasks/20261215-231916-tony-directive-2026-12-15-i-al/transcript.json
+    | devin-task-20261215-231916-tony-directive-2026-12-15-i-al.service: Consumed 38.781s CPU time over 2min 14.986s
+    wall clock time, 1G memory peak.'
   runner: tony-omen
   task_id: 20261215-231916-tony-directive-2026-12-15-i-al
+  verified: true
 ref: OPS-2526
 comms:
 - at: 2026-12-15 11:50
@@ -266,9 +268,31 @@ comms:
     (kept richer IRPC/SCC drafts, regenerated index as 13-draft union). All deliverables intact: docs/reports/royal-group-factor-2026-12-15.{md,json},
     group-map CSV, scripts/royal-group-study.py, 10 vi-assess drafts. Findings unchanged: H1 no uniform premium,
     H2 lower risk supported, H3 NOT insulated (underperformed on 6/8 stress events), H4 mixed (SCB cleanest).'
+- at: 2026-12-15 23:25
+  from: tony-omen
+  text: 'finished (ok): exit=0 ocal/share/devin-dispatch/tasks/20261215-231916-tony-directive-2026-12-15-i-al/transcript.json
+    | devin-task-20261'
+- at: 2026-12-15 23:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 23:25
+  from: chaba
+  text: pushed dispatch/20261215-231916-tony-directive-2026-12-15-i-al to origin
+- at: 2026-12-15 23:25
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 124.6s)
+- at: 2026-12-15 23:25
+  from: chaba
+  text: auto-merged cda394c7 (dispatch/20261215-231916-tony-directive-2026-12-15-i-al) → origin/master
+- at: 2026-12-15 23:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-231916-tony-directive-2026-12-15-i-al,
+    branch dispatch/20261215-231916-tony-directive-2026-12-15-i-al'
 claim:
   since: 2026-12-15 23:18
-  session: 20261215-231916-tony-directive-2026-12-15-i-al
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/20261215-115306-tony-directive-2026-12-15-i-al: 2 commit(s) conflict with
