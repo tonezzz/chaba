@@ -69,7 +69,10 @@ Empirical-CDF scorer (OPS-2437 Phase A, 2026-12-15): same residual
 construction, empirical exceedance freq over ALL train residuals —
 resolves jump thresholds below the GPD's ~top-5% floor; output adds
 p_emp_h*, score_emp_h*, streak_emp_h* and score_ens3_h* (3-way
-percentile mean; score_ens stays the 2-way series).
+percentile mean; score_ens stays the 2-way series). Mid-tier emp
+columns (OPS-2437 Phase B): p_emp_t{010,015}_h*, score_/streak_ same
+pattern at fixed 1.0%/1.5% thresholds — magnitude resolution below
+the 2.5% tail; single-model, no ensemble.
 Point-in-time only: every feature at t uses data <= t; labels use t+1..t+h.
 
 Evaluation (pooled OOS across walk-forward months):
@@ -149,6 +152,11 @@ KNN_LOOKBACK = 1260
 EVT_Q = 0.95          # residual-tail quantile for the GPD threshold
 EVT_MIN_OBS = 200     # min finite train residuals to attempt a fit
 EVT_MIN_EXCESS = 30   # min excesses above u_e for a stable GPD fit
+# Empirical-CDF magnitude tiers (OPS-2437 Phase B): fixed thresholds
+# below the 2.5% production tail. Evidence: top-decile lift 1.5-2.9 at
+# 1.0-1.5% surviving era splits; emp beat every feature model (LR/HGB)
+# at every tier on both legs. thr 0.5% failed the era-split gate.
+EMP_MID_TIERS = (0.01, 0.015)
 
 FRED_SERIES = {
     # id -> (feature prefix, level+delta20?)
@@ -732,7 +740,8 @@ def evt_walk_forward(df, ret_col, label, horizon, from_month=None):
     return preds
 
 
-def emp_walk_forward(df, ret_col, label, horizon, from_month=None):
+def emp_walk_forward(df, ret_col, label, horizon, from_month=None,
+                     thr_override=None):
     """Empirical-CDF vol-conditioned hazard — OPS-2437 Phase-A winner.
 
     Same monthly walk-forward cadence and vol-standardized residual
@@ -757,6 +766,8 @@ def emp_walk_forward(df, ret_col, label, horizon, from_month=None):
     else:
         thr = UP_JUMP
         e = ret / (rv20 + 1e-9)
+    if thr_override is not None:
+        thr = float(thr_override)
 
     months = pd.Series(df.index).dt.to_period("M").unique()
     if from_month is not None:
@@ -1275,6 +1286,65 @@ def main():
                            "p", "y"),
         }
 
+    # ---- emp-CDF mid-tier scores (OPS-2437 Phase B) ----
+    # Fixed 1.0%/1.5% thresholds below the 2.5% production tail.
+    # Metrics vs on-the-fly tier labels go to report["emp_mid_tiers"],
+    # NOT report["models"] — the "|h{h}|" key pattern there feeds the
+    # primary-score selection and a mid-tier score must never become
+    # the production primary for the tail label.
+    direction = "abs" if LABEL == "abs2" else LABEL
+    sdir = df[RET_COL]
+    if direction == "abs":
+        sdir = sdir.abs()
+    elif direction == "dn":
+        sdir = -sdir
+    report["emp_mid_tiers"] = {}
+    for t in EMP_MID_TIERS:
+        ttag = f"t{int(round(t * 1000)):03d}"
+        for h in HORIZONS:
+            fwd = sdir.shift(-1)[::-1].rolling(h).max()[::-1]
+            ytier = (fwd > t).astype(float)
+            ytier.iloc[-h:] = np.nan
+            key = f"EMPT|{ttag}|h{h}|emp"
+            ckpt = data / (f"jump_hazard_preds_{TAG}_EMP_{ttag}"
+                           f"_h{h}_emp.csv")
+            if ckpt.exists():
+                p_old = pd.read_csv(ckpt, parse_dates=["date"]
+                                    ).set_index("date").iloc[:, 0]
+                p_old.index = pd.DatetimeIndex(p_old.index)
+                if len(p_old):
+                    redo = (p_old.index.max()
+                            + pd.Timedelta(days=1)).to_period("M")
+                    cutoff = redo.start_time
+                    p_new = emp_walk_forward(
+                        df, RET_COL, LABEL, h, from_month=redo,
+                        thr_override=t)
+                    p = pd.concat(
+                        [p_old[p_old.index < cutoff],
+                         p_new.dropna()]).sort_index()
+                    print(f"  [ckpt+] {key}: {len(p_old)} old + "
+                          f"{int(p_new.notna().sum())} new preds")
+                else:
+                    p = emp_walk_forward(df, RET_COL, LABEL, h,
+                                         thr_override=t)
+                    print(f"  [ckpt] {key}: empty ckpt, full refit")
+            else:
+                print(f"  fitting {key} (emp-CDF mid-tier)...")
+                p = emp_walk_forward(df, RET_COL, LABEL, h,
+                                     thr_override=t)
+            pdf = pd.DataFrame({"date": p.index, "p": p.values})
+            pdf.to_csv(ckpt, index=False)
+            pc = f"p_EMP_{ttag}_h{h}_emp"
+            oos[pc] = p
+            d = pd.DataFrame({pc: p, "y": ytier})
+            report["emp_mid_tiers"][f"{ttag}|h{h}"] = {
+                "thr": t, "n_oos": int(d[pc].notna().sum()),
+                "lift": decile_lift(d.rename(columns={pc: "p", "y": "y"}),
+                                    "p", "y"),
+                "brier": brier(d.rename(columns={pc: "p", "y": "y"}),
+                               "p", "y"),
+            }
+
     # ---- primary score choice: best top-decile lift among combos ----
     # (disclosed selection; both models reported regardless)
     best = {}
@@ -1350,6 +1420,19 @@ def main():
                     out[parts3].mean(axis=1))
                 out[f"streak_ens3_h{h}"] = hot_streak(
                     out[f"score_ens3_h{h}"])
+    # mid-tier emp columns (OPS-2437 Phase B) — magnitude resolution
+    # below the 2.5% tail. Single-model columns only: no evt/LR
+    # counterpart exists at these thresholds, so no ensemble.
+    for h in HORIZONS:
+        for t in EMP_MID_TIERS:
+            ttag = f"t{int(round(t * 1000)):03d}"
+            pcol = f"p_EMP_{ttag}_h{h}_emp"
+            if pcol in oos.columns:
+                out[f"p_emp_{ttag}_h{h}"] = oos[pcol]
+                out[f"score_emp_{ttag}_h{h}"] = trailing_pct(
+                    out[f"p_emp_{ttag}_h{h}"])
+                out[f"streak_emp_{ttag}_h{h}"] = hot_streak(
+                    out[f"score_emp_{ttag}_h{h}"])
     # top-feature contributions: exact additive LR contributions from the
     # primary combo's monthly walk-forward refits (per horizon).
     report["feature_importance"] = {}
