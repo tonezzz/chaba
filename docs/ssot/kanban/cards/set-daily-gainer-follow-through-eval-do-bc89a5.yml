@@ -1,0 +1,38 @@
+id: set-daily-gainer-follow-through-eval-do-bc89a5
+title: SET daily-gainer follow-through eval — do hot-sector pops continue or revert?
+column: backlog
+updated: 2026-12-15 19:29
+tags:
+- trading-strategy-eval
+- set
+- momentum
+- event-study
+spec: 'Origin: 2026-12-15 top-gainer scan vs live theories (sector-mom12 + regime6m gate was FLAT: SET mom6m -9.0%).
+  Today''s gainers split into two phenotypes: (a) momentum continuation — GGC +3.5% (PETRO top-tercile sector, stock
+  mom6m +71%), BJCHI +2.2% (CONS rank-1 sector, stock mom6m +264%); (b) dead-cat/speculative pops — PLE +25%, TRC
+  +3.9%, RML +16.7% all with stock mom6m -30% to -55% in or out of hot sectors.
+
+
+  Test on the existing PIT panel (set_pit_stocks + set_pit_sectors.csv + set_constituents_pit.csv, same loaders
+  as research/set_sector_rotation.py):
+
+  - EVENT: stock daily return >= +3% (robustness: top-decile day, >= +5%)
+
+  - CONDITIONERS: fine-sector mom12 tercile (top/mid/bot), stock trailing-6m return sign, market regime (SET 6m
+  mom > 0 vs <= 0)
+
+  - OUTCOME: forward 1/5/21 trading-day returns, EW mean + median + hit rate, vs unconditional baseline for same
+  conditioners
+
+  - KEY QUESTION: do top-tercile-sector gainers with positive stock mom6 continue while negative-mom6 gainers revert?
+  Is there a tradeable spread (e.g. long continuation / short dead-cat)?
+
+  - COST: 0.15% convention (sf.COST); report gross and net.
+
+  - Deliverable: docs/reports/set-daily-gainer-<date>.md + .json; if edge survives, register as strategy-registry
+  candidate (wave 2).'
+ref: OPS-2601
+comms:
+- at: 2026-12-15 19:29
+  from: tony
+  text: card captured via board-api
