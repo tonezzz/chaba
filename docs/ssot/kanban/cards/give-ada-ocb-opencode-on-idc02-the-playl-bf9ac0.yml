@@ -1,7 +1,7 @@
 id: give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0
 title: Give ada-ocb (opencode on idc02) the playlive MCP — matrix deploy + serve-config wiring
 column: doing
-updated: 2026-12-15 21:50
+updated: 2026-12-15 22:07
 brief: The playlive MCP entry in idc02's ~/.config/opencode/opencode.json was dead (retired repo path, disabled
   2026-12-15 as stopgap). The canonical loader lives at ansible/files/mcp-scripts/playlive-hosts-loader.py deployed
   to ~/.config/devin/mcp-scripts/ by deploy-mcp-scripts.yml — but idc02's matrix deliberately ships only mcp-allowlist.py
@@ -162,6 +162,13 @@ comms:
 - at: 2026-12-15 21:50
   from: devin
   text: dispatch started on con01 — investigating idc02 opencode-serve config + chaba checkout paths
+- at: 2026-12-15 22:07
+  from: devin
+  text: 'DONE: idc02 matrix now ships playlive-hosts-loader.py + allowlist.playlive.json (host override, PLAYLIVE_HOSTS_FILE->~/CascadeProjects/chaba);
+    deployed via deploy-mcp-scripts.yml --limit idc02 (changed=2). ~/.config/opencode-serve/opencode.json gained
+    mcp.playlive via mcp-allowlist.py 14-tool allowlist (backup .bak-playlive-20261215; legacy ~/.config/opencode
+    entry left disabled — serve entry verified to win merge). Verified by surface: opencode run --server 100.123.163.11:4096
+    called playlive_l'
 ref: ADA-2620
 claim:
   since: 2026-12-15 21:48
