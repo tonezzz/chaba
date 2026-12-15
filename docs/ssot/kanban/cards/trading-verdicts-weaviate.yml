@@ -1,0 +1,32 @@
+id: trading-verdicts-weaviate
+title: 'Weaviate trading-verdicts collection: semantic graveyard search over all strategy verdicts'
+column: backlog
+updated: 2026-12-15 17:27
+brief: 'Index every trading verdict report (edge-exhaust-*, vi-eval-*, bench-*, candlestick, gold-regime, MAI, sector-mom12,
+  VI-TH/US) into a new Weaviate collection ''trading-verdicts'' with fields: strategy name, mechanism description,
+  universe, verdict (survivor/dead/mirage), key metrics, failure mode, date. Purpose: before proposing ANY new strategy
+  or skill, agents semantic-search ''has anything like this died?'' — the retrieval layer skill-gym slice 6 needs.
+  Feeds proposer model + prevents re-running dead families under new names.'
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- weaviate
+- rag
+- graveyard
+- skill-gym
+spec: 'On idc03 (weaviate at 100.123.163.11:8084). Reuse mcp-weaviate hybrid search pattern (BM25+MiniLM). Sources:
+  docs/reports/edge-exhaust/*.md, docs/reports/vi-eval-*.md, card comms verdicts, ~/set-eval/paper/*.json summaries
+  on tony-dell (scp the JSONs). Write scripts/board/trading-verdicts-index.py (ingest + upsert by strategy slug).
+  Expose via existing search_kb-style tool or a small /trading-search endpoint. Verify: query ''momentum small cap''
+  returns mom6 RETIRE + MAI dual-mom DEMOTE; query ''quality scoring'' returns vi-eval pillar findings.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+ref: OPS-2581
+comms:
+- at: 2026-12-15 17:27
+  from: devin
+  text: card captured via board-api
