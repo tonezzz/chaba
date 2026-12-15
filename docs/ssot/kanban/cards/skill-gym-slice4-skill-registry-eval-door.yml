@@ -1,0 +1,32 @@
+id: skill-gym-slice4-skill-registry-eval-door
+title: Skill gym slice 4 - versioned skill files + agent-facing eval door + verifier-gated acceptance
+column: backlog
+updated: 2026-12-15 14:57
+brief: Slices 1-3 built the evaluation harness (vi-evaluate.py, stats layer, monthly job). Nothing lets an agent
+  submit a skill and get a verdict. Build the skill registry schema, the eval door, and wire acceptance to the existing
+  DSR/sealed-OOS/promotion bars.
+priority: high
+program: trading-skill-gym
+tags:
+- trading
+- agents
+- skill-gym
+- vi-quant
+- research
+spec: 'Parent card: trading-skill-gym-tools-for-clawbot-herm-2eef71 (DEV-2430; Tony approved test-harness-first
+  + TH scope 2026-12-14). CONTEXT: scripts/vi-evaluate.py evaluates 13 declarative strategies through the metrics
+  contract (IC/ICIR/by-year, quintiles, portfolio sim net of 0.15/0.30% cost, bootstrap CIs, paired tests, PSR/DSR).
+  Monthly job vi-eval runs 16th 07:30. TASKS: (1) skills/*.yml schema - versioned declarative skill spec {id, version,
+  author_agent, parent_card, evidence_pointer, strategy_spec (same shape vi-evaluate consumes), provenance{episode_source,
+  created}}; loader merging skills/ into the vi-evaluate strategy set without touching the 13 builtins. (2) Eval
+  door: thin wrapper (CLI subcommand or endpoint) taking a skill file -> runs the cheap protocol-ladder stage first
+  (screen sweeps) -> returns metrics-contract JSON verdict + stage reached; full walk-forward only on screen-pass.
+  (3) Acceptance gate: skill becomes ''accepted'' only at DSR>=0.95 on the protocol ladder AND sealed-OOS pass (coordinate
+  with slice 5 if not yet built - stub the check). (4) Doc: docs/kb/skill-gym.md - how clawbot/hermes submit/eval/retrieve
+  skills. (5) First dogfood: encode dividend-owner and vi-v1-no-quality (the two eval leaders) as skill files and
+  verify identical scores through the door. Read-only on ledgers; new files under scripts/ + skills/ + docs/.'
+ref: DEV-2554
+comms:
+- at: 2026-12-15 14:57
+  from: devin
+  text: card captured via board-api
