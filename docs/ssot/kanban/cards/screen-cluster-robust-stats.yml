@@ -1,0 +1,25 @@
+id: screen-cluster-robust-stats
+title: 'Screen tooling: cluster-robust inference for overlapping signals'
+column: backlog
+updated: 2026-12-15 16:07
+brief: 'Candlestick screen (2026-12-15) showed Welch t-stats are cross-correlation inflated: 19k overlapping signals
+  treated as independent. Any factor screen with event clustering needs day-level aggregation or cluster-robust
+  SEs before p-values mean anything.'
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- stats
+- research
+spec: 'Add a shared stats helper (scripts/ or experiments/trading-strategy-eval/) computing signal edges with clustering-robust
+  inference: option A collapse to per-day mean signal returns then t-test across days; option B two-way cluster
+  by date (and symbol). Wire into candle screen driver + document for reuse. Repo + tony-dell data. Comment on edge-exhaust-program.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+ref: MED-2561
+comms:
+- at: 2026-12-15 16:07
+  from: devin
+  text: card captured via board-api
