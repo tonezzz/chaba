@@ -1,7 +1,7 @@
 id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
 title: Audit dev-kanban CMS report accuracy vs live board
 column: backlog
-updated: 2026-12-15 17:20
+updated: 2026-12-15 18:39
 priority: medium
 note: Audit discrepancies between dev-kanban page and live Kanban board card states.
 ref: AUD-1544
@@ -1095,6 +1095,9 @@ comms:
   from: local
   text: 'pub alert: card fail: audit-dev-kanban-cms-report-accuracy-vs-d94d7c on idc03 — retry-cap auto re-arms
     exhausted (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-8459b4829a98b0a3]'
+- at: 2026-12-15 18:39
+  from: tony
+  text: retry requested
 spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
   Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
   cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
@@ -1103,7 +1106,7 @@ spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at
   dev-kanban CMS page and the live board.
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -1143,7 +1146,7 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 0
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
@@ -1151,9 +1154,5 @@ action:
   sweep:
     stale_running: 2026-12-05 21:14
     zero_commit: 2026-12-12 19:31
-  result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
-    idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
-    a declared matching subject_host + mcp_debug allowlist'
-  runner: idc02
 claim:
   since: 2026-12-15 14:06
