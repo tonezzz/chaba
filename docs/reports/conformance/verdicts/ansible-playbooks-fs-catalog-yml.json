@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/fs-catalog.yml",
+  "purpose": "Weekly read-only fleet filesystem catalog (phase 2): per-host collector -> controller-side consolidation -> reports/fs-catalog + board report.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml",
+    "docs/ssot/infrastructure/ssot.jobs.yml"
+  ],
+  "strengths": [
+    "Declared in ssot.jobs.yml (id fs-catalog, idc02, Sun 07:15) with declare+render note and condition_path — declare-verify symmetry satisfied.",
+    "Read-only audit contract is explicit and correct: collector runs under --check (--check skips only consolidation), changed_when:false, unreachable hosts recorded not failed.",
+    "SSOT-declared-data tier refinement (ssot.storage/cleanup/gdrive-roots) is the right pattern — repo declarations beat name heuristics.",
+    "Controller self-detect + delegate_to:localhost run_once consolidation survives --limit (documented OPS-0019 pattern, same as process-catalog).",
+    "board_notify gated behind explicit -e board_notify=true; no secret handling.",
+    "All referenced scripts exist: scripts/ops/fs-catalog.py, fs-catalog-report.py; job SSOT doc docs/ssot/jobs/ops/2026-12-05-fs-catalog.yml present."
+  ],
+  "drift_or_risk": [],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook + 3 rubric SSOTs; yaml.safe_load parse OK; grep ssot.jobs.yml declaration + generated jobs.idc02.yml; file-existence checks for collector/report scripts and job doc"
+}

@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/hardware-census.yml",
+  "purpose": "Read-only fleet hardware + drive-health census: per-host python probe (system/block/SMART/NVMe/temps/GPU/USB) -> reports/ansible-benchmark/hardware-census/<ts>/ + trend JSONL on tony-dell.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml",
+    "docs/ssot/infrastructure/ssot.hardware.yml"
+  ],
+  "strengths": [
+    "Read-only end to end: probe is check_mode:no + changed_when:false + failed_when:false so --check --diff still yields a real report; become:true scoped to the probe only (smartctl/dmidecode need root), controller writes unprivileged.",
+    "Artifacts land in canonical reports/ansible-benchmark/hardware-census/<ts>/ per the prep-plan-apply-verify artifact contract; trend feed delegates explicitly to census_trend_host=tony-dell so history is canonical regardless of controller.",
+    "Declared in ssot.hardware.yml (Fleet Drive Health section) with runbook docs/kb/hardware-census.md and job doc docs/ssot/jobs/infrastructure/2026-12-08-hardware-census.yml.",
+    "Controller self-detect + delegate_to:localhost run_once consolidation matches the established catalog pattern (fs-catalog/process-catalog); template hardware-census-summary.j2 exists under playbooks/templates/.",
+    "Virtual-device filtering (zram/loop/dm/md/nbd/sr), SMART fallback chain (auto->sat->scsi, nvme-cli), and health grading are careful and artifact-size-conscious (raw_attrs trimmed to keep-list)."
+  ],
+  "drift_or_risk": [
+    "Weekly schedule is still backlog card hardware-census-weekly (OPS-2095): playbook is correct but history only accumulates on manual runs — tracked debt, not playbook drift.",
+    "Header blesses a bare fleet run ('a bare run probes the whole fleet in parallel') which sits loosely against target_policy 'always --limit or explicit group'; acceptable for a read-only probe and intended for scheduled fleet runs once the timer lands."
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "card", "ref": "hardware-census-weekly", "note": "existing backlog card covers the missing weekly timer — no new card needed"}
+  ],
+  "children": [],
+  "evidence": "read full playbook + rubric SSOTs + ssot.hardware.yml + job doc; yaml.safe_load parse OK; verified summary template exists; confirmed no ssot.jobs.yml entry yet (matches backlog card)"
+}
