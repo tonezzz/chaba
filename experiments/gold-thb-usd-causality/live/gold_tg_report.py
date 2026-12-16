@@ -39,7 +39,10 @@ USD_LOTS = POS["usd_lots"]        # [{"usd", "at"}, ...] held sell proceeds
 FLOOR_THB_BG = POS["floor_thb_bg"]
 
 # OPS-2420: informational jump-hazard line — latest abs2/h5 row per leg.
-# lr/evt/ens3 = score_h5 / score_evt_h5 / score_ens3_h5 percentiles.
+# lr/evt/ens3 = score_h5 / score_evt_h5 / score_ens3_h5 percentiles;
+# e=score_ext_h5, x=score_ensx_h5 appended (BEN-2588: evt saturates so
+# ext is the discriminating component; ensx=max(evt,ext) is the
+# regime-gate input). Older CSVs without ext/ensx fall back to 3-tuple.
 # evt percentile saturates at 1.0 in persistent high-vol regimes, so
 # p_evt_h5 (raw exceedance prob) is appended when it pins >=0.995.
 # Informational only: NOT part of the change signature — hazard flips
@@ -88,7 +91,13 @@ def hazard_line(today) -> str | None:
         except (KeyError, TypeError, ValueError):
             parts.append(f"{leg} n/a")
             continue
-        parts.append(f"{leg} {lr:.2f}/{evt:.2f}/{ens:.2f}")
+        seg = f"{leg} {lr:.2f}/{evt:.2f}/{ens:.2f}"
+        try:
+            seg += (f" e{float(row['score_ext_h5']):.2f}"
+                    f" x{float(row['score_ensx_h5']):.2f}")
+        except (KeyError, TypeError, ValueError):
+            pass
+        parts.append(seg)
         if evt >= 0.995:
             try:
                 sat.append(f"{leg} p_evt "
@@ -97,7 +106,8 @@ def hazard_line(today) -> str | None:
                 pass
     if not parts:
         return None
-    line = "hz abs2/h5 lr/evt/ens3 " + " | ".join(parts)
+    line = ("hz abs2/h5 lr/evt/ens3 e=ext x=ensx "
+            + " | ".join(parts))
     if sat:
         line += " (evt pinned — " + ", ".join(sat) + ")"
     return line

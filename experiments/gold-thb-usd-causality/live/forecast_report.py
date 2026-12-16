@@ -57,6 +57,32 @@ def pct(x, nd=1):
     return f"{x * 100:.{nd}f}%" if x is not None else "n/a"
 
 
+def regime_key(p):
+    """Regime-split bucket for a prediction (BEN-2588 follow-up).
+
+    Gold preds: forecast.regime + bear_comp bucket from the snapshot
+    (bear_lo <0.5 / bear_mid <0.8 / bear_hi >=0.8 — the jh_bear_score
+    thresholds). SET preds: idx_above (index vs SMA200) hostility flag.
+    Older preds without these snapshot fields fall back to the regime
+    label alone."""
+    snap = p.get("input_snapshot") or {}
+    fc = p.get("forecast") or {}
+    bear = snap.get("bear")
+    if bear is not None:
+        try:
+            b = float(bear)
+            bk = ("bear_hi" if b >= 0.8
+                  else "bear_mid" if b >= 0.5 else "bear_lo")
+        except (TypeError, ValueError):
+            bk = "bear_?"
+        return f"{fc.get('regime') or 'na'}|{bk}"
+    ia = snap.get("idx_above")
+    if ia is not None:
+        return f"idx_{'above' if ia else 'below'}"
+    # legacy theories carry regime inside input_snapshot, not forecast
+    return fc.get("regime") or snap.get("regime") or None
+
+
 def build_aggregate(preds, ress):
     """Join predictions to their resolutions; return aggregate dict."""
     by_pid = {p["prediction_id"]: p for p in preds}
@@ -104,6 +130,29 @@ def build_aggregate(preds, ress):
             elif f.get("side") == "sell":
                 c["sell_n"] += 1
                 c["sell_hit"] += int(bool(f.get("filled")))
+
+    # regime-split cells — same stats conditioned on regime context
+    # (BEN-2588: 'does the advisor work in regime X under bear Y')
+    regime_cells = {}
+    for (pid, h), r in res_by_key.items():
+        p = by_pid.get(pid)
+        if not p or r.get("status") != "resolved":
+            continue
+        rk = regime_key(p)
+        if not rk:
+            continue
+        key = (p.get("theory_id") or "?", rk, h)
+        c = regime_cells.setdefault(key, {
+            "n": 0, "hits": 0, "dec_bp": [], "fwd_ret": []})
+        c["n"] += 1
+        sc = r.get("scores") or {}
+        if sc.get("direction_correct") is not None:
+            c["hits"] += int(sc["direction_correct"])
+        oc = r.get("outcome") or {}
+        if oc.get("decision_value_bp_net") is not None:
+            c["dec_bp"].append(oc["decision_value_bp_net"])
+        if oc.get("forward_return_pct") is not None:
+            c["fwd_ret"].append(oc["forward_return_pct"])
 
     # invalid count per theory
     invalid_by_theory = {}
@@ -156,6 +205,8 @@ def build_aggregate(preds, ress):
         "cells": {f"{t}|{h}": v for (t, h), v in cells.items()},
         "level_fills": {f"{t}|{h}": v for (t, h), v
                         in lf_cells.items()},
+        "regime_cells": {f"{t}|{rk}|{h}": v for (t, rk, h), v
+                         in regime_cells.items()},
         "calibration": cal,
         "invalid_by_theory": invalid_by_theory,
         "open": open_preds,
@@ -221,6 +272,31 @@ def render_md(agg, theories):
             ss = (f"{pct(c['sell_hit'] / c['sell_n'])} (n={c['sell_n']})"
                   if c["sell_n"] else "—")
             L.append(f"| {tid} | {h} | {bs} | {ss} |")
+        L.append("")
+    # regime splits — does the advisor work in regime X under bear Y
+    if agg.get("regime_cells"):
+        L += ["## Regime splits — hit% / dec.value bp by context", "",
+              "Gold: `regime|bear_bucket` (bear_lo<0.5, mid<0.8, "
+              "hi>=0.8). SET: `idx_above`/`idx_below` SMA200. "
+              "Cells <5 flagged.", "",
+              "| theory | regime | horizon | n | hit% | mean dec bp |",
+              "|---|---|---|---|---|---|"]
+        for key in sorted(agg["regime_cells"],
+                          key=lambda k: (k.split("|")[0],
+                                         k.split("|")[1],
+                                         H_ORDER.get(k.split("|")[2],
+                                                     99))):
+            tid, rk, h = key.split("|")
+            c = agg["regime_cells"][key]
+            if not c["n"]:
+                continue
+            flag = " <5" if c["n"] < MIN_N else ""
+            hr = c["hits"] / c["n"] if c["n"] else None
+            dec = (sum(c["dec_bp"]) / len(c["dec_bp"])
+                   if c["dec_bp"] else None)
+            dec_s = f"{dec:+.1f}" if dec is not None else "n/a"
+            L.append(f"| {tid} | {rk} | {h} | {c['n']}{flag} | "
+                     f"{pct(hr)} | {dec_s} |")
         L.append("")
     # champion vs shadow
     L += ["## Champion vs shadow (theories.json)", "",
