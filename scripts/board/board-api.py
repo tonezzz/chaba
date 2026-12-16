@@ -2067,6 +2067,19 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         hide_dispatch_session(card)
         return "moved to done"
     if verb == "hold":
+        # audit 2026-12-15 S3 (board-api-claim-enforcement-gaps): hold
+        # on a live claim orphans the session — status=idle drops the
+        # card out of load_dispatch_cards (queued|starting|running|
+        # held|failed) so finish_one never sees it again, do_finish
+        # refuses (status!=running), and the devin-task unit runs to
+        # completion into a worktree nobody closes out. Refuse while a
+        # claim is live; the session must finish or be stopped first.
+        if a.get("status") in ("running", "starting", "claimed"):
+            reason = (f"hold refused — action.status="
+                      f"{a.get('status')} has a live claim; let the "
+                      "session finish or stop it first")
+            comms_add(card, frm, reason)
+            return reason
         a["status"] = "idle"
         card["column"] = "backlog"
         comms_add(card, frm, "put on hold")
@@ -2338,12 +2351,50 @@ def _unarchive_move(p: Path, card: dict) -> None:
     _ARCHIVE_INDEX["t"] = 0.0  # next lookup rebuilds (member left)
 
 
+def _claim_blocker_released(bid) -> bool:
+    """blocked_by gate for do_claim — same rule as
+    kanban-dispatch._blocker_released / runner-agent.blocker_released:
+    the blocker must be gone from the live board (a missing ref
+    releases, KNB-2104), column=done, or action.status=done without a
+    failed merge (verified is not False — dependents need its code on
+    origin). Live cards only: cards/archive/ is off-board for claim
+    gates — the runners' file check never sees it either, so an
+    archived blocker must release here too or the doors diverge.
+    Non-scalar refs can't resolve — the runners' str() lookup misses
+    them the same way, so they release."""
+    if isinstance(bid, (list, dict)):
+        return True
+    s = str(bid or "").strip()
+    if not s or "/" in s or ".." in s:
+        return True
+    p = CARD_DIR / f"{s}.yml"
+    if not p.exists():
+        # filename/id drift — scan live cards for an id:/ref: match
+        # (card_path's fallback, minus the archive index)
+        for cand in CARD_DIR.glob("*.yml"):
+            kv = _cand_id_ref(cand)
+            if kv.get("id") == s or kv.get("ref") == s:
+                p = cand
+                break
+        else:
+            return True
+    return dr.blocker_released(load(p))
+
+
 def do_claim(card: dict, body: dict) -> str:
     """Atomic first-wins claim for multi-host dispatch — runs under the
     request flock so two hosts can't both grab a queued card."""
     a = _ensure_act(card)
     if a.get("status") != "queued":
         raise ValueError(f"not claimable (status={a.get('status', 'idle')})")
+    # Claim-queue column scope (KNB-0036, audit 2026-12-15 S6): a stale
+    # queued flag on a done/review/lab card is off-queue — kanban-
+    # dispatch's claim loop and runner-agent._claimable both skip it,
+    # so the atomic door must refuse it too.
+    if card.get("column") not in ("backlog", "doing"):
+        raise ValueError(
+            f"not claimable — column {card.get('column') or '(unset)'} "
+            "is off the claim queue")
     human = queue_wait_reason(card)
     if human:
         raise ValueError(f"not claimable ({human})")
@@ -2387,6 +2438,63 @@ def do_claim(card: dict, body: dict) -> str:
     pinned = a.get("host")
     if pinned and dr.canon_host(pinned) != dr.canon_host(host):
         raise ValueError(f"card is pinned to {pinned}")
+    # Claim-gate parity (audit 2026-12-15 S6 — board-api-claim-
+    # enforcement-gaps): /claim is the atomic first-wins door for the
+    # whole runner fleet, but it only enforced status/human-lane/
+    # envelope/cap/host-pin — a buggy or stale runner could claim a
+    # blocked_by-held, wrong-host, or fleet-unclaimable card first and
+    # lock out the honest hosts that could serve it. Replicate the
+    # gates kanban-dispatch's claim loop and runner-agent._claimable
+    # apply before they ever POST here. All read-only refusals — they
+    # run before any claim mutation.
+    runner_pin = str(a.get("runner") or "").strip()
+    if runner_pin and dr.canon_host(runner_pin) != dr.canon_host(host):
+        raise ValueError(f"not claimable — claimed on {runner_pin}")
+    th = str(a.get("target_host") or "").strip()
+    if th and dr.canon_host(th) != dr.canon_host(host):
+        raise ValueError(
+            f"not claimable — target_host={th}, claim must come from it")
+    bid = card.get("blocked_by")
+    if bid and not _claim_blocker_released(bid):
+        raise ValueError(f"not claimable — blocked_by {bid} not released")
+    fleet = dr.fleet_capabilities()
+    if fleet:
+        # Per-host contract: served types + capability labels from the
+        # declared runner_fleet prose — the trust anchor; a claim body
+        # can't self-declare labels. An undeclared host can't prove
+        # labels, so labeled work refuses; unlabeled work passes
+        # (fleet prose lags onboarding — don't wedge new hosts).
+        fh = {dr.canon_host(h): h for h in fleet}.get(dr.canon_host(host))
+        typ = str(a.get("type") or "dispatch")
+        needs = set(a.get("labels") or [])
+        if fh is None:
+            if needs:
+                raise ValueError(
+                    f"not claimable — host {host} is not in the "
+                    "declared runner fleet — cannot prove labels "
+                    f"{sorted(needs)}")
+        else:
+            ent = fleet[fh]
+            types = ent.get("types") or {"dispatch"}
+            if typ not in types:
+                raise ValueError(
+                    f"not claimable — host {host} serves "
+                    f"{sorted(types)}, not {typ}")
+            have = ent.get("labels") or set()
+            miss = sorted(needs - have)
+            if miss:
+                raise ValueError(
+                    f"not claimable — host {host} lacks labels {miss} "
+                    f"(declared: {sorted(have)})")
+    # Fleet-wide satisfiability — no declared runner can serve this
+    # card at all (label union / served types / pins naming no
+    # declared runner / executor naming nothing). push_probe stays
+    # None: a network probe under the card flock is the convoy rule's
+    # enemy, and unproven push never flags alone anyway.
+    gap = dr.unsatisfiable_reasons(card, fleet=fleet, local_host=host)
+    if gap:
+        raise ValueError("not claimable — no declared runner can serve: "
+                         + "; ".join(gap))
     # Claim-time JEV routing metadata is written atomically with the
     # first-wins claim, so every remote claimer preserves the lane/model.
     lane = str(body.get("lane") or "").strip()

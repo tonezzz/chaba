@@ -381,12 +381,17 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         kd.DISPATCH = str(self.launcher)
         # host/policy probes that must not leak into the test env
         self._saved_push_capable = kd.push_capable
+        self._saved_push_capable_locked = kd.push_capable_locked
         self._saved_load_policy = kd.load_policy
         self._saved_active = kd.active_tasks
         self._saved_flush = kd._flush_notify
         self._saved_preflight = kd.wc.preflight
         self._saved_fleet = kd.dr.fleet_capabilities
         kd.push_capable = lambda repo: True
+        # audit S9: the in-flock claim path reads push_capable_locked
+        # (None = defer, never probe) — delegate so push_capable
+        # overrides in the tests still drive the real gate
+        kd.push_capable_locked = lambda repo: kd.push_capable(repo)
         kd.load_policy = lambda: {"kill_switch": str(self.tmp / "no-kill")}
         kd.active_tasks = lambda: 0
         kd._flush_notify = lambda: None
@@ -407,6 +412,7 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         for k, v in self._saved.items():
             setattr(kd, k, v)
         kd.push_capable = self._saved_push_capable
+        kd.push_capable_locked = self._saved_push_capable_locked
         kd.load_policy = self._saved_load_policy
         kd.active_tasks = self._saved_active
         kd._flush_notify = self._saved_flush

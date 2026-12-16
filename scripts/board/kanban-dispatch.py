@@ -707,6 +707,19 @@ def load_card(path: Path) -> dict:
     return card
 
 
+def _blocker_released(blocker_id: str) -> bool:
+    """blocked_by gate: released when the blocker card finished without
+    a failed merge (dependents need its code on origin), or when a
+    manual blocker was closed (column=done). Missing file = released
+    (KNB-2104). The release predicate itself lives in
+    dispatch_repos.blocker_released — shared with runner-agent and
+    board-api do_claim so the three gates can't drift."""
+    bp = CARD_DIR / f"{blocker_id}.yml"
+    if not bp.exists():
+        return True
+    return dr.blocker_released(load_card(bp))
+
+
 def load_dispatch_cards(card_dir: Path | None = None,
                         cache_path: Path | None = None) -> list:
     if card_dir is None:

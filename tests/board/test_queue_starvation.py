@@ -538,7 +538,8 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
             for cid, fields in cards:
                 _write_card(Path(td), cid, **fields)
             saved = (m.load_policy, m.overloaded, m.active_tasks,
-                     m.push_capable, m.start_pending)
+                     m.push_capable, m.push_capable_locked,
+                     m.start_pending)
             started = []
             m.load_policy = lambda: {
                 "kill_switch": str(Path(td) / "k"),
@@ -546,6 +547,9 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
             m.overloaded = lambda: False
             m.active_tasks = lambda: 0
             m.push_capable = lambda repo: True
+            # audit S9: in-flock claims read push_capable_locked —
+            # delegate so the probe mock still drives the gate
+            m.push_capable_locked = lambda repo: m.push_capable(repo)
             m.start_pending = lambda p: (started.append(p.stem)
                                          or "started")
             try:
@@ -554,7 +558,8 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
                     m.main()
             finally:
                 (m.load_policy, m.overloaded, m.active_tasks,
-                 m.push_capable, m.start_pending) = saved
+                 m.push_capable, m.push_capable_locked,
+                 m.start_pending) = saved
             cards_out = {}
             for p in Path(td).glob("*.yml"):
                 cards_out[p.stem] = yaml.safe_load(p.read_text())

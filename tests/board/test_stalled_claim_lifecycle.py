@@ -169,11 +169,19 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.api.do_claim(c, {"host": "mn01"})
         self.assertEqual(c["action"]["repo"], "ada-voice")
 
-    def test_claim_from_review_moves_doing(self):
-        c = {"id": "lc-claim2", "column": "review", "comms": [],
-             "action": {"type": "dispatch", "status": "queued"}}
-        self.api.do_claim(c, {"host": "mn01"})
-        self.assertEqual(c["column"], "doing")
+    def test_claim_from_review_refused_off_queue(self):
+        # KNB-0036 column scope (audit 2026-12-15 S6): a stale queued
+        # flag on a review/done card is off the claim queue — the same
+        # scope kanban-dispatch's claim loop and runner-agent._claimable
+        # enforce. Only backlog/doing cards are claimable.
+        for col in ("review", "done", "lab"):
+            c = {"id": f"lc-claim-{col}", "column": col, "comms": [],
+                 "action": {"type": "dispatch", "status": "queued"}}
+            with self.assertRaises(ValueError) as ctx:
+                self.api.do_claim(c, {"host": "mn01"})
+            self.assertIn("off the claim queue", str(ctx.exception))
+            self.assertEqual(c["action"]["status"], "queued")
+            self.assertNotIn("runner", c["action"])
 
     def test_claim_refused_at_attempt_cap_parks_card(self):
         # A capped claim must park the card, not just refuse it: a card
