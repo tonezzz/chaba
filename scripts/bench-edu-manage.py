@@ -387,6 +387,10 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
             if create_guard is not None and not create_guard(topic):
                 return {"error": "lesson_create rejected: topic outside "
                                  f"task scope: {topic}"}
+            if norm(topic).startswith("ada nest"):
+                return {"error": "lesson_create rejected: hub-family topics "
+                                 "must be hyphenated (ada-nest-<topic>); "
+                                 f"retry with hyphenated topic, not {topic!r}"}
             return store.create(topic,
                                 level=str(args.get("level", "intro")),
                                 source=str(args.get("source", "voice")),
@@ -403,16 +407,23 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                                  "and copy the slug verbatim "
                                  "(lesson-[0-9a-f]{12}); never derive or "
                                  "invent a slug from the topic"}
-            create_guard = getattr(store, "_create_guard", None)
-            if create_guard is not None:
+            update_guard = getattr(store, "_update_guard", None) \
+                or getattr(store, "_create_guard", None)
+            if update_guard is not None:
                 recs = getattr(store, "recs", {})
                 current = recs.get(slug, {}) if isinstance(recs, dict) else {}
                 current_topic = str(current.get("topic", ""))
                 proposed_topic = str(args.get("topic") or current_topic)
-                if current_topic and not create_guard(current_topic):
+                if args.get("topic") and norm(str(args.get("topic"))) \
+                        .startswith("ada nest"):
+                    return {"error": "lesson_update rejected: hub-family "
+                                     "topics must be hyphenated "
+                                     "(ada-nest-<topic>); retry with "
+                                     "hyphenated topic"}
+                if current_topic and not update_guard(current_topic):
                     return {"error": "lesson_update rejected: existing topic "
                                      f"outside task scope: {current_topic}"}
-                if proposed_topic and not create_guard(proposed_topic):
+                if proposed_topic and not update_guard(proposed_topic):
                     return {"error": "lesson_update rejected: proposed topic "
                                      f"outside task scope: {proposed_topic}"}
             return store.update(slug,
@@ -1274,16 +1285,23 @@ def run_agent_task(lane, task, store, store_aware=False):
     if task["type"] == "transcript":
         keep = task.get("keep", [])
 
-        def _create_in_scope(topic: str, keep=keep) -> bool:
+        def _in_scope(topic: str, actions, keep=keep) -> bool:
             return any(
                 topic_matches(topic, g.get("match", []))
                 for g in keep
-                if g.get("action") in ("create", "hub_create")
+                if g.get("action") in actions
             )
 
-        store._create_guard = _create_in_scope
-    else:
+        store._create_guard = lambda topic: _in_scope(
+            topic, ("create", "hub_create"))
+        store._update_guard = lambda topic: _in_scope(
+            topic, ("create", "update", "hub_create"))
+    elif task["type"] == "ops":
         store._create_guard = lambda _topic: False
+        store._update_guard = lambda _topic: True
+    else:  # recall
+        store._create_guard = lambda _topic: False
+        store._update_guard = lambda _topic: False
 
     if task["type"] == "transcript":
         msg = TRANSCRIPT_INSTR % task["transcript"]
