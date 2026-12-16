@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-16 11:27
+updated: 2026-12-16 12:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -4513,5 +4513,26 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:6), now green.'
   req: jhs-idc03-ops-health-report-rec-e5
+- at: 2026-12-16 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse;
+    consecutive-failures:3 — journal: 131 attempt(s), 22 success(es), consec-fail=3 — last error: ''{"ok": true,
+    "job": "kanban-sync", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error": "'''
+  req: jhs-idc03-kanban-sync-new-e19
+- at: 2026-12-16 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-tony (Media inbox page family (tony lane))
+    — consecutive-failures:4 — journal: 131 attempt(s), 20 success(es), consec-fail=4 — last error: ''{"ok": true,
+    "job": "media-inbox-update-tony", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "m'''
+  req: jhs-idc03-media-inbox-update-tony-new-e2
+- at: 2026-12-16 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:4
+    — journal: 130 attempt(s), 25 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "ops-health-report",
+    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_er'''
+  req: jhs-idc03-ops-health-report-new-e5
 action:
   status: done
