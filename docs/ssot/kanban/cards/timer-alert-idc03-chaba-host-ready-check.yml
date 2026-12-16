@@ -880,6 +880,11 @@ comms:
 - at: 2026-12-16 13:03
   from: chaba
   text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-16 13:03
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2)'
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
@@ -929,15 +934,16 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797400953.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-host-ready-check-1797400953.service'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-14 16:18
-    zero_commit: 2026-12-14 16:18
-  queued_at: 1797400992
+    zero_commit: 2026-12-16 13:03
+  queued_at: 1797401013
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797400953.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-host-ready-check-1797400953.service:
     Failed with result'
+  verified: false
 claim:
   since: 2026-12-16 13:02
 awaiting_action: true
