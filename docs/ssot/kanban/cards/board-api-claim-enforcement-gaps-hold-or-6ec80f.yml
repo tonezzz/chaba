@@ -1,7 +1,7 @@
 id: board-api-claim-enforcement-gaps-hold-or-6ec80f
 title: board-api claim enforcement gaps — hold orphans live sessions, /claim skips blocked_by/labels/column scope
 column: doing
-updated: 2026-12-16 10:11
+updated: 2026-12-16 10:40
 tags:
 - dispatch
 - board-api
@@ -56,6 +56,13 @@ comms:
   text: dispatch started — audited board-api.py do_action(hold)/do_claim vs kanban-dispatch+runner-agent gates;
     also found _blocker_released was deleted entirely by the S10 dedup (060c372) — kanban-dispatch would NameError
     on any blocked_by card; restoring it via shared dr.blocker_released
+- at: 2026-12-16 10:40
+  from: devin
+  text: S3+S6 implemented + tested. hold refuses on live claims (running/starting/claimed) with comms note; do_claim
+    now enforces column scope (backlog/doing), runner/target_host pins, action.labels+types vs declared fleet, blocked_by
+    release, and dr.unsatisfiable_reasons. Also restored _blocker_released in kanban-dispatch (S10 dedup left a
+    live NameError) as a thin wrapper over new shared dr.blocker_released. New tests/board/test_board_api_claim_gates.py
+    (25 tests); fixed stale S9 push_capable_locked +
 action:
   type: dispatch
   status: running
