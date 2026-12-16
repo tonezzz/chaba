@@ -2135,6 +2135,22 @@ def fleet_capabilities(ssot: Path | None = None) -> dict:
     return fleet
 
 
+def blocker_released(card: dict | None) -> bool:
+    """blocked_by release predicate shared by every claim gate —
+    kanban-dispatch._blocker_released, runner-agent.blocker_released
+    and board-api do_claim all mean the same thing: the blocker
+    finished without a failed merge (dependents need its code on
+    origin), or a manual blocker was closed (column=done). A blocker
+    that resolves to no card releases too (KNB-2104) — callers pass
+    None/{} for the missing case."""
+    if not card:
+        return True
+    if card.get("column") == "done":
+        return True
+    a = _act(card)
+    return a.get("status") == "done" and a.get("verified") is not False
+
+
 def unsatisfiable_reasons(card: dict, fleet: dict | None = None,
                           local_host: str = "",
                           push_probe=None) -> list:

@@ -435,10 +435,15 @@ class StartTaskContractTest(unittest.TestCase):
                        ("OPENCODE_LANES", "DISPATCH", "HOST")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("sh", "classify_lane", "start_opencode_lane",
-                           "dr_module", "enforce_task_limits")}
+                           "dr_module", "enforce_task_limits",
+                           "devin_lane_acquire")}
         m.DISPATCH = str(SCRIPT)
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
+        # live-API leak guard: the fleet semaphore is a real POST —
+        # a live rate-limit hold/cap fails start_task before the
+        # routing path under test runs
+        m.devin_lane_acquire = lambda cid: (True, "")
         self.calls = []
         m.sh = lambda argv, **kw: self.calls.append(argv) or _proc(
             0, "fake-tid-123\n")
@@ -1333,7 +1338,7 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertTrue(card.get("awaiting_action"))
 
     def test_claim_persists_executor_fields(self):
-        card = {"id": "c-claim",
+        card = {"id": "c-claim", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card,
                           {"host": "h1", "executor": "opencode",
@@ -1345,7 +1350,7 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertEqual(a["target_host"], "h1")
 
     def test_claim_refuses_executor_change(self):
-        card = {"id": "c-lock",
+        card = {"id": "c-lock", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued",
                            "executor": "opencode"}}
         try:
@@ -1356,7 +1361,7 @@ class BoardApiContractTest(unittest.TestCase):
         raise AssertionError("expected ValueError")
 
     def test_claim_rejects_bad_executor(self):
-        card = {"id": "c-bex",
+        card = {"id": "c-bex", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         try:
             self.mod.do_claim(card, {"host": "h1", "executor": "gandalf"})
@@ -1394,7 +1399,8 @@ class KanbanDispatchContractTest(unittest.TestCase):
                 _write_card(Path(td), cid,
                             **{"column": "backlog", **fields})
             saved = (m.load_policy, m.overloaded, m.active_tasks,
-                     m.push_capable, m.start_pending)
+                     m.push_capable, m.push_capable_locked,
+                     m.start_pending)
             self.started = []
             m.load_policy = lambda: {
                 "kill_switch": str(Path(td) / "k"),
@@ -1403,6 +1409,10 @@ class KanbanDispatchContractTest(unittest.TestCase):
             m.overloaded = lambda: False
             m.active_tasks = lambda: 0
             m.push_capable = lambda repo: True
+            # audit S9: the in-flock claim path reads the probe CACHE
+            # via push_capable_locked (None = defer, never probe) —
+            # warm it so the claim tests exercise the real gates
+            m.push_capable_locked = lambda repo: True
             m.start_pending = lambda p: (self.started.append(p.stem)
                                          or "started")
             try:
@@ -1411,7 +1421,8 @@ class KanbanDispatchContractTest(unittest.TestCase):
                     m.main()
             finally:
                 (m.load_policy, m.overloaded, m.active_tasks,
-                 m.push_capable, m.start_pending) = saved
+                 m.push_capable, m.push_capable_locked,
+                 m.start_pending) = saved
             return buf.getvalue()
 
     def test_opencode_executor_skipped(self):
@@ -2014,7 +2025,7 @@ class KkMacBoardApiTest(unittest.TestCase):
     def test_claim_persists_kk_mac_route(self):
         """The claim-time auto-route persists executor+task_class
         atomically with the claim."""
-        card = {"id": "c-kkclaim",
+        card = {"id": "c-kkclaim", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card, {"host": "h1",
                                  "executor": "kk_mac_local",
@@ -2029,7 +2040,7 @@ class KkMacBoardApiTest(unittest.TestCase):
                       "task_class": "summary"},
                      {"host": "h1", "executor": "kk_mac_local",
                       "task_class": "code_mutation"}):
-            card = {"id": "c-kkclaim-bad",
+            card = {"id": "c-kkclaim-bad", "column": "backlog",
                     "action": {"type": "dispatch", "status": "queued"}}
             try:
                 self.mod.do_claim(card, body)
@@ -2064,6 +2075,11 @@ class KkMacBoardApiTest(unittest.TestCase):
         """kanban-dispatch (devin-only claimer) never serves it — the
         card waits for a runner host, like every non-devin executor."""
         kd = _load("kanban-dispatch.py")
+        # live-API leak guard: a fresh module load resets
+        # DEVIN_LANE_ON — without this the /devin-lane status POST
+        # hits the real fleet semaphore and a live hold/cap makes
+        # main() exit before the skip log under test
+        kd.DEVIN_LANE_ON = False
         with tempfile.TemporaryDirectory() as td:
             kd.CARD_DIR = Path(td)
             kd.LOCK = Path(td) / "lock"
@@ -2076,11 +2092,15 @@ class KkMacBoardApiTest(unittest.TestCase):
                                 "task_class": "summary"})
             started = []
             saved = (kd.load_policy, kd.overloaded, kd.active_tasks,
-                     kd.push_capable, kd.start_pending)
+                     kd.push_capable, kd.push_capable_locked,
+                     kd.start_pending)
             kd.load_policy = lambda: {"kill_switch": str(Path(td) / "k")}
             kd.overloaded = lambda: False
             kd.active_tasks = lambda: 0
             kd.push_capable = lambda repo: True
+            # audit S9: in-flock claims read push_capable_locked —
+            # delegate so the probe mock still drives the gate
+            kd.push_capable_locked = lambda repo: kd.push_capable(repo)
             kd.start_pending = lambda p: (started.append(p.stem)
                                           or "started")
             try:
@@ -2089,7 +2109,8 @@ class KkMacBoardApiTest(unittest.TestCase):
                     kd.main()
             finally:
                 (kd.load_policy, kd.overloaded, kd.active_tasks,
-                 kd.push_capable, kd.start_pending) = saved
+                 kd.push_capable, kd.push_capable_locked,
+                 kd.start_pending) = saved
             self.assertIn("executor=kk_mac_local", buf.getvalue())
             self.assertEqual(started, [])
 
@@ -2233,10 +2254,16 @@ class ClaudeAutoRouteContractTest(unittest.TestCase):
                           ("opencode_bin", "push_capable", "shutil_which",
                            "sh", "dr_module", "enforce_task_limits",
                            "api", "dt_module", "claude_lane_ready",
-                           "start_opencode_lane", "classify_lane")}
+                           "start_opencode_lane", "classify_lane",
+                           "devin_lane_acquire")}
         m.DISPATCH = str(SCRIPT)
         m.CLAUDE_DISPATCH = str(REPO / "scripts/board/kanban-dispatch.py")
         m.push_capable = lambda repo: True
+        # live-API leak guard (same class as DEVIN_LANE_ON=False in the
+        # kanban-dispatch tests): the fleet semaphore is a real POST —
+        # a live rate-limit hold/cap fails start_task before the
+        # fallback path under test runs
+        m.devin_lane_acquire = lambda cid: (True, "")
         m.shutil_which = lambda name: True
         m.HOST = "testhost"
         m.LABELS = set()
@@ -2404,7 +2431,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
             "action.task_class")
 
     def test_claim_persists_claude_auto_route(self):
-        card = {"id": "c-auto",
+        card = {"id": "c-auto", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card, {"host": "h1", "executor": "claude",
                                  "task_class": "repo_fix",
@@ -2418,7 +2445,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
         """executor_source may not be stamped onto a card that already
         declares executor=claude without one — that would silently
         weaken the fail-closed contract."""
-        card = {"id": "c-decl",
+        card = {"id": "c-decl", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued",
                            "executor": "claude"}}
         self.rejects(
@@ -2428,7 +2455,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
             "invalid action executor_source")
 
     def test_claim_rejects_source_without_claude(self):
-        card = {"id": "c-dev",
+        card = {"id": "c-dev", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
@@ -2437,7 +2464,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
             "invalid action executor_source")
 
     def test_claim_rejects_bad_source_value(self):
-        card = {"id": "c-src",
+        card = {"id": "c-src", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
@@ -2447,19 +2474,19 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
 
     def test_claim_task_class_pairing(self):
         # claude pairs only with admitted claude classes
-        card = {"id": "c-tc",
+        card = {"id": "c-tc", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card, {"host": "h1", "executor": "claude",
                                  "task_class": "verify_only"})
         self.assertEqual(card["action"]["task_class"], "verify_only")
-        card2 = {"id": "c-tc2",
+        card2 = {"id": "c-tc2", "column": "backlog",
                  "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
                 card2, {"host": "h1", "executor": "claude",
                         "task_class": "summary"}),
             "claim task_class")
-        card3 = {"id": "c-tc3",
+        card3 = {"id": "c-tc3", "column": "backlog",
                  "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
