@@ -1,7 +1,7 @@
 id: board-api-claim-enforcement-gaps-hold-or-6ec80f
 title: board-api claim enforcement gaps — hold orphans live sessions, /claim skips blocked_by/labels/column scope
 column: doing
-updated: 2026-12-16 10:04
+updated: 2026-12-16 10:11
 tags:
 - dispatch
 - board-api
@@ -51,6 +51,11 @@ comms:
     stalled-claim reaper: moved doing/running ; A dispatch that finishes its edits but dies before reconcile can
     leave the work ; Every dead-claim path uses one rule: under the cap -> status=queued + column=bac; [trl-schema-and-registry]
     primer injected 8 lesson(s): `lane_'
+- at: 2026-12-16 10:11
+  from: devin
+  text: dispatch started — audited board-api.py do_action(hold)/do_claim vs kanban-dispatch+runner-agent gates;
+    also found _blocker_released was deleted entirely by the S10 dedup (060c372) — kanban-dispatch would NameError
+    on any blocked_by card; restoring it via shared dr.blocker_released
 action:
   type: dispatch
   status: running
