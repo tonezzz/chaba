@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: backlog
-updated: 2026-12-16 09:59
+column: doing
+updated: 2026-12-16 13:02
 priority: high
 tags:
 - timer-alert
@@ -689,12 +689,19 @@ comms:
 - at: 2026-12-16 09:59
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-16 10:59'
+- at: 2026-12-16 12:59
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-16 13:02
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: failed
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -736,18 +743,14 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 1
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-16 09:23
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17973899.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-bge-education-shadow-17973899.service'
-  queued_at: 1797387829
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17973899.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-bge-education-shadow-17973899.service:
     Failed with result'
-  verified: false
+  queued_at: 1797400767
   runner: idc02
-  task_id: timer-alert-idc03-chaba-bge-education-shadow-17973899
 claim:
-  since: 2026-12-16 09:58
+  since: 2026-12-16 13:02
