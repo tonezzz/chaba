@@ -1,0 +1,35 @@
+id: daily-trading-loop-phase-2-intraday-trac-d39c3e
+title: Daily trading loop Phase 2 — intraday tracking vs plan (~12:45/16:00 ICT)
+column: backlog
+updated: 2026-12-16 10:03
+tags:
+- trading-strategy-eval
+- daily-loop
+- intraday
+- phase-2
+spec: 'Continuation of OPS-2640 Phase 1 (merged: daily_loop.py brief+reconcile, trading-daily-brief.timer 08:45
+  + trading-daily-reconcile.timer 17:30 on tony-dell, journal kinds plan/reconcile, marks.jsonl trading-daily-marks/v1,
+  loop_state.json). Outcome doc: dispatch-outcome-20261216-091348-tony-directive-2026-12-16-chat.md.
+
+
+  Phase 2 spec (from OPS-2640): intraday tracking ~12:45 and ~16:00 ICT — mark open plan positions vs plan (fill
+  quality vs assumed price, unrealized P&L, invalidation hits) using set_intraday 1h archive (filenames <sym>_bk_<interval>.csv,
+  sym lowercased, ^SET.BK->set_bk). Publish ONLY on material deviation — noise policy: progress throttled, never
+  heartbeat-to-telegram; quiet checks stay in journal/marks only. ChabaGold TG via tg_send.send_gold_bot on material
+  deviations only (Tony directive: ChabaGold is the continuous review surface).
+
+
+  Extend experiments/trading-strategy-eval/daily_loop.py with a ''track'' mode + new timer(s) in ssot.jobs.yml rendered
+  on tony-dell. Respect field ownership (loop_state.json is daily_loop-owned; state.json is shadow-alerts-owned
+  — do not write it). Idempotent /publish keys.
+
+
+  Deliverable: timers active on tony-dell + one live tracking cycle evidenced in journal/marks + comms.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-2645
+comms:
+- at: 2026-12-16 10:03
+  from: tony
+  text: card captured via board-api
