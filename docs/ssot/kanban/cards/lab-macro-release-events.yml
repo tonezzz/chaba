@@ -1,7 +1,7 @@
 id: lab-macro-release-events
 title: 'Macro-release event lane: Thai trade data -> export-surprise CAR study + government-report collectors (OPS-2596
   increment 5)'
-column: doing
+column: review
 updated: 2026-12-16 09:48
 brief: Scheduled government releases (MOC monthly trade, BOT MPC, NESDC GDP) are the most predictable events we
   have — collect the data, define surprises, measure stock/FX response historically.
@@ -56,7 +56,7 @@ spec: 'Tony ask: ''Thailand export increase significantly in many areas — eval
   written (does export surprise predict sector/FX moves?).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797387629
   lane: free_lane
   lane_source: kw
@@ -67,6 +67,9 @@ action:
   task_id: 25691216-092748-tony-ask-thailand-export-incre
   sweep:
     stale_running: 2026-12-16 09:48
+  result: 'exit=0 691216-092748-tony-ask-thailand-export-incre/transcript.json | devin-task-25691216-092748-tony-ask-thailand-export-incre.service:
+    Consumed 11min 38.330s CPU time over 18min 50.559s wall clock time, 1.1G memory peak, 891.7M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-16 09:20
   from: chaba
@@ -137,7 +140,29 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691216-092748-tony-ask-thailand-export-incre no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-16 09:48
+  from: tony-dell
+  text: 'finished (ok): exit=0 691216-092748-tony-ask-thailand-export-incre/transcript.json | devin-task-25691216-092748-tony-ask-thailand-expor'
+- at: 2026-12-16 09:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-16 09:48
+  from: chaba
+  text: pushed dispatch/25691216-092748-tony-ask-thailand-export-incre to origin
+- at: 2026-12-16 09:48
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 95.4s)
+- at: 2026-12-16 09:48
+  from: chaba
+  text: auto-merged 64578d17 (dispatch/25691216-092748-tony-ask-thailand-export-incre) → origin/master
+- at: 2026-12-16 09:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691216-092748-tony-ask-thailand-export-incre,
+    branch dispatch/25691216-092748-tony-ask-thailand-export-incre'
 ref: OPS-2642
 claim:
   since: 2026-12-16 09:27
-  session: 25691216-092748-tony-ask-thailand-export-incre
+review_kind: verify
