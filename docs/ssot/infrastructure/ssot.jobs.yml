@@ -6653,10 +6653,15 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 08:10:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
   note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
     approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
-    reporter for the forecast-vs-reality ledger. forecast_resolve.py
+    reporter for the forecast-vs-reality ledger. advisor_emit.py
+    (BEN-2588) runs FIRST in the chain: regime/SET/trail-shadow
+    suggestions into predictions.jsonl + trail/set_trail state files
+    so the resolver+report see same-day emits (added 2026-12-16 —
+    emit was previously manual-only, a producer/consumer gap).
+    forecast_resolve.py
     scores matured predictions at +12h/1d/3d/5d/10d/21d/63d from lab
     CSVs (daily closes; 1h bars for 12h) and appends resolution records;
     stale/missing outcomes mark invalid after a 4d grace. 
