@@ -6403,6 +6403,70 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     append/dedupe forward accumulation before history expires. 17:15 ICT
     is after the 16:30 SET close; persistent=true catches missed days.
     Research data collection only — no alerts or trading action.'
+- id: trading-daily-brief
+  name: SET daily pre-open brief — per-strategy plan records + consolidated publish
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:45:00'
+  persistent: true
+  timeout: 10m
+  after: trading-shadow-alerts.service
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py brief --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+  note: 'Trading Strategy Evaluation Program daily loop Phase 1
+    (card daily-trading-loop-pre-open-opportunitie-726e7d, Tony
+    directive 2026-12-16) — advisory/paper only, no order path. 08:45
+    ICT sits after trading-shadow-alerts 07:45 state refresh and before
+    the 09:30 SET pre-open (after= orders behind a late catch-up run).
+    For every active registry strategy (status incubate-paper|candidate)
+    emits a structured plan record {what, when, why=which conditioners
+    fired, method=strategy id, invalidation} as kind=plan into the
+    shared trading-opportunity-journal/v1 journal.jsonl — NO-OP days
+    are explicit plans (''flat — regime gate''), never silence. Regime
+    inputs: SET mom6_126d + trailing-6m month-end regime (sector-mom12
+    gate; authoritative state = last set-sector-paper ledger row),
+    MAI dual-momentum conditioners via score_wave1.load_mai. Output:
+    board-api /publish kind=milestone (SET stocks TG topic + board
+    comms + json ledger, idempotent key daily-brief:<date>:<hash>) +
+    ChabaGold Telegram via tg_send.send_gold_bot (Tony routing
+    directive 2026-12-16; relay fallback :8919 thread 287
+    project=gold-trade) + Reports:Trading-Strategy-Evaluation-Program/
+    Journal wiki refresh (dedupe hash in loop_state.json — state.json
+    stays shadow-alerts-owned). State: ~/set-eval/shadow-alerts/
+    {journal.jsonl,loop_state.json}; log ~/set-eval/daily-loop.log.'
+- id: trading-daily-reconcile
+  name: SET daily post-close reconcile — marks, plan checks, closures, scoreboard
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 17:30:00'
+  persistent: true
+  timeout: 10m
+  after: set-intraday-collect.service
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py reconcile --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+  note: 'Trading Strategy Evaluation Program daily loop Phase 1 —
+    post-close reconciliation (same card/directive as
+    trading-daily-brief). 17:30 ICT sits after set-intraday-collect
+    17:15 lands today''s 1h bars (after= waits out a slow collect;
+    EOD fallback keeps it correct either way). Marks every open
+    journal position at today''s close — set_intraday 1h archive ->
+    EOD last close -> stored mark -> unmarked — into marks.jsonl
+    (trading-daily-marks/v1; shadow_alerts overlays these onto its
+    panel marks so the wiki ''last'' column never regresses).
+    Re-checks the morning''s plan records against post-close regime
+    (today''s index closes overlaid onto EOD inputs), appends one
+    kind=reconcile journal record per day carrying closures
+    {hit|miss|invalidated + attribution signal|regime-flip|data} and
+    the per-strategy scoreboard snapshot (hit rate, mean net vs
+    benchmark net of the same 0.15%/side cost). Publishes a
+    /publish milestone ONLY on material deviation (closures or plan
+    deviations — noise policy: quiet days stay journal+wiki+ChabaGold
+    only); ChabaGold TG + journal wiki refresh run daily regardless.
+    State/log shared with trading-daily-brief: ~/set-eval/shadow-
+    alerts/{journal.jsonl,marks.jsonl,loop_state.json},
+    ~/set-eval/daily-loop.log.'
 - id: news-event-feeds
   name: News-event candidate feeds — Google News RSS -> candidates + review digest
   host: idc03

@@ -76,6 +76,7 @@ except Exception:  # pragma: no cover - import guard for scratch runs
 
 STATE_SCHEMA = "trading-shadow-alerts-state/v1"
 JOURNAL_SCHEMA = "trading-opportunity-journal/v1"
+MARKS_SCHEMA = "trading-daily-marks/v1"
 WIKI_JOURNAL_TITLE = "Reports:Trading-Strategy-Evaluation-Program/Journal"
 WIKI_JOURNAL_URL = ("https://wiki.surf-thailand.com/index.php?title="
                     "Reports:Trading-Strategy-Evaluation-Program/Journal")
@@ -300,6 +301,83 @@ def journal_read(state_dir: Path) -> list[dict]:
             except ValueError:
                 continue
     return out
+
+
+# --- daily marks (written by daily_loop.py reconcile; read here so the
+# wiki 'last' column never regresses to yesterday's EOD after an
+# intraday-sourced mark landed) -----------------------------------------
+
+def marks_append(state_dir: Path, marks: list[dict]) -> None:
+    if not marks:
+        return
+    state_dir.mkdir(parents=True, exist_ok=True)
+    with open(state_dir / "marks.jsonl", "a") as f:
+        for m in marks:
+            f.write(json.dumps({"schema": MARKS_SCHEMA, **m},
+                               ensure_ascii=False) + "\n")
+
+
+def marks_latest(state_dir: Path) -> dict:
+    """{(strategy_id, ticker): record} — latest dated mark wins;
+    unmarked (close=None) records never shadow a real mark."""
+    p = state_dir / "marks.jsonl"
+    out = {}
+    if not p.exists():
+        return out
+    for ln in p.read_text().splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if r.get("close") is None:
+            continue
+        key = (r.get("strategy_id"), r.get("ticker"))
+        if key[0] is None or key[1] is None:
+            continue
+        cur = out.get(key)
+        if cur is None or str(r.get("date")) >= str(cur.get("date")):
+            out[key] = r
+    return out
+
+
+def overlay_marks(panel_marks: dict, state_dir: Path,
+                  panel_asof: str | None) -> dict:
+    """Stored daily marks (daily_loop reconcile, intraday-sourced) win
+    over the EOD panel mark when they are at least as fresh."""
+    out = dict(panel_marks)
+    for (sid, tk), m in marks_latest(state_dir).items():
+        if panel_asof and str(m.get("date")) < str(panel_asof):
+            continue
+        try:
+            out[(sid, tk)] = float(m["close"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def eod_mark(data_dir: Path, ticker) -> float | None:
+    """Latest EOD close for a journal ticker — cheap per-file read, no
+    panel load. set100_stocks first (the basket universe), set50_stocks
+    fallback, mai.csv for the MAI index pseudo-ticker."""
+    data_dir = Path(data_dir)
+    t = str(ticker).upper()
+    if t == "MAI":
+        p = data_dir / "mai.csv"
+    else:
+        p = data_dir / "set100_stocks" / f"{t}.csv"
+        if not p.exists():
+            p = data_dir / "set50_stocks" / f"{t}.csv"
+    if not p.exists():
+        return None
+    try:
+        df = pd.read_csv(p)
+        v = float(df["close"].astype(float).iloc[-1])
+        return v if np.isfinite(v) and v > 0 else None
+    except Exception:
+        return None
 
 
 def _jid(strategy_id: str, kind: str, as_of: str, key: str) -> str:
@@ -668,7 +746,12 @@ def _fold_journal(records: list[dict]) -> list[dict]:
                                  "at", "action")})
             if r.get("detail"):
                 cur.setdefault("detail", {}).update(r["detail"])
-            if r.get("kind") == "exit" or r.get("status") == "closed":
+            # only position-family records fold into 'position' —
+            # plan/reconcile journal records keep their own kind even
+            # when they carry status=closed.
+            if r.get("kind") in ("entry", "exit", "position") and \
+                    (r.get("kind") == "exit" or
+                     r.get("status") == "closed"):
                 cur["kind"] = "position"
     return [folded[j] for j in order]
 
@@ -682,10 +765,23 @@ def _fmt_pct(v) -> str:
         return "—"
 
 
+def _wiki_cell(v, limit=90) -> str:
+    s = "" if v is None else str(v)
+    s = s.replace("|", "\\|").replace("\n", " ")
+    return s if len(s) <= limit else s[: limit - 1] + "…"
+
+
 def render_journal_page(records: list[dict], marks: dict) -> str:
     folded = _fold_journal(records)
+    # kind buckets: position records drive the open/resolved tables;
+    # plan (daily_loop brief) and reconcile (daily_loop post-close)
+    # records get their own sections — they are not positions.
+    pos = [r for r in folded
+           if r.get("kind") in ("entry", "exit", "position")]
+    plans = [r for r in folded if r.get("kind") == "plan"]
+    recons = [r for r in folded if r.get("kind") == "reconcile"]
     open_rows, closed_rows = [], []
-    for r in folded:
+    for r in pos:
         det = r.get("detail") or {}
         out = r.get("outcome") or {}
         sid, tk = r.get("strategy_id"), r.get("ticker")
@@ -724,19 +820,57 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
          ).append(row_open if r.get("status") == "open"
                   else row_closed)
     n_open = len(open_rows)
+    # daily-loop sections: latest plan date's plans + latest reconcile's
+    # scoreboard snapshot (carried inside the reconcile journal record,
+    # so every renderer sees identical content).
+    plan_days = sorted({str(r.get("as_of")) for r in plans
+                        if r.get("as_of")})
+    latest_plan_day = plan_days[-1] if plan_days else None
+    plan_rows = []
+    if latest_plan_day:
+        for r in plans:
+            if str(r.get("as_of")) != latest_plan_day:
+                continue
+            det = r.get("detail") or {}
+            plan_rows.append("| " + " | ".join([
+                str(r.get("god") or r.get("strategy_id") or ""),
+                _wiki_cell(det.get("what"), 110),
+                _wiki_cell(det.get("when"), 70),
+                _wiki_cell(det.get("why"), 110),
+                _wiki_cell(det.get("invalidation"), 90),
+            ]) + " |")
+    recon = recons[-1] if recons else None
+    recon_det = (recon or {}).get("detail") or {}
+    scoreboard = recon_det.get("scoreboard") or {}
+    sb_rows = []
+    for sid, st in sorted((scoreboard.get("strategies") or {}).items()):
+        def _f(v, nd=1, suf=""):
+            try:
+                return "—" if v is None else f"{float(v):+.{nd}f}{suf}"
+            except (TypeError, ValueError):
+                return "—"
+        sb_rows.append("| " + " | ".join([
+            str(st.get("god") or sid),
+            str(st.get("closed", 0)), str(st.get("open", 0)),
+            _f(st.get("hit_rate_pct"), 1, "%"),
+            _f(st.get("mean_net_pct"), 2, "%"),
+            _f(st.get("mean_bench_net_pct"), 2, "%"),
+            _f(st.get("excess_mean_pp"), 2, "pp"),
+        ]) + " |")
     lines = [
         "= Trading Strategy Evaluation — Opportunity Journal =", "",
         "<div style=\"border-left:4px solid #4f46e5;padding:.6rem 1rem;"
         "margin:.8rem 0;background:#f8fafc\">",
         "'''Machine-owned page — regenerated by the "
-        "<code>trading-shadow-alerts</code> job (tony_dell). Do not "
-        "hand-edit; corrections go through the card comms.</div>", "",
+        "<code>trading-shadow-alerts</code> + <code>daily_loop.py</code> "
+        "jobs (tony_dell). Do not hand-edit; corrections go through the "
+        "card comms.</div>", "",
         f"'''Program:''' [[Reports:Trading-Strategy-Evaluation-Program|"
         f"master benchmark]] · card <code>{PROGRAM_CARD}</code> · "
         "'''advisory/paper only — no real-money execution without Tony's "
         "explicit approval.'''", "",
         f"Last regenerated: <code>{_now_iso()}</code> · open setups: "
-        f"'''{n_open}''' · journal positions: '''{len(folded)}'''", "",
+        f"'''{n_open}''' · journal positions: '''{len(pos)}'''", "",
         "== Open setups ==", "",
         "{| class=\"wikitable sortable\"",
         "! as_of !! God !! ticker !! action !! weight !! entry !! "
@@ -753,6 +887,49 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
                      "entries; full history lives in the job's "
                      "journal.jsonl on tony-dell.")
         lines.append("")
+    lines += ["== Daily plan ==", ""]
+    if plan_rows:
+        lines += [f"Latest plan date: <code>{latest_plan_day}</code> "
+                  f"({len(plan_rows)} active strategies — written by "
+                  "the 08:45 ICT <code>trading-daily-brief</code> "
+                  "job; 'flat — regime gate' is an explicit "
+                  "plan, not silence).", "",
+                  "{| class=\"wikitable\"",
+                  "! God !! what !! when !! why !! invalidation"]
+        lines += plan_rows
+        lines.append("|}")
+    else:
+        lines.append("No plan records yet — the daily-loop brief job "
+                     "writes them each morning.")
+    lines.append("")
+    lines += ["== Daily reconcile + scoreboard ==", ""]
+    if recon is not None:
+        rd = recon_det
+        ms = rd.get("marks") or {}
+        lines.append(
+            f"Latest reconcile: <code>{rd.get('reconcile_date')}</code>"
+            f" — {ms.get('marked', 0)} marks, "
+            f"{len(rd.get('closures') or [])} closures, "
+            f"{len(rd.get('deviations') or [])} deviations "
+            "(17:30 ICT <code>trading-daily-reconcile</code> job).")
+        devs = rd.get("deviations") or []
+        if devs:
+            lines.append("")
+            lines.append("Deviations: " + "; ".join(
+                _wiki_cell(d, 140) for d in devs[:10]))
+        lines.append("")
+        if sb_rows:
+            lines += ["Per-strategy scoreboard (closed journal "
+                      "episodes; bench = strategy benchmark over the "
+                      "same window, net of the same 0.15%/side cost):", "",
+                      "{| class=\"wikitable sortable\"",
+                      "! God !! closed !! open !! hit% !! mean net !! "
+                      "bench net !! excess !!",
+                      ] + sb_rows + ["|}", ""]
+    else:
+        lines.append("No reconcile records yet — the daily-loop "
+                     "reconcile job writes them each evening.")
+        lines.append("")
     lines += [
         "== How to read ==", "",
         "* Rows are the strategy's own signal events (basket month-end "
@@ -765,7 +942,14 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
         "* Oracle hindsight bounds are not recomputed per alert; the "
         "canonical capture/regret layer is <code>wave1-oracle-replay</code> "
         "over <code>basket-position-episodes.csv</code> / "
-        "<code>wave1-oracle-episodes.csv</code>.", "",
+        "<code>wave1-oracle-episodes.csv</code>.",
+        "* 'Daily plan' rows are the pre-open intended actions "
+        "(what/when/why/invalidation) — explicit NO-OP plans are the "
+        "point: silence is not a plan.",
+        "* 'Daily reconcile' is the post-close check: marks vs plan, "
+        "closures with outcome class (hit/miss/invalidated) and "
+        "attribution (signal vs regime-flip vs data), plus the "
+        "scoreboard snapshot.", "",
         "[[Category:Reports]]", "[[Category:Trading]]",
     ]
     return "\n".join(lines) + "\n"
@@ -853,6 +1037,13 @@ def main() -> int:
             log(f"{sid}: signal computation failed: {e}")
             strat_state["last_error"] = f"{_now_iso()} {e}"
         state["strategies"][sid] = strat_state
+
+    # daily_loop reconcile marks (set_intraday-sourced, may be fresher
+    # than the EOD panel) win when at least as fresh — keeps the wiki
+    # 'last' column monotonic across the two jobs' renders.
+    panel_asof = max((str(s.get("as_of") or "")
+                      for s in state["strategies"].values()), default="")
+    marks = overlay_marks(marks, state_dir, panel_asof or None)
 
     # --- emit ---------------------------------------------------------------------
     published = []
