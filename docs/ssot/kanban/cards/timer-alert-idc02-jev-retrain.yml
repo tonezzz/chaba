@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
-column: doing
-updated: 2026-12-16 09:58
+column: backlog
+updated: 2026-12-16 09:59
 priority: high
 tags:
 - timer-alert
@@ -817,13 +817,23 @@ comms:
 - at: 2026-12-16 09:58
   from: chaba
   text: started devin-task-timer-alert-idc02-jev-retrain-1797389900 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-16 09:59
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only
+    profile. | devin-task-timer-aler — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-16 09:59
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-16 09:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-16 10:59'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
   is verified when the failure cause is identified and documented in the card comments, or the service is successfully
   fixed and verified running.
 action:
-  status: running
+  status: failed
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -866,18 +876,18 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only profile.
+    | devin-task-timer-alert-idc02-jev-retrain-1797389900.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+    | devin-task-timer-alert-idc02-jev-retrain-1797389900.service'
   sweep:
     stale_running: 2026-12-13 17:55
     zero_commit: 2026-12-16 09:23
   queued_at: 1797387816
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797387703.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-jev-retrain-1797387703.service:
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797389900.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-jev-retrain-1797389900.service:
     Failed with result'
   verified: false
   runner: idc02
   task_id: timer-alert-idc02-jev-retrain-1797389900
 claim:
   since: 2026-12-16 09:58
-  session: timer-alert-idc02-jev-retrain-1797389900
