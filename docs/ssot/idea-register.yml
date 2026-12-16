@@ -451,6 +451,52 @@ ideas:
     revisit_after: null
     updated: 2026-12-14
 
+  - id: news-event-windows
+    idea: >-
+      Aggregated Google-News candidate chatter around catalog/class events
+      (pre-window rumor volume/sentiment, post-window drift, event-day
+      spike ratios) carries predictive power over the event-study CARs
+      alone — a watchlist trigger for 'opportunity early'.
+    domain: macro
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      At adequate pool coverage, pre-window chatter metrics correlate
+      with |CAR| / sign-hit, post-window sentiment drift predicts p5/p20
+      continuation, and rumor-led events show informed-positioning CARs —
+      all vs a non-event-date placebo. Falsified if correlations are null
+      AND event CARs do not beat placebo.
+    data_needs: [news_candidates pool (live, board-api), event catalogs + class archives, sector-basket + US ETF prices, lexicon sentiment]
+    cards:
+      - lab-event-news-window-study
+      - lab-news-event-feeds-review
+      - lab-event-calendar-analysis
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-16
+        ref: docs/reports/2026-12-16-event-news-window-study.md
+        summary: >-
+          Pipeline built (research/event_news_study.py): 7,422
+          url-deduped candidates x 192 events -> 538 links, 16 scored
+          events (11 adequate). ALL hypothesis cells null: pre_n vs
+          |CAR_m5_0| rho=0.04 p=0.89; sentiment cells n.s.; momentum
+          drift vs p20 rho=0.46 p=0.21 (n=9); event |CAR| 0.974% vs
+          placebo 0.948% p=0.81; car_p20 p=0.37. Verdict NULL — but
+          UNDERPOWERED, not proven dead: pool is dense only since
+          ~2026-10 (30-90/day), 100-800/day since 12-08, so pre-Sep-2026
+          events have zero coverage and matched events are
+          coverage-selected (7 fomc, 5 bot_mpc, 3 set_review, 1 motor
+          expo). pre_n placebo 'win' is tautological (event-term
+          matching). Re-run as pool ages; needs n>=30 scored + powered
+          sign-hit to revisit. Stage set verdict-dead for THIS coverage
+          generation — revisit_after triggers on pool age, not calendar.
+        confirms: []
+        contradicts: [pre-event news chatter as a tradeable anticipation signal at current pool coverage]
+        invalidates: []
+    revisit_after: "pool age: re-run when candidates span >=60d dense coverage for >=30 catalog events (~2027-02)"
+    updated: 2026-12-16
+
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
 # the reports' own multiple-testing notes. approx:true = estimate, not exact.
@@ -510,6 +556,11 @@ experiment_counts:
     approx: true
     basis: "overlay eval cells across 4 assets x horizons x states"
     updated: 2026-12-14
+  news-event-windows:
+    tests: 22
+    approx: true
+    basis: "hypotheses a-d correlation/placebo cells (6+4+4+5) + adequate-subset robustness (3) on 16 scored events"
+    updated: 2026-12-16
   etoro:
     tests: 0
     approx: false
