@@ -425,6 +425,33 @@ def push_capable(repo: str) -> bool:
     return ok
 
 
+def push_capable_locked(repo: str):
+    """push_capable for callers INSIDE the card flock (audit S9): the
+    ~45s `git push --dry-run` probe is network+git — under the flock a
+    cache miss (TTL expiry mid-pass, repo outside the prescan warm set)
+    rebuilt the 2026-11-17 lock convoy. -> True/False from a declared
+    label or a FRESH cache entry; None on miss — the caller must defer
+    the claim, never probe."""
+    if not PUSH_GUARD:
+        return True
+    canon = dr.canon_repo(repo)
+    if f"push:{canon}" in MY_LABELS or f"push:{repo}" in MY_LABELS:
+        return True
+    hit = _PUSH_PROBE_CACHE.get(canon)
+    if hit and time.time() - hit[0] < PUSH_PROBE_TTL:
+        return hit[1]
+    return None
+
+
+def _push_probe_cache_only(repo: str) -> bool:
+    """bool push_probe for wc.evaluate()/dr.unsatisfiable_reasons()
+    under the flock: a cache miss is 'unproven', not 'failed' — True
+    keeps absent evidence from flagging a card unclaimable (the claim
+    path's own tri-state check is what defers)."""
+    v = push_capable_locked(repo)
+    return True if v is None else bool(v)
+
+
 # Dead-runner sweep: a card 'running' on a remote runner-agent host that
 # stops answering ssh gets requeued after this many consecutive misses
 # (~2min cadence — 3 misses ≈ 6min down before requeue).
@@ -1051,6 +1078,27 @@ def _with_lock(fn):
         return fn()
 
 
+def _persist_lane_classification(path: Path, lane: str, lsrc: str,
+                                 pick: str | None) -> str:
+    """JEV_LANE classification write-back (audit S7): start_pending's
+    card was loaded lock-free, so the lane/lane_source/model stamp goes
+    through the card flock on a FRESH re-read — a board-api write that
+    landed during the unlocked window (author lane/model pin) wins;
+    only a still-empty lane is filled."""
+    def apply():
+        card = load_card(path)
+        a = _ensure_act(card)
+        if str(a.get("lane") or "").strip():
+            return "lane already set — classification not persisted"
+        a["lane"] = lane
+        a["lane_source"] = str(lsrc or "").split(":", 1)[0] or "claim"
+        if pick:
+            a["model"] = pick
+        save_card(path, card)
+        return "lane classification persisted"
+    return _with_lock(apply)
+
+
 UNCLAIM_MARK = "unclaimable by the declared runner fleet"
 
 # Lifecycle Telegram summaries (waiting_cards.reporting): collected
@@ -1131,7 +1179,7 @@ def _flag_unclaimable(path: Path, card: dict, fleet: dict) -> str:
     dismissed it)."""
     reasons = dr.unsatisfiable_reasons(card, fleet=fleet,
                                        local_host=HOST,
-                                       push_probe=push_capable)
+                                       push_probe=_push_probe_cache_only)
     if not reasons:
         return ""
     text = (f"{UNCLAIM_MARK}: " + "; ".join(reasons)
@@ -1166,6 +1214,7 @@ def start_pending(path: Path) -> str:
     # An explicit executor is itself the routing decision — lane
     # classification stays out (executor=devin pins the devin path and
     # keeps action.model as the native devin id it declared).
+    cls = None
     if not lane and JEV_LANE and not ex:
         lane, lsrc, _conf = classify_lane(card, with_detail=True)
         if lane:
@@ -1186,7 +1235,13 @@ def start_pending(path: Path) -> str:
             pick = dr.lane_model(lane, "devin")
             if pick:
                 a["model"] = pick
-            save_card(path, card)
+            cls = (lane, lsrc, pick)
+    if cls:
+        # Audit S7: the card above was loaded lock-free — persisting
+        # the classification here must go through the card flock on a
+        # fresh re-read, or it is a read-modify-write stomp vs
+        # board-api writes that landed during the unlocked window.
+        _persist_lane_classification(path, *cls)
     if lane == "manual":
         return "manual lane — not dispatched (Tony's hands)"
     env = dict(os.environ)
@@ -1944,7 +1999,21 @@ def main() -> int:
                 # push strands the finished branch (ADA-0673, idc03
                 # daa0e0a) — leave it queued for a host that can
                 repo = str(a.get("repo") or "chaba")
-                if not push_capable(repo):
+                pc = push_capable_locked(repo)
+                if pc is None:
+                    # audit S9: cache miss under the flock — a live
+                    # `git push --dry-run` probe here is the ~45s
+                    # network+git hold that rebuilt the 2026-11-17
+                    # lock convoy. Fail closed: defer the claim; the
+                    # next pass's phase-A0 prescan re-warms the cache.
+                    changed |= _defer_note(
+                        p, card,
+                        "push-guard probe cache miss — deferred "
+                        "(no network probe under the card flock)")
+                    print(f"{card['id']}: deferred — push probe "
+                          "cache miss under lock")
+                    continue
+                if not pc:
                     fl = _flag_unclaimable(p, card, fleet)
                     if fl == "new":
                         changed = True
@@ -1967,7 +2036,7 @@ def main() -> int:
                     env = dict(pf_env, claimed=active_base + claimed,
                                cap=HOST_CAP)
                     verdict = wc.evaluate(card, env=env,
-                                          push_probe=push_capable)
+                                          push_probe=_push_probe_cache_only)
                     if verdict["never"] or (
                             WAITING_GATE == "strict"
                             and not verdict["eligible"]):

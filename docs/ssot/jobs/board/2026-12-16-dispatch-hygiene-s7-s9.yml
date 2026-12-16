@@ -1,0 +1,60 @@
+job: dispatch-hygiene-s7-s9
+title: kanban-dispatch audit 2026-12-15 — JEV_LANE lock-free write fixed, push-probe deferred under flock, ops_event collection verified live
+date: 2026-12-16
+domain: board
+card: dispatch-hygiene-jev-lane-lock-free-writ-8bc5bb
+ref: OPS-2615
+summary: >-
+  Follow-up to the 2026-12-15 dispatch-pipeline audit (depends on the
+  claim-cycle race card, landed as 060c37215c7). Three findings:
+  S7 — start_pending's JEV_LANE=1 path save_card()'d a card loaded
+  before any lock (read-modify-write stomp vs board-api writes);
+  fixed by persisting lane/lane_source/model through _with_lock on a
+  fresh re-read (_persist_lane_classification), which also lets a
+  lane pinned during the unlocked window win. S8 — ops_event was
+  flagged as posting to a dead collection; verified FALSE at run
+  time: MDDB already targets mddb-ops :11025 and collection
+  ada-ha-events-tony is live (18,495 ops-event docs, events current
+  to 2026-12-16); a probe doc round-tripped and ops-digest reads the
+  same collection/plane. No code change; comment was accurate.
+  Adjacent real finding carded separately: ops-digest fetches
+  kind=ops-event with limit=100 against ~18.5k docs and /v1/search
+  has no sort — the "last 100" is an arbitrary page, so recent
+  events can be missed (digest showed 'all quiet' while fresh docs
+  existed).
+  S9 — push_capable could run a ~45s `git push --dry-run` INSIDE the
+  card flock on a _PUSH_PROBE_CACHE miss (TTL 300s, repo outside the
+  phase-A0 prescan warm set), recreating the 2026-11-17 lock convoy.
+  Fixed fail-closed: push_capable_locked() returns True/False from
+  label-or-fresh-cache and None on miss; the claim loop defers with a
+  debounced note instead of probing, and wc.evaluate /
+  _flag_unclaimable under the flock now get _push_probe_cache_only
+  (miss = 'unproven' -> True, never flags on absent evidence). The
+  unlocked push_capable still probes — the prescan warm depends on it.
+changes:
+  - >-
+    scripts/board/kanban-dispatch.py — _persist_lane_classification()
+    (locked fresh-re-read write-back, existing lane wins);
+    push_capable_locked() tri-state + _push_probe_cache_only() bool
+    shim; claim loop cache-miss defer; _flag_unclaimable and the
+    in-lock wc.evaluate switched to the cache-only probe.
+  - >-
+    tests/board/test_claim_cycle_races.py — LaneClassificationPersistTest
+    (3 tests: persist, existing-lane-wins, no-pick) and
+    PushProbeLockedTest (7 tests: miss/stale/label/guard-off tri-state,
+    cache-only mapping, unlocked probe still warms). File already in
+    the chaba merge-gate REPO_TESTS list.
+verification:
+  - >-
+    pytest tests/board/test_claim_cycle_races.py — 29 passed;
+    full chaba merge-gate set — 245 passed, 15 subtests (83s).
+  - >-
+    Live MDDB probe: POST :11025/v1/add kind=ops-event type=
+    kanban_retry doc 'audit-verify OPS-2615/S8' landed and is
+    retrievable via filterMeta type=kanban_retry (17 docs, newest
+    2026-12-16T02:03:59Z).
+notes: >-
+  S8 needed no repoint — the split moved planes, not collection
+  names; every chaba ops-event writer already targets :11025.
+  Remaining risk: a deferred-on-miss claim waits one pass (~2min)
+  for the prescan to re-warm — self-healing, no state to clean up.

@@ -416,5 +416,118 @@ class RequeueStampsQueuedAtTest(unittest.TestCase):
             self.assertIsInstance(a.get("queued_at"), int)
 
 
+class LaneClassificationPersistTest(unittest.TestCase):
+    """S7 — the JEV_LANE classification stamp persists under the card
+    flock on a fresh re-read; the lock-free card start_pending loaded
+    must never be save_card()'d directly."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.card_path = self.dir / "lane-card.yml"
+        _write_card(self.card_path, {
+            "id": "lane-card", "column": "doing", "comms": [],
+            "action": {"type": "dispatch", "status": "starting",
+                       "runner": kd.HOST, "attempts": 1,
+                       "repo": "chaba"}})
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_persists_lane_source_model(self):
+        with unittest.mock.patch.object(kd, "LOCK", self.dir / "l"):
+            out = kd._persist_lane_classification(
+                self.card_path, "free_lane", "kw:ops", "model-x")
+        self.assertIn("persisted", out)
+        a = _read_card(self.card_path)["action"]
+        self.assertEqual(a["lane"], "free_lane")
+        self.assertEqual(a["lane_source"], "kw")
+        self.assertEqual(a["model"], "model-x")
+
+    def test_existing_lane_wins(self):
+        """A lane pinned during the unlocked window (board-api write)
+        is seen by the fresh re-read — the classification must not
+        stomp it."""
+        c = _read_card(self.card_path)
+        c["action"]["lane"] = "paid_frontier"
+        _write_card(self.card_path, c)
+        with unittest.mock.patch.object(kd, "LOCK", self.dir / "l"):
+            out = kd._persist_lane_classification(
+                self.card_path, "free_lane", "kw:ops", "model-x")
+        self.assertIn("not persisted", out)
+        a = _read_card(self.card_path)["action"]
+        self.assertEqual(a["lane"], "paid_frontier")
+        self.assertNotIn("model", a)
+
+    def test_no_pick_leaves_model_unset(self):
+        with unittest.mock.patch.object(kd, "LOCK", self.dir / "l"):
+            kd._persist_lane_classification(
+                self.card_path, "free_lane", "claim", None)
+        a = _read_card(self.card_path)["action"]
+        self.assertEqual(a["lane"], "free_lane")
+        self.assertEqual(a["lane_source"], "claim")
+        self.assertNotIn("model", a)
+
+
+class PushProbeLockedTest(unittest.TestCase):
+    """S9 — no `git push --dry-run` probe inside the card flock: a
+    cache miss defers the claim instead of probing under the lock."""
+
+    def setUp(self):
+        self._saved = (kd.PUSH_GUARD, kd.MY_LABELS)
+        kd.PUSH_GUARD = True
+        kd.MY_LABELS = set()
+        kd._PUSH_PROBE_CACHE.clear()
+        self._probe_calls = []
+        self._saved_probe = dr.push_probe
+        dr.push_probe = lambda repo: (
+            self._probe_calls.append(repo), {"pushable": True})[1]
+
+    def tearDown(self):
+        kd.PUSH_GUARD, kd.MY_LABELS = self._saved
+        kd._PUSH_PROBE_CACHE.clear()
+        dr.push_probe = self._saved_probe
+
+    def test_cache_miss_returns_none_without_probe(self):
+        self.assertIsNone(kd.push_capable_locked("chaba"))
+        self.assertEqual(self._probe_calls, [])
+
+    def test_cache_only_maps_miss_to_unproven_true(self):
+        self.assertTrue(kd._push_probe_cache_only("chaba"))
+        self.assertEqual(self._probe_calls, [])
+
+    def test_stale_entry_is_a_miss(self):
+        kd._PUSH_PROBE_CACHE["chaba"] = (time.time() - 400, True)
+        self.assertIsNone(kd.push_capable_locked("chaba"))
+        self.assertEqual(self._probe_calls, [])
+
+    def test_fresh_cache_hit_returns_verdict(self):
+        kd._PUSH_PROBE_CACHE["chaba"] = (time.time(), False)
+        self.assertFalse(kd.push_capable_locked("chaba"))
+        self.assertFalse(kd._push_probe_cache_only("chaba"))
+        self.assertEqual(self._probe_calls, [])
+
+    def test_declared_label_fast_path(self):
+        kd.MY_LABELS = {"push:chaba"}
+        self.assertTrue(kd.push_capable_locked("chaba"))
+        self.assertEqual(self._probe_calls, [])
+
+    def test_guard_off_always_true(self):
+        kd.PUSH_GUARD = False
+        self.assertTrue(kd.push_capable_locked("chaba"))
+        self.assertEqual(self._probe_calls, [])
+
+    def test_unlocked_push_capable_still_probes_and_caches(self):
+        """Outside the flock the live probe remains the ground truth —
+        the phase-A0 prescan relies on it to warm the cache."""
+        self.assertTrue(kd.push_capable("chaba"))
+        self.assertEqual(self._probe_calls, ["chaba"])
+        # second call is a cache hit — no second probe
+        self.assertTrue(kd.push_capable("chaba"))
+        self.assertEqual(self._probe_calls, ["chaba"])
+        # and the warmed entry now serves the locked variant
+        self.assertTrue(kd.push_capable_locked("chaba"))
+
+
 if __name__ == "__main__":
     unittest.main()
