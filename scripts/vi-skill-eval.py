@@ -235,7 +235,10 @@ def main() -> int:
         out = {"contract_version": 1, "kind": "skill-eval-verdict",
                "verdict": "invalid-skill", "accepted": False,
                "errors": errs}
-        print(json.dumps(out, indent=1))
+        text = json.dumps(out, indent=1)
+        print(text)
+        if args.out:
+            Path(args.out).write_text(text + "\n")
         return 2
 
     eval_id = vie.SKILL_ID_PREFIX + doc["id"]

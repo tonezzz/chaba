@@ -16,6 +16,18 @@ Model:
     PIT fundamental metrics, optionally two-level vi-style component
     aggregation), "price" (momentum/volatility features computed PIT
     from bars), "random" (seeded control).
+  * Optional spec modifiers (any kind):
+      - "regime": {field, agg, op, value} — a per-date market gate.
+        agg over the cross-section (median|mean|frac_pos) of a panel
+        field; dates failing op/value emit NO signals (flat/cash).
+        This is the skill-gym regime-conditioning primitive — e.g.
+        trade momentum only when median mom_6_1 > 0.
+      - "products": [{a, b, weight, dir_a?, dir_b?, combine?}] —
+        rank_combo flat mode only. Interaction terms: the product
+        (combine="mul", default) or agreement (combine="agree") of the
+        two fields' directional percentile ranks, weighted into the
+        same signal sum. Lets a skill express "value works only when
+        momentum confirms" style conditioning without new data.
   * EVALUATION per strategy per horizon (3/6/12m forward):
       - per-date Spearman IC: mean, t, ICIR, fraction positive
       - IC by calendar year (decay detection)
@@ -199,9 +211,37 @@ def _validate_skill(doc: dict, path: Path) -> list[str]:
     if spec is not None:
         if not isinstance(spec, dict):
             errs.append(f"{path}: strategy_spec must be a mapping")
-        elif spec.get("kind") not in ("rank_combo", "price", "random"):
+            return errs
+        if spec.get("kind") not in ("rank_combo", "price", "random"):
             errs.append(f"{path}: strategy_spec.kind must be one of "
                         f"rank_combo|price|random, got {spec.get('kind')!r}")
+        reg = spec.get("regime")
+        if reg is not None:
+            if not isinstance(reg, dict) or not reg.get("field") \
+                    or reg.get("op") not in ("gt", "ge", "lt", "le") \
+                    or not isinstance(reg.get("value"), (int, float)):
+                errs.append(f"{path}: strategy_spec.regime must be "
+                            "{field, agg?: median|mean|frac_pos, "
+                            "op: gt|ge|lt|le, value: number}")
+        prods = spec.get("products")
+        if prods is not None:
+            if spec.get("kind") != "rank_combo" \
+                    or spec.get("mode") == "two_level":
+                errs.append(f"{path}: strategy_spec.products is only "
+                            "valid for rank_combo flat mode")
+            elif not isinstance(prods, list):
+                errs.append(f"{path}: strategy_spec.products must be a "
+                            "list of {a, b, weight, ...}")
+            else:
+                for i, p in enumerate(prods):
+                    if not isinstance(p, dict) or not p.get("a") \
+                            or not p.get("b"):
+                        errs.append(f"{path}: products[{i}] needs "
+                                    "string fields a and b")
+                    elif not isinstance(p.get("weight", 1),
+                                        (int, float)):
+                        errs.append(f"{path}: products[{i}].weight must "
+                                    "be a number")
     return errs
 
 
@@ -369,8 +409,50 @@ def _component_weights(spec: dict, drop: set) -> dict:
     return {c: w for c, w in VI_COMPONENTS.items() if c not in drop}
 
 
+def _regime_dates(rows: list[dict], spec: dict) -> set[str] | None:
+    """Optional per-date market gate -> allowed score dates, or None
+    when the spec has no `regime` block. The aggregate is cross-sectional
+    over the panel (median/mean/frac_pos of `field`), so it is a market
+    regime proxy, not a per-name filter. A date with no finite values
+    for the field fails closed (excluded). Gate stats are recorded on
+    spec["_gate"] so evaluate() can surface them in warnings."""
+    reg = spec.get("regime")
+    if not reg:
+        return None
+    field = reg.get("field")
+    agg = reg.get("agg", "median")
+    op = reg.get("op")
+    val = reg.get("value")
+    ops = {"gt": lambda a, b: a > b, "ge": lambda a, b: a >= b,
+           "lt": lambda a, b: a < b, "le": lambda a, b: a <= b}
+    by_date: dict[str, list[float]] = {}
+    for r in rows:
+        v = r.get(field)
+        if isinstance(v, (int, float)) and math.isfinite(v):
+            by_date.setdefault(r["date"], []).append(float(v))
+    allowed: set[str] = set()
+    for d, vs in by_date.items():
+        if agg == "median":
+            a = statistics.median(vs)
+        elif agg == "mean":
+            a = sum(vs) / len(vs)
+        elif agg == "frac_pos":
+            a = sum(1 for v in vs if v > 0) / len(vs)
+        else:
+            a = statistics.median(vs)
+        if ops[op](a, val):
+            allowed.add(d)
+    spec["_gate"] = {"field": field, "agg": agg, "op": op, "value": val,
+                     "dates_passed": len(allowed),
+                     "dates_total": len(by_date)}
+    return allowed
+
+
 def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
     """{(sym,date): raw signal}. Missing/None = excluded."""
+    gate = _regime_dates(rows, spec)
+    if gate is not None:
+        rows = [r for r in rows if r["date"] in gate]
     by_date: dict[str, list[dict]] = {}
     for r in rows:
         by_date.setdefault(r["date"], []).append(r)
@@ -440,8 +522,9 @@ def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
         return out
 
     # flat
-    metrics = spec["metrics"]
+    metrics = spec.get("metrics") or {}
     min_m = spec.get("min_metrics", max(1, len(metrics) - 1))
+    prods = spec.get("products") or []
     for sd, grp in by_date.items():
         metric_rank: dict[str, dict[str, float]] = {}
         for metric, (w, direction) in metrics.items():
@@ -455,6 +538,34 @@ def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
                 metric_rank.setdefault(sym, {})[metric] = (
                     rr if direction > 0
                     else 1.0 - rr + 1.0 / max(len(vals), 1))
+        # product terms: interaction value per sym -> its own
+        # percentile rank, so terms mix on the same (0,1] scale as
+        # metric ranks regardless of combine mode. Each factor gets a
+        # directed percentile rank (dir_a/dir_b override, else the
+        # metric's direction if the field is also a metric, else +1).
+        prod_rank: list[dict[str, float]] = []
+        for p in prods:
+            sides = []
+            for f, dkey in ((p["a"], "dir_a"), (p["b"], "dir_b")):
+                d = p.get(dkey, (metrics.get(f) or (0, +1))[1])
+                vals = [(r["sym"], r[f]) for r in grp
+                        if isinstance(r.get(f), (int, float))
+                        and math.isfinite(r[f])]
+                if not vals:
+                    sides.append({})
+                    continue
+                rk = _rank_map(vals)
+                n = max(len(vals), 1)
+                sides.append({s: (rk[s] if d > 0
+                                  else 1.0 - rk[s] + 1.0 / n)
+                              for s, _ in vals})
+            ra, rb = sides
+            tv = {s: (ra[s] * rb[s] + (1.0 - ra[s]) * (1.0 - rb[s])
+                      if p.get("combine") == "agree"
+                      else ra[s] * rb[s])
+                  for s in set(ra) & set(rb)}
+            rk2 = _rank_map(list(tv.items()))
+            prod_rank.append({s: rk2[s] for s in tv})
         for r in grp:
             sym = r["sym"]
             acc, wsum, cnt = 0.0, 0.0, 0
@@ -462,6 +573,12 @@ def compute_signals(rows: list[dict], strat_id: str, spec: dict) -> dict:
                 if metric in metric_rank.get(sym, {}):
                     acc += w * metric_rank[sym][metric]
                     wsum += w
+                    cnt += 1
+            for i, p in enumerate(prods):
+                w = float(p.get("weight", 1.0))
+                if sym in prod_rank[i]:
+                    acc += w * prod_rank[i][sym]
+                    wsum += abs(w)
                     cnt += 1
             if cnt >= min_m and wsum > 0:
                 out[(sym, sd)] = acc / wsum
@@ -501,6 +618,16 @@ def evaluate(strat_id: str, spec: dict, signals: dict, rows: list[dict],
              horizons=HORIZONS) -> dict:
     res: dict = {"id": strat_id, "desc": spec.get("desc", ""),
                  "kind": spec["kind"], "horizons": {}, "warnings": []}
+    gate = spec.get("_gate")
+    if gate:
+        res["warnings"].append(
+            f"regime gate {gate['field']} {gate['agg']} "
+            f"{gate['op']} {gate['value']}: "
+            f"{gate['dates_passed']}/{gate['dates_total']} score "
+            "dates passed")
+        if not gate["dates_passed"]:
+            res["warnings"].append(
+                "regime gate excluded every score date — no signals")
     by_date: dict[str, list[str]] = {}
     for (sym, sd) in signals:
         by_date.setdefault(sd, []).append(sym)

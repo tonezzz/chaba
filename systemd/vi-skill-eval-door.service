@@ -1,0 +1,15 @@
+[Unit]
+Description=VI skill eval door — HTTP eval door for trading skills (DEV-2430 skill-gym)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/CascadeProjects/chaba
+# tailnet-only bind — agents call http://100.68.142.13:8791/eval
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-skill-eval-door.py --host 100.68.142.13 --port 8791
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

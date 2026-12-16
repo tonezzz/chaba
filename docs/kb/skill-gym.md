@@ -29,6 +29,21 @@ strategy_spec:              # EXACTLY the shape vi-evaluate consumes:
   #   or component_weights: {comp: weight} — explicit component weights
   #   (added 2026-12-15 for vi-score-reweight-evidence-based; zero/negative
   #   weights drop the component, missing comps renormalize like drop)
+  # optional modifiers (added 2026-12-16, any kind):
+  #   regime: {field: mom_6_1, agg: median|mean|frac_pos,
+  #            op: gt|ge|lt|le, value: 0}
+  #     per-date market gate — cross-sectional aggregate of a panel
+  #     field; failing dates emit NO signals (flat/cash that period).
+  #     This is the regime-conditioning primitive (e.g. momentum only
+  #     when median mom_6_1 > 0). Gate pass counts land in the result
+  #     warnings; a gate that passes zero dates = insufficient-data.
+  #   products: [{a: qual, b: mom_6_1, weight: 1,
+  #               dir_a: +1, dir_b: +1, combine: mul|agree}]
+  #     rank_combo flat mode ONLY — interaction terms. Each factor is
+  #     percentile-ranked cross-sectionally (dir overrides the metric
+  #     direction, default +1); combine=mul is the product of ranks,
+  #     agree is P(same side) = ra*rb+(1-ra)(1-rb); the raw value is
+  #     re-ranked per date so terms mix on the same (0,1] scale.
   desc: one-line human description
 provenance:
   episode_source: <where the episode/idea came from>
@@ -148,14 +163,24 @@ checkout) where sealed artifacts exist.
    dispatch → merge path. Bump `version` on revisions; never edit a
    skill's `strategy_spec` in place without a version bump — eval
    history is keyed by content, not filename.
-2. **Eval** — `python3 scripts/vi-skill-eval.py --skill skills/<id>.yml`
-   on any host with the chaba exec checkout and network access to
-   Yahoo/siamchart (first run populates `data/` caches; later runs
-   reuse `data/vi-eval/panel-th.json`). `--limit N` exists for smoke
-   tests but changes cross-sectional ranks — never compare its
-   numbers to reports. For the scheduled path, skills merged into
-   `skills/` are evaluated automatically by the monthly `vi-eval` job
-   (16th 07:30) alongside the builtins.
+2. **Eval** — two doors, same contract:
+   - HTTP: `POST /eval` on `vi-skill-eval-door.py` (scripts/, systemd
+     unit `vi-skill-eval-door.service` on tony-dell, tailnet bind
+     :8791). Body: `{"skill_yml": "<yaml>"}` or `{"skill_id": "<slug>"}`
+     or `{"skill_path": "skills/x.yml"}`; optional `screen_dates`,
+     `limit`, `timeout_s`. Returns the verdict JSON directly — this is
+     the path clawbot/hermes should use (no checkout needed). Single-
+     flight (409 when busy); `GET /health` + `GET /skills` for
+     discovery. It runs the same stages 1-2 and can never see or emit
+     sealed verdicts.
+   - CLI: `python3 scripts/vi-skill-eval.py --skill skills/<id>.yml`
+     on any host with the chaba exec checkout and network access to
+     Yahoo/siamchart (first run populates `data/` caches; later runs
+     reuse `data/vi-eval/panel-th.json`). `--limit N` exists for smoke
+     tests but changes cross-sectional ranks — never compare its
+     numbers to reports. For the scheduled path, skills merged into
+     `skills/` are evaluated automatically by the monthly `vi-eval` job
+     (16th 07:30) alongside the builtins.
 3. **Retrieve** — accepted/pending skills are the `skills/*.yml`
    files themselves; `evidence_pointer` links back to the report or
    episode that produced them. RAG retrieval over the skill library
