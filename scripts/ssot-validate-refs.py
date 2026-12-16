@@ -101,7 +101,8 @@ def resolve_ref(ref, source_rel, all_files):
     elif "#" in ref:
         target, _, path = ref.partition("#")
     elif "/" in ref and ref.startswith(
-            ("docs/", "reports/", "scripts/", "evals/", "tests/")):
+            ("docs/", "reports/", "scripts/", "evals/", "tests/",
+             "experiments/")):
         # repo-relative file path to a non-SSOT file (e.g., kb_ref,
         # plan_ref, card verifier refs under evals/)
         target = ref
