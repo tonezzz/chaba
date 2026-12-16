@@ -1,7 +1,7 @@
 id: set-index-reconstitution-event-study-do-eb53cc
 title: SET index reconstitution event study — do SET50/SET100 adds/drops drift?
-column: doing
-updated: 2026-12-16 09:24
+column: review
+updated: 2026-12-16 09:27
 tags:
 - trading-strategy-eval
 - set
@@ -37,12 +37,15 @@ spec: 'Unused data asset: experiments/gold-thb-usd-causality/data/set_index_revi
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   queued_at: 1797386366
   runner: tony-dell
   repo: chaba
   attempts: 1
   task_id: 25691216-091236-unused-data-asset-experiments-
+  result: 'exit=0 5691216-091236-unused-data-asset-experiments-/transcript.json | devin-task-25691216-091236-unused-data-asset-experiments-.service:
+    Consumed 1min 34.148s CPU time over 11min 42.314s wall clock time, 1.3G memory peak, 681.2M memory swap peak.'
+  verified: true
 ref: OPS-2624
 comms:
 - at: 2026-12-15 21:14
@@ -102,6 +105,28 @@ comms:
     Tradeable variant exit-at-effective: combined +1.65%/review net t=3.2 (n=48), but placebo-corrected alpha ~+0.6%
     combined; only short-deletion leg survives (+0.9%/pos t=1.9, +2.0%/rev t=2.3), strongest in SET mom6<0. Apr-2025
     short rule modeled via PIT spells (binds on 13 trad'
+- at: 2026-12-16 09:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691216-091236-unused-data-asset-experiments-/transcript.json | devin-task-25691216-091236-unused-data-asset-expe'
+- at: 2026-12-16 09:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-16 09:27
+  from: chaba
+  text: pushed dispatch/25691216-091236-unused-data-asset-experiments- to origin
+- at: 2026-12-16 09:27
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 91.2s)
+- at: 2026-12-16 09:27
+  from: chaba
+  text: auto-merged 9ab3757b (dispatch/25691216-091236-unused-data-asset-experiments-) → origin/master
+- at: 2026-12-16 09:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691216-091236-unused-data-asset-experiments-,
+    branch dispatch/25691216-091236-unused-data-asset-experiments-'
 claim:
   since: 2026-12-16 09:11
-  session: 25691216-091236-unused-data-asset-experiments-
+review_kind: verify
