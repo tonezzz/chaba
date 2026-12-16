@@ -723,6 +723,13 @@ def classify_lane(card: dict, with_detail: bool = False):
     # codemod, before devin) so every earlier gate keeps precedence.
     audit_ro = bool(AUDIT_RO_TITLE_RE.search(title)
                     and not AUDIT_RO_MUTATION_RE.search(title))
+    # Data-locality veto (OPS-2612): a spec Runs-on host pin away from
+    # the staged lane host, or host-local repo data / repo-code compute
+    # the ops-readonly lane can't serve, keeps free_lane from winning —
+    # keyword hits AND the audit-ro shortcut AND the jevos fallback all
+    # yield to it. Explicit action.lane pins and timer-alerts already
+    # returned above (author/ops intent wins).
+    fl_block = free_lane_blocked(card)
     # DEV-0045 reroute: free_lane is evaluated BEFORE devin, matching
     # the lane catalog's cheapest-capable-first entry rule. The old
     # order let one broad devin keyword pre-empt a cheaper lane on
@@ -732,6 +739,8 @@ def classify_lane(card: dict, with_detail: bool = False):
     for lane, kws in (("codemod", LANE_KW["codemod"]),
                       ("free_lane", LANE_KW["free_lane"]),
                       ("devin", LANE_KW["devin"])):
+        if lane == "free_lane" and fl_block:
+            continue
         if lane == "free_lane" and audit_ro:
             return ("free_lane", "kw:audit-ro", 1.0) if with_detail \
                 else "free_lane"
@@ -751,6 +760,8 @@ def classify_lane(card: dict, with_detail: bool = False):
             else "devin"
         if lane == "paid_frontier":
             lane = "devin"  # OPS-2555: JEV never auto-spends
+        if lane == "free_lane" and fl_block:
+            lane = "devin"  # OPS-2612 data-locality veto
         return (lane, "jevos", conf) if with_detail else lane
     except Exception:
         return ("devin", "fallback", 0.0) if with_detail \
@@ -1167,6 +1178,166 @@ def lane_envelope_fallback(card: dict, lane: str,
         return None                       # opencode-namespace model pin
     return {"executor": card_executor(card) or "devin",
             "reason": reason or "unstaged"}
+
+
+# --- data-locality routing (lane-routing-consistency-fixes-stale-lan,
+# OPS-2612) ---------------------------------------------------------
+# classify_lane is keyword-blind to WHERE a card's data lives. The
+# OPS-2601 miss: a SET daily-gainer eval needing the tony-dell PIT
+# stock panel classified free_lane -> opencode/idc02 ops-readonly,
+# which can never compute on host-local repo data (gitignored
+# experiments/ trees live on the producer host, not in the checkout).
+# Two spec-level signals close the gap:
+#
+#   spec_host_pin — the 'Runs on: <host>' / 'host: <host>' convention.
+#     board-api stamps action.target_host from it at queue time
+#     (_apply_classify_at_queue) so the claim lands on the host that
+#     holds the data; here it vetoes lanes that can't serve that host
+#     (the staged opencode window is idc02-only).
+#
+#   spec_data_local — the spec references host-local repo data
+#     surfaces (experiments/, set_pit_*, backtest, PIT panels) or an
+#     eval that must run repo code. The ops-readonly lane's
+#     allowed_paths whitelists can't compute on repo data, so
+#     free_lane must not win; the card falls through to devin.
+SPEC_HOST_PIN_RES = (
+    re.compile(r"\bruns?\s+on:?\s*([a-zA-Z0-9][a-zA-Z0-9._-]{0,62})",
+               re.I),
+    # '(?<![\w.-])' keeps target_host:/subject_host:/runner_host:-style
+    # field names from matching — those are different pin semantics.
+    re.compile(r"(?<![\w.-])hosts?:?\s+([a-zA-Z0-9]"
+               r"[a-zA-Z0-9._-]{0,62})", re.I),
+)
+SPEC_DATA_LOCAL_RE = re.compile(
+    r"(?:experiments/|set_pit[_-]|gold[-_]thb|"
+    r"\bbacktests?\b|\bbacktesting\b|\bpoint[-\s]?in[-\s]?time\b|"
+    r"\bpit\b[^.\n]{0,80}?\b(?:panel|stock|eval|data|csv|parquet)\b|"
+    r"\b(?:panel|eval|scanner|screener)\b[^.\n]{0,80}?\bpit\b|"
+    r"\bstock\s+panel\b|\btrading\s+(?:eval|backtest|panel|data)\b|"
+    r"\b(?:run|compute|score|re-?eval\w*)\b[^.\n]{0,60}?"
+    r"\b(?:experiments/|set_pit|backtest|panel)\b)",
+    re.I)
+_SPEC_HOSTS_CACHE: dict = {"mtime": -1.0, "value": None}
+_SPEC_HOSTS_FALLBACK = {"tony_dell", "tony_omen", "idc01", "idc02",
+                        "idc03", "con01", "mn01", "macbook"}
+
+
+def _spec_text(card: dict) -> str:
+    return " ".join(str(x) for x in
+                    (card.get("title"), card.get("brief"),
+                     card.get("spec"), card.get("note")) if x)
+
+
+def spec_hosts() -> set:
+    """Fleet host ids (canon_host form) — ssot.jobs.yml config.repo is
+    the repo->host checkout map the card spec points at. Cached on the
+    manifest mtime; the builtin fleet covers hosts where the file
+    can't be read (stripped runner trees)."""
+    p = Path(__file__).resolve().parents[2] / "docs" / "ssot" / \
+        "infrastructure" / "ssot.jobs.yml"
+    try:
+        mtime = p.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    if _SPEC_HOSTS_CACHE["value"] is not None and \
+            _SPEC_HOSTS_CACHE["mtime"] == mtime:
+        return _SPEC_HOSTS_CACHE["value"]
+    hosts = set()
+    try:
+        import yaml  # lazy — runner hosts may lack it
+        data = yaml.safe_load(p.read_text()) or {}
+        for k in ((data.get("config") or {}).get("repo") or {}):
+            hosts.add(canon_host(k))
+    except Exception:
+        pass
+    if not hosts:
+        hosts = set(_SPEC_HOSTS_FALLBACK)
+    _SPEC_HOSTS_CACHE["mtime"] = mtime
+    _SPEC_HOSTS_CACHE["value"] = hosts
+    return hosts
+
+
+def spec_host_pin(card: dict) -> str:
+    """'Runs on: <host>'/'host: <host>' spec convention -> the pinned
+    host id in HOST_ID_RE-safe dashed form (tony_dell -> tony-dell),
+    or '' when no declared fleet host is named. Prose 'host:' mentions
+    of non-hosts are ignored — only ssot.jobs.yml config.repo keys
+    validate."""
+    text = _spec_text(card)
+    if not text:
+        return ""
+    hosts = spec_hosts()
+    hits = []
+    for rx in SPEC_HOST_PIN_RES:
+        hits += [(m.start(), m.group(1)) for m in rx.finditer(text)]
+    for _pos, cand in sorted(hits):
+        c = canon_host(cand)
+        if c in hosts:
+            return c.replace("_", "-")
+    return ""
+
+
+def spec_data_local(card: dict) -> bool:
+    """True when the spec references host-local repo data surfaces or
+    an eval that must execute repo code — work the ops-readonly
+    lane's allowed_paths whitelists structurally cannot serve."""
+    return bool(SPEC_DATA_LOCAL_RE.search(_spec_text(card)))
+
+
+def free_lane_blocked(card: dict) -> str:
+    """'' when free_lane may win this card, else the veto reason:
+    'host-pin:<h>' (spec Runs-on pin away from the staged lane host —
+    the opencode window is idc02-only) or 'data-local' (spec needs
+    host-local repo data / repo-code compute the read-only lane can't
+    do). classify_lane skips free_lane on either; queue-time staging
+    independently refuses via lane_envelope_plan's own guards."""
+    pin = spec_host_pin(card)
+    if pin and canon_host(pin) != canon_host(STAGED_LANE_HOST):
+        return f"host-pin:{pin}"
+    if spec_data_local(card):
+        return "data-local"
+    return ""
+
+
+def lane_envelope_conflict(card: dict) -> str:
+    """'' when action.lane_envelope agrees with the card's routing, else
+    the conflict reason (lane-routing-consistency OPS-2612).
+
+    A staged envelope is classifier OUTPUT, not author intent — a
+    later routing edit (manual /card-set executor=devin on OPS-2601)
+    leaves it stale and two contradictory routing decisions coexist.
+    Claim paths call this before claiming: mismatch -> skip + 'routing
+    conflict, needs requeue' instead of executing the wrong profile.
+
+    Comparison is envelope.executor vs the RESOLVED executor: a
+    declared action.executor wins outright; unset resolves through the
+    lane tables (LANE_MODELS -> opencode, LANE_EXECUTORS map, lane
+    'devin' -> devin). Unresolvable routing ('' — lane unset and no
+    executor) can't prove a conflict; the claim path's own opencode
+    routing decides there."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return ""
+    env_ex = str(env.get("executor") or "opencode").strip() or "opencode"
+    ex = card_executor(card)
+    if ex:
+        resolved = ex
+    else:
+        lane = str(a.get("lane") or "").strip()
+        if lane in LANE_MODELS:
+            resolved = "opencode"
+        elif lane == "devin":
+            resolved = "devin"
+        elif lane in LANE_EXECUTORS:
+            resolved = LANE_EXECUTORS[lane] or ""
+        else:
+            resolved = ""
+    if resolved and resolved != env_ex:
+        return (f"routing conflict, needs requeue: "
+                f"lane_envelope.executor={env_ex} vs "
+                f"action.executor={resolved}")
+    return ""
 
 
 # --- kk_mac auto-route (card kk-mac-auto-lane-classifier, OPS-0079

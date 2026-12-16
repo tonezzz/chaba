@@ -583,12 +583,18 @@ def classify_lane(card: dict) -> str:
     # manual/compare/paid_frontier/codemod, before devin.
     audit_ro = bool(AUDIT_RO_TITLE_RE.search(title)
                     and not AUDIT_RO_MUTATION_RE.search(title))
+    # data-locality veto — lockstep with dispatch_repos.classify_lane
+    # (OPS-2612): spec Runs-on host pin away from idc02, or host-local
+    # repo data / repo-code compute, keeps free_lane from winning.
+    fl_block = _free_lane_blocked(card)
     # DEV-0045 reroute — lockstep: free_lane before devin.
     # OPS-2555 lockstep: paid_frontier removed from auto
     # classification — explicit action.lane pin + paid_approved only.
     for lane, kws in (("codemod", LANE_KW["codemod"]),
                       ("free_lane", LANE_KW["free_lane"]),
                       ("devin", LANE_KW["devin"])):
+        if lane == "free_lane" and fl_block:
+            continue
         if lane == "free_lane" and audit_ro:
             return "free_lane"
         kw = codemod_kw if lane == "codemod" else next(
@@ -2123,6 +2129,62 @@ def _paid_frontier_defer(card: dict) -> str:
     return ""
 
 
+def _lane_envelope_conflict(card: dict) -> str:
+    """'' when action.lane_envelope agrees with the card's routing, else
+    the conflict reason (OPS-2612). Defers to
+    dispatch_repos.lane_envelope_conflict when importable; the local
+    fallback mirrors it for single-file deploys — a staged envelope is
+    opencode-bound by default, and the resolved executor is the
+    declared action.executor else the lane tables' pick."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return ""
+    dr = dr_module()
+    fn = getattr(dr, "lane_envelope_conflict", None) if dr else None
+    if fn:
+        try:
+            return fn(card)
+        except Exception:
+            pass
+    env_ex = str(env.get("executor") or "opencode").strip() or "opencode"
+    ex = str(a.get("executor") or "").strip()
+    if ex:
+        resolved = ex
+    else:
+        lane = str(a.get("lane") or "").strip()
+        if lane in LANE_MODELS:
+            resolved = "opencode"
+        elif lane == "devin":
+            resolved = "devin"
+        elif lane == "nlm_batch":
+            resolved = "nlm_batch"
+        elif lane == "codemod":
+            resolved = "script"
+        else:
+            resolved = ""
+    if resolved and resolved != env_ex:
+        return (f"routing conflict, needs requeue: "
+                f"lane_envelope.executor={env_ex} vs "
+                f"action.executor={resolved}")
+    return ""
+
+
+def _free_lane_blocked(card: dict) -> str:
+    """Data-locality veto mirror (OPS-2612) — defers to
+    dispatch_repos.free_lane_blocked when importable; '' (no veto)
+    when the module is absent so single-file deploys keep the
+    pre-change classification."""
+    dr = dr_module()
+    fn = getattr(dr, "free_lane_blocked", None) if dr else None
+    if not fn:
+        return ""
+    try:
+        return fn(card)
+    except Exception:
+        return ""
+
+
 def _claimable(card: dict) -> tuple:
     """(task type, block reason) — typ ""/reason text when unclaimable.
     The gate order IS claimable(); the reason feeds /ready verdicts so
@@ -2188,6 +2250,15 @@ def _claimable(card: dict) -> tuple:
         if a.get("lane") == "manual":
             # lane routing: manual = Tony's hands, never claimed
             return "", "manual lane"
+        # Claim-time routing consistency (OPS-2612): a staged
+        # lane_envelope whose executor disagrees with the card's
+        # routing is stale classifier output (e.g. /card-set re-pinned
+        # executor=devin but the opencode envelope survived) — hold
+        # the claim, no attempt burned, board note via
+        # executor_defer_reason.
+        conflict = _lane_envelope_conflict(card)
+        if conflict:
+            return "", conflict
         if ex == "kk_mac_local" and not a.get("kk_mac_tried"):
             # Try-first executor contract: a fresh kk_mac_local card is
             # claimed here only when this host can serve the lane —
@@ -2388,6 +2459,13 @@ def executor_defer_reason(card: dict) -> str:
             or (a.get("target_host") and _canon_host(a["target_host"]) != _host_key()) \
             or not set(a.get("labels") or []) <= LABELS:
         return ""
+    if (a.get("type") or "dispatch") == "dispatch":
+        # mirror of the _claimable conflict hold (OPS-2612) — surface
+        # the routing conflict on the board instead of looking like
+        # silent starvation
+        conflict = _lane_envelope_conflict(card)
+        if conflict:
+            return conflict + " (no attempt burned)"
     if ex == "claude" and executor_auto(a) \
             and not claude_auto_served(a):
         # auto-routed claude this host can't serve — judged as an
