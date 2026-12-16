@@ -1,0 +1,58 @@
+title: 'skill-gym v2 — regime/products spec extensions + HTTP eval door'
+subtitle: DEV-2430 follow-on; repo + one new user unit (vi-skill-eval-door)
+date: 2026-12-16
+icon: flask
+
+card: trading-skill-gym-tools-for-clawbot-herm-2eef71
+parent: trading-skill-gym-tools-for-clawbot-herm-2eef71 (DEV-2430)
+
+job: vi-skill-eval-door
+host: tony_dell
+
+decision:
+  summary: >
+    Two weaknesses from the 2026-12-15 gym review, both landed:
+    (1) expressiveness — strategy_spec gains optional `regime`
+    (per-date cross-sectional market gate: field/agg/op/value, failing
+    dates emit no signals = flat) and `products` (rank_combo flat-mode
+    interaction terms, mul|agree combine, re-ranked per date so terms
+    mix on the (0,1] scale). Regime applies to every kind incl. random
+    (a regime-gated random is a stronger null). Products are validated
+    to flat rank_combo only.
+    (2) agent ergonomics — scripts/vi-skill-eval-door.py wraps
+    vi-skill-eval.py as a single-flight HTTP door (GET /health,
+    GET /skills, POST /eval {skill_yml|skill_id|skill_path}) so
+    clawbot/hermes can eval without a checkout. Unit
+    systemd/vi-skill-eval-door.service binds the tailnet IP
+    100.68.142.13:8791 — NOT yet installed (deploy step pending).
+    The door can never see sealed verdicts: it never passes --sealed
+    and never runs inside the vi-eval-refresh cgroup.
+  enforcement: >
+    Same contract as the CLI door — the subprocess runs protocol
+    ladder stages 1-2 only; sealed-OOS is read-only from job-local
+    artifacts. Single-flight via fcntl lock on
+    data/vi-eval/eval-door.lock (409 when busy). No secrets, no
+    ledger/report writes.
+
+artifacts:
+  - scripts/vi-evaluate.py (regime gate + products + gate warnings)
+  - scripts/vi-skill-eval.py (invalid-skill verdict now also writes --out)
+  - scripts/vi-skill-eval-door.py (new)
+  - systemd/vi-skill-eval-door.service (new, not yet installed)
+  - tests/test_vi_evaluate_spec_ext.py (new, 6 tests)
+  - docs/kb/skill-gym.md (schema + door docs)
+
+verification: >
+  tests/test_vi_evaluate_spec_ext.py 6/6 PASS (regime filter,
+  fail-closed gate, products mul/agree, schema validation).
+  Door smoke-tested on tony-macbook: /health, /skills, POST /eval
+  skill_id=dividend-owner --limit 5 (6.2s, verdict returned),
+  invalid-skill verdict path, unknown-skill 400.
+
+followups:
+  - install + enable vi-skill-eval-door.service on tony-dell
+    (systemctl --user link + enable; tailnet bind already in unit)
+  - register door in ssot.health.yml once live
+  - clawbot/hermes client wiring (they call POST /eval directly)
+  - regime slices + multi-window bootstrap ladder rungs still open
+  - cost-model alignment with trading-strategy-eval cost_model_v2
