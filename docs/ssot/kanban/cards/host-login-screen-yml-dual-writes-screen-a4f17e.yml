@@ -1,0 +1,34 @@
+id: host-login-screen-yml-dual-writes-screen-a4f17e
+title: host-login-screen.yml dual-writes screen-blank-seat units vs ssot.jobs.yml rendered units
+column: backlog
+updated: 2026-12-16 21:39
+priority: medium
+tags:
+- conformance
+- ansible
+- drift
+spec: 'Conformance verdict ansible-playbooks-host-login-screen-yml.json (drift, 2026-12-16 sweep).
+
+
+  FINDING: ansible/playbooks/host-login-screen.yml play 2 (tony-dell) copies hand-rolled screen-blank-seat.service/.timer
+  to ~/.config/systemd/user/, but ssot.jobs.yml job screen-blank-seat (codified 2026-12-03, card adhoc-timer-fleet-codify)
+  renders systemd/generated/tony_dell/screen-blank-seat.{service,timer} for the SAME paths. Rendered units carry
+  ExecStopPost job-emit.py telemetry, TimeoutStartSec=300, OnBootSec=1min; playbook versions lack all three (OnBootSec=2min).
+  Last writer wins — an apply=true run silently strips emit_run telemetry and diverges from the ssot.jobs.yml spec.
+
+
+  FIX: remove the playbook''s hand-rolled deploy tasks for screen-blank-seat.service/.timer (or reduce them to a
+  delegate/assert that the rendered units are installed), keeping render-jobs.py the single writer. Also: (a) add
+  screen-timeout-daemon.service to mn01 expected_services in docs/ssot/infrastructure/ssot.audit.hosts.yml — the
+  playbook manages it there and ssot.mysystem.home.yml declares it, but the audit surface cannot see it; (b) fix
+  stale note text in ssot.jobs.yml screen-blank-seat which still says physical seat :1 though the seat moved :1->:0
+  on 2026-11-30 (env/exec fields are already correct).
+
+
+  VERIFY: ansible-playbook playbooks/host-login-screen.yml --check --diff --limit tony-dell shows no unit-content
+  task for screen-blank-seat; systemd/generated units remain the only writer; ssot-validate clean.'
+ref: SYS-2649
+comms:
+- at: 2026-12-16 21:39
+  from: devin
+  text: card captured via board-api
