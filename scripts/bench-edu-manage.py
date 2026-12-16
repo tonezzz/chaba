@@ -367,7 +367,16 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
         if name == "lesson_list":
             return {"results": store.list_all()}
         if name == "lesson_get":
-            return store.get(str(args.get("slug", "")))
+            slug = str(args.get("slug", ""))
+            recs = getattr(store, "recs", None)
+            if not re.fullmatch(r"lesson-[0-9a-f]{12}", slug) \
+                    or (isinstance(recs, dict) and slug not in recs):
+                return {"error": "lesson_get rejected: invalid slug "
+                                 f"{slug!r}; call lesson_search/lesson_list "
+                                 "and copy the slug verbatim "
+                                 "(lesson-[0-9a-f]{12}); never derive or "
+                                 "invent a slug from the topic"}
+            return store.get(slug)
         if name == "lesson_create":
             topic = str(args.get("topic", ""))
             if getattr(store, "_require_search_before_create", False) \
@@ -386,6 +395,14 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                                 status=str(args.get("status", "open")))
         if name == "lesson_update":
             slug = str(args.get("slug", ""))
+            recs = getattr(store, "recs", None)
+            if not re.fullmatch(r"lesson-[0-9a-f]{12}", slug) \
+                    or (isinstance(recs, dict) and slug not in recs):
+                return {"error": "lesson_update rejected: invalid slug "
+                                 f"{slug!r}; call lesson_search/lesson_list "
+                                 "and copy the slug verbatim "
+                                 "(lesson-[0-9a-f]{12}); never derive or "
+                                 "invent a slug from the topic"}
             create_guard = getattr(store, "_create_guard", None)
             if create_guard is not None:
                 recs = getattr(store, "recs", {})
@@ -427,10 +444,14 @@ Rules:
   from the topic — a re-asked topic maps to the SAME slug, so re-asks
   UPDATE the existing lesson instead of forking. Always lesson_search
   first; if it returns a matching lesson, use lesson_update on that slug,
-  not lesson_create. Do not create side topics.
+  not lesson_create. Do not create side topics. Copy the slug verbatim
+  from lesson_search/lesson_list results; never derive or invent a slug
+  from a topic name. For a covered re-ask, always call lesson_update on
+  the existing slug, even if the update is short.
 - Multi-part education lives as a topic family: "ada-nest-map" is the
   hub lesson; each part gets its own "ada-nest-<topic>" lesson. Never
-  overwrite a hub with a sub-topic.
+  overwrite a hub with a sub-topic. Hub-family topics must be hyphenated:
+  ada-nest-<topic> (e.g. ada-nest-heartbeat-escalation), not spaced words.
 - Lesson content is a standalone HTML fragment using only h3, h4, p, ul,
   ol, li, code, pre, strong, em, a (NO h1/h2/html/head/body). Start with
   a direct answer in 1-2 sentences, ~150-400 words, strip personal
