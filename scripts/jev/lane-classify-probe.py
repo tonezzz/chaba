@@ -61,16 +61,22 @@ def _post(base: str, path: str, payload: dict, timeout: float = 30):
     return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
 
 
-def _effective_lane(ans: dict, min_conf: float):
+def _effective_lane(ans: dict, min_conf: float, card: dict = None):
     """Mirror classify_lane's post-processing: below the confidence floor
     production routes 'devin' (source=fallback); an answer outside the
-    lane tables also routes 'devin'. Returns (lane, source, conf)."""
+    lane tables also routes 'devin'; a free_lane pick vetoed by the
+    data-locality rules (OPS-2612 — spec Runs-on host pin away from
+    idc02, or host-local repo data) routes 'devin' too. Returns
+    (lane, source, conf)."""
     lane = ans.get("choice")
     conf = float(ans.get("confidence") or 0.0)
     if conf < min_conf:
         return "devin", "fallback", conf
     lane = lane if lane in dr.LANE_MODELS or lane in dr.LANE_EXECUTORS \
         else "devin"
+    if lane == "free_lane" and card is not None \
+            and dr.free_lane_blocked(card):
+        lane = "devin"
     return lane, "jevos", conf
 
 
@@ -91,7 +97,7 @@ def probe_case(case: dict, base: str, min_conf: float, timeout: int):
     try:
         ans = dr.jevos_lane(state, base=base, timeout=timeout)
         dt = time.time() - t0
-        lane, source, conf = _effective_lane(ans, min_conf)
+        lane, source, conf = _effective_lane(ans, min_conf, card=card)
         return {"id": case["id"], "expected": case["expected"],
                 "label_source": case["label_source"],
                 "predicted": lane, "source": source, "conf": conf,

@@ -412,6 +412,13 @@ class AttemptCapError(ValueError):
     request handler catches this to persist the park before answering 400
     — a bare ValueError left the card queued and every runner re-tried
     it every minute (2026-11-24 capped-queue churn)."""
+
+
+class RoutingConflictError(AttemptCapError):
+    """A claim hit a lane_envelope/executor routing conflict (OPS-2612).
+    Subclasses AttemptCapError so the request handler persists the
+    comms note before answering 400 — the card stays queued for a
+    routing fix instead of executing the wrong profile."""
 # done+verified cards older than this move to cards/archive/ via
 # /action do=archive (KNB-1178; SSOT column_sla.done convention).
 ARCHIVE_MIN_DAYS = float(os.environ.get("BOARD_API_ARCHIVE_DAYS", "7"))
@@ -1841,6 +1848,22 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     classified as manual."""
     if not BOARD_CLASSIFY_AT_QUEUE:
         return None
+    # Spec-declared host locality (OPS-2612): 'Runs on: <host>' /
+    # 'host: <host>' in the spec pins the executor host at queue time —
+    # the classifier can't see where the data lives, so without the pin
+    # a host-local eval lands on whatever lane wins (OPS-2601: a SET
+    # daily-gainer eval needing the tony-dell PIT panel routed to
+    # free_lane/idc02 ops-readonly). Author-declared host pins
+    # (host/target_host/runner) always win; target_host is the
+    # executor-contract field every claimer already honors.
+    if a.get("type") == "dispatch" \
+            and not (a.get("host") or a.get("target_host")
+                     or a.get("runner")):
+        pin = dr.spec_host_pin(card)
+        if pin:
+            a["target_host"] = pin
+            comms_add(card, "chaba",
+                      f"spec host pin — target_host={pin}")
     # An explicit action.lane (author-set, no lane_source provenance) is
     # the routing decision and always wins. A lane the classifier itself
     # stamped (lane_source present) is re-evaluated on each queue so a
@@ -2327,6 +2350,15 @@ def do_claim(card: dict, body: dict) -> str:
     host = (body.get("host") or "").strip()
     if not host:
         raise ValueError("claim needs host")
+    # Claim-time routing consistency (OPS-2612): a staged lane_envelope
+    # whose executor disagrees with the card's routing is classifier
+    # output gone stale — e.g. /card-set re-pinned executor=devin on
+    # OPS-2601 but the opencode/idc02 envelope survived. Refuse with a
+    # persisted comms note instead of executing the wrong profile.
+    conflict = dr.lane_envelope_conflict(card)
+    if conflict:
+        comms_add(card, host, conflict)
+        raise RoutingConflictError(conflict)
     # Attempt cap (stalled-claim lifecycle): attempts counts every claim
     # — kanban-dispatch's mark_start and this endpoint alike — so a card
     # that keeps failing can be parked instead of re-dispatched forever.
@@ -3667,6 +3699,13 @@ def do_create(body: dict, frm: str) -> dict:
                 # is the contract — classifier auto-route provenance
                 # must not survive onto a fresh pin
                 a.pop("executor_source", None)
+            if ("lane" in act or "executor" in act) \
+                    and "lane_envelope" not in act:
+                # OPS-2612: a re-spawn routing edit invalidates a stale
+                # classifier envelope the same way /card-set does —
+                # unless the caller supplies a fresh one (author
+                # contract, kept).
+                _drop_stale_lane_envelope(a)
         a.setdefault("type", "dispatch")
         human = (queue_wait_reason(card) if st == "queued"
                  else human_wait_reason(card))
@@ -3922,6 +3961,37 @@ def valid_lanes() -> set:
     return value
 
 
+def _drop_stale_lane_envelope(a: dict) -> list:
+    """Remove a classifier-staged lane_envelope after an author routing
+    edit (OPS-2612). The envelope is classifier OUTPUT, not author
+    intent — same provenance rule as lane_source — so an edit to
+    action.lane/action.executor must drop it or the stale envelope
+    silently overrides the new pin (OPS-2601: executor=devin card-set
+    left an opencode/idc02 envelope that could still claim the card).
+
+    Fields the staging wrote alongside the envelope
+    (agent_profile/task_class/target_host/artifact) drop too — but
+    only while they still equal the envelope's values, so a pin the
+    author set independently survives. Returns the dropped field names
+    for the audit comms."""
+    env = a.pop("lane_envelope", None)
+    if not isinstance(env, dict):
+        return []
+    dropped = ["lane_envelope"]
+    for ak, ek in (("agent_profile", "profile"),
+                   ("task_class", "task_class"),
+                   ("target_host", "target_host")):
+        if a.get(ak) and a.get(ak) == env.get(ek):
+            a.pop(ak)
+            dropped.append(ak)
+    art = env.get("artifact")
+    ap = art.get("path") if isinstance(art, dict) else art
+    if ap and a.get("artifact") == ap:
+        a.pop("artifact")
+        dropped.append("artifact")
+    return dropped
+
+
 def do_card_set(card: dict, body: dict, frm: str) -> str:
     """POST /card-set — the routing-field door (card
     board-api-card-lane-executor-edit): corrects action.lane,
@@ -4050,6 +4120,15 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         # classifier auto-route provenance (executor_source semantics
         # mirror lane_source above)
         a.pop("executor_source", None)
+    if "lane" in s or "executor" in s:
+        # OPS-2612: the staged lane_envelope is classifier output on
+        # the OLD routing — a lane/executor edit invalidates it (and
+        # its derived fields) or two contradictory routing decisions
+        # coexist and a stale-envelope claim can still fire.
+        dropped = _drop_stale_lane_envelope(a)
+        if dropped:
+            changed.append("stale envelope dropped ("
+                           + ", ".join(dropped) + ")")
     if "model" in s:
         if mn:
             a["model"] = mn

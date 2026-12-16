@@ -591,10 +591,14 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
         self.assertEqual(started, [])
 
     def test_staged_lane_envelope_never_a_devin_claim(self):
-        """kanban-free-lane-routing-contract: a card carrying
-        action.lane_envelope is opencode-bound even with executor
-        unset — this devin-only dispatcher must skip it, not steal it.
-        executor=devin remains the escape hatch and still claims."""
+        """kanban-free-lane-routing-contract + OPS-2612: a card
+        carrying action.lane_envelope is opencode-bound even with
+        executor unset — this devin-only dispatcher must skip it, not
+        steal it. An executor=devin pin that leaves the STALE envelope
+        behind is now a routing conflict (OPS-2601) — skipped with a
+        defer note, not claimed; the escape hatch is a routing edit
+        that drops the envelope, after which a clean devin card
+        claims."""
         env = {"id": "j1", "card": "c-env"}
         out, cards, started = self._run(
             ("c-env", {"column": "backlog",
@@ -607,15 +611,24 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
                                   "status": "queued",
                                   "executor": "devin",
                                   "lane": "free_lane",
-                                  "lane_envelope": env}}))
+                                  "lane_envelope": env}}),
+            ("c-clean", {"column": "backlog",
+                         "action": {"type": "dispatch",
+                                    "status": "queued",
+                                    "executor": "devin"}}))
         self.assertIn("staged", out)
         self.assertIn("lane_envelope", out)
-        # opencode-bound card skipped; the devin pin still claims
+        self.assertIn("routing conflict", out)
+        # opencode-bound card skipped; the contradictory devin pin is
+        # held (no attempt burned); the clean devin card claims
         # (mark_start leaves status=starting — start_pending is stubbed)
-        self.assertEqual(started, ["c-pin"])
+        self.assertEqual(started, ["c-clean"])
         self.assertEqual(cards["c-env"]["action"]["status"], "queued")
-        self.assertEqual(cards["c-pin"]["action"]["status"], "starting")
-        self.assertEqual(cards["c-pin"]["column"], "doing")
+        self.assertEqual(cards["c-pin"]["action"]["status"], "queued")
+        self.assertTrue(any("routing conflict" in (x.get("text") or "")
+                            for x in cards["c-pin"].get("comms") or []))
+        self.assertEqual(cards["c-clean"]["action"]["status"], "starting")
+        self.assertEqual(cards["c-clean"]["column"], "doing")
 
     def test_flag_debounced_on_second_pass(self):
         """An unchanged reason isn't re-logged every pass."""

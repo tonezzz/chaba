@@ -1589,6 +1589,13 @@ def _verdict_reason(card: dict, ctx: dict) -> str:
                else "Tony's hands — never claimed" if ex == "manual"
                else f"routes to the {ex} executor, not devin")
         return f"executor={ex} ({why})"
+    # OPS-2612: a staged lane_envelope whose executor disagrees with the
+    # card's routing is stale classifier output — check BEFORE the
+    # opencode-bound skip so a contradictory card reports the real
+    # reason (executor=devin + opencode envelope = routing conflict).
+    conflict = dr.lane_envelope_conflict(card)
+    if conflict:
+        return conflict
     if not ex and isinstance(a.get("lane_envelope"), dict):
         # a staged lane_envelope is opencode-bound by definition
         # (kanban-free-lane-routing-contract) — this dispatcher only
@@ -1910,6 +1917,14 @@ def main() -> int:
                         changed = True
                     print(f"{card['id']}: skipped — executor={ex} "
                           f"({why})")
+                    continue
+                # OPS-2612: stale lane_envelope vs the card's routing —
+                # a devin claim off a contradictory envelope executes
+                # the wrong profile; hold + board note, no attempt.
+                conflict = dr.lane_envelope_conflict(card)
+                if conflict:
+                    changed |= _defer_note(p, card, conflict)
+                    print(f"{card['id']}: skipped — {conflict}")
                     continue
                 if not ex and isinstance(a.get("lane_envelope"), dict):
                     # staged lane_envelope = opencode-bound
