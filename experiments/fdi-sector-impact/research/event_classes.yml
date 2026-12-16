@@ -132,6 +132,26 @@ classes:
       - {date: "2024-11-29"}
       - {date: "2025-11-29"}
 
+  # ---------------- TH macro-release classes ----------------
+
+  - id: moc_trade_monthly
+    market: th
+    label: "MOC monthly trade statistics press releases (export/import values, ~24-28th of M+1)"
+    baskets: [electronics, autos, operations, suppliers, utilities,
+              SET50, USDTHB]
+    expected_dir: null
+    calendar_known: true
+    dates_csv: moc_trade_releases.csv
+    source: >-
+      tradereport.moc.go.th/en/documentpublish — official publication
+      table (scraped by fetch_moc_trade.py -> data/moc_trade_releases.csv;
+      data/ is gitignored, rerun the fetcher to regenerate). Monthly
+      releases only; annual/half-year consolidated republication rows
+      are excluded. Release lag ~24-28d after data month — much later
+      than the 5th-8th assumed in the card spec (verified 2026-12-16).
+      Surprise-split CAR analysis lives in
+      research/moc_trade_event_study.py (macro_events_th.jsonl).
+
   # ---------------- TH catalog-derived classes ----------------
 
   - id: boi_approval

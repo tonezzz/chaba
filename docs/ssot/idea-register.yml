@@ -451,10 +451,51 @@ ideas:
     revisit_after: null
     updated: 2026-12-14
 
+  - id: moc-trade-release
+    idea: MOC monthly trade prints (exports y/y surprises, partner/commodity breadth) predict Thai export-exposed sectors and USD/THB — and the government data is cheap to collect/catalog for the trade project.
+    domain: macro
+    source: chat
+    stage: verdict-dead
+    hypothesis: >-
+      Export y/y surprises vs a trailing-mean consensus predict
+      positive CARs in electronics/autos/food/petrochem baskets and
+      THB appreciation (negative USDTHB CAR) over 0-63d windows.
+    data_needs: [MOC monthly trade API (tradereport.moc.go.th), SET EOD, USDTHB]
+    cards:
+      - lab-macro-release-events
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-16
+        ref: docs/reports/moc-trade-release-events-2026-12-16.md
+        summary: >-
+          Data lane BUILT and cheap: tradereport.moc.go.th public JSON
+          API -> 95 months (2019-01..2026-11) exports/imports USD+THB,
+          271 partners, 12 HS chapters, official release dates (58
+          monthly releases 2022-01..2026-10; lag ~25d not the spec's
+          guessed 5-8d). CAR study 9933 obs, 8 event sets x 7 panels:
+          VERDICT NULL — corr(surprise_pp, CAR) ~0 everywhere, all |t|<2
+          on n>=28 sets; USDTHB appreciation hint (surprise+ p63 -0.96%)
+          not significant. Interpretation: the print is ~25d stale at
+          release — port/news flow leaks it earlier; the tradeable
+          object is a nowcast, not the print. Collector + catalog +
+          event class remain as infrastructure for a future nowcast
+          variant.
+        confirms: [government trade data is collectible/keyless via tradereport API]
+        contradicts: [official monthly trade print surprise as a stock/FX signal]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-16
+
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
 # the reports' own multiple-testing notes. approx:true = estimate, not exact.
 experiment_counts:
+  moc-trade-release:
+    tests: 448
+    approx: true
+    basis: "8 event sets x 7 panels x 8 CAR windows (9933 event-level obs)"
+    updated: 2026-12-16
   industry-linkage:
     tests: 1943
     approx: false
