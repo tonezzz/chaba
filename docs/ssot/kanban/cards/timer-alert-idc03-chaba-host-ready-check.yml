@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
-column: backlog
-updated: 2026-12-16 13:03
+column: doing
+updated: 2026-12-16 16:03
 priority: high
 tags:
 - timer-alert
@@ -885,13 +885,20 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
     exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing; auto-retry queued (attempt 2/2)'
+- at: 2026-12-16 16:03
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-16 16:03
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
   the CMS `timer-timeline-idc03` to identify the root cause of the failure. The done-condition is verified when
   the failure cause is identified and documented or resolved on idc03.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -933,7 +940,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
@@ -944,6 +951,6 @@ action:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-host-ready-check-1797400953.service:
     Failed with result'
   verified: false
+  runner: idc02
 claim:
-  since: 2026-12-16 13:02
-awaiting_action: true
+  since: 2026-12-16 16:03
