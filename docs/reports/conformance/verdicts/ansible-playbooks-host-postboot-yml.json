@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/host-postboot.yml",
+ "purpose": "Post-reboot verification for a single host: runs scripts/post-restart-verify.py (driven by ssot.operations.yml), checks nvidia-smi when /dev/nvidia0 exists, captures system+user failed units, optionally starts runner-agent (--recover_approved), and writes a postboot.json snapshot under reports/ansible-benchmark/host-reboot/<host>/.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Hard scope guard: assert ansible_play_hosts|length == 1 with fail_msg 'Pass --limit <single-host>' plus serial:1 — cannot blanket-run the fleet, matching the procedure's target_policy",
+  "Verification-first design per the change procedure: producer checks (post-restart-verify rc, failed-unit captures, nvidia-smi) run before any optional mutation; the only mutation (runner-agent start) is gated behind recover_approved=true default false",
+  "Failure is surfaced, not swallowed: postboot_ssot_verify runs failed_when:false then a final assert fails the play on non-zero rc so the run cannot report OK on a bad verify",
+  "Artifact lands in the canonical reports/ansible-benchmark/ tree via delegate_to:localhost, consistent with the prep/plan/apply/verify artifact contract",
+  "Referential integrity verified: scripts/post-restart-verify.py and docs/ssot/infrastructure/ssot.operations.yml both exist; gather_facts:true is required and used (date_time/uptime_seconds/kernel in the snapshot)",
+  "ansible.builtin.systemd_service usage matches sibling playbooks (host-preboot.yml, deploy-runner-agent.yml) — community.general pinned in requirements.yml"
+ ],
+ "drift_or_risk": [
+  "Hardcodes ~/CascadeProjects/chaba for post-restart-verify.py — correct for the exec-checkout convention on job hosts, but on hosts whose chaba checkout lives elsewhere the verify silently runs a missing script (rc captured, assert would fail — loud, not silent)",
+  "postboot_nvidia_smi registers only when /dev/nvidia0 exists; snapshot uses postboot_nvidia_smi.stdout_lines|default([]) so absent-GPU hosts are handled",
+  "Not in playbook_registry — informational only (registry is curated, non-exhaustive)"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs; yaml.safe_load OK; verified scripts/post-restart-verify.py, docs/ssot/infrastructure/ssot.operations.yml, ansible/inventory/hosts.yml exist; read-only-plus-gated-recovery playbook, no live run needed",
+ "at": "2026-12-16T21:49:00+07:00",
+ "actor": "devin"
+}
