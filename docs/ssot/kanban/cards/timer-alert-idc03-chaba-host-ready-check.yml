@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
 column: backlog
-updated: 2026-12-16 07:09
+updated: 2026-12-16 09:21
 priority: high
 tags:
 - timer-alert
@@ -806,13 +806,16 @@ comms:
   from: local
   text: 'pub alert: card fail: timer-alert-idc03-chaba-host-ready-check on idc03 — retry-cap auto re-arms exhausted
     (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-827f8c0500dc5142]'
+- at: 2026-12-16 09:21
+  from: tony
+  text: retry requested
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
   the CMS `timer-timeline-idc03` to identify the root cause of the failure. The done-condition is verified when
   the failure cause is identified and documented or resolved on idc03.
 action:
-  status: failed
+  status: queued
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -854,18 +857,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; concurrency_cap:1>=1 | exit=2
     . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797368896.service: Main process exited, code=exited,
-    status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-host-ready-ch'
+    status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-host-ready-check-1797368896.servi'
   sweep:
     stale_running: 2026-12-14 16:18
     zero_commit: 2026-12-14 16:18
-  queued_at: 1797356963
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; concurrency_cap:1>=1 | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797368896.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-host-ready-check-1797368896.servi'
-  runner: idc02
-  task_id: timer-alert-idc03-chaba-host-ready-check-1797368896
+  queued_at: 1797387706
 claim:
   since: 2026-12-16 04:08
-awaiting_action: true
