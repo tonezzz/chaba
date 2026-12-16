@@ -1,0 +1,41 @@
+id: lab-event-news-window-study
+title: 'Event-window news corpus: pre/post event rumor aggregation -> does collective chatter predict CARs? (OPS-2596
+  increment 6)'
+column: backlog
+updated: 2026-12-16 09:28
+brief: 'Tony: ''catalog and analyze related news before and after each event — rumors singly are noise but together
+  quite reliable.'' Test whether aggregated pre-event news sentiment/volume predicts event-study CARs and post-event
+  drift.'
+priority: medium
+tags:
+- lab,trading,news
+spec: "Builds on news_event_feeds.py candidates pool (4,636 items and growing), news_event_study.py CARs, news_sentiment.py
+  lexicon scorer.\n\nDESIGN:\n1. For each event in catalog/news_events_{th,us}.jsonl (+ macro_events when OPS-2642
+  lands): window = pre [t-10, t-1] trading days, post [t0, t0+10].\n2. Match candidates to events: sector_tags intersection,
+  entity/company-name regex, keyword overlap (Thai+English); store matches in data/event_news_links.jsonl {event_id,
+  candidate_id, window, matched_terms}.\n3. Aggregate per event-window: n_items, unique sources, mean sentiment
+  (lexicon per asset-domain), sentiment trend slope, first-seen latency vs t0, cluster bursts (items/day).\n4. Hypotheses
+  to test (falsifiable, into idea-register.yml):\n   a. pre-window rumor volume/sentiment correlates with |CAR|
+  and sign_hit rate (crowd anticipates).\n   b. post-window sentiment drift predicts p5/p20 CAR continuation (news
+  momentum).\n   c. rumor intensity >> event-day spike = informed positioning (link to OPS-2617 anticipation-drift
+  finding: BOI calm pre-window).\n   d. Placebo control: same windows on non-event dates — if real events don't
+  beat placebo on pre-window metrics, chatter is noise.\n5. Output: research/event_news_study.py report + per-event
+  table; feeds 'opportunity early' goal — high-confidence pre-event signal = watchlist trigger.\n\nConstraints:
+  stdlib/pandas .venv; no auto-promotion of candidates (review gate stays); dedupe by URL; Thai text needs the existing
+  lexicon (BEAR/BULL_TH sets) — extend domain terms if matching misses.\n\nDone-when: >=10 events with matched news
+  windows scored; report states whether aggregated chatter adds predictive power over CARs alone (correlation +
+  placebo comparison)."
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797388087
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-16 09:28
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-16 09:28
+  from: tony
+  text: card captured via board-api
+ref: OPS-2643
