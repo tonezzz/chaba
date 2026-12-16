@@ -1,0 +1,54 @@
+id: dead-cat-gainer-reversion-v2-borrow-cove-41b3bd
+title: Dead-cat gainer-reversion v2 — borrow coverage, entry timing, uptick rule, pooled baskets
+column: backlog
+updated: 2026-12-16 09:00
+tags:
+- trading-strategy-eval
+- set
+- event-study
+- short-selling
+- sbl
+- mean-reversion
+spec: 'Follow-up to OPS-2601 (docs/reports/set-daily-gainer-2026-12-15.md — merged). The day-1 continuation/short-dead-cat
+  LS showed net Sharpe ~1.75-2.97 in up-regimes but: tiny baskets (<1 short name for >=+5% events), assumed borrow
+  feasibility, no uptick-rule or entry-timing realism, and dead-cat cohort = least-borrowable names. This card is
+  the KILL-OR-PROMOTE test before any paper ledger.
+
+
+  Tests (extend research/set_daily_gainer_eval.py, reuse --dump-masks event set):
+
+
+  1. BORROW COVERAGE: intersect dead-cat event symbols (mom6<0 gainers, up-regime) with SET100 PIT membership at
+  event date AND with TTB Wealth SBL eligible list (fetch from ttbwealth.co.th or SET short-eligible list as proxy
+  — note which was used). Report % of events shortable; if <30% the strategy is dead on arrival.
+
+
+  2. ENTRY TIMING: recompute day-1 spread with entry at (a) signal close, (b) next-day open, (c) next-day first-hour
+  VWAP proxy (use 5m/15m bars if set_intraday data exists on tony-dell, else open only). Thai ATC session ~14:30-16:30
+  constrains close-entry — verify.
+
+
+  3. UPTICK RULE: flag events where signal-day close was >=10% below prior close (next-day shorts must be above
+  last price); charge +X bps extra on those; report spread with/without.
+
+
+  4. POOLED BASKET: merge >=+3% and >=+5% events with volume filter (signal-day volume > 2x trailing-20d median)
+  to thicken baskets; re-run daily LS sim; report basket size distribution + net Sharpe.
+
+
+  Kill criteria (pre-registered): promote to paper-ledger candidate ONLY IF borrow coverage >=50% AND net Sharpe
+  >=1.0 survives entry-at-open AND uptick penalty. Otherwise mark registry candidate ''reject'' with evidence.
+
+
+  Deliverable: docs/reports/set-daily-gainer-v2-<date>.md + .json + registry status update.
+
+
+  NOTE: needs tony-dell PIT data — executor=devin pinned.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-2638
+comms:
+- at: 2026-12-16 09:00
+  from: tony
+  text: card captured via board-api
