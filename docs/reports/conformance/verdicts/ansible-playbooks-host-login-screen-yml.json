@@ -1,0 +1,33 @@
+{
+ "unit": "ansible/playbooks/host-login-screen.yml",
+ "purpose": "Restores the GDM login screen on tony-omen/mn01 and enforces the 900s screen-blank standard fleet-seat-scoped: play 1 (tony-omen:mn01) deploys screen-timeout-daemon.sh/.service + screen-blank-15min.desktop + dconf idle-delay + gdm; play 2 (tony-dell) deploys screen-blank-seat.service/.timer for the physical GDM LXQt seat.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Default run is read-only preflight: apply half gated behind -e login_screen_apply=true on every mutating task; scoped runs enforced by assert on inventory_hostname + ansible_limit",
+  "Header carries the full evidence chain (ssot.operations.yml GDM-on-tty1, 2026-10-23 omen-travel-slim-exit, ssot.mysystem.home.yml screen-off, tony-dell-monitoring 900s) plus the 2026-11-27 Tony decision that 900s overrides the 300s daemon default",
+  "tony-dell seat handling is correct and carefully documented: does NOT touch GDM/chvt, targets :0 GDM LXQt session, explicitly warns the legacy :1/vt7 stack is pending retirement",
+  "ssot.mysystem.home.yml declares exactly what this playbook manages (screen-timeout-daemon.service on tony-omen and mn01, screen-timeout-daemon.sh, daemon log, 900s X screensaver/GNOME idle-delay) — content matches",
+  "community.general.dconf is a declared collection in ansible/requirements.yml (14.0.1)"
+ ],
+ "drift_or_risk": [
+  "DUAL-WRITER DRIFT on tony-dell: the playbook copies its own screen-blank-seat.service/.timer to ~/.config/systemd/user/, but ssot.jobs.yml job 'screen-blank-seat' (codified 2026-12-03, card adhoc-timer-fleet-codify) renders systemd/generated/tony_dell/screen-blank-seat.{service,timer} for the same paths. The rendered units carry ExecStopPost job-emit.py telemetry, TimeoutStartSec=300, OnBootSec=1min; the playbook versions lack all three and use OnBootSec=2min. Whichever writer ran last wins — an apply=true run silently strips the emit_run telemetry and diverges from the ssot.jobs.yml spec",
+  "mn01 declaration gap: playbook installs/enables screen-timeout-daemon.service on mn01 and ssot.mysystem.home.yml says it runs there, but ssot.audit.hosts.yml mn01 expected_services does NOT list screen-timeout-daemon.service (only tony-omen's block does, line ~1419) — the audit surface cannot see the unit the playbook manages on mn01",
+  "ssot.jobs.yml screen-blank-seat note still says 'physical seat :1' while the unit env and playbook comments say the seat moved :1->:0 on 2026-11-30 — stale note text (the exec/env fields are correct)"
+ ],
+ "verdict": "drift",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "host-login-screen-yml-dual-writes-screen-a4f17e (SYS-2649)",
+   "note": "Remove the playbook's hand-rolled screen-blank-seat.service/.timer deploy tasks (or make them byte-identical delegates to the ssot.jobs.yml rendered units) so render-jobs stays the single writer; also add screen-timeout-daemon.service to mn01 expected_services in ssot.audit.hosts.yml and fix the stale ':1' note in ssot.jobs.yml screen-blank-seat"
+  }
+ ],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs + declaring SSOTs; yaml.safe_load OK; diffed playbook-embedded unit content vs systemd/generated/tony_dell/screen-blank-seat.{service,timer} and ssot.jobs.yml job spec; verified community.general in ansible/requirements.yml",
+ "at": "2026-12-16T21:48:00+07:00",
+ "actor": "devin"
+}

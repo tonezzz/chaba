@@ -1,0 +1,26 @@
+{
+ "unit": "ansible/playbooks/host-config-census.yml",
+ "purpose": "Read-only fleet census of host-local static config (shell rc vs /etc/skel, packages, ssh keys/identities, firewall state, cron, logrotate customs) via scripts/ops/host-config-census.py; raw per-host JSON lands in reports/host-config-drift/raw/ for the separate classifier host-config-drift-report.py.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Pure collector per the change-procedure read-only contract: gather_facts:false, become:false at play level, --check still runs the collector",
+  "Privilege handling is explicit and degrades safely: become:true collector for full surface (ufw, all crontabs, /root/.ssh) with a become:false rescue fallback that records partial data instead of failing the census",
+  "Referential integrity verified: scripts/ops/host-config-census.py and scripts/ops/host-config-drift-report.py both exist; header documents the two-stage split (collect here, classify in the report script)",
+  "Unreachable/become-failed hosts recorded as error/unreachable docs, matching the census family contract",
+  "Card trail present: host-config-drift-audit-phase3 (AUD-1874) named in header"
+ ],
+ "drift_or_risk": [
+  "Same family-wide --limit caveat as home-catalog.yml: the raw/<host>.json write loops over full-inventory audited_hosts, so a --limit run overwrites non-surveyed hosts' raw files with {unreachable:true} stubs that the drift classifier would read as real outages. House convention across the census family; noted, not blocking",
+  "Privileged become:true on a read-only census is justified in the header (full surface needs root) and has a clean rescue path — conforms to the procedure's 'read-only diagnosis' exclusion"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs; yaml.safe_load OK; verified scripts/ops/host-config-census.py and scripts/ops/host-config-drift-report.py exist; read-only playbook, no live run needed",
+ "at": "2026-12-16T21:46:00+07:00",
+ "actor": "devin"
+}
