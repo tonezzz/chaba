@@ -1,6 +1,6 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: backlog
+column: doing
 updated: 2026-12-16 07:43
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
@@ -36,8 +36,8 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: queued
-  attempts: 0
+  status: running
+  attempts: 1
   sweep:
     stale_running: 2026-11-27 07:59
     dirty: 5
@@ -49,6 +49,7 @@ action:
     | devin-task-20261213-074618-recurring-lesson-polish-pass-q.service: Consumed 36.023s CPU time, 327.8M memory
     peak, 0B memory swap peak.'
   queued_at: 1797381820
+  runner: idc02
 ref: OPS-1477
 comms:
 - at: 2026-11-27 07:41
@@ -1639,8 +1640,14 @@ comms:
     - `lesson-30dfafda7e23` chaba-line-architecture — `R1:overdue`
 
     - '
+- at: 2026-12-16 07:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.87 > 0.7)'
+- at: 2026-12-16 07:43
+  from: idc02
+  text: claimed
 claim:
-  since: 2026-12-15 07:41
+  since: 2026-12-16 07:43
 review_kind: verify
 note: '[verify 2026-11-27] Polish logs had landed in MDDB but audit reports conflicted; re-ran audit (0 R1/R3/R4),
   regenerated reports + lesson-polish-after-2026-11-27.json (edd946f654), posted before/after to both cards.'
