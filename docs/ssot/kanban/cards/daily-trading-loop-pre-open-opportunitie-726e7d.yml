@@ -1,0 +1,77 @@
+id: daily-trading-loop-pre-open-opportunitie-726e7d
+title: Daily trading loop — pre-open opportunities brief, intraday tracking, post-close benchmark
+column: backlog
+updated: 2026-12-16 09:03
+tags:
+- trading-strategy-eval
+- daily-loop
+- shadow-alerts
+- benchmarks
+- program
+spec: 'Tony directive 2026-12-16 (chat): ''generate top investment opportunities (what, when, why, methods) before
+  and after each market open, analyze reality while it''s going on, summarize when closed — evaluate/benchmark our
+  god/strategies/clawbot, close the loop as we learn.''
+
+
+  ~70% already exists — this card is the missing orchestration layer, not a rebuild:
+
+
+  EXISTING (verified):
+
+  - trading-shadow-alerts job (tony_dell, ~07:40): recomputes wave-1 god signal states via frozen score_wave1.py
+  engines, diffs state.json, emits staged alerts via board-api /publish (telegram+board+json), maintains opportunity
+  journal (schema trading-opportunity-journal/v1, entry/exit records) + Reports:Trading-Strategy-Evaluation-Program/Journal
+  wiki page.
+
+  - Paper ledgers: set_paper_trade (daily insample+oos+mtf), set_stock_screen (daily), set_sector_paper (monthly),
+  set_factor_paper.
+
+  - collect_set_intraday.py: append-only 5m/15m/1h Yahoo bars for SET100 universe + indices (tony_dell).
+
+  - session_intraday_baseline.py: verified SET session calendar (pre-open 09:30, open ~10:00, lunch 12:30-13:30,
+  close auction 16:30-16:40).
+
+  - ada-market-report 06:45 daily snapshot.
+
+
+  MISSING (the actual build):
+
+  1. PRE-OPEN BRIEF (~08:45 ICT, after shadow-alerts state refresh, before 09:30 pre-open): per active strategy/god
+  — today''s intended actions as structured records {what, when, why (which conditioner fired), method (strategy
+  id), invalidation}. Sources: shadow-alerts state + registry conditioners + sector-mom12 gate state + regime inputs
+  (SET mom6, USDTHB, MAI dual-mom). Output: board-api /publish (telegram topic + wiki Reports page + card comms)
+  + journal ''plan'' records. NO-OP days must be explicit (''all strategies flat — reason: regime gate'') — silence
+  is not a plan.
+
+  2. INTRAINTRA TRACKING (~12:45 and ~16:00): mark open plan positions vs plan (fill quality vs assumed price, unrealized
+  P&L, invalidation hits). Publish ONLY on material deviation (noise policy: progress throttled, never heartbeat-to-telegram).
+  Intraday bars from set_intraday archive.
+
+  3. POST-CLOSE RECONCILIATION (~17:00): close journal entries with outcome {hit/miss/invalidated, attribution:
+  signal vs execution/slippage vs regime-flip}, per-strategy scoreboard update (hit rate, mean fwd return vs unconditional
+  baseline, net-of-cost), append to Reports journal.
+
+  4. LEARNING LOOP (weekly, e.g. Sunday): digest card — which theories gained/lost evidence this week; auto-flag
+  registry candidates whose paper evidence crossed promote/retire thresholds for Tony decision (never auto-promote).
+
+
+  DESIGN CONSTRAINTS (existing rules apply): publication noise policy (no heartbeat publishing), field ownership
+  (producers touch note/updated/their meta only), PIT discipline, cost model sf.COST conventions, idempotent /publish
+  keys, private-first visibility. Jobs go in ssot.jobs.yml -> render-jobs on tony_dell (data lives there).
+
+
+  Suggested phasing: Phase 1 = pre-open brief + post-close reconciliation (the visible loop); Phase 2 = intraday
+  tracking; Phase 3 = weekly learning digest. First dispatch should spec Phase 1 against the existing shadow-alerts/journal
+  code — likely extends it rather than replaces.
+
+
+  Deliverable per phase: working timers on tony_dell + journal schema extension + first week''s reports under docs/reports/
+  + comms evidence.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-2640
+comms:
+- at: 2026-12-16 09:03
+  from: tony
+  text: card captured via board-api
