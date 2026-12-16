@@ -1,7 +1,7 @@
 id: dispatch-hygiene-jev-lane-lock-free-writ-8bc5bb
 title: Dispatch hygiene — JEV_LANE lock-free write, ops_event dead collection, push-probe under flock
 column: doing
-updated: 2026-12-16 09:00
+updated: 2026-12-16 09:09
 tags:
 - dispatch
 - kanban-dispatch
@@ -63,6 +63,13 @@ comms:
     returns "board write lock saturated — retry" under flo; [test-embed-pool-render-stale-dead-hosts] primer injected
     8 lesson(s): The chaba; A new pytest file under tests/ contributes nothing to the chaba merge gate unles; Board
     write lock saturates under kanban-commit races — retry '
+- at: 2026-12-16 09:09
+  from: devin
+  text: 'done — S7 fixed (lane classification now persists via _with_lock fresh re-read, existing lane wins), S9
+    fixed (push_capable_locked tri-state; cache miss under flock defers instead of 45s probe; evaluate/_flag_unclaimable
+    use cache-only probe), S8 verified no-change (ops_event already on live mddb-ops :11025/ada-ha-events-tony —
+    probe doc round-tripped; adjacent ops-digest limit=100 arbitrary-page bug carded OPS-2641). 10 new tests in
+    test_claim_cycle_races.py; merge-gate suite 245 green. Commit '
 action:
   type: dispatch
   status: running
