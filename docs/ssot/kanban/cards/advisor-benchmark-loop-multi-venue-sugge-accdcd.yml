@@ -1,7 +1,7 @@
 id: advisor-benchmark-loop-multi-venue-sugge-accdcd
 title: Advisor benchmark loop — multi-venue suggestion ledger + scoring
 column: doing
-updated: 2026-12-16 09:28
+updated: 2026-12-16 10:30
 program: OPS-2547
 tags:
 - trading
@@ -124,3 +124,10 @@ comms:
     forecast_report regime_cells — scoreboard now splits hit%/dec.bp by context: gold regime|bear_lo/mid/hi (bear_comp
     buckets), SET idx_above/below SMA200, legacy preds fall back to snapshot regime; new Regime splits MD section
     + report.json key, verified live (cells thin until new pred'
+- at: 2026-12-16 10:30
+  from: devin
+  text: 'CRITICAL FIX (70819335991): status-check caught that advisor_emit was NEVER wired into a schedule — gold-forecast-eval
+    ExecStart only ran forecast_resolve+forecast_report, so all 42 ledger predictions came from manual runs; daily
+    accumulation never actually started. Fixed: advisor_emit prepended to the 08:10 chain in ssot.jobs.yml (emit->resolve->report),
+    manifest re-rendered, converged to tony-dell via ansible playbooks/jobs-units-converge.yml --limit tony-dell
+    -e jobs_units_apply=true, install'
