@@ -120,6 +120,25 @@ def class_events(cls, mkt):
         evs.append({"date": d["date"], "kind": d.get("kind", "scheduled"),
                     "approx": bool(d.get("approx")),
                     "note": d.get("note"), "rec": None})
+    # dates_csv: data/<file> CSV with pub_date (or date) + optional
+    # data_month — for collector-driven classes (e.g. moc_trade_monthly)
+    csvf = cls.get("dates_csv")
+    if csvf:
+        import csv as _csv
+        p = os.path.join(EXP, "data", csvf)
+        if os.path.exists(p):
+            for row in _csv.DictReader(open(p)):
+                d = row.get("pub_date") or row.get("date")
+                if not d:
+                    continue
+                evs.append({"date": d, "kind": "scheduled",
+                            "approx": False,
+                            "note": ("release for data month "
+                                     + row.get("data_month", "")),
+                            "rec": None})
+        else:
+            print(f"  !! dates_csv {csvf} missing for {cls['id']} "
+                  "(run the collector first)", flush=True)
     cat = cls.get("catalog")
     if cat:
         for e in load_catalog_events(mkt):
