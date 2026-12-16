@@ -1,0 +1,25 @@
+id: ops-digest-limit-100-arbitrary-page
+title: ops-digest samples an arbitrary 100 of ~18.5k ops-event docs — recent events invisible
+column: backlog
+updated: 2026-12-16 09:06
+tags:
+- ops
+- mddb
+- digest
+- bugfix
+spec: 'Found during dispatch-hygiene S8 verification (card dispatch-hygiene-jev-lane-lock-free-writ-8bc5bb, OPS-2615).
+  scripts/ops-digest.py fetches POST :11025/v1/search {collection: ada-ha-events-tony, filterMeta:{kind:[ops-event]},
+  limit:100} — but the collection holds ~18,495 ops-event docs and /v1/search has NO sort parameter (verified: sort/sortBy/order
+  fields ignored, arbitrary page). The digest 24h-window filter then runs over that arbitrary sample, so fresh events
+  are routinely missed — a live probe doc was absent from the page while docs with ts=2026-12-16 existed. Result:
+  digest prints "all quiet" while the feed is active. Fix options: (a) raise limit to cover the window (18.5k docs
+  is heavy but the endpoint returned 20k fine — measure), (b) add a since/ts filter or sort to mddb /v1/search then
+  use it, (c) collect ops-events into a smaller rolling collection. Verify: post a probe ops-event, run ops-digest,
+  confirm it is counted.'
+note: S8 of the 2026-12-15 dispatch audit verified ops_event lands in the LIVE collection — this is a separate digest-side
+  sampling bug, not a writer bug.
+ref: OPS-2641
+comms:
+- at: 2026-12-16 09:06
+  from: devin
+  text: card captured via board-api
