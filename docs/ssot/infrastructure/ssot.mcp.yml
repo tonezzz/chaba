@@ -1035,6 +1035,50 @@ servers:
       Home Premium Advanced (early access is US English rollout).
 
       '
+  vi-skill-eval:
+    name: VI Skill Eval Door (trading skill gym)
+    description: >-
+      Trading skill-gym eval door for agent lanes (clawbot/OpenClaw,
+      hermes-driven loops, opencode-serve, devin) — DEV-2430. FastMCP
+      stdio proxy to vi-skill-eval-door.py on tony-dell (tailnet
+      100.68.142.13:8791) which runs vi-skill-eval.py stages 1-2 only;
+      sealed-OOS verdicts are unreachable by construction, so the tool
+      surface cannot leak them. No API key — tailnet bind is the auth.
+      Card trading-skill-gym-tools-for-clawbot-herm-2eef71.
+    implementation: >-
+      python3 /home/tony/CascadeProjects/chaba/mcp-servers/mcp-vi-skill-eval/server.py
+    wrapper: none
+    filter: allowlist
+    allowlist: allowlist.vi-skill-eval.json
+    env:
+      VI_SKILL_EVAL_URL: http://100.68.142.13:8791
+    filtered_tools:
+    - vi_skill_health
+    - vi_skill_list
+    - vi_skill_eval
+    single_instance: false
+    status: declared
+    scope: agent-lanes
+    config_files:
+    - devin: true
+    - windsurf: false
+    notes: >-
+      status:declared 2026-12-16 — registered ahead of lane wiring.
+      allowlist.vi-skill-eval.json (ansible pool, deployed by
+      deploy-mcp-scripts.yml to tony-dell/tony-macbook/tony-omen/idc02)
+      wraps mcp-servers/mcp-vi-skill-eval/server.py — stdlib+FastMCP,
+      needs the `mcp` package (present in user site-packages on
+      tony-omen; verify per host before enabling a lane). Eval latency
+      ~5-60s (panel-cache dependent); door is single-flight (HTTP 409
+      while busy) — set lane requestTimeoutMs >= 120000. Direct-HTTP
+      fallback for non-MCP lanes: POST /eval {"skill_id"|"skill_yml"|
+      "skill_path"} per docs/kb/skill-gym.md. Activation: (1) merge +
+      repo-sync lands mcp-servers/mcp-vi-skill-eval/ on lane checkouts;
+      (2) deploy-mcp-scripts.yml converge for the allowlist; (3)
+      generate-mcp-config.py per agent host for devin/windsurf lanes;
+      for clawbot (OpenClaw on tony-omen) `openclaw mcp add
+      vi-skill-eval` stdio command python3 + server.py path, cwd
+      ~/CascadeProjects/chaba.
 scripts:
   base_dir: ~/.config/devin/mcp-scripts
   wrappers:
