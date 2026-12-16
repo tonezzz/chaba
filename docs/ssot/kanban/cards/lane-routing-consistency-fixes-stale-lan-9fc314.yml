@@ -1,7 +1,7 @@
 id: lane-routing-consistency-fixes-stale-lan-9fc314
 title: Lane-routing consistency fixes — stale lane_envelope, claim-time executor check, data-locality routing
 column: doing
-updated: 2026-12-16 09:00
+updated: 2026-12-16 09:11
 tags:
 - dispatch
 - board-api
@@ -70,6 +70,13 @@ comms:
     was ops-readonly/report-class but the spec is real cod; Worktree lacks gitignored data/*.csv — copy needed files
     from `~/CascadeProjects; Free_lane-classified cards without action.lane_envelope are HELD at claim (no at; Sparse
     dispatch worktrees lack `set_pit_stocks/` — sector/sto'
+- at: 2026-12-16 09:11
+  from: devin
+  text: done — all three fixes implemented + tested (21 new tests, commit ae48b537ebf on dispatch branch). 1) /card-set
+    lane|executor edits drop stale lane_envelope + derived fields; 2) claim paths (board-api do_claim, runner-agent
+    claimable/defer, kanban-dispatch) refuse envelope/executor conflicts with a persisted routing-conflict note;
+    3) classify_lane vetoes free_lane on spec Runs-on host pins away from idc02 and host-local repo data (experiments/,
+    set_pit_*, backtest, PIT panel), stamps action.targ
 action:
   type: dispatch
   status: running
