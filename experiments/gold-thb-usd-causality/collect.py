@@ -233,6 +233,64 @@ def _fred_fx(sid):
     return _FRED_CACHE[sid]
 
 
+# Weekly-hole guard (card xau-fx-weekday-coverage-guard): the
+# 2026-08-28..10-23 FX hole dropped every Friday for ~8 weeks while
+# Mon-Thu kept appending — invisible to the >GAP_DAYS and >7d-stale
+# guards. Learn each series' normal Mon-Fri weekday set from the
+# ~WEEK_GUARD_BASE_WEEKS ISO weeks older than the trailing
+# WEEK_GUARD_TRAIL_WEEKS, then WARN when an expected weekday is
+# absent >=WEEK_GUARD_MIN_ABSENT consecutive of those weeks while
+# sibling weekdays are present (a wholly empty week is a gap, owned
+# by first_gap_start/the stale guard — not a weekly hole). Only
+# Mon-Fri are checked: weekend bars are sporadic session artifacts
+# (GC=F emits Sat/Sun bars inconsistently — xau_usd.csv has 1400+,
+# the OHLC twin zero). Warn-only: repair stays a human/FRED-backfill
+# decision like 2026-12-14.
+WEEK_GUARD_TRAIL_WEEKS = 8
+WEEK_GUARD_BASE_WEEKS = 26
+WEEK_GUARD_BASE_MIN = 4      # need this many baseline weeks to learn from
+WEEK_GUARD_MIN_ABSENT = 4    # consecutive absent weeks -> WARN
+WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+
+
+def weekly_hole_check(fname, rows):
+    """WARN on stderr when a weekday the series normally trades is
+    absent for WEEK_GUARD_MIN_ABSENT+ consecutive of the trailing
+    WEEK_GUARD_TRAIL_WEEKS complete ISO weeks."""
+    weeks = {}
+    for d in rows:
+        try:
+            dt = date.fromisoformat(d)
+        except (TypeError, ValueError):
+            continue
+        iso = dt.isocalendar()
+        weeks.setdefault((iso.year, iso.week), set()).add(dt.weekday())
+    cur = date.today().isocalendar()
+    ordered = sorted(k for k in weeks if k < (cur.year, cur.week))
+    if len(ordered) < WEEK_GUARD_TRAIL_WEEKS + WEEK_GUARD_BASE_MIN:
+        return
+    trail = ordered[-WEEK_GUARD_TRAIL_WEEKS:]
+    baseline = ordered[-(WEEK_GUARD_TRAIL_WEEKS + WEEK_GUARD_BASE_WEEKS)
+                     : -WEEK_GUARD_TRAIL_WEEKS]
+    need = max(3, -(-3 * len(baseline) // 5))  # ceil(60% of baseline)
+    expected = {wd for wd in range(5)
+                if sum(wd in weeks[w] for w in baseline) >= need}
+    for wd in sorted(expected):
+        run = best = 0
+        for w in trail:
+            present = weeks[w]
+            if wd in present or not (present & expected):
+                run = 0
+            else:
+                run += 1
+                best = max(best, run)
+        if best >= WEEK_GUARD_MIN_ABSENT:
+            print(f"  WARN {fname}: weekly hole suspect: "
+                  f"{WEEKDAY_NAMES[wd]} absent {best} consecutive "
+                  f"weeks of last {len(trail)} — verify source",
+                  file=sys.stderr)
+
+
 def first_gap_start(existing):
     """Earliest date preceding an internal hole > GAP_DAYS, else None."""
     ds = sorted(existing)
@@ -401,6 +459,7 @@ def merge_series(fname, dry=False, bars=None):
             pass
     if not dry and added:
         write_csv(path, header, rows)
+    weekly_hole_check(fname, rows)
     return added
 
 
