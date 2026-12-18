@@ -1,0 +1,27 @@
+id: disk-remediate-worktree-actuator
+title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
+column: backlog
+updated: 2026-12-18 16:20
+brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
+  dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
+  or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
+  took retention path. Manual fix: removed 77 worktrees that were clean AND HEAD ancestor of origin/master -> 60G
+  free, zero loss.'
+priority: high
+spec: 'Two changes: (1) scripts/ops/git-worktree-gc.sh — add safe-removal paths beyond ancestor check: (a) clean
+  worktree + HEAD ancestor of origin/<default> (already partially there via merged fast-path — verify it covers
+  non-self repos under ~/CascadeProjects), (b) clean worktree + dispatch card done/verified + HEAD sha present in
+  git ls-remote origin (fully pushed — covers squash-merge case). Consider WT_GC_RETAIN_DAYS 7->3 for dispatch-wt-*
+  pattern only. (2) ansible/playbooks/disk-remediate.yml — add T2 step gated on disk_level high|crit AND disk_remediate_apply:
+  run the safe-removal pass (never dirty/unmerged — those stay human-escalated per existing policy line ~579). Dry-run
+  first, report projected reclaim. Verify on idc02: recreate pressure scenario or dry-run output shows WOULD-RM
+  list.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: OPS-0117
+comms:
+- at: 2026-12-18 16:20
+  from: devin
+  text: card captured via board-api
