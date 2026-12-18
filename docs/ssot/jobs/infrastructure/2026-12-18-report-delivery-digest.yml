@@ -1,0 +1,91 @@
+title: "report delivery digest + Report Ledger dashboard tab + nightly job"
+subtitle: >-
+  Card lab-report-delivery-digest (follow-up to KNB-0070 report-ledger):
+  closes the produced->delivered visibility gap with a state-diffed digest
+  posted through the existing /publish fan-out, a live 'Reports' tab on
+  the tony-ha chaba-admin dashboard, and a nightly systemd job that runs
+  ledger regen + digest together on the idc03 served checkout.
+icon: 🧾
+id: 2026-12-18-report-delivery-digest
+status: done-pending-merge
+owner: devin-dispatch
+project: chaba
+card: lab-report-delivery-digest
+ref: KNB-0070
+started: "2026-12-18"
+
+context:
+  ask: >-
+    Tony: 'next to improve?' after KNB-0070 shipped the report ledger
+    (259 requests: 192 delivered / 42 produced-undelivered / 25 open).
+    Agent recommended closing the delivery gap — artifacts exist but
+    nobody sees them.
+
+deliverables:
+  digest_script: >-
+    scripts/report-delivery-digest.py — diffs docs/ssot/generated/
+    report-ledger.yml against data/report-ledger-digest-state.json
+    (gitignored per-host runtime state), reports only NEW transitions
+    into produced/delivered, <20 lines, posts ONE /publish milestone
+    (board comms on lab-report-request-ledger via the board sink +
+    Telegram via the telegram sink — visibility=members required for the
+    members-surface telegram sink). First run seeds baseline silently;
+    second run reports 'no new report deliveries'. Verified live from
+    idc02: baseline -> delta -> real publish (comms + telegram receipts
+    ok). Gotcha found: /publish resolves the writer via job_actor —
+    remote callers MUST pass "from": "<daemon-name>" or ACTORS member;
+    /comment actors are only {devin,ada,chaba,tony}.
+  dashboard: >-
+    stacks/web/public/apps/report-ledger/index.html — static page that
+    fetches same-origin /apps/board-api/report-ledger?limit=300 and
+    renders open/produced/delivered tiles + oldest-open-age + the
+    actionable table. Deployed to the idc02 web edge docroot
+    (~/web-srv/public/apps/report-ledger/) and registered in
+    stacks/web/public/apps/apps.yml (System & Ops group). Live 'Reports'
+    panel view added to tony-ha chaba-admin (url_path chaba-admin) via
+    scripts/home-assistant/mutate-chaba-admin-report-ledger-tab.py +
+    push-dashboard.py over websocket on tony-omen; snapshot resynced
+    (docs/home-assistant/dashboards/chaba-admin-current.json, one-view
+    diff). NOTE: only the tony-ha 'Chaba admin' dashboard got the tab —
+    ada-ha chaba-admin was left alone (different audience; easy follow-up
+    with the same iframe URL if wanted).
+  job: >-
+    ssot.jobs.yml job report-ledger-nightly on idc03 (served checkout
+    chaba-tony-dell, 07:45 +07 nightly, persistent): ExecStart chain =
+    report-ledger.py then report-delivery-digest.py (oneshot — digest
+    only runs if regen succeeds). This also satisfies the intent of card
+    nightly-report-ledger-refresh-timer-host-46758e (manual-regen gap).
+    Units rendered to systemd/generated/idc03/ and installed via
+    ansible/playbooks/jobs-units-converge.yml --limit idc03
+    -e jobs_units_apply=true: timer enabled+active, next elapse
+    2026-12-19 07:46 +07, verify '0 problem(s)'.
+
+verification:
+  digest: >-
+    --dry-run baseline, state-seeded run, forged-delta run (1 new
+    produced listed), second run 'no new transitions'; real fire posted
+    comms to lab-report-request-ledger + /publish milestone receipts ok.
+  dashboard: >-
+    lovelace.chaba_admin readback shows views[path=reports] panel iframe
+    -> https://tony-ha.surf-thailand.com/apps/report-ledger/ ; page 200
+    on https://idc02.taila0626a.ts.net/apps/report-ledger/ and its
+    /apps/board-api/report-ledger fetch returns the live JSON.
+  job: >-
+    systemctl --user list-timers report-ledger-nightly.timer -> active,
+    next 2026-12-19 07:46 +07. Manual first run on idc03: step 1
+    (report-ledger.py) regenerated the ledger rc=0 (279 requests); step 2
+    failed rc=2 ONLY because report-delivery-digest.py is not yet on the
+    served checkout — it lands with this branch's merge (hourly mirror
+    sync), well before the 07:45 fire. Recorded in job-runs.jsonl.
+
+side_effects:
+  - >-
+    The same converge apply also installed+activated drifted units
+    gmail-token-watch.timer and god-benchmark-wiki-refresh.timer on
+    idc03 (declared in ssot.jobs.yml but inactive — converge's designed
+    drift repair, not orphaned by this card) and refreshed unit files
+    for fleet-restic-backup, news-event-*, primary-source-boi to match
+    the committed manifests.
+  - >-
+    A 'probe' comment and one real digest comms+telegram fired during
+    verification are visible on lab-report-request-ledger.
