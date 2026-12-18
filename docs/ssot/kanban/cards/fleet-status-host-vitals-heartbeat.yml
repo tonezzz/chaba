@@ -1,7 +1,7 @@
 id: fleet-status-host-vitals-heartbeat
 title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
-column: doing
-updated: 2026-12-18 08:51
+column: done
+updated: 2026-12-18 08:53
 brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
   (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
   (board-api on same full disk returned 500 to omen''s alert fires).'
@@ -96,7 +96,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797558146
   task_class: verify_only
   executor: claude
@@ -113,6 +113,10 @@ action:
   task_id: 20261218-084350-from-2026-12-18-systemwide-sta
   sweep:
     stale_running: 2026-12-18 08:51
+  verified: true
 claim:
   since: 2026-12-18 08:42
-  session: 20261218-084350-from-2026-12-18-systemwide-sta
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 08:53
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-084350-from-2026-12-18-systemwide-sta.md
