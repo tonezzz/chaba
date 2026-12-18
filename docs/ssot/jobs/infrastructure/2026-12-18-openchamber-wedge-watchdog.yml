@@ -1,0 +1,124 @@
+---
+title: "ADA-2606 — openchamber-wedge-watchdog on idc02 (:3000 /health probe -> gated auto-restart)"
+subtitle: >-
+  2026-12-15 openchamber.service on idc02 stayed active(running) and
+  listening on 127.0.0.1:3000 while HTTP hung indefinitely (wedged
+  managed OpenCode child) — Restart=always never fires on a
+  wedged-but-running unit. New ssot.jobs.yml job probes /health every
+  2min and auto-restarts after 3 consecutive failures, gated by
+  cooldown + daily cap + the monthly-updater guard.
+icon: shield-check
+date: 2026-12-18
+card: openchamber-ada-ocb-wedged-silently-add-e659b5
+ref: ADA-2606
+status: applied-verified
+
+context:
+  trigger: >-
+    Card openchamber-ada-ocb-wedged-silently-add-e659b5: "Add a watchdog
+    so a wedged-but-active openchamber self-heals" — option (a) external
+    probe timer, or (b) wire openchamber's internal [lifecycle]
+    periodic-health-check failure signal into a restart.
+  decision: >-
+    Option (a). The [lifecycle] signal lives inside @openchamber/web
+    node_modules behind the managed models.status patch flow
+    (stacks/idc02/openchamber/) — wiring it to a restart means another
+    hand-patch that must be re-applied every monthly
+    openchamber-update.service run. An external host-local probe is
+    patch-free and catches the whole 'HTTP hung' class, not just
+    child-transport timeouts. Modeled on mddb-cms-wedge-watchdog
+    (idc03, card mddb-cms-wedge-healthcheck).
+  findings:
+    - >-
+      openchamber.service is a systemd --user unit (Type=simple,
+      Restart=always RestartSec=5) — Restart=always only covers process
+      DEATH. The incident process stayed alive but stopped answering
+      HTTP, so systemd saw a healthy unit forever.
+    - >-
+      /health returns rich JSON (status, openCodeRunning,
+      isOpenCodeReady, versions). Probe gates on HTTP 200 within 8s
+      only — isOpenCodeReady is NOT gated (sessions come and go;
+      false-positives would restart a healthy pane).
+    - >-
+      idc02 has NO board-api listener on 127.0.0.1:8787 (that is
+      idc03-local) — the job env pins
+      BOARD_API=https://idc03.taila0626a.ts.net:10000, verified
+      reachable from idc02.
+
+changes:
+  - id: wedge_watchdog_script
+    verdict: applied-verified
+    action: >-
+      scripts/openchamber/wedge-watchdog.py — adapted from
+      scripts/mddb/cms-wedge-watchdog.py. Probes
+      OPENCHAMBER_HEALTH_URL (default http://127.0.0.1:3000/health)
+      with an 8s curl timeout; consecutive failures in
+      ~/.local/state/openchamber-wedge-watchdog/state.json. At
+      OPENCHAMBER_ALERT_AFTER=2 posts a deduped alert to board-api card
+      openchamber-wedge-alert; at OPENCHAMBER_RESTART_AFTER=3 runs
+      `systemctl --user restart openchamber.service` gated by:
+      openchamber-update.service active/activating/reloading defer
+      (the monthly updater restarts the unit itself), target-unit
+      activating/reloading skip, 20min cooldown, 6/day cap. Post-restart
+      polls /health 60s and comments POST-RESTART OK/ STILL FAILING;
+      recovery posts RECOVERED. Exits 1 on probe failure (same
+      visibility contract as cms-wedge-watchdog).
+  - id: ssot_jobs_entry
+    verdict: applied-verified
+    action: >-
+      ssot.jobs.yml job openchamber-wedge-watchdog (host idc02,
+      dispatch systemd, every 2min, timeout 8m, emit_run true) +
+      rendered systemd/generated/idc02/openchamber-wedge-watchdog.
+      {service,timer}. audit-hosts.py derives the expected_services
+      entries automatically — no census edit needed.
+  - id: idc02_install
+    verdict: applied-verified
+    action: >-
+      Installed ahead of merge (dispatch verify step): script scp'd to
+      idc02:~/CascadeProjects/chaba/scripts/openchamber/ (untracked
+      until merge — git-safe-pull aside-moves colliding untracked
+      files, content identical), unit files scp'd byte-identical to
+      ~/.config/systemd/user/ (sha256-verified), daemon-reload,
+      enable --now. Timer active, 2min OnUnitActiveSec cadence, first
+      natural run rc=0 with job-emit -> MDDB.
+
+verification:
+  drill: >-
+    kill -STOP on openchamber.service MainPID (node cli.js serve,
+    pid 1092839) at ~17:23 +07 — process alive, /health curl --max-time
+    8 timed out (rc=28), the exact wedge signature.
+  observed: >-
+    17:24 fail#1 (probe timeout) -> 17:26 fail#2 WEDGE SUSPECTED alert
+    on openchamber-wedge-alert -> 17:28 fail#3 AUTO-RESTART issued
+    'systemctl --user restart openchamber.service' (restart ok,
+    ~5min STOP->restart-issue) -> new MainPID 17:28:16, /health 200
+    within the 60s post-restart poll (openCodeRunning=true,
+    isOpenCodeReady=true, new opencode child port). POST-RESTART OK
+    comment landed; state consecutive_failures=0, restarts_today=1.
+    Edge surface ada-ocb.surf-thailand.com answered (302->login) after
+    recovery.
+  note: >-
+    The STOPped process did NOT incur the 90s TimeoutStopSec SIGTERM
+    wait — systemd killed it promptly on restart (observed <1s from
+    restart issue to new MainPID start). A real wedge that ignores
+    SIGTERM may take up to TimeoutStopSec longer; the watchdog's 150s
+    restart subproc timeout + 60s health poll + next-tick retry still
+    cover it.
+
+rollback: >-
+  ssh idc02 'systemctl --user disable --now openchamber-wedge-watchdog.timer;
+  rm ~/.config/systemd/user/openchamber-wedge-watchdog.{service,timer};
+  systemctl --user daemon-reload'. Repo side: git-revert the ssot.jobs.yml
+  entry + delete script/units, re-render. State file
+  ~/.local/state/openchamber-wedge-watchdog/ is disposable.
+
+followups:
+  - >-
+    tony-dell still runs a soak-fallback openchamber.service
+    (127.0.0.1:3000, same wedge exposure) — same script + job entry
+    would cover it if the pane is kept past soak (card
+    openchamber-migrate-tony-dell-to-idc02 close-out decision pending).
+  - >-
+    openchamber-wedge-alert card stays open in review as the episode
+    log — auto-closes only via manual review or a future done-state;
+    same lifecycle as mddb-cms-wedge-alert.

@@ -5213,6 +5213,46 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. 6-hourly OCB eval; venv-python fallback
     preserved from hand unit.
+- id: openchamber-wedge-watchdog
+  name: OpenChamber wedge watchdog (:3000 /health probe -> alert + gated auto-restart)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  timeout: 8m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/openchamber/wedge-watchdog.py
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+  note: >-
+    Card openchamber-ada-ocb-wedged-silently-add-e659b5 (ref ADA-2606;
+    2026-12-15 incident): openchamber.service on idc02 stayed
+    active(running) and listening on 127.0.0.1:3000 while HTTP hung
+    indefinitely — the managed OpenCode child wedged (Transport
+    timeouts; openchamber's own [lifecycle] periodic health check logged
+    'failed class=timeout'). Restart=always never fires on a
+    wedged-but-running unit, so nothing self-healed; manual
+    `systemctl --user restart` recovered it. This watchdog probes
+    /health every 2min; after 2 consecutive failures (~4min) it posts a
+    deduped alert to board-api card openchamber-wedge-alert, and after 3
+    (~6min) it auto-restarts openchamber.service — gated by the
+    openchamber-update.service active/activating guard (the monthly
+    updater restarts the unit itself), a 20min cooldown, a 6/day
+    restart budget, and a skip while the unit is activating/reloading.
+    Post-restart it polls /health 60s and comments the outcome;
+    recovery posts RECOVERED. Same contract as
+    mddb-cms-wedge-watchdog (idc03) — option (b), wiring openchamber's
+    internal [lifecycle] health-check signal into a restart, was
+    rejected: that signal lives inside @openchamber/web node_modules
+    behind the managed models.status patch flow, while this probe is
+    host-local, patch-free, and catches the full 'HTTP hung' class
+    (not just child-transport timeouts). Env overrides:
+    OPENCHAMBER_HEALTH_URL, OPENCHAMBER_PROBE_TIMEOUT_S,
+    OPENCHAMBER_ALERT_AFTER, OPENCHAMBER_RESTART_AFTER,
+    OPENCHAMBER_RESTART_COOLDOWN_S, OPENCHAMBER_MAX_RESTARTS_PER_DAY,
+    OPENCHAMBER_POST_RESTART_WAIT_S, OPENCHAMBER_WATCHDOG_STATE,
+    OPENCHAMBER_WATCHDOG_UNIT, OPENCHAMBER_UPDATE_UNIT, BOARD_API.
+    Install after merge: scripts/ansible-run.sh
+    playbooks/jobs-units-converge.yml --limit idc02 -e jobs_units_apply=true.
 - id: ansible-audit-board
   name: Daily ansible read-only audits -> board-api
   host: idc02
