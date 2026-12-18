@@ -1,0 +1,72 @@
+id: 2026-12-18-merge-sweep-tmp-workdir-leak
+title: idc03 /tmp 100% — merge-sweep-* worktree leak (85 dirs ~35G) — trap + aging sweep fix
+date: 2026-12-18
+card: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
+ref: OPS-0002
+runner: devin-dispatch worktree on tony-dell (repo-only fix; units pick it up via chaba-repo-sync)
+status: fix landed in dispatch worktree — pending merge-sweep land + idc03 repo-sync
+
+incident: >-
+  idc03 root disk hit 100%. /tmp held 85 merge-sweep-XXXXXXXX dirs
+  (~600-760M each, ~35G total; newest 12-15, oldest 12-05) plus stale
+  /tmp/takeout-x-hdk5epin (2.1G) and /tmp/opencode (1.2G). Manual
+  cleanup recovered 100% -> 83%.
+
+root_cause: >-
+  scripts/board/merge-sweep.py merge_strict() mkdtemp'd a detached
+  worktree per merge and relied solely on `finally: git worktree
+  remove --force` + `worktree prune`. Three bypass paths:
+  (1) `worktree remove` refusal/failure was ignored (no rc check, no
+      fallback) — ignored files inside the tree (.venv class) or a
+      timed-out remove left the whole checkout behind;
+  (2) `worktree add` early-return paths left the empty mkdtemp dir —
+      `worktree remove` can't remove a dir that never registered and
+      `prune` only drops admin entries, never the directory;
+  (3) SIGTERM (systemd TimeoutStartSec=1200) and SIGKILL skip finally
+      entirely — every timed-out/killed run leaked ~700M.
+  dispatch_repos.py close_out had the identical pattern for
+  dispatch-merge-* (and dispatch-baseline-* used rmdir, empty-only).
+
+fix:
+  merge-sweep.py: >-
+    _ACTIVE_MWTS registry — merge_strict tracks its mkdtemp dir;
+    finally now rmtrees it when `worktree remove` leaves anything
+    (refusal, unregistered dir), then prunes + untracks. atexit +
+    SIGTERM/SIGINT handlers (installed in main()) run the same
+    cleanup on signal exits. _sweep_stale_mwts(dry) at top of main()
+    deletes merge-sweep-* tempdirs older than MERGE_SWEEP_TMP_STALE_S
+    (default 7200s — ~6x the 20m unit cap; a live merge_strict lives
+    minutes): the tmpfiles.d aging rule implemented in-job, runs every
+    15min on idc03, also reaps SIGKILL leaks, honors --dry-run, skips
+    symlinks/tracked dirs/non-matching names.
+  dispatch_repos.py: >-
+    close_out dispatch-merge-* finally gets the same exists()->rmtree
+    fallback + prune (library code — no signal handlers; SIGKILL leaks
+    there remain covered by tmp-reaper on tony-dell). run_test_gate
+    dispatch-baseline-* finally: rmdir -> rmtree + added the missing
+    worktree prune.
+
+verification:
+  - >-
+    pytest tests/board/test_merge_sweep.py: 69 passed (5 new —
+    failure/add-failure leave no tmp dir, _cleanup_mwts, sweep
+    stale-only + dry-run)
+  - >-
+    pytest tests/board/test_dispatch_close_out.py: 69 passed
+  - >-
+    live smoke: TMPDIR scratch — 3h-old merge-sweep-* removed, fresh +
+    unrelated kept; SIGTERM to a tracked-dir process removed the dir,
+    exit 143
+
+residual:
+  - >-
+    SIGKILL during dispatch_repos close_out can still leak
+    dispatch-merge-* on hosts without tmp-reaper (idc03 has none —
+    tmp-reaper is tony_dell-only by design note "other hosts have
+    disk-backed /tmp", which this incident disproved as a safe
+    assumption). Follow-up card filed: idc03-tmp-has-no-reaper-
+    disk-backed-but-669183 (OPS-0063).
+  - >-
+    /tmp/takeout-x-* and /tmp/opencode stale dirs are generic scratch,
+    not merge-sweep's — same follow-up covers them via tmp-reaper
+    JOB_PATTERNS (takeout-x-* already listed; opencode is not).

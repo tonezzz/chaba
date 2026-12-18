@@ -3024,10 +3024,16 @@ def baseline_aware_test_gate(wt: Path, repo_name: str, base_ref: str) -> dict:
     finally:
         sh(["git", "-C", str(root), "worktree", "remove", "--force",
             str(base_wt)], timeout=60)
-        try:
-            base_wt.rmdir()
-        except OSError:
-            pass
+        if base_wt.exists():
+            # remove refused or the dir never registered — rmtree is
+            # the guaranteed cleanup (card
+            # merge-sweep-leaks-tmp-workdirs-85-stale-2a503f: leaked
+            # temp worktrees filled idc03 /tmp to 100%)
+            try:
+                shutil.rmtree(base_wt, ignore_errors=True)
+            except Exception:
+                pass
+        sh(["git", "-C", str(root), "worktree", "prune"], timeout=30)
     if base_failed is None:
         return branch
     new = sorted(enum - base_failed)
@@ -3839,6 +3845,16 @@ def close_out(card: dict) -> dict:
     finally:
         sh(["git", "-C", str(repo), "worktree", "remove", "--force",
             str(mwt)], timeout=30)
+        if mwt.exists():
+            # remove refused (ignored files in the tree) or the dir
+            # never registered as a worktree (add failed) — rmtree is
+            # the guaranteed cleanup; prune then drops the stale
+            # admin entry (card merge-sweep-leaks-tmp-workdirs-85-
+            # stale-2a503f)
+            try:
+                shutil.rmtree(mwt, ignore_errors=True)
+            except Exception:
+                pass
         sh(["git", "-C", str(repo), "worktree", "prune"], timeout=30)
 
 
