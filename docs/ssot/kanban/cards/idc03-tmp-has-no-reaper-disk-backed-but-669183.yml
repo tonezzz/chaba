@@ -1,0 +1,17 @@
+id: idc03-tmp-has-no-reaper-disk-backed-but-669183
+title: idc03 /tmp has no reaper — disk-backed but hit 100% (merge-sweep leak + takeout-x/opencode stale)
+column: backlog
+updated: 2026-12-18 09:34
+priority: medium
+spec: '2026-12-18 incident: idc03 /tmp (on root disk, NOT tmpfs) hit disk 100% — 85 merge-sweep-* dirs ~35G (fixed
+  in card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f via in-job trap + aging sweep) plus stale /tmp/takeout-x-hdk5epin
+  2.1G and /tmp/opencode 1.2G. tmp-reaper (scripts/ops/tmp-reaper.py) runs tony_dell only — its ssot.jobs.yml note
+  assumed disk-backed /tmp hosts dont need it; this incident disproved that. Options: (a) add an idc03 tmp-reaper
+  job to ssot.jobs.yml (pattern tier already covers takeout-x-*, dispatch-*, devin-task-*; consider adding opencode
+  to JOB_PATTERNS); (b) a tmpfiles.d aging drop-in for /tmp on idc03. Recommend (a) — live-proc gating + pressure
+  escalation already proven on tony-dell tmpfs. Evidence + fix trail: docs/ssot/jobs/infrastructure/2026-12-18-merge-sweep-tmp-workdir-leak.yml'
+ref: OPS-0063
+comms:
+- at: 2026-12-18 09:34
+  from: devin
+  text: card captured via board-api
