@@ -206,9 +206,12 @@ def validate_one(file_path):
         # kanban/cards are board data mutated by board-api on every card
         # write — comms growth is normal traffic, not debt, so bloat checks
         # don't apply (2026-12-05, ssot-optimize-gate-whack-a-mole-kanban-c-df8fae).
+        # kanban/card-archive/ is the same class: board-api's comms/requests
+        # rotation sink (KNB-0083) — append-only audit log, sized by traffic.
         # docs/ssot/generated/ build outputs (report-ledger.yml) are sized
         # by their source data, not by editorial discipline — same class.
-        is_kanban_card = rel.startswith('kanban/cards/')
+        is_kanban_card = rel.startswith(('kanban/cards/',
+                                         'kanban/card-archive/'))
         is_generated = _is_generated_artifact(file_path)
         is_exempt_from_bloat = is_kanban_card or is_generated
         # Bloat thresholds (respect grandfathered exemptions)

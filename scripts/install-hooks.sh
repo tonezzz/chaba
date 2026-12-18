@@ -76,6 +76,10 @@ for repo in "${targets[@]}"; do
         mkdir -p "$gd/info"
         grep -qxF "$aline" "$gd/info/attributes" 2>/dev/null \
             || echo "$aline" >> "$gd/info/attributes"
+        # card-history archives share the card union rules (KNB-0083)
+        hline='docs/ssot/kanban/card-archive/*.yml merge=card-union'
+        grep -qxF "$hline" "$gd/info/attributes" 2>/dev/null \
+            || echo "$hline" >> "$gd/info/attributes"
     fi
     # jobs-union merge driver (OPS-1989, 2026-12-06): ssot.jobs.yml is
     # hand-edited source inside GENERATED_RE — raced appends were

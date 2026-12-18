@@ -495,6 +495,10 @@ _arm_card_union_driver() {
   mkdir -p "$gd/info" 2>/dev/null || return 0
   grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
     || echo "$line" >> "$gd/info/attributes"
+  # card-history archives share the card union rules (KNB-0083)
+  line='docs/ssot/kanban/card-archive/*.yml merge=card-union'
+  grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
+    || echo "$line" >> "$gd/info/attributes"
 
   # jobs-union driver: ssot.jobs.yml is hand-edited source inside
   # GENERATED_RE — raced appends were silently upstream-wins'd
