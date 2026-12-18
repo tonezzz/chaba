@@ -7,12 +7,12 @@ review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: 'Auto-recovered 2026-12-18: idc03 / back in bounds (61%, slope 7.94 GiB/d)'
+note: 'Auto-recovered 2026-12-12: idc03 / back in bounds (55%, slope 3.64 GiB/d)'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-18'
+updated: 2026-12-18 12:00
 action:
   status: done
   type: dispatch
@@ -164,6 +164,16 @@ comms:
   text: 'correction on my earlier comment: ~/restic-offsite (38G) is NOT legacy — it''s tony-dell''s weekly offsite
     replica (dell-restic-offsite.timer Sun 06:00 -> sftp:idc03:restic-offsite, last write Dec 6 on-schedule, next
     run Dec 13). Do not offload/delete; declared in ssot.disaster-recovery.yml.'
+- at: 2026-12-18 12:00
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-18 12:00
+  from: chaba
+  text: 'review-sweep: condition cleared — / 84% used, 47.9GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
+- at: 2026-12-18 12:00
+  from: chaba
+  text: session tabby-notebo… hidden on tony-macbook
 requests:
 - id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
   ask: Disk still at ceiling after T1. Which T2/T3 lever?
