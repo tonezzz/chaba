@@ -1,7 +1,7 @@
 id: jobrun-regress-log-shipper-severe-con01
 title: Job-run regression — log-shipper-severe on con01
 column: review
-updated: 2026-12-18 09:02
+updated: 2026-12-19 06:32
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -46,5 +46,11 @@ comms:
   text: '2026-12-18 verify: log-shipper + log-shipper-severe on con01 still rc=1 (last runs 08:00/08:02 today, ~12s
     duration). Not the idc03 disk event — separate con01 shipper failure. User bus on con01 is dead (Transport endpoint
     not connected) so systemctl --user queries fail; investigate via journal/file paths. Leaving in review.'
+- at: 2026-12-19 06:32
+  from: chaba
+  text: '[job-run-distill] log-shipper-severe @ con01 — 1 finding(s):
+
+    - slowdown: latest run 18.0s vs 6+run median 7.0s (2.6x, n=13)'
+  req: jrd-jobrun-regress-log-shipper-severe-con01-e1
 action:
   status: done
