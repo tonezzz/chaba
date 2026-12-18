@@ -6633,6 +6633,44 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     trading-daily-brief: ~/set-eval/shadow-
     alerts/{journal.jsonl,marks.jsonl,loop_state.json},
     ~/set-eval/daily-loop.log.'
+- id: trading-lifecycle-sweep
+  name: TRL weekly lifecycle sweep — stage map, stall detect, auto-advance, digest (Sun 08:00)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 08:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/trl_sweep.py --apply
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/trl-sweep-commit.sh
+  note: 'card trl-sweep-job (OPS-2599, program trading-lifecycle-program
+    OPS-2597; DEPENDS trl-schema-and-registry OPS-2598). Weekly TRL
+    actuator: scripts/trading/trl_sweep.py reads the board via
+    board-api GET /cards (loopback 127.0.0.1:8787, tailnet fallback),
+    maps every trading-*/edge-exhaust-*/signal-geom-*/vi-*/trl-* card
+    to its TRL stage from docs/reports/trading-lifecycle/<card>/
+    stage-<n>.json artifacts + docs/ssot/trading-lifecycle.yml gates
+    (via trl_stage.py), flags stalls >7d, detects inter-artifact gaps
+    on retrofit cards, auto-files the LOWEST owed next-stage dispatch
+    card per advancing card (deterministic trl-<strategy>-s<n>-<hash>
+    ids dedupe; LIVE stage-8 is never auto-filed — human gate), writes
+    docs/reports/trading-lifecycle/sweep-<date>.{md,json} +
+    stage-map.json (the trl-scoreboard-page feed), and posts ONE digest
+    /comment to trading-lifecycle-program. ExecStart[1]
+    trl-sweep-commit.sh pathspec-commits+pushes the report artifacts
+    (CHABA_ROLE_COMMIT_OK exec escape, vi-eval-commit.sh twin). TRIPWIRE
+    (card comms 2026-12-15): runtime >30m OR >50% of mapped cards
+    stalled => stages 1-5 collapse to ''eval'' in the map + decision
+    card trl-stage-collapse-eval filed (stays collapsed until resolved).
+    Dry-run is the default — ansible playbooks/trading-lifecycle-sweep.yml
+    --limit idc03 runs the read-only stage map (no --apply); apply needs
+    -e trl_sweep_apply=true -e card_id=trl-sweep-job. Sun 08:00 sits
+    after vi-paper-monitor (Sun 06:00) and clear of the 16th-monthly
+    vi-eval-refresh (16th 07:30 tony_dell). Install: render-jobs.py
+    --host idc03 --ids trading-lifecycle-sweep then jobs-units-converge
+    after merge + repo-sync on idc03.'
 - id: news-event-feeds
   name: News-event candidate feeds — Google News RSS -> candidates + review digest
   host: idc03

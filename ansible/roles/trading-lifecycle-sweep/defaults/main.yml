@@ -1,0 +1,24 @@
+---
+# trading-lifecycle-sweep — defaults for the TRL weekly sweep actuator
+# (card trl-sweep-job, OPS-2599).
+#
+# The scheduled cadence lives in ssot.jobs.yml (trading-lifecycle-sweep,
+# idc03, Sun 08:00 Asia/Bangkok); this role is the ansible actuator —
+# the manual/dispatch path and the fleet-verify surface.
+#
+# Modes:
+#   PREP/CHECK (default): assert the target exec checkout is fresh and
+#     the sweep script + lifecycle spec exist, then run the sweep
+#     DRY-RUN (--no-report — read-only: board GET + artifact reads, no
+#     POSTs, no file writes). Runs even under --check so the stage map
+#     is visible in check output.
+#   APPLY (-e trl_sweep_apply=true -e card_id=trl-sweep-job): run
+#     trl_sweep.py --apply (POST next-stage /card payloads + tripwire
+#     card + digest /comment on the program card + write
+#     docs/reports/trading-lifecycle/sweep-<date>.{md,json} and
+#     stage-map.json), then trl-sweep-commit.sh (pathspec commit+push).
+
+trl_sweep_repo: /home/tony/CascadeProjects/chaba
+trl_sweep_apply: false
+trl_sweep_stall_days: 7
+trl_sweep_program_card: trading-lifecycle-program
