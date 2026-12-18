@@ -2,7 +2,7 @@ id: served-checkout-divergence-idc03
 title: 'idc03 served checkout diverged: 258 behind / 1936 ahead of origin/master — board-api running pre-OPS-2612
   code'
 column: doing
-updated: 2026-12-18 15:54
+updated: 2026-12-18 15:57
 tags:
 - incident
 - single-writer
@@ -136,6 +136,12 @@ comms:
     [antigravity] Live sweep check (2026-12-01 15:47 +07):; [runner-tool-drift-fleet] checkpoint failed: commit:
     ⚠️ single-writer: /home/ton; [colab-embed-bakeoff-thai] checkpoint failed: commit: ⚠️ single-writer: /home/to;
     [consumer-canary-standing-retired-hostnam-6aa4a2] checkpoint '
+- at: 2026-12-18 15:57
+  from: devin
+  text: 'ROOT CAUSE: Dec-15 23:30 autostash-pop left 414 files staged (incl. out-of-scope scripts/stacks paths);
+    kanban-commit stale-write guard refuses every tick BEFORE the pull/push phase, so no convergence for ~3d while
+    board-api kept committing locally (now +2241/-294). Plan: unstage (worktree untouched), stop timer, run one
+    kanban-commit tick to rebase+push, restart board-api, verify OPS-2612.'
 action:
   type: dispatch
   status: running
