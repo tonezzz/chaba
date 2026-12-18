@@ -1,7 +1,7 @@
 id: mddb-scheduled-compaction
 title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
 column: doing
-updated: 2026-12-18 13:28
+updated: 2026-12-18 13:29
 brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
   downtime, ~60G reclaim). Compaction must be routine, not an incident.'
 priority: medium
@@ -42,6 +42,16 @@ comms:
 - at: 2026-12-18 13:28
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:29
+  from: chaba
+  text: started devin-task-25691218-132858-ansible-assisted-extend-playbo on tony-dell (dispatch)
+- at: 2026-12-18 13:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): ansible-playbook is NOT installed on con01 — the fleet controller is idc02
+    for t; [con01-mddb-follower-compaction] DONE + verified live (devin ~21:00): new playbo; [idc02-disk-97-12g-free-backup-container-a7a6d2]
+    mddb-backups-idc03 retention SH; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] progress: restic-offsite prune
+    ; [liq-momentum-demote-or-respec] primer injected 8 lesson(s): When a card offers ; [logs-auto-con01-add-failed]
+    [triage 2026-11-26] Still active'
 action:
   type: dispatch
   status: running
@@ -51,5 +61,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  task_id: 25691218-132858-ansible-assisted-extend-playbo
 claim:
   since: 2026-12-18 13:28
+  session: 25691218-132858-ansible-assisted-extend-playbo
