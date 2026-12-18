@@ -1,7 +1,7 @@
 id: enable-jobs-units-prune-in-converge-chec-8fa596
 title: Enable jobs_units_prune in converge-check — orphan rendered units accumulate forever
 column: backlog
-updated: 2026-12-18 15:53
+updated: 2026-12-18 15:55
 tags:
 - ansible
 - jobs-units
@@ -36,6 +36,8 @@ spec: 'Found via scripts/ops/jobs-render-drift.py audit (2026-12-18): 35 drift f
 action:
   type: dispatch
   executor: devin
+  status: queued
+  queued_at: 1797584128
 ref: OPS-0110
 comms:
 - at: 2026-12-18 15:45
@@ -51,6 +53,9 @@ comms:
 - at: 2026-12-18 15:53
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 15:55
+  from: tony
+  text: queued for processing
 requests:
 - id: orphan-rendered-units-15-pairs-on-tony-d-4ee7b9
   ask: Orphan rendered units (~15 pairs on tony-dell, likely more fleet-wide) fail drift-check forever. The converge
@@ -67,4 +72,4 @@ requests:
   - label: Leave as-is
     detail: Orphans stay disabled/inert; drift-check noise accepted
   answer: Auto-prune fleet-wide (recommended)
-awaiting_action: true
+claim: {}
