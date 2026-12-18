@@ -1,6 +1,6 @@
 id: fleet-status-host-vitals-heartbeat
 title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
-column: doing
+column: backlog
 updated: 2026-12-18 08:42
 brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
   (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
@@ -62,17 +62,24 @@ comms:
     drift reappeared — card reopened. con0; Never delete stale ~/.local/bin copies in the same change that repoints
     exec — i; `ssh <alias>` from a job host to itself can fail (con01→con01 publickey denied) ; ssot.jobs.yml has
     manifest/generated drift on idc02/idc03/ton'
+- at: 2026-12-18 08:42
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797558046
+  status: queued
+  queued_at: 1797558146
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-omen
   repo: chaba
   attempts: 1
-  task_id: 20261218-084211-from-2026-12-18-systemwide-sta
+  result: 'exit=1  devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Failed with result ''exit-code''.
+    | devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Consumed 3.659s CPU time over 4.305s wall
+    clock time, 257M memory peak.'
+  last_failure: 'exit=1  devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Failed with result ''exit-code''.
+    | devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Consumed 3.659s CPU time over 4.305s wall
+    clock time, 257M memory peak.'
 claim:
   since: 2026-12-18 08:41
-  session: 20261218-084211-from-2026-12-18-systemwide-sta
