@@ -261,6 +261,7 @@ def emit_gold(today: date) -> list[str]:
                      "streak_ensx_h5")}
             snap["hazard_date"] = hdate
             snap["bear"] = bear
+            snap["gdx_pos"] = gdx_pos.get(hdate)
             if trail:
                 snap["trail"] = {
                     v: {"pos": r["pos"], "state": r["state"],
