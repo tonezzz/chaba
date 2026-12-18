@@ -1,0 +1,23 @@
+id: mddb-scheduled-compaction
+title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
+column: backlog
+updated: 2026-12-18 10:48
+brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
+  downtime, ~60G reclaim). Compaction must be routine, not an incident.'
+priority: medium
+tags:
+- infra
+- mddb
+- ansible
+spec: 'ANSIBLE-ASSISTED: extend playbooks/mddb-ops-maintenance.yml (already runs against idc03 on a schedule — last
+  runs 12-14/12-16 via ansible-run) or add a sibling playbook that runs mddbd -compact-db per store when size exceeds
+  threshold (e.g. cms >50G or >30% bloat) OR on a monthly cadence. Key design points: (1) pre-check live-vs-file
+  size to skip compaction when bloat is low; (2) drain/quiet window or accept the ~1h cms downtime — schedule off-peak;
+  (3) post-verify health + df reclaim logged to job-runs.jsonl; (4) keep a manual escape hatch. The 2026-12-18 retention/GC
+  policy card (idc03-disk-full-mddb-growth) defines retention — this card wires enforcement. Done when: a scheduled
+  ansible run performs compaction without human approval and logs result.'
+ref: SYS-0067
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
