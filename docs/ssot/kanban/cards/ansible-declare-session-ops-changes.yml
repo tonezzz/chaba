@@ -1,0 +1,27 @@
+id: ansible-declare-session-ops-changes
+title: 'Ansible: declare this session''s ad-hoc deploys — netdata stream.conf, gmail-netdata-hygiene units, devin-cap
+  drop-in, lab mirror'
+column: backlog
+updated: 2026-12-18 14:43
+brief: 'Four changes deployed ad-hoc 2026-12-16..18 are live-but-undeclared — reprovision or drift loses them: (1)
+  idc03 /etc/netdata/stream.conf chart filter (!app.* !user.* !usergroup.* !systemdunits_* !prometheus_* !chrony_*
+  !redis_* *) — netdata-alarm-tuning.yml only manages health.d, not streaming; (2) idc03 gmail-netdata-hygiene.py
+  + gmail-netdata-hygiene.{service,timer} user units — raw-deployed, audit-hosts may flag undeclared; (3) idc03
+  chaba-board-api.service.d/devin-cap.conf BOARD_API_DEVIN_CAP=3 — live-edited for cap trial, verdict pending ~2026-12-20;
+  (4) lab-data mirror tony-dell->idc03 '
+priority: medium
+spec: 'Extend ansible/: (a) netdata streaming config task or host_var owning stream.conf send-charts-matching per
+  host (idc03 = filtered set; others = current *), idempotent, backup before change; (b) files+tasks for gmail-netdata-hygiene
+  script and user units on idc03 (script lives at ~/.local/bin, units ~/.config/systemd/user — follow existing user-unit
+  patterns in repo if any); (c) template devin-cap drop-in with cap as host_var (idc03=3 pending trial verdict —
+  leave comment referencing DEV-0096 adaptive-cap card); (d) decide lab mirror: recurring pull timer vs documented
+  one-shot — implement whichever, document choice. Run --check --diff on idc03 before apply; report drift found.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: OPS-0097
+comms:
+- at: 2026-12-18 14:43
+  from: devin
+  text: card captured via board-api
