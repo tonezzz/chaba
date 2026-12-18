@@ -8,8 +8,19 @@ kind: rolling-log). Card chaba-memory-fleet-status-section (MEM-2011):
 without this, every session starts blind to open drift / dead lanes /
 failing audits and must know to query.
 
-Sources are latest-known-good STATE FILES — never live probes:
+Sources are latest-known-good STATE FILES plus two live fail-soft
+probes added for card fleet-status-host-vitals-heartbeat
+(2026-12-18 systemwide assessment — the idc03 disk-full incident had
+27 job timeouts + cross-host 500s with no host-level cause visible):
 
+  * host-vitals         ONE ssh per host (parallel, fail-soft) ->
+                       uptime/load/mem/disk/failed-units; snapshots
+                       append to ~/.local/state/fleet-vitals.jsonl
+                       (30d) for a linear disk-full forecast
+  * heartbeat           per-writer pulse stored on tony_dell + mn01
+                       (~/.local/state/fleet-heartbeat.json) — never
+                       idc03, whose board-api is the shared-fate blind
+                       spot; render flags any expected pulser stale
   * job-health-sweep   ~/.local/state/job-health-sweep.json
                        (hosts con01 idc02 idc03 mn01 tony_dell — the
                        ssot.jobs.yml dispatch:systemd sweep entries)
@@ -37,7 +48,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -72,13 +85,48 @@ DRIFT_HOST = "tony_dell"
 MCP_HOST = "idc03"
 NEST_HOST = "tony_dell"
 
+# ---- host-vitals (live probe, fail-soft) -------------------------------
+# ssh aliases (dash form). Superset of JHS_HOSTS + portable/asleep hosts;
+# unreachable is data, never a crash.
+VITALS_HOSTS = ["tony-dell", "tony-omen", "con01", "idc02", "idc03",
+                "michael-ha", "mn01", "kk-mac", "tony-macbook"]
+VITALS_SNAP = Path.home() / ".local/state/fleet-vitals.jsonl"
+VITALS_KEEP_DAYS = 30     # snapshot retention
+FORECAST_DAYS = 14        # regression window for days-until-full
+VITALS_TIMEOUT = 15       # per-host ssh budget (parallel)
+DISK_WARN, DISK_CRIT = 85, 95        # disk %
+MEM_WARN_AVAIL, MEM_CRIT_AVAIL = 10, 5  # mem available %
+
+# One remote command, sectioned so linux+macOS both parse. Emits raw
+# command output; parsing happens locally.
+VITALS_CMD = (
+    "echo '@@UPTIME@@'; uptime; "
+    "echo '@@MEM@@'; free -m 2>/dev/null || vm_stat; "
+    "echo '@@MEMTOTAL@@'; sysctl -n hw.memsize 2>/dev/null; "
+    "echo '@@PAGESIZE@@'; sysctl -n vm.pagesize 2>/dev/null; "
+    "echo '@@DF@@'; df -k / 2>/dev/null; "
+    "df -k /System/Volumes/Data 2>/dev/null | tail -n +2; "
+    "echo '@@FAILED@@'; systemctl --failed --no-legend 2>/dev/null | wc -l"
+)
+
+# ---- dead-man heartbeat (independent of idc03) --------------------------
+# Each render host merges its own pulse entry into a shared doc stored on
+# BOTH heartbeat hosts (never idc03 — board-api lives there and dies with
+# it). Render flags any expected pulser whose entry is stale: if idc03
+# stops rendering, the other hosts say so instead of going quiet.
+HB_HOSTS = ["tony_dell", "mn01"]       # heartbeat stores (underscore form)
+HB_FILE = "~/.local/state/fleet-heartbeat.json"
+EXPECTED_PULSERS = ["tony_dell", "tony_omen", "idc03"]  # chaba-fleet-status job hosts
+PULSE_STALE_H = 30                     # daily 07:35 + slack
+
 # per-source staleness budget (expected cadence + slack)
 STALE_H = {"jobs": 6, "drift": 30, "mcp-fleet": 30, "nesttools": 24 * 9}
 
 MAX_JOB_LINES = 5          # individual worst failing jobs shown
 MAX_DRIFT_LINES = 5        # individual drift/error verdicts shown
 MAX_FINDING_LINES = 3      # open mcp-fleet findings shown
-MAX_CHARS = 2600           # producer-side cap; section soft budget is 2400
+MAX_CHARS = 3400           # producer-side cap; section soft budget ~2400
+                           # + vitals table/heartbeat headroom
 
 
 def this_host() -> str:
@@ -205,6 +253,341 @@ def collect_nest():
         return {"err": f"bad summary.yml: {e}"}
 
 
+# ------------------------------------------------------- host-vitals
+
+def _section(text: str, mark: str) -> str:
+    """Body between '@@MARK@@' and the next '@@' marker (or EOF)."""
+    m = re.search(rf"@@{mark}@@\n?(.*?)(?=@@[A-Z]+@@|\Z)", text, re.S)
+    return m.group(1) if m else ""
+
+
+def _uptime_human(raw: str) -> str:
+    """'up 12 days, 3:04' / 'up 2:15' / 'up 5 mins' -> '12d'/'3h'/'5m'."""
+    m = re.search(r"up\s+(?:(\d+)\s+days?[^,]*,?\s*)?(?:(\d+):(\d+))?"
+                  r"(?:(\d+)\s+(mins?|minutes?|hours?|hrs?|secs?|seconds?))?",
+                  raw)
+    if not m:
+        return "?"
+    d, hh, n, unit = m.group(1), m.group(2), m.group(4), m.group(5) or ""
+    if d:
+        return f"{d}d"
+    if hh:
+        return f"{int(hh)}h"
+    if n:
+        if unit.startswith(("min", "minute")):
+            return f"{n}m"
+        if unit.startswith(("hour", "hr")):
+            return f"{n}h"
+        return f"{n}s"
+    return "?"
+
+
+def parse_vitals(text: str) -> dict:
+    """Parse the @@ sectioned VITALS_CMD output into a vitals dict.
+    Missing pieces stay None — partial data still renders."""
+    v = {"ok": True, "up": "?", "load": None, "mem_used": None,
+         "mem_avail": None, "disk": None, "failed": None}
+
+    up_raw = _section(text, "UPTIME")
+    v["up"] = _uptime_human(up_raw)
+    lm = re.search(r"load averages?:\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)",
+                   up_raw)
+    if lm:
+        v["load"] = float(lm.group(1))
+
+    mem = _section(text, "MEM")
+    fl = next((l for l in mem.splitlines() if l.startswith("Mem:")), "")
+    if fl:
+        # free -m: total used free shared buff/cache available (MiB)
+        p = fl.split()
+        if len(p) >= 7:
+            total, used, avail = int(p[1]), int(p[2]), int(p[6])
+            if total:
+                v["mem_used"] = round(used / total * 100)
+                v["mem_avail"] = round(avail / total * 100)
+    elif "Pages free:" in mem:
+        # macOS vm_stat: page counts x pagesize vs hw.memsize
+        pages = {}
+        for l in mem.splitlines():
+            pm = re.match(r"Pages (\w[\w ]*?):\s+(\d+)\.", l)
+            if pm:
+                pages[pm.group(1).strip().lower()] = int(pm.group(2))
+        mt = _section(text, "MEMTOTAL").strip()
+        ps = _section(text, "PAGESIZE").strip()
+        try:
+            total_b = int(mt) if mt else 0
+            psz = int(ps) if ps else 0
+        except ValueError:
+            total_b = psz = 0
+        if total_b and psz:
+            free_p = (pages.get("free", 0) + pages.get("inactive", 0)
+                      + pages.get("speculative", 0) + pages.get("purgeable", 0))
+            avail_b = free_p * psz
+            v["mem_avail"] = round(avail_b / total_b * 100)
+            v["mem_used"] = round(100 - avail_b / total_b * 100)
+
+    disk = None
+    for l in _section(text, "DF").splitlines():
+        for tok in l.split():
+            if tok.endswith("%"):
+                try:
+                    pct = int(tok.rstrip("%"))
+                except ValueError:
+                    continue
+                disk = pct if disk is None else max(disk, pct)
+    if disk is not None:
+        v["disk"] = disk
+
+    fm = re.search(r"@@FAILED@@\s*(\d+)", text)
+    if fm:
+        v["failed"] = int(fm.group(1))
+    return v
+
+
+def vital_level(v: dict) -> tuple[str, list[str]]:
+    """(level, reasons) — crit/warn/ok/down."""
+    if not v.get("ok"):
+        return "down", ["unreachable"]
+    crit, warn = [], []
+    d = v.get("disk")
+    if d is not None:
+        if d > DISK_CRIT:
+            crit.append(f"disk {d}%")
+        elif d > DISK_WARN:
+            warn.append(f"disk {d}%")
+    ma = v.get("mem_avail")
+    if ma is not None:
+        if ma < MEM_CRIT_AVAIL:
+            crit.append(f"mem avail {ma}%")
+        elif ma < MEM_WARN_AVAIL:
+            warn.append(f"mem avail {ma}%")
+    f = v.get("failed")
+    if f:
+        warn.append(f"{f} failed units")
+    if crit:
+        return "crit", crit + warn
+    if warn:
+        return "warn", warn
+    return "ok", []
+
+
+def _probe_host(alias: str) -> dict:
+    """One fail-soft vitals probe; local read when alias is this host."""
+    hk = alias.replace("-", "_")
+    row = {"host": alias, "hk": hk}
+    if hk == this_host():
+        text, err = fetch(None, VITALS_CMD)
+    else:
+        try:
+            r = ssh_run(alias, VITALS_CMD, opts=SSH_OPTS,
+                        timeout=VITALS_TIMEOUT, text=True)
+            text = (r.stdout or "") if r is not None and r.returncode == 0 else ""
+            err = "" if text else (
+                ((r.stderr or "").strip()[:120] if r is not None else "")
+                or f"rc={getattr(r, 'returncode', '?')}")
+        except Exception as e:  # noqa: BLE001
+            text, err = "", f"{type(e).__name__}: {e}"
+    if err or not text.strip():
+        row.update({"ok": False, "err": err or "no output",
+                    "level": "down", "reasons": ["unreachable"]})
+        return row
+    v = parse_vitals(text)
+    v["ok"] = bool(v.get("disk") is not None or v.get("load") is not None
+                   or v.get("mem_avail") is not None)
+    level, reasons = vital_level(v)
+    row.update(v)
+    row["level"], row["reasons"] = level, reasons
+    return row
+
+
+def collect_vitals() -> list[dict]:
+    """Parallel fail-soft probe of every VITALS_HOSTS alias."""
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=len(VITALS_HOSTS)) as ex:
+        return list(ex.map(_probe_host, VITALS_HOSTS))
+
+
+def record_vitals_snapshot(vitals: list[dict]) -> None:
+    """Append one jsonl line (all reachable hosts) + prune to KEEP_DAYS."""
+    live = {r["host"]: {"d": r.get("disk"), "m": r.get("mem_avail"),
+                        "l": r.get("load"), "f": r.get("failed"),
+                        "u": r.get("up")}
+            for r in vitals if r.get("ok")}
+    if not live:
+        return
+    snap = {"at": datetime.now(ICT).isoformat(timespec="seconds"),
+            "v": live}
+    try:
+        VITALS_SNAP.parent.mkdir(parents=True, exist_ok=True)
+        with VITALS_SNAP.open("a") as fh:
+            fh.write(json.dumps(snap) + "\n")
+        cutoff = datetime.now(ICT) - timedelta(days=VITALS_KEEP_DAYS)
+        keep = []
+        for line in VITALS_SNAP.read_text().splitlines():
+            try:
+                ts = datetime.fromisoformat(
+                    json.loads(line).get("at", ""))
+            except Exception:  # noqa: BLE001
+                continue
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=ICT)
+            if ts >= cutoff:
+                keep.append(line)
+        VITALS_SNAP.write_text("\n".join(keep) + ("\n" if keep else ""))
+    except Exception:  # noqa: BLE001 - snapshot is best-effort
+        pass
+
+
+def disk_forecast() -> dict:
+    """{alias: days_until_full} from snapshot history (linear disk%).
+    Needs >=3 points spanning >=1d with positive slope."""
+    out = {}
+    try:
+        lines = VITALS_SNAP.read_text().splitlines()
+    except Exception:  # noqa: BLE001
+        return out
+    cutoff = datetime.now(ICT) - timedelta(days=FORECAST_DAYS)
+    series: dict[str, list[tuple[float, float]]] = {}
+    for line in lines:
+        try:
+            snap = json.loads(line)
+            ts = datetime.fromisoformat(snap["at"])
+        except Exception:  # noqa: BLE001
+            continue
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=ICT)
+        if ts < cutoff:
+            continue
+        t = ts.timestamp()
+        for alias, m in (snap.get("v") or {}).items():
+            d = (m or {}).get("d")
+            if isinstance(d, (int, float)):
+                series.setdefault(alias, []).append((t, float(d)))
+    for alias, pts in series.items():
+        pts.sort()
+        if len(pts) < 3 or pts[-1][0] - pts[0][0] < 86400:
+            continue
+        n = len(pts)
+        sx = sum(p[0] for p in pts) / n
+        sy = sum(p[1] for p in pts) / n
+        sxx = sum((p[0] - sx) ** 2 for p in pts)
+        if not sxx:
+            continue
+        slope_day = sum((p[0] - sx) * (p[1] - sy) for p in pts) / sxx * 86400
+        if slope_day <= 0.02:  # <0.02 pct/day -> effectively flat
+            continue
+        days = (100 - pts[-1][1]) / slope_day
+        if 0 < days < 3650:
+            out[alias] = round(days)
+    return out
+
+
+# ------------------------------------------------------------- heartbeat
+
+def _hb_read(hk: str):
+    """(doc_dict, err) for one heartbeat store. A missing file is an
+    empty doc, not an error — only transport/parse failure is err."""
+    text, err = read_source(
+        hk, f"if [ -f {HB_FILE} ]; then cat {HB_FILE}; else echo '{{}}'; fi")
+    if err:
+        return {}, err
+    try:
+        doc = json.loads(text.strip() or "{}")
+        return (doc if isinstance(doc, dict) else {}), ""
+    except Exception as e:  # noqa: BLE001
+        return {}, f"bad json: {e}"
+
+
+def _hb_write(hk: str, doc: dict) -> str:
+    payload = json.dumps(doc)
+    cmd = (f"mkdir -p ~/.local/state && cat > {HB_FILE}.new && "
+           f"mv {HB_FILE}.new {HB_FILE}")
+    if hk == this_host():
+        text, err = "", ""
+        try:
+            Path(HB_FILE).expanduser().parent.mkdir(
+                parents=True, exist_ok=True)
+            Path(HB_FILE).expanduser().write_text(payload)
+        except Exception as e:  # noqa: BLE001
+            err = str(e)
+        return err
+    try:
+        r = ssh_run(ssh_alias(hk), cmd, opts=SSH_OPTS,
+                    input=payload, timeout=SSH_TIMEOUT, text=True)
+        if r is None or r.returncode != 0:
+            return ((r.stderr or "").strip()[:120]
+                    if r is not None else "no result")
+        return ""
+    except Exception as e:  # noqa: BLE001
+        return f"{type(e).__name__}: {e}"
+
+
+def update_heartbeat(vitals: list[dict],
+                     write: bool = True) -> tuple[dict, list[str], int]:
+    """Merge this host's pulse into the shared heartbeat doc and push to
+    every reachable store. Returns (merged doc, per-store write errors,
+    number of stores successfully read)."""
+    merged: dict = {}
+    store_errs = []
+    n_read = 0
+    for hk in HB_HOSTS:
+        doc, err = _hb_read(hk)
+        if not err:
+            n_read += 1
+        merged.update(doc)
+    n_crit = sum(1 for r in vitals if r.get("level") == "crit")
+    n_warn = sum(1 for r in vitals if r.get("level") == "warn")
+    n_down = sum(1 for r in vitals if r.get("level") == "down")
+    merged[this_host()] = {
+        "at": datetime.now(ICT).isoformat(timespec="seconds"),
+        "crit": n_crit, "warn": n_warn, "down": n_down,
+        "v": {r["host"]: {"d": r.get("disk"), "m": r.get("mem_avail"),
+                          "l": r.get("load")}
+              for r in vitals if r.get("ok")}}
+    store_errs = []
+    if write:
+        for hk in HB_HOSTS:
+            err = _hb_write(hk, merged)
+            if err:
+                store_errs.append(f"{hk}: {err}")
+    return merged, store_errs, n_read
+
+
+def heartbeat_status(merged: dict, n_read: int) -> tuple[str, list[str]]:
+    """Render heartbeat freshness for EXPECTED_PULSERS.
+    Returns (summary_text, stale_writer_list)."""
+    now = datetime.now(ICT)
+    fresh, stale = [], []
+    for w in EXPECTED_PULSERS:
+        ent = merged.get(w)
+        if not ent:
+            continue  # never pulsed (pre-deploy) — absence is not death
+        try:
+            ts = datetime.fromisoformat(str(ent.get("at", "")))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=ICT)
+            age_h = (now - ts.astimezone(ICT)).total_seconds() / 3600
+        except Exception:  # noqa: BLE001
+            age_h = None
+        if age_h is None or age_h > PULSE_STALE_H:
+            stale.append(w.replace("_", "-")
+                         + (f" {age_h:.0f}h" if age_h is not None else " never"))
+        else:
+            fresh.append(f"{w.replace('_', '-')}")
+    if n_read == 0:
+        return "heartbeat stores unreachable (tony-dell, mn01)", []
+    if not merged:
+        return "no pulse data on any store", stale
+    seen = len(fresh) + len(stale)
+    if stale:
+        return (f"STALE pulse: {', '.join(stale)} "
+                f"(>{PULSE_STALE_H}h) — host may be down; "
+                f"fresh: {', '.join(fresh) or 'none'}"), stale
+    if not seen:
+        return "no expected pulses yet (pre-deploy)", []
+    return f"{len(fresh)}/{seen} pulsing fresh", stale
+
+
 # --------------------------------------------------------------- render
 
 def fmt_ts(raw: str) -> str:
@@ -246,9 +629,67 @@ def stale_mark(ts_str: str, kind: str) -> str:
     return " (stale)" if h > STALE_H[kind] else ""
 
 
-def render(jhs, drift, mcp, nest) -> str:
+def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
+           hb=None) -> str:
+    vitals = vitals or []
+    forecast = forecast or {}
+    hb = hb or {}
     now = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
     lines = [f"## Fleet status — {now} +07", ""]
+
+    # common-cause rollup: crit/down host vitals -> suspected cause for
+    # that host's job failures (2026-12-18: 27 idc03 timeouts were one
+    # disk-full host, not 27 job bugs).
+    causes = {}
+    for r in vitals:
+        if r.get("level") in ("crit", "down"):
+            why = "; ".join(r.get("reasons") or ["critical vital"])
+            causes[r["hk"]] = f"host {why}"
+
+    # ---- host-vitals (live probe)
+    if vitals:
+        n_crit = sum(1 for r in vitals if r.get("level") == "crit")
+        n_warn = sum(1 for r in vitals if r.get("level") == "warn")
+        n_down = sum(1 for r in vitals if r.get("level") == "down")
+        bits = [f"{len(vitals)} probed"]
+        if n_crit:
+            bits.append(f"{n_crit} crit")
+        if n_warn:
+            bits.append(f"{n_warn} warn")
+        if n_down:
+            bits.append(f"{n_down} down")
+        lines.append(f"- host-vitals: {', '.join(bits)}")
+        rank = {"crit": 0, "down": 1, "warn": 2, "ok": 3}
+        rows = sorted(vitals, key=lambda r: rank.get(r.get("level"), 4))
+        lines.append("  | host | up | load | mem% | disk% | fail | lvl |")
+        lines.append("  |---|---|---|---|---|---|---|")
+        for r in rows:
+            if r.get("ok"):
+                mem = (f"{r['mem_used']}" if r.get("mem_used") is not None
+                       else "-")
+                disk = (f"{r['disk']}%" if r.get("disk") is not None
+                        else "-")
+                fc = f"{r['failed']}" if r.get("failed") else "0"
+                load = f"{r['load']:.1f}" if r.get("load") is not None else "-"
+                lvl = r.get("level") or "?"
+                if lvl != "ok":
+                    lvl += " " + ",".join(
+                        (r.get("reasons") or [""])[:1])[:18]
+                if r["host"] in forecast:
+                    disk += f"(~{forecast[r['host']]}d)"
+            else:
+                mem = load = disk = "-"
+                fc = "-"
+                lvl = "down"
+            lines.append(f"  | {r['host']} | {r.get('up', '?')} | {load} "
+                         f"| {mem} | {disk} | {fc} | {lvl} |")
+
+    # ---- heartbeat (dead-man, stores on tony-dell + mn01 — not idc03)
+    if hb.get("summary"):
+        line = f"- heartbeat: {hb['summary']}"
+        if hb.get("store_errs"):
+            line += f" (write fail: {'; '.join(hb['store_errs'])[:80]})"
+        lines.append(line)
 
     # ---- jobs (job-health-sweep) — worst-first individual failures
     live = [r for r in jhs if "failing" in r]
@@ -261,20 +702,31 @@ def render(jhs, drift, mcp, nest) -> str:
         span = f"{min(stamps)}–{max(stamps)}" if stamps else "?"
         per_host = ", ".join(
             f"{r['host'].replace('_', '-')}:{len(r['failing'])}"
+            + ("*" if r["host"] in causes else "")
             for r in live if r["failing"])
         head = (f"- jobs: {n_fail} failing"
                 + (f" ({per_host})" if per_host else " — all green")
                 + f" — swept {span}")
         lines.append(head)
+        if causes:
+            culprits = sorted(
+                {r["host"] for r in live if r["host"] in causes})
+            if culprits:
+                bits = "; ".join(
+                    f"{h.replace('_', '-')} {causes[h]}" for h in culprits)
+                lines.append(f"  - suspected host cause: {bits} "
+                             f"(* = failures may be collateral, not job bugs)")
         worst = sorted((f for r in live for f in r["failing"]),
                        key=lambda f: (-f["consec"], -f["attempts"],
                                       f["id"]))[:MAX_JOB_LINES]
         for f in worst:
             reasons = ",".join(r.split(":", 1)[0] for r in f["reasons"])
             tail = f" '{f['last_error']}'" if f["last_error"] else ""
+            sus = (f" — suspected: {causes[f['host']]}"
+                   if f["host"] in causes else "")
             lines.append(
                 f"  - {f['id']}@{f['host'].replace('_', '-')} "
-                f"[{reasons}] consec={f['consec']}{tail}")
+                f"[{reasons}] consec={f['consec']}{tail}{sus}")
         rest = n_fail - len(worst)
         if rest > 0:
             lines.append(f"  - …+{rest} more failing "
@@ -284,8 +736,10 @@ def render(jhs, drift, mcp, nest) -> str:
     else:
         lines.append("- jobs: no sweep data")
     for r in dark:
+        sus = (f" — suspected: {causes[r['host']]}"
+               if r["host"] in causes else "")
         lines.append(f"  - jhs {r['host']}: unreachable "
-                     f"({r['err'] or 'no data'})")
+                     f"({r['err'] or 'no data'}){sus}")
 
     # ---- config-drift-audit
     if "err" in drift:
@@ -381,14 +835,25 @@ def main() -> int:
     drift = collect_drift()
     mcp = collect_mcp()
     nest = collect_nest()
+    vitals = collect_vitals()
+    forecast = disk_forecast()
+    hb_merged, hb_errs, hb_nread = update_heartbeat(
+        vitals, write=not args.check)
+    hb_summary, hb_stale = heartbeat_status(hb_merged, hb_nread)
+    if not args.check:
+        record_vitals_snapshot(vitals)
 
     # "got" = at least one source group returned real payload data;
     # zero means the producer itself is blind (exit 1 -> job-health-sweep).
     got = (sum(1 for r in jhs if "failing" in r)
            + (0 if "err" in drift else 1)
            + (0 if "err" in mcp else 1)
-           + (1 if isinstance(nest, dict) and "doc" in nest else 0))
-    text = render(jhs, drift, mcp, nest)
+           + (1 if isinstance(nest, dict) and "doc" in nest else 0)
+           + sum(1 for r in vitals if r.get("ok")))
+    text = render(jhs, drift, mcp, nest, vitals=vitals,
+                  forecast=forecast,
+                  hb={"summary": hb_summary, "stale": hb_stale,
+                      "store_errs": hb_errs})
 
     if args.check:
         sys.stdout.write(text)

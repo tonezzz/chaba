@@ -7077,15 +7077,24 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/fleet-status.py
   note: 'Card chaba-memory-fleet-status-section (MEM-2011) — feeds the
     fleet-status section of the devin memory profile (L0 context.md).
-    Reads latest-known-good state files only, never live probes:
+    Reads latest-known-good state files plus two fail-soft live probes
+    (card fleet-status-host-vitals-heartbeat, 2026-12-18):
     job-health-sweep.json on con01/idc02/idc03/mn01/tony_dell,
     config-drift-audit.json + newest nesttools-audit summary.yml
     (both local here), mcp-fleet meta.yml + report findings on idc03.
-    Remote reads via scripts/lib/ssh_route.py (direct tailnet first);
-    a missing/unreachable source degrades to a one-line note, exit 1
-    only when every source group is dark. Worst-first, char-capped
-    (~600 tokens) single ## Fleet status entry. One entry per
-    chaba-render-memory host — each renders its own local copy.
+    host-vitals: one parallel ssh per fleet host -> uptime/load/mem/
+    disk/failed-units, snapshots to ~/.local/state/fleet-vitals.jsonl
+    (30d) for a linear disk-full forecast; disk >85% warn >95% crit,
+    mem avail <10% warn. heartbeat: per-writer pulse merged into
+    ~/.local/state/fleet-heartbeat.json on tony_dell+mn01 (never
+    idc03); render flags any expected pulser stale >30h — the
+    shared-fate blind spot where monitors posted to board-api on the
+    failing host. Crit/down vitals annotate job failures on that
+    host as suspected collateral. Remote reads via scripts/lib/ssh_route.py
+    (direct tailnet first); a missing/unreachable source degrades to a
+    one-line note, exit 1 only when every source group is dark.
+    Worst-first, char-capped single ## Fleet status entry. One entry
+    per chaba-render-memory host — each renders its own local copy.
     Declare + render + install with render-jobs.py --host tony_dell
     --ids chaba-fleet-status --install (same for tony_omen, idc03).'
 - id: chaba-fleet-status
