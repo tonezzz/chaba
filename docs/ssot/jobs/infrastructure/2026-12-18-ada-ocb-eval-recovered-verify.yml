@@ -1,0 +1,34 @@
+title: ada-ocb-eval idc02 recovered — 12:23 run scored 10/10 after mddb-cms :11027 came back
+subtitle: runner-agent redeploy re-verified; timer-alert root cause closed by CMS recovery, not by chaba changes
+date: 2026-12-18
+card: timer-alert-idc02-ada-ocb-eval
+host: idc02
+
+summary: |
+  Third dispatch attempt on card timer-alert-idc02-ada-ocb-eval
+  (spec is a stale re-queue — see KNOWN_PITFALLS: timer-alert cards
+  re-fire the same runner-agent redeploy spec while the real defect
+  lives elsewhere).
+
+  - runner-agent: re-ran `scp scripts/board/runner-agent.py
+    idc02:~/.local/bin/runner-agent`; md5
+    58c46f53f0122f4ac966fe448c90b743 == repo. No drift (was already
+    deployed 09:45 by attempt 1).
+  - Journal re-investigated: runs at 06:20 still 9/10 with sole FAIL
+    ssot-host-spec-tony-macbook and mddb publish
+    URLError Connection refused — matching the mddb-cms :11027 outage
+    documented in 2026-12-18-ada-ocb-eval-mddb-cms-compact.yml.
+  - mddb-cms.service on idc03 active since 11:20 (+07); /v1/search
+    returns 200 with real docs.
+  - Consumer proof: scheduled 12:23:03 run finished 12:23:28 —
+    score=10/10, all cases PASS, service_result=success rc=0,
+    mddb publish "mddb 200". The alert condition is resolved.
+
+  No chaba-side change was needed; the fix was the mddb-cms compact
+  completing and the service recovering. Residual follow-ups already
+  carded: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456 (degrade
+  not fail on transient CMS refusal) and ops-mddb-watchdog-write-probe
+  (/health blind spot while write path was dead).
+
+action_items:
+  - "None for this card — verified recovered. Timer-sentinel should auto-close on next clean sweep."
