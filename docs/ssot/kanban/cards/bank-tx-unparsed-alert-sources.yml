@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
-column: backlog
-updated: 2026-12-19 01:33
+column: doing
+updated: 2026-12-19 01:41
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -53,10 +53,17 @@ comms:
 - at: 2026-12-19 01:33
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:41
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797618543
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-19 01:41
