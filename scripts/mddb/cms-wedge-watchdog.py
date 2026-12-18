@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cms-wedge-watchdog.py — probe mddb-cms :11027 /health, alert + gated auto-restart.
+"""cms-wedge-watchdog.py — probe mddb-cms :11027, alert + gated auto-restart.
 
 Incident class 2026-12-14 (card mddb-cms-wedge-healthcheck, ref MEM-2364):
 mddb-cms.service on idc03 stayed active(running) ~28h while its TCP accept
@@ -10,27 +10,58 @@ path) timed out. Detected only via job mddb_error URLError timeouts; the
 Manual `systemctl --user restart` recovered in <1min (bbolt replay +
 vector rebuild ~30-170s). A 2-min probe catches this class in minutes.
 
+2026-12-19 write-canary follow-up (card ops-mddb-watchdog-write-probe,
+ref MEM-2549 / incident ops-mddb-write-storm): the 2026-12-15 write
+storm wedged /v1/add for ~5h (handlers 18-32min, embed queue 4000/4000)
+while GET /health stayed 200 — the health-only probe stayed green the
+whole time. Each run now ALSO:
+
+  - POSTs a tiny /v1/add canary to a dedicated probe collection
+    (MDDB_CMS_PROBE_COLLECTION, default mddb-cms-wedge-watchdog; fixed
+    key upserted every run) with curl --max-time
+    MDDB_CMS_WRITE_TIMEOUT_S (default 10s — TOTAL wall time; urllib's
+    timeout is per-read and a trickling wedged handler never trips it).
+    No skipEmbeddings: the canary must measure the real write path,
+    embed-queue wait included — that wait IS the wedge signal.
+  - GETs /v1/vector-stats (same endpoint scripts/ada/embed-probe.py
+    reads) and surfaces the cms embed-queue depth/size/dropped in state,
+    --check, and every alert comment. Depth >= MDDB_CMS_QUEUE_ALERT_DEPTH
+    (default 3000, embed-probe's crit threshold) posts a deduped
+    EMBED QUEUE SATURATED comment on the alert card; draining below
+    MDDB_CMS_QUEUE_OK_DEPTH (default 500) posts EMBED QUEUE DRAINED.
+    Queue stats are observational — a stats timeout never counts as a
+    probe failure (vector-stats legitimately runs >10s under load).
+
+A run FAILS when EITHER probe fails, so write-only wedges now drive the
+same consecutive-failure -> alert -> gated auto-restart episode as a
+health wedge (restart is the documented recovery for this class; the
+backup/cooldown/daily-cap/activating gates are unchanged). Post-restart
+wait requires BOTH /health 200 and a successful canary write.
+
 Runs ON idc03 via the ssot.jobs.yml timer (job mddb-cms-wedge-watchdog).
 Each run:
 
   1. GETs http://100.102.134.91:11027/health with a short curl timeout
      (MDDB_CMS_HEALTH_URL / --url override; MDDB_CMS_PROBE_TIMEOUT_S).
-  2. Tracks consecutive failures in
+  2. POSTs the /v1/add write canary (URL derived from the health URL's
+     base — MDDB_CMS_WRITE_URL overrides; MDDB_CMS_VECTOR_STATS_URL for
+     the stats read).
+  3. Tracks consecutive failures in
      ~/.local/state/mddb-cms-wedge-watchdog/state.json.
-  3. After MDDB_CMS_ALERT_AFTER (default 2, ~4min at the 2min cadence)
+  4. After MDDB_CMS_ALERT_AFTER (default 2, ~4min at the 2min cadence)
      posts ONE deduped alert: ensure/reopen the board-api card
      `mddb-cms-wedge-alert` and comment the probe detail.
-  4. After MDDB_CMS_RESTART_AFTER (default 3, ~6min) restarts
+  5. After MDDB_CMS_RESTART_AFTER (default 3, ~6min) restarts
      mddb-cms.service — gated: skipped while mddb-backup.service is
      active/activating/reloading (same guard as restart-with-health.sh /
      ops-daily-restart.sh), while the target unit itself is
      activating/reloading (mid bbolt replay / vector rebuild), inside the
      restart cooldown (MDDB_CMS_RESTART_COOLDOWN_S, default 20min), or
      past the daily budget (MDDB_CMS_MAX_RESTARTS_PER_DAY, default 6).
-  5. Post-restart it polls /health for MDDB_CMS_POST_RESTART_WAIT_S
-     (default 120s — /health returns 503 through the bbolt replay +
-     vector-index rebuild, ~60-110s observed) and comments the outcome;
-     a later ok probe posts
+  6. Post-restart it polls health+canary for
+     MDDB_CMS_POST_RESTART_WAIT_S (default 120s — /health returns 503
+     through the bbolt replay + vector-index rebuild, ~60-110s observed)
+     and comments the outcome; a later ok probe posts
      RECOVERED and closes the episode.
 
 Unlike scripts/litellm/liveliness-watchdog.py (alert-only — auto-
@@ -67,6 +98,13 @@ URL = os.environ.get(
 UNIT = os.environ.get("MDDB_CMS_WATCHDOG_UNIT", "mddb-cms.service")
 BACKUP_UNIT = os.environ.get("MDDB_CMS_BACKUP_UNIT", "mddb-backup.service")
 PROBE_TIMEOUT_S = int(os.environ.get("MDDB_CMS_PROBE_TIMEOUT_S", "8"))
+WRITE_TIMEOUT_S = int(os.environ.get("MDDB_CMS_WRITE_TIMEOUT_S", "10"))
+STATS_TIMEOUT_S = int(os.environ.get("MDDB_CMS_STATS_TIMEOUT_S", "10"))
+PROBE_COLLECTION = os.environ.get(
+    "MDDB_CMS_PROBE_COLLECTION", "mddb-cms-wedge-watchdog")
+PROBE_KEY = os.environ.get("MDDB_CMS_PROBE_KEY", "canary")
+QUEUE_ALERT_DEPTH = int(os.environ.get("MDDB_CMS_QUEUE_ALERT_DEPTH", "3000"))
+QUEUE_OK_DEPTH = int(os.environ.get("MDDB_CMS_QUEUE_OK_DEPTH", "500"))
 ALERT_AFTER = int(os.environ.get("MDDB_CMS_ALERT_AFTER", "2"))
 RESTART_AFTER = int(os.environ.get("MDDB_CMS_RESTART_AFTER", "3"))
 RESTART_COOLDOWN_S = int(os.environ.get("MDDB_CMS_RESTART_COOLDOWN_S", "1200"))
@@ -111,14 +149,105 @@ def probe(url: str, timeout_s: int) -> dict:
             "detail": "" if status == 200 else f"http {status}"}
 
 
-def wait_health(url: str, timeout_s: int, interval_s: int = 5) -> bool:
-    """Poll /health until 200 or timeout. Used post-restart."""
+def write_probe(url: str, timeout_s: int) -> dict:
+    """POST a tiny /v1/add canary doc; ok = HTTP 200 within --max-time.
+
+    curl --max-time bounds TOTAL wall time — urllib's timeout is per-read,
+    so a wedged handler trickling bytes would never trip it. The canary
+    deliberately does NOT pass skipEmbeddings: the embed-queue wait inside
+    /v1/add is exactly the signal this probe exists to catch (the
+    2026-12-15 write storm held adds 18-32min at queue 4000/4000 while
+    /health stayed 200). Fixed key -> upsert, one doc total; ~720 tiny
+    embed jobs/day is negligible against the 4000-deep queue.
+    """
+    body = json.dumps({
+        "collection": PROBE_COLLECTION,
+        "key": PROBE_KEY,
+        "lang": "en",
+        "contentMd": f"cms-wedge-watchdog write canary — {now_iso()} ICT",
+        "meta": {"kind": ["ops-probe"], "source": ["cms-wedge-watchdog"],
+                 "ts": [datetime.now(timezone.utc)
+                        .isoformat(timespec="seconds")]},
+    })
+    try:
+        r = subprocess.run(
+            ["curl", "-sS", "-X", "POST",
+             "-H", "content-type: application/json",
+             "--data-binary", "@-", "--max-time", str(timeout_s),
+             "-w", "\n%{http_code} %{time_total}", url],
+            input=body, capture_output=True, text=True,
+            timeout=timeout_s + 5)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "status": 0, "detail": "curl timeout",
+                "elapsed_s": float(timeout_s)}
+    except Exception as e:
+        return {"ok": False, "status": 0,
+                "detail": f"{type(e).__name__}: {e}", "elapsed_s": 0.0}
+    parts = (r.stdout or "").rsplit("\n", 1)
+    resp_body = parts[0] if len(parts) > 1 else ""
+    tail = parts[-1].split()
+    try:
+        status = int(tail[0])
+        elapsed = float(tail[1]) if len(tail) > 1 else 0.0
+    except (IndexError, ValueError):
+        status, elapsed = 0, 0.0
+    if r.returncode != 0:
+        err = (r.stderr or "").strip().splitlines()
+        return {"ok": False, "status": status,
+                "detail": f"curl rc={r.returncode} "
+                          f"{err[-1] if err else ''}"[:200],
+                "elapsed_s": elapsed}
+    api_err = ""
+    try:
+        j = json.loads(resp_body)
+        if isinstance(j, dict) and j.get("error"):
+            api_err = str(j["error"])[:160]
+    except Exception:
+        pass
+    ok = status == 200 and not api_err
+    return {"ok": ok, "status": status,
+            "detail": "" if ok else (api_err or f"http {status}"),
+            "elapsed_s": elapsed}
+
+
+def queue_stats(url: str, timeout_s: int) -> "dict | None":
+    """GET /v1/vector-stats -> the `queue` block {depth,size,dropped,...};
+    None on any failure. Observational only — never a probe failure
+    (vector-stats legitimately runs >10s under load, per
+    archive/mddb-stats-o1-counts)."""
+    try:
+        r = subprocess.run(
+            ["curl", "-sS", "--max-time", str(timeout_s), url],
+            capture_output=True, text=True, timeout=timeout_s + 5)
+        if r.returncode != 0:
+            return None
+        q = (json.loads(r.stdout or "{}") or {}).get("queue")
+        return q if isinstance(q, dict) else None
+    except Exception:
+        return None
+
+
+def wait_ready(health_url: str, write_url: str, timeout_s: int,
+               interval_s: int = 5) -> tuple[bool, str]:
+    """Poll /health AND the write canary until both pass or timeout.
+    Used post-restart — health 200 alone no longer proves the write path
+    recovered (the 2026-12-15 wedge). Write probe skipped while health is
+    still down (bbolt replay window) to keep polls fast."""
     deadline = now_epoch() + timeout_s
+    last = "no probe yet"
     while now_epoch() < deadline:
-        if probe(url, min(PROBE_TIMEOUT_S, 10))["ok"]:
-            return True
+        h = probe(health_url, min(PROBE_TIMEOUT_S, 10))
+        if not h["ok"]:
+            last = f"health {h['detail'] or h['status']}"
+        else:
+            w = write_probe(write_url, WRITE_TIMEOUT_S)
+            if w["ok"]:
+                return True, "health+write ok"
+            last = (f"health ok, write "
+                    f"{w['detail'] or w['status']} "
+                    f"({w.get('elapsed_s', 0):.1f}s)")
         time.sleep(interval_s)
-    return False
+    return False, last
 
 
 # ------------------------------------------------------------ systemd bits
@@ -290,10 +419,22 @@ def main() -> int:
     state = load_state()
     fails = int(state.get("consecutive_failures") or 0)
 
+    # Write canary + queue stats derive their base from the health URL so
+    # --url / MDDB_CMS_HEALTH_URL drills (dead port etc.) shift all probes
+    # together; explicit *_URL env vars win.
+    base = a.url.removesuffix("/health").rstrip("/")
+    write_url = (os.environ.get("MDDB_CMS_WRITE_URL")
+                 or f"{base}/v1/add")
+    stats_url = (os.environ.get("MDDB_CMS_VECTOR_STATS_URL")
+                 or f"{base}/v1/vector-stats")
+
     if a.check:
-        print(json.dumps({"url": a.url, "unit": UNIT,
+        print(json.dumps({"url": a.url, "write_url": write_url,
+                          "stats_url": stats_url, "unit": UNIT,
                           "consecutive_failures": fails,
                           "alerted": bool(state.get("alerted")),
+                          "queue_alerted": bool(state.get("queue_alerted")),
+                          "last_queue": state.get("last_queue"),
                           "episode_restarts": int(
                               state.get("episode_restarts") or 0),
                           "restarts_today": int(
@@ -303,22 +444,85 @@ def main() -> int:
         return 0
 
     res = probe(a.url, PROBE_TIMEOUT_S)
+    wres = write_probe(write_url, WRITE_TIMEOUT_S)
+    q = queue_stats(stats_url, STATS_TIMEOUT_S)
+
     print(f"{now_iso()} {a.url} -> "
           f"{'ok' if res['ok'] else 'FAIL'} http={res['status']} "
           f"{res['detail']}")
+    print(f"{now_iso()} {write_url} -> "
+          f"{'ok' if wres['ok'] else 'FAIL'} http={wres['status']} "
+          f"{wres.get('elapsed_s', 0):.1f}s {wres['detail']}")
+
+    qnote = ""
+    qdepth = -1
+    if q is not None:
+        try:
+            qdepth = int(q.get("depth", -1))
+            qsize = int(q.get("size", 0))
+            qdrop = int(q.get("dropped", 0))
+        except (TypeError, ValueError):
+            qdepth = -1
+        if qdepth >= 0:
+            qnote = (f" | cms embed queue depth={qdepth}/{qsize} "
+                     f"dropped={qdrop}")
+            state["last_queue"] = {"depth": qdepth, "size": qsize,
+                                   "dropped": qdrop, "at": now_iso()}
+            state.pop("last_queue_error", None)
+    else:
+        state["last_queue_error"] = now_iso()
+        state.pop("last_queue", None)
+    if qnote:
+        print(f"{now_iso()} {stats_url} ->{qnote}")
+
+    # Embed-queue saturation alert — observational, independent of the
+    # health/write episode. embed-probe owns the ops-event + reindex-kick
+    # lane; this surfaces the same depth on the board card so a pinned
+    # 4000/4000 queue can't hide behind a green /health again.
+    if qdepth >= QUEUE_ALERT_DEPTH and not state.get("queue_alerted"):
+        if not ensure_card():
+            sys.stderr.write("cms-wedge-watchdog: queue-alert card "
+                             "unavailable — will retry next run\n")
+        else:
+            comment(f"[{now_iso()}] EMBED QUEUE SATURATED — cms "
+                    f"/v1/vector-stats queue depth={qdepth}/{qsize} "
+                    f"dropped={qdrop}. At the 4000 cap, /v1/add handlers "
+                    f"stall (2026-12-15 MEM-2549 write wedge: adds "
+                    f"18-32min while /health stayed 200). embed-probe "
+                    f"owns reindex kicks; the write canary confirms "
+                    f"client-visible impact.{qnote}")
+            state["queue_alerted"] = True
+    elif 0 <= qdepth < QUEUE_OK_DEPTH and state.get("queue_alerted"):
+        if ensure_card():
+            comment(f"[{now_iso()}] EMBED QUEUE DRAINED — cms queue "
+                    f"depth={qdepth}/{qsize} dropped={qdrop}.")
+            state["queue_alerted"] = False
+
+    ok = res["ok"] and wres["ok"]
+    # Which probe(s) failed — alert text must say, a write-only wedge
+    # looks identical to a health wedge otherwise.
+    why = "; ".join(
+        p for p, bad in (
+            (f"/health {res['detail'] or f'http {res['status']}'}",
+             not res["ok"]),
+            (f"write-canary {wres['detail'] or f'http {wres['status']}'} "
+             f"({wres.get('elapsed_s', 0):.1f}s)", not wres["ok"]),
+        ) if bad) or "unknown"
 
     if a.dry_run:
-        return 0 if res["ok"] else 1
+        return 0 if ok else 1
 
-    if res["ok"]:
+    if ok:
         episode_restarts = int(state.get("episode_restarts") or 0)
         if state.get("alerted") or episode_restarts:
             if ensure_card():
-                comment(f"[{now_iso()}] RECOVERED — /health back to 200 "
-                        f"after {fails} consecutive failure(s)"
+                comment(f"[{now_iso()}] RECOVERED — /health + write "
+                        f"canary back to ok after {fails} consecutive "
+                        f"failure(s)"
                         + (f"; {episode_restarts} auto-restart(s) this "
                            f"episode." if episode_restarts else
-                           " (no restart needed)."))
+                           " (no restart needed).")
+                        + qnote)
             state["alerted"] = False
             state["episode_restarts"] = 0
         state["consecutive_failures"] = 0
@@ -329,7 +533,7 @@ def main() -> int:
         fails += 1
         state["consecutive_failures"] = fails
         state["last_status"] = "fail"
-        state["last_error"] = res["detail"][:200]
+        state["last_error"] = why[:200]
         state["last_fail_at"] = now_iso()
         episode_restarts = int(state.get("episode_restarts") or 0)
         restarted_this_run = False
@@ -340,12 +544,14 @@ def main() -> int:
                                  "unavailable — will retry next run\n")
             else:
                 comment(f"[{now_iso()}] WEDGE SUSPECTED — "
-                        f"{UNIT} /health failing {fails} consecutive "
-                        f"probes ({res['detail'] or 'non-200/timeout'}, "
-                        f"~{fails * 2}min at 2min cadence). Signature of "
-                        f"the 2026-12-14 incident: process alive but TCP "
-                        f"accept queue full — every :11027 client times "
-                        f"out while systemd shows active(running). "
+                        f"{UNIT} probes failing {fails} consecutive "
+                        f"runs ({why}, ~{fails * 2}min at 2min cadence)"
+                        f"{qnote}. Signature of the 2026-12-14 incident: "
+                        f"process alive but TCP accept queue full — "
+                        f"every :11027 client times out while systemd "
+                        f"shows active(running). The 2026-12-15 variant "
+                        f"(MEM-2549): /health 200 while /v1/add wedged "
+                        f"— the write canary exists for exactly that. "
                         f"Auto-restart armed at {RESTART_AFTER} "
                         f"consecutive failures (gated: mddb-backup "
                         f"guard, {RESTART_COOLDOWN_S}s cooldown, "
@@ -399,23 +605,24 @@ def main() -> int:
                           file=sys.stderr)
                     if ensure_card():
                         comment(f"[{now_iso()}] AUTO-RESTART — {fails} "
-                                f"consecutive /health failures "
-                                f"({res['detail'][:120]}). Issued "
+                                f"consecutive probe failures "
+                                f"({why[:120]}{qnote}). Issued "
                                 f"'systemctl --user restart {UNIT}' "
                                 f"({detail}; restart #{rcount + 1} "
                                 f"today, cap {MAX_RESTARTS_PER_DAY}). "
-                                f"Polling /health for "
+                                f"Polling /health + write canary for "
                                 f"{POST_RESTART_WAIT_S}s…")
-                    healthy = wait_health(a.url, POST_RESTART_WAIT_S)
+                    healthy, last = wait_ready(
+                        a.url, write_url, POST_RESTART_WAIT_S)
                     if healthy:
                         if ensure_card():
                             comment(f"[{now_iso()}] POST-RESTART OK — "
-                                    f"/health back to 200 within "
-                                    f"{POST_RESTART_WAIT_S}s of the "
-                                    f"restart. bbolt replay + vector "
-                                    f"rebuild window (~1-3min) is "
-                                    f"expected; episode closes on the "
-                                    f"next ok probe.")
+                                    f"/health 200 AND write canary "
+                                    f"ok within {POST_RESTART_WAIT_S}s "
+                                    f"of the restart ({last}). bbolt "
+                                    f"replay + vector rebuild window "
+                                    f"(~1-3min) is expected; episode "
+                                    f"closes on the next ok probe.")
                         state["alerted"] = False
                         state["episode_restarts"] = 0
                         state["consecutive_failures"] = 0
@@ -424,8 +631,9 @@ def main() -> int:
                     else:
                         if ensure_card():
                             comment(f"[{now_iso()}] POST-RESTART STILL "
-                                    f"FAILING — /health not back within "
-                                    f"{POST_RESTART_WAIT_S}s. Cooldown "
+                                    f"FAILING — probes not green within "
+                                    f"{POST_RESTART_WAIT_S}s (last: "
+                                    f"{last}). Cooldown "
                                     f"{RESTART_COOLDOWN_S}s + daily cap "
                                     f"{MAX_RESTARTS_PER_DAY} bound further "
                                     f"attempts; check journalctl --user -u "
@@ -436,11 +644,11 @@ def main() -> int:
         if fails in (8, 16, 32) and not restarted_this_run:
             if ensure_card():
                 comment(f"[{now_iso()}] still failing — {fails} "
-                        f"consecutive /health probes "
-                        f"({res['detail'][:120]}).")
+                        f"consecutive probe runs "
+                        f"({why[:120]}{qnote}).")
 
     save_state(state)
-    return 0 if res["ok"] else 1
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
