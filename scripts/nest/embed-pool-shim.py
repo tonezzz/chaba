@@ -47,6 +47,12 @@ Config (env):
                                                           (default 2.0)
   EMBED_POOL_SAT_QUEUE_DEPTH      queue_depth at/above = saturated
                                                           (default 8)
+  EMBED_POOL_SLOW_MS       a winning embed slower than this counts toward
+                        slow-eviction                        (default 8000)
+  EMBED_POOL_SLOW_AFTER    consecutive slow wins before the upstream is
+                        parked like a failure — slow-not-dead eviction for
+                        saturated providers that answer inside the timeout
+                                                          (default 3)
 
 Endpoints:
   POST /api/embed            raced across all upstreams, first 200 wins
@@ -99,19 +105,31 @@ CAP_DEFER_S = float(os.environ.get("EMBED_POOL_CAPACITY_DEFER_MS",
                                    "4000")) / 1000
 SAT_LOAD_CORE = float(os.environ.get("EMBED_POOL_SAT_LOAD_CORE", "2.0"))
 SAT_QUEUE_DEPTH = int(os.environ.get("EMBED_POOL_SAT_QUEUE_DEPTH", "8"))
+# Slow-not-dead eviction (2026-12-18 storm): a saturated upstream keeps
+# answering inside TIMEOUT — /api/version instant, /api/embed ~14s under
+# load7.3 — so it never trips dead-cooldown yet every win costs the caller
+# most of the timeout. SLOW_AFTER consecutive wins slower than SLOW_MS
+# park it for DEAD_COOLDOWN_S like a failure streak; a fast win resets.
+SLOW_MS = float(os.environ.get("EMBED_POOL_SLOW_MS", "8000"))
+SLOW_AFTER = int(os.environ.get("EMBED_POOL_SLOW_AFTER", "3"))
 
 _stats = {u: {"wins": 0, "fails": 0, "last_ms": 0, "consec": 0,
-              "dead_until": 0.0} for u in UPSTREAMS + DEFER_UPSTREAMS}
+              "slow": 0, "dead_until": 0.0, "slow_until": 0.0}
+          for u in UPSTREAMS + DEFER_UPSTREAMS}
 _lock = threading.Lock()
 _cap = {"fetched_at": 0.0, "by_upstream": {}}
 _cap_lock = threading.Lock()
 
 
 def _alive(urls):
-    """Upstreams not currently in dead cooldown; all if all are dead."""
+    """Upstreams not currently in dead or slow-eviction cooldown; all if
+    all are parked (a fully parked tier still races — never worse than
+    no eviction)."""
     now = time.time()
     with _lock:
-        live = [u for u in urls if _stats[u]["dead_until"] <= now]
+        live = [u for u in urls
+                if _stats[u]["dead_until"] <= now
+                and _stats[u].get("slow_until", 0.0) <= now]
     return live or list(urls)
 
 
@@ -333,6 +351,17 @@ def _race(path, body, lane=None):
                 _record(u, True)
                 with _lock:
                     _stats[u]["last_ms"] = int(ms)
+                    slow = _stats[u].get("slow", 0)
+                    if ms > SLOW_MS:
+                        slow += 1
+                        if slow >= SLOW_AFTER:
+                            _stats[u]["slow_until"] = (time.time()
+                                                       + DEAD_COOLDOWN_S)
+                            slow = 0
+                    else:
+                        slow = 0
+                        _stats[u]["slow_until"] = 0.0
+                    _stats[u]["slow"] = slow
                 stop.set()
                 # Cancel the losers NOW, not at the 8s timeout. Their
                 # exceptions are ignored because stop is set, so a lost
@@ -421,6 +450,7 @@ class H(BaseHTTPRequestHandler):
                 st = {u: dict(s) for u, s in _stats.items()}
             for s in st.values():
                 s["dead"] = s["dead_until"] > now
+                s["slow_evicted"] = s.get("slow_until", 0.0) > now
             with _cap_lock:
                 cap_fetched = _cap["fetched_at"]
                 cap_map = {u: dict(_cap["by_upstream"].get(u) or {})
@@ -433,6 +463,7 @@ class H(BaseHTTPRequestHandler):
                  "defer_upstreams": DEFER_UPSTREAMS,
                  "defer_after_ms": int(DEFER_AFTER_S * 1000),
                  "timeout_s": TIMEOUT, "lane": LANE,
+                 "slow_ms": SLOW_MS, "slow_after": SLOW_AFTER,
                  "capacity": {"url": CAP_URL or None,
                               "collection": CAP_COLLECTION,
                               "fetched_at": cap_fetched or None,
