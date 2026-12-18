@@ -1,7 +1,7 @@
 id: gmail-oauth-token-expires-every-7-days-t-a91796
 title: Gmail OAuth token expires every ~7 days (Testing-mode consent) — add freshness monitor + publish-app decision
 column: review
-updated: 2026-12-18 16:36
+updated: 2026-12-18 16:37
 brief: 'scripts/ada/gmail-auth.py warns: GCP OAuth consent screen is still in Testing status, so the ada-gmail-token.json
   refresh token dies after 7 days. This already caused the 2026-12-13 outage and will recur silently until someone
   notices gmail is broken. Token is consumed by scripts/gmail.py + scripts/ops/gmail-*.py on tony-dell/idc03 and
@@ -141,6 +141,13 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-162224-two-workstreams-1-monitor-code,
     branch dispatch/20261218-162224-two-workstreams-1-monitor-code on tony-omen'
+- at: 2026-12-18 16:37
+  from: tony
+  text: 'answered durable-fix-for-the-7-day-gmail-oauth-ex-183c45: Publish the OAuth consent screen in GCP console
+    (one-time, makes refresh tokens durable — recommended)'
+- at: 2026-12-18 16:37
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   repo: chaba
@@ -164,7 +171,7 @@ requests:
 - id: durable-fix-for-the-7-day-gmail-oauth-ex-183c45
   ask: 'Durable fix for the 7-day Gmail OAuth expiry (GCP project 517766007004, consent screen still Testing): which
     path?'
-  status: open
+  status: answered
   at: 2026-12-18 16:25
   from: devin
   options:
@@ -172,4 +179,6 @@ requests:
   - Keep manual weekly re-consent via scripts/ada/gmail-auth.py
   - Automate re-consent (interactive Google login — likely infeasible unattended)
   suggested: Publish the OAuth consent screen in GCP console (one-time, makes refresh tokens durable — recommended)
+  answer: Publish the OAuth consent screen in GCP console (one-time, makes refresh tokens durable — recommended)
 review_kind: verify
+awaiting_action: true
