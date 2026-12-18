@@ -1,7 +1,7 @@
 id: ansible-declare-idc02-doc-archive-url-opencode-binary
 title: Declare today's idc02 host-local edits in ansible (DOC_ARCHIVE_URL, OPENCODE_BINARY, gmail-gdrive skill)
-column: backlog
-updated: 2026-12-18 16:09
+column: doing
+updated: 2026-12-18 16:18
 brief: '2026-12-18 hand edits on idc02 are undeclared and will drift: (1) DOC_ARCHIVE_URL in ~/.config/secrets/ada-lab.env
   fixed to http://100.102.134.91:11025 via sed — the secrets role renders env files from host_vars/idc02/secrets-config.yml
   + vault.yml, so a converge may revert it or the vault may still hold the dead idc01 IP 100.74.146.0; (2) OPENCODE_BINARY
@@ -35,11 +35,13 @@ spec: '1. ansible/inventory/host_vars/idc02/secrets-config.yml: add DOC_ARCHIVE_
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   queued_at: 1797584463
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: tony-dell
+  attempts: 1
 comms:
 - at: 2026-12-18 16:01
   from: chaba
@@ -78,4 +80,9 @@ comms:
 - at: 2026-12-18 16:09
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:18
+  from: tony-dell
+  text: claimed
 ref: SEC-0114
+claim:
+  since: 2026-12-18 16:18
