@@ -71,6 +71,15 @@ CENSUS = [
      "2 sides = 672 evt cells + 168 vol cells per decomposition; "
      "zero-phase DWT + causal Butterworth passes = 1680 variants; "
      "allday timing cells + SOPWAV forecasts counted in runs"),
+    ("mai-det-basket-screen",
+     288, 1170,
+     "mai_det_basket.py (card signal-geom-mai-det-basket): 8 signals "
+     "(det/vg_h/vg_deg/pe/pe4/lam/lbar + det-vg_h rank-combined) x 2 "
+     "windows (126/252) x 3 exposure maps (tercile/quintile/"
+     "flat-bottom-tercile) x 2 directions (long-high/sign-flipped) x "
+     "3 rebalance horizons (5/21/63d) = 288 PIT-basket variants; "
+     "cost scales 0/1/2 + MAI index references + 3 benchmarks "
+     "counted in runs"),
     ("vi-quant-backtests",
      45, 60,
      "vi-backtest v1/v2/v3-benchfix/midcap150 (4 scorers) + "
