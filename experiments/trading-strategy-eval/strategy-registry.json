@@ -393,7 +393,7 @@
    "name": "SET Sector Momentum 12m Dollar-Neutral LS + Regime Gate",
    "wave": null,
    "status": "candidate",
-   "status_reason": "evaluated-insample; short-leg feasibility RESOLVED 2026-12-18 (memo docs/reports/set-short-leg-feasibility-2026-12-18.md): eligibility 100% SET100-PIT; expression = SBL borrow basket + SSF/ETF fill-ins (Tony decision)",
+   "status_reason": "evaluated-insample v1 (OPS-2602) + v2 execution-realistic rerun 2026-12-18 (OPS-2621): rule-complete (cover-on-demotion, real SBL borrow, CA-exclusion) but Sharpe now ~par with LO (0.53 vs 0.55); maxDD still ~16pp better. Forward OOS via new mark-only LS ledger is the arbiter - do not promote on in-sample.",
    "registered": "2026-12-15",
    "asset_class": "thai-equity-sectors",
    "primary_horizon": "H1-month",
@@ -404,11 +404,12 @@
     "execution_caveat": "Short-sale eligibility is a non-issue post-2026-11-16 (SET100+SSF+ETF all eligible; 100% PIT coverage verified). Binding constraint is broker borrow INVENTORY: Bualuang SBL ~70% notional (optimistic, snapshot retro-applied), SSF ~73% name-share, SBL+SSF+CFD ~78%. Expression decided: domestic SBL basket with same-sector substitution + SSF/ETF fill-ins; offshore CFD tape (~37% coverage, grey-zone) rejected."
    },
    "exact_rules": {
-    "source": "experiments/gold-thb-usd-causality/research/set_sector_ls.py",
+    "source": "experiments/gold-thb-usd-causality/research/set_sector_ls_v2.py (v2) / live/set_sector_ls_paper.py (ledger)",
     "score": "mom12 = prod(1+r)-1 over trailing 12 monthly group returns (fine level = set.or.th sector code, ~27 groups, EW member returns, >=2 members)",
-    "pick": "top tercile LONG (+1/n each) / bottom tercile SHORT (-1/n each), dollar-neutral, monthly rebalance",
+    "pick": "top tercile LONG / bottom tercile SHORT at STOCK level: group -1/n_bot (or +1/n_top) split EW across eligible member stocks (PIT member, known sector, live<=45d, finite price); short leg additionally requires SET100-PIT membership at entry",
     "gate": "flat month when SET trailing-6m return <= 0 (same regime6m convention as sector-mom12)",
-    "cost_model": "per-leg 0.15% x |dw| base; sensitivity 0.15%/0.45% asymmetric short and flat 0.30%/0.50%",
+    "cost_model": "long leg 0.15% x |dw|; short leg real SBL borrow 3.5%/yr calendar-day accrued on outstanding notional + 10bp per-roll spread on |dw|; 15% WHT lender-side noted not modeled; on-call recall unmodeled (operational risk)",
+    "execution_rules": "cover-on-SET100-demotion: shorted name leaving SET100 mid-hold force-covered first trading day after valid_to (73 events/19y, drag -7.9% = mildly helpful); no short entry across XD/XR/XW/XB/SPLIT ex-date inside hold month (141 exclusions); uptick rule flagged - never bound (worst held-name prior-day -7.96%); ATO/ATC avoided by month-end-close rebalance",
     "benchmark": "sector-mom12 LO gated ledger + SET buy-hold + EW-all-PIT"
    },
    "evidence": {
@@ -417,13 +418,19 @@
     "finding": "Hypothesis rejected: down-regime (SET mom6<=0) mom12 spread is -5.25%/yr gross, negative net at all cost levels. Up-regime spread +17.4%/yr gross survives 50bps costs. Gated LS equity: +405.8% total, CAGR 8.53%, Sharpe 0.75, maxDD -25.8% vs LO gated +358.3%/Sharpe 0.55/maxDD -44.1%; asym short cost still Sharpe 0.65.",
     "feasibility_memo": "docs/reports/set-short-leg-feasibility-2026-12-18.md",
     "feasibility_json": "docs/reports/set-ls-short-coverage-2026-12-18.json",
-    "feasibility_script": "experiments/gold-thb-usd-causality/research/set_ls_short_coverage.py"
+    "feasibility_script": "experiments/gold-thb-usd-causality/research/set_ls_short_coverage.py",
+    "v2_report": "docs/reports/set-sector-ls-v2-2026-12-18.md",
+    "v2_json": "docs/reports/set-sector-ls-v2-2026-12-18.json",
+    "v2_ledger_seed": "docs/reports/set-sector-ls-v2-ledger/",
+    "v2_script": "experiments/gold-thb-usd-causality/research/set_sector_ls_v2.py",
+    "v2_finding": "Execution-realistic rerun 2007->2026-12 (stock-level baskets + cover-on-demotion + 3.5%/yr borrow + roll 10bp + CA-exclusion): +205.3% total, CAGR 5.78%, Sharpe 0.53, maxDD -28.3% vs LO gated +358.7%/0.55/-44.1% and SET +112.6%. v1 Sharpe edge does NOT survive realistic costs - parity on Sharpe, ~16pp better maxDD. Real borrow is slightly WORSE than v1 flat-cost assumption (charges on standing notional ~0.29%/mo vs 0.45% x turnover ~0.15%/mo effective). Borrow2x stress (7%/yr): +107%/Sharpe 0.37 - the fee drift watch item under the Jan-2027 SBL tightening."
    },
    "execution_notes": [
     "In-sample 2007->2026-12 only; regime6m gate carries the parent eval's in-sample selection bias.",
     "Short-leg expression DECIDED 2026-12-18 (card set-short-leg-feasibility, Tony request answer): SBL borrow basket + SSF/ETF fill-ins. ~27 names/month across ~5 bottom-tercile sectors; ~30% unborrowed residual handled by same-sector next-best-name substitution.",
+    "v2 rules encoded 2026-12-18 (card sector-ls-v2-cover-on-demotion-rule-real-0fca7f): cover-on-SET100-demotion (73 forced covers/19y, drag -7.9% - covering HELPED as demoted names rebounded); no borrow across XD/XR/XW/XB/SPLIT (141 entry exclusions, ~36pp cost); uptick never bound (worst held-name prior-day -7.96%); SBL on-call recall + ATO/ATC unmodeled operational risks.",
+    "Forward paper ledger WIRED in repo 2026-12-18: live/set_sector_ls_paper.py --tag sector-mom12-ls --regime6m emits ledger_ls_sector-mom12-ls_mom12_regime6m_lsv2.csv + summary + covers files; seed committed docs/reports/set-sector-ls-v2-ledger/. MONTHLY job wiring pending: add the two ledger commands (full + --from 2026-12-14 oos tag) to the set-sector-paper job exec in ssot.jobs.yml then render-jobs.py --host tony_dell --install.",
     "LS always-on is WORSE than LO ungated (bear-regime spread bleed); the gate is still required.",
-    "Next step: wire a forward paper ledger for the LS variant so the candidate accumulates OOS evidence; incumbent sector-mom12 LO ledger remains the live pilot.",
     "set-daily-gainer-ls stays rejected: dead-cat cohort borrow coverage ~47% < 50% bar and unborrowable names carry the edge (same memo)."
    ]
   },

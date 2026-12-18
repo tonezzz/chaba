@@ -510,14 +510,15 @@ def plan_regime_gated_monthly(defn, strat_state, regime, folded):
     gate = "UP" if up else "DOWN" if up is False else "?"
     return _plan(
         sid, defn,
-        "monitor only — dollar-neutral LS variant evaluated in-sample; "
-        "NOT wired to a paper ledger (short feasibility pending)",
+        "monitor only — dollar-neutral LS variant; mark-only v2 ledger "
+        "wired 2026-12-18 (set-sector-paper job, ledger_ls_*_lsv2.csv), "
+        "forward OOS accumulating",
         "monthly, alongside sector-mom12",
         f"SET trailing-6m {_pct(reg6)} -> gate {gate}",
         "same regime6m gate as sector-mom12",
         {"set_regime6m": reg6}, _open_positions(folded, sid),
-        ["structure-level evidence only until short expression is "
-         "feasible"])
+        ["v2 rules: cover-on-demotion + real SBL borrow + CA-exclusion; "
+         "Sharpe ~par with LO in-sample (0.53 vs 0.55), maxDD better"])
 
 
 def plan_vi_quality_value(defn, strat_state, regime, folded):

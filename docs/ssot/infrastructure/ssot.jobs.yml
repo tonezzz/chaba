@@ -6362,7 +6362,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-02 07:40:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2007-01-01 --tag sector-mom12-ls --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-14 --tag sector-mom12-ls-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2369 / card set-sector-rotation-eval — forward OOS
     evidence for the surviving sector-rotation variant: fine-level SET
     sector (industry-group) mom12 top-tercile EW, mark-only sector-level
@@ -6380,7 +6380,20 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ledger (forward rows accrue as data grows) + forward-only oos tag
     from pilot start 2026-12-14. Ledgers:
     ~/set-eval/paper/ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv
-    + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
+    + summary_sector_*.json; log ~/set-eval/paper/cron.log.
+    OPS-2621 (2026-12-18): same job now also runs the gated dollar-neutral
+    LS variant live/set_sector_ls_paper.py --tag sector-mom12-ls
+    --regime6m (full + oos tags) — v2 execution rules: stock-level
+    baskets, cover-on-SET100-demotion, 3.5%/yr SBL borrow + 10bp roll,
+    XD/XR/XW/XB/SPLIT entry exclusion, uptick flagged. In-sample v2:
+    +205%/Sharpe 0.53/maxDD -28.3% vs LO +358.7%/0.55/-44.1% — Sharpe
+    parity, better drawdown; forward ledger is the arbiter (registry
+    sector-mom12-ls stays candidate). LS ledgers:
+    ~/set-eval/paper/ledger_ls_sector-mom12-ls{,-oos}_mom12_regime6m_lsv2.csv
+    + summary_ls_*.json + covers_ls_*.json. Install note: unit exec
+    change lands on tony-dell at next render-jobs.py --host tony_dell
+    --install AFTER this merges and chaba-repo-sync pulls the new
+    live/set_sector_ls_paper.py into the exec checkout.'
 - id: trading-shadow-alerts
   name: Trading-strategy shadow alerts — Wave-1 God journal + staged TG/wiki alerts
   host: tony_dell
