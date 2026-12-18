@@ -1,0 +1,108 @@
+schema: chaba.political-exposure/v1
+version: 1
+generated: '2026-12-19'
+card: ops-election-window-study
+purpose: >
+  Hand-mapped political-exposure registry for the election-window event
+  study. Extends docs/ssot/trading/groups.yaml (chaba.group-registry/v1,
+  filing-verified ownership) with politician/donor links. Coverage is a
+  seed (~14 names), NOT exhaustive — links marked `confidence` are
+  public-record associations, not verified donation filings. Enrichment
+  path: EC donation disclosures + Form 56-1 major-shareholder filings.
+
+exposure_classes:
+  state_policy:           government ownership -> direct beneficiary of state contracts/subsidies
+  patronage_sector:       sector historically used for political patronage (construction, energy, banking, property)
+  party_donor_reported:   public reporting of donations/alignment to a party or politician
+  royal_establishment:    crown-property-linked controller (from group registry)
+  military_linked_board:  board seats held by active/retired military (flagged in group registry)
+
+entries:
+  # ---- state-controlled (group-registry verified) ----
+  - ticker: PTT
+    group_id: ptt
+    exposure_class: state_policy
+    links:
+      - {type: state_ownership, target: 'Ministry of Finance 51.38%', confidence: high, source: filing}
+      - {type: policy_channel, target: 'national energy policy, EV charging, digital-wallet acceptance', confidence: medium, source: reporting}
+  - ticker: RATCH
+    group_id: egat-power
+    exposure_class: state_policy
+    links:
+      - {type: state_ownership, target: 'EGAT 45%', confidence: high, source: filing}
+      - {type: policy_channel, target: 'power-purchase agreements set by state', confidence: medium, source: reporting}
+  - ticker: KTB
+    group_id: ktb
+    exposure_class: state_policy
+    links:
+      - {type: state_ownership, target: 'FIDF 55.07%', confidence: high, source: filing}
+      - {type: policy_channel, target: 'state-directed lending programs', confidence: medium, source: reporting}
+  - ticker: BAM
+    group_id: bam-state
+    exposure_class: state_policy
+    links:
+      - {type: state_ownership, target: 'FIDF 45.79%', confidence: high, source: filing}
+  - ticker: THAI
+    group_id: thai-airways
+    exposure_class: patronage_sector
+    links:
+      - {type: state_ownership, target: 'Ministry of Finance ~38.9%', confidence: high, source: filing}
+      - {type: patronage_reported, target: 'historic flag-carrier patronage appointments', confidence: medium, source: reporting}
+  - ticker: AOT
+    group_id: aot
+    exposure_class: patronage_sector
+    links:
+      - {type: state_ownership, target: 'Ministry of Finance 70%', confidence: high, source: filing}
+      - {type: concession, target: 'airport concessions granted by state', confidence: medium, source: reporting}
+
+  # ---- patronage sectors, family/founder controlled ----
+  - ticker: CPALL
+    group_id: cp
+    exposure_class: party_donor_reported
+    links:
+      - {type: group_control, target: 'CP Group (Chearavanich) 30.42%', confidence: high, source: filing}
+      - {type: party_donor_reported, target: 'CP Group political donations reported across camps; alignment shifts by election', confidence: low, source: reporting}
+  - ticker: GULF
+    group_id: gulf
+    exposure_class: party_donor_reported
+    links:
+      - {type: group_control, target: 'Sarath Ratanavadi ~37%', confidence: high, source: filing}
+      - {type: party_donor_reported, target: 'reported close to Pheu Thai / Thaksin camp (power-sector patronage)', confidence: medium, source: reporting}
+  - ticker: BJC
+    group_id: tcc
+    exposure_class: party_donor_reported
+    links:
+      - {type: group_control, target: 'TCC Group (Charoen Sirivadhanabhakdi) 45.68%', confidence: high, source: filing}
+      - {type: party_donor_reported, target: 'TCC/Bhumjaithai-aligned reporting; Sirivadhanabhakdi is a major Bhumjaithai backer', confidence: medium, source: reporting}
+  - ticker: BCP
+    group_id: bangchak
+    exposure_class: patronage_sector
+    links:
+      - {type: group_control, target: 'widely held; Kanjanapas family influence', confidence: medium, source: filing}
+      - {type: party_donor_reported, target: 'reported Democrat/Bhumjaithai-aligned donations', confidence: low, source: reporting}
+  - ticker: BANPU
+    group_id: banpu
+    exposure_class: patronage_sector
+    links:
+      - {type: group_control, target: 'widely held; Lamsan founder influence', confidence: medium, source: filing}
+      - {type: patronage_reported, target: 'energy-sector contracts sensitive to state policy', confidence: low, source: reporting}
+  - ticker: WHA
+    group_id: wha
+    exposure_class: patronage_sector
+    links:
+      - {type: group_control, target: 'Jarukornsakulkiat family 23.49%', confidence: high, source: filing}
+      - {type: policy_channel, target: 'EEC/logistics concessions', confidence: medium, source: reporting}
+  - ticker: AMATA
+    group_id: amata
+    exposure_class: patronage_sector
+    links:
+      - {type: group_control, target: 'founder Wikrom Karnchanapas', confidence: high, source: filing}
+      - {type: policy_channel, target: 'industrial-estate land/provincial approvals', confidence: low, source: reporting}
+
+notes:
+  - >
+    `state_ownership`/`group_control` entries are filing-verified via
+    docs/ssot/trading/groups.yaml. `party_donor_reported`/`patronage_reported`
+    entries are press-reported associations — treat as hypotheses, not
+    established links. Next enrichment: EC candidate/party donation
+    disclosures + board cross-membership vs MP lists.
