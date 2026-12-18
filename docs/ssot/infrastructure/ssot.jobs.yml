@@ -6418,14 +6418,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     for unit/timer continuity. Runs after set-stock-screen (07:20)
     which warms the shared year zip.'
 - id: set-sector-paper
-  name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware)
+  name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware + flat-gold OOS)
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-02 07:40:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2007-01-01 --tag sector-mom12-ls --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-14 --tag sector-mom12-ls-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-flatgold-oos --regime6m --flat-sleeve gold_thb >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2007-01-01 --tag sector-mom12-ls --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-14 --tag sector-mom12-ls-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2369 / card set-sector-rotation-eval — forward OOS
     evidence for the surviving sector-rotation variant: fine-level SET
     sector (industry-group) mom12 top-tercile EW, mark-only sector-level
@@ -6472,7 +6472,29 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tony-dell at next render-jobs.py --host tony_dell --install AFTER
     this merges and chaba-repo-sync pulls the new
     live/set_sector_ls_paper.py into the exec checkout. Timeout
-    10m->15m for the four panel loads.'
+    10m->15m for the four panel loads.
+    FLAT-GOLD leg (OPS-2623 follow-up / card
+    flat-sleeve-paper-ledger-gold-thb-during-f800fe, 2026-12-18): 5th
+    command runs the forward-OOS flat-sleeve overlay —
+    set_sector_paper.py --tag sector-mom12-flatgold-oos --regime6m
+    --flat-sleeve gold_thb holds XAUUSD x USDTHB at 100% during FLAT
+    (regime-down) months in place of literal cash; NaN sleeve marks
+    fall back to sw=0 literal cash (the eval''s policy-rate fallback
+    is NOT wired into the paper ledger — gold_thb covers the full
+    window anyway). In-sample verdict being tested forward:
+    gated+gold_THB +1010%/CAGR 12.9%/Sharpe 0.73/maxDD -26.6%/Calmar
+    0.48 vs cash0 +358%/0.55/-44.1%/0.18 over the same 239-month
+    window (docs/reports/set-flat-regime-defensive-2026-12-18.md;
+    edge is regime-concentrated post-2019 — this ledger is the arbiter).
+    Ledger: ~/set-eval/paper/ledger_sector_sector-mom12-flatgold-oos_
+    mom12_regime6m_flat-gold_thb.csv + summary_sector_*.json. Same
+    --from 2026-12-14 convention as the other oos legs: month-end
+    pairs only, so no rows until the first post-pilot month-end lands
+    (~2027-02-02 fire); empty runs print {"note":"no rows"} and write
+    nothing. Install: unit exec lands on tony-dell via
+    jobs-units-converge after merge + chaba-repo-sync;
+    set_sector_paper.py --flat-sleeve gold_thb already present in the
+    exec checkout (verified 2026-12-18).'
 - id: trading-shadow-alerts
   name: Trading-strategy shadow alerts — Wave-1 God journal + staged TG/wiki alerts
   host: tony_dell
