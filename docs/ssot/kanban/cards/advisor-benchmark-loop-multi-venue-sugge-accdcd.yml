@@ -1,7 +1,7 @@
 id: advisor-benchmark-loop-multi-venue-sugge-accdcd
 title: Advisor benchmark loop — multi-venue suggestion ledger + scoring
 column: backlog
-updated: 2026-12-18 17:16
+updated: 2026-12-18 17:18
 program: OPS-2547
 tags:
 - trading
@@ -200,6 +200,13 @@ comms:
     legs: app-vs-board quote, Paotang THB<->USD settlement, off-peak widening. Fix: forecast_report now re-scores
     every directional resolution on the eval_steps COSTS_RT ladder (0.15% measured+margin / 0.5% / 1.0% stress)
     — new ''Cost sensitivity'' section in report.md + cost_sens'
+- at: 2026-12-18 17:18
+  from: devin
+  text: 'V5 extgate-bearveto shipped (cf6830d4ec0, spec 2026-12-18.2): extgate cold gate + bearveto suppression.
+    Live-verified today — perfect contrast: extgate ACCUMULATE(cold_ext) both legs while extgate-bearveto HOLD(cold_bear>=0.9)
+    both legs (bear 0.97/0.98 pinned). Ledger now scores accumulate-into-bear vs accumulate-when-bear-cold postures
+    head-to-head. Also shipped: digest forecast line now shows dir<hit>% alongside pooled hit% (flat HOLD calls
+    were making ''1d 0.0%'' look broken — they score direct'
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
