@@ -1,0 +1,20 @@
+id: kk-mac-disk-91
+title: kk-mac disk at 91% — portable host nearly full (new vitals finding)
+column: backlog
+updated: 2026-12-18 10:48
+brief: '2026-12-18 fleet-status host-vitals (SYS-0003 first live render): kk-mac probed awake, disk 91% — same failure
+  class that took down idc03 this morning, on a portable host with no redundancy.'
+priority: medium
+tags:
+- infra
+- disk
+spec: 'kk-mac (100.108.217.17) disk 91% per host-vitals probe 2026-12-18 10:36. It was offline ~15h before that
+  (portable). Tasks: (1) ssh kk-mac, du breakdown of ~ — likely suspects: devin/dispatch worktrees, mddb or ollama
+  models, browser/cache dirs, old backups; (2) clear safe wins (caches, stale worktrees, logs >30d); (3) if it''s
+  model/data growth, card the retention decision separately; (4) note kk-mac is NOT ansible-managed (macOS) — fix
+  is manual/ssh, document in card comms. Done when: df shows <80% or a documented reason it''s irreducible.'
+ref: SYS-0068
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
