@@ -426,6 +426,9 @@ def render_tg(agg, theories, preds=None):
     idx = scr.get("index") or {}
     if bz or idx.get("above") is not None:
         seg = f"SET {len(bz)} buy-zone"
+        top3 = sorted(bz, key=lambda s: -(s.get("mom6") or -9))[:3]
+        if top3:
+            seg += " (" + ", ".join(s["t"] for s in top3) + ")"
         if idx.get("above") is not None:
             seg += (" | index above sma200" if idx.get("above")
                     else " | index BELOW sma200 (hostile)")
