@@ -1,7 +1,7 @@
 id: conformance-sweep-20261218
 title: 'conformance-sweep 20261218: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-18 21:40
+column: review
+updated: 2026-12-18 21:45
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -39,11 +39,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797604474
   runner: mn01
   attempts: 1
   task_id: 20261218-213547-ssot-conformance-sweep-analyze
+  result: 'exit=0 /share/devin-dispatch/tasks/20261218-213547-ssot-conformance-sweep-analyze/transcript.json | devin-task-20261218-213547-ssot-conformance-sweep-analyze.service:
+    Consumed 36.229s CPU time over 5min 11.278s wall clock time, 629.9M memory peak.'
+  verified: true
 ref: AUD-1710
 comms:
 - at: 2026-12-18 21:34
@@ -72,6 +75,33 @@ comms:
     it retired/inactive warm standby since 2026-12-06 OPS-1827 — gated apply would silently re-arm rollback). Drift
     carded as OPS-1711. Verdicts: docs/reports/conformance/verdicts/ansible-playbooks-{deploy-doc-archive,host-preboot,host-reboot,idc02-base,idc02-jev-services}-yml.json;
     frontie'
+- at: 2026-12-18 21:45
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261218-213547-ssot-conformance-sweep-analyze/transcript.json
+    | devin-task-20261218-'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 21:45
+  from: chaba
+  text: pushed dispatch/20261218-213547-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: auto-merged 6e49c0a0 (dispatch/20261218-213547-ssot-conformance-sweep-analyze) → origin/master
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-213547-ssot-conformance-sweep-analyze,
+    branch dispatch/20261218-213547-ssot-conformance-sweep-analyze'
 claim:
   since: 2026-12-18 21:35
-  session: 20261218-213547-ssot-conformance-sweep-analyze
+review_kind: verify
