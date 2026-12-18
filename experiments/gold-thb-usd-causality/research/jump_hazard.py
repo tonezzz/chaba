@@ -428,8 +428,15 @@ def load_sentiment(data, index):
     return pd.DataFrame(out)
 
 
+GLD_AVAIL_LAG_D = 1  # WGC holdings dated T publish ~T+1 business day
+
+
 def load_gld_basis(data, index):
-    """GLD premium/discount vs NAV + 5d tonnage change (collect_gld.py)."""
+    """GLD premium/discount vs NAV + 5d tonnage change (collect_gld.py).
+
+    gld_flows.csv `date` is the provider's trade date; the WGC workbook
+    publishes ~1 business day later, so availability is shifted +1d
+    (PIT audit AUD-0139 — removes ~1d lookahead on gld_premium)."""
     p = data / "gld_flows.csv"
     if not p.exists():
         return pd.DataFrame({
@@ -440,10 +447,11 @@ def load_gld_basis(data, index):
     tonnes = pd.to_numeric(df["tonnes"], errors="coerce")
     chg5 = tonnes.pct_change(5)
     out = pd.DataFrame({
-        "gld_premium": prem.reindex(index, method="ffill"),
-        "gld_tonnes_chg5": chg5.reindex(index, method="ffill"),
+        "gld_premium": prem,
+        "gld_tonnes_chg5": chg5,
     })
-    return out
+    out.index = out.index + pd.Timedelta(days=GLD_AVAIL_LAG_D)
+    return out.reindex(index, method="ffill")
 
 
 def fetch_fred(sid, data, refresh=False):
@@ -496,6 +504,21 @@ def fetch_fred(sid, data, refresh=False):
     return pd.Series(dtype=float)
 
 
+# FRED observation-date -> first-knowable lag (calendar days, conservative).
+# Daily series publish next business day; weekly series (DTWEXBGS, STLFSI4)
+# publish ~weekly — obs-date ffill without this is lookahead (AUD-0139).
+FRED_AVAIL_LAG_D = {
+    "BAMLH0A0HYM2": 1,   # HY OAS
+    "BAA10Y": 1,         # Moody's Baa-10y
+    "VIXCLS": 1,         # VIX close -> next-day FRED post
+    "DFII10": 1,         # 10y TIPS real yield
+    "DTWEXBGS": 7,       # broad dollar, weekly
+    "SOFR": 1,
+    "EFFR": 1,
+    "STLFSI4": 7,        # weekly STL Fed stress
+}
+
+
 def load_fred_features(data, index, refresh=False):
     """Phase-2 credit-stress features, ffilled onto the master index."""
     series = {}
@@ -508,10 +531,16 @@ def load_fred_features(data, index, refresh=False):
         both = pd.concat([sofr.rename("s"), effr.rename("e")], axis=1)
         spread = (both["s"] - both["e"]).dropna()
         series["sofr_effr"] = spread
+    prefix_lag = {prefix.strip(): FRED_AVAIL_LAG_D.get(sid, 1)
+                  for sid, (prefix, _) in FRED_SERIES.items()}
+    prefix_lag["sofr_effr"] = 1  # spread of two +1d series stays +1d
     for prefix, s in series.items():
         if not len(s):
             continue
-        lvl = s.reindex(index, method="ffill")
+        lvl = s.copy()
+        lvl.index = lvl.index + pd.Timedelta(
+            days=prefix_lag.get(prefix, 1))
+        lvl = lvl.reindex(index, method="ffill")
         out[f"fred_{prefix}"] = lvl
         out[f"fred_{prefix}_d20"] = lvl - lvl.shift(20)
     return pd.DataFrame(out)
