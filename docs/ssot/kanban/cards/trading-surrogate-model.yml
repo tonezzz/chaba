@@ -1,7 +1,7 @@
 id: trading-surrogate-model
 title: 'Screening surrogate: cheap model predicting edge-screen outcomes to prioritize which variants to run'
-column: backlog
-updated: 2026-12-18 12:14
+column: doing
+updated: 2026-12-18 12:57
 brief: We have ~1005 scored variants / ~2124 runs of screen outcomes (BEN-2540 census). Train a surrogate (GBM/sklearn)
   mapping cheap features (family, lookback, universe size, turnover, vol regime) -> outcomes (IC, excess return,
   DSR, survives-costs). Then virtual-screen 10k+ parameter combos and only physically run the top candidates. ~50x
@@ -23,8 +23,10 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: queued
+  status: running
   queued_at: 1797570811
+  runner: tony-dell
+  attempts: 1
 ref: OPS-2583
 comms:
 - at: 2026-12-15 17:27
@@ -36,4 +38,8 @@ comms:
 - at: 2026-12-18 12:14
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-claim: {}
+- at: 2026-12-18 12:57
+  from: tony-dell
+  text: claimed
+claim:
+  since: 2026-12-18 12:57
