@@ -361,24 +361,38 @@ def analyze_unit(unit: str, events: list) -> dict:
     }
 
 
-def timer_problems(jid: str) -> tuple[list[str], dict]:
-    """Installed-pair + timer-state problems for one declared job."""
+def timer_problems(jid: str) -> tuple[list[str], dict, str]:
+    """Installed-pair + timer-state problems for one declared job.
+
+    Returns (probs, info, probe_err). probe_err non-empty means a
+    systemctl probe itself failed, so the timer verdict is
+    inconclusive — the caller routes it to the sweep:probes
+    pseudo-verdict instead of flagging the unit. 2026-12-18 tony_dell
+    flap: `systemctl --user show` hit CTL_TIMEOUT under load, parsed
+    to empty elapses, and flagged a rotating subset of healthy timers
+    timer-no-next-elapse (all self-recovered next sweep)."""
     probs = []
     svc = UNIT_DIR / f"{jid}.service"
     tim = UNIT_DIR / f"{jid}.timer"
     missing = [p.name for p in (svc, tim) if not p.exists()]
     if missing:
         probs.append("units-missing:" + ",".join(missing))
-        return probs, {}
+        return probs, {}, ""
     info = {}
     rc, en = systemctl_user("is-enabled", f"{jid}.timer")
     info["timer_enabled"] = en or f"rc={rc}"
+    if rc == 127 or (rc != 0 and not en):
+        # no answer from the manager (timeout rc=127, or transport
+        # failure with empty stdout) — inconclusive, not 'not-enabled'
+        return probs, info, f"{jid}.timer is-enabled probe failed"
     if en != "enabled":
         probs.append(f"timer-not-enabled:{en or 'unknown'}")
     rc, ac = systemctl_user("is-active", f"{jid}.timer")
     info["timer_active"] = ac or f"rc={rc}"
-    if ac in ("inactive", "failed") or (rc != 0 and not ac):
-        probs.append(f"timer-inactive:{ac or 'unknown'}")
+    if rc == 127 or (rc != 0 and not ac):
+        return probs, info, f"{jid}.timer is-active probe failed"
+    if ac in ("inactive", "failed"):
+        probs.append(f"timer-inactive:{ac}")
     elif ac == "active":
         # active-but-elapsed passes is-active yet never fires again —
         # the 2026-12-06 idc02 opencode-models-verify wedge sat
@@ -387,11 +401,16 @@ def timer_problems(jid: str) -> tuple[list[str], dict]:
         # Unset elapses render as realtime='' + monotonic='infinity'
         # (same signature as a nonexistent unit) — a declared recurring
         # job must carry a next elapse on at least one clock.
-        _rc2, props = systemctl_user(
+        rc2, props = systemctl_user(
             "show", f"{jid}.timer",
             "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic")
         kv = dict(l.split("=", 1) for l in props.splitlines()
                   if "=" in l)
+        if rc2 != 0 or not kv:
+            # probe failed — empty elapses here are NOT evidence of a
+            # wedged timer (the 2026-12-18 false-positive vector)
+            info["timer_next_elapse"] = "probe-error"
+            return probs, info, f"{jid}.timer show probe failed"
         rt = (kv.get("NextElapseUSecRealtime") or "").strip()
         mt = (kv.get("NextElapseUSecMonotonic") or "").strip()
         rt_ok = rt not in ("", "0")
@@ -400,7 +419,7 @@ def timer_problems(jid: str) -> tuple[list[str], dict]:
             mt if mt_ok else "none")
         if not (rt_ok or mt_ok):
             probs.append("timer-no-next-elapse")
-    return probs, info
+    return probs, info, ""
 
 
 def undeclared_units(declared: set[str]) -> dict[str, list[str]]:
@@ -434,11 +453,13 @@ def evaluate(jobs: list[dict], since: str,
         jid = job["id"]
         v = {"id": jid, "name": job["name"], "reasons": [],
              "unit": f"{jid}.service"}
-        probs, _info = timer_problems(jid)
+        probs, _info, perr = timer_problems(jid)
         v["reasons"].extend(probs)
+        errs = [perr] if perr else []
         events, jerr = journal_marker_events(v["unit"], since)
         if jerr:
-            return jid, v, f"{jid}: journalctl failed: {jerr}"
+            errs.append(f"{jid}: journalctl failed: {jerr}")
+            return jid, v, "; ".join(errs)
         a = analyze_unit(v["unit"], events)
         if a["consec"] >= 1:
             # Marker pass drops job stdout — refetch just the newest
@@ -460,7 +481,7 @@ def evaluate(jobs: list[dict], since: str,
             v["reasons"].append(
                 f"zero-successes:{a['attempts']} attempt(s), "
                 "0 success(es) in journal window")
-        return jid, v, ""
+        return jid, v, "; ".join(errs)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         for jid, v, err in ex.map(probe, jobs):
