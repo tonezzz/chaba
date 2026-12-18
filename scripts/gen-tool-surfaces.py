@@ -33,6 +33,15 @@ Emits, under --out-dir (default docs/ssot/generated/tool-surfaces/):
   ada-ocb/ada-control.tools.json    — the ada-control bridge tool list
       (every kind=tool row with a surfaces.ada-ocb entry, '+'-joined
       compounds split into one entry per exposed name).
+  ada-ocb/opencode-serve.mcp.<host>.json — expected `mcp` block for a
+      host's ~/.config/opencode-serve/opencode.json (the OPENCODE_CONFIG
+      override `opencode serve` units load on top of the global
+      ~/.config/opencode/opencode.json — a different file from the
+      canonical ada-voice opencode.json above). One artifact per host
+      named by provider rows' `opencode_serve:` specs (`hosts:` +
+      `server_key:`); entries pass through verbatim with
+      timeout_ms -> timeout. Host-absolute commands are legal here —
+      these are per-host surfaces, unlike the canonical artifact.
   devin/mcpServers.<host>.json      — mcpServers fragment for
       ~/.config/devin/mcp_config.json: kind=provider rows with
       surfaces.devin, resolved through ssot.mcp.yml via
@@ -60,7 +69,10 @@ blocks stay legal during the transition.
                --ada-voice-repo to check a local checkout instead).
   ada-ocb      live opencode/opencode.json mcp block + @mcp.tool names
                in opencode/ada_mcp.py (same source as ada-voice, or
-               --opencode-json / --ada-mcp local overrides).
+               --opencode-json / --ada-mcp local overrides), plus each
+               committed opencode-serve.mcp.<host>.json artifact vs the
+               host's live ~/.config/opencode-serve/opencode.json mcp
+               block (ssh, or --opencode-serve-config host=path).
   devin        live mcp_config.json (--mcp-config) server keys +
                normalized entries, and ssot.mcp-wrappers.yml bindings.
 
@@ -402,6 +414,43 @@ def opencode_mcp_block(reg: dict[str, Any]) -> dict[str, Any]:
     return {"mcp": block}
 
 
+def opencode_serve_mcp_blocks(reg: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """host -> mcp-server entries for ~/.config/opencode-serve/opencode.json.
+
+    Provider rows carrying an `opencode_serve:` spec declare entries in a
+    host's opencode-serve config — the OPENCODE_CONFIG override layer that
+    `opencode serve` units load on top of the global
+    ~/.config/opencode/opencode.json (card
+    gen-tool-surfaces-check-opencode-serve-config). Unlike `opencode:`
+    specs (canonical ada-voice opencode/opencode.json — relative commands
+    only), serve specs are per-host and may carry host-absolute paths.
+    `hosts:` scopes which hosts' serve configs get the entry,
+    `server_key` names the mcp key; remaining keys pass through verbatim
+    with timeout_ms -> timeout (same convention as `opencode:`).
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for row in reg.get("tools", []):
+        if row.get("kind") != "provider":
+            continue
+        spec = row.get("opencode_serve") or {}
+        hosts = spec.get("hosts") or []
+        key = spec.get("server_key")
+        if hosts or key:
+            if not hosts or not key:
+                raise ValueError(
+                    f"{row['name']}: opencode_serve needs both "
+                    "hosts: and server_key:")
+        else:
+            continue
+        entry = {k: v for k, v in spec.items()
+                 if k not in ("hosts", "server_key")}
+        if "timeout_ms" in entry:
+            entry["timeout"] = entry.pop("timeout_ms")
+        for host in hosts:
+            out.setdefault(str(host), {})[key] = entry
+    return {h: dict(sorted(b.items())) for h, b in sorted(out.items())}
+
+
 # ------------------------------------------------------- devin resolution
 
 def _load_gen_mcp_config():
@@ -614,6 +663,12 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
     files["ada-ocb/ada-control.tools.json"] = (
         json.dumps(ocb_doc, indent=2, ensure_ascii=False) + "\n", "json")
 
+    for serve_host, mcp_block in sorted(
+            opencode_serve_mcp_blocks(reg).items()):
+        files[f"ada-ocb/opencode-serve.mcp.{gmc_host(serve_host)}.json"] = (
+            json.dumps({"_generated": JSON_MARKER, "mcp": mcp_block},
+                       indent=2, ensure_ascii=False) + "\n", "json")
+
     servers = devin_servers(reg, mcp, host, profile)
     files[f"devin/mcpServers.{gmc_host(host)}.json"] = (
         json.dumps({"_generated": JSON_MARKER,
@@ -673,6 +728,31 @@ def _ssh_cat(host: str, path: str, timeout: int = 20) -> str:
         raise OSError(
             (p.stderr or "").strip()[:200] or f"ssh rc={p.returncode}")
     return p.stdout
+
+
+def _opencode_serve_text(args, host: str) -> str | None:
+    """Live ~/.config/opencode-serve/opencode.json for a declared serve
+    host. --opencode-serve-config overrides win (host=path pairs, or a
+    bare path applied to every declared host — single-host drift tests);
+    otherwise ssh cat (BatchMode, underscores -> hyphens)."""
+    for spec in getattr(args, "opencode_serve_config", None) or []:
+        if "=" in spec:
+            h, p = spec.split("=", 1)
+            if h != host:
+                continue
+        else:
+            p = spec
+        try:
+            return Path(p).expanduser().read_text(encoding="utf-8")
+        except OSError:
+            return None
+    if args.repo_only:
+        return None
+    try:
+        return _ssh_cat(host.replace("_", "-"),
+                        "~/.config/opencode-serve/opencode.json")
+    except Exception:
+        return None
 
 
 # repo-relative live surfaces the drift gate compares against
@@ -921,6 +1001,42 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         report["warnings"].append(
             f"ada_mcp.py not readable at {live_src} — skipped")
 
+    # -- opencode-serve per-host surfaces: ~/.config/opencode-serve/
+    # opencode.json is the OPENCODE_CONFIG override `opencode serve`
+    # units load on top of the global ~/.config/opencode/opencode.json —
+    # a different file from the canonical ada-voice opencode.json checked
+    # above (card gen-tool-surfaces-check-opencode-serve-config). Only
+    # hosts with a committed opencode-serve.mcp.<host>.json artifact are
+    # checked; the artifact's own mcp block is the expected side.
+    if not args.repo_only:
+        for rel, (text, _kind) in artifacts.items():
+            prefix = "ada-ocb/opencode-serve.mcp."
+            if not (rel.startswith(prefix) and rel.endswith(".json")):
+                continue
+            host = rel[len(prefix):-len(".json")]
+            gen = json.loads(text).get("mcp") or {}
+            live_text = _opencode_serve_text(args, host)
+            if live_text is None:
+                report["warnings"].append(
+                    f"opencode-serve config not readable on {host} — "
+                    "serve mcp check skipped")
+                continue
+            live_mcp = json.loads(live_text).get("mcp") or {}
+            for k in sorted(set(live_mcp) | set(gen)):
+                if k not in gen:
+                    report["failures"].append(
+                        f"opencode-serve {host} mcp live_undeclared "
+                        f"server: {k}")
+                elif k not in live_mcp:
+                    report["failures"].append(
+                        f"opencode-serve {host} mcp declared_not_live "
+                        f"server: {k}")
+                elif _redact(live_mcp[k]) != _redact(gen[k]):
+                    report["failures"].append(
+                        f"opencode-serve {host} mcp {k}: entry mismatch")
+            report["checks"][f"ada-ocb.opencode-serve.{host}"] = {
+                "live": sorted(live_mcp), "generated": sorted(gen)}
+
     # -- devin live surfaces
     gen_servers = devin_servers(reg, mcp, args.host, args.profile)
     if args.mcp_config:
@@ -1046,6 +1162,12 @@ def main() -> int:
     ap.add_argument("--ada-mcp", default=None,
                     help="live ada_mcp.py path (default: canonical "
                          "ada-voice source)")
+    ap.add_argument("--opencode-serve-config", action="append",
+                    default=[], metavar="HOST=PATH",
+                    help="local ~/.config/opencode-serve/opencode.json "
+                         "override for --check drift (repeatable "
+                         "host=path pairs; a bare PATH applies to every "
+                         "declared serve host)")
     ap.add_argument("--mcp-config", default=None,
                     help="live devin mcp_config.json path")
     ap.add_argument("--wrappers", default=None,
