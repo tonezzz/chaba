@@ -1,0 +1,31 @@
+{
+ "unit": "ansible/playbooks/idc02-jev-services.yml",
+ "purpose": "Converge the idc02 Jev decision-layer user units (jevos.service, open-jev.service, jev-retrain.service/.timer): copy unit files, daemon-reload on change, enable jev_unit_enable list on gated apply — never restarts services.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Same gated-apply guard shape as siblings: idc02_jev_services_apply default false + non-empty ansible_limit + inventory_hostname=='idc02' assert",
+  "Copy-only converge + conditional daemon-reload + enable — explicitly never restarts running services; open-jev.service is correctly kept OUT of jev_unit_enable with a comment citing its 2026-12-05 warm-standby retirement (OPS-1828), unit file still converged so the on-host rollback copy stays canonical",
+  "All four unit payloads exist under ansible/files/idc02/user-units/ (jevos.service, open-jev.service, jev-retrain.service, jev-retrain.timer); litellm-spend-hook.service in the same dir is correctly owned by litellm-idc02-migration.yml",
+  "Registered in scripts/ops/converge-check.py CONVERGES (idc02_jev_services_apply) for daily --check drift detection",
+  "is-enabled/is-active report task gives the operator live state per unit; 99-cpu-priority.conf drop-in correctly deferred to systemd-governance.yml"
+ ],
+ "drift_or_risk": [
+  "REAL DRIFT — jev_unit_enable still lists jevos.service. ssot.audit.hosts.yml idc02 section declares jevos.service expected_state:inactive 'RETIRED to warm standby 2026-12-06 (card jevos-consumer-flip-idc03 / OPS-1827): consumers flipped to idc03:8017, unit disabled ... Rollback: systemctl --user enable --now jevos.service'. The playbook's last update (ddcbbec, 2026-12-05) predates that retirement by one day. A gated apply runs 'systemctl --user enable jevos.service' — silently performing the declared rollback's enable half; expected_state stays green (enable != start) so the audit cannot see it. Fix: remove jevos.service from jev_unit_enable with the same warm-standby comment pattern used for open-jev.service",
+  "jev-retrain.timer enable conforms to its ssot.audit.hosts.yml declaration, but the retrain pipeline itself is documented obsolete (deploy target idc01 dead, service FAILED exit 255) — a known issue tracked in audit-hosts reason text, not playbook drift"
+ ],
+ "verdict": "drift",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "OPS-1711 (conformance-idc02-jev-services-jevos-enable-drift) — remove jevos.service from jev_unit_enable"
+  }
+ ],
+ "children": [],
+ "evidence": "full read (121 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); yaml.safe_load OK; all 4 unit files verified under ansible/files/idc02/user-units/; cross-checked jev_unit_enable against ssot.audit.hosts.yml idc02 expected_state entries (jevos.service inactive-retired line ~2915, open-jev.service inactive line ~2854, jev-retrain.timer declared line ~2958); git log shows playbook untouched since 2026-12-05, one day before the jevos retirement",
+ "at": "2026-12-18T21:55:00+07:00",
+ "actor": "devin"
+}

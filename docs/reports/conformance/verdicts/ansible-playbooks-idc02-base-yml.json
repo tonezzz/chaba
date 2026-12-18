@@ -1,0 +1,29 @@
+{
+ "unit": "ansible/playbooks/idc02-base.yml",
+ "purpose": "Codify remaining hand-managed host config on idc02: sudoers fragments (visudo-validated), tony-owned ~/.local/bin scripts, .bak/~ junk sweep, OPENCODE_BINARY lineinfile in openchamber startup.env, gmail-gdrive-access claude-skill pool, shell-rc files — read-only report by default, gated apply.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Gated-apply shape matches the var contract exactly: idc02_base_apply=false default, apply additionally requires non-empty ansible_limit, host pinned by assert inventory_hostname=='idc02' — the same guard shape as con01-base/idc02-jev-services siblings",
+  "Learned-in-production safety gate: sudoers install is hard-blocked while `passwd -S` shows the account password LOCKED (' L ' in stdout) — directly encodes the idc03 lockout lesson in executable form, with visudo -cf validation on every fragment",
+  "Every referenced payload verified present in the worktree: files/idc02/{sudoers-90-tony,sudoers-zz-chaba-breakglass}, local-bin/{gdrive-backup.sh,wp-watch.py,sidecar-collector,trip-wiki-refresh.sh}, claude-skills/gmail-gdrive-access/SKILL.md, home-rc/.bashrc — no dangling src",
+  "Deliberately-scoped surgery: startup.env is touched only via lineinfile on the OPENCODE_BINARY key (never a full copy — the file holds OPENCHAMBER_UI_PASSWORD), matching the secrets-adjacent care the procedure demands; comment documents why ~/.local/node/bin/opencode must NOT be restored",
+  "Declared-state symmetry: local-bin scripts are ssot.jobs.yml exec targets / declared-unit invocations; skill pool is card-tracked interim (ADA-2590); zram-swap and user units explicitly deferred to their owning playbooks — no ownership stomping",
+  "Emits the DRIFT-AUDIT playbook=/host=/drift= line converge-check.py parses (DRIFT_RE), registered in CONVERGES with idc02_base_apply — daily drift detection covers it"
+ ],
+ "drift_or_risk": [
+  "Junk sweep deletes *.bak*/~ files under ~/.local/bin and ~/.config/systemd/user on apply — scoped and reported beforehand, but it is a delete; excludes *_retired-* patterns correctly",
+  "idc02_opencode_drift compares raw grep stdout to the desired line — trailing whitespace or comment suffixes on the live line would read as drift; harmless (report-only until apply) and lineinfile converges regardless",
+  "Not in playbook_registry — informational only (curated, non-exhaustive)",
+  "Known cosmetic drift (zram-swap-teardown.sh comment) is explicitly documented as owned by zram-swap-deploy.yml — correct non-action, recorded for the next run of that playbook"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (402 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); yaml.safe_load OK; all 4 local-bin scripts + 2 sudoers files + SKILL.md + home-rc/.bashrc verified on disk; converge-check registration + DRIFT_RE parse path confirmed; litellm-spend-hook.service correctly owned by litellm-idc02-migration.yml (not a gap)",
+ "at": "2026-12-18T21:55:00+07:00",
+ "actor": "devin"
+}
