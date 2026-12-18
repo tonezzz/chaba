@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
 column: review
-updated: 2026-12-19 01:57
+updated: 2026-12-19 02:04
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -102,6 +102,14 @@ comms:
 - at: 2026-12-19 01:57
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 02:04
+  from: chaba
+  text: 'merge-sweep: dispatch/25691219-014224-three-alert-jsonl-sources-on-t conflicts with origin/master: tests/ops/test_bank_tx_index.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 02:04
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691219-014224-three-alert-jsonl-sources-on-t:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -115,6 +123,8 @@ action:
   result: 'exit=0 5691219-014224-three-alert-jsonl-sources-on-t/transcript.json | devin-task-25691219-014224-three-alert-jsonl-sources-on-t.service:
     Consumed 2min 19.623s CPU time over 14min 11.293s wall clock time, 1.2G memory peak, 317.3M memory swap peak.'
   verified: false
+  sweep:
+    conflict_sig: 9140c0f208a7|tests/ops/test_bank_tx_index.py
 claim:
   since: 2026-12-19 01:41
 requests:
@@ -131,4 +141,22 @@ requests:
   - Store native amount, no currency marker — simplest, amounts silently mix
   suggested: Add currency TEXT column (default THB) via guarded ALTER — honest model, consumers filter/group by
     it
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691219-014224-three-alert-jsonl-sources-on-t: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: tests/ops/test_bank_tx_index.py. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691219-014224-three-alert-jsonl-sources-on-t
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-19 02:04
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
