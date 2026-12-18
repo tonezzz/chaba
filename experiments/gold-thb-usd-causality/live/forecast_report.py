@@ -40,8 +40,9 @@ TG_STATE = OUT_DIR / "tg_state.json"
 CMS_SLUG = "market-theory-benchmark"
 CMS_TITLE = "Market theory benchmark — forecast vs reality"
 BOARD_API = "https://idc03.taila0626a.ts.net:10000/report"
-WIKI_URL = ("https://wiki.surf-thailand.com/index.php?title="
-            "Reports%3ASET-BuyZone-Screen")
+# public-readable mirror of the SET buy-zone table (wiki page is
+# login-gated); ada-cms-pages slug set-buyzone-screen
+WIKI_URL = "https://cms.surf-thailand.com/p/set-buyzone-screen"
 MIN_N = 5            # below this, hit-rates are shown but flagged small
 ICT = timezone(timedelta(hours=7))
 
