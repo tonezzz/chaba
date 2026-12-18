@@ -19,7 +19,8 @@ APP_DIR='.local/share/doc-archive'
 ssh "$HOST" "mkdir -p $APP_DIR .config/systemd/user .config/secrets"
 
 scp "$SCRIPT_DIR/drive_client.py" "$SCRIPT_DIR/doc_archive.py" \
-    "$SCRIPT_DIR/mirror-to-ha-www.sh" "$SCRIPT_DIR/requirements.txt" \
+    "$SCRIPT_DIR/gmail_client.py" "$SCRIPT_DIR/mirror-to-ha-www.sh" \
+    "$SCRIPT_DIR/requirements.txt" \
     "$HOST:$APP_DIR/"
 scp "$SCRIPT_DIR/doc-archive.service" \
     "$HOST:.config/systemd/user/doc-archive.service"
@@ -38,7 +39,14 @@ ssh "$HOST" "set -e
     systemctl --user is-active doc-archive.service
     BIND=\$(grep -E '^DOC_ARCHIVE_BIND=' .config/secrets/doc-archive.env | cut -d= -f2)
     PORT=\$(grep -E '^DOC_ARCHIVE_PORT=' .config/secrets/doc-archive.env | cut -d= -f2)
-    curl -sf \"http://\${BIND:-100.102.134.91}:\${PORT:-11025}/health\""
+    curl -sf \"http://\${BIND:-100.102.134.91}:\${PORT:-11025}/health\"
+    # /v1/gmail/* ships with gmail_client.py — a 404 means a stale
+    # doc_archive.py; 401 = auth-enforced, 503 = gmail token file absent.
+    GMAIL_CODE=\$(curl -s -o /dev/null -w '%{http_code}' \
+        \"http://\${BIND:-100.102.134.91}:\${PORT:-11025}/v1/gmail/profile\")
+    [ \"\$GMAIL_CODE\" != 404 ] || {
+        echo \"gmail route missing (HTTP 404) — stale doc_archive.py?\" >&2; exit 1; }
+    echo \"gmail route check: HTTP \$GMAIL_CODE\""
 
 echo
 echo "doc-archive deployed on $HOST"
