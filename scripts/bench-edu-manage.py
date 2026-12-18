@@ -649,7 +649,7 @@ class AgentLane:
         return {"name": obj["name"], "arguments": args}
 
     def run_task(self, task_user_msg, store, store_aware=False,
-                 skill_text=None):
+                 skill_text=None, stop_after_filing=False):
         existing = ""
         if store_aware:
             topics = ", ".join(sorted(
@@ -664,6 +664,7 @@ class AgentLane:
         messages = [{"role": "system", "content": sys_prompt},
                     {"role": "user", "content": task_user_msg}]
         calls, tok_in, tok_out, llm_calls = [], 0, 0, 0
+        filed = []
         models_seen, final_text, err = set(), "", None
         arg_repairs = arg_errors = json_retries = 0
         json_retried = False
@@ -735,9 +736,21 @@ class AgentLane:
                     result = exec_tool(store, name, args)
                     calls.append({"tool": name, "args": args,
                                   "result": result})
+                    if name in ("lesson_create", "lesson_update") \
+                            and isinstance(result, dict):
+                        for _k in ("created", "updated"):
+                            _rec = result.get(_k)
+                            if isinstance(_rec, dict) and _rec.get("slug"):
+                                filed.append((_rec.get("slug", ""),
+                                              _rec.get("topic", "")))
                 messages.append({"role": "tool",
                                  "tool_call_id": tc.get("id", "x"),
                                  "name": name, "content": json.dumps(result)})
+            if stop_after_filing and filed:
+                final_text = "; ".join(
+                    f"{slug} ({topic})" if topic else slug
+                    for slug, topic in filed)
+                break
         else:
             err = f"exceeded {MAX_ROUNDS} tool rounds"
         lat = time.time() - t0
@@ -1307,14 +1320,22 @@ def run_agent_task(lane, task, store, store_aware=False):
         msg = TRANSCRIPT_INSTR % task["transcript"]
     elif task["type"] == "ops":
         msg = ("Education-ledger operation. Do exactly what is asked, "
-               "using the tools, then reply with one summary line.\n\n"
+               "using the tools, then reply with one summary line. "
+               "First call lesson_search or lesson_list, copy the slug "
+               "verbatim from the results into lesson_update "
+               "(never derive or invent a slug from the topic name), "
+               "then reply with one summary line including the slug "
+               "and topic.\n\n"
                + task["instruction"])
     else:  # recall
         msg = ("Tony asks: %s\n\nPoint to the lesson that answers this — "
                "use the tools to find it and reply with its slug, or "
                "reply \"none\" if no lesson covers it." % task["query"])
+    run_kw = {}
+    if isinstance(lane, AgentLane) and task["type"] in ("transcript", "ops"):
+        run_kw["stop_after_filing"] = True
     rec = lane.run_task(msg, store, store_aware=store_aware,
-                        skill_text=TASK_SKILLS.get(task["type"]))
+                        skill_text=TASK_SKILLS.get(task["type"]), **run_kw)
     stats_drafts(rec, task, store)
     if task["type"] == "recall":
         _normalize_recall_output(rec, task)
