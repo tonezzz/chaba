@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -1022,6 +1023,47 @@ class Case(unittest.TestCase):
         self.assertIn("error", res)
         self.assertNotIn("conflicts", res)
 
+    # ---------------- tmp worktree hygiene (leak card 2a503f) -------
+    def _mwt_dirs(self):
+        return set(Path(tempfile.gettempdir()).glob("merge-sweep-*"))
+
+    def test_merge_strict_failure_leaves_no_tmp_dir(self):
+        # card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f: every
+        # exit path must remove the mkdtemp dir — the old finally only
+        # ran 'git worktree remove', which leaks when it refuses or
+        # the dir never registered.
+        before = self._mwt_dirs()
+        res = ms.merge_strict(self.served, "0" * 40,
+                              "origin/master", "master")
+        self.assertFalse(res.get("merged"))
+        self.assertEqual(self._mwt_dirs(), before)
+
+    def test_merge_strict_bad_base_ref_leaves_no_tmp_dir(self):
+        # worktree add fails before the dir ever registers as a
+        # worktree — 'worktree remove' can't touch it; the rmtree
+        # fallback must.
+        before = self._mwt_dirs()
+        res = ms.merge_strict(self.served, "0" * 40,
+                              "origin/no-such-ref", "master")
+        self.assertFalse(res.get("merged"))
+        self.assertIn("error", res)
+        self.assertEqual(self._mwt_dirs(), before)
+
+    def test_cleanup_mwts_removes_tracked_dirs(self):
+        # the atexit/SIGTERM backstop: tracked dirs die with the
+        # process even when a finally never ran
+        d = Path(tempfile.mkdtemp(prefix="merge-sweep-"))
+        (d / "f").write_text("x")
+        ms._ACTIVE_MWTS.add(d)
+        try:
+            ms._cleanup_mwts()
+            self.assertFalse(d.exists())
+            self.assertNotIn(d, ms._ACTIVE_MWTS)
+        finally:
+            ms._ACTIVE_MWTS.discard(d)
+            if d.exists():
+                shutil.rmtree(d, ignore_errors=True)
+
     def test_conflict_posts_request_not_wrong_merge(self):
         commit(self.wt, "file.txt", "session\n", "session change")
         # upstream moves the same path after the branch was cut
@@ -1361,6 +1403,58 @@ class Case(unittest.TestCase):
                                 "idle_s": 60}]}       # …but still alive
         n = ms.sweep_zombies(host_units, {TID: card}, dry=False)
         self.assertEqual(n, 0)
+
+
+class TmpSweepCase(unittest.TestCase):
+    """_sweep_stale_mwts — the in-job aging rule for leaked
+    merge-sweep-* tempdirs (card merge-sweep-leaks-tmp-workdirs-85-
+    stale-2a503f: 85 stale dirs ~35G filled idc03 /tmp to 100%)."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self._patches = [
+            mock.patch.object(ms.tempfile, "gettempdir",
+                              return_value=str(self.tmp)),
+            mock.patch.object(ms, "MWT_STALE_S", 3600),
+        ]
+        for p in self._patches:
+            p.start()
+        self.addCleanup(lambda: [p.stop() for p in self._patches])
+        self.addCleanup(self._td.cleanup)
+
+    def _mk(self, name, age_s):
+        d = self.tmp / name
+        d.mkdir()
+        (d / "f").write_text("x")
+        old = time.time() - age_s
+        os.utime(d, (old, old))
+        return d
+
+    def test_sweep_removes_only_stale(self):
+        stale = self._mk("merge-sweep-old", 7200)
+        fresh = self._mk("merge-sweep-new", 60)
+        other = self._mk("other-dir", 7200)
+        link = self.tmp / "merge-sweep-link"
+        link.symlink_to(stale)
+        tracked = self._mk("merge-sweep-tracked", 7200)
+        ms._ACTIVE_MWTS.add(tracked)
+        try:
+            n = ms._sweep_stale_mwts(dry=False)
+        finally:
+            ms._ACTIVE_MWTS.discard(tracked)
+        self.assertEqual(n, 1)
+        self.assertFalse(stale.exists())
+        self.assertTrue(fresh.exists())
+        self.assertTrue(other.exists())
+        self.assertTrue(tracked.exists())
+        self.assertTrue(link.is_symlink())
+
+    def test_sweep_dry_run_removes_nothing(self):
+        stale = self._mk("merge-sweep-old", 7200)
+        n = ms._sweep_stale_mwts(dry=True)
+        self.assertEqual(n, 1)
+        self.assertTrue(stale.exists())
 
 
 class TaskIdReTest(unittest.TestCase):

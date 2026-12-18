@@ -128,7 +128,8 @@ the session-identity chain (task_id -> probe -> repo) is broken.
 Env: CHABA_REPO (cards checkout), MERGE_SWEEP_TARGETS
 ("chaba=/p,ada-voice=/q"), MERGE_SWEEP_HOSTS ("tony-omen,mn01"),
 BOARD_API, ZOMBIE_AGE_H, ZOMBIE_IDLE_MIN, MERGE_SWEEP_COMMIT (=0 disables
-the per-write commit queue).
+the per-write commit queue), MERGE_SWEEP_TMP_STALE_S (startup aging
+sweep for leaked merge-sweep-* tempdirs, default 7200).
 Usage: merge-sweep.py [--dry-run]
 """
 from __future__ import annotations
@@ -164,8 +165,11 @@ def _ensure_claim(card: dict) -> dict:
         card["claim"] = c
     return c
 
+import atexit
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1425,6 +1429,80 @@ def inbox_relay(repo: Path, card: dict) -> dict:
     return {}
 
 
+# ------------------------------------------------- tmp worktree hygiene
+# merge_strict's throwaway 'merge-sweep-*' worktrees must never outlive
+# the process (card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f —
+# the 2026-12-18 idc03 incident: 85 stale dirs ~35G filled /tmp to
+# 100%. 'git worktree remove' refusals, early worktree-add returns and
+# SIGTERM/SIGKILL all bypassed the old finally-only cleanup).
+_ACTIVE_MWTS: set = set()
+MWT_PREFIX = "merge-sweep-"
+# A live merge_strict is bounded by ~5min of git timeouts inside a
+# 20m-capped unit — nothing legitimate reaches this age. The startup
+# sweep below is the aging rule (the tmpfiles.d equivalent, owned by
+# the job itself) and the only reaper for SIGKILL, which no in-process
+# trap can catch.
+MWT_STALE_S = int(os.environ.get("MERGE_SWEEP_TMP_STALE_S", "7200"))
+
+
+def _rmtree(path: Path) -> None:
+    """Best-effort recursive delete — never raises. Covers dirs that
+    never became a registered worktree (worktree add failed) or that
+    'worktree remove' refused (ignored files inside the tree)."""
+    try:
+        shutil.rmtree(path, ignore_errors=True)
+    except Exception:
+        pass
+
+
+def _cleanup_mwts() -> None:
+    """Remove every tracked merge worktree dir — the atexit/SIGTERM
+    backstop for exits that skip merge_strict's finally."""
+    for p in list(_ACTIVE_MWTS):
+        _rmtree(p)
+    _ACTIVE_MWTS.clear()
+
+
+atexit.register(_cleanup_mwts)
+
+
+def _sig_exit(signum, _frame):
+    _cleanup_mwts()
+    sys.exit(128 + signum)
+
+
+def _sweep_stale_mwts(dry: bool) -> int:
+    """Delete merge-sweep-* tempdirs older than MWT_STALE_S. Runs at
+    the top of main() — the unit is oneshot on a 15min cadence, so a
+    concurrent live run's dirs are always fresh and skipped. Returns
+    the number removed."""
+    tmp = Path(tempfile.gettempdir())
+    now = time.time()
+    removed = 0
+    try:
+        entries = list(tmp.glob(MWT_PREFIX + "*"))
+    except OSError:
+        return 0
+    for p in entries:
+        if p in _ACTIVE_MWTS or p.is_symlink() or not p.is_dir():
+            continue
+        try:
+            age = now - p.stat().st_mtime
+        except OSError:
+            continue
+        if age < MWT_STALE_S:
+            continue
+        if dry:
+            print(f"  [dry] tmp sweep: would remove stale {p} "
+                  f"({age / 3600:.1f}h old)")
+        else:
+            _rmtree(p)
+            print(f"merge-sweep: removed stale tmp workdir {p} "
+                  f"({age / 3600:.1f}h old)")
+        removed += 1
+    return removed
+
+
 def merge_strict(repo: Path, sha: str, base_ref: str,
                  base: str) -> dict:
     """--no-ff merge of sha into origin/<base> inside a throwaway
@@ -1432,7 +1510,8 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
     side: any conflicted path aborts and is reported. A clean merge is
     still held when it introduces gitignored-dir shadow paths.
     {merged, sha, conflicts, shadows, error}."""
-    mwt = Path(tempfile.mkdtemp(prefix="merge-sweep-"))
+    mwt = Path(tempfile.mkdtemp(prefix=MWT_PREFIX))
+    _ACTIVE_MWTS.add(mwt)
     try:
         r = sh(["git", "-C", str(repo), "worktree", "add", "--detach",
                 str(mwt), base_ref], timeout=60)
@@ -1491,7 +1570,14 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
     finally:
         sh(["git", "-C", str(repo), "worktree", "remove", "--force",
             str(mwt)], timeout=30)
+        if mwt.exists():
+            # remove refused (ignored files in the tree) or the dir
+            # never registered as a worktree (add failed) — rmtree is
+            # the guaranteed cleanup; prune then drops the stale
+            # admin entry
+            _rmtree(mwt)
         sh(["git", "-C", str(repo), "worktree", "prune"], timeout=30)
+        _ACTIVE_MWTS.discard(mwt)
 
 
 # ------------------------------------------------------------- sweep
@@ -2451,6 +2537,16 @@ def checkout_role(repo: Path) -> str:
 
 def main(cards=None) -> int:
     dry = "--dry-run" in sys.argv
+    # SIGTERM/SIGINT (systemd TimeoutStartSec, manual kill) must run
+    # the finally/atexit cleanup — default disposition skips both.
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _sig_exit)
+        except (ValueError, OSError):
+            pass  # not the main thread — finally+atexit still apply
+    n = _sweep_stale_mwts(dry)
+    if n:
+        print(f"merge-sweep: tmp sweep removed {n} stale workdir(s)")
     role = checkout_role(CHABA_REPO)
     if role and role != "served":
         # KNB-0893: on a non-writer checkout (readonly mirror, exec/job
