@@ -1,0 +1,21 @@
+id: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff
+title: mddb-cms compaction ops gaps — wedge-watchdog warmup false-positive + lane gate unreachable on skewed banks
+column: backlog
+updated: 2026-12-18 11:29
+priority: medium
+spec: 'Two gaps surfaced by the manual mddb-cms compact on 2026-12-18 (card idc03-disk-full-mddb-growth): (1) mddb-cms-wedge-watchdog
+  restarted the service 6min after a successful compact+swap — during vector-index warmup the /health endpoint answers
+  200 before API routes register, so the probe read a healthy-starting instance as wedged (SIGTERM->SIGKILL, ~40s
+  extra downtime, my verification probes hit the gap as 404s). Fix: watchdog should require N consecutive failed
+  probes or a warmup grace (e.g. skip restart within X min of unit start / while vector-index loading logs are recent).
+  (2) ansible compact lane gate requires df avail > 1.2xDB+10GiB — on mddb-cms (78.5G file, ~9.6G live) that needed
+  ~104G free on a 290G disk = permanently unreachable, so every scheduled cms compact skipped-with-reason while
+  the bank re-bloated to disk-full. Fix options: ratio-aware gate (skip only if avail < estimated live size + margin
+  — e.g. use last compact output size or stats), a documented force/bypass var for approved manual runs, or relax
+  assert to >1.0xDB since compact-to can never exceed input. Related: OPS-0002 merge-sweep tmp leak is the other
+  disk-growth source.'
+ref: MEM-0071
+comms:
+- at: 2026-12-18 11:29
+  from: devin
+  text: card captured via board-api
