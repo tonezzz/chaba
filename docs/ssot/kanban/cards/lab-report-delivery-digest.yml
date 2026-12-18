@@ -1,7 +1,7 @@
 id: lab-report-delivery-digest
 title: 'Report delivery digest + dashboard card: close the produced->delivered gap (42 items)'
 column: doing
-updated: 2026-12-18 16:52
+updated: 2026-12-18 16:56
 brief: Ledger shows 42 produced-undelivered reports — artifacts exist but Tony never sees them. Build a digest (Telegram/board)
   of newly-produced reports + a dashboard card with open/produced counts.
 priority: high
@@ -101,6 +101,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/jobs-units-converge.yml limit=idc03 apply=True check=False rc=0 dur=30s git=345af4aeebc
     host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 16:56
+  from: devin
+  text: 'DONE pending merge: (1) scripts/report-delivery-digest.py — state-diff digest, verified baseline/delta/idempotent
+    + real /publish fire (comms+telegram ok); (2) /apps/report-ledger/ page live on edge + tony-ha chaba-admin Reports
+    tab pushed via websocket, snapshot resynced; (3) report-ledger-nightly job on idc03 07:45 — timer active next
+    2026-12-19 07:46. Job trail: docs/ssot/jobs/infrastructure/2026-12-18-report-delivery-digest.yml'
 ref: KNB-0119
 claim:
   since: 2026-12-18 16:40
