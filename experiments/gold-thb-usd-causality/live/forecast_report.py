@@ -455,19 +455,41 @@ def render_tg(agg, theories, preds=None):
     if st_bits:
         lines.append("set-trail " + " | ".join(st_bits))
 
-    # --- macro context: US + AU index snapshot ---
+    # --- macro board: anchors + breadth + commodities/rates/COT ---
     snap = macro_ctx.snapshot()
-    macro = []
     us = " ".join(macro_ctx.seg(k, snap[k]) for k in
                   ("SPX", "VIX", "DXY", "US10Y") if k in snap)
     au = " ".join(macro_ctx.seg(k, snap[k]) for k in
                   ("ASX200", "AUDUSD") if k in snap)
+    macro = []
     if us:
         macro.append("US " + us)
     if au:
         macro.append("AU " + au)
+    br = macro_ctx.breadth(snap)
+    if br:
+        macro.append(f"breadth {br['n_above']}/{br['n_total']} eq>sma")
     if macro:
         lines.append("Macro " + " | ".join(macro))
+    ex = macro_ctx.extras(snap)
+    board = []
+    cmd = " ".join(macro_ctx.seg(k, snap[k]) for k in
+                   ("XAU", "XAG", "WTI", "BRENT", "HG", "GDX")
+                   if k in snap)
+    if ex.get("GSR"):
+        cmd += " " + ex["GSR"]
+    if cmd:
+        board.append("CMD " + cmd)
+    rate = " ".join(macro_ctx.seg(k, snap[k]) for k in
+                    ("REAL10Y", "BE10Y", "BAA10Y", "HY_OAS", "STLFSI")
+                    if k in snap)
+    if rate:
+        board.append("RATE " + rate)
+    for k in ("COT", "SENT", "GLD"):
+        if ex.get(k):
+            board.append(k + " " + ex[k])
+    if board:
+        lines.append("Board " + " | ".join(board))
 
     lines += [
         f"Forecast: {fc}",

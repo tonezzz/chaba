@@ -58,15 +58,53 @@ SYMBOLS = [
     # AUD/USD. stooq symbols unverified; Yahoo fallback covers.
     ("asx200.csv",  "^AXJO",    "^axjo"),
     ("audusd.csv",  "AUDUSD=X", "audusd"),
+    # --- wave-2 regional indexes + FX crosses (BEN-2588 macro board) ---
+    # yahoo symbols mirror live/fetch_global_indexes_wave2.py SERIES;
+    # idx_/fx_ prefix keeps these 2-col files separate from the OHLCV
+    # files the paper ledgers consume (bovespa/ftse/msci_em.csv).
+    ("idx_sse.csv",      "000001.SS",  "^sse"),
+    ("idx_csi300.csv",   "510300.SS",  "510300.ss"),
+    ("idx_hsi.csv",      "^HSI",       "^hsi"),
+    ("idx_nikkei.csv",   "^N225",      "^nkx"),
+    ("idx_topix.csv",    "1305.T",     "1305.t"),
+    ("idx_sensex.csv",   "^BSESN",     "^sensex"),
+    ("idx_nifty.csv",    "^NSEI",      "^nsei"),
+    ("idx_stoxx50.csv",  "^STOXX50E",  "^stoxx50"),
+    ("idx_dax.csv",      "^GDAXI",     "^dax"),
+    ("idx_ftse.csv",     "^FTSE",      "^ukx"),
+    ("idx_cac40.csv",    "^FCHI",      "^cac"),
+    ("idx_kospi.csv",    "^KS11",      "^ks11"),
+    ("idx_kospi200.csv", "069500.KS",  "069500.ks"),
+    ("idx_twii.csv",     "^TWII",      "^twii"),
+    ("idx_tw50.csv",     "0050.TW",    "0050.tw"),
+    ("idx_mscitw.csv",   "EWT",        "ewt"),
+    ("idx_bovespa.csv",  "^BVSP",      "^bvsp"),
+    ("idx_msciw.csv",    "URTH",       "urth"),
+    ("idx_msciem.csv",   "EEM",        "eem"),
+    ("fx_usdcny.csv",    "CNY=X",      "usdcny"),
+    ("fx_usdjpy.csv",    "JPY=X",      "usdjpy"),
+    ("fx_usdkrw.csv",    "KRW=X",      "usdkrw"),
+    ("fx_eurusd.csv",    "EURUSD=X",   "eurusd"),
+    ("fx_eurthb.csv",    "EURTHB=X",   "eurthb"),
 ]
 
 
 # ---------- stooq (PoW-gated CSV endpoint) ----------
 
+_STOOQ_OPENER = None
+
+
 def _stooq_opener():
-    cj = CookieJar()
-    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
-    return op
+    """Shared opener+cookiejar for the whole run — the PoW verify
+    cookie persists across symbols, so ~33 symbols cost ONE solve
+    instead of 33 (was the daily-job bottleneck after the wave-2
+    series were added, BEN-2588)."""
+    global _STOOQ_OPENER
+    if _STOOQ_OPENER is None:
+        cj = CookieJar()
+        _STOOQ_OPENER = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(cj))
+    return _STOOQ_OPENER
 
 
 def _stooq_solve(html):
