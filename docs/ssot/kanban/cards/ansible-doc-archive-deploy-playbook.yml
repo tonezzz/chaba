@@ -1,0 +1,55 @@
+id: ansible-doc-archive-deploy-playbook
+title: Convert doc-archive deploy to ansible playbook (deploy.sh is manual scp — ADA-2590 code sat undeployed 3
+  days)
+column: backlog
+updated: 2026-12-18 16:00
+brief: 'stacks/idc01/doc-archive/deploy.sh is a hand-run scp+ssh script, not ansible. Result: ADA-2590''s gmail_client.py
+  + /v1/gmail/* merged to master 2026-12-15 but was never deployed — live service ran the Nov-27 build until manually
+  scp''d on 2026-12-18. DEV-0109 (deploy.sh missing gmail_client.py in scp list) is a symptom; the durable fix is
+  an idempotent playbook.'
+priority: high
+program: chaba-ci
+tags:
+- ansible
+- doc-archive
+- actuator
+- deploy
+spec: 'Create ansible/playbooks/deploy-doc-archive.yml (follow conventions in deploy-mcp-scripts.yml / ada-ocb-upgrade.yml
+  — check mode support; service restart is routine so probably no approval gate):
+
+  1. Copy doc_archive.py, drive_client.py, gmail_client.py, mirror-to-ha-www.sh, requirements.txt from stacks/idc01/doc-archive/
+  to idc03:~/.local/share/doc-archive/ (user tony).
+
+  2. Ensure venv exists + pip install -r requirements.txt (idempotent).
+
+  3. systemctl --user daemon-reload + restart doc-archive.service.
+
+  4. Verify by surface: poll /health for ok:true then assert /v1/gmail/profile returns 401 (auth-enforced, NOT 404
+  — 404 means stale code, today''s failure mode) and /v1/drive/search returns 401.
+
+  5. Update stacks/idc01/doc-archive/stack.yml + README to point at the playbook; keep deploy.sh as thin wrapper
+  or mark deprecated.
+
+  6. Fold in DEV-0109: file list must include gmail_client.py; check doc-archive.container/Dockerfile COPY list
+  for the quadlet path.
+
+  Verify: --check --diff clean; real run on idc03 ok; re-run no-change.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797584440
+  target_host: idc03
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-18 16:00
+  from: chaba
+  text: spec host pin — target_host=idc03
+- at: 2026-12-18 16:00
+  from: chaba
+  text: classified as devin (fallback conf 0.49)
+- at: 2026-12-18 16:00
+  from: devin
+  text: card captured via board-api
+ref: OPS-0113
