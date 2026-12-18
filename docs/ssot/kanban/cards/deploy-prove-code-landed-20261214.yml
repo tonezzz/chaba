@@ -1,7 +1,7 @@
 id: deploy-prove-code-landed-20261214
 title: Deploys report success without deploying — prove the code landed (guards + leftovers from the Ada-1756 deploy)
 column: doing
-updated: 2026-12-18 15:08
+updated: 2026-12-18 15:11
 brief: 'Shipping the ADA-1756 fix to the live Ada assistants took three attempts and every one exited 0. Four separate
   silent failures: idc03''s ada-voice checkout pulled from a stale peer checkout on tony-dell (not GitHub), deploy-ada.sh''s
   idc03 map named a unit that does not exist and omitted the real ones, two live ada-voice services were in no deploy
@@ -123,6 +123,13 @@ comms:
     item3 origin-canonicality gate in deploy-ada.sh (daily report side lives in OPS-2485), item4 idc03 dangling
     ada-ha-michael wants-symlink removal (verified dangling; SSOT already records the KNB-1098 rename -> ada-ai-kraut,
     mn01 keeps its own standby copy).'
+- at: 2026-12-18 15:11
+  from: devin
+  text: 'done — commit bc4bc7196d1 on dispatch branch. deploy-ada.sh now: (1) FAILs pre-pull when ada-voice origin
+    is not canonical github.com/tonezzz/ada-voice; (2) verifies every restarted service runs the deployed HEAD via
+    /proc cwd + rev-parse (deployed<want>, running<have> on mismatch); (3) no-op deploy exits rc=3 after printing
+    already at <full-sha>; (4) MISSING map units now fail; (5) all continues past per-host failures. Verified live
+    on idc03: restart run verified all 9 services at c68d877 (NOTE'
 action:
   type: dispatch
   status: running
