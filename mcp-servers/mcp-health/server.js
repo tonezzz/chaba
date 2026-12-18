@@ -8,6 +8,15 @@ import { dirname, join } from "path";
 import yaml from "yaml";
 import pg from "pg";
 
+// health_checks.timestamp is TIMESTAMP WITHOUT TIME ZONE storing UTC
+// (postgres TimeZone=Etc/UTC). node-pg parses naive timestamps in the
+// process-local TZ — on tony-dell (+07) every last_checked serialized 7h
+// stale, which also made the AUD-0130 freshness watchdog fire falsely.
+// Parse them explicitly as UTC so instants round-trip correctly.
+pg.types.setTypeParser(1114, (v) =>
+  v == null ? null : new Date(String(v).replace(" ", "T") + "Z")
+);
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
