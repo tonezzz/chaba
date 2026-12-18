@@ -1,7 +1,7 @@
 id: disk-remediate-worktree-actuator
 title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
 column: doing
-updated: 2026-12-18 17:39
+updated: 2026-12-18 17:50
 brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
   dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
   or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
@@ -66,6 +66,13 @@ comms:
     --is-ancestor <prior-commit> origin/master` before re-impl; Dispatch can fire on an already-done card when requests
     are answered close to au; The card was already implemented+pushed (fix/20261127-runner-converge-dirty-guar;
     The live `~/CascadeProjects/ada-voice` checkout may sit on so'
+- at: 2026-12-18 17:50
+  from: devin
+  text: 'dispatch done: git-worktree-gc.sh gained pushed fast-path (clean dispatch-wt-* + card done/verified + HEAD
+    sha on origin via ls-remote — covers squash-merge), dispatch-wt-* repo auto-discovery under ~/CascadeProjects,
+    WT_GC_DISPATCH_RETAIN_DAYS=3, and WT_GC_SAFE_ONLY=1 mode. disk-remediate.yml gained a T2 step gated on level
+    high|crit + apply: always dry-run-projects WOULD-RM + reclaim first, applies safe-only pass; dirty/unmerged
+    stay human-escalated. Verified on idc02 (--check, level=crit): 24'
 claim:
   since: 2026-12-18 17:38
   session: 25691218-173915-two-changes-1-scripts-ops-git-
