@@ -1,7 +1,7 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
-column: doing
-updated: 2026-12-18 19:17
+column: done
+updated: 2026-12-18 19:20
 tags:
 - monitoring
 - mcp-health
@@ -42,7 +42,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   queued_at: 1797595540
   attempts: 2
   sweep:
@@ -52,6 +52,7 @@ action:
     Consumed 2min 58.922s CPU time over 15min 21.476s wall clock time, 1.3G memory peak, 682.6M memory swap peak.'
   runner: tony-dell
   task_id: 25691218-190647-root-cause-verified-2026-12-18
+  verified: true
 note: Spawned from host-status investigation 2026-12-18. ~120 identical stale alerts posted to focus inbox over
   the last month — worth a sweep note that those inbox entries are noise, not 120 incidents.
 ref: AUD-0130
@@ -187,7 +188,6 @@ comms:
     by surface: scheduled 19:13 +07 omen tick wrote +132 '
 claim:
   since: 2026-12-18 19:06
-  session: 25691218-190647-root-cause-verified-2026-12-18
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18: 2 commit(s) conflict with
@@ -210,3 +210,7 @@ requests:
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-18 queue
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 19:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-190647-root-cause-verified-2026-12-18.md
