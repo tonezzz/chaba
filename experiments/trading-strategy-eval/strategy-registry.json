@@ -1,6 +1,6 @@
 {
  "schema_version": "strategy-registry/v1",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "program": "trading-strategy-evaluation-program",
  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
  "wave_1": [
@@ -328,7 +328,7 @@
   {
    "id": "sector-mom12",
    "name": "SET Sector Momentum 12m + Regime Gate",
-   "wave": null,
+   "wave": 2,
    "status": "incubate-paper",
    "registered": "2026-12-14",
    "asset_class": "thai-equity-sectors",
@@ -386,6 +386,14 @@
     "trl_stage": 6,
     "verdict": "marginal",
     "note": "Sector-level 12-month momentum survives both hard gates: PIT rescore +362.7%/BoP 0.56 on point-in-time membership (vs +183%/0.58 survivorship-biased baseline) and cost-model-v2 +296.6%/BoP 0.52 even at 2x calibrated per-name costs. Held at marginal rather than pass because BOOK-stage evidence is mark-only sector weights with no executable single-name proxy — the edge is real but the tradeable expression is unproven. Verdict: incubate to forward PAPER with caveats; LIVE promotion stays gated on >=63 paper OOS days (stage-7 artifact)."
+   },
+   "wave2_tournament": {
+    "date": "2026-12-19",
+    "card": "trading-wave2-replacement-god-tournament",
+    "verdict": "paper",
+    "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
+    "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
+    "note": "Strongest equity candidate in the wave-2 slate: satisfies all seven contract items incl. verified holdout 2026-12-14->2027-03-31 (the 'true OOS separation' the card asked for — prior holdout-hygiene criticism resolved), basket-Oracle on the tradeable stock-basket expression, and cost-v2 survival. Verdict: continue forward paper; first OOS month-end 2026-12-31 lands on the 2027-01/02 set-sector-paper run; promote only on holdout evidence."
    }
   },
   {
@@ -433,6 +441,52 @@
     "LS always-on is WORSE than LO ungated (bear-regime spread bleed); the gate is still required.",
     "set-daily-gainer-ls stays rejected: dead-cat cohort borrow coverage ~47% < 50% bar and unborrowable names carry the edge (same memo)."
    ]
+  },
+  {
+   "id": "global-overnight-overlay",
+   "name": "Global Overnight Overlay (bovespa/msci_em/ftse composite confirmation on sector-mom12)",
+   "wave": 2,
+   "status": "reject",
+   "status_reason": "wave-2 tournament 2026-12-19 (trading-wave2-replacement-god-tournament): rejected as a standalone God candidate — in-sample overlay shows no return edge vs its own base (+206.9%/Sharpe 0.53/maxDD -35.6% vs +358.3%/0.55/-44.1%) and only ~8pp drawdown improvement; the 98 vetoed months averaged +0.93%/month FOR the book. The daily lead-lag edge (bovespa/msci_em/ftse ~26-40bps next-day on SET) does not transfer to the monthly gate. Survives only as a mark-only overlay variant on sector-mom12 under forward paper — never a God slot.",
+   "registered": "2026-12-14",
+   "asset_class": "global-equity-overlay",
+   "primary_horizon": "H1-month",
+   "edge_hypothesis": "The wave-2 global survivors (bovespa primary, msci_em/ftse secondary — Phase-D joint t 3.0-4.2 beyond SPX+SET) carry overnight risk info that lands between SET's close and next open; as a monthly confirmation filter on the sector-mom12 regime gate they might veto bad months the SET-only regime misses.",
+   "universe": {
+    "primary": "mark-only overlay on the sector-mom12 base book (SET sector mom12 top-tercile + regime6m gate, PIT-BOP membership)",
+    "predictors": "bovespa, msci_em, ftse daily closes (Yahoo append-only fetch_global_indexes_wave2.py), ffilled <=5d onto the SET calendar",
+    "execution_caveat": "NOT a tradable instrument — a confirmation filter on an existing mark-only ledger; no standalone expression exists or is proposed."
+   },
+   "exact_rules": {
+    "source": "experiments/gold-thb-usd-causality/live/set_timing_overlay_paper.py --tag global-overlay",
+    "composite": "comp_21d = mean over trailing 21 SET-calendar days ending at rebalance date d of mean(daily return of bovespa, msci_em, ftse); each ffilled <=5d",
+    "gate": "invest = regime_up AND comp_21d > 0 — the composite can VETO a month (flat) but never resurrect a regime-down month; NaN composite does not veto",
+    "cost_model": "0.15% x |dw| identical to the base sector ledger",
+    "rebalance": "month-end close marks, same cadence as set-sector-paper",
+    "parameters": "none searched — ONE pre-registered rule (card set-timing-overlay-variant-bovespa-msci-928c46)"
+   },
+   "evidence": {
+    "report": "docs/reports/set-timing-overlay-2026-12-14.md",
+    "wave2_screen": "docs/reports/global-markets-wave2-2026-12-14.md (OPS-2427: bovespa primary, msci_em/ftse secondary survivors; 50-test Bonferroni-style honesty)",
+    "summary": "docs/reports/trading-verdicts-src/set-eval-paper/summary_sector_global-overlay_mom12_regime6m_global.json",
+    "ledgers": "~/set-eval/paper/ledger_sector_global-overlay{,-oos}_mom12_regime6m_global.csv",
+    "window": "2007-01-31 -> 2026-12-11 (239 monthly marks)",
+    "finding": "In-sample: overlay +206.9% total / CAGR 5.81% / Sharpe 0.53 / maxDD -35.6% vs un-overlaid base +358.3% / 7.97% / 0.55 / -44.1% and SET buy-hold +119.6%. 98/239 veto months (41%); vetoed months averaged +0.93%/month for the book — the composite sign is ~coin-flip against the book's own momentum at monthly aggregation. Daily next-day edge (~26-43bps) is real but too fast/small for the monthly horizon and cannot survive daily-frequency costs."
+   },
+   "execution_notes": [
+    "Registered 2026-12-19 under the wave-2 tournament for provenance — the variant itself dates to card set-timing-overlay-variant-bovespa-msci-928c46 (2026-12-14).",
+    "Forward OOS ledger (tag global-overlay-oos, from 2026-12-14) keeps marking monthly via set-timing-overlay-paper job; honest retirement path per the 2026-12-14 report: let it mark cheaply, close on evidence if OOS confirms no benefit.",
+    "Session/intraday baseline independently REJECTED global overnight direction as an intraday signal (orders the overnight gap but priced at the open) — consistent verdict from both horizons.",
+    "wave2_tournament verdict 2026-12-19: reject as God-slot candidate; overlay role continues under sector-mom12's paper umbrella."
+   ],
+   "wave2_tournament": {
+    "date": "2026-12-19",
+    "card": "trading-wave2-replacement-god-tournament",
+    "verdict": "reject",
+    "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
+    "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
+    "note": "Rejected as a God candidate per card spec ('likely overlay rather than standalone God' — confirmed). Satisfies all seven contract items incl. single pre-registered rule and forward OOS ledger; the reject is on evidence (no in-sample return edge, vetoed months net-positive for the book), not on contract failure."
+   }
   },
   {
    "id": "set-daily-gainer-ls",
@@ -527,7 +581,7 @@
   {
    "id": "mean-reversion",
    "name": "Mean-Reversion God (SET100 PIT z-score fade)",
-   "wave": null,
+   "wave": 2,
    "status": "dead",
    "status_reason": "evaluated-reject",
    "asset_class": "thai-equities",
@@ -555,7 +609,15 @@
     "Do not re-test the same z-fade rules on this universe: gross edge is negative before costs and the failure is symmetric across long/short, gated/ungated, and adaptive/fixed windows.",
     "Cointegrated-pair variant (b) was not triggered \u2014 universe (a) produced 3,556 episodes, far from thin. FX/XAU sensitivity also negative.",
     "If mean-reversion is revisited, the volume-climax>=3x bucket was least-bad (-0.76% mean net) \u2014 the only directional hint worth carrying forward."
-   ]
+   ],
+   "wave2_tournament": {
+    "date": "2026-12-19",
+    "card": "trading-wave2-replacement-god-tournament",
+    "verdict": "reject",
+    "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
+    "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
+    "note": "Wave-2 tournament confirms reject: family falsified under the full contract (5 variants -32.6%..-77.6% net AND gross, FX/XAU negative, oracle hindsight capture -43.7%). The card's 'freeze a simple executable hypothesis' conditional is NOT met — the volume-climax>=3x hint is a sub-bucket of the dead family, non-monotonic, still net-negative; freezing it would be re-testing a falsified hypothesis under a new name. A genuinely different MR hypothesis needs a new card, not this tournament."
+   }
   },
   {
    "id": "candlestick-pattern-reversals",
@@ -605,7 +667,7 @@
   {
    "id": "vi-quality-value",
    "name": "VI Quality-Value God (TH paper book, v1abs selector)",
-   "wave": null,
+   "wave": 2,
    "status": "incubate-paper",
    "status_reason": "evaluated-insample-PIT; forward OOS accumulating via vi-paper-ledger",
    "registered": "2026-12-13",
@@ -654,6 +716,14 @@
     "trl_stage": null,
     "verdict": "incubate",
     "note": "PIT-honest read: flat absolute, +10.4pp vs honest bench, episodic edge, material survivorship bound. Forward paper ledger is the arbiter; re-score at >=4 quarterly refreshes."
+   },
+   "wave2_tournament": {
+    "date": "2026-12-19",
+    "card": "trading-wave2-replacement-god-tournament",
+    "verdict": "paper",
+    "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
+    "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
+    "note": "Strongest cross-sectional prior in the wave-2 slate but thinnest live evidence: PIT book -0.2%/Sharpe 0.09 yet +10.4pp vs honest bench over only 18 quarterly rebalances; survivorship bound ~22pp. Satisfies all seven contract items (basket-Oracle documented N/A for the quarterly EW book). Verdict: continue forward paper — next quarterly read 2027-02-15; kill criteria + shadow-variant promotion bar already wired. Note: score_wave1.py has no vi evaluator, so roster promotion would need code, not a registry flip."
    }
   },
   {
