@@ -10,7 +10,24 @@ A RULE is a spec, not code:
                                 # petrochem_utilities | single ticker
       entry_offset_days: -5     # trading-day offset vs t0, close exec
       exit_offset_days: 5
-      direction: long           # v1 long-only (SET shorting constrained)
+      direction: long           # long | short | avoid (card
+                                # lab-event-window-fade-study)
+
+Direction semantics (fade-study extension, same window geometry):
+  long   buy close e, sell close x; earns (e, x] basket returns.
+  short  HYPOTHETICAL fade — sell-short close e, buy-to-cover close x.
+         Open leg = commission+spread; cover leg = commission+spread+STT
+         (spec: STT on buy-back); plus borrow APR prorated over held
+         days (--borrow-apr, default 1%/yr — no TH borrow data exists,
+         stated assumption). Net = (1-co) - (1+w)(1+cc) - borrow.
+  avoid  OVERLAY — always-long basket except flat during (e, x].
+         Per-window edge vs buy-and-hold = (1-cs) - (1+w)(1+cb)
+         (sell at e close pays sell_frac incl. STT, rebuy at x close
+         pays buy_frac). Equity curve zeroes window days and charges
+         one sell+buy per MERGED flat stretch; overlapping windows
+         merge (e2 <= x1) so no phantom wash trades are charged.
+         Benchmark adds basket-buy-and-hold Sharpe/total for the
+         risk-adjusted question.
 
 t0 = first SET-index trading day >= event date (same convention as the
 CAR engine). Buy at CLOSE of day t0+entry_off, sell at CLOSE of
@@ -155,18 +172,40 @@ def window_logret(panel, e_idx, x_idx):
     return float(seg.sum())
 
 
-def trade_pnl(panel, bench_n, e_idx, x_idx, cb, cs, bench_ret=None):
+def trade_pnl(panel, bench_n, e_idx, x_idx, cb, cs, bench_ret=None,
+              direction="long", borrow_apr=0.0):
     """One trade: gross window return, costs, net, benchmark window
-    return (no cost — SET50 over the same days). Returns dict|None."""
+    return (no cost — SET50 over the same days). Returns dict|None.
+
+    direction=short: hypothetical sell-short/buy-to-cover. Open leg
+    costs cb (commission+spread — STT does not apply to the short
+    sale per the card spec), cover leg costs cs (commission+spread+STT
+    on buy-back), plus borrow_apr prorated over held trading days.
+    direction=avoid: edge vs always-long basket for skipping (e, x].
+    """
     if e_idx < 0 or x_idx >= bench_n or e_idx >= x_idx:
         return None
     g = window_logret(panel, e_idx, x_idx)
     if g is None:
         return None
-    gross = float(np.expm1(g))
-    net = float((1.0 + gross) * (1.0 - cb) * (1.0 - cs) - 1.0)
-    out = {"gross": gross, "net": net,
-           "cost_frac": float(cb + cs - cb * cs)}
+    w = float(np.expm1(g))
+    borrow = float(borrow_apr * (x_idx - e_idx) / TRADING_DAYS)
+    if direction == "long":
+        gross = w
+        net = float((1.0 + gross) * (1.0 - cb) * (1.0 - cs) - 1.0)
+        cost = float(cb + cs - cb * cs)
+    elif direction == "short":
+        gross = -w
+        net = float((1.0 - cb) - (1.0 + w) * (1.0 + cs) - borrow)
+        cost = float(cb + cs - cb * cs + borrow)
+    elif direction == "avoid":
+        gross = w
+        net = float((1.0 - cs) - (1.0 + w) * (1.0 + cb))
+        cost = float(cs + cb - cs * cb)
+    else:
+        return None
+    out = {"gross": gross, "net": net, "cost_frac": cost,
+           "borrow_frac": borrow if direction == "short" else 0.0}
     if bench_ret is not None:
         seg = bench_ret.iloc[e_idx + 1:x_idx + 1]
         if len(seg) == x_idx - e_idx and not seg.isna().any():
@@ -197,6 +236,69 @@ def equity_curve(trades, panel_logret, bench_n):
         r[e] -= t["cb"]
         r[x] -= t["cs"]
     return r
+
+
+def equity_curve_signed(trades, panel_logret, bench_n, sign,
+                        borrow_apr=0.0):
+    """Like equity_curve but position sign-flipped (short: sign=-1) and
+    borrow accrued daily on held days. Costs come from each trade's
+    stored cb/cs (direction-mapped at trade_pnl time)."""
+    r = np.zeros(bench_n)
+    for t in trades:
+        e, x = t["e_idx"], t["x_idx"]
+        for d in range(e + 1, x + 1):
+            v = panel_logret.iloc[d]
+            if not (isinstance(v, float) and np.isnan(v)):
+                r[d] += sign * float(np.expm1(v))
+            if borrow_apr:
+                r[d] -= borrow_apr / TRADING_DAYS
+        r[e] -= t["cb"]
+        r[x] -= t["cs"]
+    return r
+
+
+def merge_flat_intervals(intervals):
+    """Merge (e, x] flat-day intervals. w2 flat days = (e2, x2]; they
+    connect to w1's (e1, x1] iff e2 <= x1 (contiguous or overlapping) —
+    e2 == x1+1 leaves day x1+1 invested and must NOT merge."""
+    out = []
+    for e, x in sorted(intervals):
+        if out and e <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], x)
+        else:
+            out.append([e, x])
+    return out
+
+
+def avoid_equity_curve(intervals, panel_logret, bench_n, cs, cb):
+    """Always-long basket minus flat (e, x] stretches. Flat days earn
+    0; each merged stretch pays one sell (cs) at its first e close and
+    one buy (cb) at its last x close. NaN basket days contribute 0
+    (same convention as equity_curve)."""
+    r = np.zeros(bench_n)
+    flat = np.zeros(bench_n, dtype=bool)
+    for e, x in merge_flat_intervals(intervals):
+        flat[e + 1:x + 1] = True
+        r[e] -= cs
+        r[x] -= cb
+    for d in range(bench_n):
+        if flat[d]:
+            continue
+        v = panel_logret.iloc[d]
+        if isinstance(v, float) and not np.isnan(v):
+            r[d] += float(np.expm1(v))
+    return r, flat
+
+
+def basket_bh_stats(panel_logret, bench_r, bench_n):
+    """Always-long basket buy-and-hold stats (no costs — it is the
+    reference vehicle for the avoid overlay)."""
+    r = np.zeros(bench_n)
+    for d in range(bench_n):
+        v = panel_logret.iloc[d]
+        if isinstance(v, float) and not np.isnan(v):
+            r[d] = float(np.expm1(v))
+    return perf_stats(r, bench_r, None)
 
 
 def perf_stats(r, bench_r, dates):
@@ -239,10 +341,11 @@ def run_rule(rule, cls, mkt, panel, bench, t0is, cb, cs,
     entry_off = int(rule["entry_offset_days"])
     exit_off = int(rule["exit_offset_days"])
     direction = rule.get("direction", "long")
-    if direction != "long":
+    if direction not in ("long", "short", "avoid"):
         return {"rule_id": rule["id"], "error":
-                f"direction={direction} unsupported (v1 long-only; "
-                "SET shorting is constrained)"}, [], []
+                f"direction={direction} unsupported "
+                "(long|short|avoid)"}, [], []
+    borrow_apr = float(getattr(args, "borrow_apr", 0.0))
 
     trades, skipped = [], []
     for ev in class_events_th(cls, mkt):
@@ -259,7 +362,8 @@ def run_rule(rule, cls, mkt, panel, bench, t0is, cb, cs,
             continue
         e_idx, x_idx = t0i + entry_off, t0i + exit_off
         pnl = trade_pnl(panel, bench_n, e_idx, x_idx, cb, cs,
-                        bench["bench_ret"])
+                        bench["bench_ret"], direction=direction,
+                        borrow_apr=borrow_apr)
         if pnl is None:
             skipped.append({"event_date": ev["date"],
                             "why": "window-edge-or-nan"})
@@ -273,6 +377,7 @@ def run_rule(rule, cls, mkt, panel, bench, t0is, cb, cs,
             "exit_date": str(pd.Timestamp(bench_dates[x_idx]).date()),
             "e_idx": e_idx, "x_idx": x_idx,
             "gross_ret": pnl["gross"], "cost_frac": pnl["cost_frac"],
+            "borrow_frac": pnl.get("borrow_frac", 0.0),
             "net_ret": pnl["net"], "bench_gross": pnl.get("bench_gross"),
             "cb": cb, "cs": cs})
 
@@ -316,7 +421,8 @@ def run_rule(rule, cls, mkt, panel, bench, t0is, cb, cs,
             i = int(i)
             e_idx, x_idx = i + entry_off, i + exit_off
             pnl = trade_pnl(panel, bench_n, e_idx, x_idx, cb, cs,
-                            bench["bench_ret"])
+                            bench["bench_ret"], direction=direction,
+                            borrow_apr=borrow_apr)
             if pnl is None:
                 continue
             plac_pnls.append(pnl["net"])
@@ -328,8 +434,32 @@ def run_rule(rule, cls, mkt, panel, bench, t0is, cb, cs,
 
     # ---- metrics ------------------------------------------------------
     real_nets = [t["net_ret"] for t in trades]
-    r = equity_curve(trades, panel, bench_n)
+    flat_share = np.nan
+    if direction == "long":
+        r = equity_curve(trades, panel, bench_n)
+    elif direction == "short":
+        r = equity_curve_signed(trades, panel, bench_n, -1,
+                                borrow_apr=borrow_apr)
+    else:  # avoid — merged flat stretches, basket-BH is the benchmark
+        intervals = [(t["e_idx"], t["x_idx"]) for t in trades]
+        r, flat = avoid_equity_curve(intervals, panel, bench_n,
+                                     cs, cb)
+        flat_share = float(flat.mean())
     stats = perf_stats(r, bench["bench_ret"].values, bench["date"])
+    if direction == "avoid":
+        bh = basket_bh_stats(panel, bench["bench_ret"].values, bench_n)
+        stats.update({
+            "basket_bh_total_ret": bh["total_ret"],
+            "basket_bh_ann_ret": bh["ann_ret"],
+            "basket_bh_sharpe": bh["sharpe"],
+            "basket_bh_maxdd": bh["maxdd"],
+            "delta_sharpe_vs_bh": (stats["sharpe"] - bh["sharpe"]
+                                   if stats["sharpe"] == stats["sharpe"]
+                                   and bh["sharpe"] == bh["sharpe"]
+                                   else np.nan),
+            "flat_day_share": flat_share,
+            "n_merged_windows": len(merge_flat_intervals(
+                [(t["e_idx"], t["x_idx"]) for t in trades]))})
     p_val, rm, pm = ec.bootstrap_p(real_nets, plac_pnls,
                                  args.boot, rng) \
         if len(real_nets) >= 2 and len(plac_pnls) >= 10 else (None,
@@ -383,6 +513,10 @@ def main():
     ap.add_argument("--spread-bps", type=float, default=15.0)
     ap.add_argument("--stt-bps", type=float, default=10.0,
                     help="sell-side SET securities transaction tax")
+    ap.add_argument("--borrow-apr", type=float, default=0.01,
+                    help="assumed annual borrow cost for direction=short "
+                         "(no TH borrow data — stated assumption), "
+                         "prorated over held trading days")
     ap.add_argument("--classes", default=None,
                     help="comma-separated class-id filter")
     ap.add_argument("--out", default="backtest",
@@ -485,7 +619,11 @@ def main():
                 "commission_bps": args.commission_bps,
                 "spread_bps": args.spread_bps,
                 "stt_bps": args.stt_bps,
-                "buy_frac": cb, "sell_frac": cs},
+                "buy_frac": cb, "sell_frac": cs,
+                "borrow_apr": args.borrow_apr,
+                "directions": "long|short(hypothetical, STT on "
+                              "buy-back + borrow)|avoid(overlay, "
+                              "flat in window)"},
             "bench": BENCH_TICKER,
             "n_survive": int(stats_df.survives.sum())
             if "survives" in stats_df else 0,

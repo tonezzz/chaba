@@ -270,6 +270,52 @@ ideas:
     revisit_after: null
     updated: 2026-12-18
 
+  - id: event-window-fade
+    idea: Scheduled-event windows are adversely selected for longs (OPS-0077) — is the edge on the short/fade side, or harvestable as an avoid-long overlay on the existing book?
+    domain: macro
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Fading [t-5, t0+5] scheduled-event windows produces positive net
+      P&L after short-side costs (comm+spread, STT on buy-back, ~1%/yr
+      borrow) OR skipping those windows improves a buy-and-hold
+      basket's Sharpe vs era-matched placebo — pre-registered, all
+      rules reported, Bonferroni at family alpha.
+    data_needs: [SET sector-basket EOD, SET indexes, scheduled-event calendars, MOC release dates]
+    cards:
+      - lab-event-window-fade-study
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-event-window-fade-backtest.md
+        summary: >-
+          VERDICT NOT TRADEABLE. 50 pre-registered fade/avoid rules
+          (4 TH classes x 5 baskets x {short,avoid} + 10 fomc->TH
+          secondary) vs 200-draw era-matched placebo. Adverse selection
+          REPLICATES from the short side (mirror p_beat symmetry vs
+          OPS-0077) but is RELATIVE not absolute: pooled event-window
+          gross ~breakeven (SET -0.26%, operations -0.61%, others
+          positive) while same-era random windows drifted strongly
+          positive — fading a ~flat window loses to ~0.7% RT + borrow.
+          3 nominal survivors all set_index_review n=10, p_beat
+          0.079-0.087, fail Bonferroni; edge carried by two selloff
+          windows and not event-specific (SET50 bench also down).
+          Avoid-overlay leg (union of 4 classes, merged flat stretches):
+          best delta-Sharpe +0.004 vs +0.1 gate — NO overlay card
+          proposed; per-window avoid edges -0.09% to -1.20% (cost
+          drag). TH expressibility note: BCAP SET50 inverse ETFs
+          (1I01BSET50 -1X / 2I01BSET50 -2X) live since 2025-09-26 and
+          SET short-sale rules cover SET100/ETF/DR — but only SET50
+          TRI is expressible and its windows are sub-cost anyway.
+          Harness kept (direction: short|avoid + avoid_overlay.py)
+          for re-score as calendar accumulates.
+        confirms: []
+        contradicts: [event-window fade as a tradeable edge — short OR avoid-overlay, given TH short constraints and cost stack]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-18
+
   - id: vi-us
     idea: Extend the VI value/forensic scoring edge to US-listed names via EDGAR fundamentals — shadow book accumulates mark-only evidence until promotion criteria are met.
     domain: vi
