@@ -564,10 +564,8 @@ def main():
 
     state = load_state()
     cands = candidates(state, args.force)
-    if not cands:
-        print("no new research mail")
-        return 0
-    print(f"candidates: {len(cands)}")
+    if cands:
+        print(f"candidates: {len(cands)}")
 
     issues = []
     processed = []
@@ -610,29 +608,59 @@ def main():
             state.setdefault("failed", {})[mid] = \
                 state.get("failed", {}).get(mid, 0) + 1
 
-    if not issues:
+    # Parsed issues queue into state["pending"] BEFORE any publish
+    # attempt, and processed mail is marked seen up front — an MDDB
+    # outage must not cause daily PDF re-fetches of the same mail.
+    # Pending entries flush (store + page publish) on the first
+    # successful run after the sink recovers.
+    pend = state.setdefault("pending", [])
+    for issue, sender, _mid, subject in issues:
+        pend.append({"issue": issue, "sender": sender, "subject": subject})
+
+    def _rank(it):
+        i = it["issue"]
+        return (i.get("set_level") is not None, i.get("report_date") or "")
+
+    best = {}
+    for it in pend:
+        k = (it["issue"].get("report_date"),
+             it["issue"].get("source_url"))
+        if k not in best or _rank(it) > _rank(best[k]):
+            best[k] = it
+    pend = state["pending"] = sorted(
+        best.values(), key=_rank, reverse=True)[:30]
+
+    if args.dry_run:
+        if pend:
+            newest = pend[0]["issue"]
+            print(render_block(newest, "en"))
+            print("---")
+            print(render_block(newest, "th"))
+            for it in pend[:10]:
+                i = it["issue"]
+                print(f"issue: {i.get('report_date')} {it['sender']} -> "
+                      f"{i.get('source_url')}")
+        else:
+            print("no issues (dry-run)")
+        return 0
+
+    if not pend:
+        if not cands:
+            print("no new research mail")
+        state["last_run"] = datetime.now(timezone.utc)\
+            .isoformat(timespec="seconds")
         save_state(state)
         return 0
 
-    # prefer the market-level issue (has SET level) for the page block
-    issues.sort(key=lambda t: (t[0].get("set_level") is not None,
-                               t[0].get("report_date") or ""),
-                reverse=True)
-    newest = issues[0][0]
+    for mid in processed:
+        state.setdefault("seen", {})[mid] = "ok"
+    save_state(state)
+
+    newest = pend[0]["issue"]
     now = datetime.now(timezone.utc)
-
-    if args.dry_run:
-        print(render_block(newest, "en"))
-        print("---")
-        print(render_block(newest, "th"))
-        for issue, sender, _, _subject in issues:
-            print(f"issue: {issue['report_date']} {sender} -> "
-                  f"{issue['source_url']}")
-        return 0
-
     try:
-        for issue, sender, _, subject in issues:
-            key = store_issue(issue, sender, subject, now)
+        for it in pend:
+            key = store_issue(it["issue"], it["sender"], it["subject"], now)
             print(f"  stored {COLLECTION}/{key}")
         if publish_page(render_block(newest, "en"),
                         render_block(newest, "th"), now):
@@ -640,12 +668,16 @@ def main():
                   f"{newest.get('report_date')} SET={newest.get('set_level')}")
         else:
             print("page publish skipped (block guard)")
+        state["pending"] = []
+        state["publish_failures"] = 0
     except Exception as e:
-        print(f"error: publish failed: {e}", file=sys.stderr)
+        n = int(state.get("publish_failures") or 0) + 1
+        state["publish_failures"] = n
+        print(f"error: publish failed ({n} consecutive): {e}",
+              file=sys.stderr)
+        save_state(state)
         return 1
 
-    for mid in processed:
-        state.setdefault("seen", {})[mid] = "ok"
     state["last_run"] = now.isoformat(timespec="seconds")
     # bound state growth
     for k in ("seen", "failed"):
