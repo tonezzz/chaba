@@ -1,0 +1,42 @@
+id: flat-sleeve-paper-ledger-gold-thb-during-f800fe
+title: Flat-sleeve paper ledger — gold_THB during regime-gated FLAT months (forward OOS)
+column: backlog
+updated: 2026-12-18 19:39
+tags:
+- trading-strategy-eval
+- flat-sleeve
+- gold
+- paper-ledger
+spec: 'Follow-up to OPS-2623 (merged: docs/reports/set-flat-regime-defensive-2026-12-18.md). Verdict: during the
+  102 FLAT months of the gated sector-mom12 ledger, a gold sleeve beats cash decisively — composite gated+gold_THB
+  +1010%/CAGR12.9%/Sharpe0.73/maxDD-26.6%/Calmar0.48 vs cash0 +358%/0.55/-44.1%/0.18. Caveat: edge regime-concentrated
+  post-2019 (flat-month gold ann ~5.3% pre-2019 vs ~18-24% post). SETHD/1DIV/USD-carry/MAI all rejected.
+
+
+  live/set_sector_paper.py on master already supports --flat-sleeve <name> (load_sleeve resolves price/TR series;
+  ''gold_thb'' = XAUUSD x USDTHB composite per the eval''s inputs; NaN months fall back to BoT policy cash).
+
+
+  TASK: add a forward-OOS flat-sleeve paper ledger run alongside the existing sector-mom12 / sector-mom12-ls legs
+  in the set-sector-paper job (ssot.jobs.yml ~line 6365 exec block on tony_dell): e.g. `.venv/bin/python live/set_sector_paper.py
+  --from 2026-12-14 --tag sector-mom12-flatgold-oos --regime6m --flat-sleeve gold_thb`. Check the eval''s exact
+  sleeve names first (research/set_flat_regime_defensive.py / set_sector_paper.py load_sleeve) — use the THB-terms
+  variant, not USD.
+
+
+  Then: re-run render-jobs.py to regenerate systemd/generated/tony_dell/set-sector-paper.{service,timer}, commit
+  manifests, and note that jobs-units-converge will install on next cycle (or run ansible-playbook ansible/playbooks/jobs-units-converge.yml
+  --limit tony-dell -e jobs_units_apply=true from a checkout that has the merge — repo-sync on tony-dell may lag;
+  verify live/set_sector_paper.py --flat-sleeve exists on tony-dell exec checkout before declaring done).
+
+
+  Verify: the ledger file appears under ~/set-eval/paper/ after the next set-sector-paper fire (daily ~07:32 ICT),
+  or trigger a manual run if safe. Comms: report ledger path + first marks.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-0135
+comms:
+- at: 2026-12-18 19:39
+  from: tony
+  text: card captured via board-api
