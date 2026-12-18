@@ -1,0 +1,62 @@
+id: lab-backtest-harness-preposition
+title: Backtest harness + scheduled-event pre-positioning test (first falsifiable P&L rule)
+column: backlog
+updated: 2026-12-18 13:40
+brief: 'Convert event-study CARs into tradeable P&L: generic rule->daily-returns runner with costs, first rule =
+  hold export-exposed basket t-5..t0+5 around scheduled releases vs always-hold.'
+priority: high
+tags:
+- lab,trading,backtest
+spec: 'Tony-approved sequence (chat 2026-12-18): backtest is the bridge from measurement to strategy.
+
+
+  EXISTING PIECES (reuse, don''t rebuild):
+
+  - experiments/fdi-sector-impact/: event_study.py (market-model CARs), sector_map.yml baskets, catalog/events_{th,us}.jsonl
+  + news_events + macro_events_th.jsonl (58 MOC events w/ release dates), data/set_stocks/<T>.csv daily bars + SET
+  index, fetch_set_archive.py.
+
+  - Scheduled event classes w/ proven timing (OPS-2617): bot_mpc, fomc, set_review, motor_show, moc_trade_monthly
+  (CV<=0.16). Dates live in event_classes.yml / catalog.
+
+  - Placebo machinery: experiments/tech-shock-events/placebo.py.
+
+
+  BUILD:
+
+  1. research/backtest.py (or experiments/fdi-sector-impact/backtest.py): generic runner — rule spec {basket, entry_offset_days,
+  exit_offset_days, direction} -> daily portfolio returns vs benchmark (SET50 buy-and-hold), TH transaction cost
+  ~0.15%/side + spread haircut, outputs: total/ann return, hit rate, maxDD, Sharpe, vs-benchmark delta, n_trades,
+  per-event P&L table. Long-only v1; optionally short via inverse (note SET shorting constraints).
+
+  2. First rule batch (pre-registered, report all not just best): for each scheduled class x basket in {autos, electronics,
+  food/operations, petrochem/utilities, broad SET}: enter t-5, exit t0+5; also enter t0 exit t0+5 variant. ~30 rule
+  variants MAX — report all, flag multiple-testing.
+
+  3. Placebo: same windows on 200 random non-event dates -> distribution of rule P&L; real must beat placebo p<0.10
+  to survive.
+
+  4. Also re-run event_news_study monthly: add --rescore flag call to existing news-event-study.timer chain (host-hygiene:
+  declare job, render-jobs --install on idc03+tony-dell) so OPS-2643 hypotheses auto-accumulate as pool matures
+  (~8wk).
+
+  5. Verdict into idea-register.yml + docs/reports/; honest NULL acceptable — a null here retires the scheduled-event
+  lane cheaply.
+
+
+  Done-when: backtest.py runs any rule spec; scheduled-event batch scored vs placebo; timer rescore armed; report
+  states whether ANY pre-positioning rule survives costs+placebo.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797576053
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-18 13:41
+  from: chaba
+  text: classified as devin (fallback conf 0.09)
+- at: 2026-12-18 13:41
+  from: tony
+  text: card captured via board-api
+ref: OPS-0077
