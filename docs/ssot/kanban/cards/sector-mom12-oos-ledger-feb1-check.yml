@@ -25,7 +25,7 @@ spec: 'Tiny verification dispatch (~5 min of work). Context: sector-mom12 is a r
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: idle
   queued_at: 1797570865
   lane: free_lane
   lane_source: kw
@@ -40,4 +40,18 @@ comms:
 - at: 2026-12-18 12:14
   from: devin
   text: card captured via board-api
+- at: 2026-12-18 12:14
+  from: devin
+  text: HOLD until on/after 2027-02-01 — the check is only meaningful after the 2027-01-02 set-sector-paper run
+    writes the first sector-mom12-oos rows. Running earlier will find no ledger BY DESIGN (holdout starts 2026-12-14,
+    first monthly mark lands Jan 2) and could produce a false-broken report. Release with do=queue on/after 2027-02-01.
+- at: 2026-12-18 12:14
+  from: devin
+  text: put on hold
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 ref: OPS-0074
