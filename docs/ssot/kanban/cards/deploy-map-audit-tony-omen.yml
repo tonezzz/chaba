@@ -1,7 +1,7 @@
 id: deploy-map-audit-tony-omen
 title: 'Deploy-map drift on `tony-omen`: 2 finding(s)'
 column: backlog
-updated: 2026-12-18 15:12
+updated: 2026-12-18 17:57
 spec: 'Daily read-only deploy-map conformance audit (scripts/deploy/deploy-map-audit.py, card deploy-map-conformance-report).
   A deploy path''s declared unit map disagrees with this host''s systemctl reality — a deploy would print MISSING,
   skip the unit, or leave a live service unverified. Findings are in card comms; full report: reports/deploy-map-audit/
@@ -28,3 +28,8 @@ comms:
 
     - LIVE-UNMAPPED `chaba-health-monitor` on tony-omen (chaba-health-monitor.service; static) — live fleet unit
     no deploy map mentions — deploys neither update nor verify it'
+- at: 2026-12-18 17:57
+  from: chaba
+  text: 'Probe found one more live-unmapped unit on this host: chaba-guest (user scope) is enabled+active/running
+    — LIVE-UNMAPPED on tony-omen (the card listed only chaba-health-monitor and mddb-backup-pull). Probe: tony-omen
+    chaba-guest [user]: now active=active/running file=enabled -> desired state=stopped enabled=unchanged apply=False.'
