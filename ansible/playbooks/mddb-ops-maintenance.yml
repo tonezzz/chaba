@@ -30,6 +30,39 @@
 #     all KV data and the fork auto-resnapshots followers on LSN gaps, but
 #     the first leader run should be watched via /v1/replication/status.
 #
+#   Size/bloat trigger gate (2026-12-18, card mddb-scheduled-compaction):
+#     the weekly timers stay the cadence, but a run now compacts only when
+#     the DB file says it is worth the downtime — the 12-14 cms scheduled
+#     run skipped on headroom while the bank was bloated, and the 12-18
+#     disk-full recurrence needed Tony's manual approval. Per bank:
+#       size_floor_bytes — below this file size always skip (nothing worth
+#         reclaiming; saves the ~15-60min outage on a clean DB).
+#       hard_bytes      — at/above this file size compact regardless of
+#         the bloat estimate (disk-budget ceiling; cms 50GiB per spec).
+#       between the two, compaction proceeds only when the estimated
+#         reclaim (file_size - live_est) >= mddb_compact_min_reclaim_bytes
+#         AND >= mddb_compact_bloat_frac of the file. live_est is the
+#         previous compaction's compact-to size, persisted on idc03 at
+#         /home/tony/var/chaba/mddb-compact-state.json (mddbd exposes no
+#         freelist/live-bytes metric — this is the best live-vs-file
+#         proxy; it is an upper bound on reclaim since live data also
+#         grows). No baseline -> legacy behaviour (floor already passed
+#         means proceed), so the first run after deploy still compacts.
+#     The disk-headroom gate uses the same estimate: est_live =
+#     max(live_est, 40% of file) when a baseline exists, else the full
+#     file size (old 1.2xDB+10GiB rule). This is what lets a bloated bank
+#     compact at realistic headroom instead of demanding 1.2x of a file
+#     that is mostly freelist.
+#     Kill-switch: /home/tony/var/chaba/mddb-compact.off on idc03 skips
+#     every scheduled run (wins over everything, incl. force). Manual
+#     escape hatches: -e mddb_compact_force=true bypasses ONLY the
+#     size/bloat trigger (safety gates still apply); -e
+#     mddb_compact_size_gate=false restores unconditional weekly compact.
+#     Every gated run (compact or skip) writes a result JSON on idc03
+#     which is fetched to reports/mddb-compact/latest-<target>.json on
+#     the controller — ssot.jobs emit_metrics lifts it into job-runs.jsonl
+#     + MDDB job-runs on the systemd timers.
+#
 # Restart cadence itself is NOT here — it lives in ssot.jobs.yml
 # (mddb-ops-daily-restart 04:30 daily + mddb-restart Sun 05:00 all banks),
 # rendered by scripts/render-jobs.py.
@@ -63,18 +96,40 @@
         service: mddb-ops.service
         health_url: http://100.102.134.91:11026/health
         stats_url: http://100.102.134.91:11026/v1/stats
+        # ops regrows ~6G/day (host-logs ingest, MEM-1855) — floor low
+        # enough that the weekly run almost always reaches the bloat
+        # check; 50GiB ceiling bounds disk exposure between runs.
+        size_floor_bytes: 12884901888    # 12GiB
+        hard_bytes: 53687091200          # 50GiB
       leader:
         data_dir: /home/tony/.config/containers/mddb/data
         container: mddb
         service: mddb.service
         health_url: http://100.102.134.91:11023/health
         stats_url: http://100.102.134.91:11023/v1/stats
+        size_floor_bytes: 12884901888    # 12GiB
+        hard_bytes: 37580963840          # 35GiB
       cms:
         data_dir: /home/tony/.config/containers/mddb-cms/data
         container: mddb-cms
         service: mddb-cms.service
         health_url: http://100.102.134.91:11027/health
         stats_url: http://100.102.134.91:11027/v1/stats
+        # cms regrew 6.6G->74G in ~6 days during the 2026-12-18 wedge;
+        # 50GiB hard ceiling matches the card spec's ">50G" example.
+        size_floor_bytes: 21474836480    # 20GiB
+        hard_bytes: 53687091200          # 50GiB
+    # Size/bloat trigger gate — see header. Defaults apply to every bank;
+    # override per bank via the mddb_compact_banks entries above.
+    mddb_compact_size_gate: true
+    mddb_compact_force: false
+    mddb_compact_bloat_frac: 0.30
+    mddb_compact_min_reclaim_bytes: 4294967296   # 4GiB
+    mddb_compact_state_path: /home/tony/var/chaba/mddb-compact-state.json
+    mddb_compact_kill_path: /home/tony/var/chaba/mddb-compact.off
+    mddb_compact_result_remote: >-
+      /home/tony/var/chaba/mddb-compact-latest-{{ mddb_compact_target }}.json
+    mddb_compact_report_dir: '{{ playbook_dir }}/../../reports/mddb-compact'
   tasks:
     # ── converge lane ────────────────────────────────────────────────
     - name: Deploy canonical mddb-ops quadlet
@@ -233,7 +288,94 @@
               {{ mddb_ops_gate_stats.json.totalDocuments | default(0) | int }}
           tags: [compact]
 
-        - name: compact | Gate eval — disk headroom (>= 1.2x DB + 10GiB)
+        # ── size/bloat trigger gate (card mddb-scheduled-compaction) ──
+        # The safety gates above decide "is it safe"; this decides "is it
+        # worth the downtime". A skip here is the same clean exit-0 as a
+        # safety-gate skip. State lives on idc03 under ~/var/chaba —
+        # tony-writable, outside the container-uid data dir.
+        - name: compact | Gate — result/state dir on target
+          ansible.builtin.file:
+            path: /home/tony/var/chaba
+            state: directory
+            mode: '0755'
+          tags: [compact]
+
+        - name: compact | Gate — clear stale result file
+          ansible.builtin.file:
+            path: '{{ mddb_compact_result_remote }}'
+            state: absent
+          tags: [compact]
+
+        - name: compact | Gate — kill-switch file
+          ansible.builtin.stat:
+            path: '{{ mddb_compact_kill_path }}'
+          register: mddb_compact_kill
+          tags: [compact]
+
+        - name: compact | Gate — read live-size baseline
+          ansible.builtin.slurp:
+            path: '{{ mddb_compact_state_path }}'
+          register: mddb_compact_state_slurp
+          failed_when: false
+          tags: [compact]
+
+        - name: compact | Gate eval — parse live-size baseline
+          ansible.builtin.set_fact:
+            m_compact_state: >-
+              {{ (mddb_compact_state_slurp.content | default('') | b64decode | from_json)
+                 if (mddb_compact_state_slurp.content | default('') | length > 0)
+                 else {'banks': {}} }}
+          tags: [compact]
+
+        - name: compact | Gate eval — baseline fields for target
+          ansible.builtin.set_fact:
+            m_c_live_est: >-
+              {{ ((m_compact_state.banks | default({})).get(mddb_compact_target, {}) | default({})).get('live_bytes', 0) | int }}
+            m_c_live_ts: >-
+              {{ ((m_compact_state.banks | default({})).get(mddb_compact_target, {}) | default({})).get('compacted_at', '') }}
+          tags: [compact]
+
+        - name: compact | Gate eval — size/bloat trigger decision
+          # Empty string = proceed. Non-empty = skip reason. Order:
+          # kill-switch > gate disabled/force > floor > hard ceiling >
+          # bloat estimate > no-baseline legacy proceed.
+          ansible.builtin.set_fact:
+            m_size_skip_reason: >-
+              {%- set db = mddb_ops_gate_db_bytes | int -%}
+              {%- set floor_b = (m_c.size_floor_bytes | default(0)) | int -%}
+              {%- set hard_b = (m_c.hard_bytes | default(0)) | int -%}
+              {%- set live = m_c_live_est | int -%}
+              {%- if mddb_compact_kill.stat.exists | default(false) -%}
+              disabled by {{ mddb_compact_kill_path }} — operator kill-switch
+              {%- elif not (mddb_compact_size_gate | bool) or (mddb_compact_force | bool) -%}
+              {{ '' }}
+              {%- elif floor_b > 0 and db < floor_b -%}
+              db {{ db }}B below size floor {{ floor_b }}B — nothing worth reclaiming
+              {%- elif hard_b > 0 and db >= hard_b -%}
+              {{ '' }}
+              {%- elif live > 0 -%}
+              {%- set reclaim = db - live -%}
+              {%- set rfrac = (reclaim / db) if db > 0 else 0 -%}
+              {%- if reclaim >= (mddb_compact_min_reclaim_bytes | default(4294967296) | int)
+                     and rfrac >= (mddb_compact_bloat_frac | default(0.30) | float) -%}
+              {{ '' }}
+              {%- else -%}
+              bloat below threshold: est_reclaim={{ reclaim }}B ({{ (rfrac * 100) | round(1) }}% of {{ db }}B file; live_est={{ live }}B @ {{ m_c_live_ts | default('unknown') }})
+              {%- endif -%}
+              {%- else -%}
+              {{ '' }}
+              {%- endif -%}
+            mddb_compact_est_live_bytes: >-
+              {%- set db = mddb_ops_gate_db_bytes | int -%}
+              {%- set live = m_c_live_est | int -%}
+              {%- if (mddb_compact_size_gate | bool) and live > 0 -%}
+              {{ [live, (db * 2 / 5) | int] | max }}
+              {%- else -%}
+              {{ db }}
+              {%- endif -%}
+          tags: [compact]
+
+        - name: compact | Gate eval — disk headroom (>= 1.2x est-live + 10GiB)
           # 2026-12-12 (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
           # was 2x DB + 10GiB — unreachable on idc03's 290G disk once all
           # three banks regrew (ops alone needed 82G free of 62G). The
@@ -242,14 +384,20 @@
           # assert already requires >1.2x DB — aligning the gate to the
           # same bound keeps >=20% + 10GiB margin over worst-case output
           # while letting compaction run at realistic headroom.
+          # 2026-12-18 (card mddb-scheduled-compaction): the bound now
+          # applies to the ESTIMATED live size, not the file size — a
+          # 74G file that is ~10G live needs ~10G of output room, not
+          # ~90G. est_live = max(last compact-to size, 40% of file) when
+          # a baseline exists; falls back to full file size (the old
+          # rule) when the size gate is off or no baseline is known.
           ansible.builtin.set_fact:
             mddb_ops_gate_failures: >-
               {{ mddb_ops_gate_failures | default([]) +
-                 ['disk avail ' ~ mddb_ops_gate_avail ~ 'B < 1.2xDB(' ~
-                  mddb_ops_gate_db_bytes ~ 'B)+10GiB — free space or skip'] }}
+                 ['disk avail ' ~ mddb_ops_gate_avail ~ 'B < 1.2x est-live(' ~
+                  mddb_compact_est_live_bytes ~ 'B)+10GiB — free space or skip'] }}
           when: >-
             mddb_ops_gate_avail | int <
-            (mddb_ops_gate_db_bytes | int * 6 / 5 + 10737418240)
+            (mddb_compact_est_live_bytes | int * 6 / 5 + 10737418240)
           tags: [compact]
 
         - name: compact | Gate eval — stats unreachable
@@ -260,20 +408,53 @@
           when: mddb_ops_gate_stats.json.totalDocuments is not defined
           tags: [compact]
 
+        - name: compact | Record skip reason for the lane gate
+          # Combines safety-gate failures with the size/bloat trigger
+          # skip — one reason string drives both the lane gate and the
+          # result JSON. m_size_skip_reason is trimmed before the
+          # length check: a proceed-branch can leave whitespace-only.
+          ansible.builtin.set_fact:
+            mddb_ops_compact_skip_reason: >-
+              {{ (mddb_ops_gate_failures | default([]) +
+                  ([m_size_skip_reason | trim]
+                   if (m_size_skip_reason | default('') | trim | length > 0)
+                   else [])) | join('; ') }}
+          tags: [compact]
+
         - name: compact | Gate result — skip reason or proceed
           ansible.builtin.debug:
             msg: >-
-              {{ 'SKIP compaction: ' ~ (mddb_ops_gate_failures | join('; '))
-                 if (mddb_ops_gate_failures | default([]) | length > 0)
+              {{ 'SKIP compaction: ' ~ mddb_ops_compact_skip_reason
+                 if (mddb_ops_compact_skip_reason | default('') | length > 0)
                  else 'gates passed — db=' ~ mddb_ops_gate_db_bytes ~
                       'B avail=' ~ mddb_ops_gate_avail ~
+                      'B est_live=' ~ mddb_compact_est_live_bytes ~
                       'B docs_baseline=' ~ mddb_ops_compact_docs_baseline }}
           tags: [compact]
 
-        - name: compact | Record skip reason for the lane gate
-          ansible.builtin.set_fact:
-            mddb_ops_compact_skip_reason: >-
-              {{ mddb_ops_gate_failures | default([]) | join('; ') }}
+        - name: compact | Record skipped-run result (job-runs metrics source)
+          # Fetched back to the controller's reports/mddb-compact/ so the
+          # ssot.jobs emit_metrics block can lift it into job-runs.jsonl
+          # + MDDB job-runs — skips are runs too, and "why did nothing
+          # happen" is exactly what the metrics should answer.
+          ansible.builtin.copy:
+            content: >-
+              {{ {
+                'kind': 'mddb-compact-result',
+                'target': mddb_compact_target,
+                'host': inventory_hostname,
+                'ts': ansible_date_time.iso8601,
+                'status': 'skipped',
+                'skip_reason': mddb_ops_compact_skip_reason | default(''),
+                'db_bytes_pre': mddb_ops_gate_db_bytes | default(0),
+                'df_avail_pre_bytes': mddb_ops_gate_avail | default(0),
+                'docs_pre': mddb_ops_compact_docs_baseline | default(0),
+                'live_est_bytes': m_c_live_est | default(0),
+                'est_live_bytes': mddb_compact_est_live_bytes | default(0),
+              } | to_json }}
+            dest: '{{ mddb_compact_result_remote }}'
+            mode: '0644'
+          when: (mddb_ops_compact_skip_reason | default('') | length > 0)
           tags: [compact]
 
     # ── compact lane (manual; gated + tagged) ────────────────────────
@@ -333,15 +514,22 @@
           tags: [compact]
 
         - name: compact | Assert enough free space for compacted copy
+          # 2026-12-18 (mddb-scheduled-compaction): bound is 1.2x the
+          # estimated LIVE size, matching the gate — the compact-to file
+          # holds live data only, so a bloated file must not demand
+          # 1.2x of mostly-freelist bytes. Falls back to full DB size
+          # when the size gate never ran.
           ansible.builtin.assert:
             that:
               - >-
                 (mddb_ops_df.stdout_lines | default([], true) | last
-                | default('0') | trim | int) > (mddb_ops_db_stat.stat.size * 1.2 | int)
+                | default('0') | trim | int) >
+                ((mddb_compact_est_live_bytes | default(mddb_ops_db_stat.stat.size)) | int * 6 / 5)
             fail_msg: >-
               free space {{ mddb_ops_df.stdout_lines | default([], true) | last
-              | default('?') }} is not > 1.2x DB size
-              {{ mddb_ops_db_stat.stat.size }} — free space or skip compaction
+              | default('?') }} is not > 1.2x est-live
+              {{ mddb_compact_est_live_bytes | default(mddb_ops_db_stat.stat.size) }}
+              (db {{ mddb_ops_db_stat.stat.size }}B) — free space or skip compaction
           tags: [compact]
 
         - name: compact | Read pre-compaction document count
@@ -559,3 +747,80 @@
               (newest of {{ (mddb_ops_rollback_prune.stdout_lines | default([]) | length) + 1 }};
               older pruned: {{ mddb_ops_rollback_prune.stdout | default('none') | trim }})
           tags: [compact]
+
+        # ── result + baseline persistence (mddb-scheduled-compaction) ──
+        # Two artifacts per successful compaction:
+        #   1. result JSON at mddb_compact_result_remote — fetched to the
+        #      controller's reports/mddb-compact/latest-<target>.json so
+        #      the ssot.jobs emit_metrics block lifts health/reclaim
+        #      figures into job-runs.jsonl + MDDB job-runs.
+        #   2. live-size baseline in mddb_compact_state_path — the
+        #      compact-to size IS the live data size; next run's bloat
+        #      gate and est-headroom check read it back.
+        - name: compact | Record compaction result (job-runs metrics source)
+          ansible.builtin.copy:
+            content: >-
+              {{ {
+                'kind': 'mddb-compact-result',
+                'target': mddb_compact_target,
+                'host': inventory_hostname,
+                'ts': ansible_date_time.iso8601,
+                'status': 'compacted',
+                'db_bytes_pre': mddb_ops_db_stat.stat.size | int,
+                'db_bytes_post': mddb_ops_compact_stat.stat.size | int,
+                'reclaim_bytes': (mddb_ops_db_stat.stat.size | int) - (mddb_ops_compact_stat.stat.size | int),
+                'df_avail_pre_bytes': (mddb_ops_df.stdout_lines | default([], true) | last | default('0') | trim) | int,
+                'df_avail_post_bytes': (mddb_ops_df_post.stdout_lines | default([], true) | last | default('0') | trim) | int,
+                'docs_pre': mddb_ops_docs_pre | default(0),
+                'docs_post': mddb_ops_stats_post.json.totalDocuments | default(0),
+                'write_probe_elapsed_s': mddb_ops_probe.elapsed | default(0),
+                'live_est_bytes': m_c_live_est | default(0),
+              } | to_json }}
+            dest: '{{ mddb_compact_result_remote }}'
+            mode: '0644'
+          tags: [compact]
+
+        - name: compact | Update live-size baseline for next bloat-gate run
+          ansible.builtin.copy:
+            content: >-
+              {{ (m_compact_state | default({'banks': {}}))
+                 | combine({'banks': ((m_compact_state.banks | default({}))
+                    | combine({mddb_compact_target: {
+                        'live_bytes': mddb_ops_compact_stat.stat.size | int,
+                        'compacted_at': ansible_date_time.iso8601,
+                        'db_bytes_pre': mddb_ops_db_stat.stat.size | int,
+                        'reclaim_bytes': (mddb_ops_db_stat.stat.size | int) - (mddb_ops_compact_stat.stat.size | int),
+                      }}))}) }}
+            dest: '{{ mddb_compact_state_path }}'
+            mode: '0644'
+          tags: [compact]
+
+    # ── compact result fetch — runs after either branch above; pulls the
+    #    fresh result JSON back to the controller so emit_metrics can see
+    #    it. Stale results can't leak through: the gate block deletes the
+    #    remote file before evaluating, and a crashed lane leaves no file.
+    - name: compact | Ensure controller reports dir exists
+      ansible.builtin.file:
+        path: '{{ mddb_compact_report_dir }}'
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
+      when: mddb_ops_compact_apply | bool
+      tags: [compact]
+
+    - name: compact | Result file present on target
+      ansible.builtin.stat:
+        path: '{{ mddb_compact_result_remote }}'
+      register: mddb_compact_result_stat
+      when: mddb_ops_compact_apply | bool
+      tags: [compact]
+
+    - name: compact | Fetch result JSON to controller reports dir
+      ansible.builtin.fetch:
+        src: '{{ mddb_compact_result_remote }}'
+        dest: '{{ mddb_compact_report_dir }}/'
+        flat: true
+      when: >-
+        mddb_ops_compact_apply | bool and
+        (mddb_compact_result_stat.stat.exists | default(false))
+      tags: [compact]

@@ -1,0 +1,101 @@
+title: MDDB scheduled compaction — size/bloat trigger gate + job-runs metrics (idc03)
+subtitle: Dispatch 2026-12-18 — compact lane now skips low-bloat runs, bounds headroom by est-live size, kill-switch + force escape hatches, result JSON -> emit_metrics -> job-runs.jsonl
+icon: database
+job: mddb-scheduled-compaction
+card: mddb-scheduled-compaction (SYS-0067)
+date: 2026-12-18
+host: idc03 (targets) / tony-dell (controller + systemd timers)
+actor: devin (dispatch worktree dispatch-wt-25691218-132858-ansible-assisted-extend-playbo)
+status: done — scheduled timers pick it up after merge + repo-sync; ops-bank live run verified in-session
+
+context: |
+  Card spec: compaction must be routine, not an incident. The weekly
+  timers (mddb-ops-compact Sun 06:30 / mddb-cms-compact Mon 07:00 /
+  mddb-leader-compact Wed 07:00 on tony-dell, all firing rc=0) already
+  ran the compact lane unconditionally — but had no size awareness:
+  the 12-14 cms run skipped on the 1.2x-FILE headroom rule while the
+  bank was bloated, and the 12-18 disk-full recurrence (cms 74G, ~39G
+  live) needed Tony's manual approval. This change wires the trigger.
+
+what_changed: |
+  ansible/playbooks/mddb-ops-maintenance.yml (compact lane only):
+  - Per-bank size_floor_bytes / hard_bytes (ops 12/50GiB, cms 20/50GiB,
+    leader 12/35GiB). Below floor -> skip; at/above hard -> compact
+    regardless of estimate.
+  - Between floor and hard: proceed only when est_reclaim =
+    file_size - live_est >= 4GiB AND >= 30% of file. live_est = last
+    compaction's compact-to size persisted on idc03 at
+    ~/var/chaba/mddb-compact-state.json (mddbd exposes no freelist or
+    live-bytes metric — verified against mddb-fork source; the
+    compact-to size IS the live size, so the baseline self-corrects
+    every run). No baseline -> legacy proceed (first run compacts).
+  - Disk-headroom gate + pre-swap assert now bound 1.2x est_live =
+    max(live_est, 40% of file) instead of 1.2x file size — a 74G file
+    that is ~10G live needs ~10G of output room, not ~90G. Falls back
+    to the old full-file rule when the size gate is disabled or no
+    baseline exists.
+  - Kill-switch ~/var/chaba/mddb-compact.off on idc03 skips every run
+    (wins over force). Escape hatches: -e mddb_compact_force=true
+    bypasses ONLY the size/bloat trigger (safety gates still apply);
+    -e mddb_compact_size_gate=false restores unconditional weekly
+    compact; the manual lane (--tags compact -e mddb_ops_compact_apply)
+    is unchanged.
+  - Every gated run writes a result JSON on idc03
+    (~/var/chaba/mddb-compact-latest-<target>.json — stale file deleted
+    before gate eval so crashed lanes can't leak old results), fetched
+    to reports/mddb-compact/ on the controller.
+
+  docs/ssot/infrastructure/ssot.jobs.yml: mddb-ops-compact,
+  mddb-cms-compact, mddb-leader-compact gained emit_metrics +
+  emit_metrics_from -> reports/mddb-compact/mddb-compact-latest-<t>.json.
+  job-emit.py reads the manifest at runtime, so NO unit reinstall is
+  needed — the next timer fire after merge + chaba-repo-sync picks it
+  up (render-jobs.py --host tony_dell produces zero unit diff).
+
+verified_state: |
+  - Baseline seeded on idc03 2026-12-18 from documented results:
+    ops 6GiB (est from verified 36G->5.6G on 12-12 + doc growth),
+    leader ~7.4GiB (= current file, compacted 12-16), cms 10,286,186,496
+    (exact compact-to of Tony's approved manual compact today).
+  - --check --diff run: plumbing clean, rc=0; result JSON renders all
+    fields; est_live falls back to file size with no baseline.
+  - LIVE RUN 2026-12-18 ~13:38-14:01 +07 (ops bank, this card's
+    done-when, via worktree ansible-run.sh with the timer's exact
+    args): gates passed — db=37,629,308,928B avail=50,948,386,816B
+    est_live=15,051,723,571B (= 40%-of-file floor over 6GiB seed)
+    docs_baseline=820,420. Old rule would have demanded ~55.8G free and
+    skipped; est-live rule needs ~28.8G -> compact proceeded with NO
+    human approval. RESULT: mddbd -compact-db 37,629,308,928 ->
+    7,466,680,320B (**-80%, reclaim_bytes=30,162,628,608**), docs
+    820,420 -> 820,493 (no loss), health 200 post-restart, write probe
+    0s, play rc=0 dur=1365s. Baseline self-corrected to live_bytes=
+    7,466,680,320 on idc03. NOTE: physical disk reclaim is deferred —
+    the 37.6G precompact rollback is retained per keep-newest-1 policy
+    (df avail 50.9G -> 43.4G during the run; frees when the rollback is
+    pruned/deleted per the retention card).
+  - SKIP PATH verified same session: cms target -> "SKIP compaction:
+    db 10781052928B below size floor 21474836480B" rc=0 in ~40s, result
+    JSON status=skipped fetched with skip_reason intact.
+  - METRICS chain verified: job-emit.py --job mddb-ops-compact --dry-run
+    lifted all emit_metrics keys (status/reclaim_bytes/df deltas/docs/
+    probe) from reports/mddb-compact/mddb-compact-latest-ops.json into
+    the job-runs envelope. No unit reinstall needed (manifest read at
+    runtime); next timer fires use the new gate after merge +
+    chaba-repo-sync.
+
+rollback: |
+  Compaction rollback is unchanged: mddb.db.precompact-<epoch> retained
+  (keep-newest-1). Kill-switch: touch ~/var/chaba/mddb-compact.off on
+  idc03 to halt all scheduled compactions. Gate off:
+  -e mddb_compact_size_gate=false on a manual run. Playbook revert =
+  git revert of this dispatch's merge.
+
+followups: |
+  - mddb-follower-compact (con01) playbook does NOT have the size gate —
+    different post-checks (ro replica); candidate for the same pattern.
+  - cms 79.4G precompact rollback (today's manual compact) still sits in
+    mddb-cms/data — retention keep-newest-1 holds it until the next cms
+    compaction; deletion is Tony's call (disk-relief card territory).
+  - True live-vs-file bloat% needs an mddbd freelist/live-bytes metric
+    (mddb-fork feature request candidate); baseline proxy is the
+    documented approximation until then.
