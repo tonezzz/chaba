@@ -1,0 +1,60 @@
+id: lab-event-window-fade-study
+title: 'Fade-the-window study: scheduled TH events adversely selected for longs — is the short side real? (pre-registered)'
+column: backlog
+updated: 2026-12-18 15:50
+brief: 'OPS-0077 found 19/50 scheduled-event rules significantly UNDERPERFORM placebo (bot_mpc median p_beat~0.995).
+  Test the inverse: does fading pre-event windows produce positive net P&L after costs? Pre-register before looking.'
+priority: medium
+tags:
+- lab,trading,backtest
+spec: 'Follow-up flagged by OPS-0077 dispatch (docs/reports/2026-12-18-scheduled-event-preposition-backtest.md):
+  19/50 rules underperform placebo, bot_mpc median p_beat ~0.995 — scheduled-event windows adversely selected for
+  LONG entries. Natural hypothesis: the edge is on the short/fade side.
+
+
+  CONSTRAINTS (read first):
+
+  - SET short-selling is constrained in TH — no general retail short. Realistic instruments: inverse ETF if listed
+  (check SET: there are inverse products? verify — likely NONE), single-stock borrow (not available), OR reframe
+  as AVOID-LONG overlay signal for the existing book rather than direct short P&L.
+
+  - Therefore deliverable has two legs: (a) hypothetical short-side backtest (what the fade WOULD have made, gross+net
+  of borrow assumptions ~1%/yr + costs) to size the prize; (b) avoid-long overlay eval — does skipping long exposure
+  in [t-5,t0+5] windows improve a buy-and-hold basket''s risk-adjusted return? (b) is directly actionable on the
+  YLG book without shorting.
+
+
+  BUILD:
+
+  1. Reuse experiments/fdi-sector-impact/backtest.py + research/backtest_rules_scheduled.yml; add direction: short
+  rules OR an ''avoid'' mode (zero position during window vs always-long benchmark).
+
+  2. Pre-register rule set BEFORE scoring (same 4 TH classes x baskets, window t-5..t0+5 fade / avoid variants);
+  report ALL rules, Bonferroni at family alpha.
+
+  3. Placebo: reuse era-matched anchor design from OPS-0077 (do NOT regress to naive pool — record placebo_excl_td
+  tiers).
+
+  4. Costs: short side = buy-to-cover+sell-short frictions; model conservatively (spread both ways + assumed borrow
+  1%/yr prorated + STT on buy-back). If no borrow data, state assumption.
+
+  5. Verdict into idea-register.yml + report; if avoid-overlay shows Sharpe improvement >0.1 with n>=30 windows,
+  propose it as a calendar overlay card for the live book.
+
+
+  Done-when: fade + avoid variants scored vs placebo; report states whether adverse selection is tradeable given
+  TH short constraints.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797583843
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-18 15:51
+  from: chaba
+  text: classified as devin (fallback conf 0.37)
+- at: 2026-12-18 15:51
+  from: tony
+  text: card captured via board-api
+ref: OPS-0111
