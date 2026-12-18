@@ -1,7 +1,7 @@
 id: lab-report-request-ledger
 title: 'Report-request ledger: capture rule + index job over existing sinks (no parallel registry)'
-column: doing
-updated: 2026-12-18 11:30
+column: review
+updated: 2026-12-18 11:31
 brief: 'Tony asked: catalog all report requests so nothing is missed. Design: capture-at-request-time rule + nightly
   index aggregating cards/focus-inbox/ada-cms-pages/docs-reports into one ledger view.'
 priority: medium
@@ -33,7 +33,7 @@ spec: 'Tony: ''do we have a catalog for all my report requests? is it a good ide
   assessments, event-study asks) with correct artifact links; misses: zero silently-dropped asks in sample.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797567672
   task_class: report_triage
   executor: claude
@@ -42,6 +42,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261218-112221-tony-do-we-have-a-catalog-for-
+  result: 'exit=0 e/devin-dispatch/tasks/20261218-112221-tony-do-we-have-a-catalog-for-/transcript.json | devin-task-20261218-112221-tony-do-we-have-a-catalog-for-.service:
+    Consumed 2min 33.164s CPU time over 8min 32.756s wall clock time, 474.1M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-18 11:21
   from: chaba
@@ -82,7 +85,23 @@ comms:
     requests: open=25 produced=42 delivered=192, oldest 2026-10-11); board-api GET /report-ledger?status=&source=&min_age=
     (live after served pull). Spot-checks verified: impulse-response-study, lab-event-calendar-analysis, gold-jump-hazard-bakeoff,
     news-sentiment asks all resolve cor'
+- at: 2026-12-18 11:31
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261218-112221-tony-do-we-have-a-catalog-for-/transcript.json
+    | devin-task-20261218-11222'
+- at: 2026-12-18 11:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 11:31
+  from: chaba
+  text: pushed dispatch/20261218-112221-tony-do-we-have-a-catalog-for- to origin
+- at: 2026-12-18 11:31
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-18 11:31
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: KNB-0070
 claim:
   since: 2026-12-18 11:21
-  session: 20261218-112221-tony-do-we-have-a-catalog-for-
+review_kind: verify
