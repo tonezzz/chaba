@@ -1,7 +1,7 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
 column: doing
-updated: 2026-12-18 18:34
+updated: 2026-12-18 18:36
 tags:
 - monitoring
 - mcp-health
@@ -47,6 +47,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691218-181850-root-cause-verified-2026-12-18
+  sweep:
+    stale_running: 2026-12-18 18:36
 note: Spawned from host-status investigation 2026-12-18. ~120 identical stale alerts posted to focus inbox over
   the last month — worth a sweep note that those inbox entries are noise, not 120 incidents.
 ref: AUD-0130
@@ -117,6 +119,10 @@ comms:
     sweep <=hourly (measured ~60-70s); (2) generic db-freshness-watchdog job declared in ssot.jobs.yml on tony_dell
     (30min) asserting max(ts) freshness — class-fix for any reader-green/writer-dead table. Bonus fix found during
     verify: node-pg parsed TIMESTAMP-WITHOUT-TZ '
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-181850-root-cause-verified-2026-12-18 no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-18 18:18
   session: 25691218-181850-root-cause-verified-2026-12-18
