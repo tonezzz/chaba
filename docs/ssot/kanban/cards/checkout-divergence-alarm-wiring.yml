@@ -1,7 +1,7 @@
 id: checkout-divergence-alarm-wiring
 title: Wire checkout-divergence detection to a schedule + service-code freshness check
 column: doing
-updated: 2026-12-18 14:29
+updated: 2026-12-18 14:36
 tags:
 - ansible
 - observability
@@ -103,6 +103,13 @@ comms:
     on tony-omen are usually stale test contracts after SSOT; OPS-2068-style host rebalances must grep job exec/env
     for loopback deps (board_n; [con01-mddb-follower-compaction] DONE + verified live (devin ~21:00): new playbo;
     [job-auto-health-idc02] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-18 14:36
+  from: devin
+  text: 'attempt 2 on con01. Prior run died at dispatch bootstrap (exit=1 in 4s, no work lost). Live state found:
+    (1) ansible-repo-sync-report IS scheduled daily on idc02 but idc03 was ansible-UNREACHABLE 2 days (ENOSPC on
+    ~/.ansible/tmp) -> probe blind spot, silent; (2) served checkout chaba-tony-dell on idc03 is diverged RIGHT
+    NOW (267 behind / 2029 ahead, board-api running off it); (3) served-checkout-watchdog alerted /inbox 09:14 today
+    but inbox != card. Plan: unreachable->board-card in repo-sync-rec'
 action:
   type: dispatch
   status: running
