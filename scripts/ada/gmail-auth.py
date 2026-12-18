@@ -33,6 +33,7 @@ import sys
 import urllib.parse
 import urllib.request
 import webbrowser
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -167,6 +168,11 @@ def _write_token(client: dict, tokens: dict, out: Path) -> None:
         "refresh_token": tokens["refresh_token"],
         "token_uri": TOKEN_URI,
         "scopes": SCOPES,
+        # mint timestamp — gmail-token-watch anchors the 7-day
+        # Testing-mode fuse to this (file mtime is the fallback and is
+        # unreliable: secrets-converge rewrites can reset it)
+        "consented_at": datetime.now(timezone.utc).isoformat(
+            timespec="seconds"),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n")
