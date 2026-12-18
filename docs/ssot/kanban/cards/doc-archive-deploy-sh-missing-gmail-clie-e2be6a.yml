@@ -1,7 +1,7 @@
 id: doc-archive-deploy-sh-missing-gmail-clie-e2be6a
 title: doc-archive deploy.sh missing gmail_client.py — next deploy would break the service
-column: review
-updated: 2026-12-18 16:18
+column: done
+updated: 2026-12-18 16:19
 brief: ADA-2590 shipped gmail_client.py + /v1/gmail/* in doc_archive.py (commit 6ce5a3b8b39) but did NOT update
   stacks/idc01/doc-archive/deploy.sh — it still scp's only drive_client.py, doc_archive.py, mirror-to-ha-www.sh,
   requirements.txt. The next deploy.sh run would leave gmail_client.py behind and doc_archive.py's `from gmail_client
@@ -101,7 +101,11 @@ action:
   task_id: 25691218-160720-update-stacks-idc01-doc-archiv
   result: 'exit=0 =1.11.0, org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691218-160720-update-stacks-idc01-doc-archiv.service:
     Consumed 44.726s CPU time over 3min 45.627s wall clock time, 1.7G memory peak, 626.3M memory swap peak.'
-  verified: false
+  verified: true
 claim:
   since: 2026-12-18 16:06
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 16:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-160720-update-stacks-idc01-doc-archiv.md
