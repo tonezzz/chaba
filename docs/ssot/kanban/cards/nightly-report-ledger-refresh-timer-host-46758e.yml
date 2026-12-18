@@ -1,0 +1,21 @@
+id: nightly-report-ledger-refresh-timer-host-46758e
+title: Nightly report-ledger refresh timer (host-hygiene declared unit)
+column: backlog
+updated: 2026-12-18 11:30
+brief: 'Follow-up to lab-report-request-ledger: scripts/report-ledger.py + GET /report-ledger are live, but the
+  generated yml only refreshes on manual runs. Add a nightly timer per docs/kb/host-hygiene-rules.md: ssot.jobs.yml
+  entry + systemd/generated unit + install evidence on the card.'
+priority: low
+tags:
+- lab
+- process
+spec: 'Run `python3 scripts/report-ledger.py` nightly on the writer checkout (idc03 served checkout or tony-dell
+  exec — pick per repo: map in ssot.jobs.yml). Output docs/ssot/generated/report-ledger.yml is committed by the
+  normal auto-committer flow. Done-when: timer declared in ssot.jobs.yml, unit file under systemd/generated/<host>/,
+  service_active evidence, first run rc=0. Until then the ledger is manual/on-demand via scripts/report-ledger.py
+  and readable at GET /report-ledger.'
+ref: KNB-0072
+comms:
+- at: 2026-12-18 11:30
+  from: devin
+  text: card captured via board-api
