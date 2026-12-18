@@ -1,7 +1,7 @@
 id: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
 title: merge-sweep leaks /tmp workdirs — 85 stale dirs ~35G filled idc03 to 100%
 column: doing
-updated: 2026-12-18 09:34
+updated: 2026-12-18 09:36
 priority: high
 spec: '2026-12-18: idc03 disk hit 100% — /tmp held 85 merge-sweep-XXXXXXXX dirs (~600-760M each, ~35G total), newest
   12-15, oldest 12-05. merge-sweep job (kanban-commit related?) creates temp workdirs and does not clean on crash/exit.
@@ -52,6 +52,13 @@ comms:
     that reaps stale merge-sweep-* dirs — the in-job tmpfiles.d equivalent, covers SIGKILL. Same rmtree fallback
     applied to dispatch_repos close_out dispatch-merge-* and dispatch-baseline-* sites. 5 new tests; 69+69 pass.
     Verifying + committing next.'
+- at: 2026-12-18 09:36
+  from: devin
+  text: DONE — commit 56b2266aeee on dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- (not pushed; merge-sweep
+    lands it). merge_strict now tracks its mkdtemp dir with rmtree fallback + atexit/SIGTERM trap, and main() runs
+    a startup aging sweep (MERGE_SWEEP_TMP_STALE_S=7200) that reaps stale merge-sweep-* dirs every 15min run — the
+    in-job tmpfiles.d equivalent, covers SIGKILL. Same rmtree fallback applied to dispatch_repos dispatch-merge-*/dispatch-baseline-*
+    sites; runner-tooling pin bumped. 5 ne
 action:
   type: dispatch
   status: running
