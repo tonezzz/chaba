@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-18 09:03
+updated: 2026-12-18 09:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1331,5 +1331,12 @@ comms:
     (100%) — crash-looped until ~08:52 restart. /health on :11026 now ok. Affected jobs show ok:true payloads but
     exit-code because the job-run wrapper fails on mddb_error — wrapper semantics worth noting (job succeeded, report
     failed). Expect self-heal on next timer cadence; leave open until sweep confirms.'
+- at: 2026-12-18 09:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
+    since 2026-10-22)) — consecutive-failures:32 — journal: 166 attempt(s), 111 success(es), consec-fail=32 — last
+    error: ''{"ok": true, "job": "doc-mirror", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error": "T'''
+  req: jhs-con01-doc-mirror-new-e23
 action:
   status: done
