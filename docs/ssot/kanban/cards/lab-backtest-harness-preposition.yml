@@ -1,7 +1,7 @@
 id: lab-backtest-harness-preposition
 title: Backtest harness + scheduled-event pre-positioning test (first falsifiable P&L rule)
 column: doing
-updated: 2026-12-18 13:49
+updated: 2026-12-18 13:59
 brief: 'Convert event-study CARs into tradeable P&L: generic rule->daily-returns runner with costs, first rule =
   hold export-exposed basket t-5..t0+5 around scheduled releases vs always-hold.'
 priority: high
@@ -100,6 +100,13 @@ comms:
     backtest.py (rule spec -> daily portfolio vs SET50 bench, TH cost model, placebo); batch = 4 TH scheduled classes
     x 5 baskets x 2 timings; moc_trade_monthly needs data/moc_trade_releases.csv regenerated (gitignored). Will
     post verdict when scored.'
+- at: 2026-12-18 13:59
+  from: devin
+  text: 'progress: backtest.py built + 50-rule batch scored vs 200-draw placebo. survives=2/50 but both thin-n borderline
+    (bot_mpc_autos_pre n=14 p_beat=0.063; motor_show_electronics_pre n=8 p_beat=0.078, one-event-driven). No robust
+    survivor — honest NULL shaping up; several classes significantly UNDERPERFORM placebo (p_beat~1.0). --rescore
+    flag added to research/event_news_study.py, verified end-to-end (history jsonl appended). news-event-rescore.timer
+    installed+active on idc03 (next 2027-01-01 07:33+0'
 ref: OPS-0077
 claim:
   since: 2026-12-18 13:42
