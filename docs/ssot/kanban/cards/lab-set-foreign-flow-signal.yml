@@ -1,0 +1,46 @@
+id: lab-set-foreign-flow-signal
+title: 'SET foreign-flow signal: does daily/monthly foreign trading predict basket returns? (flow-based successor
+  to event-study lane)'
+column: backlog
+updated: 2026-12-18 17:31
+brief: 'Shift from event/news signals (4 NULLs) to positioning data: SET foreign buy/sell flow is published with
+  zero lag and is a smart-money proxy. Test whether flow surprises predict forward basket returns — plugs into existing
+  backtest.py.'
+priority: high
+tags:
+- lab,trading,flow
+spec: "Tony-approved direction (chat 2026-12-18): event/news lane produced 4 NULLs because scheduled macro is crowded;
+  foreign flow is positioning data we uniquely harvest, zero publication lag, less picked-over.\n\nDATA:\n- Existing:
+  gold-lab data/set-foreign-trade.csv — VERIFY granularity first (summary says monthly MB฿ 1995+, 384 rows; if monthly-only,
+  try to extend to DAILY — SET publishes daily foreign/institutional/proprietary trading values on set.or.th / settrade;
+  check for a daily endpoint before settling). Daily strongly preferred: enables 5d/20d flow z-scores vs daily returns.\n-
+  Returns: experiments/fdi-sector-impact/data/set_stocks/<T>.csv + SET index panel (already built); sector_map.yml
+  baskets.\n\nSTUDY (pre-register before scoring):\n1. Define flow surprise: z-score of foreign net buy (฿ or %
+  of turnover) vs trailing 20d/60d; also flow momentum (5d sum), and foreign-flow breadth if per-stock data available.\n2.
+  Hypotheses (falsifiable, idea-register.yml):\n   a. foreign net-buy z>+1.5 -> basket excess return next 5/20d
+  positive (smart money leads).\n   b. extreme foreign SELLING -> negative drift (informed exit precedes bad news)
+  — the mirror matters given tonight's fade findings.\n   c. flow works better as REGIME filter than timing signal
+  (high foreign ownership + momentum gate interaction).\n3. Backtest via experiments/fdi-sector-impact/backtest.py
+  — add 'flow_z' rule type or precompute signal series and express as rule spec; costs 0.70% RT TH model already
+  built; era-matched placebo mandatory (random-day anchors, same geometry — reuse OPS-0077 design, do NOT regress).\n4.
+  Controls: flow is persistent/serially-correlated — placebo must preserve that (block bootstrap or shifted-series
+  placebo, not iid days). Small-cap coverage caveat: flow data may be market-level only -> basket-level test uses
+  market flow vs basket returns (weaker but honest); if per-stock flow exists (NVDR/short-sale reports), test single-stock
+  version as stretch.\n\nDone-when: flow dataset at daily granularity (or documented monthly fallback + what it
+  costs in power); >=3 hypotheses scored vs placebo; report states whether ANY flow rule survives costs; if null,
+  that's a verdict — flow is coincident not predictive.\n\nConstraints: stdlib+pandas .venv; no new paid data; verify
+  SET daily-flow endpoint feasibility FIRST (timebox 1h) before building on monthly."
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797589891
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-18 17:31
+  from: chaba
+  text: classified as devin (fallback conf 0.30)
+- at: 2026-12-18 17:31
+  from: tony
+  text: card captured via board-api
+ref: OPS-0128
