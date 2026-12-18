@@ -1,7 +1,7 @@
 id: deploy-map-conformance-report
 title: Daily deploy-map conformance report — catch the service a deploy would silently skip
-column: backlog
-updated: 2026-12-18 14:30
+column: doing
+updated: 2026-12-18 14:48
 brief: The Ada-1756 deploy skipped Michael's live instance on two consecutive runs while exiting 0, because deploy-ada.sh's
   idc03 unit map named ada-ha-michael (which does not exist there) and omitted ada-ai-kraut (:8003), ada-ha-ada
   (:8006), ada-chaba (:8008) and the mn Telegram relay. Nobody compares a deploy map to systemctl reality, so map
@@ -92,11 +92,18 @@ comms:
 - at: 2026-12-18 14:30
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:48
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797578748
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-18 14:48
