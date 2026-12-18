@@ -70,6 +70,8 @@ selection only.
 Usage:
     vi-paper.py                  # refresh: score -> select -> rebalance -> report
     vi-paper.py status           # mark-to-market only, no trades, no writes
+    vi-paper.py seed-shadow      # seed ledger['shadow'] for untracked
+                                 #  SHADOW_VARIANTS (no live rebalance)
     vi-paper.py --limit 10       # smoke: first 10 TH names
     vi-paper.py --refresh        # ignore ALL caches (fundamentals+bars+zip)
     vi-paper.py --fund-max-age 75
@@ -143,6 +145,24 @@ SHADOW_VARIANTS = [
     {"id": "v3-top6", "scorer": "v3", "sector_cap": None, "top_n": 6,
      "desc": "v3 + top-6 gated — combined OPS-2327 levers "
              "(interaction untested in replay)"},
+    # OPS-2566 / card vi-paper-rank-shadow-variant: survivorship-free
+    # PIT evidence (docs/reports/edge-exhaust/vi-th-pit-book-2026-12-
+    # 15.md) — absolute-score semantics (v1abs, the live scorer) made
+    # only +3.4pp excess with -22.2% abs return on the PIT book, while
+    # rank/percentile scoring made +32.8pp excess, beat bench 4/5y,
+    # and held across the parameter grid (median +19.6%). Edge lives
+    # in RANKING, not absolute score/IV gates. The 'pct' projection
+    # (variant_view) rewrites each name's scorer output to its
+    # within-universe percentile and gates at pct_gate (80 = top
+    # quintile, ~16 of ~80 names). Mark-only shadows — live untouched.
+    {"id": "v1-rank-q", "scorer": "v1", "sector_cap": None,
+     "projection": "pct", "pct_gate": 80.0,
+     "desc": "v1 score -> within-universe percentile, top-quintile "
+             "gate (PIT: edge is rank, not absolute gates)"},
+    {"id": "v1-rank-top6", "scorer": "v1", "sector_cap": None,
+     "projection": "pct", "pct_gate": 80.0, "top_n": 6,
+     "desc": "v1-rank-q + top-6 — mirrors the v1-top6 shape so the "
+             "rank-vs-absolute ablation is like-for-like"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -461,10 +481,34 @@ def select_portfolio(rows: list[dict], bars_map: dict):
 
 # ------------------------------------------------------- shadow variants --
 
+def _pct_project(view: list[dict], pct_gate: float) -> None:
+    """'pct' projection (OPS-2566): in-place rewrite of each row's
+    scorer output to its within-universe percentile on a 0-100 scale —
+    mid-rank (below + half the ties) over ALL scored rows — and gate =
+    percentile >= pct_gate. _select_from_view then applies the stock
+    gate/top-quintile/top_n rules to ranks. The percentile universe
+    is every scored row; bars availability only gates tradability."""
+    vals = sorted(v["score"] for v in view
+                  if v.get("score") is not None)
+    n = len(vals)
+    for v in view:
+        s = v.get("score")
+        if s is None or n == 0:
+            v["score"] = None
+            v["gate"] = False
+            continue
+        lo = bisect.bisect_left(vals, s)
+        hi = bisect.bisect_right(vals, s)
+        v["score"] = round(100.0 * (lo + 0.5 * (hi - lo)) / n, 2)
+        v["gate"] = v["score"] >= pct_gate
+
+
 def variant_view(variant: dict, rows: list[dict]) -> list[dict]:
     """Project scored rows into the {sym,score,gate} view a variant's
     scorer would see. v1 reads the live fields; other scorers read the
-    per-row 'alt' scores computed by fetch_scores."""
+    per-row 'alt' scores computed by fetch_scores. A 'pct' projection
+    (OPS-2566) then rewrites score->within-universe percentile and
+    gate->pct>=pct_gate — rank semantics, no absolute-score/IV gate."""
     sc = variant["scorer"]
     view = []
     for r in rows:
@@ -475,6 +519,11 @@ def variant_view(variant: dict, rows: list[dict]) -> list[dict]:
             a = (r.get("alt") or {}).get(sc) or {}
             view.append({"sym": r["sym"], "score": a.get("score"),
                          "gate": a.get("gate")})
+    if variant.get("projection") == "pct":
+        _pct_project(view, variant.get("pct_gate", 80.0))
+    elif variant.get("projection"):
+        raise ValueError(
+            f"unknown variant projection {variant['projection']!r}")
     return view
 
 
@@ -755,7 +804,7 @@ def live_select(spec: dict, rows: list[dict], bars_map: dict,
     shadow machinery (scorer view + sector cap + top-N) and maps the
     winning view rows back onto the scored rows for price/IV detail."""
     if (spec.get("scorer") == "v1" and not spec.get("sector_cap")
-            and not spec.get("top_n")):
+            and not spec.get("top_n") and not spec.get("projection")):
         return select_portfolio(rows, bars_map)
     rule, sel_view, notes = shadow_select(spec, rows, bars_map,
                                           sectors or {})
@@ -1627,7 +1676,8 @@ def main() -> int:
     global WORKERS
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", nargs="?", default="refresh",
-                    choices=["refresh", "status", "selector"])
+                    choices=["refresh", "status", "selector",
+                             "seed-shadow"])
     ap.add_argument("sel_arg", nargs="?",
                     help="selector subcommand arg: v1 or a "
                          "SHADOW_VARIANTS id (omit to show current)")
@@ -1656,6 +1706,8 @@ def main() -> int:
         return cmd_selector(ledger, args.sel_arg)
     if args.cmd == "status":
         return cmd_status(ledger, vietc, today)
+    if args.cmd == "seed-shadow":
+        return cmd_seed_shadow(ledger, viscore, vietc, args, today)
 
     # ---------------- refresh ----------------
     thai = viscore.thai_universe(args.thai, args.refresh)
@@ -1787,6 +1839,8 @@ def main() -> int:
         shadow_out[v["id"]] = {
             "desc": v["desc"], "scorer": v["scorer"],
             "sector_cap": v.get("sector_cap"),
+            "projection": v.get("projection"),
+            "pct_gate": v.get("pct_gate"),
             "top_n": v.get("top_n"), "rule": s_rule,
             "notes": s_notes, "n": len(s_syms),
             "names": s_syms,
@@ -1934,6 +1988,68 @@ def main() -> int:
           f"kill={kill['status']}")
     print(f"wrote {LEDGER_PATH}")
     print(f"wrote {REPORT_DIR / (stem + '.md')}")
+    return 0
+
+
+def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
+                    today: str) -> int:
+    """`vi-paper.py seed-shadow` — seed mark-only shadow books for
+    SHADOW_VARIANTS ids missing from ledger['shadow'] (OPS-2566 seed
+    rule, card comms 2026-12-15: a new variant must NOT wait for the
+    next quarterly refresh — Dec-13 variants sat unseeded ~2 days and
+    would have waited until Feb-15 without a manual seed). Runs the
+    same scoring/selection path as refresh but writes ONLY
+    ledger['shadow'][id] — no live rebalance, no positions/cash, no
+    period entry, no report. First tracked period_ret lands at the
+    next real refresh. Run post-merge on the exec checkout, then
+    commit the ledger delta."""
+    have = ledger.get("shadow") or {}
+    missing = [v for v in SHADOW_VARIANTS if v["id"] not in have]
+    if not missing:
+        print("seed-shadow: every SHADOW_VARIANTS id already tracked "
+              "in ledger['shadow'] — nothing to do")
+        return 0
+    print(f"seed-shadow: {len(missing)} untracked variant(s): "
+          + ", ".join(v["id"] for v in missing), flush=True)
+
+    thai = viscore.thai_universe(args.thai, args.refresh)
+    if args.limit:
+        thai = thai[: args.limit]
+    print(f"TH universe: {len(thai)} names", flush=True)
+
+    extra_scorers = tuple(sorted(
+        {v["scorer"] for v in missing} - {"v1"}))
+    rows = fetch_scores(viscore, thai, args, extra_scorers)
+    print(f"scored: {len(rows)}", flush=True)
+
+    # bars only for the scored names — seed picks need the tradable
+    # filter; no prior shadow names exist to mark (first observation)
+    need = {r["sym"] for r in rows}
+    bars_map = fetch_bars_map(vietc, sorted(need), args.refresh)
+    print(f"bars ok: {sum(1 for s in need if _bars_arrays(bars_map.get(s))[0])}"
+          f"/{len(need)}", flush=True)
+
+    sectors = None
+    if any(v.get("sector_cap") for v in missing):
+        sectors = fetch_sectors(
+            viscore, sorted(r["sym"] for r in rows), args.refresh)
+
+    for v in missing:
+        s_rule, s_sel, s_notes = shadow_select(
+            v, rows, bars_map, sectors or {})
+        s_syms = [r["sym"] for r in s_sel]
+        mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
+        print(f"seeded shadow {v['id']}: rule={s_rule} "
+              f"n={len(s_syms)} nav={mk['nav']:,.0f} "
+              f"names={', '.join(s_syms[:8])}"
+              + (" ..." if len(s_syms) > 8 else ""), flush=True)
+        for n in s_notes:
+            print(f"  note: {n}", flush=True)
+
+    LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    LEDGER_PATH.write_text(json.dumps(ledger, indent=1, default=str))
+    print(f"wrote {LEDGER_PATH} — {len(missing)} shadow book(s) seeded; "
+          "live book untouched (no rebalance, no period)")
     return 0
 
 

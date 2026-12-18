@@ -1,0 +1,70 @@
+title: 'vi-paper rank-semantics shadow variants + seed-shadow command'
+subtitle: scripts/vi-paper.py SHADOW_VARIANTS 'pct' projection (OPS-2566)
+icon: chart
+
+decision:
+  summary: >
+    Card vi-paper-rank-shadow-variant (OPS-2566), evidence
+    docs/reports/edge-exhaust/vi-th-pit-book-2026-12-15.md: on the
+    survivorship-free PIT universe, absolute-score semantics (v1abs —
+    the live scorer's score>=60 & px<=0.77*IV gate) produced only
+    +3.4pp excess with -22.2% abs return, while rank/percentile
+    scoring produced +32.8pp excess, beat the bench 4/5 years, and
+    held across the parameter grid (median +19.6%). Conclusion: the
+    edge lives in RANKING, not absolute score/IV gates. This change
+    races that hypothesis live as mark-only shadow books.
+  what_changed: >
+    scripts/vi-paper.py only; the live selector is untouched.
+    (1) SHADOW_VARIANTS gains 'v1-rank-q' (v1 scorer output ->
+    within-universe percentile, gate pct>=80 = top quintile ~16 of
+    ~80 names) and 'v1-rank-top6' (same + top_n=6, mirroring the
+    v1-top6 shape for a like-for-like rank-vs-absolute ablation).
+    (2) New 'pct' projection in variant_view/_pct_project: each
+    name's score is rewritten to its mid-rank percentile (0-100,
+    below + half the ties) over ALL scored rows; gate = pct >=
+    pct_gate. _select_from_view then applies the stock
+    gate/top-quintile/top_n rules to ranks, so the <5-gated
+    top-quintile fallback stays rank-consistent on small universes.
+    (3) live_select's v1 fast-path now also requires no 'projection'
+    — without this a promoted pct variant would silently bypass the
+    projection (latent bug for ANY future projected variant).
+    (4) New `vi-paper.py seed-shadow` subcommand: seeds
+    ledger['shadow'][id] for SHADOW_VARIANTS ids not yet tracked —
+    scoring + selection + update_shadow ONLY (no live rebalance, no
+    positions/cash, no period entry, no report). Implements the
+    2026-12-15 card-comms rule that adding a variant must not wait
+    for the next quarterly refresh (Dec-13 variants sat unseeded ~2
+    days; next refresh was ~2 months out).
+  semantics_notes: >
+    Percentile universe = every scored row (~80), NOT the
+    bars-tradable subset — bars availability only gates
+    tradability, matching "within-universe percentile of the scorer
+    output". This differs from the PIT study's metric-level
+    re-ranking (vi-th-pit-book.py rank_scores re-ranks raw metrics
+    cross-sectionally); the shadow is the cheaper card-specified
+    approximation — percentile OF the v1 total score. If it earns
+    promotion, a metric-level rank scorer can be a follow-up card.
+    Both variants join the OPS-2409 promotion race like every shadow
+    (PROMO_* bar, auto-promote eligible, retire mechanical).
+  seeding: >
+    Post-merge, on the tony-dell exec checkout
+    (~/CascadeProjects/chaba): `python3 scripts/vi-paper.py
+    seed-shadow` then commit docs/reports/vi-paper-ledger.json
+    (vi-paper-commit.sh pathspec or the usual ledger commit path).
+    Uses cached fundamentals/bars unless --refresh; ~80 names, a few
+    minutes. Idempotent — exits clean when all variants are tracked.
+    Alternatively the next quarterly vi-paper-refresh seeds them
+    implicitly, but that forfeits ~3 months of tracking (the exact
+    gap this command exists to close).
+  verification: >
+    tests/test_vi_paper_rank_shadow.py (7 tests: registration,
+    percentile values/gate, tie mid-rank, top-quintile + top6
+    selection, small-universe fallback, promoted-spec routing,
+    v1-default regression). Offline `seed-shadow --limit 8` smoke
+    against /tmp ledger seeded all 8 variants mark-only with the
+    live book untouched.
+  scoreboard: >
+    scripts/vi-scoreboard.py imports SHADOW_VARIANTS from
+    vi-paper.py — the new variants appear automatically as
+    'pending-seed' rows until ledger['shadow'] is seeded, then
+    'accumulating' like the rest. No scoreboard change needed.
