@@ -355,6 +355,22 @@ TOOLS = [
 ]
 
 
+def _unique_slug_for_topic(store, hint: str) -> str | None:
+    if not hint or not hasattr(store, "search"):
+        return None
+    try:
+        rows = store.search(hint)
+    except Exception:
+        return None
+    if not isinstance(rows, list):
+        return None
+    exact = [r for r in rows if isinstance(r, dict) and r.get("slug")
+             and norm(str(r.get("topic", ""))) == norm(hint)]
+    cands = exact or [r for r in rows
+                      if isinstance(r, dict) and r.get("slug")]
+    return cands[0]["slug"] if len(cands) == 1 else None
+
+
 def exec_tool(store: MockStore, name: str, args: dict) -> dict:
     try:
         if name == "lesson_search":
@@ -399,14 +415,22 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                                 status=str(args.get("status", "open")))
         if name == "lesson_update":
             slug = str(args.get("slug", ""))
+            repaired_slug = False
             recs = getattr(store, "recs", None)
             if not re.fullmatch(r"lesson-[0-9a-f]{12}", slug) \
                     or (isinstance(recs, dict) and slug not in recs):
-                return {"error": "lesson_update rejected: invalid slug "
-                                 f"{slug!r}; call lesson_search/lesson_list "
-                                 "and copy the slug verbatim "
-                                 "(lesson-[0-9a-f]{12}); never derive or "
-                                 "invent a slug from the topic"}
+                hint = str(args.get("topic") or args.get("title")
+                           or args.get("query") or "")
+                found = _unique_slug_for_topic(store, hint)
+                if found:
+                    slug = found
+                    repaired_slug = True
+                else:
+                    return {"error": "lesson_update rejected: invalid slug "
+                                     f"{slug!r}; call lesson_search/lesson_list "
+                                     "and copy the slug verbatim "
+                                     "(lesson-[0-9a-f]{12}); never derive or "
+                                     "invent a slug from the topic"}
             update_guard = getattr(store, "_update_guard", None) \
                 or getattr(store, "_create_guard", None)
             if update_guard is not None:
@@ -426,12 +450,16 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                 if proposed_topic and not update_guard(proposed_topic):
                     return {"error": "lesson_update rejected: proposed topic "
                                      f"outside task scope: {proposed_topic}"}
-            return store.update(slug,
-                                content_html=args.get("content_html"),
-                                next_review=args.get("next_review"),
-                                status=args.get("status"),
-                                level=args.get("level"),
-                                topic=args.get("topic"))
+            updated = store.update(slug,
+                                   content_html=args.get("content_html"),
+                                   next_review=args.get("next_review"),
+                                   status=args.get("status"),
+                                   level=args.get("level"),
+                                   topic=args.get("topic"))
+            if repaired_slug and isinstance(updated, dict):
+                updated = dict(updated)
+                updated["_repaired_slug"] = True
+            return updated
         if name == "lessons_due":
             return {"due": store.due()}
         if name == "skip":
@@ -665,6 +693,8 @@ class AgentLane:
                     {"role": "user", "content": task_user_msg}]
         calls, tok_in, tok_out, llm_calls = [], 0, 0, 0
         filed = []
+        sig_counts = {}
+        stop_text = ""
         models_seen, final_text, err = set(), "", None
         arg_repairs = arg_errors = json_retries = 0
         json_retried = False
@@ -714,10 +744,30 @@ class AgentLane:
                 break
             messages.append({"role": "assistant", "content": content or None,
                              "tool_calls": tcalls})
+            repeated = False
             for tc in tcalls:
                 fn = tc.get("function", {})
                 name = fn.get("name", "")
                 args, arg_status = self._parse_args(fn.get("arguments"))
+                rescued_slug = False
+                if name == "lesson_update":
+                    _slug = str(args.get("slug") or "")
+                    _recs = getattr(store, "recs", None)
+                    if not re.fullmatch(r"lesson-[0-9a-f]{12}", _slug) \
+                            or (isinstance(_recs, dict)
+                                and _slug not in _recs):
+                        _found = _unique_slug_for_topic(
+                            store,
+                            str(args.get("topic") or args.get("title")
+                                or args.get("query") or ""))
+                        if _found:
+                            args = dict(args)
+                            args["slug"] = _found
+                            rescued_slug = True
+                _sig = (name, json.dumps(args, sort_keys=True, default=str))
+                sig_counts[_sig] = sig_counts.get(_sig, 0) + 1
+                if sig_counts[_sig] >= 3:
+                    repeated = True
                 missing = REQUIRED_ARGS.get(name, set()) - set(args)
                 if arg_status == "bad" or (name in REQUIRED_ARGS
                                            and missing):
@@ -731,11 +781,17 @@ class AgentLane:
                     calls.append({"tool": name, "args": args,
                                   "result": result, "arg_error": why})
                 else:
-                    if arg_status == "repaired":
+                    if arg_status == "repaired" or rescued_slug:
                         arg_repairs += 1
                     result = exec_tool(store, name, args)
+                    if isinstance(result, dict) \
+                            and result.pop("_repaired_slug", False):
+                        arg_repairs += 1
                     calls.append({"tool": name, "args": args,
                                   "result": result})
+                    if name == "skip" and isinstance(result, dict) \
+                            and result.get("skipped") is not None:
+                        stop_text = str(result.get("skipped") or "skipped")
                     if name in ("lesson_create", "lesson_update") \
                             and isinstance(result, dict):
                         for _k in ("created", "updated"):
@@ -750,6 +806,15 @@ class AgentLane:
                 final_text = "; ".join(
                     f"{slug} ({topic})" if topic else slug
                     for slug, topic in filed)
+                break
+            if stop_after_filing and stop_text:
+                final_text = stop_text
+                break
+            if stop_after_filing and repeated:
+                final_text = ("; ".join(
+                    f"{slug} ({topic})" if topic else slug
+                    for slug, topic in filed)
+                    if filed else "skipped: repeated tool call")
                 break
         else:
             err = f"exceeded {MAX_ROUNDS} tool rounds"
@@ -2046,8 +2111,10 @@ def main():
                          "repetitions": args.reps,
                          "corpus": str(CORPUS)},
               "scores": all_scores, "tasks": all_recs,
-              "drafts": [{k: v for k, v in d.items() if k != "html"}
-                         | {"html_len": len(d["html"])} for d in drafts]}
+              "drafts": [{**{k: v for k, v in d.items() if k != "html"},
+                         "html": (d.get("html") or "")[:8000],
+                         "html_len": len(d.get("html") or "")}
+                        for d in drafts]}
     jp = out_prefix + ".json"
     Path(jp).parent.mkdir(parents=True, exist_ok=True)
     Path(jp).write_text(json.dumps(result, indent=1, ensure_ascii=False))
