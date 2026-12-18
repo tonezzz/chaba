@@ -1,7 +1,7 @@
 id: trading-verdicts-weaviate
 title: 'Weaviate trading-verdicts collection: semantic graveyard search over all strategy verdicts'
-column: doing
-updated: 2026-12-18 21:51
+column: review
+updated: 2026-12-18 21:57
 brief: 'Index every trading verdict report (edge-exhaust-*, vi-eval-*, bench-*, candlestick, gold-regime, MAI, sector-mom12,
   VI-TH/US) into a new Weaviate collection ''trading-verdicts'' with fields: strategy name, mechanism description,
   universe, verdict (survivor/dead/mirage), key metrics, failure mode, date. Purpose: before proposing ANY new strategy
@@ -25,10 +25,12 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
-  status: running
+  status: done
   runner: idc03
   attempts: 1
   task_id: 20261218-213325-on-idc03-weaviate-at-100-123-1
+  result: 20261218-213325-on-idc03-weaviate-at-100-123-1 finished (inactive) — see `devin-dispatch logs 20261218-213325-on-idc03-weaviate-at-100-123-1`
+  merge_pending: true
 ref: OPS-2581
 comms:
 - at: 2026-12-15 17:27
@@ -139,6 +141,29 @@ comms:
     -> mom6 RETIRE + mai-dual-momentum needs-more-OOS/DEMOTE; quality scoring -> vi-eval pillar findings. Exposed
     via MCP search_trading_verdicts tool + scripts/board/trading-verdicts-index.py serve /trading-search endpoint.
     Runbook docs/ssot/jobs/trading/2026-12-18-trading-verdicts-w'
+- at: 2026-12-18 21:53
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-18 21:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 21:57
+  from: chaba
+  text: pushed dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1 to origin
+- at: 2026-12-18 21:57
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 21:57
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 21:57
+  from: chaba
+  text: auto-merged 06ef830e (dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1) → origin/master
+- at: 2026-12-18 21:57
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-213325-on-idc03-weaviate-at-100-123-1,
+    branch dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1'
 claim:
   since: 2026-12-18 21:32
-  session: 20261218-213325-on-idc03-weaviate-at-100-123-1
+review_kind: verify
