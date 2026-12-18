@@ -1,7 +1,7 @@
 id: bank-tx-nonkasikorn-statement-parsers
 title: 'bank-tx: extend statement parsers beyond kasikorn (bbl CreditAdvice, kkp DEP advices, thanachart-sec triage)'
 column: doing
-updated: 2026-12-19 01:37
+updated: 2026-12-19 01:45
 brief: 'Verified 2026-12-14: pdf-index.db holds 519 ''ok'' non-kasikorn docs but bank-tx-index.py parse_statements()
   is kasikorn-only (WHERE d.bank=''kasikorn''). Transaction-bearing subsets: bangkokbank CreditAdvice ~11 monthly
   card statements, kkp DEP002/DEP008 ~20 monthly deposit advices, thanachart-sec 232 docs (mixed — TNS_* statement-ish
@@ -62,6 +62,13 @@ comms:
     excluded), thanachart-sec TNS types: D007/D008 trade confirmations + D021 cash deposit/withdrawal slips + M007
     monthly statements = statement-bearing; M008 WHT certs, D024 securities transfers, D029 data-change, TSD letters
     = skip. Writing parsers now.'
+- at: 2026-12-19 01:45
+  from: devin
+  text: 'DONE — dispatch/20261219-013042-1-write-parse-bbl-statements-f @ f5d6f57. Added parse_bbl_statements (6
+    CreditAdvice debit rows), parse_kkp_statements (12 DEP002 rows), parse_tns_sec_statements (231 rows: 163 trade
+    confirmations + 61 monthly-statement aggregates + 7 deposit/withdrawal slips); thanachart-sec triage skips M008
+    WHT certs, D024 share transfers, D029 notices, TSD letters, research docs. Verified on real pdf-index.db+txns.db
+    via scratch HOME: +249 statement rows, kasikorn unchanged at'
 action:
   type: dispatch
   status: running
