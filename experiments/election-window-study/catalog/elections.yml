@@ -1,0 +1,51 @@
+# Election & political-event catalog — Thailand (card ops-election-window-study)
+#
+# Dates are public record (EC announcements, Royal Gazette, wire reports).
+# `confidence`: high = exact date verified; medium = date approximate or
+# event is a process window rather than a single day.
+# Event day semantics: elections fall on Sundays; the study maps each
+# date to the first SET trading day >= the date (usually the Monday).
+#
+# groups:
+#   elections_general — national polls (lower house + referendum 2026)
+#   elections_local   — local/admin polls (PAO, municipal, TAO, BMA)
+#   political_crisis  — government formation/collapse/no-confidence events
+#   policy            — flagship economic policy announcements
+
+version: 1
+source_note: >
+  Compiled 2026-12-19 from EC announcements, Royal Gazette decrees,
+  Reuters/AP/Bangkok Post. Small-n: 3 general elections in the SET
+  sample — treat everything as hypothesis-generating.
+
+events:
+  # ---- national elections ----
+  - {id: ge2019,   group: elections_general, date: '2019-03-24', label: 'general election 2019 (2nd)',           confidence: high}
+  - {id: ge2023,   group: elections_general, date: '2023-05-14', label: 'general election 2023 (3rd)',           confidence: high}
+  - {id: ge2026,   group: elections_general, date: '2026-02-08', label: 'snap general election 2026 + constitution referendum', confidence: high}
+
+  # ---- local / regional elections ----
+  - {id: pao2020,  group: elections_local,   date: '2020-12-20', label: 'PAO elections 76 provinces (first since 2014 coup)', confidence: high}
+  - {id: mun2021,  group: elections_local,   date: '2021-03-28', label: 'municipal elections nationwide (2,472)',          confidence: high}
+  - {id: tao2021,  group: elections_local,   date: '2021-11-28', label: 'TAO elections nationwide (~5,300)',             confidence: high}
+  - {id: bkk2022,  group: elections_local,   date: '2022-05-22', label: 'Bangkok + Pattaya city elections',               confidence: high}
+  - {id: pao2025,  group: elections_local,   date: '2025-02-01', label: 'PAO by-elections (47 provinces)',               confidence: high}
+
+  # ---- political crisis / government formation ----
+  - {id: srettha_pm,    group: political_crisis, date: '2023-08-22', label: 'Srettha elected PM (post-2023-election government)',   confidence: high}
+  - {id: mfp_dissolved, group: political_crisis, date: '2024-08-07', label: 'Constitutional Court dissolves Move Forward Party',    confidence: high}
+  - {id: srettha_out,   group: political_crisis, date: '2024-08-14', label: 'Srettha removed by Constitutional Court',               confidence: high}
+  - {id: paetongtarn_pm,group: political_crisis, date: '2024-08-16', label: 'Paetongtarn elected PM',                            confidence: high}
+  - {id: no_conf_2025,  group: political_crisis, date: '2025-03-26', label: 'Paetongtarn survives no-confidence vote',              confidence: high}
+  - {id: paetongtarn_susp, group: political_crisis, date: '2025-07-03', label: 'Paetongtarn suspended; acting PMs',             confidence: high}
+  - {id: paetongtarn_out,  group: political_crisis, date: '2025-08-29', label: 'Paetongtarn dismissed by Constitutional Court',    confidence: high}
+  - {id: anutin_pm,     group: political_crisis, date: '2025-09-07', label: 'Anutin approved PM (elected 09-05)',                confidence: high}
+  - {id: dissolve_2025, group: political_crisis, date: '2025-12-12', label: 'House dissolved (royal decree gazetted)',            confidence: high}
+  - {id: cert_2026,     group: political_crisis, date: '2026-03-04', label: 'EC certifies election results; new parliament',       confidence: medium}
+  - {id: no_conf_2026,  group: political_crisis, date: '2026-12-11', label: 'no-confidence vote scheduled vs Anutin',              confidence: high, note: 'only ~4 trading days of post-event data at study date — included for catalog completeness'}
+
+  # ---- flagship policy announcements ----
+  - {id: ev35,        group: policy, date: '2024-01-01', label: 'EV3.5 subsidy scheme effective (announced Dec 2023)', confidence: medium}
+  - {id: dw_launch,   group: policy, date: '2024-04-10', label: 'digital wallet flagship officially announced (Srettha)', confidence: high}
+  - {id: dw_cabinet,  group: policy, date: '2024-04-25', label: 'cabinet approves digital wallet in principle (500bn baht)', confidence: high}
+  - {id: debt_relief, group: policy, date: '2024-12-11', label: '"Khun Soo Rao Chuay" household/SME debt relief launched', confidence: high}
