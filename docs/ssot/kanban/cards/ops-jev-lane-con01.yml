@@ -1,7 +1,7 @@
 id: ops-jev-lane-con01
 title: Enable JEV_LANE=1 on con01 runner-agent (last host missing lane classification)
-column: doing
-updated: 2026-12-16 06:04
+column: backlog
+updated: 2026-12-18 08:36
 priority: medium
 spec: 'Fleet check 2026-12-15: JEV_LANE=1 already set on tony-dell, idc02, idc03, tony-omen, mn01 runner/dispatch
   units. con01 runner-agent.service lacks it — only host gap. Add drop-in ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf
@@ -28,6 +28,10 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
     untouched (doing means a live claim exists)'
+- at: 2026-12-18 08:36
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
