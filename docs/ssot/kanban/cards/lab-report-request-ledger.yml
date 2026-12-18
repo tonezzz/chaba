@@ -1,0 +1,48 @@
+id: lab-report-request-ledger
+title: 'Report-request ledger: capture rule + index job over existing sinks (no parallel registry)'
+column: backlog
+updated: 2026-12-18 11:21
+brief: 'Tony asked: catalog all report requests so nothing is missed. Design: capture-at-request-time rule + nightly
+  index aggregating cards/focus-inbox/ada-cms-pages/docs-reports into one ledger view.'
+priority: medium
+tags:
+- lab,process
+spec: 'Tony: ''do we have a catalog for all my report requests? is it a good idea to catalog everything so we don''t
+  miss anything?'' Assessment done in chat: no dedicated catalog exists; requests live scattered across card comms,
+  focus-inbox (4,965 files), ada-cms-pages reports CPT, docs/reports/. Guardrail: NO hand-maintained parallel registry
+  — index existing sinks instead.
+
+
+  BUILD:
+
+  1. Capture rule (docs/kb or AGENTS-adjacent): any ''make me a report / analyze X / assess Y'' request -> immediately
+  card or focus-inbox entry tagged report-request, recording requester, ask text, date. Agents apply at request
+  time, not session end.
+
+  2. scripts/report-ledger.py: aggregate -> docs/ssot/generated/report-ledger.yml (or MDDB collection): {request_id,
+  source_sink, ask, artifact_link, status(open/produced/delivered), age_days}. Sources: kanban cards (tag report-request
+  or brief matching), focus-inbox report-* entries, ada-cms-pages via board-api /report search, docs/reports/*.md.
+
+  3. Surface: ledger readable via board-api or a small endpoint; ''did we miss anything'' = query for open requests
+  >N days or produced-but-undelivered.
+
+  4. Optional nightly timer under host-hygiene rules; start manual/on-demand.
+
+
+  Done-when: ledger generated once covering >=30 days back; spot-check finds known requests from this week (news
+  assessments, event-study asks) with correct artifact links; misses: zero silently-dropped asks in sample.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797567672
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-18 11:21
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-18 11:21
+  from: tony
+  text: card captured via board-api
+ref: KNB-0070
