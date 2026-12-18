@@ -1,0 +1,23 @@
+id: fleet-jobs-chronic-failure-triage
+title: 'Fleet digest: split new vs chronic job failures; auto-card chronic (>7d) offenders'
+column: backlog
+updated: 2026-12-18 10:48
+brief: '2026-12-18: jobs failing=76 but top offenders are chronic — doc-mirror@con01 consec=32, log-shipper@mn01
+  consec=29, log-shipper@tony-dell consec=28 (+timer-no-next-elapse). Chronic failures roll up as noise and never
+  get fixed.'
+priority: medium
+tags:
+- infra
+- monitoring
+- fleet-status
+spec: 'In scripts/chaba/fleet-status.py jobs section: classify each failing job by first-seen/consecutive-failure
+  age. Render two groups: ''new (<24h)'' and ''chronic (>7d or consec>=20)''. Chronic group should stand out (worst-first
+  already helps — extend it). Auto-card or at least pin chronic offenders so they can''t silently persist for weeks.
+  Evidence: 2026-12-18 digest — doc-mirror@con01 consec=32, log-shipper@mn01 consec=29, log-shipper@tony-dell consec=28,
+  tmp-reaper@tony-dell consec=6. Done when: next digest visibly separates chronic failures and at least the top
+  chronic offenders have cards.'
+ref: SYS-0065
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
