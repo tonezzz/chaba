@@ -1,0 +1,19 @@
+id: macro-pit-lookahead-audit
+title: 'PIT/lookahead audit: macro series timestamps in backtests (consultant review)'
+column: backlog
+updated: 2026-12-18 19:50
+priority: medium
+tags:
+- gold
+- audit
+spec: 'External consultant review (gemini-3.5-flash via litellm bench, 2026-12-18) flagged: macro series suffer
+  publication lag + revisions — COT reports Friday for Tuesday positions; FRED series get revised. If any backtest/hazard
+  feature consumes macro_ctx series aligned to decision-date close rather than first-available timestamp, results
+  are lookahead-contaminated. TASK: (1) list every place macro_ctx/SERIES data feeds a backtest or model feature;
+  (2) for each, verify timestamp alignment = first-publication date not revised-value date; (3) fix or document
+  exceptions; (4) snapshot-only consumers (digest/wiki) are exempt — flag only decision-path uses.'
+ref: AUD-0139
+comms:
+- at: 2026-12-18 19:50
+  from: tony
+  text: card captured via board-api
