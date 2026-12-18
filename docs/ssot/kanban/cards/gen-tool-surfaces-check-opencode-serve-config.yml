@@ -1,0 +1,50 @@
+id: gen-tool-surfaces-check-opencode-serve-config
+title: Extend gen-tool-surfaces --check drift gate to opencode-serve config on idc02 (the config ada-ocb actually
+  uses)
+column: backlog
+updated: 2026-12-18 16:01
+brief: 'OPS-2591 wired gen-tool-surfaces --check into CI, but it diffs the legacy ~/.config/opencode/opencode.json
+  — NOT ~/.config/opencode-serve/opencode.json which the OpenChamber serve process actually uses via OPENCODE_CONFIG
+  (verified 2026-12-18: serve config has mcp:[playlive] post-ADA-2620, legacy config has the dead/disabled entries).
+  The two configs already diverged once (provider schema blocks differ; bare `opencode run` auth-failed on legacy
+  while serve works). Undeclared drift between them will keep recurring silently.'
+priority: medium
+program: nesttools
+tags:
+- nesttools
+- ci
+- drift-gate
+- opencode
+- idc02
+spec: '1. Read scripts/gen-tool-surfaces.py + docs/ssot/generated/tool-surfaces/ outputs to see how opencode.json
+  surfaces are currently emitted/checked.
+
+  2. Decide canonical direction per agent-tool-federation.md: EITHER (a) add opencode-serve/opencode.json as a second
+  generated/checked surface for idc02, OR (b) consolidate — make ~/.config/opencode/opencode.json a stub/symlink
+  to the serve config so only one file exists to drift. Recommend (b) if OpenChamber/CLI can share one config; fall
+  back to (a) if they genuinely need different provider sets.
+
+  3. If (a): extend the generator + --check matrix with the serve config path (per-host artifact like the existing
+  per-host mcpServers.<host>.json pattern).
+
+  4. If (b): implement consolidation carefully — backup both, verify `opencode run` and an OpenChamber session both
+  still work after (surface-verify: opencode session lists MCP tools; openchamber /health 200).
+
+  5. Update docs/kb/agent-tool-federation.md generated-artifacts list.
+
+  Verify: gen-tool-surfaces --check passes post-change; deliberate drift test (hand-edit a generated block) is caught.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797584468
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-18 16:01
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-18 16:01
+  from: devin
+  text: card captured via board-api
+ref: OPS-0115
