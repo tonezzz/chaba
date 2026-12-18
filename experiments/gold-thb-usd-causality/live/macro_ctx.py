@@ -66,6 +66,11 @@ SERIES = {
     "BRENT":  ("brent.csv",      "px"),
     "HG":     ("hg.csv",         "px"),
     "GDX":    ("gdx.csv",        "eq"),
+    # --- crypto (fetch_crypto_bars.py, Binance USDT klines, OHLCV) ---
+    # kind "px" — kept out of breadth() so crypto doesn't dilute the
+    # global-equity SMA200 gauge
+    "BTC":    ("btc_usdt.csv",   "px"),
+    "ETH":    ("eth_usdt.csv",   "px"),
     # --- rates / credit (level only) ---
     "REAL10Y":  ("real10y.csv",          "lvl"),
     "BE10Y":    ("breakeven10y.csv",     "lvl"),
@@ -90,6 +95,8 @@ for _k in ("USDJPY", "USDCNY", "USDKRW", "EURUSD", "EURTHB"):
     GRP[_k] = "FX"
 for _k in ("XAU", "XAG", "WTI", "BRENT", "HG", "GDX"):
     GRP[_k] = "CMD"
+for _k in ("BTC", "ETH"):
+    GRP[_k] = "CRYPTO"
 for _k in ("REAL10Y", "BE10Y", "BAA10Y", "HY_OAS", "STLFSI"):
     GRP[_k] = "RATE"
 

@@ -558,6 +558,10 @@ def render_tg(agg, theories, preds=None):
         cmd += " " + ex["GSR"]
     if cmd:
         board.append("CMD " + cmd)
+    crypto = " ".join(macro_ctx.seg(k, snap[k]) for k in
+                      ("BTC", "ETH") if k in snap)
+    if crypto:
+        board.append("CRYPTO " + crypto)
     rate = " ".join(macro_ctx.seg(k, snap[k]) for k in
                     ("REAL10Y", "BE10Y", "BAA10Y", "HY_OAS", "STLFSI")
                     if k in snap)
