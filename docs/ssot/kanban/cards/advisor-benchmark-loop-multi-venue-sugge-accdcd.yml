@@ -1,7 +1,7 @@
 id: advisor-benchmark-loop-multi-venue-sugge-accdcd
 title: Advisor benchmark loop — multi-venue suggestion ledger + scoring
 column: backlog
-updated: 2026-12-18 08:36
+updated: 2026-12-18 12:12
 program: OPS-2547
 tags:
 - trading
@@ -139,7 +139,13 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
     — doing means a live claim exists'
+- at: 2026-12-18 12:12
+  from: devin
+  text: 'Live-break fix (80250b9a60c): regime_cells keys used "regime|bear_bucket" — the inner | broke tid|rk|h
+    split, render_md ValueError killed forecast_report for 2026-12-17+18 (resolve kept working; report.json/TG/CMS
+    stale 2d). Separator now /. Verified: report regenerated, CMS published (timeout flake did not recur), regime
+    splits render. ALSO a live finding from the splits: every regime advisor emits HOLD — ACCUMULATE requires ensx<0.5
+    but evt saturation pins ensx=1.0, so the cold-accumulate path'
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
-awaiting_action: true
