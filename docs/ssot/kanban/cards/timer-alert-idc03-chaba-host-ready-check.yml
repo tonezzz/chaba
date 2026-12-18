@@ -1,6 +1,6 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
-column: backlog
+column: doing
 updated: 2026-12-18 14:33
 priority: high
 tags:
@@ -1051,13 +1051,16 @@ comms:
 - at: 2026-12-18 14:33
   from: tony
   text: retry requested
+- at: 2026-12-18 14:33
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
   the CMS `timer-timeline-idc03` to identify the root cause of the failure. The done-condition is verified when
   the failure cause is identified and documented or resolved on idc03.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -1099,7 +1102,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
     denied_path:reports/ | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797578914.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-c'
@@ -1107,5 +1110,6 @@ action:
     stale_running: 2026-12-14 16:18
     zero_commit: 2026-12-16 13:03
   queued_at: 1797579189
+  runner: idc02
 claim:
-  since: 2026-12-18 14:28
+  since: 2026-12-18 14:33
