@@ -1,7 +1,7 @@
 id: enable-jobs-units-prune-in-converge-chec-8fa596
 title: Enable jobs_units_prune in converge-check — orphan rendered units accumulate forever
 column: doing
-updated: 2026-12-18 17:34
+updated: 2026-12-18 17:35
 tags:
 - ansible
 - jobs-units
@@ -41,6 +41,7 @@ action:
   runner: tony-omen
   repo: chaba
   attempts: 1
+  task_id: 20261218-173527-found-via-scripts-ops-jobs-ren
 ref: OPS-0110
 comms:
 - at: 2026-12-18 15:45
@@ -108,6 +109,16 @@ comms:
 - at: 2026-12-18 17:34
   from: tony-omen
   text: claimed
+- at: 2026-12-18 17:35
+  from: chaba
+  text: started devin-task-20261218-173527-found-via-scripts-ops-jobs-ren on tony-omen (dispatch executor=devin)
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): jobs-units-converge --check fails rc=2 on not-yet-installed manifest units
+    (syst; jobs-render-drift''s old WARN deferral assumed audit-fleet-services covered missi; [jobrun-regress-ansible-audit-board-idc02]
+    root cause: jobs-render-drift phase-1; conformance verdicts for playbooks should grep the DECLARING SSOTs (ssot.jobs.ym;
+    jobs-render-drift FAILs split cleanly into repo-side (committed generated/ vs ma; Installed units can carry
+    hand-drift the manifest never decla'
 requests:
 - id: orphan-rendered-units-15-pairs-on-tony-d-4ee7b9
   ask: Orphan rendered units (~15 pairs on tony-dell, likely more fleet-wide) fail drift-check forever. The converge
@@ -126,3 +137,4 @@ requests:
   answer: Auto-prune fleet-wide (recommended)
 claim:
   since: 2026-12-18 17:34
+  session: 20261218-173527-found-via-scripts-ops-jobs-ren
