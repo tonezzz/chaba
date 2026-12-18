@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
-column: backlog
-updated: 2026-12-18 16:24
+column: doing
+updated: 2026-12-18 16:25
 priority: high
 tags:
 - timer-alert
@@ -636,6 +636,9 @@ comms:
 - at: 2026-12-18 16:24
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:25
+  from: idc02
+  text: claimed
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -643,7 +646,7 @@ spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` 
   applied in the `chaba` repository.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -684,7 +687,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'start failed: Preparing worktree (new branch ''dispatch/timer-alert-tony-omen-superseded-branch-audit-1797582'')
 
     Updating files:   9% (2382/25593)
@@ -711,5 +714,6 @@ action:
     Updating files:  12% (3072/25593)
 
     Updatin'
+  runner: idc02
 claim:
-  since: 2026-12-18 15:22
+  since: 2026-12-18 16:25
