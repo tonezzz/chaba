@@ -1,6 +1,6 @@
 id: political-alignment-classification-pilot-58f810
 title: 'Political-alignment classification pilot: revealed-reaction clustering + ownership validation'
-column: doing
+column: backlog
 updated: 2026-12-18 16:27
 priority: medium
 tags:
@@ -59,7 +59,7 @@ spec: 'Tony directive 2026-12-14: ''how about adding politic groups/sides relati
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -100,12 +100,13 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 1
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
-    denied_path:reports/ | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-political-alignment-c'
-  queued_at: 1797583553
-  runner: idc02
-  task_id: political-alignment-classification-pilot-58f810-17975
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits
+    supervised runs only (unattended:false) | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT '
+  queued_at: 1797586043
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false) | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-politic'
 ref: OPS-2463
 comms:
 - at: 2026-12-14 20:29
@@ -447,6 +448,16 @@ comms:
   from: chaba
   text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-18 16:27
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage
+    admits supervised runs only ( — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 16:57'
 claim:
   since: 2026-12-18 16:26
-  session: political-alignment-classification-pilot-58f810-17975
