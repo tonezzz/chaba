@@ -52,6 +52,8 @@ action:
   task_id: 20261218-153045-wire-a-forward-only-paper-ledg
   sweep:
     stale_running: 2026-12-18 15:49
+    conflict_sig: c75efdff6a9c|experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py, experiments/trading-strategy-eval/strategy-registry.json,
+      systemd/generated/tony_dell/set-sector-paper.service
 ref: OPS-0100
 comms:
 - at: 2026-12-18 15:08
@@ -127,6 +129,35 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261218-153045-wire-a-forward-only-paper-ledg no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261218-153045-wire-a-forward-only-paper-ledg conflicts with origin/master: experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py,
+    experiments/trading-strategy-eval/strategy-registry.json, systemd/generated/tony_dell/set-sector-paper.service
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261218-153045-wire-a-forward-only-paper-ledg:
+    2 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-18 15:29
   session: 20261218-153045-wire-a-forward-only-paper-ledg
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261218-153045-wire-a-forward-only-paper-ledg: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py, experiments/trading-strategy-eval/strategy-registry.json,
+    systemd/generated/tony_dell/set-sector-paper.service. Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261218-153045-wire-a-forward-only-paper-ledg
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-18 15:49
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
