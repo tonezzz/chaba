@@ -325,8 +325,29 @@ def render_md(agg, theories):
     return "\n".join(L)
 
 
-def render_tg(agg, theories):
-    """Compact one-screen summary. Values real, not illustrative."""
+def _jload(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except Exception:
+        return None
+
+
+def _verdict(ensx, ext):
+    """Champion regime_action() thresholds -> word for the digest."""
+    if ensx is None:
+        return "NO_DATA"
+    if ensx >= 0.9 and ext is not None and ext >= 0.9:
+        return "HOT_EXT"
+    if ensx < 0.5:
+        return "COLD"
+    return "NEUTRAL"
+
+
+def render_tg(agg, theories, preds=None):
+    """Daily desk digest (BEN-2588): regime verdicts + today's advisor
+    actions + trail/set-trail state + benchmark line — the 'what do I
+    do today' surface the ledger suggestions were missing. Compact
+    one-screen; full detail stays in report.md / CMS page."""
     parts = []
     # per-horizon pooled hit across theories for the headline numbers
     by_h = {}
@@ -345,11 +366,87 @@ def render_tg(agg, theories):
     fc = " | ".join(parts) if parts else "no resolved predictions yet"
     live = [t for t, m in theories.items() if m.get("status") == "live"]
     shadow = [t for t, m in theories.items() if m.get("status") == "shadow"]
-    lines = [
-        f"[market benchmark] {datetime.now(ICT):%Y-%m-%d %H:%M} ICT",
+
+    now = datetime.now(ICT)
+    lines = [f"[desk] {now:%Y-%m-%d %H:%M} ICT"]
+
+    # --- gold regime verdicts + trail overlay state ---
+    trail = _jload(OUT_DIR / "trail_state.json") or {}
+    gold_bits, trail_bits = [], []
+    for leg in ("usd", "thb"):
+        vs = trail.get(leg) or {}
+        r0 = next(iter(vs.values()), {}) if vs else {}
+        ensx, ext, bear = (r0.get("ensx"), r0.get("ext"),
+                           r0.get("bear"))
+        v = _verdict(ensx, ext)
+        ctx = []
+        if ext is not None:
+            ctx.append(f"ext{ext:.2f}")
+        if bear is not None:
+            ctx.append(f"bear{bear:.2f}")
+        gold_bits.append(f"{leg.upper()} {v}"
+                         + (f" ({', '.join(ctx)})" if ctx else ""))
+        if vs:
+            n_long = sum(1 for r in vs.values() if r.get("pos"))
+            ds = [r["delta_vs_bh"] for r in vs.values()
+                  if r.get("delta_vs_bh") is not None]
+            d_s = (f" d{min(ds):+.2f}..{max(ds):+.2f}"
+                   if ds else "")
+            trail_bits.append(f"{leg.upper()} {n_long}/{len(vs)}L{d_s}")
+    if gold_bits:
+        lines.append("GOLD " + " | ".join(gold_bits))
+    if trail_bits:
+        lines.append("trails " + " | ".join(trail_bits))
+
+    # --- today's advisor actions (gold regime theories) ---
+    today_ict = now.date().isoformat()
+    acts = {}
+    for p in preds or []:
+        tid = p.get("theory_id") or ""
+        if not tid.startswith("gold-jump-hazard-regime"):
+            continue
+        try:
+            d = datetime.fromisoformat(
+                p.get("created_ts") or "").astimezone(ICT).date()
+        except Exception:
+            continue
+        if d.isoformat() != today_ict:
+            continue
+        a = (p.get("forecast") or {}).get("action") or "?"
+        acts[a] = acts.get(a, 0) + 1
+    if acts:
+        lines.append("advisors today: "
+                     + ", ".join(f"{a}×{n}" for a, n in
+                                 sorted(acts.items())))
+
+    # --- SET screen + trail shadow ---
+    scr = _jload(HERE.parent / "data" / "set50_stock_screen.json") or {}
+    bz = [s for s in (scr.get("stocks") or [])
+          if s.get("zone") == "BUY_ZONE"]
+    idx = scr.get("index") or {}
+    if bz or idx.get("above") is not None:
+        seg = f"SET {len(bz)} buy-zone"
+        if idx.get("above") is not None:
+            seg += (" | index above sma200" if idx.get("above")
+                    else " | index BELOW sma200 (hostile)")
+        lines.append(seg)
+    set_trail = _jload(OUT_DIR / "set_trail_state.json") or {}
+    st_bits = []
+    for v, vs in sorted(set_trail.items()):
+        if not vs:
+            continue
+        top = max(vs.items(),
+                  key=lambda kv: kv[1].get("u_pnl_pct") or -999)
+        st_bits.append(f"{v} {len(vs)}L "
+                       f"{top[0]} {(top[1].get('u_pnl_pct') or 0):+.0f}%")
+    if st_bits:
+        lines.append("set-trail " + " | ".join(st_bits))
+
+    lines += [
         f"Forecast: {fc}",
-        f"Ledger: {agg['n_predictions']} preds / {agg['n_resolutions']} "
-        f"resolutions ({agg['resolved_today']} today, "
+        f"Ledger: {agg['n_predictions']} preds / "
+        f"{agg['n_resolutions']} resolutions "
+        f"({agg['resolved_today']} today, "
         f"{agg['predicted_today']} new)",
         f"Champion: {', '.join(live) or '-'} | shadow: "
         f"{len(shadow)} theory(ies)",
@@ -406,7 +503,7 @@ def main():
     md = render_md(agg, theories)
     REPORT_MD.write_text(md)
     REPORT_JSON.write_text(json.dumps(agg, indent=2, default=str))
-    tg = render_tg(agg, theories)
+    tg = render_tg(agg, theories, preds)
     tg_status = tg_send_summary(tg)
     cms_status = "skipped"
     try:
