@@ -1,7 +1,7 @@
 id: search-catalog-drift-detector
 title: search catalog drift detector — flag sources that exist but aren't cataloged
 column: doing
-updated: 2026-12-19 02:04
+updated: 2026-12-19 02:06
 priority: medium
 spec: 'Fanout''s MDDB leg now self-expands (aefdf56568b, live /v1/stats discovery), but the CATALOG layer is still
   manual: bank-txns (txns.db) existed 2026-12-07→14 uncataloged; bank-alert-parse txns/ output, gmail-index pilot
@@ -78,6 +78,10 @@ comms:
     -> board-api /inbox per drift item (state-deduped 168h, never writes catalog). Wired into search-index-audit.yml
     localhost play — drift lands in summary.yml catalog_drift, does not fail the unit; verified end-to-end live.
     fanout bank-txns sqlite probe already existed (aefdf56568b) — '
+- at: 2026-12-19 02:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-015509-fanout-s-mddb-leg-now-self-exp no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -88,6 +92,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691219-015509-fanout-s-mddb-leg-now-self-exp
+  sweep:
+    stale_running: 2026-12-19 02:06
 claim:
   since: 2026-12-19 01:54
   session: 25691219-015509-fanout-s-mddb-leg-now-self-exp
