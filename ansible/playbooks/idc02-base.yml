@@ -21,6 +21,17 @@
 #        census codify set 2026-12-05, card
 #        local-bin-census-inventory-local-bin-fle-68ebd7).
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
+#   ~/.config/openchamber/startup.env OPENCODE_BINARY line ->
+#     /usr/local/bin/opencode (hand-fix 2026-12-18 codified; the file is
+#     otherwise openchamber-cli-managed + holds OPENCHAMBER_UI_PASSWORD,
+#     so only this one line is touched via lineinfile — never a full copy).
+#     NOTE: openchamber-update.yml's startup.env.d/ drop-in is a dead
+#     mechanism — nothing consumes that dir (verified 2026-12-18: dir
+#     absent on idc02, no reader in @openchamber/web cli-startup.js).
+#   ~/.claude/skills/gmail-gdrive-access/SKILL.md ->
+#     ansible/files/idc02/claude-skills/ pool (interim host-local skill,
+#     card ADA-2590 pending; deliberately scoped to idc02 — the only
+#     openchamber_hosts member — not a fleet pool yet).
 #
 # Known cosmetic drift (NOT fixed here — zram-swap-deploy.yml owns it):
 #   /usr/local/bin/zram-swap-teardown.sh on idc02 lacks a trailing period
@@ -70,6 +81,13 @@
       - wp-watch.py
       - sidecar-collector
       - trip-wiki-refresh.sh
+    # OPENCODE_BINARY as hand-fixed live 2026-12-18. /usr/local/bin/opencode
+    # is the root npm -g install (v2.4.1); ~/.local/node/bin/opencode does
+    # NOT exist (the @opencode/cli bin link was never created under the
+    # user prefix) — do not "fix" this back to the .local path.
+    idc02_opencode_binary: "/usr/local/bin/opencode"
+    idc02_startup_env: /home/tony/.config/openchamber/startup.env
+    idc02_claude_skills_dir: /home/tony/.claude/skills
 
   tasks:
     - name: Refuse unscoped or unexpected-host runs
@@ -201,6 +219,71 @@
           sudo -n true rc={{ idc02_sudo_nopass.rc | default('?') }}
           (nonzero = password required/NOPASSWD gone, desired; 0 = still active)
 
+    # --- openchamber startup.env OPENCODE_BINARY + claude skills pool ----
+    - name: Read OPENCODE_BINARY line from startup.env (read-only report)
+      ansible.builtin.command: grep -E '^OPENCODE_BINARY=' {{ idc02_startup_env }}
+      register: idc02_opencode_grep
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report OPENCODE_BINARY drift
+      ansible.builtin.debug:
+        msg: >-
+          startup.env OPENCODE_BINARY: {{ idc02_opencode_grep.stdout | default('MISSING') }}
+          (want OPENCODE_BINARY="{{ idc02_opencode_binary }}")
+
+    - name: Converge OPENCODE_BINARY line in startup.env
+      ansible.builtin.lineinfile:
+        path: "{{ idc02_startup_env }}"
+        regexp: '^OPENCODE_BINARY='
+        line: 'OPENCODE_BINARY="{{ idc02_opencode_binary }}"'
+        owner: tony
+        group: tony
+        mode: "0600"
+      when: idc02_base_apply | bool
+
+    - name: Stat remote gmail-gdrive-access SKILL.md (read-only report)
+      ansible.builtin.stat:
+        path: "{{ idc02_claude_skills_dir }}/gmail-gdrive-access/SKILL.md"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: idc02_skill_remote_stat
+      check_mode: false
+
+    - name: Stat controller gmail-gdrive-access SKILL.md
+      ansible.builtin.stat:
+        path: "{{ idc02_files }}/claude-skills/gmail-gdrive-access/SKILL.md"
+        get_checksum: true
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      register: idc02_skill_local_stat
+
+    - name: Resolve skill drift
+      ansible.builtin.set_fact:
+        idc02_skill_drift: >-
+          {{ (not idc02_skill_remote_stat.stat.exists)
+             or (idc02_skill_remote_stat.stat.checksum
+                 != idc02_skill_local_stat.stat.checksum | default('absent')) }}
+        idc02_opencode_drift: >-
+          {{ (idc02_opencode_grep.stdout | default(''))
+             != ('OPENCODE_BINARY="' ~ idc02_opencode_binary ~ '"') }}
+
+    - name: Report claude-skills drift
+      ansible.builtin.debug:
+        msg: >-
+          gmail-gdrive-access skill: {{ 'in sync' if not idc02_skill_drift | bool else 'DRIFT/missing' }}
+
+    - name: Deploy codified claude skills pool
+      ansible.builtin.copy:
+        src: "{{ idc02_files }}/claude-skills/"
+        dest: "{{ idc02_claude_skills_dir }}/"
+        owner: tony
+        group: tony
+        directory_mode: "0770"
+        mode: "0660"
+      when: idc02_base_apply | bool
+
     # --- shell rc codify (host-config-drift-audit-phase3) ---------------
     - name: Stat codified shell-rc files (controller-side)
       ansible.builtin.stat:
@@ -279,6 +362,8 @@
              or (idc02_junk.matched | default(0) | int) > 0
              or (idc02_sudo_nopass.rc | default(1) | int) == 0
              or (idc02_rc_drift_files | default([]) | length) > 0
+             or (idc02_opencode_drift | default(false) | bool)
+             or (idc02_skill_drift | default(false) | bool)
              or (' L ' in idc02_passwd_s.stdout) }}
 
     - name: Emit drift-audit verdict
@@ -286,4 +371,4 @@
         msg: >-
           DRIFT-AUDIT playbook=idc02-base.yml host={{ inventory_hostname }}
           drift={{ 'yes' if idc02_drift_yes | bool else 'no' }}
-          detail={{ ((idc02_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (idc02_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', ' ~ (idc02_rc_drift_files | default([]) | length) ~ ' shell-rc file(s) drifted' if (idc02_rc_drift_files | default([]) | length) > 0 else '') ~ (', NOPASSWD sudo active' if (idc02_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in idc02_passwd_s.stdout) else '')) if idc02_drift_yes | bool else 'in sync' }}
+          detail={{ ((idc02_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (idc02_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', ' ~ (idc02_rc_drift_files | default([]) | length) ~ ' shell-rc file(s) drifted' if (idc02_rc_drift_files | default([]) | length) > 0 else '') ~ (', NOPASSWD sudo active' if (idc02_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', OPENCODE_BINARY drift' if (idc02_opencode_drift | default(false) | bool) else '') ~ (', gmail-gdrive-access skill drift' if (idc02_skill_drift | default(false) | bool) else '') ~ (', account password LOCKED' if (' L ' in idc02_passwd_s.stdout) else '')) if idc02_drift_yes | bool else 'in sync' }}
