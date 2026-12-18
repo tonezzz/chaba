@@ -1,7 +1,7 @@
 id: fixture-archive-guard-durable-flag
 title: Cap-archive exemption for eval fixture relies on an unanswered request — fragile
 column: doing
-updated: 2026-12-18 22:32
+updated: 2026-12-18 22:35
 brief: 'Root cause of 2026-12-14 ada-ocb-eval failures: fixture card ada-ocb-eval-fixture (ADA-1837) was cap-archived
   because its archive-guard request had been ANSWERED on 2026-12-05 — the exemption only holds while a request stays
   open, which is one human click away from breaking a 6-hourly eval. Fix: give cards a durable never-archive flag
@@ -68,6 +68,10 @@ comms:
     request permanent-fixture-do-not-answer-v2-of-ar-7; The fixture card''s archive immunity depended on an unanswered
     request; Tony answ; systemd ''Start request repeated too quickly'' leaves the unit in failed state for; expected_alert_exit
     is a code contract, not just a manifest f'
+- at: 2026-12-18 22:35
+  from: devin
+  text: picked up on con01 worktree — implementing durable archive-exempt flag (eval-fixture tag / archive_exempt
+    field) in archive-done.py + board-api do_archive, then fixture card + tests
 action:
   type: dispatch
   status: running
