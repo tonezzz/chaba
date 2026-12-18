@@ -1,7 +1,7 @@
 id: disk-remediate-worktree-actuator
 title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
-column: backlog
-updated: 2026-12-18 17:37
+column: doing
+updated: 2026-12-18 17:38
 brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
   dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
   or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
@@ -20,8 +20,11 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1797589939
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 ref: OPS-0117
 comms:
 - at: 2026-12-18 16:20
@@ -49,4 +52,8 @@ comms:
 - at: 2026-12-18 17:37
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-claim: {}
+- at: 2026-12-18 17:38
+  from: tony-dell
+  text: claimed
+claim:
+  since: 2026-12-18 17:38
