@@ -568,6 +568,51 @@ ideas:
     revisit_after: null
     updated: 2026-12-16
 
+  - id: set-foreign-flow
+    idea: SET foreign-investor net flow is positioning data with zero publication lag — flow surprises may lead (or mark exits before) basket returns where event/news signals returned NULL.
+    domain: set
+    source: card
+    stage: verdict-survives
+    hypothesis: >-
+      Months with foreign net-intensity z-score (trailing 24m) > +1.5
+      precede positive next-1/3-month basket excess returns vs
+      circular-shifted-flow placebo (smart money leads); z < -1.5
+      precedes negative drift; and flow adds value as a regime filter
+      on top of momentum rather than as a standalone timer. NULL is a
+      valid verdict — flow would then be coincident, not predictive.
+    data_needs: [SET monthly foreign buy/sell (setmktstat CSV, have), SET daily EOD (siamchart archive, have)]
+    cards:
+      - lab-set-foreign-flow-signal
+      - foreign-flow-signal-on-set-do-net-buys-s-b67e07   # OPS-2625 sibling (monthly alignment)
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-18
+        ref: docs/reports/set-foreign-flow-2026-12-18.md
+        summary: >-
+          VERDICT: cross-sectional signal survives, no standalone rule
+          survives costs. Data audit: historical DAILY investor-type
+          flow is not public (set.or.th API = trailing ~5d daily +
+          monthly only; 403 to non-browser; wayback ~6 snapshots) —
+          monthly fallback 383 obs 1995-01..2026-11; forward daily
+          collector committed. 272 pre-registered episode-level cells
+          vs circular-shifted-flow placebo B=500: 7 Bonferroni
+          survivors, all cross-sectional — foreign-buy fz12>1.5 ->
+          tourism/estates/operations +3.6..+7.2% 3m excess vs SET;
+          foreign-sell -> petrochem_utilities -4.1..-4.7% (most
+          consistent cell). Index level NULL; H1c regime-gate NULL
+          (sell-in-uptrend -> +0.9%, momentum dominates). LONG/FLAT
+          strategies net of 0.70% RT all <= SET50 BH and inside their
+          own placebo — flow is a coincident risk-appetite/regime
+          input for sector rotation, not a timer. Split-artifact fix
+          mattered: unadjusted siamchart closes put a fake -77%
+          basket-month (DELTA split) into 13/20 initial survivors.
+        confirms: [foreign flow as cross-sectional regime input for SET sector rotation]
+        contradicts: [foreign flow as index-level timing signal, flow-gated momentum overlay, standalone flow book net of costs]
+        invalidates: []
+    revisit_after: '~24 months accrued daily flow rows (collector: research/fetch_set_investor_type.py) or a free historical daily source'
+    updated: 2026-12-18
+
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
 # the reports' own multiple-testing notes. approx:true = estimate, not exact.
@@ -642,3 +687,8 @@ experiment_counts:
     approx: true
     basis: "overlay variants on sector paper ledger"
     updated: 2026-12-14
+  set-foreign-flow:
+    tests: 272
+    approx: false
+    basis: "17 baskets x {fz24,fz12} x {buy,sell} x h{1,3}m x lag{0,1} episode-level cells + 6 strategy legs x 200 shifted-placebo Sharpes + regime interaction"
+    updated: 2026-12-18
