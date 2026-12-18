@@ -8169,15 +8169,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     LAN hosts keep sdb primary). Two repo directions nightly:
     S2G legs mirror /dell-backup/restic + restic-fleet/{tony-omen,
     tony-macbook,mn01} -> gdrive via `restic -r <dest> copy
-    --from-repo <src> latest`; the tony-dell leg carries a 4th spec
-    field `critical,lab,home` (card
-    gdrive-s2g-mirror-copies-only-latest-sna-ab6210, 2026-12-18) so it
-    copies `latest` PER TAG and forgets per tag — plain `latest`
-    resolved to the lab snap after the lab tier went live (critical
-    mirroring silently stopped 2026-12-15) and an untagged forget
-    keeps only the newest snap per day/week/month bucket, which would
-    evict critical AND the weekly home tier (~66GiB) the same night.
-    G2S legs pull the remote hosts''
+    --from-repo <src> latest`; G2S legs pull the remote hosts''
     gdrive primaries back to /dell-backup/restic-fleet-gdrive-mirror/
     <host> so their data also lands on sdb. Both run fleet-policy
     forget --prune on the dest repo; Sundays `restic check
@@ -9604,6 +9596,28 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     LoadState=not-found post-migration) and idc03 has 4 unmapped ada-*
     units. Install: render-jobs.py --host con01 --install after merge +
     repo-sync on con01.'
+- id: report-ledger-nightly
+  name: Report ledger regen + delivery digest (nightly)
+  host: idc03   # served writer checkout — sees committed card/focus state
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:45:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report-ledger.py
+  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report-delivery-digest.py
+  note: 'card lab-report-delivery-digest (follow-up to KNB-0070 /
+    nightly-report-ledger-refresh-timer-host-46758e) — step 1 regenerates
+    docs/ssot/generated/report-ledger.yml (auto-committer picks it up);
+    step 2 diffs it against data/report-ledger-digest-state.json and, on
+    NEW produced/delivered transitions only, posts ONE /publish milestone
+    (board comms on lab-report-request-ledger + Telegram via the
+    publication fan-out). First run seeds the baseline silently. Read-
+    only on cards; digest state is per-host runtime (gitignored). Added
+    2026-12-18; units render via render-jobs.py --host idc03 and land via
+    jobs-units-converge.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
