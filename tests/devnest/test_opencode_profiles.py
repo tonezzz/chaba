@@ -902,6 +902,28 @@ class RunDiagnostics(unittest.TestCase):
             "missing_artifact",
         )
 
+    def test_provider_death_reason_beats_missing_artifact(self):
+        # ops-lane-gate-provider-auth-evidence: a provider.auth 403
+        # death is infra — failure_reason must say provider_auth so
+        # _executed() excludes it from gate evidence
+        audit = {"mutating_commands": [], "verifier_peeks": [],
+                 "provider_error": "provider_auth"}
+        self.assertEqual(
+            mod.classify_failure_reason(audit, [], 0, False, 1, False),
+            "provider_auth",
+        )
+        # a verifier pass is never infra — the run produced evidence
+        self.assertIsNone(
+            mod.classify_failure_reason(
+                audit, [], 0, True, 0, True),
+        )
+        # contract violations still win over provider classification
+        audit2 = dict(audit, mutating_commands=["rm -rf x"])
+        self.assertEqual(
+            mod.classify_failure_reason(audit2, [], 0, False, 1, False),
+            "mutating_command",
+        )
+
 
 class ArtifactExtraction(unittest.TestCase):
     def test_fenced_json(self):
@@ -999,6 +1021,37 @@ class EventAudit(unittest.TestCase):
         self.assertEqual(len(a["mutating_commands"]), 2)  # rm + -delete
         self.assertEqual(len(a["write_attempts"]), 1)
         self.assertEqual(a["tokens"]["input"], 8)
+
+    def test_provider_error_event_classified(self):
+        # opencode fatal session error: {"type":"error","error":
+        # {"name","data":{"statusCode",...}}} — a LiteLLM per-key
+        # model-allowlist 403 must surface as provider_auth
+        prof = mod.load_profile("ops-readonly")
+        ev = [
+            {"type": "error",
+             "error": {"name": "APIError",
+                       "data": {"message": "provider.auth denied",
+                                "statusCode": 403,
+                                "isRetryable": False}}},
+            {"part": {"type": "step-finish",
+                      "tokens": {"total": 3, "input": 2, "output": 1}}},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), mk_env(), prof)
+        self.assertEqual(a["provider_error"], "provider_auth")
+        self.assertEqual(len(a["errors"]), 1)
+        self.assertEqual(a["errors"][0]["status_code"], 403)
+        self.assertEqual(a["tokens"]["input"], 2)
+
+    def test_model_behaviour_error_not_provider(self):
+        prof = mod.load_profile("ops-readonly")
+        ev = [{"type": "error",
+               "error": {"name": "ContextOverflowError",
+                         "data": {"message": "too long"}}}]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), mk_env(), prof)
+        self.assertIsNone(a["provider_error"])
+        self.assertEqual(len(a["errors"]), 1)
 
     def test_unlisted_mcp_call_flagged(self):
         prof = mod.load_profile("ops-readonly")

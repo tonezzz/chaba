@@ -482,6 +482,82 @@ class ReviewAndMetrics(unittest.TestCase):
         self.assertEqual(r2["decision"], "hold")
         self.assertEqual(r2["admission_denials_excluded"], 0)
 
+    def test_provider_death_not_stage_evidence(self):
+        # ops-lane-gate-provider-auth-evidence: an opencode run that
+        # dies on a provider.auth 403 records wall_s~18 but zero
+        # tokens — infra, not stage evidence. It must not count toward
+        # jobs or the verified rate, and must be reported separately
+        # from admission denials.
+        good = [self._rec() for _ in range(5)]
+        death = self._rec(ok=False, fail="provider_auth",
+                          input_tokens=0, output_tokens=0,
+                          cache_read_tokens=0, cache_write_tokens=0,
+                          wall_s=18.2)
+        r = mod.review(stage_state("S0"), good + [death])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["aggregate"]["jobs"], 5)
+        self.assertEqual(r["infra_failures_excluded"], 1)
+        self.assertEqual(r["admission_denials_excluded"], 0)
+
+    def test_banked_provider_death_excluded_by_zero_tokens(self):
+        # records banked BEFORE provider_* classification carry
+        # failure_reason=missing_artifact — the zero-token rule (not
+        # the reason string) is what excludes them
+        good = [self._rec() for _ in range(5)]
+        banked = self._rec(ok=False, fail="missing_artifact",
+                           input_tokens=0, output_tokens=0,
+                           cache_read_tokens=0, cache_write_tokens=0,
+                           wall_s=18.4)
+        r = mod.review(stage_state("S0"), good + [banked])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["infra_failures_excluded"], 1)
+
+    def test_executed_failure_with_tokens_still_counts(self):
+        # the model really ran (tokens flowed) then failed — that IS
+        # stage evidence and must keep counting against the gate
+        good = [self._rec() for _ in range(4)]
+        ran_fail = self._rec(ok=False, fail="missing_artifact",
+                             wall_s=95.0)
+        r = mod.review(stage_state("S0"), good + [ran_fail])
+        self.assertEqual(r["aggregate"]["jobs"], 5)
+        self.assertEqual(r["aggregate"]["verified"], 4)
+        self.assertEqual(r["infra_failures_excluded"], 0)
+
+    def test_executed_unit_rules(self):
+        # opencode zero-token + wall_s>0 = provider death signature
+        self.assertFalse(mod._executed(self._rec(
+            ok=False, fail="missing_artifact", input_tokens=0,
+            output_tokens=0, wall_s=18.0)))
+        # provider_* reason excluded even when tokens flowed (mid-run
+        # provider death after partial work)
+        self.assertFalse(mod._executed(self._rec(
+            ok=False, fail="provider_quota")))
+        # the persisted provider_error field alone must NOT exclude a
+        # record whose stronger failure_reason says it executed
+        self.assertTrue(mod._executed(self._rec(
+            ok=False, fail="tool_denial:mcp_raw", tool_denials=1,
+            provider_error="provider_auth")))
+        # non-token-reporting executors keep the wall_s rule — l0/devin
+        # arms legitimately record zero tokens
+        self.assertTrue(mod._executed(self._rec(
+            ok=False, fail="missing_artifact", executor="devin",
+            input_tokens=0, output_tokens=0, wall_s=18.0)))
+        # verifier pass is always evidence
+        self.assertTrue(mod._executed(self._rec(ok=True)))
+
+    def test_denial_and_infra_counted_separately(self):
+        good = [self._rec() for _ in range(5)]
+        denial = self._rec(ok=False, fail="wrong_stage:job=S3 lane=S1",
+                           wall_s=0.0, input_tokens=0,
+                           output_tokens=0, artifact_landed=False,
+                           verifier_pass=False)
+        death = self._rec(ok=False, fail="provider_no_route",
+                          input_tokens=0, output_tokens=0, wall_s=12.0)
+        r = mod.review(stage_state("S0"), good + [denial, death])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["admission_denials_excluded"], 1)
+        self.assertEqual(r["infra_failures_excluded"], 1)
+
     def test_s1_rejects_invalid_human_watch_values(self):
         for value in (float("nan"), float("inf"), -1, True, "watched"):
             with self.subTest(value=value):

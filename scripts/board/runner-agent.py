@@ -1991,9 +1991,10 @@ def finish_opencode_lane(cid: str, ent: dict, card: dict) -> tuple:
             m["failure_reason"] = None if m["verifier_pass"] else \
                 ("mutating_command" if audit["mutating_commands"]
                  else "tool_denial" if audit["denials"]
-                 else "missing_artifact" if art_path and not landed
-                 else "unverified_exit" if art_path
-                 else "no_artifact_declared")
+                 else audit.get("provider_error")
+                 or ("missing_artifact" if art_path and not landed
+                     else "unverified_exit" if art_path
+                     else "no_artifact_declared"))
             lg.record_metric(m)
         except Exception:
             pass  # ledger is best-effort; usage.json is the contract copy

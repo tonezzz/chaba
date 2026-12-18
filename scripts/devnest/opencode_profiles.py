@@ -517,6 +517,7 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
               "cache_read": 0, "cache_write": 0}
     tools, denials, mutating, peeks, writes = [], [], [], [], []
     write_violations = 0
+    errors = []
     allow = set(env.get("mcp_allowlist") or [])
     builtin = set((prof.get("tools") or {}).keys())
     # file-mode artifact profiles legitimately write the declared
@@ -531,6 +532,17 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
         try:
             ev = json.loads(line)
         except Exception:
+            continue
+        if ev.get("type") == "error":
+            # fatal session error event — provider/routing deaths land
+            # here (APIError statusCode 401/403/404/429, ProviderAuthError)
+            err = ev.get("error") or {}
+            data = err.get("data") or {}
+            errors.append({
+                "name": err.get("name"),
+                "message": str(data.get("message") or "")[:300],
+                "status_code": data.get("statusCode"),
+                "is_retryable": data.get("isRetryable")})
             continue
         part = ev.get("part") or ev
         tok = part.get("tokens")
@@ -568,7 +580,10 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
     return {"tokens": tokens, "tool_calls": tools, "denials": denials,
             "mutating_commands": mutating, "verifier_peeks": peeks,
             "write_attempts": writes,
-            "write_violations": write_violations}
+            "write_violations": write_violations,
+            "errors": errors,
+            "provider_error": lane_gate.shadow_eval.provider_error_kind(
+                errors) or None}
 
 
 def _git_status() -> set:
@@ -771,6 +786,12 @@ def classify_failure_reason(audit: dict, scope_new: list, denials: int,
         return "tool_denial"
     if exit_code == -2:
         return "timeout"
+    pv = audit.get("provider_error")
+    if pv and not verifier_pass:
+        # provider/routing death — infra, not stage evidence
+        # (_executed() excludes provider_*; card
+        # ops-lane-gate-provider-auth-evidence)
+        return pv
     if not landed:
         return "missing_artifact"
     if exit_code not in (0, None) and not verifier_pass:
@@ -1165,6 +1186,8 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
     if fr == "unverified_exit" and needs_independent:
         fr = None
     m["failure_reason"] = fr
+    if audit.get("provider_error"):
+        m["provider_error"] = audit["provider_error"]
     pending_review = needs_independent and not fr
     if observer:
         print(json.dumps({"job": env["id"], "verdict": verdict.get("verdict"),
@@ -1196,6 +1219,7 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
            "write_violations": audit.get("write_violations"),
            "mutating": audit["mutating_commands"],
            "verifier_peeks": audit["verifier_peeks"],
+           "provider_error": audit.get("provider_error"),
            "scope_violations": scope_new, "metric": m,
            "mcp_rendered": man.get("mcp_rendered")}
     (rd / "run.json").write_text(json.dumps(run, indent=1))
