@@ -1,7 +1,7 @@
 id: gdrive-s2g-mirror-copies-only-latest-sna-ab6210
 title: gdrive s2g mirror copies only latest snapshot — home tier (65G) never leaves sdb
-column: doing
-updated: 2026-12-18 16:50
+column: review
+updated: 2026-12-18 16:56
 brief: 'Found during backup-second-copy-sdb (OPS-2402): restic-gdrive-mirror leg S2G runs `restic copy latest` per
   repo — latest always resolves to the DAILY critical snapshot (03:30), so the weekly home snapshot (Sun 02:00,
   ~65GiB = all of $HOME minus excludes) is NEVER mirrored to rclone:gdrive:chaba-restic/tony-dell. Same reason dell-restic-offsite-copy
@@ -86,9 +86,22 @@ comms:
     copy_tags=critical,lab,home: per-tag copy --tag t latest + per-tag forget + single prune. Verified live on tony-dell
     via throwaway rt-test gdrive repo (3 tags mirrored, idempotent re-run, purged). Deploys via exec-checkout sync
     post-merge; first run tonight 06:45 uploads ~66GiB home snap '
+- at: 2026-12-18 16:56
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261218-163557-verify-on-tony-dell-restic-r-r/transcript.json
+    | devin-task-20261218-1'
+- at: 2026-12-18 16:56
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 16:56
+  from: chaba
+  text: pushed dispatch/20261218-163557-verify-on-tony-dell-restic-r-r to origin
+- at: 2026-12-18 16:56
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797585998
   lane: devin
   lane_source: fallback
@@ -96,6 +109,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261218-163557-verify-on-tony-dell-restic-r-r
+  result: 'exit=0 share/devin-dispatch/tasks/20261218-163557-verify-on-tony-dell-restic-r-r/transcript.json | devin-task-20261218-163557-verify-on-tony-dell-restic-r-r.service:
+    Consumed 58.229s CPU time over 14min 59.610s wall clock time, 728.3M memory peak.'
+  verified: true
 claim:
   since: 2026-12-18 16:35
-  session: 20261218-163557-verify-on-tony-dell-restic-r-r
+review_kind: verify
