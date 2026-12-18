@@ -1,6 +1,6 @@
 id: ops-mddb-write-storm
 title: MDDB cms write storm — ssot-mddb-sync retry flood wedging /v1/add
-column: backlog
+column: doing
 updated: 2026-12-18 21:45
 priority: high
 tags:
@@ -87,13 +87,20 @@ comms:
 - at: 2026-12-18 21:45
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: con01
+  text: claimed
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797605043
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-18 21:45
