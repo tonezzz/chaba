@@ -1,0 +1,38 @@
+id: served-checkout-divergence-idc03
+title: 'idc03 served checkout diverged: 258 behind / 1936 ahead of origin/master — board-api running pre-OPS-2612
+  code'
+column: backlog
+updated: 2026-12-18 14:18
+tags:
+- incident
+- single-writer
+- idc03
+spec: 'Found 2026-12-18 while fixing set-short-leg-feasibility lane_envelope deadlock.
+
+
+  State (verified via git fetch on idc03:~/CascadeProjects/chaba-tony-dell):
+
+  - HEAD ca036113db4 is 258 commits BEHIND origin/master and 1936 commits AHEAD
+
+  - ae48b53 (OPS-2612 lane-routing fix, merged 2026-12-16) is MISSING from HEAD — running chaba-board-api.service
+  therefore lacks _drop_stale_lane_envelope, so /card-set cannot clear stale lane_envelopes
+
+  - Working tree also has modified files (docs/reports/assessments/*.md)
+
+
+  Suspected cause: kanban-commit auto-committer stacking local commits while git-safe-pull/git-safe-push fails (non-fast-forward
+  loop), or a second writer. Check journal for chaba-kanban-commit / git-safe-push errors on idc03.
+
+
+  Impact: the single-writer checkout is split-brain — card YAML edits via board-api commit locally but may never
+  reach origin; dispatch worktrees branching off origin/master will not see them; board-api code is ~2 days stale.
+
+
+  Done when: divergence explained, served checkout rebased/pushed to converge with origin/master (or divergence
+  resolved per single-writer runbook), board-api restarted on current code, and OPS-2612 envelope-drop verified
+  working via /card-set.'
+ref: OPS-0084
+comms:
+- at: 2026-12-18 14:18
+  from: tony
+  text: card captured via board-api
