@@ -1,0 +1,17 @@
+id: dr80-us-stock-screen
+title: DR80 US-stock screen — the tradeable THB US-equity lane has zero signal
+column: backlog
+updated: 2026-12-18 16:50
+brief: 'Coverage gap found in TG report audit (BEN-2588): Paotang/Krungthai DR80 gives ~20 US mega-caps tradable
+  in THB on the SET board, but no screen/signal exists for them. Build path: (1) fetch DR price history — DRs trade
+  on SET so siamchart/yahoo SETDR tickers likely work (verify symbol format first); (2) replicate the buy-zone screen
+  (close>SMA200 & r5<=0) on the ~20 names; (3) shadow via set_trail_overlay pattern. Note DR liquidity is thin —
+  ladder rungs may not fill realistically; flag as advisory-only until fill data exists.'
+priority: medium
+spec: verify DR ticker symbols + data source; fetch daily bars; screen replica; shadow ledger. Card the data-source
+  verification as step 0.
+ref: MED-0122
+comms:
+- at: 2026-12-18 16:50
+  from: tony
+  text: card captured via board-api
