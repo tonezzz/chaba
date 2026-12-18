@@ -1,7 +1,7 @@
 id: trl-sweep-job
 title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
 column: review
-updated: 2026-12-19 00:59
+updated: 2026-12-19 01:00
 brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
   trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
   exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
@@ -29,7 +29,7 @@ action:
   attempts: 1
   task_id: 20261219-004525-on-idc03-ansible-playbooks-tra
   result: 20261219-004525-on-idc03-ansible-playbooks-tra finished (inactive) — see `devin-dispatch logs 20261219-004525-on-idc03-ansible-playbooks-tra`
-  merge_pending: true
+  verified: true
 ref: OPS-2599
 comms:
 - at: 2026-12-15 19:24
@@ -113,6 +113,20 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-004525-on-idc03-ansible-playbooks-tra,
     branch dispatch/20261219-004525-on-idc03-ansible-playbooks-tra'
+- at: 2026-12-19 01:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 01:00
+  from: chaba
+  text: pushed dispatch/20261219-004525-on-idc03-ansible-playbooks-tra to origin
+- at: 2026-12-19 01:00
+  from: chaba
+  text: dispatch/20261219-004525-on-idc03-ansible-playbooks-tra already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 01:00
+  from: local
+  text: 'pub milestone: card finish: trl-sweep-job on idc03 — finished (inactive) → review — finished (inactive)
+    → review [evt-b163885f2f241918]'
 claim:
   since: 2026-12-19 00:44
 review_kind: verify
