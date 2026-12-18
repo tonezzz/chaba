@@ -1,7 +1,7 @@
 id: ops-mddb-watchdog-write-probe
 title: 'mddb-cms-wedge-watchdog: add write-latency canary (health=200 masked a dead write path)'
 column: doing
-updated: 2026-12-19 04:49
+updated: 2026-12-19 04:53
 priority: medium
 tags:
 - mddb
@@ -48,6 +48,13 @@ comms:
     key upsert, curl --max-time 10s), embed queue depth via GET /v1/vector-stats (same endpoint embed-probe reads),
     both folded into existing fail->alert->gated-restart episode logic + deduped queue-saturation alert on mddb-cms-wedge-alert
     card. live :11027 verified reachable; /v1/add 200 in ~1s, queue depth currently 0/4000.'
+- at: 2026-12-19 04:53
+  from: devin
+  text: 'DONE — commit 0b36e8053dd on dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms. cms-wedge-watchdog.py
+    now runs 3 probes per 2min run: GET /health, POST /v1/add canary to collection mddb-cms-wedge-watchdog (fixed
+    key upsert, curl --max-time 10s, no skipEmbeddings), GET /v1/vector-stats for cms embed-queue depth. Either
+    probe failing drives the existing alert->gated-restart episode; queue depth>=3000 posts deduped EMBED QUEUE
+    SATURATED on mddb-cms-wedge-alert, <500 DRAINED; depth rides every'
 action:
   type: dispatch
   status: running
