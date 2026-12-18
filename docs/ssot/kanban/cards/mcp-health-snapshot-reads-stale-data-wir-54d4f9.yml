@@ -1,0 +1,53 @@
+id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
+title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
+column: backlog
+updated: 2026-12-18 17:51
+tags:
+- monitoring
+- mcp-health
+- staleness
+- watchdog
+spec: 'Root cause verified 2026-12-18: mcp-health-snapshot.timer (tony-omen, 15min, healthy) runs scripts/mcp-health-snapshot.mjs
+  which calls get_health_status — a pure READ of the latest row per service in Postgres health_checks. The only
+  writer is check_health (mcp-servers/mcp-health/server.js:1484 INSERT), which nothing schedules. Last health_checks
+  write: 2026-11-15. For ~a month the snapshot re-read frozen rows, reported the same 12 ''failing'' services, and
+  posted identical inbox alerts every 6h (~120 of them). Reader-green/writer-dead — same failure class as OPS-0084
+  served-checkout divergence.
+
+
+  Two changes:
+
+
+  1. Make the snapshot self-refreshing. In scripts/mcp-health-snapshot.mjs replace/augment the get_health_status
+  call with check_health (it inserts health_checks rows and returns results — verify its response shape includes
+  per-service status; server.js case at ~line 1424). Cadence concern: 132 services with curl timeouts every 15min
+  may be heavy — implement quick_health (critical-only, ~line 2275) on the 15min tick and a full check_health on
+  an hourly tick (e.g. gate by minute-of-hour or a second timer), OR measure first and pick. Keep the existing inbox-alert-on-failure
+  behavior and 6h repeat suppression.
+
+
+  2. Freshness watchdog — the class-fix. Add an assertion that max(timestamp) in health_checks is younger than ~2x
+  the snapshot cadence (e.g. <45min). Options: extend scripts/audit-hosts.py (it already probes hosts), or a tiny
+  declared job in ssot.jobs.yml + generated unit. On violation: board card or inbox alert naming the stale table.
+  This catches ANY future reader-green/writer-dead pipeline, not just this one.
+
+
+  Done when: (a) snapshot writes fresh health_checks rows on schedule — verify by surface: SELECT max(timestamp)
+  FROM health_checks on tony-dell postgres before/after a tick; (b) get_health_status returns last_checked within
+  the last hour for healthy services; (c) freshness watchdog exists, is declared in ssot.jobs.yml/ssot.audit.hosts.yml,
+  and fires on a simulated stale table (test by inserting an old row or temporarily pointing at a stale DB — document
+  the test); (d) run audit-hosts.py --host tony-omen (and dell if touched) clean. Follow ansible-first: units go
+  through ssot.jobs.yml render path, not hand-installed units.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: queued
+  queued_at: 1797591063
+note: Spawned from host-status investigation 2026-12-18. ~120 identical stale alerts posted to focus inbox over
+  the last month — worth a sweep note that those inbox entries are noise, not 120 incidents.
+ref: AUD-0130
+comms:
+- at: 2026-12-18 17:51
+  from: devin
+  text: card captured via board-api
