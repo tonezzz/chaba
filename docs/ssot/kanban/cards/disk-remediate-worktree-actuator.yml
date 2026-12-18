@@ -1,7 +1,7 @@
 id: disk-remediate-worktree-actuator
 title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
-column: doing
-updated: 2026-12-18 17:50
+column: review
+updated: 2026-12-18 17:55
 brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
   dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
   or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
@@ -20,12 +20,15 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797589939
   runner: tony-dell
   repo: chaba
   attempts: 1
   task_id: 25691218-173915-two-changes-1-scripts-ops-git-
+  result: 'exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-173915-two-changes-1-scripts-ops-git-.service:
+    Consumed 2min 38.506s CPU time over 11min 51.459s wall clock time, 1.5G memory peak, 673.1M memory swap peak.'
+  verified: true
 ref: OPS-0117
 comms:
 - at: 2026-12-18 16:20
@@ -73,6 +76,29 @@ comms:
     WT_GC_DISPATCH_RETAIN_DAYS=3, and WT_GC_SAFE_ONLY=1 mode. disk-remediate.yml gained a T2 step gated on level
     high|crit + apply: always dry-run-projects WOULD-RM + reclaim first, applies safe-only pass; dirty/unmerged
     stay human-escalated. Verified on idc02 (--check, level=crit): 24'
+- at: 2026-12-18 17:55
+  from: tony-dell
+  text: 'finished (ok): exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-173915-two-changes-1-scripts-'
+- at: 2026-12-18 17:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 17:55
+  from: chaba
+  text: pushed dispatch/25691218-173915-two-changes-1-scripts-ops-git- to origin
+- at: 2026-12-18 17:55
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 17:55
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 17:55
+  from: chaba
+  text: auto-merged 72a98657 (dispatch/25691218-173915-two-changes-1-scripts-ops-git-) → origin/master
+- at: 2026-12-18 17:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-173915-two-changes-1-scripts-ops-git-,
+    branch dispatch/25691218-173915-two-changes-1-scripts-ops-git-'
 claim:
   since: 2026-12-18 17:38
-  session: 25691218-173915-two-changes-1-scripts-ops-git-
+review_kind: verify
