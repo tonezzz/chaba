@@ -1,7 +1,7 @@
 id: gmail-oauth-publish-consent-screen
 title: Publish Google OAuth consent screen (project 517766007004) — stop 7-day refresh-token expiry
 column: done
-updated: 2026-12-18 18:30
+updated: 2026-12-18 18:33
 brief: 'Gmail + calendar OAuth tokens keep dying every ~7 days because the OAuth consent screen for GCP project
   517766007004 (gen-lang-client) is in Testing mode. Tokens minted 2026-12-05/06 died 2026-12-13 (invalid_grant);
   calendar token died twice in Oct for the same reason. FIX: GCP console > APIs & Services > OAuth consent screen
@@ -48,6 +48,12 @@ comms:
   text: 'CLOSED: verified 2026-12-18 — Gmail token refreshes OK on tony-dell + idc03 (mailbox 73,150 msgs). NOTE:
     ada-google-calendar-token on tony-dell is currently dead (400 invalid_grant — its own 7-day cycle died before
     publishing). Needs one more calendar re-consent via google-calendar-auth.py; publishing prevents recurrence.'
+- at: 2026-12-18 18:33
+  from: devin
+  text: 'FOLLOW-UP DONE 2026-12-18: calendar token was also dead (died on its 7-day cycle before publish). Tony
+    re-consented; ada-google-calendar-token.json re-minted and verified on tony-dell, mn01, tony-omen, idc03 — all
+    refresh OK, 17 calendars visible each. google-calendar-auth.py gained --code/--host-repeat (commit 922e10f504f).
+    Both OAuth lanes now durable post-publish.'
 requests:
 - id: publish-the-oauth-consent-screen-for-gcp-67fe61
   ask: 'Publish the OAuth consent screen for GCP project 517766007004 (gen-lang-client): console.cloud.google.com
