@@ -1,7 +1,7 @@
 id: trl-sweep-job
 title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
 column: backlog
-updated: 2026-12-15 19:55
+updated: 2026-12-18 12:13
 brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
   trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
   exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
@@ -23,6 +23,8 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
+  status: queued
+  queued_at: 1797570787
 ref: OPS-2599
 comms:
 - at: 2026-12-15 19:24
@@ -34,3 +36,7 @@ comms:
     flags >50% of mapped cards as stalled, collapse stages 1-5 into a single ''eval'' stage and file a card noting
     the process overhead is exceeding its value. Guardrail against TRL becoming the bureaucracy it was designed
     to prevent.'
+- at: 2026-12-18 12:13
+  from: devin
+  text: queued for processing
+claim: {}
