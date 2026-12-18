@@ -1,7 +1,7 @@
 id: dell-usb-camera-integration
 title: Integrate tony-dell USB webcam into camera stack
 column: backlog
-updated: 2026-12-18 08:45
+updated: 2026-12-18 08:49
 brief: Verified USB cam capability report saved to lesson-b15cae6063c3; needs scope decision + prod wiring on dell/omen.
 priority: medium
 tags:
@@ -44,6 +44,15 @@ comms:
   from: devin
   text: 'raised request which-scope-should-i-wire-for-the-dell-u-86ea65: Which scope should I wire for the dell
     USB camera? Verified capability report: lesson-b15cae6063c3.'
+- at: 2026-12-18 08:49
+  from: devin
+  text: 'Flexible-placement design (verified 2026-12-18): go2rtc producer fallback works — a stream with [exec:false,
+    exec:ffmpeg v4l2...] served frames from the 2nd producer. So consumers should reference ONLY the stream name
+    desk_usb_cam on omen go2rtc (or the HA entity), never /dev/videoX or a host IP.
+
+
+    Producer contract per host: serve desk_usb_cam as H.264 RTSP + frame.jpeg (+HLS). On omen = add producer to
+    existing go2rtc.yaml; on dell/other Linux USB hosts = minimal dedicated go2rtc unit (binary a'
 requests:
 - id: which-scope-should-i-wire-for-the-dell-u-86ea65
   ask: 'Which scope should I wire for the dell USB camera? Verified capability report: lesson-b15cae6063c3.'
