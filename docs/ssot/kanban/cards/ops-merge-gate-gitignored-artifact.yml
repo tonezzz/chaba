@@ -1,0 +1,23 @@
+id: ops-merge-gate-gitignored-artifact
+title: merge-sweep false-fails report lanes whose artifact is gitignored
+column: backlog
+updated: 2026-12-18 14:14
+priority: high
+tags:
+- dispatch
+- merge-sweep
+- bug
+spec: '2026-12-15 OPS-2558 paid canary: profile run VERIFIED (exit=0, held-out verifier PASS, artifact sha256 recorded)
+  but evals/opencode-lane/out/ is gitignored so the session branch has nothing to merge. merge-sweep read nothing-committed
+  as failure -> card failed -> re-armed queued -> retried overnight: 7 cheap missing_artifact fails + one $6.80
+  executor_error inference run. The merge gate must recognize gitignored-artifact lanes: for executor=opencode:profile-run
+  with artifact_landed=true + verifier pass + profile-verified.json present, verified=true regardless of commit
+  delta — the artifact IS the deliverable (worktree + taskdir/artifact.out). Done: a verified profile-run card closes
+  to review/done without needing a merge; no retry loop.'
+action:
+  type: manual
+ref: OPS-0082
+comms:
+- at: 2026-12-18 14:14
+  from: devin
+  text: card captured via board-api
