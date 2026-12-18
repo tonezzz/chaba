@@ -17,7 +17,7 @@ first row of a doc is anchored on the ยอดยกมา brought-forward bala
 Idempotent: rebuilds the txns table each run (docs are few thousand rows).
 Usage: bank-tx-index.py [--alerts-only|--statements-only]
 """
-import json, re, sqlite3, sys
+import calendar, json, re, sqlite3, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -244,6 +244,366 @@ def parse_kbank_legacy_statements():
                 "source": "statement", "doc": f"{path}#L{ln}",
                 "period": period}
             prev_bal = bal
+
+
+# ---- Bangkok Bank CreditAdvice (BIZ iBanking transfer advices) ----
+# One txn per PDF: money OUT of the masked BBL sending account to an
+# external receiving account. English field labels survive pdftotext;
+# the Thai labels are font-mojibake and unused. The TC_* terms docs in
+# the same bank bucket lack the field block -> yield nothing.
+BBL_STMT_REF = re.compile(r"Bank Reference No\.\s*:?\s*(\d+)")
+BBL_STMT_SEND = re.compile(r"Sending Account No\.\s*:?\s*(\S+)")
+BBL_STMT_RECV = re.compile(r"Receiving Account No\.\s*:?\s*(\S+)")
+BBL_STMT_BANK = re.compile(r"Beneficiary Bank\s*:\s*(\S+)")
+BBL_STMT_DATE = re.compile(r"Payment Date\s*:\s*(\d{2}/\d{2}/\d{4})")
+BBL_STMT_AMT = re.compile(r"Net Amount[^:\n]*:\s*([\d,]+\.\d{2})")
+BBL_STMT_BEHALF = re.compile(r"on behalf of\s+(.+?)\s*:-", re.I)
+
+
+def parse_bbl_statements():
+    """Yield txn dicts from bangkokbank CreditAdvice PDFs (one outbound
+    BIZ iBanking transfer per doc)."""
+    if not PDF_DB.exists():
+        return
+    con = sqlite3.connect(PDF_DB)
+    rows = con.execute(
+        "SELECT f.path, f.text FROM fts f JOIN docs d ON f.path=d.path "
+        "WHERE d.bank='bangkokbank' AND d.status='ok'").fetchall()
+    con.close()
+    for path, text in rows:
+        if "Bank Reference No." not in text:
+            continue
+        ref_m = BBL_STMT_REF.search(text)
+        send_m = BBL_STMT_SEND.search(text)
+        amt_m = BBL_STMT_AMT.search(text)
+        date_m = BBL_STMT_DATE.search(text)
+        if not (ref_m and send_m and amt_m and date_m):
+            continue
+        recv_m = BBL_STMT_RECV.search(text)
+        bank_m = BBL_STMT_BANK.search(text)
+        bank_tok = bank_m.group(1).strip() if bank_m else ""
+        bank_slug = TC_BANK_NORM.get(bank_tok.lower(), bank_tok)
+        cp = f"{bank_slug}:{recv_m.group(1)}" if recv_m else bank_slug
+        behalf = BBL_STMT_BEHALF.search(text)
+        who = re.sub(r"\s+", " ", behalf.group(1)).strip() if behalf else ""
+        desc = "BIZ iBanking transfer" + \
+            (f" on behalf of {who}" if who else "")
+        d, mo, y = date_m.group(1).split("/")
+        yield {
+            "bank": "bangkokbank", "account": send_m.group(1)[:60],
+            "posted_date": f"{y}-{mo}-{d}", "value_date": f"{y}-{mo}-{d}",
+            "description": desc[:200], "channel": "CreditAdvice",
+            "counterparty": cp[:200], "debit": num(amt_m.group(1)),
+            "credit": 0.0, "balance": None, "source": "statement",
+            "doc": f"bblref:{ref_m.group(1)}", "period": ""}
+
+
+# ---- KKP (Kiatnakin Phatra) DEP002 deposit-account statements ----
+# 'STATEMENT OF DEPOSIT ACCOUNT': one row per TRN-code entry —
+#   DD/MM/YYYY  CODE  [debit] [credit] balance br-code channel
+# The amount sits in either the debit or credit column; direction is
+# resolved by running-balance delta like the kasikorn parser. DEP008
+# (dormant-fee notice), ICARDPR and account-form docs lack the
+# statement marker -> skipped.
+KKP_STMT_GATE = "STATEMENT OF DEPOSIT ACCOUNT"
+KKP_ACCT_RE = re.compile(r"เลขที่บัญชี\s+(\d{6,})")
+KKP_ACCT_RE_EN = re.compile(r"\b(\d{10})\b")
+KKP_PERIOD_RE = re.compile(
+    r"\b(\d{1,2})\s+(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)"
+    r"\s+(\d{4})\b")
+KKP_ROW_RE = re.compile(r"^\s*(\d{1,2}/\d{1,2}/\d{4})\s+([A-Z/]{1,4})\s*(.*)$")
+KKP_NUM_RE = re.compile(r"(-?[\d,]+\.\d{2})")
+KKP_MONTH = {"JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6,
+             "JUL": 7, "AUG": 8, "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12}
+KKP_TRN_DESC = {
+    "B/F": "Balance Forward", "INT": "Interest", "ADJ": "Adjustment",
+    "CDP": "Cash Deposit", "TRF": "Inward Fund Transfer",
+    "BAJ": "Backdate Adjustment", "XDP": "Deposit by Transfer",
+    "XWD": "Withdrawal by Transfer", "COR": "Error Correction",
+    "HQD": "House Cheque Deposit", "QWD": "Withdrawal by Cash/Cheque",
+    "XWC": "Closing by Transfer", "CQD": "Local Cheque Deposit",
+    "RTC": "Cheque Return", "CWC": "Closing by Cash",
+    "XDN": "Deposit by Transfer (No Book)",
+    "XWN": "Withdrawal by Transfer (No Book)", "COM": "Fee Charge",
+    "REV": "Void Bill Payment", "TAX": "Tax", "PPI": "PromptPay In"}
+# codes that move money OUT when the balance delta can't decide
+KKP_TRN_DEBIT = {"COM", "TAX", "XWN", "XWD", "QWD", "RTC", "XWC",
+                 "CWC", "REV"}
+
+
+def parse_kkp_statements():
+    """Yield txn dicts from kkp DEP002 'Statement of Deposit Account'
+    PDFs (bank='kkp', status='ok')."""
+    if not PDF_DB.exists():
+        return
+    con = sqlite3.connect(PDF_DB)
+    rows = con.execute(
+        "SELECT f.path, f.text FROM fts f JOIN docs d ON f.path=d.path "
+        "WHERE d.bank='kkp' AND d.status='ok'").fetchall()
+    con.close()
+    for path, text in rows:
+        if KKP_STMT_GATE not in text:
+            continue
+        acct = ""
+        am = KKP_ACCT_RE.search(text)
+        if am:
+            acct = am.group(1)
+        else:
+            am = KKP_ACCT_RE_EN.search(text[:4000])
+            if am:
+                acct = am.group(1)
+        pm = KKP_PERIOD_RE.search(text)
+        period = (f"{pm.group(3)}-{KKP_MONTH[pm.group(2)]:02d}"
+                  if pm else "")
+        prev_bal = None
+        for ln, line in enumerate(text.splitlines()):
+            r = KKP_ROW_RE.match(line)
+            if not r:
+                continue
+            dts, code, rest = r.groups()
+            nums = KKP_NUM_RE.findall(rest)
+            if code == "B/F":
+                if nums:
+                    prev_bal = num(nums[-1])
+                continue
+            if len(nums) < 2:
+                continue  # zero-amount rows carry only the balance
+            bal = num(nums[-1])
+            amounts = [num(x) for x in nums[:-1]]
+            amt = amounts[0]
+            if len(amounts) > 1 and prev_bal is not None:
+                # both debit+credit columns filled — pick the leg that
+                # explains the balance delta
+                delta = round(bal - prev_bal, 2)
+                amt = min(amounts, key=lambda a: abs(abs(delta) - a))
+            debit = credit = 0.0
+            if prev_bal is not None:
+                delta = round(bal - prev_bal, 2)
+                if delta > 0:
+                    credit = amt
+                elif delta < 0:
+                    debit = amt
+                else:
+                    if code in KKP_TRN_DEBIT:
+                        debit = amt
+                    else:
+                        credit = amt
+            else:
+                if code in KKP_TRN_DEBIT:
+                    debit = amt
+                else:
+                    credit = amt
+            d, mo, y = dts.split("/")
+            posted = f"{y}-{int(mo):02d}-{int(d):02d}"
+            desc = f"{code} {KKP_TRN_DESC.get(code, '')}".strip()
+            chan = rest.split()[-1] if rest.split() else ""
+            yield {
+                "bank": "kkp", "account": acct,
+                "posted_date": posted, "value_date": posted,
+                "description": desc[:200], "channel": chan[:60],
+                "counterparty": "", "debit": debit, "credit": credit,
+                "balance": bal, "source": "statement",
+                "doc": f"{path}#L{ln}", "period": period}
+            prev_bal = bal
+
+
+# ---- Thanachart Securities (TNS) statement docs ----
+# bank='thanachart-sec'/'thanachartsec' ok-docs triage:
+#   'Monthly Statement of Account' (M007)         -> cash-movement
+#     aggregates per account (deposit/withdrawal, sell/buy, interest,
+#     lending/borrowing fees)
+#   'Cash Deposit / Cash Withdrawal Slip' (D021)  -> single cash txn
+#   'Confirmation Note / Receipt / Tax Invoice'
+#     (D007/D008)                                 -> net cash settlement
+# Skipped as non-statement: M008 WHT certificates (ภ.ง.ด.), D024
+# securities transfer slips (shares, no cash), D029 personal-data
+# change notices, TSD_* letters, thanachartsec research/factsheet docs.
+TNS_ACCT_RE = re.compile(r"เลขที่บัญชี\s+(\d{2}-\d{6}-\d)")
+# confirmation/slip docs put the account on the 'Account No.' line;
+# the oldest D007s put it beside the Confirmation Note title instead
+TNS_ACCT_RE_EN = re.compile(r"Account No\.?\s+(\d{2}-\d{6}-\d|\d{6}-\d)")
+TNS_ACCT_RE_ANY = re.compile(r"\b(\d{2}-\d{6}-\d)\b")
+TNS_DOCNO_RE = re.compile(r"\b((?:CN|DN)-20\d{6}-\d+)\b")
+TNS_SETTLE_DATE = re.compile(r"วันที่ครบกำหนดชำระเงิน\s+(\d{2}/\d{2}/\d{4})")
+TNS_TRADE_DATE = re.compile(r"วันที่ซื้อ/ขาย\s+(\d{2}/\d{2}/\d{4})")
+TNS_NET_PAID = re.compile(r"ลูกค้าจ่ายเงินสุทธิ\s+(-?[\d,]+\.\d{2})")
+TNS_NET_PAID_EN = re.compile(r"Net Customer Paid\s+(-?[\d,]+\.\d{2})")
+TNS_NET_RECV = re.compile(r"ลูกค้ารับเงินสุทธิ\s+(-?[\d,]+\.\d{2})")
+TNS_NET_RECV_EN = re.compile(r"Net Customer Received\s+(-?[\d,]+\.\d{2})")
+TNS_CASH_CF = re.compile(r"Cash Balance C/F\s+(-?[\d,]+\.\d{2})")
+TNS_SLIP_RE = re.compile(
+    r"(\d{2}-\d{6}-\d|\d{6}-\d)\s+.*?(ฝาก\s*/\s*Deposit|ถอน\s*/\s*Withdrawal)"
+    r"\s+(.*?)\s+(\d{2}/\d{2}/\d{4})\s+(-?[\d,]+\.\d{2})\s*$")
+TNS_MONTH_RE = re.compile(r"For the Month of\s+(\d{2})/(\d{4})")
+TNS_NUM3_RE = re.compile(
+    r"(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s*$")
+TNS_EN_LABEL_RE = re.compile(r"^[A-Za-z][A-Za-z /&()+\-']{2,70}$")
+
+
+def _dmy_d(s):
+    """'DD/MM/YYYY' -> 'YYYY-MM-DD'."""
+    d, mo, y = s.split("/")
+    return f"{y}-{int(mo):02d}-{int(d):02d}"
+
+
+def _tns_doc_period(iso):
+    return iso[:7] if iso else ""
+
+
+def _parse_tns_confirmation(path, text):
+    """D007/D008 trade confirmation -> one row: net cash settlement."""
+    am = (TNS_ACCT_RE.search(text) or TNS_ACCT_RE_EN.search(text)
+          or TNS_ACCT_RE_ANY.search(text))
+    if not am:
+        return []
+    acct = am.group(1)
+    nm = TNS_DOCNO_RE.search(text)
+    doc = f"tnsdoc:{nm.group(1)}" if nm else path
+    dm = TNS_SETTLE_DATE.search(text) or TNS_TRADE_DATE.search(text)
+    if not dm:
+        return []
+    posted = _dmy_d(dm.group(1))
+    paid_m = TNS_NET_PAID.search(text) or TNS_NET_PAID_EN.search(text)
+    recv_m = TNS_NET_RECV.search(text) or TNS_NET_RECV_EN.search(text)
+    paid = num(paid_m.group(1)) if paid_m else 0.0
+    recv = num(recv_m.group(1)) if recv_m else 0.0
+    if paid <= 0 and recv <= 0:
+        return []
+    cf = TNS_CASH_CF.search(text)
+    bal = num(cf.group(1)) if cf else None
+    return [{
+        "bank": "set", "account": acct, "posted_date": posted,
+        "value_date": posted,
+        "description": f"TNS trade confirmation {nm.group(1)}"
+                       if nm else "TNS trade confirmation",
+        "channel": "confirmation",
+        "counterparty": "", "debit": paid, "credit": recv,
+        "balance": bal, "source": "statement", "doc": doc,
+        "period": _tns_doc_period(posted)}]
+
+
+def _parse_tns_slip(path, text):
+    """D021 cash deposit/withdrawal slip -> one row."""
+    for line in text.splitlines():
+        m = TNS_SLIP_RE.search(line)
+        if not m:
+            continue
+        acct, ttype, detail, dts, amt_s = m.groups()
+        incoming = "Deposit" in ttype
+        amt = num(amt_s)
+        posted = _dmy_d(dts)
+        return [{
+            "bank": "set", "account": acct, "posted_date": posted,
+            "value_date": posted,
+            "description": ("Cash Deposit" if incoming
+                            else "Cash Withdrawal") + " slip",
+            "channel": "slip",
+            "counterparty": re.sub(r"\s+", " ", detail).strip()[:200],
+            "debit": 0.0 if incoming else amt,
+            "credit": amt if incoming else 0.0,
+            "balance": None, "source": "statement", "doc": path,
+            "period": _tns_doc_period(posted)}]
+    return []
+
+
+def _parse_tns_monthly(path, text):
+    """M007 Monthly Statement of Account -> one row per nonzero
+    cash-movement category per account (aggregates, not per-txn)."""
+    pm = TNS_MONTH_RE.search(text)
+    if not pm:
+        return []
+    period = f"{pm.group(2)}-{int(pm.group(1)):02d}"
+    last = calendar.monthrange(int(pm.group(2)), int(pm.group(1)))[1]
+    posted = f"{pm.group(2)}-{pm.group(1)}-{last:02d}"
+    out = []
+    acct = ""
+    in_cash = False
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        am = TNS_ACCT_RE.search(line)
+        if am:
+            acct = am.group(1)
+            in_cash = False
+        if "Cash Statement" in line:
+            in_cash = True
+        if in_cash and ("Cash Balance C/F" in line or "ยอดเงินยกไป" in line):
+            in_cash = False
+        if in_cash and "ยอดเงินยกมา" not in line and "B/F" not in line:
+            nm = TNS_NUM3_RE.search(line)
+            if nm:
+                in_v, out_v, _net = (num(x) for x in nm.groups())
+                if in_v or out_v:
+                    row_i = i
+                    desc = re.sub(r"\s+", " ",
+                                  line[:nm.start()]).strip(" /")
+                    j = i + 1
+                    if j < len(lines):
+                        nxt = lines[j].strip()
+                        if TNS_EN_LABEL_RE.match(nxt) and \
+                                not TNS_NUM3_RE.search(nxt):
+                            desc = f"{desc} / {nxt}".strip(" /")
+                            i = j
+                    out.append({
+                        "bank": "set", "account": acct,
+                        "posted_date": posted, "value_date": posted,
+                        "description": desc[:200],
+                        "channel": "monthly-statement",
+                        "counterparty": "",
+                        "debit": out_v, "credit": in_v,
+                        "balance": None, "source": "statement",
+                        "doc": f"{path}#L{row_i}", "period": period})
+        i += 1
+    return out
+
+
+def parse_tns_sec_statements():
+    """Yield txn dicts from statement-bearing thanachart-sec PDFs.
+
+    Content-gated per doc: monthly statements, cash deposit/withdrawal
+    slips and trade confirmations parse; WHT certificates, securities
+    transfer slips, data-change notices, letters and research docs
+    yield nothing."""
+    if not PDF_DB.exists():
+        return
+    con = sqlite3.connect(PDF_DB)
+    rows = con.execute(
+        "SELECT f.path, f.text FROM fts f JOIN docs d ON f.path=d.path "
+        "WHERE d.bank IN ('thanachart-sec','thanachartsec') "
+        "AND d.status='ok' ORDER BY f.path").fetchall()
+    con.close()
+    seen_docs = set()    # tnsdoc: numbers — re-downloads of same slip
+    seen_periods = set()  # M007 monthly statements dedupe on stmt month
+    for path, text in rows:
+        if "Monthly Statement of Account" in text:
+            got = _parse_tns_monthly(path, text)
+            # dedupe on the statement month (parsed period, else the
+            # YYYYMMDD embedded in the TNS_M007_ filename)
+            mk = got[0]["period"] if got else ""
+            if not mk:
+                fm = re.search(r"TNS_M007_(\d{4})(\d{2})\d{2}",
+                               path.rsplit("/", 1)[-1])
+                if fm:
+                    mk = f"{fm.group(1)}-{fm.group(2)}"
+            if mk:
+                if mk in seen_periods:
+                    continue
+                seen_periods.add(mk)
+            for tx in got:
+                yield tx
+        elif "Cash Deposit / Cash Withdrawal Slip" in text:
+            for tx in _parse_tns_slip(path, text):
+                if tx["doc"] in seen_docs:
+                    continue
+                seen_docs.add(tx["doc"])
+                yield tx
+        elif "Confirmation Note / Receipt / Tax Invoice" in text:
+            for tx in _parse_tns_confirmation(path, text):
+                if tx["doc"] in seen_docs:
+                    continue
+                seen_docs.add(tx["doc"])
+                yield tx
 
 
 # ---- K-CyberBanking alerts 2009-2011 (gmail harvest -> kbank-legacy.jsonl)
@@ -1286,6 +1646,9 @@ def main():
     if not alerts_only:
         stmt_iter = list(parse_statements() or [])
         stmt_iter += list(parse_kbank_legacy_statements() or [])
+        stmt_iter += list(parse_bbl_statements() or [])
+        stmt_iter += list(parse_kkp_statements() or [])
+        stmt_iter += list(parse_tns_sec_statements() or [])
         for tx in stmt_iter:
             con.execute(
                 "INSERT OR IGNORE INTO txns(bank,account,posted_date,value_date,"

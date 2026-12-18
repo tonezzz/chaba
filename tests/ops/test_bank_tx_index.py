@@ -289,5 +289,252 @@ class TestDedupeTxns(unittest.TestCase):
         self.assertEqual(self._count(), 1)
 
 
+# ---- statement-parser fixtures (synthetic/anonymized) ----
+
+BBL_CREDIT_ADVICE = """วันที่   25/02/2021
+
+The following transaction was made to your account via BIZ iBanking on behalf of TEST COMPANY LTD :-
+
+Bank Reference No.:                 1234567
+Sending Account No.:                 999-0-xxx000
+
+Beneficiary Bank:                      KBANK - Test Bank
+Receiving Account No.:           1234567890
+
+Payment Date:                           25/02/2021
+Net Amount (Bt.):                  1,234.00
+
+Transfer Reference:                  T99 000001
+"""
+
+BBL_TERMS_DOC = """Terms and Conditions of Bualuang iBanking.
+No transaction fields here — just legal text about fees and notices.
+"""
+
+KKP_DEP002 = """รายการเดินบัญชีเงินฝาก
+STATEMENT OF DEPOSIT ACCOUNT
+ประจำงวด / ณ วันที่                             01 MAY 2023
+PERIOD / AS OF
+เลขที่บัญชี                                      9998887777                                              สาขา                                         TEST
+ACCOUNT NO.                                                                                              BRANCH
+ชื่อบัญชี                                        นาย ทดสอบ ทดสอบ
+ACCOUNT NAME
+ยอดเงินคงเหลือ                                                                              0.00 ยอดเงินคงเหลือใช้ได้                                                          0.00
+BALANCE AVAILABLE                                                                                BALANCE AVAILABLE NET
+วันที่  รหัส รายการ เลขที่เช็ค รายการหัก บัญชี รายการเข้าบัญชี     ยอดเงินคงเหลือ     รหัสสาขา ช่องทาง/รหัสพนัก งาน
+DATE     TRN. CODE CHEQUE NO.      DEBIT           CREDIT       OUTSTANDING BALANCE BR. CODE CHANNEL/TELLER ID.
+01/04/2023     B/F                                                                   0.00     3
+05/04/2023             XDN                                                            1,000.00                                1,000.00                     1               KKAPI
+06/04/2023             XWN                                              400.00                                                             600.00                    1               KKAPI
+30/04/2023              INT                                                                              0.50                                   600.50                  3              DD4400
+"""
+
+KKP_DEP008_NOTICE = """เรื่อง การแจ้งสถานะบัญชีเงินฝาก / การแจ้งหักค่าธรรมเนียมรักษาบัญชีเงินฝากออมทรัพย์
+เรียน ท่านเจ้าของบัญชี
+บัญชีเงินฝากออมทรัพย์  KKP Start Saving      9998887777          30/09/2024              14.51                 24/11/2024                   50                   30/11/2024
+"""
+
+TNS_CONFIRMATION = """Confirmation Note / Receipt / Tax Invoice                                                                 99-999999-9
+Account No.
+วันที่ซื้อ/ขาย                                                                        10/01/2014
+วันที่ครบกำหนดชำระเงิน                                                                15/01/2014
+Settlement Date
+เลขที่เอกสาร
+CN-20140110-00123
+Document No.
+Cash Balance B/F                                                       500.00
+SE-00001               SE-ED                                      1,000                 1.0000               1,000.00      10.00          0.50         0.10          1.00                                                     1,011.60
+Total                          1,000
+Total Buy                     1,011.60
+Cash Balance C/F                             511.60
+ลูกค้ารับเงินสุทธิ               0.00
+Net Customer Paid              1,011.60
+"""
+
+TNS_SLIP = """ใบรับฝาก / ใบถอนเงินหลักประกัน
+Cash Deposit / Cash Withdrawal Slip
+เลขที่บัญชี      ประเภทบัญชี                  ประเภทธุรกรรม                                             รายละเอียด                    วันที่มีผล              จำนวนเงิน
+Account No.       Account Type                Transaction Type                                           Description                Effective Date              Amount
+999999-9         Cash Balance            ฝาก / Deposit                        ATS Test Bank                                                          02/02/2017                  30,000.00
+---------------------------------------------------------
+วันที่ 02/02/2017
+"""
+
+TNS_MONTHLY = """For the Month of           05/2018
+เลขที่บัญชี     99-999999-9                ประเภทบัญชี        Cash Balance                ผู้แนะนำการลงทุน Test
+รายงานแสดงยอดคงเหลือหลักทรัพย์และสัญญาซื้อขายล่วงหน้า
+Monthly Statement of Account
+รายงานการเคลื่อนไหวเงินในบัญชีและยอดคงเหลือ / Cash Statement
+สกุลเงิน                                    รายละเอียด                                           จำนวนเงิน / Cash Movement                                              ยอดคงเหลือ
+Currency                                    Description                                             IN              OUT                                                   Balance
+บาท           ยอดเงินยกมา                                                                                                                                                     100.00
+Baht          Cash Balance B/F
+รายการฝาก / ถอน                                                                        50,000.00                                         0.00                         50,000.00
+Deposit / Withdrawal
+ค่าขาย/ ค่าซื้อ                                                                          25,000.00               38,000.00                              -13,000.00
+Sell / Buy
+ดอกเบี้ยรับ / ภาษีหัก ณ ที่จ่าย                                                        0.00                                         0.00                         0.00
+Interest Received / W/H Tax
+ยอดเงินยกไป                                                                                                                                                     37,100.00
+Cash Balance C/F
+"""
+
+TNS_WHT = """หนังสือรับรองการหักภาษี ณ ที่จ่าย ตามมาตรา 50 ทวิ แห่งประมวลรัษฎากร
+เลขที่บัญชี XXX999-9
+จำนวนเงินที่จ่าย 260.66   ภาษีที่หักและนำส่งไว้ 39.10
+"""
+
+TNS_LETTER = """หนังสือแจ้งเปลี่ยนแปลงข้อมูลส่วนบุคคล
+เรียน    คุณ ทดสอบ ระบบ                                                                                    วันที่        15 มิถุนายน 2564
+เลขที่บัญชี   999999
+"""
+
+
+def _pdf_db(tmpdir, docs):
+    """docs: [(path, bank, text)] -> temp pdf-index.db; returns Path."""
+    db = Path(tmpdir) / "pdf-index.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE docs(path TEXT PRIMARY KEY, bank TEXT,"
+                " name TEXT, bytes INTEGER, status TEXT, textlen INTEGER)")
+    con.execute("CREATE TABLE fts(path TEXT, text TEXT)")
+    for path, bank, text in docs:
+        con.execute("INSERT INTO docs VALUES(?,?,?,?,?,?)",
+                    (path, bank, path.rsplit("/", 1)[-1], 0, "ok",
+                     len(text)))
+        con.execute("INSERT INTO fts VALUES(?,?)", (path, text))
+    con.commit()
+    con.close()
+    return db
+
+
+def _with_pdf_db(db, fn):
+    old = mod.PDF_DB
+    mod.PDF_DB = db
+    try:
+        return list(fn())
+    finally:
+        mod.PDF_DB = old
+
+
+class TestBblStatements(unittest.TestCase):
+    def test_credit_advice_yields_debit(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = _pdf_db(td, [("bangkokbank/x-CreditAdvice.pdf",
+                               "bangkokbank", BBL_CREDIT_ADVICE),
+                              ("bangkokbank/x-TC.pdf", "bangkokbank",
+                               BBL_TERMS_DOC)])
+            rows = _with_pdf_db(db, mod.parse_bbl_statements)
+        self.assertEqual(len(rows), 1)
+        tx = rows[0]
+        self.assertEqual(tx["bank"], "bangkokbank")
+        self.assertEqual(tx["account"], "999-0-xxx000")
+        self.assertEqual(tx["posted_date"], "2021-02-25")
+        self.assertEqual(tx["debit"], 1234.0)
+        self.assertEqual(tx["credit"], 0.0)
+        self.assertEqual(tx["source"], "statement")
+        self.assertEqual(tx["doc"], "bblref:1234567")
+        self.assertIn("TEST COMPANY", tx["description"])
+        self.assertEqual(tx["counterparty"], "kasikorn:1234567890")
+
+
+class TestKkpStatements(unittest.TestCase):
+    def test_dep002_rows_and_directions(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = _pdf_db(td, [("kkp/x-DEP002.pdf", "kkp", KKP_DEP002),
+                              ("kkp/x-DEP008.pdf", "kkp", KKP_DEP008_NOTICE)])
+            rows = _with_pdf_db(db, mod.parse_kkp_statements)
+        # DEP008 notice lacks the statement marker -> only DEP002 rows
+        self.assertEqual(len(rows), 3)
+        xdn, xwn, interest = rows
+        self.assertEqual((xdn["credit"], xdn["debit"]), (1000.0, 0.0))
+        self.assertEqual(xdn["balance"], 1000.0)
+        self.assertEqual((xwn["debit"], xwn["credit"]), (400.0, 0.0))
+        self.assertEqual(xwn["balance"], 600.0)
+        self.assertEqual((interest["credit"], interest["debit"]),
+                         (0.5, 0.0))
+        self.assertEqual(interest["balance"], 600.5)
+        for tx in rows:
+            self.assertEqual(tx["bank"], "kkp")
+            self.assertEqual(tx["account"], "9998887777")
+            self.assertEqual(tx["period"], "2023-05")
+            self.assertEqual(tx["source"], "statement")
+        self.assertEqual(xdn["channel"], "KKAPI")
+        self.assertEqual(interest["channel"], "DD4400")
+
+
+class TestTnsSecStatements(unittest.TestCase):
+    def _run(self, td, docs):
+        db = _pdf_db(td, docs)
+        return _with_pdf_db(db, mod.parse_tns_sec_statements)
+
+    def test_confirmation_net_settlement(self):
+        with tempfile.TemporaryDirectory() as td:
+            rows = self._run(td, [("thanachart-sec/x-D008.pdf",
+                                   "thanachart-sec", TNS_CONFIRMATION)])
+        self.assertEqual(len(rows), 1)
+        tx = rows[0]
+        self.assertEqual(tx["bank"], "set")
+        self.assertEqual(tx["account"], "99-999999-9")
+        self.assertEqual(tx["posted_date"], "2014-01-15")  # settle date
+        self.assertEqual(tx["debit"], 1011.6)
+        self.assertEqual(tx["credit"], 0.0)
+        self.assertEqual(tx["balance"], 511.6)
+        self.assertEqual(tx["doc"], "tnsdoc:CN-20140110-00123")
+        self.assertEqual(tx["period"], "2014-01")
+
+    def test_slip_deposit_and_withdrawal(self):
+        withdrawal = TNS_SLIP.replace("ฝาก / Deposit", "ถอน / Withdrawal")
+        with tempfile.TemporaryDirectory() as td:
+            rows = self._run(td, [("thanachart-sec/a-D021.pdf",
+                                   "thanachart-sec", TNS_SLIP),
+                                  ("thanachart-sec/b-D021.pdf",
+                                   "thanachart-sec", withdrawal)])
+        self.assertEqual(len(rows), 2)
+        dep, wd = rows
+        self.assertEqual((dep["credit"], dep["debit"]), (30000.0, 0.0))
+        self.assertEqual(dep["account"], "999999-9")
+        self.assertEqual(dep["posted_date"], "2017-02-02")
+        self.assertIn("ATS Test Bank", dep["counterparty"])
+        self.assertEqual((wd["debit"], wd["credit"]), (30000.0, 0.0))
+
+    def test_monthly_cash_movements(self):
+        with tempfile.TemporaryDirectory() as td:
+            rows = self._run(td, [("thanachart-sec/x-M007.pdf",
+                                   "thanachart-sec", TNS_MONTHLY)])
+        # interest row is all-zero -> skipped; dep/wd + sell/buy remain
+        self.assertEqual(len(rows), 2)
+        dep, sb = rows
+        self.assertEqual(dep["channel"], "monthly-statement")
+        self.assertEqual((dep["credit"], dep["debit"]), (50000.0, 0.0))
+        self.assertEqual((sb["credit"], sb["debit"]), (25000.0, 38000.0))
+        for tx in rows:
+            self.assertEqual(tx["account"], "99-999999-9")
+            self.assertEqual(tx["posted_date"], "2018-05-31")
+            self.assertEqual(tx["period"], "2018-05")
+        self.assertIn("Deposit / Withdrawal", dep["description"])
+        self.assertIn("Sell / Buy", sb["description"])
+
+    def test_non_statement_docs_yield_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            rows = self._run(td, [
+                ("thanachart-sec/x-M008.pdf", "thanachart-sec", TNS_WHT),
+                ("thanachart-sec/x-D029.pdf", "thanachart-sec", TNS_LETTER),
+                ("thanachartsec/x-factsheet.pdf", "thanachartsec",
+                 "Factsheet research report. No statement markers.")])
+        self.assertEqual(rows, [])
+
+    def test_monthly_dedupes_same_statement_month(self):
+        # hash-prefixed re-download of the same monthly statement
+        dup = TNS_MONTHLY.replace("For the Month of           05/2018",
+                                  "For the Month of           05/2018")
+        with tempfile.TemporaryDirectory() as td:
+            rows = self._run(td, [
+                ("thanachart-sec/201806-TNS_M007_20180531_01_99_00.pdf",
+                 "thanachart-sec", TNS_MONTHLY),
+                ("thanachart-sec/201806-abcdef-TNS_M007_20180531_01_99_00.pdf",
+                 "thanachart-sec", dup)])
+        self.assertEqual(len(rows), 2)  # not 4
+
+
 if __name__ == "__main__":
     unittest.main()
