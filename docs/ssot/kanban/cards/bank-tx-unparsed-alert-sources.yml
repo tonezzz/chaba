@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
 column: doing
-updated: 2026-12-19 01:48
+updated: 2026-12-19 01:56
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -80,6 +80,13 @@ comms:
   from: devin
   text: 'raised request txns-schema-has-no-currency-column-and-t-64b431: txns schema has no currency column and
     the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR; PayPal'
+- at: 2026-12-19 01:56
+  from: devin
+  text: 'DONE (OPS-2422): dedicated parsers for ktc/paypal/kasikornasset alerts in bank-tx-index.py, dispatch wired,
+    currency column added (guarded ALTER, THB backfill — schema-migration option; board request txns-schema-...-64b431
+    still unanswered, easy to revert to channel-tag if preferred). Live --alerts-only on tony-dell: ktc 6->183 (+16
+    krungthai cash legs), paypal 0->193, kasikornasset 0->64; eToro confirmed all-marketing, stays generic. bank-tx.py
+    + fanout.py + ssot catalog/search-indexes updated.'
 action:
   type: dispatch
   status: running
