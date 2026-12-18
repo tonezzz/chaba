@@ -164,6 +164,25 @@ def build_aggregate(preds, ress):
         if oc.get("forward_return_pct") is not None:
             c["fwd_ret"].append(oc["forward_return_pct"])
 
+    # directional-only hit pooled by horizon — flat HOLD calls score
+    # direction-miss whenever |ret|>band, which makes the pooled hit%
+    # look alarming ("1d 0.0%") while saying nothing about signal
+    # quality. TG digest shows both numbers.
+    dir_hit = {}
+    for (pid, h), r in res_by_key.items():
+        p = by_pid.get(pid)
+        if not p or r.get("status") != "resolved":
+            continue
+        if ((p.get("forecast") or {}).get("direction")) not in (
+                "up", "down"):
+            continue
+        sc = r.get("scores") or {}
+        if sc.get("direction_correct") is None:
+            continue
+        c = dir_hit.setdefault(h, {"n": 0, "hits": 0})
+        c["n"] += 1
+        c["hits"] += int(sc["direction_correct"])
+
     # cost sensitivity — directional resolutions re-scored on the
     # eval_steps COSTS_RT ladder (docs/kb/gold-trading-ylg.md). dec_bp
     # is linear in cost: s*ret*100 - cost*1e4, so gross edge recomputes
@@ -247,6 +266,7 @@ def build_aggregate(preds, ress):
                     for cost in COST_LADDER}}
             for h, c in cost_sens.items() if c["gross_bp"]},
         "calibration": cal,
+        "dir_hit": dir_hit,
         "invalid_by_theory": invalid_by_theory,
         "open": open_preds,
         "n_predictions": len(preds),
@@ -413,13 +433,18 @@ def render_tg(agg, theories, preds=None):
         b = by_h.setdefault(h, {"n": 0, "hits": 0})
         b["n"] += c["n"]
         b["hits"] += c["hits"]
+    dir_hit = agg.get("dir_hit") or {}
     for h in ("12h", "1d", "3d", "5d", "10d", "21d", "63d"):
         b = by_h.get(h)
         if not b or not b["n"]:
             continue
         hr = b["hits"] / b["n"]
         small = "" if b["n"] >= MIN_N else "(n<5)"
-        parts.append(f"{h} {pct(hr)} n={b['n']}{small}")
+        s = f"{h} {pct(hr)} n={b['n']}{small}"
+        d = dir_hit.get(h)
+        if d and d["n"]:
+            s += f" dir{pct(d['hits'] / d['n'])} n={d['n']}"
+        parts.append(s)
     fc = " | ".join(parts) if parts else "no resolved predictions yet"
     live = [t for t, m in theories.items() if m.get("status") == "live"]
     shadow = [t for t, m in theories.items() if m.get("status") == "shadow"]
