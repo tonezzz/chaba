@@ -1,0 +1,9 @@
+[Unit]
+Description=SET ord100 flat-overlay paper ledger — daily refresh (MAI '100' -> PIT small-cap basket) (job:set-ord100-paper, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/mai_ord100_paper.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/build_total_return.py --data data --panels set_pit_stocks --breaks ../../docs/reports/trading-strategy-eval/total-return-2026-12-15/series-breaks.json >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/mai_ord100_paper.py --from 2015-06-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/mai_ord100_paper.py --from 2026-12-19 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-ord100-paper --host tony_dell --unit %n

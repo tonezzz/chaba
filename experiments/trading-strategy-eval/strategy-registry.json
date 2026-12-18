@@ -248,6 +248,50 @@
    ]
   },
   {
+   "id": "mai-ord100-flat",
+   "name": "MAI Ordinal '100' Flat Overlay -> PIT Small-Cap Basket",
+   "wave": null,
+   "status": "candidate",
+   "status_reason": "edge-exhaust basket eval 2026-12-15: +182.1%/SR 0.80 @1x cost vs +7.6%/0.13 always-long and +18.6%/0.25 dual-mom on the same PIT basket — but in-sample same-regime transfer, not true OOS; forward paper ledger accumulating since 2026-12-19 (set-ord100-paper job). Promote only on forward evidence.",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H2-weeks",
+   "edge_hypothesis": "MAI index ordinal-grammar pattern '100' (mid-bucket day after two bottom-tercile days, a=3 trailing-252d z-score terciles) marks crash-continuation regimes; going FLAT the PIT SET100-SET50 small-cap basket for the next 20 trading days avoids the windows containing nearly all basket losses.",
+   "universe": {
+    "signal": "MAI index daily log returns -> ordinal letters (same construction as experiments/trading-strategy-eval/ordinal_grammar.py / mai_ordinal_basket.py::letters_for)",
+    "execution": "PIT small-cap basket, same mapping as mai-ordinal-basket / OPS-2562: EW basket of SET100-minus-SET50 PIT members at each month-end (BoP membership via set_constituents.members_on), liveness <=45d, trailing-252d median turnover >= 25M THB/day, tr_close prices, month-end days earn 0 (inherited convention)",
+    "execution_caveat": "Mark-only EW basket approximation, not a single tradable instrument; ~48 median eligible names of the least-liquid SET segment."
+   },
+   "exact_rules": {
+    "letters": "a=3 alphabet; daily log-return z-score vs trailing-252d mean/std shifted one day (no lookahead) into equal-probability Gaussian terciles -> letters {0,1,2}; pattern strings newest-first",
+    "trigger": "'100' end = let[t]=1, let[t-1]=0, let[t-2]=0 -> go FLAT for the next 20 trading days; else LONG (always-invested baseline with flat windows)",
+    "signal_to_execution": "trigger known at MAI close -> first earning day is the next SET trading day",
+    "cost_model": "cost-model-v2 per-name per-date bps/side panel (data/cost-model-v2/cost_panel.pkl, flat 15bps/side fallback); exposure flips charge full enter/exit of the held cohort, month-ends charge cohort turnover while invested; canonical cost-scale 1.0",
+    "rebalance": "monthly EW cohort roll at month-end (BoP membership); daily-rebalanced-EW approximation within cohort",
+    "source_eval": "experiments/trading-strategy-eval/mai_ordinal_basket.py",
+    "source_paper": "experiments/gold-thb-usd-causality/live/mai_ord100_paper.py"
+   },
+   "evidence": {
+    "report": "docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.md",
+    "json": "docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.json",
+    "window": "2016-01-04->2026-12-14 (eval); forward ledger insample backfill from 2015-06-01 + oos from 2026-12-19",
+    "finding": "ord100_flat20 basket @1x: +182.1% total / CAGR 9.9% / Sharpe 0.80 / maxDD -31.4% / 54.2% exposure vs always-long +7.6%/0.13/-58.8% and dual-mom-mapped +18.6%/0.25/-20.1%; survives 2x cost (+135.8%/0.67). Decomposition: flat-window days cum -67.3% vs invested days +237.5% — crash-continuation detector parking through drawdown regimes (2018/2020/2022/2023/2024/2025 flat-window returns all negative). Beats always-long 8/11 years, dual-mom 9/11.",
+    "forward": "~/set-eval/paper/ledger_{insample,oos}_ord100.csv + summary_{insample,oos}_ord100.json via set-ord100-paper job (tony-dell, daily ~07:50 after the set data chain); insample backfill from 2015-06-01 for provenance, oos accumulating from activation 2026-12-19"
+   },
+   "caveats": [
+    "In-sample same-regime transfer, NOT true OOS: the '100' pattern was selected on the MAI index — the same Thai small-cap market the basket holds. Legitimate transfer test (different instrument, real costs, PIT membership) but the crisis-alpha is concentrated in drawdown years; regime dependence is the open question forward OOS must answer.",
+    "ord100_flat20 beats the REGISTERED dual-mom rule on the same basket (+182%/0.80 vs +18.6%/0.25 @1x) but dual-mom holds the live OOS book (tag=oos running since 2026-12-12) while ord100 had zero forward data at registration — do not crown it on backtest evidence.",
+    "Complementary, not competing: dual-mom is a slow regime filter (~25.6% exposure on this basket), ord100 is a fast crash-continuation overlay (~54% invested). The natural next experiment is a combined book (dual-mom gate AND ord100 flat) — noted here, NOT built.",
+    "TR correction matters: always-long TR +10.3% vs raw-price -29.4% (Thai dividend yield); set_pit_stocks_tr is rebuilt daily by the set-ord100-paper job via build_total_return.py before each run.",
+    "Inherited conventions: month-end days earn 0, BoP membership effective-dated ~2 weeks ahead of effective, daily-rebalanced EW approximation, cost panel is a static calibrated artifact (rebuild via cost_model_v2.py if stale)."
+   ],
+   "execution_notes": [
+    "Registered 2026-12-19 under card edge-exhaust-mai-ord100-paper at Tony's JOB-card spec: status candidate (NOT incubate-paper — forward evidence must accrue first).",
+    "Paper-only: no promotion, no Telegram alerting, dual-mom book untouched.",
+    "Sibling script (not a set_paper_trade.py leg) because the ord100 execution is the PIT basket pipeline, not the single-index dual-mom path — spec's documented fallback."
+   ]
+  },
+  {
    "id": "stock-mom6",
    "name": "Stock-Level Momentum Factor (mom6 top-10)",
    "wave": null,
