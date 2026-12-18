@@ -1,7 +1,7 @@
 id: political-alignment-classification-pilot-58f810
 title: 'Political-alignment classification pilot: revealed-reaction clustering + ownership validation'
-column: doing
-updated: 2026-12-18 14:31
+column: backlog
+updated: 2026-12-18 14:32
 priority: medium
 tags:
 - set
@@ -59,7 +59,7 @@ spec: 'Tony directive 2026-12-14: ''how about adding politic groups/sides relati
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -100,12 +100,13 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-political-alignment-classification-pilot-58f810-17975.service'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/ | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-p'
   queued_at: 1797577279
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-political-alignment-classification-pilot-58f810-17975.service:
-    Failed with result'
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/ | exit=2 devin-task-political-alignment-classification-pilot-58f810-17975.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-political-alignment-c'
   runner: idc02
   task_id: political-alignment-classification-pilot-58f810-17975
 ref: OPS-2463
@@ -419,6 +420,16 @@ comms:
   from: chaba
   text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-18 14:32
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 14:32
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-18 14:32
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 15:32'
 claim:
   since: 2026-12-18 14:31
-  session: political-alignment-classification-pilot-58f810-17975
