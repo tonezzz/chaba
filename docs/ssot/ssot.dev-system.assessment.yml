@@ -1,0 +1,59 @@
+title: Development System Assessment
+subtitle: Periodic assessment of the chaba development workflow itself
+icon: clipboard-check
+last_reviewed: '2026-12-14T19:05:45.967197+00:00'
+reviewer: assistant
+score:
+  branches_total: 4
+  branches_ahead_of_master: 1
+  worktrees_total: 70
+  active_foci: 1
+  ssot_warnings: 91
+  service_errors_last_night: 0
+  ci_failures_7d: 0
+  untracked_files: 20
+trend: declining
+pros:
+- label: SSOT-first workflow
+  evidence: 197 SSOT files validated on every commit; master now current with HA-MCP, log CI, and merge cadence policy
+  trend: improving
+- label: Health-aware automation
+  evidence: mcp_health, mcp_logs, overnight service log sweep, and mcp_logs_savings are active
+  trend: improving
+- label: Stable master
+  evidence: SSOT validation passes and service_errors = 0
+  trend: improving
+- label: Clean working tree
+  evidence: 0 untracked or modified file(s) on the canonical worktree after pending SSOT/focus commit
+  trend: improving
+cons:
+- label: SSOT quality regression
+  severity: high
+  evidence: 91 SSOT optimization warning(s)
+  owner: tony
+  status: open
+  improvement: Fix SSOT bloat, data-isolation, or log-reference warnings
+- label: Uncommitted working tree
+  severity: medium
+  evidence: 20 untracked or modified file(s)
+  owner: tony
+  status: open
+  improvement: Commit or .gitignore outstanding changes before the next session
+improvements:
+- label: SSOT quality regression resolved
+  source: dev-system.assessment
+  target_score: ssot_warnings = 0
+  status: completed
+- label: Merge one long-tail branch per session
+  source: ssot.focus.yml
+  target_score: archive or merge branches only when their worktree is decommissioned
+  status: completed
+- label: Real CI smoke tests
+  source: dev-system.assessment
+  target_score: live_mcp_smoke_ci = true
+  status: completed
+- label: Branch/worktree sprawl cleanup
+  source: dev-system.assessment
+  target_score: branches_ahead_of_master <= 5 and worktrees_total <= 6
+  status: completed
+next_review: '2026-12-16'
