@@ -1,7 +1,7 @@
 id: ansible-declare-idc02-doc-archive-url-opencode-binary
 title: Declare today's idc02 host-local edits in ansible (DOC_ARCHIVE_URL, OPENCODE_BINARY, gmail-gdrive skill)
 column: doing
-updated: 2026-12-18 16:19
+updated: 2026-12-18 16:27
 brief: '2026-12-18 hand edits on idc02 are undeclared and will drift: (1) DOC_ARCHIVE_URL in ~/.config/secrets/ada-lab.env
   fixed to http://100.102.134.91:11025 via sed — the secrets role renders env files from host_vars/idc02/secrets-config.yml
   + vault.yml, so a converge may revert it or the vault may still hold the dead idc01 IP 100.74.146.0; (2) OPENCODE_BINARY
@@ -97,6 +97,13 @@ comms:
 - at: 2026-12-18 16:19
   from: devin
   text: dispatch started on tony-dell worktree; investigating secrets role + startup.env management + skill pool
+- at: 2026-12-18 16:27
+  from: devin
+  text: 'done: commit ab0ae9f3e53 on dispatch branch. DOC_ARCHIVE_URL declared in secrets-config.yml + stale vault
+    entry (dead idc01 IP) removed — secrets role merge has vault winning, so removal was required. OPENCODE_BINARY
+    converged via new lineinfile task in idc02-base.yml (startup.env.d proved to be a dead drop-in — no consumer,
+    documented instead). gmail-gdrive-access skill codified to ansible/files/idc02/claude-skills/ and deployed live.
+    Verified: secrets-converge apply changed=0, idc02-base re-ch'
 ref: SEC-0114
 claim:
   since: 2026-12-18 16:18
