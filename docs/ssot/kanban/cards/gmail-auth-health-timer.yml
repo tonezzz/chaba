@@ -1,7 +1,7 @@
 id: gmail-auth-health-timer
 title: Daily gmail/google OAuth token health-check timer (tony-dell)
 column: doing
-updated: 2026-12-18 20:44
+updated: 2026-12-18 20:51
 brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
   so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
   jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
@@ -65,6 +65,13 @@ comms:
     gap: calendar leg (google-calendar-auth.py --check) has NO watch — ada-google-calendar-token died twice pre-publish.
     Plan: extend gmail-token-watch.py with a calendar service preset + declare google-calendar-token-watch on the
     4 verified token hosts (tony-dell, mn01, tony-omen, idc03).'
+- at: 2026-12-18 20:51
+  from: devin
+  text: 'DONE (dispatch 25691218-203949, branch dispatch/25691218-203949-daily-gmail-google-oauth-token, commits
+    8332813279f + merge + b987e96e689). Gmail leg was already covered by gmail-token-watch (345af4ae). Residual
+    calendar leg delivered: gmail-token-watch.py now has GMAIL_WATCH_SERVICE presets; google-calendar-token-watch
+    declared on all 4 verified ada-google-calendar-token hosts (idc03 06:52, tony_dell 06:57, mn01 07:00, tony_omen
+    07:03); secrets.yml slots corrected (+tony-dell,+idc03); google-ca'
 action:
   type: dispatch
   status: running
