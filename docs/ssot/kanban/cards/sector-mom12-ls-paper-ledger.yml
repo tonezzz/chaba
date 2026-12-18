@@ -1,7 +1,7 @@
 id: sector-mom12-ls-paper-ledger
 title: sector-mom12-ls forward paper ledger — OOS evidence for LS candidate
-column: doing
-updated: 2026-12-18 15:49
+column: review
+updated: 2026-12-18 15:52
 tags:
 - trading
 - sector-mom12
@@ -45,7 +45,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   queued_at: 1797581327
   runner: tony-omen
   attempts: 1
@@ -54,6 +54,9 @@ action:
     stale_running: 2026-12-18 15:49
     conflict_sig: c75efdff6a9c|experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py, experiments/trading-strategy-eval/strategy-registry.json,
       systemd/generated/tony_dell/set-sector-paper.service
+  result: 'exit=0 0261218-153045-wire-a-forward-only-paper-ledg/transcript.json | devin-task-20261218-153045-wire-a-forward-only-paper-ledg.service:
+    Consumed 2min 31.216s CPU time over 13min 18.032s wall clock time, 1.5G memory peak, 671.5M memory swap peak.'
+  verified: false
 ref: OPS-0100
 comms:
 - at: 2026-12-18 15:08
@@ -138,9 +141,17 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261218-153045-wire-a-forward-only-paper-ledg:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-18 15:52
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261218-153045-wire-a-forward-only-paper-ledg/transcript.json | devin-task-20261218-153045-wire-a-forward-only-pa'
+- at: 2026-12-18 15:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 15:52
+  from: chaba
+  text: pushed dispatch/20261218-153045-wire-a-forward-only-paper-ledg to origin
 claim:
   since: 2026-12-18 15:29
-  session: 20261218-153045-wire-a-forward-only-paper-ledg
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/20261218-153045-wire-a-forward-only-paper-ledg: 2 commit(s) conflict with
@@ -161,3 +172,4 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
