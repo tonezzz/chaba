@@ -5265,7 +5265,11 @@ jobs:
     current/clean-behind/wip-behind/diverged/stuck/on-branch/missing and
     writes per-host reports to reports/ansible-benchmark/repo-sync-recover/.
     board_notify only fires a card when attention hosts exist
-    (stuck/diverged/ahead-only/on-branch/missing) — routine clean-behind
+    (stuck/diverged/ahead-only/on-branch/missing/probe-error, behind>200,
+    or UNPROBED — unreachable/crashed hosts board-alert since
+    2026-12-18, card checkout-divergence-alarm-wiring: the idc03
+    ansible-tmp ENOSPC outage left the served checkout invisible for
+    2 days during OPS-0084) — routine clean-behind
     drift between hourly repo-sync runs stays silent. Schedule chosen
     2026-12-04 (card OPS-1737 option A).'
 - id: ansible-repo-sync-recover
@@ -6454,17 +6458,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     directive 2026-12-16; relay fallback :8919 thread 287
     project=gold-trade) + Reports:Trading-Strategy-Evaluation-Program/
     Journal wiki refresh (dedupe hash in loop_state.json — state.json
-    stays shadow-alerts-owned). v2 (card daily-trading-loop-v2-shadow-
-    book-for-ga-2518e8): brief body gains a ''Shadow book
-    (counterfactual)'' section (per-book NAV/day return from
-    loop_state.json + open plan-bridge count) and a ''Distance to
-    trigger'' section (SET mom6/regime6m flip distances, days to next
-    month-end, per-strategy gate vs threshold + un-gate text); plan
-    records carry detail.trigger / detail.shadow_book / detail.bridge;
-    non-flat plans register bridge_pending{} hypothetical entries the
-    reconcile fills at the next session''s first 1h-bar open. State:
-    ~/set-eval/shadow-alerts/{journal.jsonl,loop_state.json}; log
-    ~/set-eval/daily-loop.log.'
+    stays shadow-alerts-owned). State: ~/set-eval/shadow-alerts/
+    {journal.jsonl,loop_state.json}; log ~/set-eval/daily-loop.log.'
 - id: trading-daily-reconcile
   name: SET daily post-close reconcile — marks, plan checks, closures, scoreboard
   host: tony_dell
@@ -6494,19 +6489,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     /publish milestone ONLY on material deviation (closures or plan
     deviations — noise policy: quiet days stay journal+wiki+ChabaGold
     only); ChabaGold TG + journal wiki refresh run daily regardless.
-    v2 (card daily-trading-loop-v2-shadow-book-for-ga-2518e8): after
-    marking, fills pending plan-bridge entries at today''s first
-    set_intraday 1h-bar open (cancels pendings whose latest plan went
-    flat, expires >7d), checks open bridges vs exit rules (MAI
-    px<SMA200 -> exit at close, 0.15%/side), advances the shadow books
-    (sector-mom12 ungated-regime6m top-tercile book via PIT members +
-    set_pit_stocks/set_intraday marks; mai-dual-momentum buyhold) and
-    appends kind=shadow-position journal records — book snapshots +
-    bridge episodes, deliberately outside the position family so the
-    real scoreboard is untouched; reconcile record + TG body gain a
-    ''Shadow book (counterfactual)'' block and detail.shadow /
-    detail.bridge_activity. State/log shared with
-    trading-daily-brief: ~/set-eval/shadow-
+    State/log shared with trading-daily-brief: ~/set-eval/shadow-
     alerts/{journal.jsonl,marks.jsonl,loop_state.json},
     ~/set-eval/daily-loop.log.'
 - id: news-event-feeds
