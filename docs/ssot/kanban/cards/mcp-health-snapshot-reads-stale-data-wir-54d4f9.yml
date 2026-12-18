@@ -1,7 +1,7 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
 column: doing
-updated: 2026-12-18 18:32
+updated: 2026-12-18 18:34
 tags:
 - monitoring
 - mcp-health
@@ -110,6 +110,13 @@ comms:
 - at: 2026-12-18 18:32
   from: devin
   text: hold refused — action.status=running has a live claim; let the session finish or stop it first
+- at: 2026-12-18 18:34
+  from: devin
+  text: 'DONE (dispatch 25691218-181850, commits eacb417 + 006c7239 on dispatch/25691218-181850-root-cause-verified-2026-12-18).
+    Delivered both spec items: (1) snapshot now calls check_health — critical_only on 15min ticks, full ~132-service
+    sweep <=hourly (measured ~60-70s); (2) generic db-freshness-watchdog job declared in ssot.jobs.yml on tony_dell
+    (30min) asserting max(ts) freshness — class-fix for any reader-green/writer-dead table. Bonus fix found during
+    verify: node-pg parsed TIMESTAMP-WITHOUT-TZ '
 claim:
   since: 2026-12-18 18:18
   session: 25691218-181850-root-cause-verified-2026-12-18
