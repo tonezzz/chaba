@@ -1,0 +1,39 @@
+---
+# trading-lifecycle-sweep.yml — actuator for the TRL weekly lifecycle
+# sweep (card trl-sweep-job, OPS-2599; program trading-lifecycle-program
+# OPS-2597).
+#
+# On-demand/dispatch trigger for scripts/trading/trl_sweep.py on idc03's
+# exec checkout. The scheduled cadence lives in ssot.jobs.yml
+# (trading-lifecycle-sweep, Sun 08:00 Asia/Bangkok); this playbook is
+# the manual/dispatch path and the fleet-verify surface.
+#
+# Modes:
+#   CHECK/PREP (default, read-only): assert checkout freshness + run the
+#     sweep DRY-RUN — board GET /cards + artifact reads only; no POSTs,
+#     no file writes. Safe under ansible --check (the dry-run task is
+#     check_mode:false because it IS the read-only probe).
+#   APPLY (-e trl_sweep_apply=true -e card_id=trl-sweep-job): run the
+#     sweep for real — POST next-stage /card payloads (deduped by
+#     deterministic ids), POST the digest /comment on the program card,
+#     write docs/reports/trading-lifecycle/sweep-<date>.{md,json} +
+#     stage-map.json, then trl-sweep-commit.sh pathspec-commits+pushes.
+#
+# Usage (from a controller checkout with ansible, e.g. tony-dell):
+#   scripts/ansible-run.sh playbooks/trading-lifecycle-sweep.yml \
+#       --limit idc03
+#   scripts/ansible-run.sh playbooks/trading-lifecycle-sweep.yml \
+#       --limit idc03 -e trl_sweep_apply=true \
+#       -e card_id=trl-sweep-job
+#
+# Not disruptive: no services touched; board mutations go through
+# board-api (the single write door); the only repo mutation is a
+# governed pathspec-scoped commit of report artifacts. card_id is
+# required for apply so the run lands in the ansible ledger.
+
+- name: TRL lifecycle sweep — prep or apply on idc03 exec checkout
+  hosts: idc03
+  gather_facts: false
+  become: false
+  roles:
+    - trading-lifecycle-sweep

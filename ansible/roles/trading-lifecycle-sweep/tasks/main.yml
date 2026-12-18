@@ -1,0 +1,95 @@
+---
+# trading-lifecycle-sweep tasks — see defaults/main.yml for the mode
+# contract. Idempotent: the dry-run is read-only; the apply path is
+# gated on trl_sweep_apply + card_id and mutates only via board-api
+# (the single write door) plus a pathspec-scoped report commit.
+
+- name: Assert sweep script + lifecycle spec exist on target checkout
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ trl_sweep_repo }}/scripts/trading/trl_sweep.py"
+    - "{{ trl_sweep_repo }}/scripts/trading/trl_stage.py"
+    - "{{ trl_sweep_repo }}/docs/ssot/trading-lifecycle.yml"
+    - "{{ trl_sweep_repo }}/experiments/trading-strategy-eval/strategy-registry.json"
+  register: st_files
+
+- name: Fail early when checkout artifacts missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ item.item }} missing on {{ inventory_hostname }} —
+      repo-sync needed (chaba-repo-sync.timer)
+  loop: "{{ st_files.results }}"
+  when: not item.stat.exists
+
+- name: Gather checkout freshness (read-only)
+  ansible.builtin.shell: |
+    set -u
+    cd "{{ trl_sweep_repo }}"
+    echo "HEAD=$(git rev-parse --short HEAD 2>/dev/null || echo none)"
+    git fetch -q origin master 2>/dev/null || true
+    echo "BEHIND=$(git rev-list --count HEAD..origin/master 2>/dev/null || echo unknown)"
+    echo "ARTIFACTS=$(find docs/reports/trading-lifecycle -name 'stage-*.json' 2>/dev/null | wc -l)"
+  args:
+    executable: /bin/bash
+  register: prep
+  changed_when: false
+  check_mode: false
+
+- name: Prep report
+  ansible.builtin.debug:
+    msg: "{{ prep.stdout_lines }}"
+
+- name: Guard — apply requires explicit flag + card_id
+  ansible.builtin.fail:
+    msg: "apply needs -e trl_sweep_apply=true -e card_id=trl-sweep-job"
+  when:
+    - trl_sweep_apply | bool
+    - card_id is undefined
+
+- name: TRL sweep dry-run (read-only stage map — always runs, incl. --check)
+  ansible.builtin.command: >-
+    python3 {{ trl_sweep_repo }}/scripts/trading/trl_sweep.py
+    --repo {{ trl_sweep_repo }}
+    --stall-days {{ trl_sweep_stall_days }}
+    --program-card {{ trl_sweep_program_card }}
+    --no-report
+  args:
+    chdir: "{{ trl_sweep_repo }}"
+  register: sweep_dry
+  changed_when: false
+  check_mode: false
+
+- name: TRL sweep apply (POST next-stage cards + digest + reports)
+  ansible.builtin.command: >-
+    python3 {{ trl_sweep_repo }}/scripts/trading/trl_sweep.py
+    --repo {{ trl_sweep_repo }}
+    --stall-days {{ trl_sweep_stall_days }}
+    --program-card {{ trl_sweep_program_card }}
+    --apply
+  args:
+    chdir: "{{ trl_sweep_repo }}"
+  register: sweep_apply
+  when: trl_sweep_apply | bool
+  async: 1800
+  poll: 15
+
+- name: Commit sweep artifacts (pathspec-scoped)
+  ansible.builtin.command: >-
+    bash {{ trl_sweep_repo }}/scripts/trading/trl-sweep-commit.sh
+  args:
+    chdir: "{{ trl_sweep_repo }}"
+  register: commit_run
+  when:
+    - trl_sweep_apply | bool
+    - sweep_apply.rc == 0
+  async: 300
+  poll: 10
+
+- name: Outcome lines
+  ansible.builtin.debug:
+    msg: >-
+      mode={{ 'apply' if (trl_sweep_apply | bool) else 'dry-run' }}
+      dry={{ sweep_dry.stdout_lines | default(['skipped']) | last }}
+      apply={{ (sweep_apply.stdout_lines | default(['skipped'])) | last }}
+      commit={{ (commit_run.stdout_lines | default(['skipped'])) | last }}
