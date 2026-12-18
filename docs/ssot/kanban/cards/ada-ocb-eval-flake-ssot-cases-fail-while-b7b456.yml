@@ -1,0 +1,27 @@
+id: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456
+title: 'ada-ocb-eval flake: ssot cases fail while mddb-cms :11027 wedges (idc03)'
+column: backlog
+updated: 2026-12-18 09:49
+priority: medium
+tags:
+- ada-voice
+- eval
+- mddb-cms
+- flake
+spec: 'Repo: ada-voice (idc02 ~/CascadeProjects/ada-voice). Goal: make the eval resilient to transient MDDB CMS
+  wedges instead of failing the whole run. Options: (a) retry _ssot_get_doc / _mddb_post in opencode/ada_mcp.py
+  with short backoff (e.g. 3 tries, 2s/5s) scoped to connection errors; (b) mark the case degraded (not failed)
+  when the tool returns ok:false with a connection/timeout error, matching the existing degraded-not-failed contract
+  for live-mode infra failures; (c) both. Done-when: a simulated :11027 refusal during a run yields PASS or DEGRADED,
+  never FAIL, and a healthy run still scores 10/10. Related: mddb-cms-wedge-alert (root cause on idc03), timer-alert-idc02-ada-ocb-eval
+  (symptom card).'
+note: 'Found via timer-alert-idc02-ada-ocb-eval investigation 2026-12-18. ada-ocb-eval.service on idc02 fails 9/10
+  every 6h run: case ssot-host-spec-tony-macbook gets an ok:false error JSON in ~0.03s because MDDB CMS http://100.102.134.91:11027
+  (idc03) refuses/times out during wedge episodes. mddb-cms-wedge-watchdog restarted mddb-cms 3x on 2026-12-18 alone
+  (card mddb-cms-wedge-alert, review). Manual ocb-eval --dry-run at 09:48 passed 10/10. The eval has no retry/backoff
+  for transient CMS unavailabilit'
+ref: ADA-0064
+comms:
+- at: 2026-12-18 09:49
+  from: devin
+  text: card captured via board-api
