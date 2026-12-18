@@ -1,7 +1,7 @@
 id: mddb-scheduled-compaction
 title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
-column: doing
-updated: 2026-12-18 14:06
+column: done
+updated: 2026-12-18 14:07
 brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
   downtime, ~60G reclaim). Compaction must be routine, not an incident.'
 priority: medium
@@ -80,7 +80,7 @@ comms:
     card still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797575241
   lane: codemod
   lane_source: kw
@@ -90,6 +90,10 @@ action:
   task_id: 25691218-132858-ansible-assisted-extend-playbo
   sweep:
     stale_running: 2026-12-18 14:06
+  verified: true
 claim:
   since: 2026-12-18 13:28
-  session: 25691218-132858-ansible-assisted-extend-playbo
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 14:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-132858-ansible-assisted-extend-playbo.md
