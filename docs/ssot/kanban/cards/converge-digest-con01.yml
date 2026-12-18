@@ -1,7 +1,7 @@
 id: converge-digest-con01
 title: Ansible converge digest — con01 drift (--check --diff)
 column: review
-updated: 2026-12-16 07:46
+updated: 2026-12-18 09:07
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -100,5 +100,10 @@ comms:
     playbooks/systemd-governance.yml --limit con01 -e systemd_governance_apply=true\n- fleet-restic.yml: drift —
     in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
     skipped: task unmapped: fleet-restic : Install fleet-resti"
+- at: 2026-12-18 09:07
+  from: devin
+  text: '2026-12-18 sweep: pending converge items on con01 remain real drift awaiting an apply run (converge playbooks
+    are the governed path; spot-check on idc03 systemd-governance = no-op skip, host has no governance declaration).
+    Left in review — needs an operator/dispatch converge pass, not a card fix.'
 action:
   status: done
