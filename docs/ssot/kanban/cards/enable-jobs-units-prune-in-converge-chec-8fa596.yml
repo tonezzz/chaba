@@ -1,0 +1,43 @@
+id: enable-jobs-units-prune-in-converge-chec-8fa596
+title: Enable jobs_units_prune in converge-check — orphan rendered units accumulate forever
+column: backlog
+updated: 2026-12-18 15:45
+tags:
+- ansible
+- jobs-units
+- host-hygiene
+- drift
+spec: 'Found via scripts/ops/jobs-render-drift.py audit (2026-12-18): 35 drift fails, of which ~15 orphan rendered-unit
+  pairs on tony_dell alone (news-flood, wp-lane-timeline, wp-news-fetch, wp-news-situation, mail-finance-digest,
+  line-chat-timeline, kraut-rain-watch, hotmail-mail-watch/archive, gmail-mail-watch/archive, chaba-report-watch,
+  chaba-repeat-asks-sync, chaba-nag — .service+.timer each). Jobs were removed/disabled/moved in ssot.jobs.yml but
+  installed unit files were never deleted; all confirmed disabled+inactive (inert, harmless) BUT they fail jobs-render-drift
+  permanently, drowning real drift signals.
+
+
+  The actuator already supports it: ansible/playbooks/jobs-units-converge.yml has a ''Remove orphan rendered units''
+  task gated on jobs_units_prune=true; converge-check.py (~line 256-280) passes jobs_units_apply but deliberately
+  NOT prune (''Orphan prune stays opt-in''). inventory/hosts.yml documents ''-e jobs_units_prune=true for orphans''.
+
+
+  DECISION FOR TONY (card a request): (a) enable prune permanently in converge-check so orphans auto-delete fleet-wide
+  on next cycle — recommended, matches declared-or-dead host hygiene; (b) one-time manual prune per host, keep opt-in;
+  (c) leave as-is.
+
+
+  If (a): add jobs_units_prune to the converge-check jobs-units-converge invocations (all 7 hosts), verify prune
+  task only targets units matching rendered naming (never hand-managed units outside manifest naming), run converge-check
+  --check first, then apply on tony-dell and confirm the 15 orphans are removed and drift count drops. Also re-run
+  render-jobs for the jobs-catalog idc03.yml drift found in the same audit.
+
+
+  Context: ansible/inventory/hosts.yml jobs_units group; playbook playbooks/jobs-units-converge.yml; checker scripts/ops/jobs-render-drift.py;
+  converge driver scripts/ops/converge-check.py.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-0110
+comms:
+- at: 2026-12-18 15:45
+  from: tony
+  text: card captured via board-api
