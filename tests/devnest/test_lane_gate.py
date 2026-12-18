@@ -461,6 +461,27 @@ class ReviewAndMetrics(unittest.TestCase):
                             [self._rec(stage="S1", human_minutes=1)])
         self.assertEqual(result["decision"], "promote")
 
+    def test_s1_admission_denials_not_stage_evidence(self):
+        # OPS-2626: a denied envelope never executed (wall_s=0, no
+        # artifact) — it must not count toward jobs, verified rate, or
+        # the every-canary human-watch requirement.
+        canary = self._rec(stage="S1", human_minutes=1)
+        denial = self._rec(stage="S1", ok=False,
+                           fail="wrong_stage:job=S3 lane=S1;"
+                                "supervised_required:x",
+                           wall_s=0.0, input_tokens=0,
+                           output_tokens=0, artifact_landed=False,
+                           verifier_pass=False, human_minutes=0)
+        r = mod.review(stage_state("S1"), [canary, denial])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["admission_denials_excluded"], 1)
+        # ...but an EXECUTED failure still counts against the gate
+        ran_fail = self._rec(stage="S1", ok=False, fail="unverified_exit",
+                             human_minutes=0)
+        r2 = mod.review(stage_state("S1"), [canary, ran_fail])
+        self.assertEqual(r2["decision"], "hold")
+        self.assertEqual(r2["admission_denials_excluded"], 0)
+
     def test_s1_rejects_invalid_human_watch_values(self):
         for value in (float("nan"), float("inf"), -1, True, "watched"):
             with self.subTest(value=value):

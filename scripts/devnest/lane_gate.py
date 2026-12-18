@@ -949,6 +949,20 @@ def metrics_summary(records):
     return dict(aggregate(effective), raw_ledger_records=len(records))
 
 
+def _executed(m: dict) -> bool:
+    """True when the record represents a run that actually executed.
+
+    Admission denials (_record_denial_metric) never launch a process:
+    wall_s stays 0, no tokens, no artifact, verifier_pass False. They
+    are routing evidence, not stage evidence — counting them in the
+    promote gate lets a burst of wrong_stage/supervised_required
+    denials poison a clean qualification window (2026-12-18: two
+    stale-envelope denials at runner restart held S1 below gate after
+    a verified watched canary)."""
+    return bool((m.get("wall_s") or 0) > 0
+                or m.get("verifier_pass") or m.get("artifact_landed"))
+
+
 def review(stage_state: dict = None, recs: list = None) -> dict:
     """Weekly promotion review. Compares ledger evidence for the current
     stage against its promote_gate and emits promote|hold|rollback."""
@@ -977,7 +991,11 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
                         for m in recs)
     if invalid_watch:
         qualification_error = qualification_error or "invalid human-watch metric"
-    agg = aggregate([dict(m, human_minutes=0) for m in recs] if invalid_watch else recs)
+    # Gate evidence = executed runs only; admission denials stay in
+    # `recs`/`ledger` for audit but can't make or break a stage.
+    evidence = [m for m in recs if _executed(m)]
+    agg = aggregate([dict(m, human_minutes=0) for m in evidence]
+                    if invalid_watch else evidence)
     gate = stage.get("promote_gate")
     reasons, decision = [], "hold"
 
@@ -1013,12 +1031,12 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
         if me is not None and agg["escalations"] > me:
             reasons.append(
                 f"escalations {agg['escalations']} > {me}")
-        if stage.get("independent_verifier") and any(m.get("verification_status") != "finalized" or not m.get("independent_review") for m in recs):
+        if stage.get("independent_verifier") and any(m.get("verification_status") != "finalized" or not m.get("independent_review") for m in evidence):
             reasons.append("independent review finalization required for every job")
-        pending_jobs = sum(m.get("verification_status") == "pending_independent" for m in recs)
+        pending_jobs = sum(m.get("verification_status") == "pending_independent" for m in evidence)
         if pending_jobs:
             reasons.append(f"{pending_jobs} job(s) pending independent review")
-        if cur == "S1" and any((m.get("human_minutes") or 0) <= 0 for m in recs):
+        if cur == "S1" and any((m.get("human_minutes") or 0) <= 0 for m in evidence):
             reasons.append("S1 requires recorded human watch on every canary")
         if not reasons:
             decision = "promote"
@@ -1039,7 +1057,8 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
                                 # re-derivable after state loss (AUD-0950)
             "gate": gate, "next_review_due":
             (datetime.now(timezone.utc) + timedelta(days=7)).date()
-            .isoformat()}
+            .isoformat(),
+            "admission_denials_excluded": len(recs) - len(evidence)}
 
 
 def cmd_review(args):
