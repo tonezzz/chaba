@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
 column: backlog
-updated: 2026-12-18 12:32
+updated: 2026-12-18 13:35
 priority: high
 tags:
 - timer-alert
@@ -513,6 +513,9 @@ comms:
 - at: 2026-12-18 12:32
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 13:32'
+- at: 2026-12-18 13:35
+  from: tony
+  text: retry requested
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -520,7 +523,7 @@ spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` 
   applied in the `chaba` repository.'
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -561,17 +564,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service'
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service:
+    Failed with result'
   sweep:
     stale_running: 2026-12-15 14:09
     zero_commit: 2026-12-15 14:09
-  queued_at: 1797570064
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service:
-    Failed with result'
-  runner: idc02
-  task_id: timer-alert-tony-omen-superseded-branch-audit-1797571
+  queued_at: 1797575723
 claim:
   since: 2026-12-18 12:31
