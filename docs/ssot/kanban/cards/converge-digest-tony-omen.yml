@@ -1,7 +1,7 @@
 id: converge-digest-tony-omen
 title: Ansible converge digest — tony-omen drift (--check --diff)
 column: review
-updated: 2026-12-16 07:51
+updated: 2026-12-18 09:07
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -163,5 +163,10 @@ comms:
     --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
     [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
     [auto-apply skipped: verdict-on"
+- at: 2026-12-18 09:07
+  from: devin
+  text: '2026-12-18 sweep: pending converge items on tony-omen remain real drift awaiting an apply run (converge
+    playbooks are the governed path; spot-check on idc03 systemd-governance = no-op skip, host has no governance
+    declaration). Left in review — needs an operator/dispatch converge pass, not a card fix.'
 action:
   status: done
