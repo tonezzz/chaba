@@ -1,7 +1,7 @@
 id: deploy-map-conformance-report
 title: Daily deploy-map conformance report — catch the service a deploy would silently skip
 column: doing
-updated: 2026-12-18 14:59
+updated: 2026-12-18 15:06
 brief: The Ada-1756 deploy skipped Michael's live instance on two consecutive runs while exiting 0, because deploy-ada.sh's
   idc03 unit map named ada-ha-michael (which does not exist there) and omitted ada-ai-kraut (:8003), ada-ha-ada
   (:8006), ada-chaba (:8008) and the mn Telegram relay. Nobody compares a deploy map to systemctl reality, so map
@@ -130,6 +130,13 @@ comms:
     as coverage), probes hosts read-only via ssh systemctl, emits deploymap-auto-<host> cards via board-api (converge-check
     lifecycle), meta+section on system-report; repo-sync-recover.yml gets canonical-origin class; job deploy-map-audit
     on con01 07:10 Asia/Bangkok.'
+- at: 2026-12-18 15:06
+  from: devin
+  text: 'DONE (attempt 2, commit 798ff5886c6): scripts/deploy/deploy-map-audit.py + job deploy-map-audit (con01,
+    daily 07:10 Asia/Bangkok) + system-report section + noncanonical-origin class folded into repo-sync-recover.yml.
+    First live run already carded real drift: deploymap-auto-tony-dell (3 MAPPED-MISSING chaba-* units LoadState=not-found
+    + 5 LIVE-UNMAPPED) and deploymap-auto-idc03 (4 LIVE-UNMAPPED ada-*). mn01/idc02/macbook clean. Install gate:
+    merge -> repo-sync -> render-jobs --host con01 --instal'
 action:
   type: dispatch
   status: running
