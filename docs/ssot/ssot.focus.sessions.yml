@@ -56,97 +56,6 @@ example:
       - Monitor whether 60s is too long for live CORS data
     next_action: Continue with mcp_focus implementation or activate next backlog item
 sessions:
-  - focus: yomi-llm-rate-limits
-    source: mcp_focus next
-    plan:
-      - Activate yomi-llm-rate-limits
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on yomi-llm-rate-limits
-    date: "2026-08-23"
-  - focus: Yomi conversation processing and UI recovery
-    source: mcp_focus next
-    plan:
-      - Activate Yomi conversation processing and UI recovery
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Yomi conversation processing and UI recovery
-    date: "2026-08-23"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-23"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: MacBook macOS App Development
-    source: mcp_focus sweep bulk defer
-    plan:
-      - Hold MacBook macOS App Development
-      - Defer Tony-Dell cannot see iPhone Personal Hotspot SSID to tony-dell
-    done: []
-    follow_up:
-      - Re-assess process queue after bulk defer
-    next_action:
-      - Continue MacBook macOS App Development
-    date: "2026-08-24"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus defer
-    plan:
-      - Defer Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up: []
-    next_action:
-      - Resume Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: MacBook macOS App Development
-    source: mcp_focus sweep bulk defer
-    plan:
-      - Hold MacBook macOS App Development
-      - Defer Tony-Dell cannot see iPhone Personal Hotspot SSID to tony-dell
-    done: []
-    follow_up:
-      - Re-assess process queue after bulk defer
-    next_action:
-      - Continue MacBook macOS App Development
-    date: "2026-08-24"
   - date: "2026-08-25"
     session: chaba-2026-08-25-rview-rename
     focus: Rename gemini-live to rview-live
@@ -705,6 +614,43 @@ sessions:
       - "jobs-render-drift.py + jobs-units-converge.yml is the ansible actuator for ssot.jobs.yml units; jobs_units_prune now auto-applies"
       - "mddb-cms stats walks: MDDB_STATS_TTL env on quadlet controls duty cycle — 3600s sane for large DBs"
       - "embed-pool-shim upstreams: tony-omen ollama saturates under inference load → mddb embed 504 retry storms; watch /api/embed latency not /api/version"
+  - date: "2026-12-18"
+    session: devin-portfolio-pulse-advisor-bench
+    focus: "BEN-2588 gold/SET advisor benchmark — consultant review, live probes, DR80 lane, OPS-0140 overlay"
+    source: user requests (consultant-lane review, process decisions, next-candidate builds, overnight assurance)
+    plan:
+      - Revive ada_consult lane (mint LITELLM_KEY_CONSULT, verify tiers)
+      - External-model critique of the trading system via bench LiteLLM key
+      - Process Tony's decisions: both-tiny probes, consult tiers, DR80 build
+      - Build probe ledgers + DR80 screen + lane scoreboard
+    done:
+      - "Consult lane LIVE: LITELLM_KEY_CONSULT minted on idc02 LiteLLM; consult-flash/pro/claude verified end-to-end; ADA_CONSULT_* envs + spend caps set; ada-dev still only declaring instance (prod lanes don't declare it — v1-soak decision pending)"
+      - "External critique (gemini-3.5-flash-free via bench key): convergent catches — PIT lookahead, no portfolio layer, MAI single-trade anomaly; cards AUD-0139 (closed, 2 real gaps fixed: GLD +1d publish lag, FRED per-series lags) + OPS-0140 filed"
+      - "Variant gates shipped: extgate (revived dead ACCUMULATE path — ensx evt-saturated), extgate-bearveto, extgate-gdxgate (GDX/XAU level = rotation fossil record; THB +68.5bp best variant, first positive USD accumulate)"
+      - "Rotation framework lesson filed (lesson-97ef8083dc94): money-flow daily prints ~0 discrimination; relative-price LEVELS carry the signal — GDX/XAU ~220bp, XAU/DXY ~95bp USD-only, real10y killed, XAU/BTC −474bp thin-data deferred to post-backfill retest"
+      - "Probes live in daily chain: gld_probe.py (GLD.BK mirrors extgate-gdxgate USD actions, eq 1.000 HOLD) + set_trail_probe.py (ZT12_stop → 8×3,750 THB slots, 37 signals→8 entered, eq 0.997)"
+      - "DR80 lane built end-to-end (dr80-us-stock-screen → doing): dr80_screen.py + emit_dr80 + DR80: resolver + theory dr80-buy-zone-ladder; first run 34/50 names, 9 BUY_ZONE → 9 predictions in ledger"
+      - "OPS-0140 lane scoreboard in forecast_report: theories pooled to lanes (gold=1 signal per §5), evidence grades vs §2 gates; caught+fixed honesty bug — set_trail_trades.jsonl is full-history backtest, gate now uses live cohort ≥2026-12-15 only"
+      - "Units gap found+fixed: ssot.jobs.yml edits don't reach running units — rendered manifests + jobs-units-converge applied on tony-dell; all 3 new chain entries verified in installed units"
+    follow_up:
+      - "Tomorrow 06:42/07:20/08:10 ICT: first fully-wired chain — global-index-bars(33 series), set-stock-screen+dr80_screen, gold-forecast-eval full chain incl. both probes; check screen.log + cron.log + probe ledgers"
+      - "~Dec 20-23: first SET 5d resolutions; DR80 first resolutions ~5d; lane scoreboard grades start moving"
+      - "Mon 2026-12-21 07:05 etoro-bars-refresh 5yr backfill → XAU/BTC rotation retest unblocks (trigger noted on BEN-2588)"
+      - "OPS-0140 close proposal on card (scoreboard-as-overlay-v1; sizing math deferred until a lane nears core) — Tony's call"
+      - "ada-dev consult enablement in prod lanes — Tony's v1-soak decision"
+      - "Audit FRED vintage handling if FRED phase-2 feature sets ever win primary (currently latent, AUD-0139 noted)"
+    next_action: "Morning verify first wired run (logs + ledgers + digest); let ledger accumulate; XAU/BTC retest after Monday backfill"
+    decisions:
+      - id: both-tiny-probe-sizing
+        title: "Tony approved both-tiny probe ~15-50k THB/lane → implemented 30k budget: GLD single-position + SET-trails 8×3,750 THB slots"
+      - id: trail-probe-variant-choice
+        title: "ZT12_stop carries the probe (backtest leader); ZT8 stays shadow-only — correlated entries would double-count the same idea"
+      - id: dr80-advisory-only
+        title: "DR80 emits predictions for all screened names but only NVDA80 ~102M THB/mo is truly liquid — rest signal-grade; theory kill criteria include <5-name concentration"
+    kb_items:
+      - "ssot.jobs.yml edit ≠ deployed: units install via committed systemd/generated manifests + jobs-units-converge.yml — verify installed ExecStart after any chain change"
+      - "set_trail_trades.jsonl = full-history backtest recomputed daily (entries from 1984); live shadow cohort = entry_date ≥ 2026-12-15 (overlay ship e6f113400aa)"
+      - "forecast_resolve SET:/DR80: both strip asset[4:] → data/set50_stocks/<T>.csv — DR80 tickers ride the same siamchart store via WATCH"
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml
