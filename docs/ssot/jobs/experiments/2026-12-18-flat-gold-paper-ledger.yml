@@ -1,0 +1,52 @@
+title: Flat-gold (gold_thb) forward-OOS paper ledger leg on set-sector-paper
+subtitle: Card flat-sleeve-paper-ledger-gold-thb-during-f800fe — OPS-2623 follow-up
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-18"
+  summary: |
+    Added a 5th leg to the set-sector-paper job (ssot.jobs.yml,
+    host tony_dell, monthly *-*-02 07:40):
+    `set_sector_paper.py --from 2026-12-14 --tag sector-mom12-flatgold-oos
+    --regime6m --flat-sleeve gold_thb` — holds XAUUSD x USDTHB at 100%
+    weight during regime-gated FLAT months instead of literal cash.
+    This forward-tests the OPS-2623 eval verdict
+    (docs/reports/set-flat-regime-defensive-2026-12-18.md):
+    gated+gold_THB +1010%/CAGR 12.9%/Sharpe 0.73/maxDD -26.6%/Calmar
+    0.48 vs cash0 +358%/0.55/-44.1%/0.18 over 239 months; the edge is
+    regime-concentrated post-2019, so the paper ledger is the arbiter.
+
+    Sleeve choice: gold_thb (THB terms), not gold_usd — Calmar
+    0.48 vs 0.46, maxDD -26.6% vs -30.1% in the eval. Sleeve names
+    verified against live/set_sector_paper.py load_sleeve
+    (choices: none|gold_usd|gold_thb|sethd|mai|usd_carry).
+
+    Output: ~/set-eval/paper/ledger_sector_sector-mom12-flatgold-oos_
+    mom12_regime6m_flat-gold_thb.csv + summary_sector_*.json on
+    tony-dell. Same --from 2026-12-14 OOS convention as the sibling
+    legs — month-end pairs only, so the file first appears on the
+    ~2027-02-02 fire (needs a post-pilot month-end pair; empty runs
+    print {"note":"no rows"} and write nothing).
+
+    Verification (2026-12-18, tony-dell exec checkout):
+    - --flat-sleeve gold_thb present in
+      ~/CascadeProjects/chaba/.../live/set_sector_paper.py.
+    - Exact job command: rc=0, {"note":"no rows"} — expected, same as
+      the other oos legs.
+    - Full-history sleeve check to /tmp/flatcheck-verify reproduced
+      the eval: +1010.29%/CAGR 12.87%/Sharpe 0.73/maxDD -26.58%,
+      sleeve_w=1.0 on all 102 FLAT months (incl. 2026-11-30,
+      sleeve_ret +2.57%).
+
+    Install path: units regenerated via render-jobs.py --host
+    tony_dell (systemd/generated/tony_dell/set-sector-paper.{service,
+    timer}); jobs-units-converge installs on its next cycle after the
+    dispatch merge + chaba-repo-sync. Current book state is FLAT
+    (last ledger row invested=0), so the sleeve engages from the
+    first OOS mark.
+
+    Gotcha: the paper ledger's NaN-sleeve fallback is sw=0 literal
+    cash (0%), NOT the eval's BoT policy-rate accrual — cash-rate
+    sleeves are still unwired (needs BOT tables in data/). Moot for
+    gold_thb which covers the full window.
