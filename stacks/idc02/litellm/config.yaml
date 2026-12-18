@@ -44,7 +44,8 @@ model_list:
   # (...2K7CmQ), _10 = michael-lane free key (...VPnw). These are other
   # lanes' keys — fleet traffic shares their quota; Tony manages lane
   # capacity himself. Slots _05.._08 stay empty until keys are minted
-  # in new AI Studio projects (quota is per-project, not per-key).
+  # in new AI Studio projects (quota is per-project, not per-key);
+  # _05 legs are wired below and go live the moment the env var fills.
   # Duplicate model_name entries are LiteLLM deployments of one model —
   # the router load-balances and per-deployment allowed_fails/cooldown
   # parks a 429'd key while siblings serve.
@@ -64,6 +65,10 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_FREE_KEYS_04
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_05
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
@@ -97,6 +102,10 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
       api_key: os.environ/GEMINI_FREE_KEYS_04
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_05
   - model_name: gemini-3.5-flash-lite-free
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
@@ -144,6 +153,10 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
       api_key: os.environ/GEMINI_FREE_KEYS_04
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_05
   - model_name: gemini-3.1-pro-free
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
