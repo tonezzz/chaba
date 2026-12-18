@@ -669,6 +669,42 @@ sessions:
     kb_items:
       - "gmail-netdata-hygiene.py on idc03 ~/.local/bin + gmail-netdata-hygiene.timer (hourly)"
       - "board-api /devin-lane status endpoint; cap lives in chaba-board-api.service.d/devin-cap.conf"
+  - date: "2026-12-18"
+    session: devin-cli-trading-eval-flywheel
+    focus: "SET trading hypothesis flywheel — top-gainer scan → event studies → daily plan/reconcile loop → fleet/host hardening"
+    source: user requests (gainers scan, dispatch evals, daily loop, host status, tidy/close)
+    plan:
+      - Test whether daily top gainers fit existing theories; dispatch evals
+      - Build daily pre-open/intraday/post-close opportunity loop with ChabaGold reporting
+      - Card+dispatch pipeline weakpoints found en route; keep queue drained
+    done:
+      - "OPS-2601 gainer follow-through DONE: two-phenotype split real but edge narrow — 1-day regime-gated LS only; registered wave-2 candidate set-daily-gainer-ls"
+      - "OPS-2638 dead-cat v2 DONE: verdict REJECT — borrow coverage 47%<50%, edge was overnight-gap artifact; registry updated"
+      - "OPS-2602 sector LS DONE: v1 Sharpe 0.75 illusory; OPS-2621 v2 execution-realistic (cover-on-demotion, 3.5%/yr borrow, CA rules) → Sharpe 0.53 ≈ LO 0.55, kept candidate + forward paper ledger live/set_sector_ls_paper.py wired into set-sector-paper job"
+      - "OPS-2618+OPS-0073 feasibility DONE: TTB Wealth SBL confirmed (SEC-licensed) — SET shorts harvestable; broker map recorded (SET=TTB, gold/usdthb/foreign=PoTang, eToro reactivating)"
+      - "OPS-2640+OPS-0079 daily loop DONE+LIVE: daily_loop.py orchestration over shadow_alerts; trading-daily-brief.timer 08:45 + trading-daily-reconcile.timer 17:30 ICT on tony-dell; v2 adds shadow book (kind=shadow-position counterfactuals), plan→paper bridge (next-session 1h open fills), distance-to-trigger; verified journal+ChabaGold msg_ids"
+      - "OPS-2623 FLAT-regime DONE: gold_THB defensive sleeve beats cash decisively (composite +1010%/Sharpe0.73/maxDD-26.6% vs +358%/0.55/-44.1%); caveat post-2019 regime concentration; OPS-0135 wired --flat-sleeve gold_thb forward-OOS leg"
+      - "OPS-2624 index reconstitution DONE: weak/marginal — only short-deletion leg hint"
+      - "Dispatch-infra fixes merged: OPS-2612 routing (stale lane_envelope, claim-time executor check, data-locality), OPS-2613 claim-cycle races, OPS-2614 board-api claim gaps, OPS-2615 hygiene, OPS-0110 jobs_units_prune auto-apply in converge-check"
+      - "Host ops: VMS stack off on mn01 (xmeye-vms+vms-snap disabled — load 1.3→0.13); set-factor-paper stale unit re-converged; mddb-cms CPU root-caused (stats walk 5min/5min duty cycle + embed retry storm) → MEM-0131 applied MDDB_STATS_TTL=3600, idc03 load recovering"
+      - "Recovered stranded OPS-2602 idea-register verdict entry from GC'd worktree → commit a037bc3 pushed"
+    follow_up:
+      - "OPS-2625 foreign-flow eval running; OPS-2645 intraday tracking + OPS-0141 gold feasibility + OPS-2603 anomaly scan queued; OPS-2646 Phase-3 digest held until 2645 merges (same file)"
+      - "MEM-0132 follow-up: collection embed policy + scalable stats walk; MEM-0071 compaction gaps; OPS-0107 job-runs retention"
+      - "Forward books need 8-12w marks before promote/retire verdicts — gold-sleeve edge is post-2019-concentrated, treat headline as upper bound"
+      - "Tomorrow 07:32 ICT: first set-sector-paper run with LS + flat-gold legs; 08:45 first loop-v2 brief in ChabaGold"
+    next_action: "Drain queue (2625→2645→0141→2603); review OPS-2625 foreign-flow verdict vs OPS-0128/OPS-0133 sibling coverage; queue OPS-2646 after 2645 merges"
+    decisions:
+      - id: pin-executor-at-creation
+        title: "Pin action.executor=devin at /card creation for host-local-data work — classifier misrouted 3 cards to free_lane before OPS-2612 fix"
+      - id: gold-flat-sleeve-candidate
+        title: "Gold_THB accepted as FLAT-regime defensive candidate pending forward OOS + OPS-0141 instrument feasibility (PoTang bars/savings/XAUUSD cost reality)"
+      - id: vms-off-mn01
+        title: "XMEye VMS stack disabled on mn01 per Tony — re-arm via systemctl --user enable --now xmeye-vms.service vms-snap.service"
+    kb_items:
+      - "jobs-render-drift.py + jobs-units-converge.yml is the ansible actuator for ssot.jobs.yml units; jobs_units_prune now auto-applies"
+      - "mddb-cms stats walks: MDDB_STATS_TTL env on quadlet controls duty cycle — 3600s sane for large DBs"
+      - "embed-pool-shim upstreams: tony-omen ollama saturates under inference load → mddb embed 504 retry storms; watch /api/embed latency not /api/version"
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml
