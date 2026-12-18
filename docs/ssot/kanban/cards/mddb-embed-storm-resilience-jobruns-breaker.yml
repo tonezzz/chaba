@@ -1,0 +1,37 @@
+id: mddb-embed-storm-resilience-jobruns-breaker
+title: mddb embed retry storm — collection-scoped breaker + job-runs embed policy
+column: backlog
+updated: 2026-12-18 20:42
+brief: 'Second occurrence of the embed retry storm (first: mddb-cms-cpu-saturation card, stats half fixed). tony-omen
+  ollama saturates -> shim 504s -> mddb-cms requeues with maxAttempts=50 -> CPU pegged ~96%, idc03 load ~6, dispatch
+  claims starved.'
+priority: high
+tags:
+- mddb
+- idc03
+- performance
+- embed-pool
+spec: 'Recurrence evidence 2026-12-18 ~20:40 ICT on card mddb-cms-cpu-saturation-embed-retry-stor-a6c528. Upstream
+  tony-omen ollama: /api/version instant, /api/embed 14s under load7.3 — slow-not-dead defeats the shim timeout.
+  Implement minimal effective set from parent spec: (a) exclude or embed-on-read for job-runs/telemetry collections
+  — vectors add little value there and they dominate the queue; (b) collection-scoped or global embed circuit breaker
+  that pauses requeue when provider returns consecutive 504s (not just per-provider pause); (c) embed-pool-shim
+  per-upstream health eviction so a saturated primary does not eat the whole timeout. Constraints: mddb-cms on :11027
+  is the CMS/kanban-idx store — check active consumers before restart; quadlet ~/.config/containers/systemd/mddb-cms.container;
+  env via podman inspect. Deliverable: report + applied changes verified by mddb-cms CPU% and idc03 load before/after
+  + journal showing breaker engaged during a slow-upstream window.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797601352
+ref: MEM-1708
+comms:
+- at: 2026-12-18 20:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 20:42
+  from: devin
+  text: queued for processing
+claim: {}
