@@ -116,6 +116,12 @@ def _data_isolation_scan(rel, content, warnings):
     # IPs from the work they document (e.g. migrations naming hosts by IP)
     if 'jobs/' in rel:
         return
+    # docs/ssot/generated/ holds build outputs (report-ledger.yml etc.) —
+    # they aggregate live data verbatim (IPs, timestamps, ask text), same
+    # exemption class as focus-inbox/jobs above (card
+    # lab-report-request-ledger, 2026-12-18).
+    if rel.startswith('generated/'):
+        return
     for match in IP4_RE.finditer(content):
         # Skip loopback, Tailscale, wildcard bind, and documented home subnets
         ip = match.group(0)
@@ -200,16 +206,20 @@ def validate_one(file_path):
         # kanban/cards are board data mutated by board-api on every card
         # write — comms growth is normal traffic, not debt, so bloat checks
         # don't apply (2026-12-05, ssot-optimize-gate-whack-a-mole-kanban-c-df8fae).
+        # docs/ssot/generated/ build outputs (report-ledger.yml) are sized
+        # by their source data, not by editorial discipline — same class.
         is_kanban_card = rel.startswith('kanban/cards/')
+        is_generated = _is_generated_artifact(file_path)
+        is_exempt_from_bloat = is_kanban_card or is_generated
         # Bloat thresholds (respect grandfathered exemptions)
-        if not is_kanban_card and rel not in HARD_EXEMPT:
+        if not is_exempt_from_bloat and rel not in HARD_EXEMPT:
             if metrics['lines'] > HARD_LINES:
                 warnings.append(f'Bloat: {metrics["lines"]} lines exceeds hard threshold of {HARD_LINES}')
             if metrics['sections'] > HARD_SECTIONS:
                 warnings.append(f'Bloat: {metrics["sections"]} sections exceeds hard threshold of {HARD_SECTIONS}')
             if metrics['items'] > HARD_ITEMS:
                 warnings.append(f'Bloat: {metrics["items"]} items exceeds hard threshold of {HARD_ITEMS}')
-        if not is_kanban_card and rel not in REVIEW_EXEMPT and rel not in HARD_EXEMPT:
+        if not is_exempt_from_bloat and rel not in REVIEW_EXEMPT and rel not in HARD_EXEMPT:
             if metrics['lines'] > REVIEW_LINES:
                 warnings.append(f'Bloat: {metrics["lines"]} lines exceeds review threshold of {REVIEW_LINES}')
             if metrics['sections'] > REVIEW_SECTIONS:

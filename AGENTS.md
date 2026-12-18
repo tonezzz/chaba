@@ -58,6 +58,10 @@ Tony's requests die when they stay inside a conversation. Before ending any sess
 
 The board is the only trustworthy list of pending work; a request with no card does not exist.
 
+## Report-request capture (added 2026-12-18 — card lab-report-request-ledger)
+
+Any "make me a report / analyze X / assess Y / evaluate Z / did we miss …" request MUST be carded or focus-inbox'd **at request time** and tagged `report-request` (requester + ask text + date in the spec). `scripts/report-ledger.py` regenerates `docs/ssot/generated/report-ledger.yml` — a generated index over cards/focus-inbox/ada-cms-pages/docs-reports, readable at `GET /report-ledger` on board-api. Full rule: `docs/kb/report-request-ledger.md`. Do NOT hand-maintain a parallel registry.
+
 ## Kanban-first teamwork (added 2026-10-09 — Tony's working agreement)
 
 All work lives on the kanban — the board is the single place everyone (Tony, Devin, Ada, dispatches) follows every job. This is a *mutual* duty:
