@@ -1,7 +1,7 @@
 id: enable-jobs-units-prune-in-converge-chec-8fa596
 title: Enable jobs_units_prune in converge-check — orphan rendered units accumulate forever
 column: doing
-updated: 2026-12-18 17:42
+updated: 2026-12-18 17:48
 tags:
 - ansible
 - jobs-units
@@ -42,6 +42,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261218-173527-found-via-scripts-ops-jobs-ren
+  sweep:
+    stale_running: 2026-12-18 17:48
 ref: OPS-0110
 comms:
 - at: 2026-12-18 15:45
@@ -131,6 +133,10 @@ comms:
     all 7 hosts — orphan deletes are file-module whitelist-safe so they auto-apply+reverify each cycle. Prune scope
     verified marker-gated (hand-managed units never match). Live: pruned 28 orphan files/14 pairs on tony-dell +
     daemon-reload; also installed con01/deploy-map-audit pair and refr'
+- at: 2026-12-18 17:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-173527-found-via-scripts-ops-jobs-ren no longer active on tony-omen but
+    card still says running — sweeping its branch'
 requests:
 - id: orphan-rendered-units-15-pairs-on-tony-d-4ee7b9
   ask: Orphan rendered units (~15 pairs on tony-dell, likely more fleet-wide) fail drift-check forever. The converge
