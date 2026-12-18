@@ -790,7 +790,7 @@ def build_pages():
 
     pages["Session-Intraday"] = page(
         "Session/Intraday God (H0)", "session-intraday",
-        "candidate — eval1 2026-12-15 rejected all four canonical setups at cost; CAND-1 breadth tilt remains sole incubate",
+        "candidate — eval1 2026-12-15 + gap-fade revival 2026-12-18 both rejected at cost; CAND-1 breadth tilt remains sole incubate",
         "H0 minutes–hours / H1 days", "thai-equities intraday",
         definition=("Intraday session-timing edges on SET names: opening-"
                     "range, first-hour momentum, lunch-gap, close drift, "
@@ -805,8 +805,12 @@ def build_pages():
                "orb1h anti-predictive on stocks, first-hour momentum and "
                "close-trend ~zero edge, closing-auction unobservable in "
                "the feed; the only real gross effect — stock lunch-gap "
-               "fade +13.5–15.7bp (day-t 7.5–9.9, IS/OOS stable) — needs "
-               "≤~15bp RT vs the 30bp bar. Baseline Oracle ceiling "
+               "fade — was revived 2026-12-18 (13 variants): gap-down-"
+               "long confirmed (+16.7–18.5bp gross, day-t 5–7, long-"
+               "only) but still needs ≤~15–18bp RT vs the 30bp bar; "
+               "passive-limit cheaper execution falsified by adverse "
+               "selection; deep-gap (≤−1%) nets positive only on the "
+               "survivorship-flagged thin tier. Baseline Oracle ceiling "
                "+140bp/day mean shows the ceiling is high but no simple "
                "rule reaches it."),
         sensitivity_note=("Baseline docs/reports/trading-strategy-eval/"
@@ -820,8 +824,12 @@ def build_pages():
                           "session-intraday-h0-eval1-2026-12-15.md: "
                           "orb1h/fh1-cont/fh1-rev/gap-fade/gap-cont/"
                           "auc-mom/close-trend × {idx,liq,all} + 15m "
-                          "sensitivity — all fail cost; gap-fade logged "
-                          "as sub-cost watch item."),
+                          "sensitivity — all fail cost. Revival "
+                          "docs/reports/trading-strategy-eval/"
+                          "session-gapfade-revival-2026-12-18.md: "
+                          "gap-down-long +16.7–18.5bp gross confirmed "
+                          "but sub-cost; limit-entry execution "
+                          "adversely selected; deep-gap all-tier-only."),
         oracle_key=None,
         pros=["Only untouched horizon class; collector now accumulating "
               "honest forward data",
@@ -842,19 +850,26 @@ def build_pages():
                        "indexes"],
         verdict=("INCUBATE forward-paper only — CAND-1 breadth-conditioned "
                  "afternoon tilt is the sole survivor; eval1 rejected "
-                 "all four canonical setups (orb1h, first-hour momentum, "
-                 "lunch-gap fade/cont, close-auction drift). God retires "
-                 "if CAND-1's forward paper also fails."),
+                 "all four canonical setups and the 2026-12-18 gap-fade "
+                 "revival confirmed the edge is real (gap-down-long) "
+                 "but still sub-cost with no cheaper execution vehicle "
+                 "on this feed. God retires if CAND-1's forward paper "
+                 "also fails."),
         next_exp=("Forward re-run ~2027-01-25 on accumulated 15m/5m bars "
-                  "is the OOS arbiter for CAND-1; gap-fade watch item "
-                  "revisits only with <~15bp RT execution or sharper "
-                  "pm_open window (would need fresh registration)."),
+                  "is the OOS arbiter for CAND-1. Gap-fade revival "
+                  "needs real ≤15bp RT cost evidence (SET spread/fee "
+                  "schedule, maker rebates, block crosses) or ~6mo more "
+                  "intraday accumulation for forward persistence of the "
+                  "gap-down side — either requires fresh registration."),
         source_files=["docs/reports/trading-strategy-eval/session-intraday-baseline.md",
                       "docs/reports/trading-strategy-eval/session-intraday-baseline.json",
                       "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.md",
                       "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.json",
+                      "docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.md",
+                      "docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.json",
                       "docs/ssot/kanban/cards/god-session-intraday-h0.yml",
-                      "docs/ssot/kanban/cards/god-session-intraday-h0-eval1.yml"],
+                      "docs/ssot/kanban/cards/god-session-intraday-h0-eval1.yml",
+                      "docs/ssot/kanban/cards/god-session-gap-fade-revival.yml"],
     )
 
     proxy_scorecard = ""
