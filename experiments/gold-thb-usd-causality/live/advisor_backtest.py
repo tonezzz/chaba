@@ -49,7 +49,7 @@ def load_rows(fname):
 
 
 def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
-               variant, bear_max=None, bear_map=None):
+               variant, bear_max=None, bear_map=None, cold="ensx"):
     """Resolve every historical hazard row -> list of outcome dicts for
     one advisor variant (theory x rung spec x leg scope). bear_map:
     {date_str: bear_comp} for bear-gated variants — same gate as live
@@ -62,7 +62,7 @@ def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
             created = datetime.fromisoformat(d).replace(tzinfo=UTC)
         except Exception:
             continue
-        action, regime = ae.regime_action(row)
+        action, regime = ae.regime_action(row, cold)
         if bear_max is not None:
             action, regime = ae.apply_bear_gate(
                 action, regime,
@@ -205,7 +205,7 @@ def main():
                 str(ix.date()): to._f(v)
                 for ix, v in to.bear_comp(df, rc).items()}
     rows_by_variant = {}
-    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max \
+    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max, cold \
             in ae.GOLD_VARIANTS:
         leg_rows = {}
         for fname, asset, leg in ae.GOLD_LEGS:
@@ -214,7 +214,7 @@ def main():
             rows = replay_leg(fname, asset, daily, intra,
                               buy_r, sell_r, use_levels, theory,
                               bear_max=bear_max,
-                              bear_map=bear_maps.get(leg))
+                              bear_map=bear_maps.get(leg), cold=cold)
             leg_rows[leg] = rows
             print(f"{theory}/{leg}: {len(rows)} resolved cells",
                   file=sys.stderr)

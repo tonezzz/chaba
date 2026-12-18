@@ -67,6 +67,11 @@ THEORY_GOLD_FLAT = "gold-jump-hazard-regime-flat"
 # passes; bear NaN passes (no score -> no veto).
 THEORY_GOLD_BEARVETO = "gold-jump-hazard-regime-bearveto"
 THEORY_GOLD_BEARGATE = "gold-jump-hazard-regime-beargate"
+# v4 ext-gated candidate (BEN-2588): evt saturation pins ensx=1.0 in the
+# current era -> COLD_ENSX unreachable -> ACCUMULATE is dead code live.
+# score_ext is the discriminating component (today ext~0.03 while
+# ensx=1.00); gate cold on ext<0.5 instead (~44% of history fires).
+THEORY_GOLD_EXTGATE = "gold-jump-hazard-regime-extgate"
 BEAR_VETO_MAX = 0.9    # veto only deep-bear days
 BEAR_GATE_MAX = 0.5    # accumulate ONLY when bear-comp is cold
 
@@ -90,19 +95,24 @@ GOLD_LEGS = [  # (hazard csv, asset, leg label)
 ]
 
 # (theory_id, allowed leg labels or None=all, buy rungs, sell rungs,
-#  emit_levels, bear_max) — v1 champion + shadow candidates.
+#  emit_levels, bear_max, cold_mode) — v1 champion + shadow candidates.
 # bear_max gates ACCUMULATE: bear_comp >= bear_max -> HOLD/cold_bear.
+# cold_mode picks the ACCUMULATE gate score: "ensx" (champion spec) or
+# "ext" (extgate — survives evt saturation).
 GOLD_VARIANTS = [
-    (THEORY_GOLD, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True, None),
+    (THEORY_GOLD, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True, None,
+     "ensx"),
     (THEORY_GOLD_WIDE, None, GOLD_BUY_RUNGS_W, GOLD_SELL_RUNGS_W,
-     True, None),
+     True, None, "ensx"),
     (THEORY_GOLD_THB, ("thb",), GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, None),
-    (THEORY_GOLD_FLAT, None, None, None, False, None),
+     True, None, "ensx"),
+    (THEORY_GOLD_FLAT, None, None, None, False, None, "ensx"),
     (THEORY_GOLD_BEARVETO, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, BEAR_VETO_MAX),
+     True, BEAR_VETO_MAX, "ensx"),
     (THEORY_GOLD_BEARGATE, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, BEAR_GATE_MAX),
+     True, BEAR_GATE_MAX, "ensx"),
+    (THEORY_GOLD_EXTGATE, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
+     True, None, "ext"),
 ]
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane
@@ -122,11 +132,14 @@ def _f(x):
         return None
 
 
-def regime_action(row: dict) -> tuple[str, str]:
+def regime_action(row: dict, cold: str = "ensx") -> tuple[str, str]:
     """Latest hazard CSV row -> (action, regime_label).
 
     Shared with advisor_backtest.py — keep the rules identical so live
     predictions and the historical replay measure the same advisor.
+    cold selects the ACCUMULATE gate score: "ensx" (spec_version
+    2026-12-15.x champion) or "ext" (extgate variant — evt saturation
+    pins ensx at 1.0, making the ensx cold gate unreachable live).
     """
     ensx = _f(row.get("score_ensx_h5"))
     ext = _f(row.get("score_ext_h5"))
@@ -134,8 +147,9 @@ def regime_action(row: dict) -> tuple[str, str]:
         return "HOLD", "no_data"
     if ensx >= HOT_EXT_ENSX and ext is not None and ext >= HOT_EXT_EXT:
         return "DISTRIBUTE", "hot_ext"
-    if ensx < COLD_ENSX:
-        return "ACCUMULATE", "cold"
+    cold_score = ensx if cold == "ensx" else ext
+    if cold_score is not None and cold_score < COLD_ENSX:
+        return "ACCUMULATE", "cold" if cold == "ensx" else "cold_ext"
     return "HOLD", "neutral"
 
 
@@ -178,7 +192,7 @@ def emit_gold(today: date) -> list[str]:
         except Exception:
             trail = {}
         leg_rows[leg] = (fname, asset, hazard_tail(fname), trail)
-    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max \
+    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max, cold \
             in GOLD_VARIANTS:
         for fname, asset, leg in GOLD_LEGS:
             if legs_ok is not None and leg not in legs_ok:
@@ -195,7 +209,7 @@ def emit_gold(today: date) -> list[str]:
             if age > STALE_DAYS:
                 out.append(f"{theory}/{leg}: hazard stale ({hdate})")
                 continue
-            action, regime = regime_action(row)
+            action, regime = regime_action(row, cold)
             bear = next((r.get("bear") for r in trail.values()
                          if r.get("bear") is not None), None)
             action, regime = apply_bear_gate(
