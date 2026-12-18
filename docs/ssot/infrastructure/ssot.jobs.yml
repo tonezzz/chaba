@@ -6355,13 +6355,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     for unit/timer continuity. Runs after set-stock-screen (07:20)
     which warms the shared year zip.'
 - id: set-sector-paper
-  name: SET sector-momentum paper ledger — monthly mark-only refresh
+  name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware)
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-02 07:40:00'
   persistent: true
-  timeout: 10m
+  timeout: 15m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2007-01-01 --tag sector-mom12-ls --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-14 --tag sector-mom12-ls-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2369 / card set-sector-rotation-eval — forward OOS
     evidence for the surviving sector-rotation variant: fine-level SET
@@ -6390,10 +6390,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     parity, better drawdown; forward ledger is the arbiter (registry
     sector-mom12-ls stays candidate). LS ledgers:
     ~/set-eval/paper/ledger_ls_sector-mom12-ls{,-oos}_mom12_regime6m_lsv2.csv
-    + summary_ls_*.json + covers_ls_*.json. Install note: unit exec
-    change lands on tony-dell at next render-jobs.py --host tony_dell
-    --install AFTER this merges and chaba-repo-sync pulls the new
-    live/set_sector_ls_paper.py into the exec checkout.'
+    + summary_ls_*.json + covers_ls_*.json.
+    LS LANE v3 (cards sector-ls-v2-cover-on-demotion-rule-real-0fca7f +
+    sector-mom12-ls-paper-ledger, merged 2026-12-18): the LS commands
+    now run the v2 engine PLUS the decided borrow-coverage expression —
+    short names borrowable iff SET100-PIT member AND in the Bualuang
+    SBL snapshot (research/set_sbl_bualuang_2026-12-04.txt) or TFEX SSF
+    underlying list (research/set_ssf_kasikorn_2026-12-18.txt);
+    unborrowable names substituted same-sector (weight re-EW across
+    borrowable members), zero-survivor groups dropped to
+    uncovered_notional. Rows carry rules_hash (rules + snapshot
+    sha256), holdings, borrow routes, substitutions/uncovered_names/
+    dropped_groups, cost components, sensitivity nets (asym 45bp /
+    borrow5 / flat50) and benchmark columns (SET buy-hold, EW-all-PIT,
+    sector-mom12 LO gated ledger recomputed in-run). Output suffix
+    _lsv3 (was _lsv2 — distinct filenames, no clobber of the OPS-2621
+    seed convention). Install note: unit exec change lands on
+    tony-dell at next render-jobs.py --host tony_dell --install AFTER
+    this merges and chaba-repo-sync pulls the new
+    live/set_sector_ls_paper.py into the exec checkout. Timeout
+    10m->15m for the four panel loads.'
 - id: trading-shadow-alerts
   name: Trading-strategy shadow alerts — Wave-1 God journal + staged TG/wiki alerts
   host: tony_dell
@@ -7707,6 +7723,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     mismatches) alert via ada-report-fail. Live devin mcp_config.json is
     NOT compared (hosts are remote to idc03) — devin-lane drift there is
     covered by artifact freshness + mcp-wrappers binding checks only.
+    Since 2026-12-18 (card gen-tool-surfaces-check-opencode-serve-config)
+    --check also diffs each committed ada-ocb/opencode-serve.mcp.<host>.json
+    artifact against that host''s live ~/.config/opencode-serve/opencode.json
+    mcp block over ssh (idc03->idc02 verified) — currently idc02/playlive.
     Install: render-jobs.py --host idc03 --install after merge.'
 - id: memory-recall-judge
   name: Memory recall LLM-judge ablation (3 seeds over the golden set)
@@ -8169,7 +8189,15 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     LAN hosts keep sdb primary). Two repo directions nightly:
     S2G legs mirror /dell-backup/restic + restic-fleet/{tony-omen,
     tony-macbook,mn01} -> gdrive via `restic -r <dest> copy
-    --from-repo <src> latest`; G2S legs pull the remote hosts''
+    --from-repo <src> latest`; the tony-dell leg carries a 4th spec
+    field `critical,lab,home` (card
+    gdrive-s2g-mirror-copies-only-latest-sna-ab6210, 2026-12-18) so it
+    copies `latest` PER TAG and forgets per tag — plain `latest`
+    resolved to the lab snap after the lab tier went live (critical
+    mirroring silently stopped 2026-12-15) and an untagged forget
+    keeps only the newest snap per day/week/month bucket, which would
+    evict critical AND the weekly home tier (~66GiB) the same night.
+    G2S legs pull the remote hosts''
     gdrive primaries back to /dell-backup/restic-fleet-gdrive-mirror/
     <host> so their data also lands on sdb. Both run fleet-policy
     forget --prune on the dest repo; Sundays `restic check

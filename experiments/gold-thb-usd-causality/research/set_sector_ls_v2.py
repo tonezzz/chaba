@@ -182,12 +182,21 @@ def baskets(prep, d, dn, top, bot, cfg):
 
     Returns (wl, ws, meta) where wl/ws map symbol -> signed weight
     (longs +, shorts -), each leg summing to +/-1 over filled names.
-    meta counts CA-excluded and non-SET100 short candidates.
+    meta counts CA-excluded, non-SET100 and unborrowable short
+    candidates.
+
+    Borrow overlay (cfg["borrow"] = {symbol: route} | None): when set,
+    a short candidate must ALSO be in the borrow snapshot (the decided
+    SBL+SSF expression — same-sector next-best-name substitution is
+    the re-EW across surviving members; a bottom-tercile group with
+    zero survivors is dropped and its weight lands in
+    uncovered_notional). borrow=None reproduces v2 exactly.
     """
     P, L, cal = prep["P"], prep["L"], prep["cal"]
     sectors, uni_all, uni_100 = (prep["sectors"], prep["uni_all"],
                                  prep["uni_100"])
     ca = prep["ca"]
+    borrow = cfg.get("borrow")
     grp_of = {}
     for t in sr.members_at(uni_all, d):
         s = sectors.get(t, {}).get(LEVEL_COL)
@@ -195,7 +204,9 @@ def baskets(prep, d, dn, top, bot, cfg):
                 and bool(L.loc[d, t]) and np.isfinite(P.loc[d, t]):
             grp_of[t] = s
     wl, ws = {}, {}
-    n_ca_excl = n_not100 = 0
+    n_ca_excl = n_not100 = n_borr = 0
+    subs, unc_names, dropped = [], [], []
+    raw_cov = 0.0
     for side, groups, sign in (("long", top, +1.0),
                                ("short", bot, -1.0)):
         n_grp = len(groups)
@@ -205,9 +216,14 @@ def baskets(prep, d, dn, top, bot, cfg):
             members = [t for t, gg in grp_of.items() if gg == g]
             if side == "short":
                 kept = []
+                borr_drop = []
                 for t in members:
                     if not member_at(uni_100.get(t, []), d):
                         n_not100 += 1
+                        continue
+                    if borrow is not None and t not in borrow:
+                        n_borr += 1
+                        borr_drop.append(t)
                         continue
                     if cfg["ca_exclude"]:
                         xd = {x for x in ca.get(t, ())
@@ -216,13 +232,29 @@ def baskets(prep, d, dn, top, bot, cfg):
                             n_ca_excl += 1
                             continue
                     kept.append(t)
-                members = kept
+                if borrow is not None and members:
+                    n_cov = sum(
+                        1 for t in members
+                        if member_at(uni_100.get(t, []), d)
+                        and t in borrow)
+                    raw_cov += (1.0 / n_grp) * n_cov / len(members)
+                if not kept:
+                    if members:
+                        dropped.append(g)
+                        unc_names += [f"{t}>{g}" for t in borr_drop]
+                    members = []
+                else:
+                    subs += [f"{t}>{g}" for t in borr_drop]
+                    members = kept
             if not members:
                 continue
             for t in members:
                 w = sign / (n_grp * len(members))
                 (wl if sign > 0 else ws)[t] = w
-    meta = {"ca_excluded": n_ca_excl, "short_not_set100": n_not100}
+    meta = {"ca_excluded": n_ca_excl, "short_not_set100": n_not100,
+            "borrow_substituted": n_borr, "substitutions": subs,
+            "uncovered_names": unc_names, "dropped_groups": dropped,
+            "borrow_coverage_raw": raw_cov}
     return wl, ws, meta
 
 
@@ -270,13 +302,22 @@ def _exit_info(prep, t, d, dn, is_short, demote_cover=True):
 
 # ---------------------------------------------------------------- sim --
 
+def fmt_holdings(w):
+    """'SYM:w' pairs sorted by |w| desc — ledger holdings column."""
+    return "|".join(f"{t}:{v:.6f}" for t, v in
+                    sorted(w.items(), key=lambda kv: -abs(kv[1])))
+
+
 def simulate(prep, start, end, cfg):
     """Monthly LS sim. cfg keys:
       lookback, regime_gate, cost_long, borrow_ann, roll_bps,
-      demote_cover, ca_exclude, uptick_bps, uptick_drop
-    Returns (rows DataFrame, stats dict)."""
+      demote_cover, ca_exclude, uptick_bps, uptick_drop,
+      borrow (optional {sym: route} — SBL/SSF coverage overlay),
+      emit_holdings (optional bool — serialize wl/ws into rows)
+    Returns (rows DataFrame, stats dict, covers list)."""
     P, G, me, cal = prep["P"], prep["G"], prep["me"], prep["cal"]
     mkt_mom6, ret1 = prep["mkt_mom6"], prep["ret1"]
+    borrow = cfg.get("borrow")
     di_of = {d: i for i, d in enumerate(cal)}
     eq = 1.0
     prev_w = {}
@@ -348,7 +389,7 @@ def simulate(prep, start, end, cfg):
         pen = (cfg["uptick_bps"] / 1e4) * up_flag_w
         port_net = port_gross - cost_l - cost_s - borrow_fee - pen
         eq *= 1.0 + port_net
-        rows.append(dict(
+        row = dict(
             date=str(d.date()), earn_month=str(dn.date()),
             regime_up=int(regime_up), invested=int(invest),
             n_long=len(wl), n_short=len(ws),
@@ -364,7 +405,28 @@ def simulate(prep, start, end, cfg):
             uptick_flag_n=up_flag_n,
             uptick_flag_w=round(up_flag_w, 4),
             ca_excluded=bmeta.get("ca_excluded", 0),
-            eq=round(eq, 6)))
+            eq=round(eq, 6))
+        if borrow is not None:
+            row.update(
+                substitutions=";".join(bmeta.get("substitutions", [])),
+                uncovered_names=";".join(
+                    bmeta.get("uncovered_names", [])),
+                dropped_groups="|".join(
+                    bmeta.get("dropped_groups", [])),
+                n_substituted=len(bmeta.get("substitutions", [])),
+                borrow_coverage_raw=round(
+                    bmeta.get("borrow_coverage_raw", 0.0), 6),
+                uncovered_notional=round(
+                    max(0.0, 1.0 - sum(abs(v) for v in ws.values())), 6)
+                if invest else 0.0)
+        if cfg.get("emit_holdings"):
+            row["long_holdings"] = fmt_holdings(wl)
+            row["short_holdings"] = fmt_holdings(ws)
+            if borrow is not None:
+                row["short_routes"] = "|".join(
+                    f"{t}:{borrow[t]}" for t in sorted(ws)
+                    if t in borrow)
+        rows.append(row)
     df = pd.DataFrame(rows)
     stats = {}
     if not df.empty:
