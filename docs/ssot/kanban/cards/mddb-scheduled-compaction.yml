@@ -1,7 +1,7 @@
 id: mddb-scheduled-compaction
 title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
 column: doing
-updated: 2026-12-18 14:02
+updated: 2026-12-18 14:04
 brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
   downtime, ~60G reclaim). Compaction must be routine, not an incident.'
 priority: medium
@@ -67,6 +67,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=16s
     git=134015ff1c8 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 14:04
+  from: devin
+  text: 'DONE — commits 9a80ffd + 045a89b on dispatch branch (not pushed). Compact lane now size/bloat-gated: per-bank
+    floor/hard ceilings + est-reclaim vs last-compact live baseline (~/var/chaba/mddb-compact-state.json on idc03),
+    est-live headroom bound (fixes the 12-14 cms false-skip), mddb-compact.off kill-switch + force/size_gate=false
+    escapes, result JSON -> reports/mddb-compact -> emit_metrics into job-runs.jsonl (no unit reinstall needed).
+    VERIFIED live: ops bank compacted unattended via timer exe'
 action:
   type: dispatch
   status: running
