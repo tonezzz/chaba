@@ -1,7 +1,7 @@
 id: mddb-scheduled-compaction
 title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
 column: doing
-updated: 2026-12-18 14:04
+updated: 2026-12-18 14:06
 brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
   downtime, ~60G reclaim). Compaction must be routine, not an incident.'
 priority: medium
@@ -74,6 +74,10 @@ comms:
     est-live headroom bound (fixes the 12-14 cms false-skip), mddb-compact.off kill-switch + force/size_gate=false
     escapes, result JSON -> reports/mddb-compact -> emit_metrics into job-runs.jsonl (no unit reinstall needed).
     VERIFIED live: ops bank compacted unattended via timer exe'
+- at: 2026-12-18 14:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-132858-ansible-assisted-extend-playbo no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -84,6 +88,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691218-132858-ansible-assisted-extend-playbo
+  sweep:
+    stale_running: 2026-12-18 14:06
 claim:
   since: 2026-12-18 13:28
   session: 25691218-132858-ansible-assisted-extend-playbo
