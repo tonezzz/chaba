@@ -1,0 +1,34 @@
+id: honor-phone-devnest-edge-eval
+title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
+column: backlog
+updated: 2026-12-18 08:55
+spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
+  to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
+  with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
+
+
+  Three candidate roles identified:
+
+  - Role A comms endpoint: phone = mic/speaker/camera into existing ada-voice realtime backend over Tailscale (same
+  pipeline as ada-pi-pwa). PWA/TWA first; native wrapper only if background mic/wake-word needed.
+
+  - Role B DevNest node: Tailscale Android + Termux (Linux userland: python/node/llama.cpp); register as low-capability
+  target_host in ssot.devnest-lanes.yml — deterministic lanes + small batch jobs; battery/thermal limits make it
+  bursty not server.
+
+  - Role C on-device AI: quantized <=4B models via llama.cpp/MLC in Termux; no NPU access (closed Honor SDK); offline
+  Q&A nice-to-have.
+
+
+  Phases: P0 PWA/TWA client to ada backend over tailnet (hours, zero-risk); P1 Termux node + lane registration +
+  capability probe; P2 native/TWA wrapper w/ foreground service + wake-word for grab-and-talk; P3 on-device small-model
+  eval (tokens/sec, thermal).
+
+
+  Open questions for Tony: Honor model number + chipset, Android version, whether Kaewta is a new assistant persona
+  or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
+ref: OPS-0061
+comms:
+- at: 2026-12-18 08:55
+  from: tony
+  text: card captured via board-api
