@@ -40,7 +40,21 @@ EXTRA = ["SET", "SET50", "SET100", "SETHD", "MAI"]
 # absent from siamchart feed since ~Oct-2026 (delisted/suspended?) —
 # stays on statement marks, disclosed.
 HELD = ["AEONTS", "RCL", "SIRI", "SPALI", "WIN"]
-WATCH = set(TICKERS) | set(EXTRA) | set(HELD)
+
+# DR80 universe (MED-0122) — Krungthai-issued depositary receipts,
+# top-50 by trailing monthly turnover measured on the 2026 year zip
+# (156 DR80 tickers exist; the tail is untradeable). Includes global
+# underlyings (BABA/BIDU/XIAOMI/TENCENT...) and ETF DRs (SP500US80,
+# GOLDUS80). ~18mo history — product launched ~2024-25. Prices land
+# in the same dir so forecast_resolve's SET:<T> path works unchanged.
+DR80 = """NVDA80 GOOG80 AMD80 BABA80 BIDU80 SNDK80 SPACEX80 MICRON80
+TSLA80 MSFT80 MRVL80 META80 XIAOMI80 TENCENT80 AVGO80 AMZN80 AAPL80
+KUAISH80 TRIPCOM80 RKLB80 LLY80 NFLX80 PINGAN80 NOVOB80 CRWD80 NBIS80
+CATL80 LITE80 BYDCOM80 SP500US80 BRKB80 ESTEE80 MEITUAN80 JD80 ZIJIN80
+CAMBRI80 ZJINNO80 PANW80 POPMART80 GOLDUS80 COHR80 VISA80 SPHLTH80
+ORCL80 INTEL80 WUXIAT80 GRAB80 HOOD80 MONTAGE80 NAURA80""".split()
+
+WATCH = set(TICKERS) | set(EXTRA) | set(HELD) | set(DR80)
 
 
 def download():
