@@ -1,7 +1,7 @@
 id: timer-alert-idc03-kanban-sync
 title: Timer kanban-sync on idc03 failing
 column: backlog
-updated: 2026-12-16 17:49
+updated: 2026-12-18 09:01
 priority: high
 tags:
 - timer-alert
@@ -283,5 +283,18 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-16 17:38) of `kanban-sync.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u kanban-sync.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-17 01:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-18 09:01
+  from: devin
+  text: '[still suspicious] Last run (-) of `kanban-sync.service` on `idc03` result=success — investigate journal:
+    `journalctl --user -u kanban-sync.service` on the host. See CMS `timer-timeline-idc03`.'
 action:
   status: done
+spec: Goal is to investigate and resolve the recurring failure (exit-code and timeout results) of the `kanban-sync.service`
+  timer on `idc03`. Target host is idc03 and the relevant repo is chaba (keywords match fleet ops, systemd, timer,
+  host services). Constraints are to use journalctl --user -u kanban-sync.service on idc03 to diagnose the root
+  cause, fix the issue, and ensure subsequent runs succeed. Testable done-condition is that `systemctl --user status
+  kanban-sync.service` on idc03 reports an active/successful run with no recent exit-code or timeout failures in
+  the journal.
