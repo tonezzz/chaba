@@ -1,0 +1,64 @@
+title: served-checkout-divergence-idc03 — split-brain writer checkout remediated
+date: 2026-12-18
+card: served-checkout-divergence-idc03
+host: idc03
+checkout: ~/CascadeProjects/chaba-tony-dell
+
+summary: |
+  The served (single-writer) checkout diverged to +2241/-294 vs
+  origin/master over ~3 days. Root cause was NOT a push failure loop:
+  the 2026-12-15 23:30 git-safe-pull autostash-pop left 414 files staged
+  in the index (incl. out-of-scope scripts/, stacks/, docs/reports/
+  paths). kanban-commit.sh's stale-write guard refuses BEFORE its
+  pull/push phase, so every 15-min tick exited 1 at the guard — no
+  pull, no push — while board-api kept committing card writes locally.
+  Divergence grew ~700 commits/day until manual repair.
+
+root_cause: |
+  Sequence: git-safe-pull rebase succeeded but autostash pop conflicted
+  on docs/reports/assessments/index-2026-12-15.md (non-generated);
+  worktree resolved to HEAD, contested side preserved as
+  .local-conflict-20261215-232941, stash retained — but the pop left
+  ~414 paths staged in the index. kanban-commit's out-of-scope-staged
+  guard (added for incidents 4af10b4c5c/56aac6476c) then refused every
+  tick, and because the guard sits before the pull+push block, the
+  checkout never fetched/rebased/pushed again. Journal signature:
+  "kanban-commit: REFUSING to commit — out-of-scope staged" every tick.
+
+resolution: |
+  1. Stopped kanban-commit.timer (prevent mid-surgery tick).
+  2. `git reset` (mixed) — unstaged all 414 index entries; worktree
+     untouched, no content lost (contested file already sidecarred).
+  3. Ran scripts/board/kanban-commit.sh manually: scoped add+commit of
+     generated paths, git-safe-pull rebased ~2255 local commits onto
+     origin/master (card-union driver absorbed card YAML conflicts),
+     push 6aa92d2d2b4..87a91d59520 succeeded; board-api.py changed in
+     pull so chaba-board-api auto-restarted (ActiveEnterTimestamp
+     2026-12-18 16:00:17 +07).
+  4. Restarted kanban-commit.timer; the 16:01 tick completed a full
+     pull+push cycle (96a12016c6e..96e8587f00a) — loop healthy.
+  5. Hygiene: removed .git/gc.log (gc had been failing on pruned-commit
+     reflog refs) and ~700 stale .git/objects/**/tmp_* files from
+     interrupted fetches.
+
+verification: |
+  - git status: behind=0; ahead = only post-push board-api commits
+    (normal steady state).
+  - ae48b537ebf (OPS-2612 lane-routing fix) is ancestor of HEAD.
+  - OPS-2612 verified live: POST /card-set {id:
+    timer-alert-idc03-gmail-mail-watch, set:{lane:free_lane}} returned
+    "stale envelope dropped (lane_envelope, agent_profile, task_class,
+    target_host, artifact)" — _drop_stale_lane_envelope live on served
+    code.
+  - chaba-board-api.service active, Result=success.
+
+followups: |
+  - Prevention wiring is card OPS-0085 (checkout-divergence-alarm-wiring):
+    repo-sync-recover probe + service-code freshness + served-ahead alert.
+  - stash@{0} "autostash" (2026-12-15) retained — its only contested file
+    is already preserved as .local-conflict-*; safe to drop after review.
+  - docs/reports/assessments/*.md remain modified-unstaged in the served
+    tree (producer-owned, outside kanban-commit scope — pre-existing).
+  - Consider a kanban-commit guard-order change: run the pull phase even
+    when the commit guard refuses, so a staged-index wedge can never
+    again block convergence (the pull is what heals divergence).
