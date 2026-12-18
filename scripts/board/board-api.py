@@ -2322,6 +2322,19 @@ def do_move(card: dict, body: dict, frm: str = "tony") -> str:
     return f"moved to {col}"
 
 
+def _archive_exempt(card: dict) -> bool:
+    """Durable never-archive marks (card fixture-archive-guard-durable-flag,
+    2026-12-18): tag 'eval-fixture' or top-level archive_exempt:true.
+
+    The cap sweep used to lean on an unanswered request for fixture
+    immunity — one answered request away from archiving a permanent eval
+    fixture (ada-ocb-eval-fixture rot 2026-12-14, requests are human-
+    clickable). Exempt cards skip archive on BOTH passes; do=retire is
+    unaffected (explicit, reasoned, reversible human action)."""
+    return ("eval-fixture" in (card.get("tags") or [])
+            or bool(card.get("archive_exempt")))
+
+
 def do_archive(card: dict, frm: str, cap: bool = False,
                min_days: float | None = None) -> str:
     """Eligibility gate for /action do=archive — the file move itself is
@@ -2329,6 +2342,8 @@ def do_archive(card: dict, frm: str, cap: bool = False,
     unverified done cards stay on the board for human review — unless
     cap=True (board over its card cap, archive-done.py --cap): then any
     done card ages out, but never one with an unanswered request.
+    archive-exempt cards (eval-fixture tag / archive_exempt:true) never
+    archive on either path.
 
     min_days comes from the sweep's own --days so dry-run and the write
     door agree; without it the service default (ARCHIVE_MIN_DAYS) applies.
@@ -2337,6 +2352,9 @@ def do_archive(card: dict, frm: str, cap: bool = False,
     age out, while --days lets an operator run a bounded recovery pass."""
     if card.get("column") != "done":
         raise ValueError("archive needs column=done")
+    if _archive_exempt(card):
+        raise ValueError("card is archive-exempt (eval-fixture tag or "
+                         "archive_exempt:true) — remove the mark to archive")
     verified = bool((_act(card)).get("verified"))
     if not verified and not cap:
         raise ValueError("archive needs action.verified=true "

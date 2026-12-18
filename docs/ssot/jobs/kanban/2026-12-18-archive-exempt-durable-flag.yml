@@ -1,0 +1,58 @@
+title: Durable archive-exempt flag for kanban cards — eval-fixture tag / archive_exempt field
+subtitle: cap-archive fixture immunity no longer depends on an unanswered request
+card: fixture-archive-guard-durable-flag
+date: 2026-12-18
+host: con01 (worktree) -> served checkout idc03 on merge
+
+summary: |
+  Root cause (card brief): ada-ocb-eval-fixture (ADA-1837) was cap-archived
+  2026-12-14 because its archive-guard request had been ANSWERED — the cap
+  sweep's only fixture immunity was an open request, one human click from
+  breaking a 6-hourly eval. Both guard requests are now answered, so the
+  live fixture was unprotected until this landed.
+
+  Change:
+  - scripts/board/board-api.py — new _archive_exempt(card): true when the
+    card carries tag 'eval-fixture' OR top-level archive_exempt:true.
+    do_archive raises ValueError for exempt cards on BOTH the verified
+    and cap paths (never-archive semantics; do=retire unaffected).
+  - scripts/board/archive-done.py — scan() marks each aged candidate
+    exempt; plan() excludes exempt cards from verified AND capped lists
+    so dry-run matches the write door.
+  - docs/ssot/kanban/cards/ada-ocb-eval-fixture.yml — added
+    archive_exempt:true + eval-fixture tag (belt-and-suspenders: two
+    independent marks for a fixture that has now rotted 3x); brief/spec
+    rewritten to document the durable contract; bumped updated.
+  - docs/ssot/kanban/ssot.kanban.yml — card_schema documents
+    archive_exempt; column_sla.done archive note updated.
+  - tests/board/test_archive.py — +4 tests (cap skips field/tag,
+    verified pass also blocked, plan() excludes exempt on both passes).
+
+verification: |
+  - pytest tests/board/test_archive.py: 23 passed.
+  - archive-done.py --days 0 --cap 600 dry-run on the worktree board
+    (984 cards): fixture absent from all 384 candidates; without the
+    marks it IS a cap candidate (unverified, no open requests, done).
+  - board-api do_archive(cap=True) AND do_archive(cap=False) both reject
+    the real fixture card with 'card is archive-exempt'.
+  - Consumer surface: GET /card/ada-ocb-eval-fixture on live board-api
+    resolves (column=done) — the eval's find_card() path is untouched;
+    the card never leaves cards/ so ada-ocb-eval stays green. Live card
+    gains the marks on merge (worktree -> master -> idc03 repo-sync).
+  - Pre-existing unrelated failure: tests/board/
+    test_control_pane_projection.py needs generated
+    stacks/web/public/apps/board2/index.html (gitignored) — absent in
+    this worktree; not caused by this change.
+
+decision: |
+  Exempt marks block archive on BOTH passes, not just cap — 'never
+  archive' is the durable contract; verified sweep is the same door.
+  do=retire deliberately still works (explicit reasoned human action,
+  reversible). To archive an exempt card, remove the mark first.
+
+action_items:
+  - "Merge lands the marks on the live fixture before its updated stamp
+    ages past the 7d cap floor (~2026-12-22 under old stamp; bumped to
+    2026-12-18 in this change)."
+  - "If a future fixture needs immunity, set archive_exempt:true and/or
+    tag eval-fixture — no guard request required."

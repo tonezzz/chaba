@@ -107,6 +107,14 @@ card_schema:
            session to keep that report updated, Ada posts [opinion]
            comms against it. Design: docs/design/report-session-loop.md"
   help: "runbook markdown — shown via the ? help button"
+  archive_exempt: "optional bool — durable never-archive mark
+    (2026-12-18, card fixture-archive-guard-durable-flag). Truthy — or
+    the 'eval-fixture' tag — makes board-api do_archive and
+    archive-done.py skip the card on BOTH the verified and board-cap
+    passes regardless of request state. Request state was the old guard
+    and is not durable: an answered guard request re-armed the
+    2026-12-14 ada-ocb-eval-fixture cap-archive rot. do=retire still
+    applies; to archive an exempt card, remove the mark first."
   # optional — lab cards only (column: lab). Continuous-improvement contract:
   lab:
     hypothesis: "what we expect to learn or prove"
@@ -733,7 +741,10 @@ ops:
               cards/archive/ via board-api /action do=archive — daily
               kanban-archive.timer runs scripts/board/archive-done.py.
               Non-recursive glob keeps them off the board but in git;
-              unverified done cards never auto-archive. Do NOT archive
+              unverified done cards never auto-archive. Cards tagged
+              eval-fixture or carrying archive_exempt:true never
+              auto-archive on either pass (durable mark — request state
+              is not a guard). Do NOT archive
               *-auto-* ids — sweepers glob cards/*.yml by prefix and
               would recreate them"
     done_default: "verify-before-review — when shipped work has checkable
