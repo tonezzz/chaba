@@ -1,7 +1,7 @@
 id: set-short-leg-feasibility
 title: SET short-leg feasibility — unblock sector-mom12-ls + set-daily-gainer-ls
-column: doing
-updated: 2026-12-18 14:23
+column: review
+updated: 2026-12-18 14:28
 spec: 'Research dispatch, decision-memo output (not a backtest). Two registered candidates are parked on the same
   unanswered question: can the SHORT leg actually execute in Thailand?
 
@@ -40,7 +40,7 @@ spec: 'Research dispatch, decision-memo output (not a backtest). Two registered 
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797576333
   lane: free_lane
   lane_source: kw
@@ -51,6 +51,10 @@ action:
     | devin-task-set-short-leg-feasibility-1797572732.service: Failed with result'
   runner: tony-dell
   task_id: 25691218-141839-research-dispatch-decision-mem
+  result: 'exit=0 e.revision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0)
+    | devin-task-25691218-141839-research-dispatch-decision-mem.service: Consumed 47.047s CPU time over 5min 1.486s
+    wall clock time, 1.3G memory peak.'
+  verified: true
 comms:
 - at: 2026-12-18 12:14
   from: chaba
@@ -154,10 +158,36 @@ comms:
     / ~73% SSF name-share / ~37% CFD tape; SBL 3.5%/yr inside modeled 45bp/mo. Recommendation: sector-mom12-ls ->
     SBL borrow basket + SSF/ETF fill-ins (board request raised for one-word decision); set-daily-gainer-ls -> drop
     (confirms reject). Committed '
+- at: 2026-12-18 14:28
+  from: tony-dell
+  text: 'finished (ok): exit=0 e.revision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0)
+    | devin-task-256912'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 14:28
+  from: chaba
+  text: pushed dispatch/25691218-141839-research-dispatch-decision-mem to origin
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: auto-merged 4a05303b (dispatch/25691218-141839-research-dispatch-decision-mem) → origin/master
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-141839-research-dispatch-decision-mem,
+    branch dispatch/25691218-141839-research-dispatch-decision-mem'
 ref: OPS-0073
 claim:
   since: 2026-12-18 14:17
-  session: 25691218-141839-research-dispatch-decision-mem
 requests:
 - id: sector-mom12-ls-short-leg-expression-mem-10cb9a
   ask: sector-mom12-ls short-leg expression — memo at docs/reports/set-short-leg-feasibility-2026-12-18.md. SET
@@ -173,3 +203,4 @@ requests:
   - long-only variant
   - drop candidate
   suggested: SBL borrow basket + SSF/ETF fill-ins (recommended)
+review_kind: verify
