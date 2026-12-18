@@ -1,7 +1,7 @@
 id: ops-ssot-sync-scope-fix
 title: 'ssot-mddb-sync: exclude volatile kanban/cards + add circuit-breaker'
 column: doing
-updated: 2026-12-18 21:45
+updated: 2026-12-18 21:49
 priority: high
 tags:
 - mddb
@@ -44,6 +44,12 @@ comms:
     CI failure mail (hotmail): [tonezzz/cha; runbook docs/kb/mddb-migration-summary-technical.md: Technical Details
     — ``` SSO; runbook docs/kb/mddb-user-guide-overview.md: System Overview — **Primary Compone; runbook docs/kb/ssot-mddb-option-2.md:
     Option 2: SSOT Documen'
+- at: 2026-12-18 21:49
+  from: devin
+  text: 'scope fix landed in worktree: sync-ssot-to-mddb.py now excludes kanban/cards/ + kanban/card-archive/ (3,411
+    of 10,865 yml — card substrate already surfaced via board2/kanban-cms dev-kanban page/fanout board lane), /v1/add
+    gets timeout=(10,120) + Retry total 5->3, and a circuit-breaker aborts after 10 consecutive failures (SSOT_SYNC_MAX_CONSECUTIVE_FAILURES).
+    Live verification run against MDDB :11027 in progress.'
 action:
   type: dispatch
   status: running
