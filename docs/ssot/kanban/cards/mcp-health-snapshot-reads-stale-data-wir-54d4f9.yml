@@ -1,6 +1,6 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
-column: doing
+column: review
 updated: 2026-12-18 18:36
 tags:
 - monitoring
@@ -42,7 +42,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   queued_at: 1797591063
   runner: tony-dell
   attempts: 1
@@ -50,6 +50,9 @@ action:
   sweep:
     stale_running: 2026-12-18 18:36
     conflict_sig: 006c723901d7|scripts/mcp-health-snapshot.mjs
+  result: 'exit=0 5691218-181850-root-cause-verified-2026-12-18/transcript.json | devin-task-25691218-181850-root-cause-verified-2026-12-18.service:
+    Consumed 2min 58.922s CPU time over 15min 21.476s wall clock time, 1.3G memory peak, 682.6M memory swap peak.'
+  verified: false
 note: Spawned from host-status investigation 2026-12-18. ~120 identical stale alerts posted to focus inbox over
   the last month — worth a sweep note that those inbox entries are noise, not 120 incidents.
 ref: AUD-0130
@@ -132,9 +135,23 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-18 18:36
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691218-181850-root-cause-verified-2026-12-18/transcript.json | devin-task-25691218-181850-root-cause-verified-20'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:36
+  from: chaba
+  text: pushed dispatch/25691218-181850-root-cause-verified-2026-12-18 to origin
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'auto-merge conflicts: scripts/mcp-health-snapshot.mjs — card stays in review for manual resolution'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-18 18:18
-  session: 25691218-181850-root-cause-verified-2026-12-18
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18: 2 commit(s) conflict with
@@ -154,3 +171,4 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
