@@ -77,6 +77,9 @@ ssot.tools.yml (catalog of record)
       ├── gen → opencode.json "mcp" block
       │         (ada-ocb rows → ada-control bridge tool list; policy →
       │          per-tool confirm/token gates in the bridge)
+      ├── gen → opencode-serve "mcp" block per host
+      │         (opencode_serve: specs → ~/.config/opencode-serve/
+      │          opencode.json on hosts running `opencode serve`)
       ├── gen → devin mcp_config.json + mcp-scripts wrappers
       │         (kind=provider rows → mcpServers entries; endpoints from
       │          ssot.mcp.yml profile, secrets stay in ~/.config/secrets)
@@ -129,9 +132,18 @@ mis-declare a tool to a model but cannot grant a write the door refuses.
    edit` markers; hand-edits outside markers stay legal during
    transition. Artifacts live in `docs/ssot/generated/tool-surfaces/`
    (per-host `mcpServers.<host>.json` + `mcp-wrappers.expected.<host>.yml`
-   for tony_omen/tony_dell). `--check` is the drift gate: it diffs
+   for tony_omen/tony_dell, and per-host
+   `ada-ocb/opencode-serve.mcp.<host>.json` for hosts whose
+   `~/.config/opencode-serve/opencode.json` — the OPENCODE_CONFIG
+   override `opencode serve` units load on top of the global
+   `~/.config/opencode/opencode.json` — carries registry-declared MCP
+   entries via provider rows' `opencode_serve:` specs; today only
+   idc02/playlive). `--check` is the drift gate: it diffs
    generated output against live surfaces (ada-voice manifest/decls,
-   opencode.json, ada_mcp.py bridge, devin mcp_config.json,
+   opencode.json, ada_mcp.py bridge, each declared host's
+   opencode-serve config mcp block over ssh —
+   `--opencode-serve-config host=path` overrides for local drift
+   tests — devin mcp_config.json,
    ssot.mcp-wrappers.yml bindings + ansible pool coverage) and fails on
    mismatches; secret-ish keys, header/env values and `<PRIVATE_*>`
    URL tails are normalized before comparison so secret rotation never
