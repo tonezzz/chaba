@@ -73,8 +73,8 @@ applied:
     wedge restart); /v1/health 200."
   - "mddb-ops-daily-restart.service re-run manually 18:43:26 ->
     status=0/SUCCESS; mddb-ops restarted, :11026/health 200."
-  - "mddb-backup.service started manually 18:45:15 (was 'activating'
-    at dispatch end — see verification)."
+  - "mddb-backup.service started manually 18:45:15 -> SUCCESS rc=0
+    19:28:12, all three banks (see verification)."
 
 verification:
   - "APPLIED + VERIFIED: journal 18:51:59 'database statistics computed
@@ -83,16 +83,20 @@ verification:
     /v1/health 200."
   - "mddb-ops-daily-restart re-run 18:43:26 -> status=0/SUCCESS,
     :11026/health 200."
-  - "mddb-backup catch-up run (started 18:45:15, still in flight at
-    ~19:15): leader 2.1G verified 18:54, ops 1.1G verified 19:06, cms
-    leg in server-side integrity check (~11G staged). Disk 63-66%."
-  - "Embed path at 18:41: manual POST :11436/api/embed -> 200 in 3.4s;
-    shim /health primary consec=0. Residual intermittent 504s = fleet
-    embed-capacity saturation on tony-omen, upstream-bound."
-  - "CPU caveat: ~100% mddb-cms during 18:44-19:15+ is the backup's
-    in-server integrity check + embed catch-up, NOT stats — next stats
-    walk eligible ~19:52. Post-backup settle expected well below the
-    old ~1-core floor."
+  - "mddb-backup catch-up run COMPLETE rc=0 at 19:28:12 — leader 2.1G
+    (18:54), ops 1.1G (19:06), cms 2.3G (19:28; cms leg had a 14m28s
+    in-server integrity check on the ~11G staged file). 'backup run
+    complete — 15G'. Disk 63-66% throughout."
+  - "Embed path: manual POST :11436/api/embed -> 200 in 3.4s (18:41);
+    shim /health primary consec=0. Intermittent 504s stopped ~19:25 —
+    1106 embeds completed by 19:38 (~37/min catch-up), zero failed
+    attempts since. Upstream tony-omen recovered; residual dead-
+    cooldown upstreams (11446, :11440, idc02:11434) never won."
+  - "CPU after (19:38): mddb-cms ~95%, idc03 load5 3.97 falling
+    (1min 3.39) vs 122%/6.80 at 18:38 — residual is embed+index churn
+    on the 351k-doc job-runs collection (MEM-0132 scope), not stats:
+    ZERO 'statistics computed' lines in the 47min since the 18:51:59
+    walk."
 
 followups:
   - "mddb code: collection-scoped embed policy (e.g. collection config
