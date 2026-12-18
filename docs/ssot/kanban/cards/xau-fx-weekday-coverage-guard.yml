@@ -1,7 +1,7 @@
 id: xau-fx-weekday-coverage-guard
 title: 'collect.py: weekday-coverage guard for FX series (weekly-hole class)'
 column: doing
-updated: 2026-12-18 23:05
+updated: 2026-12-18 23:10
 brief: 'OPS-2336 follow-up. The 2026-08-28..10-23 Yahoo FX hole (every Friday missing from THB=X + EURUSD=X, self-healed)
   was invisible to all existing guards: rows kept appending Mon-Thu so the file never looked stale, the >15% print
   guard only catches bad values not absent days, and first_gap_start only triggers on >10-day holes. Repaired 9
@@ -138,6 +138,13 @@ comms:
     rstrips trailing whitespace by default — never compare ; collect.py always exits 0 and prints per-series errors
     to stderr — job success r; The daily audit only surfaced live-vs-canonical DRIFT (and never inbox-noted it);
     [deploy-map-conformance-report] dispatch-dirty-worktree-guard'
+- at: 2026-12-18 23:10
+  from: devin
+  text: 'implemented spec option 2 (per-weekday ISO-week presence) in collect.py merge_series: learns each series
+    Mon-Fri weekday set from ~26 older ISO weeks, WARNs on stderr when an expected weekday is absent >=4 consecutive
+    of trailing 8 complete weeks while siblings present. Weekend bars excluded (GC=F Sat/Sun bars are sporadic artifacts
+    — xau_usd.csv has 1400+, OHLC twin zero). Synthetic tests pass (5/5); live dry-run over all 15 Yahoo + 8 FRED
+    series quiet.'
 action:
   type: dispatch
   status: running
