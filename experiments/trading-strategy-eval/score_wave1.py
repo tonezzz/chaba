@@ -687,8 +687,14 @@ def load_mai(data_dir):
     return df.dropna(subset=["mom6m", "thb_mom6m", "sma200"])
 
 
-def run_mai(df, start, end=None):
-    """live/set_paper_trade.py D_dual_mom semantics, plus ledger metrics."""
+def run_mai(df, start, end=None, entry_sma_gate=False):
+    """live/set_paper_trade.py D_dual_mom semantics, plus ledger metrics.
+    entry_sma_gate=True is the registered variant
+    mai-dual-momentum-sma200-entry (card
+    edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99): FLAT->BUY
+    additionally requires px >= sma200. The canonical rule has NO entry
+    SMA gate — 50/54 canonical entries occur below sma200 — so the gated
+    run is a different strategy, never a patch to the live rule."""
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
     rows, trades = [], []
@@ -707,7 +713,8 @@ def run_mai(df, start, end=None):
             continue
         action = ""
         if pos == "FLAT":
-            if row["mom6m"] > 0 and row["thb_mom6m"] < 0:
+            if row["mom6m"] > 0 and row["thb_mom6m"] < 0 \
+                    and (not entry_sma_gate or px >= row["sma200"]):
                 pos = "LONG"
                 entry_px, entry_date = px, d
                 equity *= 1 - COST_MAI_SIDE
@@ -733,11 +740,12 @@ def run_mai(df, start, end=None):
     return pd.DataFrame(rows), trades, equity
 
 
-def evaluate_mai(data_dir, start="2015-06-01", end=None, write_ledgers=None):
+def evaluate_mai(data_dir, start="2015-06-01", end=None, write_ledgers=None,
+                 entry_sma_gate=False):
     df = load_mai(data_dir)
     end_ts = pd.Timestamp(end) if end else df.index[-1]
     df = df[df.index <= end_ts]
-    led, trades, final_eq = run_mai(df, start, end)
+    led, trades, final_eq = run_mai(df, start, end, entry_sma_gate)
     if led.empty:
         raise ValueError("MAI ledger empty")
     metrics = equity_metrics(led, final_eq)
@@ -754,11 +762,13 @@ def evaluate_mai(data_dir, start="2015-06-01", end=None, write_ledgers=None):
         "final_pos": led["pos"].iloc[-1],
     })
     if write_ledgers:
-        write_ledgers(led, "mai-dual-momentum")
+        slug = ("mai-dual-momentum-sma200-entry" if entry_sma_gate
+                else "mai-dual-momentum")
+        write_ledgers(led, slug)
     # Sensitivity: trailing 10y window.
     end_d = pd.Timestamp(metrics["window"][1])
     y10_start = (end_d - pd.DateOffset(years=10)).date().isoformat()
-    led10, trades10, eq10 = run_mai(df, y10_start, end)
+    led10, trades10, eq10 = run_mai(df, y10_start, end, entry_sma_gate)
     sens = None
     if not led10.empty:
         sens = equity_metrics(led10, eq10)

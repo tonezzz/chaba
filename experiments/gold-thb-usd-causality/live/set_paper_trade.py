@@ -14,6 +14,13 @@ full history underperformed buy-hold, hence OOS evidence required):
   exit  LONG when mai close < SMA200(mai)
   cost  0.15% per side (ETF-like friction, same as backtest)
 
+Opt-in variant --entry-sma-gate (registered candidate
+mai-dual-momentum-sma200-entry, card
+edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99): FLAT->BUY
+additionally requires px >= SMA200. This is a DIFFERENT strategy —
+the canonical rule has no entry SMA gate (50/54 canonical entries
+occur below sma200). Default off; the live rule is unchanged.
+
 Timing convention: signal computed at close of day d -> position is
 earned from day d+1's close-to-close return (same as set_backtest.py
 simulate(): held[i] = target[i-1]). Entry/exit P&L measured
@@ -61,7 +68,8 @@ def _f(v):
         else round(float(v), 4)
 
 
-def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None):
+def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None,
+        entry_sma_gate=False):
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
     rows, trades = [], []
@@ -85,7 +93,8 @@ def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None):
             else float(ms)
         if pos == "FLAT":
             buy_ok = not (np.isnan(mom6) or np.isnan(thb6) or np.isnan(sma)) \
-                and mom6 > 0 and thb6 < 0
+                and mom6 > 0 and thb6 < 0 \
+                and (not entry_sma_gate or px >= sma)
             if mtf_gate is not None:
                 buy_ok = buy_ok and (ms or 0.0) >= mtf_gate
             if buy_ok:
@@ -125,7 +134,7 @@ def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None):
     return pd.DataFrame(rows), trades, equity
 
 
-def summarize(led, trades, final_eq):
+def summarize(led, trades, final_eq, entry_sma_gate=False):
     pnls = [t["pnl_pct"] for t in trades if t["side"] == "SELL"]
     eq = led["eq"].astype(float)
     dr = eq.pct_change().dropna()
@@ -135,10 +144,12 @@ def summarize(led, trades, final_eq):
     sharpe = float(dr.mean() / dr.std() * np.sqrt(252)) \
         if len(dr) > 2 and dr.std() else None
     maxdd = float((eq / eq.cummax() - 1).min())
+    strat = "dual-mom: long if mom6m>0 & thb_mom6m<0; exit if px<sma200; 0.15%/side"
+    if entry_sma_gate:
+        strat += "; VARIANT entry gate px>=sma200 (mai-dual-momentum-sma200-entry)"
     return {
         "instrument": "MAI index (mai.csv, siamchart EOD)",
-        "strategy": "dual-mom: long if mom6m>0 & thb_mom6m<0; "
-                    "exit if px<sma200; 0.15%/side",
+        "strategy": strat,
         "window": [led["date"].iloc[0], led["date"].iloc[-1]],
         "n_trades": len([t for t in trades if t["side"] == "BUY"]),
         "n_roundtrips": len(pnls),
@@ -165,6 +176,9 @@ def main():
                     help="FLAT->BUY requires mtf_score >= N (implies --mtf-log)")
     ap.add_argument("--mtf-sell-max", type=float, default=None,
                     help="block px<sma200 exit while mtf_score > N")
+    ap.add_argument("--entry-sma-gate", action="store_true",
+                    help="variant mai-dual-momentum-sma200-entry: "
+                         "FLAT->BUY also requires px >= sma200")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load()
@@ -175,7 +189,8 @@ def main():
         import mtf as mtf_mod
         df = df.join(mtf_mod.mtf_features(df, col="px"))
     led, trades, eq = run(df, a.start, a.end, mtf_gate=a.mtf_gate,
-                          mtf_sell_max=a.mtf_sell_max)
+                          mtf_sell_max=a.mtf_sell_max,
+                          entry_sma_gate=a.entry_sma_gate)
     if led.empty:
         print(json.dumps({"tag": a.tag, "start": a.start,
                           "end": a.end or str(df.index[-1].date()),
@@ -184,8 +199,9 @@ def main():
     led.to_csv(OUT / f"ledger_{a.tag}.csv", index=False)
     with open(OUT / f"trades_{a.tag}.json", "w") as f:
         json.dump(trades, f, indent=2)
-    s = summarize(led, trades, eq)
+    s = summarize(led, trades, eq, entry_sma_gate=a.entry_sma_gate)
     s["tag"] = a.tag
+    s["entry_sma_gate"] = bool(a.entry_sma_gate)
     s["start"] = a.start
     s["end"] = a.end or str(df.index[-1].date())
     s["mtf_gate"] = a.mtf_gate

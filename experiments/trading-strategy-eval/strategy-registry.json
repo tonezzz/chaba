@@ -248,6 +248,52 @@
    ]
   },
   {
+   "id": "mai-dual-momentum-sma200-entry",
+   "name": "MAI Dual-Momentum + SMA200 Entry Gate",
+   "wave": null,
+   "status": "candidate",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equity-index",
+   "primary_horizon": "H2-weeks-to-H3-months",
+   "edge_hypothesis": "Same dual-momentum mechanism as mai-dual-momentum, but requiring px >= SMA200 at entry filters counter-trend momentum whipsaws: 50 of the canonical rule's 54 entries occur below sma200, yet the gated variant shows better in-sample risk-adjusted results (+97%/Sharpe 0.76/maxDD -15% vs +75%/0.63/-21% on the 2026-12-14 data cut) on far fewer round-trips.",
+   "provenance": {
+    "parent": "mai-dual-momentum",
+    "discovered": "2026-12-15 during edge-exhaust-mai-dual-mom (OPS-2536) — the delta behind an unfaithful external re-implementation that added px>=sma200 at entry",
+    "registered_under": "edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99 (OPS-2567), 2026-12-19",
+    "evidence": "docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.json reproduction.wrong_variant_entry_px_ge_sma"
+   },
+   "universe": {
+    "primary": "mai.csv",
+    "benchmark": "mai.csv buy-and-hold",
+    "execution_caveat": "MAI index is not directly tradable — same caveat as mai-dual-momentum; signal-quality evidence only until an executable proxy is chosen (see parent executable_proxy: NO ADEQUATE PROXY verdict 2026-12-15)."
+   },
+   "exact_rules": {
+    "source": "live/set_paper_trade.py --entry-sma-gate (opt-in flag added 2026-12-19; default off — canonical rule untouched); scorer experiments/trading-strategy-eval/score_wave1.py run_mai(entry_sma_gate=True)",
+    "momentum_window_trading_days": 126,
+    "entry": "long when mom6m(MAI) > 0 and mom6m(USD/THB) < 0 AND MAI close >= SMA200(MAI)",
+    "exit": "exit when MAI close < SMA200(MAI) — unchanged from canonical",
+    "sma_window_trading_days": 200,
+    "fill_convention": "signal at close transitions position at that close; new position earns from the next close-to-close return",
+    "cost_model": "0.15% per side",
+    "position_sizing": "100% long or 100% flat; no leverage",
+    "start_window": "2015-06-01 because usable USD/THB history begins 2014-11 and momentum warmup consumes about six months"
+   },
+   "oos_ledger": {
+    "tag": "oos-sma200entry",
+    "runner": "live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log",
+    "dir": "~/set-eval/paper on tony-dell",
+    "files": ["ledger_oos-sma200entry.csv", "trades_oos-sma200entry.json", "summary_oos-sma200entry.json"],
+    "wired_in_job": "set-paper-trade (docs/ssot/infrastructure/ssot.jobs.yml), added 2026-12-19",
+    "note": "Separate tag from canonical 'oos' — the gated variant is a different strategy and must never share the canonical book. OOS start = registry date 2026-12-19; anything earlier is post-hoc in-sample."
+   },
+   "execution_notes": [
+    "DIFFERENT STRATEGY, not a patch: canonical mai-dual-momentum has NO entry SMA gate; 50/54 canonical entries occur below sma200. Do not merge ledgers or rules.",
+    "In-sample edge is statistically weak: only 5 round-trips (10 trade events) on the scored window — less meaningful than canonical's 54 RT, and it would fail deflated-Sharpe at any plausible trial count (docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.md §5).",
+    "The gate was selected on the same window it is scored on (post-hoc variant discovered via an external re-implementation delta) — treat all in-sample numbers as hypothesis-generating; the oos-sma200entry forward ledger is the honest arbiter.",
+    "Scorecard: docs/reports/trading-strategy-eval/mai-dual-momentum-sma200-entry/scorecard.json"
+   ]
+  },
+  {
    "id": "stock-mom6",
    "name": "Stock-Level Momentum Factor (mom6 top-10)",
    "wave": null,
