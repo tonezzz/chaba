@@ -1,0 +1,75 @@
+title: ada-ocb-eval idc02 exit-code — root cause is mddb-cms :11027 on idc03 (wedged, now mid-compaction)
+subtitle: runner-agent redeploy verified; eval fails only on ssot-host-spec-tony-macbook while CMS is down
+card: timer-alert-idc02-ada-ocb-eval
+date: 2026-12-18
+host: idc02
+
+summary: |
+  Re-verified for card timer-alert-idc02-ada-ocb-eval (attempt re-run
+  after Tony re-queued at 10:31):
+
+  - runner-agent: scripts/board/runner-agent.py md5
+    58c46f53f0122f4ac966fe448c90b743 == idc02:~/.local/bin/runner-agent
+    (deployed 09:45 today by the previous attempt). No drift.
+  - ada-ocb-eval.service journal (idc02): 9/10 on every 6-hourly run
+    since 2026-12-17 06:20 (+07). Sole FAIL is
+    ssot-host-spec-tony-macbook (~0.04s): the tool result is an
+    ok:false error JSON.
+
+  Live repro on idc02 (`ocb-eval.py --dry-run`, 10:35): same 9/10.
+  Direct tool call shows the actual error:
+
+      ada_ssot_get(collection=infrastructure-ssot, key=host-roles,
+                   selector=host=tony-macbook)
+      -> {"ok": false, "error": "<urlopen error [Errno 111]
+          Connection refused>"}
+
+  ada_ssot_get reads MDDB CMS at ADA_MDDB_CMS_URL default
+  http://100.102.134.91:11027/v1 (idc03 mddb-cms.service). That service
+  is the failing dependency — NOT runner-agent and NOT the eval fixture
+  (prior attempt's "fixture rot in ada-voice" hypothesis is superseded:
+  the case passes whenever CMS is up; manual run scored 10/10 at 09:49).
+
+  mddb-cms state on idc03 at ~10:40:
+  - Was WEDGED before 10:30: /v1/add handlers completing after 44-54min
+    (writeTimeout=2m), fleet job-emit mddb_error=TimeoutError across
+    idc02+idc03. /health still returned 200 (watchdog's blind spot —
+    write-path dead while health green; tracked in backlog card
+    ops-mddb-watchdog-write-probe).
+  - 10:30:17-18 an ad-hoc `podman run --rm mddb-cms-compact-1797564631
+    -compact-db=/app/data/mddb.db
+    -compact-to=/app/data/mddb-compact-1797564631.db` started on idc03
+    (launched by user tony via podman scope; NOT the declared
+    mddb-cms-compact.timer ansible lane — that job's journal on
+    tony-dell shows no run today, and its schedule is Mon 07:00).
+  - mddb.db is 74G (was ~11G on 2026-12-12 per ssot.jobs.yml note —
+    ~7x growth in 6 days, the real problem). Compact output
+    mddb-compact-*.db was 2.5G at 10:36 and growing; disk 57G avail —
+    headroom OK.
+  - mddb-cms.service is crash-looping (NRestarts>39, bolt.Open
+    err=timeout — compact holds the bbolt lock). systemd
+    Restart=always keeps retrying; expect start-limit or continued
+    crash loop until compact finishes.
+
+  Eval will keep failing 9/10 until: compact completes ->
+  mddb-compact-*.db swapped to mddb.db -> mddb-cms.service started ->
+  /v1 healthy. Next scheduled eval ~12:20 will almost certainly still
+  fail; timer-alert may re-fire — that is expected, not a new defect.
+
+  Follow-up already carded: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456
+  (backlog) — make the eval degrade-not-fail on transient CMS refusal.
+  mddb-cms-wedge-alert (review) tracks the wedge/auto-restart side.
+
+open_questions:
+  - Who launched the 10:30 ad-hoc compaction (tony interactive? another
+    dispatch?) — and does that session own the post-compact swap +
+    service start? If it was manual, someone must `mv
+    mddb-compact-1797564631.db mddb.db` (after verifying) and
+    `systemctl --user start mddb-cms` on idc03 when it finishes.
+  - mddb-cms DB grew 11G->74G in ~6 days — worth a card on write-path
+    hygiene (which collection is bloating; possibly the same
+    /v1/add flood that wedged writes).
+
+action_items:
+  - "Confirm compact owner + completion; verify mddb-cms :11027 /v1/stats 200 after swap."
+  - "ada-voice: implement degrade-not-fail for CMS connection errors (card ada-ocb-eval-flake-ssot-cases-fail-while-b7b456)."
