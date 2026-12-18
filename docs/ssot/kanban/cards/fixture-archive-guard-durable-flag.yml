@@ -1,7 +1,7 @@
 id: fixture-archive-guard-durable-flag
 title: Cap-archive exemption for eval fixture relies on an unanswered request — fragile
 column: doing
-updated: 2026-12-18 22:35
+updated: 2026-12-18 22:43
 brief: 'Root cause of 2026-12-14 ada-ocb-eval failures: fixture card ada-ocb-eval-fixture (ADA-1837) was cap-archived
   because its archive-guard request had been ANSWERED on 2026-12-05 — the exemption only holds while a request stays
   open, which is one human click away from breaking a 6-hourly eval. Fix: give cards a durable never-archive flag
@@ -72,6 +72,13 @@ comms:
   from: devin
   text: picked up on con01 worktree — implementing durable archive-exempt flag (eval-fixture tag / archive_exempt
     field) in archive-done.py + board-api do_archive, then fixture card + tests
+- at: 2026-12-18 22:43
+  from: devin
+  text: 'DONE on dispatch branch (1 commit, not pushed): board-api do_archive + archive-done.py now skip cards tagged
+    eval-fixture or carrying archive_exempt:true on BOTH archive passes regardless of request state; ada-ocb-eval-fixture
+    card gained both marks + updated brief/spec; ssot.kanban.yml documents the field; +4 tests (23 pass). Verified:
+    cap dry-run (984 cards) shows fixture skipped, do_archive rejects it cap+verified, live /card/ada-ocb-eval-fixture
+    still resolves so eval stays green. Trail: doc'
 action:
   type: dispatch
   status: running
