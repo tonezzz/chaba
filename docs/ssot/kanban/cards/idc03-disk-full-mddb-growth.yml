@@ -57,6 +57,19 @@ comms:
 - at: 2026-12-18 08:49
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 08:49
+  from: devin
+  text: 'Decision recorded: option ''mddb-prune'' — mddb retention/GC policy (per-collection retention for mddb-cms/mddb-ops/mddb;
+    host-logs highest-volume; scheduled GC so growth stops exceeding compaction playbook). Note: respond was free-text
+    so option auto-queue did not fire; queueing manually. Caution for executor: GC/prune deletes production mddb
+    data — implement policy + dry-run/verify path first; actual mass deletion needs explicit approval gate in the
+    spec.'
+- at: 2026-12-18 08:49
+  from: chaba
+  text: classified as devin (kw:failing conf 1.00)
+- at: 2026-12-18 08:49
+  from: devin
+  text: queued for processing
 requests:
 - id: idc03-is-100-full-which-relief-path-firs-5a8bc3
   ask: idc03 / is 100% full. Which relief path first? (mddb-cms 74G is the biggest lever; restic-offsite 42G + mddb-backups
@@ -81,4 +94,10 @@ requests:
   answer: A — mddb retention/GC policy. Define per-collection retention for mddb-cms (74G), mddb-ops (42G), mddb
     (17G); host-logs is highest-volume. Schedule GC so growth stops exceeding the compaction playbook. restic-offsite/mddb-backups
     rotation stays as-is unless GC proves insufficient.
-awaiting_action: true
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797558565
+  lane: devin
+  lane_source: kw
+claim: {}
