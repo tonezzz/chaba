@@ -1,7 +1,7 @@
 id: trading-surrogate-model
 title: 'Screening surrogate: cheap model predicting edge-screen outcomes to prioritize which variants to run'
 column: doing
-updated: 2026-12-18 13:10
+updated: 2026-12-18 13:14
 brief: We have ~1005 scored variants / ~2124 runs of screen outcomes (BEN-2540 census). Train a surrogate (GBM/sklearn)
   mapping cheap features (family, lookback, universe size, turnover, vol regime) -> outcomes (IC, excess return,
   DSR, survives-costs). Then virtual-screen 10k+ parameter combos and only physically run the top candidates. ~50x
@@ -63,6 +63,13 @@ comms:
   text: 'surrogate_screen.py assembled 16.8k variant rows across 24 families from census+report artifacts; LOFO
     eval running (first pass: pooled OOF R2=-0.25, within-family spearman positive on screen-grid families). Fixing
     book-scorecards loader + ast_* feature bug, rerunning.'
+- at: 2026-12-18 13:14
+  from: devin
+  text: 'DONE — honest FAIL on R2>=0.3 gate, reported as spec requires. Assembled 16,873 variant rows / 24 families
+    from census+edge-exhaust artifacts (metadata + price stats only, no screen runs). LOFO pooled OOF R2=-0.273
+    (screens-only +0.016). BUT within-family ranking works for regular sweeps: held-out sig-daily +0.72, sig-intraday
+    +0.64, regime-calendar +0.47, robust-costs +0.80 Spearman — viable as pre-screen pruner, not a screen replacement.
+    Deliverables: docs/reports/edge-exhaust/surrogate-2026-1'
 claim:
   since: 2026-12-18 12:57
   session: 25691218-125747-on-tony-dell-training-data-cen
