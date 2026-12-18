@@ -1,7 +1,7 @@
 id: ops-mddb-watchdog-write-probe
 title: 'mddb-cms-wedge-watchdog: add write-latency canary (health=200 masked a dead write path)'
-column: doing
-updated: 2026-12-19 04:53
+column: review
+updated: 2026-12-19 05:03
 priority: medium
 tags:
 - mddb
@@ -55,9 +55,13 @@ comms:
     key upsert, curl --max-time 10s, no skipEmbeddings), GET /v1/vector-stats for cms embed-queue depth. Either
     probe failing drives the existing alert->gated-restart episode; queue depth>=3000 posts deduped EMBED QUEUE
     SATURATED on mddb-cms-wedge-alert, <500 DRAINED; depth rides every'
+- at: 2026-12-19 05:03
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-044646-follow-up-to-mem-2534-mddb-cms/transcript.json
+    | devin-task-2'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797630271
   lane: free_lane
   lane_source: kw
@@ -66,6 +70,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-044646-follow-up-to-mem-2534-mddb-cms
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-044646-follow-up-to-mem-2534-mddb-cms/transcript.json
+    | devin-task-20261219-044646-follow-up-to-mem-2534-mddb-cms.service: Consumed 2min 34.111s CPU time, 292.1M
+    memory peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-19 04:44
-  session: 20261219-044646-follow-up-to-mem-2534-mddb-cms
+review_kind: verify
