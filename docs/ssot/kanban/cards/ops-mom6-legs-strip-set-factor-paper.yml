@@ -1,7 +1,7 @@
 id: ops-mom6-legs-strip-set-factor-paper
 title: Strip mom6 legs from set-factor-paper job (verdict RETIRE confirmed)
 column: doing
-updated: 2026-12-18 12:34
+updated: 2026-12-18 12:35
 brief: edge-exhaust-mom6-pit-verify verdict = RETIRE (Tony confirmed 2026-12-15). The daily set-factor-paper job
   still runs 3 set_pit_factor_paper.py --score mom6 legs (insample/oos/oos-liqgate) whose OOS book has ~1 day and
   no decision value. Remove the mom6 scoring legs from the job definition; KEEP fetch_set_pit_stocks --refresh —
@@ -25,6 +25,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691218-123026-find-the-set-factor-paper-job-
+  sweep:
+    stale_running: 2026-12-18 12:35
 ref: OPS-2589
 comms:
 - at: 2026-12-15 18:19
@@ -57,6 +59,10 @@ comms:
     3 mom6 --score legs removed per RETIRE verdict. Regenerated tony_dell units + jobs.*.yml catalogs (also cleared
     pre-existing catalog drift). Verified: render-jobs --check OK (512 jobs), YAML+SSOT gates pass, 48 render/drift
     tests pass, systemd-analyze verify clean, rende'
+- at: 2026-12-18 12:35
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-123026-find-the-set-factor-paper-job- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-18 12:29
   session: 25691218-123026-find-the-set-factor-paper-job-
