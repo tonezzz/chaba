@@ -645,6 +645,49 @@ ideas:
         invalidates: []
     revisit_after: '~24 months accrued daily flow rows (collector: research/fetch_set_investor_type.py) or a free historical daily source'
     updated: 2026-12-18
+  - id: set-pead
+    idea: SET earnings-announcement surprise predicts 5-60d drift (post-earnings-announcement drift) — strongest anomaly prior in the literature, untested on SET.
+    domain: set
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Stocks in the top surprise tercile (actual EPS vs Yahoo
+      estimate) outperform the bottom tercile by a positive,
+      placebo-clean CAR spread over days 1-60 after the announcement,
+      harvestable LONG-only at close of t0 net of 0.70% RT costs.
+      NULL is a valid verdict.
+    data_needs: [SET EOD prices (have), SET newswire F45 earnings items (have), Yahoo .BK earnings_dates estimates (fetched), xlsx fundamentals panel (have)]
+    cards:
+      - lab-set-pead-study
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-set-pead-study.md
+        summary: >-
+          VERDICT: NULL for tradeable PEAD — real announcement-window
+          signal, no harvestable drift. 1,003 F45 earnings events, 50
+          tickers, 19 cohorts 2022Q1-2026Q2; Yahoo estimate-surprise
+          coverage 74% (746 events, primary per pre-registration).
+          T3-T1 CAR spread +2.51% d0 / +3.58% p5 / +2.75% p20
+          (cohort t 2.8-7.5, perm p<=0.0075) — but concentrated at the
+          announcement: post-entry d1-5 +1.07% n.s., d1-20 +0.25%
+          n.s., d1-60 -2.67% and d21-60 -2.92% significant REVERSAL
+          (after-close events d1-60 -4.11%). Pre-announcement m5_0
+          drift +2.93% p<0.001 (anticipation/momentum, not harvestable
+          ex-ante). Backtest close-of-t0 entry, 0.70% RT: H20 T3 +4.6%
+          vs SET50 +4.4% (+0.3%); H60 T3 +16.7% vs +8.0% (+8.6%) but
+          shifted-date placebo earns same-or-more (per-trade gross
+          +2.10% vs +1.54%, 73% of shifts beat real, p_beat=0.44) and
+          label-perm n.s. (0.16) — the H60 excess is stock-selection
+          momentum, not announcement-date PEAD. Scripts:
+          research/pead_{build_events,event_study,backtest}.py; data in
+          experiments/fdi-sector-impact/data/pead_*.
+        confirms: []
+        contradicts: [PEAD as a harvestable 5-60d drift anomaly on SET]
+        invalidates: []
+    revisit_after: 'only if a same-day (pre-close) execution path or intraday announcement feed makes the d0-d5 window tradeable — current close-of-t0 entry forfeits it'
+    updated: 2026-12-18
 
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
@@ -724,4 +767,9 @@ experiment_counts:
     tests: 272
     approx: false
     basis: "17 baskets x {fz24,fz12} x {buy,sell} x h{1,3}m x lag{0,1} episode-level cells + 6 strategy legs x 200 shifted-placebo Sharpes + regime interaction"
+    updated: 2026-12-18
+  set-pead:
+    tests: 48
+    approx: true
+    basis: "3 surprise variants x 10 CAR windows (cohort-t + perm each) + 2 holds x 4 trade variants + 2 holds x 3 placebo families x 200 boots + after-close split"
     updated: 2026-12-18
