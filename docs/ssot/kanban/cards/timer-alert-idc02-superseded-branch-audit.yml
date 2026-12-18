@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: backlog
-updated: 2026-12-18 12:19
+updated: 2026-12-18 13:26
 priority: high
 tags:
 - timer-alert
@@ -712,6 +712,9 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
     exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing; attempt limit reached, needs a human'
+- at: 2026-12-18 13:26
+  from: tony
+  text: retry requested
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -719,7 +722,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -760,18 +763,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-18 12:19
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  queued_at: 1797569277
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797571108.service:
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797571108.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797571108.service:
     Failed with result'
-  runner: idc02
-  task_id: timer-alert-idc02-superseded-branch-audit-1797571108
-  verified: false
+  queued_at: 1797575212
 claim:
   since: 2026-12-18 12:18
