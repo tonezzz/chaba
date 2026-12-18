@@ -1,7 +1,7 @@
 id: mddb-scheduled-compaction
 title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
 column: doing
-updated: 2026-12-18 14:01
+updated: 2026-12-18 14:02
 brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
   downtime, ~60G reclaim). Compaction must be routine, not an incident.'
 priority: medium
@@ -62,6 +62,10 @@ comms:
 - at: 2026-12-18 14:01
   from: chaba
   text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1365s
+    git=134015ff1c8 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 14:02
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=16s
     git=134015ff1c8 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   type: dispatch
