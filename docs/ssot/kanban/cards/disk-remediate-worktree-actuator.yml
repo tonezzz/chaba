@@ -1,7 +1,7 @@
 id: disk-remediate-worktree-actuator
 title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
 column: doing
-updated: 2026-12-18 17:38
+updated: 2026-12-18 17:39
 brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
   dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
   or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
@@ -25,6 +25,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  task_id: 25691218-173915-two-changes-1-scripts-ops-git-
 ref: OPS-0117
 comms:
 - at: 2026-12-18 16:20
@@ -55,5 +56,16 @@ comms:
 - at: 2026-12-18 17:38
   from: tony-dell
   text: claimed
+- at: 2026-12-18 17:39
+  from: chaba
+  text: started devin-task-25691218-173915-two-changes-1-scripts-ops-git- on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 17:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later
+    a; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; Check `git merge-base
+    --is-ancestor <prior-commit> origin/master` before re-impl; Dispatch can fire on an already-done card when requests
+    are answered close to au; The card was already implemented+pushed (fix/20261127-runner-converge-dirty-guar;
+    The live `~/CascadeProjects/ada-voice` checkout may sit on so'
 claim:
   since: 2026-12-18 17:38
+  session: 25691218-173915-two-changes-1-scripts-ops-git-
