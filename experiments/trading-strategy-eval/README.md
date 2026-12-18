@@ -26,6 +26,15 @@ BEN-2373.
   canonical closed economic-position episodes chained across rebalances while
   the same ticker remains selected. Carried-forward marks (`is_ffilled`)
   are excluded from Oracle entry/exit candidacy (schema v3).
+- `wave2_tournament.py` — wave-2 replacement-God tournament verdict
+  layer (card trading-wave2-replacement-god-tournament): applies the
+  seven-point common contract to the wave-2 candidate slate
+  (vi-quality-value, sector-mom12, global-overnight-overlay,
+  mean-reversion) over already-registered evidence — zero new scored
+  variants — and emits
+  `docs/reports/trading-strategy-eval/wave2-replacement-tournament.json`
+  (schema `wave2-tournament/v1`) alongside the hand-written `.md`
+  report. Stdlib only.
 - `audit_missing_closes.py` — read-only missing-close audit: source-panel
   gap inventory, path-artifact exposure, legacy-vs-policy scorer impact,
   and stale-mark Oracle fill check. Writes a JSON summary (see
