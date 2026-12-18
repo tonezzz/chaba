@@ -1,7 +1,7 @@
 id: wiki-page-write-readback-verification
 title: Wiki page writes need non-empty readback verification
 column: doing
-updated: 2026-12-19 02:17
+updated: 2026-12-19 02:24
 brief: 'Incident 2026-12-14: Reports:Trading-Strategy-Evaluation-Program revid 1650 was empty (size 0) after a retirement
   update; restored from revid 1643 and reapplied updates as revid 1653. A bare write-success response was insufficient
   evidence.'
@@ -75,6 +75,13 @@ comms:
 - at: 2026-12-19 02:17
   from: chaba
   text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 02:24
+  from: devin
+  text: 'audit done: 2 write surfaces — /wiki/page door (do_wiki_page) + publication MediaWikiSink.publish (backs
+    wiki/wiki-private/wiki-education/wiki-reports sinks). Added pub.verify_wiki_readback (revid-pinned fetch, size>0
+    + markers + full-text match) enforced in both; /wiki/page gains optional markers[]; wiki-market-news-digest
+    rollup passes markers. 4 new OPS-2450 regression tests; runbook docs/kb/wiki-write-readback.md + jobs trail.
+    tests/board/test_publication.py 99 passed; full suite running.'
 action:
   type: dispatch
   status: running
