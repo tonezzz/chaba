@@ -8101,6 +8101,41 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     dropping the request file, or run the script directly with
     --bank/--from/--to. Request file renamed to *.done-<epoch> on
     success; failed runs keep it for retry.'
+- id: gmail-token-watch
+  name: Gmail OAuth token freshness watchdog — daily refresh probe + consent-age alert
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:10:00'
+  persistent: true
+  timeout: 2m
+  after: network-online.target
+  wants: network-online.target
+  env:
+    PYTHONUNBUFFERED: '1'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-oauth-token-expires-every-7-days-t-a91796 (AUD-2619).
+    GCP project 517766007004 consent screen is still Testing — the
+    ada-gmail-token.json refresh token dies 7d after issuance (the
+    2026-12-13 outage). Daily probe on tony_dell (always-on LAN host,
+    independent of idc03 — same rationale as backup-heartbeat-watchdog):
+    refresh_token grant + Gmail profile GET (gmail.py whoami
+    equivalent), plus token-file mtime age > GMAIL_TOKEN_MAX_AGE_DAYS
+    (default 5d) as early warning. Findings -> deduped board-api /inbox
+    entries (<=1/day per condition, 20h dedupe), NOT the exit code —
+    OPS-0581 contract, exit 0 on completed checks. Conditions:
+    token-missing / token-dead (invalid_grant) / probe-error
+    (transport/5xx — not misreported as dead) / token-aging. idc03''s
+    copy is exercised every 15min by gmail-mail-watch, which fails
+    loudly via job-health-sweep on death — this watch is the early
+    warning + dell-side coverage (gmail-statement-index,
+    gmail-bank-fetch). DURABLE FIX: once the consent screen is
+    published in GCP, refresh tokens stop expiring — silence the age
+    check with `touch ~/.config/gmail-token-durable` on tony_dell (or
+    GMAIL_TOKEN_DURABLE=1); dead/missing checks keep running.
+    State ~/.local/state/gmail-token-watch.json. Install after merge +
+    repo-sync: render-jobs.py --host tony_dell --ids gmail-token-watch
+    --install (or ansible jobs-units-converge).'
 - id: ylg-email-sync
   name: YLG Gold Wallet email -> gold_position.json sync
   host: tony_dell

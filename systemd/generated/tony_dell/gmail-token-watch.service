@@ -1,0 +1,11 @@
+[Unit]
+Description=Gmail OAuth token freshness watchdog — daily refresh probe + consent-age alert (job:gmail-token-watch, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job gmail-token-watch --host tony_dell --unit %n
+Environment="PYTHONUNBUFFERED=1"

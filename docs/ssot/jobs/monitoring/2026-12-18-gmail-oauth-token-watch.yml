@@ -1,0 +1,110 @@
+id: 2026-12-18-gmail-oauth-token-watch
+title: Gmail OAuth token freshness watchdog — monitor for the 7-day Testing-mode expiry
+card: gmail-oauth-token-expires-every-7-days-t-a91796
+date: 2026-12-18
+ref: AUD-2619
+runner: devin-dispatch worktree on tony-omen (units rendered + committed;
+  install happens post-merge via ansible jobs-units-converge — dispatch
+  sessions do not touch live hosts)
+
+context: >-
+  scripts/ada/gmail-auth.py mints ~/.config/secrets/ada-gmail-token.json
+  against GCP project 517766007004 whose OAuth consent screen is still in
+  "Testing" status. Google expires Testing-mode refresh tokens 7 days
+  after issuance — the 2026-12-13 outage (token minted 12-05/06 died
+  12-13) broke gmail-mail-watch, gmail-statement-index, gmail-bank-fetch,
+  gmail-mail-archive and the ada-ocb gmail-gdrive-access path until
+  someone re-consented. Nothing watched for it; the token was exercised
+  daily and still died on schedule, proving expiry is from issuance, not
+  sliding inactivity.
+
+monitor_workstream:
+  script: scripts/ops/gmail-token-watch.py (stdlib only, ~230 lines,
+    modeled on netdata-nodes-watch.py)
+  job: gmail-token-watch (ssot.jobs.yml, host tony_dell, on_calendar
+    daily 06:10 +07, persistent, timeout 2m, emit_run true)
+  host_choice: >-
+    tony_dell — always-on LAN host independent of idc03 (same dead-man
+    rationale as backup-heartbeat-watchdog); covers the dell-side gmail
+    consumers (gmail-statement-index 05:45 daily, gmail-bank-fetch 30m).
+    idc03's token copy is exercised every 15min by gmail-mail-watch,
+    which already fails loudly through job-health-sweep on death — this
+    watch is the early warning (>5d consent age) plus dell-side coverage.
+  checks: >-
+    token-missing — file absent/unreadable/not JSON/missing
+    client_id|client_secret|refresh_token; token-dead — refresh_token
+    grant rejected (invalid_grant / unauthorized_client /
+    invalid_client) OR minted access_token gets 401/403 from gmail
+    profile (gmail.py whoami equivalent — refresh grant +
+    users/me/profile GET, two HTTPS calls); probe-error — transport
+    failure / token-endpoint 5xx / non-auth API error, token state
+    unverifiable, alerted separately so a Google-side blip is never
+    misreported as a dead token; token-aging — token-file mtime >
+    GMAIL_TOKEN_MAX_AGE_DAYS (default 5), consent >5d old so a
+    Testing-mode token dies within ~2d. mtime is the issuance proxy:
+    re-consent rewrites the file and gmail-auth.py --host scp lands it
+    seconds later.
+  alert_lane: >-
+    Deduped board-api POST /inbox entries, at most one per condition per
+    20h (job runs daily -> <=1 entry/day while a condition persists).
+    Priority high, label "Gmail OAuth token unhealthy — re-consent
+    needed". Exit 0 on completed checks including alerts (OPS-0581
+    contract — findings ride the inbox, not the exit code); a crashed
+    run still fails the unit -> job-health-sweep. Recovery prints
+    "recovered (silent)" and clears the dedupe key. State
+    ~/.local/state/gmail-token-watch.json (last_ok, last_detail,
+    alerts{}).
+  durable_marker: >-
+    Once the GCP consent screen is published, refresh tokens stop
+    expiring — the aging check would false-positive forever on file
+    age. Silence it with `touch ~/.config/gmail-token-durable` on
+    tony_dell or env GMAIL_TOKEN_DURABLE=1; dead/missing/probe checks
+    keep running (they catch real failures regardless of publishing
+    status). GMAIL_TOKEN_MAX_AGE_DAYS=0 also disables just the age
+    check.
+  test_hooks: >-
+    GMAIL_TOKEN_URI / GMAIL_PROFILE_URI env overrides allow stub-server
+    verification (never set in the rendered unit); --token-file/--state/
+    --durable-marker/--no-alert/--repeat-h/--board-api args for manual
+    runs.
+
+verification:
+  dead_path: >-
+    REAL expired token — ~/.config/secrets/ada-gmail-token.json on
+    tony-omen is the pre-12-13-fix copy (mtime 2026-12-08, 10.3d old):
+    probe returned invalid_grant (http 400) -> "alert filed:
+    token-dead" + "alert filed: token-aging". Fake-refresh_token copy ->
+    invalid_client (http 401) -> token-dead. Missing file ->
+    token-missing. Second run deduped ("alert muted"), recovery printed
+    "recovered (silent)".
+  green_path: >-
+    Local stub (GMAIL_TOKEN_URI/GMAIL_PROFILE_URI -> 127.0.0.1 http
+    server returning access_token + profile): "ok — gmail token
+    refreshes + profile ok, token age 0.0d". A live-token green run on
+    tony_dell is pending first timer fire post-install — the unit's
+    job-emit envelope + journal will show it; gmail-statement-index at
+    05:45 exercises the same token file daily regardless.
+  render: >-
+    render-jobs.py --check: OK 515 jobs, 8 hosts. Units rendered via
+    --host tony_dell --ids gmail-token-watch ->
+    systemd/generated/tony_dell/gmail-token-watch.{service,timer}
+    committed (OnCalendar *-*-* 06:10:00, RandomizedDelaySec 5min,
+    Persistent, TimeoutStartSec 120, ExecStopPost job-emit).
+
+durable_fix_workstream:
+  status: >-
+    Needs Tony — GCP console access for project 517766007004. Board
+    request durable-fix-for-the-7-day-gmail-oauth-ex-183c45 raised
+    2026-12-18 with options; recommendation = publish the OAuth consent
+    screen (one-time console action, makes refresh tokens durable).
+    Alternative recorded: automate re-consent — rejected as primary
+    path, the flow needs an interactive Google sign-in
+    (scripts/ada/gmail-auth.py --manual exists for remote paste, but it
+    still needs a human at the browser weekly).
+  manual_reconsent_runbook: >-
+    Until/unless published: `python3 scripts/ada/gmail-auth.py` on a
+    host signed into tonezzzz@gmail.com (loopback consent) or
+    `--manual` to paste the dead-localhost redirect; then
+    `--host tony-dell --host idc03` scp's the token to both consumer
+    hosts. The new watcher will report token-aging at day 5 and
+    token-dead after expiry — the inbox entries carry this remedy.
