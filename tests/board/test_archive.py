@@ -90,6 +90,30 @@ class DoArchiveTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.mod.do_archive(card, "devin", cap=True)
 
+    def test_cap_skips_archive_exempt_field(self):
+        card = _card(verified=False)
+        card["archive_exempt"] = True
+        with self.assertRaises(ValueError):
+            self.mod.do_archive(card, "devin", cap=True)
+
+    def test_cap_skips_eval_fixture_tag(self):
+        card = _card(verified=False)
+        card["tags"] = ["eval", "fixture", "eval-fixture"]
+        with self.assertRaises(ValueError):
+            self.mod.do_archive(card, "devin", cap=True)
+
+    def test_exempt_blocks_verified_pass_too(self):
+        # never-archive is durable: the verified sweep must not take an
+        # exempt card either (fixture-archive-guard-durable-flag)
+        card = _card(verified=True)
+        card["archive_exempt"] = True
+        with self.assertRaises(ValueError):
+            self.mod.do_archive(card, "devin")
+        card2 = _card(verified=True)
+        card2["tags"] = ["eval-fixture"]
+        with self.assertRaises(ValueError):
+            self.mod.do_archive(card2, "devin")
+
     def test_min_days_override_lets_recovery_pass_age_fresh_stamps(self):
         fresh = (dt.datetime.now() - dt.timedelta(days=1)).strftime(
             "%Y-%m-%d %H:%M")
@@ -193,6 +217,31 @@ class SweepPlanTest(unittest.TestCase):
             self.assertEqual(total, 5)
             self.assertEqual([c["id"] for c in verified], ["v1"])
             self.assertEqual([c["id"] for c in capped], ["u-old", "u-mid"])
+
+    def test_exempt_cards_never_plan_on_either_pass(self):
+        with tempfile.TemporaryDirectory() as td:
+            def put(cid, **kw):
+                extra = {k: kw.pop(k) for k in
+                         ("tags", "archive_exempt", "requests") if k in kw}
+                c = _card(**kw)
+                c.update(extra)
+                c["id"] = cid
+                Path(td, f"{cid}.yml").write_text(yaml.safe_dump(c))
+            old = lambda d: (dt.datetime.now() - dt.timedelta(days=d)
+                             ).strftime("%Y-%m-%d %H:%M")
+            put("fx-tag", verified=False, updated=old(40),
+                tags=["eval-fixture"])
+            put("fx-field", verified=True, updated=old(40),
+                archive_exempt=True)
+            put("u-old", verified=False, updated=old(20))
+            mod = self._sweep(td)
+            try:
+                total, verified, capped = mod.plan(7.0, 0)
+            finally:
+                os.environ.pop("KANBAN_CARD_DIR", None)
+            self.assertEqual(total, 3)
+            self.assertEqual(verified, [])
+            self.assertEqual([c["id"] for c in capped], ["u-old"])
 
     def test_request_carries_days_to_the_write_door(self):
         with tempfile.TemporaryDirectory() as td:
