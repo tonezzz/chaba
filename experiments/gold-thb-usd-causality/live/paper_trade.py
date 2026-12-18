@@ -133,7 +133,7 @@ def load(hyst=HYST_BUF):
 
 def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
         mtf_sell_max=None, fill="close", trail_pct=None,
-        max_hold_days=None, cost_rt=0.0):
+        max_hold_days=None, cost_rt=0.0, ext_flat=None):
     pos = "FLAT"
     half = cost_rt / 2.0
     pay, recv = 1 + half, 1 - half   # buy pays the spread half, sell nets it
@@ -142,6 +142,18 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
     pending = None          # next-open: (kind, signal_date) awaiting fill
     trades = []
     rows = []
+
+    # ext_flat (card signal-geom-regime-overlay): optional bool Series
+    # indexed like df.index — True forces the book flat (blocks buys,
+    # sells LONG -> USD_LEG -> normal convert path). Research overlay
+    # only; default None = live behavior unchanged.
+    ef = None
+    if ext_flat is not None:
+        if isinstance(ext_flat, pd.Series):
+            ef = ext_flat.reindex(df.index).fillna(False) \
+                .astype(bool).to_numpy()
+        else:
+            ef = np.asarray(ext_flat, dtype=bool)
 
     def vol_ok(side, v):
         if v is None or (isinstance(v, float) and np.isnan(v)):
@@ -156,9 +168,10 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
         v = r.get(col)
         return not (v is None or (isinstance(v, float) and np.isnan(v)))
 
-    for d, r in df.iterrows():
+    for i, (d, r) in enumerate(df.iterrows()):
         if d < pd.Timestamp(start):
             continue
+        flat_now = bool(ef[i]) if ef is not None else False
         px_bg = r["xau_thb_bg"]
         thb = r["thb"]
         action = ""
@@ -212,8 +225,10 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
         v5 = None if (isinstance(v5, float) and np.isnan(v5)) else float(v5)
 
         if pos == "FLAT":
+            if flat_now and pending is not None and pending[0] == "BUY":
+                pending = None
             buy_ok = (r["r5_xau"] <= 0 and r["thb_state"] == "below" and not weak
-                      and vol_ok("BUY", v5))
+                      and vol_ok("BUY", v5) and not flat_now)
             if mtf_gate is not None:
                 ms = r.get("mtf_score")
                 ms = 0.0 if (ms is None or (isinstance(ms, float) and np.isnan(ms))) else float(ms)
@@ -247,10 +262,12 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
                 bound = "trail"
             if max_hold_days is not None and (d - entry_date).days > max_hold_days:
                 bound = bound + "+maxhold" if bound else "maxhold"
-            sell_ok = (signal_sell and cap_ok) or bool(bound)
+            sell_ok = (signal_sell and cap_ok) or bool(bound) or flat_now
             if sell_ok:
                 parts = (["sig"] if signal_sell and cap_ok else []) + \
                         ([bound] if bound else [])
+                if flat_now:
+                    parts.append("extflat")
                 trigger = "+".join(parts)
                 if fill == "next-open":
                     if fillable(r, "xau_open"):

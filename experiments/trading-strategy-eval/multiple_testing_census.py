@@ -80,6 +80,17 @@ CENSUS = [
      "3 rebalance horizons (5/21/63d) = 288 PIT-basket variants; "
      "cost scales 0/1/2 + MAI index references + 3 benchmarks "
      "counted in runs"),
+    ("regime-overlay-integration",
+     78, 240,
+     "regime_overlay_eval.py (card signal-geom-regime-overlay): 6 "
+     "conditioning features (specE band-energy, det_252, vg_h_252, "
+     "vg_deg_252, ord_rv IS-fitted rv20 vocabulary, mtf_score) + "
+     "TE-channel tilts (te_dxy/te_xau) x 4 books (sector-mom12 "
+     "BoP+EoP x gate_replace/gate_and/volsize, mai-dual-mom, "
+     "gold-overlay x gate/volsize/te_tilt, vi-paper pit:v1abs+"
+     "pit:rank quarterly gates) = ~78 overlay cells scored vs "
+     "unconditioned base on IS/OOS splits; IS-frozen tercile edges + "
+     "rv21 maps, NW-t on overlay-base diff"),
     ("vi-quant-backtests",
      45, 60,
      "vi-backtest v1/v2/v3-benchfix/midcap150 (4 scorers) + "
