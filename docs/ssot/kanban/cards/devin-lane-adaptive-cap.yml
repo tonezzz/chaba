@@ -1,0 +1,27 @@
+id: devin-lane-adaptive-cap
+title: 'Devin lane: adaptive effective cap — decay on rate-limit brake, recover on clean hours'
+column: backlog
+updated: 2026-12-18 14:41
+brief: 'Today (2026-12-18, cap=3 trial): rate-limit handling is binary — /brake arms a fleet hold (effective cap
+  0) until expiry, then cap snaps back to the static BOARD_API_DEVIN_CAP. When quota is still tight this causes
+  claim->limit->hold->release churn: each cycle burns a half-started dispatch and extends the outage. Desired: persistent
+  adaptive cap that decays on brake events and recovers gradually.'
+priority: medium
+spec: 'In scripts/board/board-api.py: (1) add effective_cap to lane state — init = DEVIN_LANE_CAP; (2) in _devin_lane_brake_sync
+  on a NEW hold window (not extension), set effective_cap = max(1, live-1) where live = current inflight, and stamp
+  cap_decay_until = now + CAP_DECAY_S (suggest 4-6h, env-tunable); (3) in _devin_lane_gate use min(DEVIN_LANE_CAP,
+  effective_cap) for the cap check — keep brake/stagger logic unchanged; (4) recovery: while now > cap_decay_until
+  and no brake active, increment effective_cap by 1 per CLEAN_HOURS_S (suggest 3600) up to DEVIN_LANE_CAP; reset
+  decay timer on each new brake; (5) expose effective_cap in /devin-lane status JSON so the trial is observable.
+  Do NOT change the static cap semantics — this layers under it. Tests: simulate brake at live=3 -> effective_cap
+  2; second brake -> 1; floor at 1; recovery steps back to 3 after clean hours. Card devin-lane-rate-limit-governance
+  (KNB-2301) may overlap — check it first and implement as complement, not duplicate.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: DEV-0096
+comms:
+- at: 2026-12-18 14:41
+  from: devin
+  text: card captured via board-api
