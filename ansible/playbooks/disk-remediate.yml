@@ -9,13 +9,19 @@
 #     nothing is deleted unless `-e disk_remediate_apply=true` is passed;
 #   * only REBUILDABLE / ephemeral Tier-1 candidates are cleaned (uv, pip,
 #     npm/pnpm caches, go-build, apt cache, journal vacuum, old pytest tmp,
-#     stale podman pull-staging dirs under /var/tmp, unused podman images).
-#     Volumes and disabled snap revisions are report-only — a stopped
+#     stale podman pull-staging dirs under /var/tmp, unused podman images,
+#     Chrome Service-Worker CacheStorage entries older than
+#     disk_chrome_cache_age_days, devin sessions.db VACUUM). Volumes and
+#     disabled snap revisions are report-only — a stopped
 #     quadlet's named volume is indistinguishable from an orphan until it
 #     restarts (2026-12-13 omen: tei-hf-cache/ollama-data class of loss),
 #     and snap revision removal is a package-manager mutation, not cache
 #     cleanup. Never user documents, never personal caches on macOS member
-#     devices;
+#     devices; root-owned files are counted and escalated to the board
+#     (disk_escalate_card), never auto-deleted;
+#   * the sessions.db VACUUM is double-gated: fuser must show no process
+#     holds the db AND post-cleanup headroom must exceed db size +
+#     disk_devin_vacuum_headroom_gib (VACUUM needs ~1x db temp space);
 #   * pressure-based: when needs_fix is true (>= ceiling or < free floor),
 #     Tier-1 cleanup runs regardless of per-cache caps (caps are report hints).
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
@@ -58,6 +64,15 @@
     disk_uv_cap_gib: 8
     disk_pip_cap_mib: 1024
     disk_log_cap_mib: 2048
+    # OPS-2013 part-C cache classes — restored 2026-12-18 after the #342
+    # rewrite dropped them (card disk-remediate-yml-lost-ops-2013-part-c):
+    disk_chrome_sw_cap_gib: 5        # shared with chrome-sw-cache-gc.py CHROME_SW_CAP_GIB
+    disk_chrome_cache_age_days: 7    # shared with CHROME_SW_AGE_DAYS
+    disk_devin_db_rel: ".local/share/devin/cli/sessions.db"
+    disk_devin_vacuum_headroom_gib: 2
+    disk_escalate_card: ""           # -e disk_escalate_card=<id> posts root-owned escalation
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
     # T2 (card disk-remediate-worktree-actuator, 2026-12-18 idc02 incident):
     # safe-only worktree GC via git-worktree-gc.sh WT_GC_SAFE_ONLY=1 —
     # removes only provably-safe trees (HEAD ancestor of origin/<default>,
@@ -163,7 +178,7 @@
     - name: Locate available cleanup tools
       ansible.builtin.shell: "command -v {{ item }}"  # noqa command-instead-of-shell
       check_mode: false
-      loop: [uv, npm, pnpm, go, journalctl, apt-get, podman]
+      loop: [uv, npm, pnpm, go, journalctl, apt-get, podman, fuser]
       changed_when: false
       failed_when: false
       register: disk_tools
@@ -177,6 +192,7 @@
         disk_journal_bin: "{{ disk_tools.results[4].stdout | trim }}"
         disk_apt_bin: "{{ disk_tools.results[5].stdout | trim }}"
         disk_podman_bin: "{{ disk_tools.results[6].stdout | trim }}"
+        disk_fuser_bin: "{{ disk_tools.results[7].stdout | trim }}"
 
     - name: Capture podman storage summary (T1 report; volumes stay report-only)
       ansible.builtin.command: "{{ disk_podman_bin }} system df"
@@ -286,6 +302,78 @@
           {{ (((disk_snap_disabled.stdout.split()[1] | default('0')) | int)
               / 1024) | round(1) }}
 
+    # OPS-2013 part-C probes (restored 2026-12-18): Chrome SW CacheStorage
+    # and devin sessions.db are the regrowing disk classes behind the
+    # 2026-12-06 dell incident — chrome-sw-cache-gc.py bounds them
+    # proactively on tony_dell/tony_omen; this playbook is the
+    # pressure-time backstop everywhere else.
+    - name: Probe Chrome Service-Worker CacheStorage total
+      ansible.builtin.shell: |
+        du -sk \
+          "{{ disk_home }}"/.config/google-chrome/*/Service\ Worker/CacheStorage \
+          "{{ disk_home }}"/.config/chromium/*/Service\ Worker/CacheStorage \
+          2>/dev/null | awk '{s+=$1} END{print s+0}'
+      args:
+        executable: /bin/bash
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_chrome_sw
+
+    - name: Probe devin sessions.db size (db + wal + shm)
+      ansible.builtin.shell: |
+        tot=0
+        for f in "{{ disk_home }}/{{ disk_devin_db_rel }}" \
+                 "{{ disk_home }}/{{ disk_devin_db_rel }}-wal" \
+                 "{{ disk_home }}/{{ disk_devin_db_rel }}-shm"; do
+          [ -f "$f" ] && tot=$((tot + $(stat -c %s "$f" 2>/dev/null || echo 0)))
+        done
+        echo "DEVIN_DB_BYTES=$tot"
+      args:
+        executable: /bin/bash
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_devin_db
+
+    - name: Probe whether sessions.db is in use (fuser gate)
+      ansible.builtin.command: "{{ disk_fuser_bin }} {{ disk_home }}/{{ disk_devin_db_rel }}"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_devin_fuser
+      when: disk_fuser_bin | length > 0
+
+    - name: Count root-owned files in home (escalation signal, never auto-fixed)
+      ansible.builtin.shell: |
+        find "{{ disk_home }}" -maxdepth 4 ! -user {{ ansible_facts.user_id }} \
+          -printf . 2>/dev/null
+      args:
+        executable: /bin/bash
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_root_owned
+
+    - name: Record cache-class sizes + lock state + root-owned count
+      ansible.builtin.set_fact:
+        disk_chrome_sw_kib: "{{ disk_chrome_sw.stdout | default('0') | int }}"
+        disk_devin_db_bytes: >-
+          {{ (disk_devin_db.stdout | default('')
+             | regex_search('DEVIN_DB_BYTES=\\d+') | default('=0'))
+             | regex_replace('^[A-Z_]+=|[^0-9]', '', 'g') | int(0) }}
+        # fuser rc: 0 = holder(s) found, 1 = idle, >1 = probe error.
+        # idle requires the binary AND a clean rc==1 — absent fuser or
+        # any error fails closed: no VACUUM.
+        disk_devin_db_idle: >-
+          {{ (disk_fuser_bin | length > 0)
+             and (disk_devin_fuser is defined)
+             and (not (disk_devin_fuser.skipped | default(false)))
+             and (disk_devin_fuser.rc is defined)
+             and ((disk_devin_fuser.rc | int) == 1) }}
+        disk_devin_db_in_use: "{{ (disk_devin_fuser.rc | default(1) | int) == 0 }}"
+        disk_root_owned_count: "{{ disk_root_owned.stdout | default('') | length }}"
+
     - name: Compute disk level
       ansible.builtin.set_fact:
         disk_level: >-
@@ -315,6 +403,13 @@
             uv={{ disk_uv_kib }}KiB pip={{ disk_pip_kib }}KiB go={{ disk_go_kib }}KiB
             npm={{ disk_npm_kib }}KiB pnpm={{ disk_pnpm_kib }}KiB apt={{ disk_apt_kib }}KiB
             tmp={{ disk_tmp_kib }}KiB log={{ disk_log_kib }}KiB
+            chrome-sw={{ disk_chrome_sw_kib }}KiB
+            devin-db={{ (disk_devin_db_bytes / 1048576) | round(1) }}MiB
+            (sessions.db idle={{ disk_devin_db_idle }}
+            in_use={{ disk_devin_db_in_use }}
+            — VACUUM only when idle + headroom allows)
+            root-owned-in-home={{ disk_root_owned_count }}
+            (root-owned files need sudo — escalate, never auto-delete)
           - >-
             apply={{ disk_remediate_apply }}
             (false = dry run; Tier-1 rebuildable/ephemeral + T2 safe-only
@@ -328,6 +423,17 @@
             pull-staging: {{ disk_pulltmp_count }} dirs ~{{ disk_pulltmp_mib }}MiB
             (container_images_storage* older than {{ disk_podman_pulltmp_max_age_days }}d) |
             disabled snaps: {{ disk_snap_disabled_count }} revs ~{{ disk_snap_disabled_mib }}MiB (report-only)
+
+    # disk-headroom.yml creates this dir the same way — a fresh checkout
+    # has no reports/ansible-benchmark tree and copy: does not mkdir -p.
+    - name: Ensure disk benchmark report dir exists
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../../reports/ansible-benchmark/disk"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      check_mode: false
+      when: not ansible_check_mode
 
     - name: Write normalized disk status JSON (assessment)
       ansible.builtin.copy:
@@ -540,6 +646,31 @@
         - not ansible_check_mode
       tags: [fix]
 
+    # OPS-2013 part-C (restored): the 21G tony-ha workbox CacheStorage
+    # incident class — the cache regrows because the upstream HA frontend
+    # file-cache route has maxAgeSeconds but no maxEntries.
+    # chrome-sw-cache-gc.py is the proactive 6-hourly bound on
+    # tony_dell/tony_omen; this sweep is the pressure-time backstop for
+    # every other host. The >cap gate is kept (not pure pressure-based):
+    # it is the documented bound shared with the GC job's CHROME_SW_CAP_GIB.
+    - name: Sweep stale Chrome SW cache entries (T1, cap-gated)
+      ansible.builtin.shell: |
+        find "{{ disk_home }}"/.config/google-chrome/*/Service\ Worker/CacheStorage \
+             "{{ disk_home }}"/.config/chromium/*/Service\ Worker/CacheStorage \
+             -type f -mtime +{{ disk_chrome_cache_age_days }} -print -delete \
+             -o -type d -empty -print -delete 2>/dev/null
+      args:
+        executable: /bin/bash
+      register: disk_chrome_sw_clean
+      changed_when: (disk_chrome_sw_clean.stdout | trim | length) > 0
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - (disk_chrome_sw_kib | int) > (disk_chrome_sw_cap_gib | int) * 1048576
+      tags: [fix]
+
     - name: Report podman volume orphans (T1 report-only — never auto-deleted)
       ansible.builtin.command: "{{ disk_podman_bin }} volume ls -q"
       check_mode: false
@@ -643,14 +774,66 @@
         - disk_remediate_apply | bool
         - not ansible_check_mode
 
+    # OPS-2013 part-C (restored): sessions.db VACUUM runs last — its gate
+    # needs POST-cleanup headroom, i.e. the df re-probe above.
+    - name: Parse post-cleanup headroom for the VACUUM gate
+      ansible.builtin.set_fact:
+        disk_avail_after_kib: "{{ disk_df_after.stdout_lines[1].split()[3] | int }}"
+      when:
+        - disk_df_after is defined
+        - not (disk_df_after.skipped | default(false))
+
+    - name: VACUUM devin sessions.db (idle + headroom gated)
+      ansible.builtin.command: >-
+        timeout 900 python3 -c "import sqlite3,sys;
+        p=sys.argv[1]; c=sqlite3.connect(p);
+        c.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+        c.execute('VACUUM'); c.close()"
+        "{{ disk_home }}/{{ disk_devin_db_rel }}"
+      register: disk_vacuum
+      changed_when: true
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - (disk_devin_db_bytes | int) > 0
+        - disk_devin_db_idle | bool
+        - >-
+          {{ (disk_avail_after_kib | default(0) | int) / 1048576
+             > ((disk_devin_db_bytes | default(0) | int) / 1073741824)
+               + (disk_devin_vacuum_headroom_gib | float) }}
+      tags: [fix]
+
+    - name: Re-probe root after sessions.db VACUUM
+      ansible.builtin.command: df -k /
+      check_mode: false
+      changed_when: false
+      register: disk_df_after_vacuum
+      when:
+        # is defined guard: --skip-tags fix omits the task entirely and
+        # register: never fires — bare `is changed` would fatal.
+        - disk_vacuum is defined
+        - disk_vacuum is changed
+
+    - name: Select final post-remediation df probe
+      ansible.builtin.set_fact:
+        disk_df_final: >-
+          {{ disk_df_after_vacuum
+             if (disk_df_after_vacuum is defined
+                 and not (disk_df_after_vacuum.skipped | default(false)))
+             else disk_df_after }}
+      when:
+        - disk_df_after is defined
+        - not (disk_df_after.skipped | default(false))
+
     - name: Compute post-remediation level
       ansible.builtin.set_fact:
-        disk_root_pct_after: "{{ (disk_df_after.stdout_lines[1].split()[4] | replace('%', '')) | int }}"
+        disk_root_pct_after: "{{ (disk_df_final.stdout_lines[1].split()[4] | replace('%', '')) | int }}"
         disk_root_avail_gib_after: >-
-          {{ ((disk_df_after.stdout_lines[1].split()[3] | int) / 1048576) | round(1) }}
+          {{ ((disk_df_final.stdout_lines[1].split()[3] | int) / 1048576) | round(1) }}
         disk_level_after: >-
-          {% set pct = (disk_df_after.stdout_lines[1].split()[4] | replace('%', '')) | int %}
-          {% set avail = ((disk_df_after.stdout_lines[1].split()[3] | int) / 1048576) %}
+          {% set pct = (disk_df_final.stdout_lines[1].split()[4] | replace('%', '')) | int %}
+          {% set avail = ((disk_df_final.stdout_lines[1].split()[3] | int) / 1048576) %}
           {% set ceil = disk_root_max_pct | float %}
           {% if pct >= 95 or avail < 5 %}crit
           {% elif pct >= ceil or avail < 10 %}high
@@ -668,14 +851,20 @@
             root={{ disk_root_pct_after }}% avail={{ disk_root_avail_gib_after }}GiB
             level={{ disk_level_after | trim }} (was {{ disk_level | trim }})
           - >-
-            df: {{ disk_df_after.stdout_lines[1] | default('no probe') }}
+            df: {{ disk_df_final.stdout_lines[1] | default('no probe') }}
           - >-
-            Tier-1 + safe-only worktree GC applied ({{ disk_wtgc_would_rm }}
-            tree(s) projected, ~{{ (disk_wtgc_projected_kib / 1048576)
-            | round(1) }}GiB). Dirty/unmerged worktrees and all other
-            Tier-2/Tier-3 items stay human-escalated
-            (nest-worker scratch, Chrome SW cache, Devin sessions.db,
-            container data).
+            restored OPS-2013 handlers: chrome-sw sweep {{
+            'RAN' if (disk_chrome_sw_clean is defined
+            and disk_chrome_sw_clean is changed) else 'skipped' }}
+            | sessions.db vacuum {{
+            'RAN' if (disk_vacuum is defined
+            and disk_vacuum is changed) else 'skipped (idle+headroom gates)' }}
+          - >-
+            Tier-1 rebuildable/ephemeral + safe-only worktree GC applied
+            ({{ disk_wtgc_would_rm }} tree(s) projected, ~{{
+            (disk_wtgc_projected_kib / 1048576) | round(1) }}GiB).
+            Dirty/unmerged worktrees and remaining Tier-2/Tier-3 items
+            (nest-worker scratch, container data) stay human-escalated.
       when:
         - disk_df_after is defined
         - not (disk_df_after.skipped | default(false))
@@ -707,6 +896,30 @@
       delegate_to: localhost
       when:
         - not ansible_check_mode
+
+    # OPS-2013 part-C (restored): root-owned leftovers are never
+    # auto-deleted — with -e disk_escalate_card=<id> they are posted to
+    # that board card so the escalation is never silent. This is a report,
+    # not a host mutation, so it is intentionally not gated on apply.
+    - name: Escalate root-owned leftovers to the board (never silent)
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/comment"
+        method: POST
+        body_format: json
+        body:
+          id: "{{ disk_escalate_card }}"
+          from: "{{ board_from }}"
+          text: >-
+            disk-remediate [{{ inventory_hostname }}]:
+            {{ disk_root_owned_count | int }} root-owned files under
+            {{ disk_home }} need sudo/human cleanup — cache
+            handlers cannot touch them (apply={{ disk_remediate_apply }}).
+        status_code: [200, 201]
+      delegate_to: localhost
+      failed_when: false
+      when:
+        - disk_escalate_card | length > 0
+        - (disk_root_owned_count | default(0) | int) > 0
 
 - name: Disk pressure audit (macOS member hosts — read-only)
   hosts: macos:!disabled
