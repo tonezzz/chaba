@@ -1,7 +1,7 @@
 id: card-comms-rotation-standing-cards
 title: 'Card comms rotation: cap standing-card comms, archive overflow (41MB card dir, 267KB single files)'
 column: doing
-updated: 2026-12-18 19:56
+updated: 2026-12-18 19:57
 brief: 'Process debt found 2026-12-18: docs/ssot/kanban/cards/ = 41MB. Standing triage cards accumulate unbounded
   comms — job-auto-health-idc03 has 1007 entries (267KB file), job-auto-health-tony-dell 961, ops-local-conflict-guard
   548, ops-kanban-commit-guard 505. comms_add (board-api.py ~1477) appends with no cap. Every board-api write load+parses+saves
@@ -24,6 +24,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261218-195728-implement-comms-rotation-in-bo
 ref: KNB-0083
 comms:
 - at: 2026-12-18 14:15
@@ -57,5 +58,16 @@ comms:
 - at: 2026-12-18 19:56
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:57
+  from: chaba
+  text: started devin-task-20261218-195728-implement-comms-rotation-in-bo on mn01 (dispatch executor=devin)
+- at: 2026-12-18 19:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): render-board2 parses cards/archive/*.yml (1176 files) inline — any card-parse
+    op; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; /cards (load_cards) covers
+    cards/*.yml only; archived cards resolve via board-ap; Dispatch branches go stale fast (kanban-commit every
+    ~15min + board-api churn) —; File new kanban cards via POST /card on board-api — never edit card YAML directl;
+    Job-trail YAML under docs/ssot/jobs/ still needs `title:` + v'
 claim:
   since: 2026-12-18 19:56
+  session: 20261218-195728-implement-comms-rotation-in-bo
