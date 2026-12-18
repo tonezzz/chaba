@@ -1,0 +1,21 @@
+id: ops-lane-gate-provider-auth-evidence
+title: 'lane_gate: provider.auth/no-route failures count as executed stage evidence'
+column: backlog
+updated: 2026-12-18 17:38
+priority: high
+tags:
+- opencode-lane
+- lane-gate
+spec: 'S0 climb epoch-5: 6 job runs died ~18s on provider.auth 403 (model not available for API key — shadow_eval
+  bench_key() picked LITELLM_KEY_BENCH which lacks gemini-3.5-flash-lite access; CHABA key has it). Each recorded
+  wall_s~18>0 so _executed() counted them as real executions -> verified rate 0.286, window dead. Same class as
+  the 04fcd6b admission-denial fix: infra/routing failures are not stage evidence. Fix options: (a) plumb provider
+  error type from events.jsonl into failure_reason (provider_auth) and exclude from _executed()/gate evidence; (b)
+  s0-run records wall_s=0 when the run never reached first token. Also: bench_key() verify only checks /v1/models
+  auth, not per-model access — key passes verify then 403s at chat time. Workaround used: export LITELLM_KEY_BENCH=$LITELLM_KEY_CHABA.
+  Found 2026-12-18 during OPS lane requalification.'
+ref: SEC-0129
+comms:
+- at: 2026-12-18 17:38
+  from: tony
+  text: card captured via board-api
