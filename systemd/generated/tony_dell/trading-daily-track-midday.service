@@ -1,0 +1,9 @@
+[Unit]
+Description=SET intraday track — midday mark vs plan (~12:45 ICT) (job:trading-daily-track-midday, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py track --help >/dev/null 2>&1 || { echo "$(date -Is) track mode not merged yet — skip" >> %h/set-eval/daily-loop.log; exit 0; }; .venv/bin/python ../trading-strategy-eval/daily_loop.py track --slot midday --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job trading-daily-track-midday --host tony_dell --unit %n

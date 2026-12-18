@@ -6376,10 +6376,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:20:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_stock_screen.py >> %h/set-eval/screen.log 2>&1; .venv/bin/python live/dr80_screen.py >> %h/set-eval/screen.log 2>&1 || true'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_stock_screen.py >> %h/set-eval/screen.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — daily refresh of
-    data/set50_stocks/<T>.csv for all SET50 constituents + DR80
-    depositary receipts (siamchart
+    data/set50_stocks/<T>.csv for all SET50 constituents (siamchart
     current-year EOD zip, ~8MB, self-healing within the year) then a
     trend screen: BUY ZONE = close>SMA200 & r5<=0, ABOVE, BELOW.
     Posts/edits a card in DevNestHA ''SET stocks'' topic (thread 393,
@@ -6391,12 +6390,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (see set50_stock_analysis.json); stock-level factor selection has
     NO point-in-time edge per the 2026-12-13 bake-off (card
     set-stock-jobs-pit-review) — keep as trend-state display, not
-    alpha. Chain also runs live/dr80_screen.py (MED-0122): same
-    buy-zone zone logic on the 50-ticker DR80 universe, writes
-    data/dr80_stock_screen.json (index block = DR80 breadth, no DR80
-    index exists); advisor_emit.emit_dr80 emits DR80:<T> ladder
-    predictions under theory dr80-buy-zone-ladder. Advisory-only —
-    only NVDA80 is truly liquid.'
+    alpha.'
 - id: set-factor-paper
   name: SET PIT stocks refresh — daily set_pit_stocks upsert (mom6 legs retired)
   host: tony_dell
@@ -6846,7 +6840,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 08:10:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gld_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true; .venv/bin/python live/set_trail_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
   note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
     approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
     reporter for the forecast-vs-reality ledger. advisor_emit.py
@@ -9761,6 +9755,68 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     only on cards; digest state is per-host runtime (gitignored). Added
     2026-12-18; units render via render-jobs.py --host idc03 and land via
     jobs-units-converge.'
+- id: trading-daily-track-midday
+  name: SET intraday track — midday mark vs plan (~12:45 ICT)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 12:45:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py track --help >/dev/null 2>&1 || { echo "$(date -Is) track mode not merged yet — skip" >> %h/set-eval/daily-loop.log; exit 0; }; .venv/bin/python ../trading-strategy-eval/daily_loop.py track --slot midday --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+  note: 'Trading Strategy Evaluation Program daily loop Phase 2
+    (card daily-trading-loop-phase-2-intraday-trac-d39c3e, OPS-2640
+    Tony directive 2026-12-16) — advisory/paper only, no order path.
+    Intraday tracking vs plan while the session is live: marks every
+    open plan position (real journal positions + open plan-bridge
+    episodes) from the set_intraday 1h archive — fill quality vs the
+    assumed pre-fill EOD close, unrealized P&L vs entry, day move vs
+    prev-session close, invalidation hits (bridge exit rules + plan
+    conditioners that can flip intraday: MAI px<SMA200, SET
+    mom6_126d<=0). The archive only refreshes at 17:15, so track tops
+    up JUST the tracked names + ^SET.BK/^MAI.BK through
+    collect_set_intraday''s own fetch_chart+merge_csv (same append/
+    dedupe convention, ~12 Yahoo requests). 12:45 ICT sits in the
+    lunch break after the morning session — last complete 1h bars.
+    Noise policy: every check appends kind=track journal record
+    (daily-loop:track:<date>:midday, deduped) + marks.jsonl rows
+    (trading-daily-marks/v1, fresh marks only carry a close) and
+    refreshes the journal wiki; ChabaGold TG + /publish fire ONLY on
+    material deviation (|unrealized|>=5%, |day move|>=4%,
+    |fill-vs-assumed|>=2%, any invalidation hit) AND only when the
+    material set changes — episode-scoped throttle in
+    loop_state.json["track"]["alert"], never a heartbeat. Stale marks
+    (no bars for today) never alert. The exec guards on
+    ''track --help'' so pre-merge fires skip rc=0 (condition_path only
+    checks daily_loop.py exists — it does, without the track mode).
+    State/log shared with
+    trading-daily-brief/reconcile: ~/set-eval/shadow-
+    alerts/{journal.jsonl,marks.jsonl,loop_state.json},
+    ~/set-eval/daily-loop.log.'
+- id: trading-daily-track-close
+  name: SET intraday track — pre-close mark vs plan (~16:00 ICT)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 16:00:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py track --help >/dev/null 2>&1 || { echo "$(date -Is) track mode not merged yet — skip" >> %h/set-eval/daily-loop.log; exit 0; }; .venv/bin/python ../trading-strategy-eval/daily_loop.py track --slot close --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+  note: 'Trading Strategy Evaluation Program daily loop Phase 2 —
+    pre-close intraday check (same card/directive as
+    trading-daily-track-midday). 16:00 ICT sits inside the afternoon
+    session before the 16:30-16:40 close auction — the last complete
+    1h bar is the freshest pre-close mark; the 17:15
+    set-intraday-collect + 17:30 trading-daily-reconcile then make
+    the authoritative close calls. Identical track semantics to the
+    midday slot (journal kind=track daily-loop:track:<date>:close,
+    marks.jsonl, material-deviation-gated ChabaGold TG + /publish
+    with episode throttle); self-fetches 1h bars so it does NOT
+    depend on the 17:15 collect. State/log shared:
+    ~/set-eval/shadow-alerts/{journal.jsonl,marks.jsonl,
+    loop_state.json}, ~/set-eval/daily-loop.log.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
