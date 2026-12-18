@@ -1,7 +1,7 @@
 id: set-short-leg-feasibility
 title: SET short-leg feasibility — unblock sector-mom12-ls + set-daily-gainer-ls
-column: doing
-updated: 2026-12-18 12:14
+column: backlog
+updated: 2026-12-18 12:15
 spec: 'Research dispatch, decision-memo output (not a backtest). Two registered candidates are parked on the same
   unanswered question: can the SHORT leg actually execute in Thailand?
 
@@ -40,8 +40,8 @@ spec: 'Research dispatch, decision-memo output (not a backtest). Two registered 
 action:
   type: dispatch
   repo: chaba
-  status: running
-  queued_at: 1797570850
+  status: queued
+  queued_at: 1797570914
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -81,9 +81,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   attempts: 1
-  task_id: set-short-leg-feasibility-1797570859
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 ility staged read-only profile.
+    | devin-task-set-short-leg-feasibility-1797570859.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+    | devin-task-set-short-leg-feasibility-1797570859.service: Failed with result'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 ility staged read-only
+    profile. | devin-task-set-short-leg-feasibility-1797570859.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+    | devin-task-set-short-leg-feasibility-1797570859.service'
 comms:
 - at: 2026-12-18 12:14
   from: chaba
@@ -100,7 +104,16 @@ comms:
 - at: 2026-12-18 12:14
   from: chaba
   text: started devin-task-set-short-leg-feasibility-1797570859 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-18 12:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 ility staged
+    read-only profile. | devin-task-se — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 12:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 12:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 12:45'
 ref: OPS-0073
 claim:
   since: 2026-12-18 12:14
-  session: set-short-leg-feasibility-1797570859
