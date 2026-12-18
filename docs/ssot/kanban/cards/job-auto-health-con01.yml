@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-18 21:27
+updated: 2026-12-18 22:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-10 04:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
-    timer-no-next-elapse — journal: 1859 attempt(s), 1859 success(es), consec-fail=0'
-  req: jhs-con01-takeout-nest-pack-worker-new-e6
 - at: 2026-12-10 05:26
   from: chaba
   text: '[job-health-sweep] still-failing summary on con01 (8 job(s)):
@@ -1099,5 +1094,12 @@ comms:
     consec-fail=3 — last error: ''   ✗ caddy:http://127.0.0.1:8080 ~/web-srv/caddy/Caddyfile:335 -> 100.106.196.22:8377  [dead]
     http://100.106.196.22:8377/ ConnectionRefusedError'''
   req: jhs-con01-audit-edge-upstreams-new-e3
+- at: 2026-12-18 22:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: opencode-models-sync (OpenCode models sync — provider map + profile
+    allowlist drift check) — consecutive-failures:3 — journal: 168 attempt(s), 165 success(es), consec-fail=3 —
+    last error: ''  "profile_route_missing: ssot-research allows litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free
+    \u2014 no such route"'''
+  req: jhs-con01-opencode-models-sync-new-e0
 action:
   status: done
