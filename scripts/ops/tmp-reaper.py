@@ -34,7 +34,8 @@ descendant. Second guard: newest-mtime-anywhere-in-tree must exceed
 the TTL — an active job keeps its dirs fresh even between spawns.
 
 Never touches: dot-entries, PROTECTED_PREFIXES (systemd-private-*,
-snap.*, ssh-*, tmux-, X11/pulse/fontconfig sockets, hsperfdata), or
+snap.*, snap-private-tmp — snapd's root-owned private /tmp, ssh-*,
+tmux-, X11/pulse/fontconfig sockets, hsperfdata), or
 symlinks. Deletion uses shutil.rmtree/unlink with a path guard
 (resolved path must stay under ROOT).
 
@@ -91,7 +92,8 @@ JOB_PATTERNS = (
 CONTAINER_GLOBS = ("devin-overflows-*",)
 
 PROTECTED_PREFIXES = (
-    "systemd-private-", "systemd-", "snap.", "ssh-", "tmux-",
+    "systemd-private-", "systemd-", "snap.", "snap-private-tmp",
+    "ssh-", "tmux-",
     ".X11-unix", ".ICE-unix", ".Test-unix", ".font-unix", ".XIM-unix",
     ".org.chromium", ".com.google", ".dbus", "at-spi", "pulse-",
     "pipewire", "dconf", "gnupg", "keyring", "baloo", "ksycoca",
@@ -231,6 +233,10 @@ def safe_delete(path: Path, root: Path):
         else:
             rp.unlink()
         return True, "deleted"
+    except FileNotFoundError:
+        # vanished between iterdir() and delete (concurrent job scratch
+        # is created/removed constantly) — the goal state already holds
+        return True, "already-gone"
     except OSError as e:
         return False, f"rm-failed: {e}"
 

@@ -152,7 +152,7 @@ class TimerProblems(unittest.TestCase):
     def test_missing_units_flagged(self):
         with tempfile.TemporaryDirectory() as td:
             with patch.object(mod, "UNIT_DIR", Path(td)):
-                probs, _ = mod.timer_problems("ghost-job")
+                probs, _, _ = mod.timer_problems("ghost-job")
         self.assertTrue(any(p.startswith("units-missing") for p in probs))
 
     def test_disabled_inactive_timer_flagged(self):
@@ -170,9 +170,10 @@ class TimerProblems(unittest.TestCase):
 
             with patch.object(mod, "UNIT_DIR", d), \
                     patch.object(mod, "systemctl_user", fake_ctl):
-                probs, info = mod.timer_problems("demo")
+                probs, info, perr = mod.timer_problems("demo")
         self.assertIn("timer-not-enabled:disabled", probs)
         self.assertIn("timer-inactive:inactive", probs)
+        self.assertEqual(perr, "")
 
     def test_healthy_timer_clean(self):
         with tempfile.TemporaryDirectory() as td:
@@ -193,8 +194,9 @@ class TimerProblems(unittest.TestCase):
 
             with patch.object(mod, "UNIT_DIR", d), \
                     patch.object(mod, "systemctl_user", fake_ctl):
-                probs, _ = mod.timer_problems("demo")
+                probs, _, perr = mod.timer_problems("demo")
         self.assertEqual(probs, [])
+        self.assertEqual(perr, "")
 
     def test_active_but_elapsed_timer_flagged(self):
         # 2026-12-06 idc02 wedge: 'active (elapsed)' + Trigger: n/a —
@@ -216,9 +218,95 @@ class TimerProblems(unittest.TestCase):
 
             with patch.object(mod, "UNIT_DIR", d), \
                     patch.object(mod, "systemctl_user", fake_ctl):
-                probs, info = mod.timer_problems("demo")
+                probs, info, perr = mod.timer_problems("demo")
         self.assertIn("timer-no-next-elapse", probs)
         self.assertEqual(info["timer_next_elapse"], "none")
+        self.assertEqual(perr, "")
+
+    def test_show_probe_failure_not_flagged(self):
+        # 2026-12-18 tony_dell flap: `systemctl --user show` timed out
+        # (rc=127 from sh()) under load — empty elapses are probe
+        # failure, NOT a wedged timer.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text("[Timer]\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 127, "TimeoutExpired: timed out after 15s"
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, info, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertEqual(info["timer_next_elapse"], "probe-error")
+        self.assertIn("show probe failed", perr)
+
+    def test_show_empty_answer_not_flagged(self):
+        # rc=0 but unparseable/empty output is equally inconclusive.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text("[Timer]\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 1, ""
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, _, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertIn("show probe failed", perr)
+
+    def test_is_enabled_probe_failure_not_flagged(self):
+        # is-enabled timeout must not masquerade as timer-not-enabled.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text("[Timer]\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 127, "TimeoutExpired: timed out after 15s"
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, _, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertIn("is-enabled probe failed", perr)
+
+    def test_is_active_empty_answer_is_probe_error(self):
+        # rc!=0 with empty stdout = no answer from the manager.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text("[Timer]\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 1, ""
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, _, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertIn("is-active probe failed", perr)
 
     def test_active_timer_with_elapse_clean(self):
         with tempfile.TemporaryDirectory() as td:
@@ -239,7 +327,7 @@ class TimerProblems(unittest.TestCase):
 
             with patch.object(mod, "UNIT_DIR", d), \
                     patch.object(mod, "systemctl_user", fake_ctl):
-                probs, _ = mod.timer_problems("demo")
+                probs, _, _ = mod.timer_problems("demo")
         self.assertEqual(probs, [])
 
 
@@ -267,7 +355,7 @@ class EvaluateThresholds(unittest.TestCase):
         events = fail_activation(1) + fail_activation(2) \
             + fail_activation(3)
         with patch.object(mod, "timer_problems",
-                          lambda jid: ([], {})), \
+                          lambda jid: ([], {}, "")), \
                 patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, errs = mod.evaluate([self._job()], "30 days ago")
@@ -278,7 +366,7 @@ class EvaluateThresholds(unittest.TestCase):
     def test_single_attempt_zero_success_flags(self):
         events = fail_activation(1)
         with patch.object(mod, "timer_problems",
-                          lambda jid: ([], {})), \
+                          lambda jid: ([], {}, "")), \
                 patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate([self._job()], "30 days ago")
@@ -290,7 +378,7 @@ class EvaluateThresholds(unittest.TestCase):
         events = fail_activation(1) + fail_activation(2) \
             + ok_activation(3)
         with patch.object(mod, "timer_problems",
-                          lambda jid: ([], {})), \
+                          lambda jid: ([], {}, "")), \
                 patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate([self._job()], "30 days ago")
@@ -299,7 +387,7 @@ class EvaluateThresholds(unittest.TestCase):
     def test_expected_alert_exit_marker_suppresses_failure(self):
         events = fail_activation(1, out="alert filed: log-storm:mddb-lab")
         with patch.object(mod, "timer_problems",
-                          lambda jid: ([], {})), \
+                          lambda jid: ([], {}, "")), \
                 patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate(
@@ -310,7 +398,7 @@ class EvaluateThresholds(unittest.TestCase):
     def test_expected_alert_exit_without_marker_still_flags(self):
         events = fail_activation(1, out="Traceback (most recent call last)")
         with patch.object(mod, "timer_problems",
-                          lambda jid: ([], {})), \
+                          lambda jid: ([], {}, "")), \
                 patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate(
@@ -320,12 +408,24 @@ class EvaluateThresholds(unittest.TestCase):
 
     def test_timer_problem_surfaces_without_journal(self):
         with patch.object(mod, "timer_problems",
-                          lambda jid: (["timer-inactive:inactive"], {})), \
+                          lambda jid: (["timer-inactive:inactive"], {}, "")), \
                 patch.object(mod, "journal_marker_events",
                              lambda u, s: ([], "")):
             verdicts, _ = mod.evaluate([self._job()], "30 days ago")
         self.assertIn("timer-inactive:inactive",
                       verdicts["demo"]["reasons"])
+
+    def test_timer_probe_error_goes_to_probe_errors(self):
+        # inconclusive systemctl probe -> sweep:probes channel, never a
+        # per-job reason (2026-12-18 tony_dell false-positive fix)
+        with patch.object(mod, "timer_problems",
+                          lambda jid: ([], {}, "demo.timer show probe failed")), \
+                patch.object(mod, "journal_marker_events",
+                             lambda u, s: ([], "")):
+            verdicts, errs = mod.evaluate([self._job()], "30 days ago")
+        self.assertEqual(verdicts["demo"]["reasons"], [])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("show probe failed", errs[0])
 
 
 class RunSweepBoardLifecycle(unittest.TestCase):
