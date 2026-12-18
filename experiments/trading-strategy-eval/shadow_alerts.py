@@ -930,6 +930,45 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
         lines.append("No reconcile records yet — the daily-loop "
                      "reconcile job writes them each evening.")
         lines.append("")
+    # --- intraday tracking (daily_loop track mode, OPS-2640 Phase 2) --
+    tracks = [r for r in folded if r.get("kind") == "track"]
+    lines += ["== Intraday tracking ==", ""]
+    if tracks:
+        lines.append(
+            "Live marks vs plan from the 12:45/16:00 ICT "
+            "<code>trading-daily-track-*</code> jobs — quiet checks stay "
+            "in the journal; ChabaGold/publish fire only on material "
+            "deviation:")
+        lines.append("")
+        lines += ["{| class=\"wikitable sortable\"",
+                  "! track !! slot !! as_of !! marked !! deviations "
+                  "!! material !!"]
+        for r in tracks[-6:]:
+            det = r.get("detail") or {}
+            tpos = det.get("positions") or []
+            n_fresh = sum(1 for p in tpos if p.get("fresh"))
+            devs = det.get("deviations") or []
+            lines.append("| " + " | ".join([
+                _wiki_cell(r.get("journal_id"), 60),
+                str(det.get("slot") or ""),
+                str(r.get("as_of") or ""),
+                f"{n_fresh}/{len(tpos)}",
+                str(len(devs)),
+                "YES" if det.get("material") else "no",
+            ]) + " |")
+        lines.append("|}")
+        latest = tracks[-1]
+        ldet = latest.get("detail") or {}
+        ldevs = ldet.get("deviations") or []
+        if ldevs:
+            lines.append("")
+            lines.append("Latest deviations: " + "; ".join(
+                _wiki_cell(d.get("detail"), 140) for d in ldevs[:10]))
+        lines.append("")
+    else:
+        lines.append("No intraday track records yet — the Phase-2 "
+                     "track jobs write them at ~12:45/16:00 ICT.")
+        lines.append("")
     # --- v2 shadow book (daily_loop counterfactuals) -------------------
     shadows = [r for r in folded if r.get("kind") == "shadow-position"]
     snaps: dict = {}

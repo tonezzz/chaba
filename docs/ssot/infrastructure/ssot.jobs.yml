@@ -6627,6 +6627,68 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     trading-daily-brief: ~/set-eval/shadow-
     alerts/{journal.jsonl,marks.jsonl,loop_state.json},
     ~/set-eval/daily-loop.log.'
+- id: trading-daily-track-midday
+  name: SET intraday track — midday mark vs plan (~12:45 ICT)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 12:45:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py track --help >/dev/null 2>&1 || { echo "$(date -Is) track mode not merged yet — skip" >> %h/set-eval/daily-loop.log; exit 0; }; .venv/bin/python ../trading-strategy-eval/daily_loop.py track --slot midday --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+  note: 'Trading Strategy Evaluation Program daily loop Phase 2
+    (card daily-trading-loop-phase-2-intraday-trac-d39c3e, OPS-2640
+    Tony directive 2026-12-16) — advisory/paper only, no order path.
+    Intraday tracking vs plan while the session is live: marks every
+    open plan position (real journal positions + open plan-bridge
+    episodes) from the set_intraday 1h archive — fill quality vs the
+    assumed pre-fill EOD close, unrealized P&L vs entry, day move vs
+    prev-session close, invalidation hits (bridge exit rules + plan
+    conditioners that can flip intraday: MAI px<SMA200, SET
+    mom6_126d<=0). The archive only refreshes at 17:15, so track tops
+    up JUST the tracked names + ^SET.BK/^MAI.BK through
+    collect_set_intraday''s own fetch_chart+merge_csv (same append/
+    dedupe convention, ~12 Yahoo requests). 12:45 ICT sits in the
+    lunch break after the morning session — last complete 1h bars.
+    Noise policy: every check appends kind=track journal record
+    (daily-loop:track:<date>:midday, deduped) + marks.jsonl rows
+    (trading-daily-marks/v1, fresh marks only carry a close) and
+    refreshes the journal wiki; ChabaGold TG + /publish fire ONLY on
+    material deviation (|unrealized|>=5%, |day move|>=4%,
+    |fill-vs-assumed|>=2%, any invalidation hit) AND only when the
+    material set changes — episode-scoped throttle in
+    loop_state.json["track"]["alert"], never a heartbeat. Stale marks
+    (no bars for today) never alert. The exec guards on
+    ''track --help'' so pre-merge fires skip rc=0 (condition_path only
+    checks daily_loop.py exists — it does, without the track mode).
+    State/log shared with
+    trading-daily-brief/reconcile: ~/set-eval/shadow-
+    alerts/{journal.jsonl,marks.jsonl,loop_state.json},
+    ~/set-eval/daily-loop.log.'
+- id: trading-daily-track-close
+  name: SET intraday track — pre-close mark vs plan (~16:00 ICT)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 16:00:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/daily_loop.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/daily_loop.py track --help >/dev/null 2>&1 || { echo "$(date -Is) track mode not merged yet — skip" >> %h/set-eval/daily-loop.log; exit 0; }; .venv/bin/python ../trading-strategy-eval/daily_loop.py track --slot close --data data --state-dir %h/set-eval/shadow-alerts >> %h/set-eval/daily-loop.log 2>&1'
+  note: 'Trading Strategy Evaluation Program daily loop Phase 2 —
+    pre-close intraday check (same card/directive as
+    trading-daily-track-midday). 16:00 ICT sits inside the afternoon
+    session before the 16:30-16:40 close auction — the last complete
+    1h bar is the freshest pre-close mark; the 17:15
+    set-intraday-collect + 17:30 trading-daily-reconcile then make
+    the authoritative close calls. Identical track semantics to the
+    midday slot (journal kind=track daily-loop:track:<date>:close,
+    marks.jsonl, material-deviation-gated ChabaGold TG + /publish
+    with episode throttle); self-fetches 1h bars so it does NOT
+    depend on the 17:15 collect. State/log shared:
+    ~/set-eval/shadow-alerts/{journal.jsonl,marks.jsonl,
+    loop_state.json}, ~/set-eval/daily-loop.log.'
 - id: news-event-feeds
   name: News-event candidate feeds — Google News RSS -> candidates + review digest
   host: idc03
