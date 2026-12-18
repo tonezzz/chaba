@@ -1,0 +1,39 @@
+id: checkout-divergence-alarm-wiring
+title: Wire checkout-divergence detection to a schedule + service-code freshness check
+column: backlog
+updated: 2026-12-18 14:20
+tags:
+- ansible
+- observability
+- single-writer
+- incident-followup
+spec: 'Follow-up to OPS-0084 (idc03 served checkout diverged 258 behind / 1936 ahead; board-api ran pre-OPS-2612
+  code for ~2 days, causing the set-short-leg-feasibility lane_envelope deadlock).
+
+
+  Gap analysis (2026-12-18): repo-sync-recover.yml already probes EVERY declared chaba checkout incl. served/readonly/job
+  and can board_notify — but it is manual-only. audit-stale-checkouts.yml probes exec checkout only. Nothing asserts
+  running-service code == origin/master. kanban-commit push failures surface nowhere.
+
+
+  Work items:
+
+  1. Schedule repo-sync-recover probe fleet-wide (ssot.jobs.yml entry or timer on control node), --check/board_notify
+  mode, daily. Divergence or behind>0 persistent -> board card automatically.
+
+  2. Service-code freshness check: for expected_services that execute from a checkout (chaba-board-api, runner-agent,
+  vi-skill-eval-door, etc. per ssot.audit.hosts.yml), assert host git HEAD ~ origin/master within N commits; fold
+  into audit-hosts.py or new verify playbook.
+
+  3. Served-checkout ahead>threshold alert (split-brain signature; git-safe-push silent failure).
+
+  4. After landing: verify by injecting/faking divergence on a test host or reviewing last probe output.
+
+
+  Done when: divergence produces a board card without human action; board-api staleness is detectable; OPS-0084
+  resolution verified through the new checks.'
+ref: OPS-0085
+comms:
+- at: 2026-12-18 14:20
+  from: tony
+  text: card captured via board-api
