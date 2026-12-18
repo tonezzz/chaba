@@ -23,8 +23,11 @@
 #     shared with the mddb-backup guard;
 #   * always use --limit. No blanket fleet runs, no cleanup on kk-mac.
 #
-# Policy (confirmed 2026-12-06): auto-apply Tier 1 only; eligible hosts =
-# infra Linux hosts. T2/T3 are report/human only.
+# Policy (confirmed 2026-12-06; T2 worktree safe-GC added 2026-12-18,
+# card disk-remediate-worktree-actuator): auto-apply Tier 1 rebuildable/
+# ephemeral caches; on high|crit + apply also run the SAFE-ONLY worktree
+# GC pass (provably-merged/pushed trees only — never dirty/unmerged).
+# Everything else T2/T3 stays report/human only.
 #
 # Usage (from ansible/ on the controller):
 #   ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
@@ -55,6 +58,14 @@
     disk_uv_cap_gib: 8
     disk_pip_cap_mib: 1024
     disk_log_cap_mib: 2048
+    # T2 (card disk-remediate-worktree-actuator, 2026-12-18 idc02 incident):
+    # safe-only worktree GC via git-worktree-gc.sh WT_GC_SAFE_ONLY=1 —
+    # removes only provably-safe trees (HEAD ancestor of origin/<default>,
+    # or dispatch-wt-* with card done/verified + HEAD sha on origin).
+    # Dirty/unmerged trees are never touched; they stay human-escalated.
+    disk_worktree_gc_script: "{{ disk_home }}/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh"
+    disk_wtgc_would_rm: 0
+    disk_wtgc_projected_kib: 0
 
   tasks:
     - name: Guard against unscoped remediation
@@ -306,7 +317,8 @@
             tmp={{ disk_tmp_kib }}KiB log={{ disk_log_kib }}KiB
           - >-
             apply={{ disk_remediate_apply }}
-            (false = dry run; Tier-1 rebuildable/ephemeral only; T2/T3 never auto-deleted)
+            (false = dry run; Tier-1 rebuildable/ephemeral + T2 safe-only
+            worktree GC; other T2/T3 never auto-deleted)
           - >-
             podman: {{ disk_podman_df.stdout_lines | default(['podman absent']) | join(' | ') }}
           - >-
@@ -538,6 +550,89 @@
         - disk_podman_bin | length > 0
         - disk_needs_fix | bool
 
+    # T2 worktree GC (card disk-remediate-worktree-actuator). The pass is
+    # ALWAYS a dry run first — its WOULD-RM list and projected reclaim are
+    # reported on any high|crit assessment (incl. --check); the real pass
+    # only runs under disk_remediate_apply on a high|crit host. Safe-only
+    # mode means dirty/unmerged trees are never touched — they remain a
+    # human decision per the escalation note below.
+    - name: T2 worktree GC dry-run projection (safe-only)
+      ansible.builtin.shell: |
+        set -u
+        script="{{ disk_worktree_gc_script }}"
+        if [ ! -f "$script" ]; then
+          echo "WTGC script absent: $script"
+          exit 0
+        fi
+        out=$(WT_GC_SAFE_ONLY=1 DRY_RUN=1 bash "$script" 2>&1 || true)
+        printf '%s\n' "$out" | grep '^WOULD-RM' || true
+        would=$(printf '%s\n' "$out" | grep -c '^WOULD-RM' || true)
+        mapfile -t paths < <(printf '%s\n' "$out" \
+          | grep '^WOULD-RM' | sed 's/^[^:]*: //')
+        proj=0
+        for p in "${paths[@]}"; do
+          if [ -d "$p" ]; then
+            sz=$(du -sk "$p" 2>/dev/null | cut -f1)
+            [ -n "$sz" ] && proj=$((proj + sz))
+          fi
+        done
+        echo "WTGC_WOULD_RM=$would"
+        echo "WTGC_PROJECTED_KIB=$proj"
+      args:
+        executable: /bin/bash
+      check_mode: false  # read-only projection — must run in --check too
+      changed_when: false
+      failed_when: false
+      register: disk_wtgc_dry
+      when: (disk_level | trim) in ['high', 'crit']
+
+    - name: Parse T2 worktree GC projection
+      ansible.builtin.set_fact:
+        disk_wtgc_would_rm: >-
+          {{ (disk_wtgc_dry.stdout | default('')
+             | regex_findall('WTGC_WOULD_RM=([0-9]+)')
+             | first | default(0)) | int }}
+        disk_wtgc_projected_kib: >-
+          {{ (disk_wtgc_dry.stdout | default('')
+             | regex_findall('WTGC_PROJECTED_KIB=([0-9]+)')
+             | first | default(0)) | int }}
+      when:
+        - disk_wtgc_dry is defined
+        - not (disk_wtgc_dry.skipped | default(false))
+
+    - name: Report T2 worktree GC projection
+      ansible.builtin.debug:
+        msg:
+          - >-
+            {{ inventory_hostname }} T2 worktree GC (safe-only, projected):
+            {{ disk_wtgc_would_rm }} tree(s), ~{{
+            (disk_wtgc_projected_kib / 1048576) | round(1) }}GiB reclaimable.
+            Dirty/unmerged trees are NOT touched — they escalate to human.
+          - >-
+            dry-run tail: {{ (disk_wtgc_dry.stdout_lines | default([])
+            | select('match', '^(WOULD-RM|WTGC_)') | list
+            | join(' ; ')) | default('n/a', true) }}
+      when:
+        - disk_wtgc_dry is defined
+        - not (disk_wtgc_dry.skipped | default(false))
+
+    - name: T2 worktree GC apply (safe-only)
+      ansible.builtin.shell: |
+        set -u
+        script="{{ disk_worktree_gc_script }}"
+        [ -f "$script" ] || { echo "WTGC script absent: $script"; exit 0; }
+        WT_GC_SAFE_ONLY=1 bash "$script"
+      args:
+        executable: /bin/bash
+      register: disk_wtgc_apply
+      changed_when: "'REMOVED' in (disk_wtgc_apply.stdout | default(''))"
+      failed_when: false
+      when:
+        - disk_remediate_apply | bool
+        - (disk_level | trim) in ['high', 'crit']
+        - not ansible_check_mode
+      tags: [fix]
+
     - name: Re-probe root after remediation
       ansible.builtin.command: df -k /
       check_mode: false
@@ -575,8 +670,12 @@
           - >-
             df: {{ disk_df_after.stdout_lines[1] | default('no probe') }}
           - >-
-            Tier-1 only. If still above ceiling, escalate to Tier-2/T3 human decision
-            (nest-worker scratch, Chrome SW cache, Devin sessions.db, worktrees, container data).
+            Tier-1 + safe-only worktree GC applied ({{ disk_wtgc_would_rm }}
+            tree(s) projected, ~{{ (disk_wtgc_projected_kib / 1048576)
+            | round(1) }}GiB). Dirty/unmerged worktrees and all other
+            Tier-2/Tier-3 items stay human-escalated
+            (nest-worker scratch, Chrome SW cache, Devin sessions.db,
+            container data).
       when:
         - disk_df_after is defined
         - not (disk_df_after.skipped | default(false))
@@ -599,7 +698,10 @@
               'needs_fix': disk_needs_fix | bool,
               'applied': (disk_remediate_apply | bool and not ansible_check_mode),
               'recommended_tier': 1 if ((disk_level_after | default(disk_level)) | trim) in ['high','crit'] else 0,
-              'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only'}
+              'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only',
+                                 't2_worktree_gc_safe_only': true},
+              'worktree_gc': {'would_rm': disk_wtgc_would_rm | int,
+                              'projected_kib': disk_wtgc_projected_kib | int}
             } | to_nice_json
           }}
       delegate_to: localhost
