@@ -1,0 +1,19 @@
+id: job-runs-growth-policy-retention-30d-21d-6a2e6e
+title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
+column: backlog
+updated: 2026-12-18 15:12
+priority: medium
+spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
+  / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
+  fleet-wide, on the EMBED bank (:11027) where every doc carries 768-dim vectors. Readers (scripts/lib/jobruns.py,
+  job-run-distill, fleet-jobs-report) all use /v1/search with meta filters + query="" — text/meta path, NOT vector
+  search. Options: (a) tighten ssot.mddb-retention.yml job-runs max_age_days 30->21 — distill needs 14d window,
+  21d keeps margin, cuts steady-state ~30%; (b) pass options.skipEmbeddings=true on job-run /v1/add writes (job-emit
+  path — flag already exists, used by github-repo-assess.py) — ledger docs never need vectors; verify no consumer
+  vector-searches job-runs first; (c) both. Also consider same treatment for other high-volume ledger collections
+  if any emerge. Do NOT touch ada-*-bank memory collections (raw docs ARE the memory).'
+ref: OPS-0107
+comms:
+- at: 2026-12-18 15:12
+  from: devin
+  text: card captured via board-api
