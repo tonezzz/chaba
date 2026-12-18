@@ -1,0 +1,65 @@
+id: lab-set-pead-study
+title: 'SET post-earnings-announcement drift (PEAD): does earnings surprise predict 5-60d drift? First robust-anomaly
+  test on SET'
+column: backlog
+updated: 2026-12-18 19:40
+brief: 'PEAD is the most robust anomaly in finance (50y, dozens of markets) and untested on SET. TH''s weak analyst
+  coverage implies stronger drift. All machinery exists: earnings dates via SET newswire, prices in set_stocks,
+  backtest.py+placebo proven tonight.'
+priority: high
+tags:
+- lab,trading,pead,anomaly
+spec: 'Tony-approved direction (chat 2026-12-18): after 4 NULLs on events/news/flow, test anomalies with structural
+  causes. PEAD prior is strongest in literature; SET untested; infra complete.
+
+
+  PHASE 0 — earnings calendar + surprise (the hard part, timebox honestly):
+
+  1. Earnings announcement dates for SET stocks: sources in order — (a) SET newswire/TDAX filings collector already
+  running (OPS-2616 primary-source-boi + SET newswire every 15min — check what it captures; may already have filing
+  events), (b) set.or.th API company financials/earnings calendar endpoints (probe ~30min), (c) Yahoo Finance earnings_dates
+  for SET tickers (.BK suffix — free, quarterly, includes EPS actual+estimate where available).
+
+  2. Surprise definition (pre-register, pick ONE primary): EPS actual vs Yahoo estimate if coverage adequate; else
+  actual vs trailing-4Q YoY growth; document coverage % — if <30% of tickers have estimates, use YoY surprise.
+
+  3. Universe: start with set50_stocks tickers (~61 with price history); expand to set100 if time.
+
+
+  PHASE 1 — event study + backtest:
+
+  4. Event = earnings announcement date (use after-close vs before-open if timestamp available; else next trading
+  day t0).
+
+  5. CARs via existing market-model engine (experiments/fdi-sector-impact/event_study.py machinery or news_event_study.py
+  pattern) over [0,5]/[0,20]/[0,60] vs SET bench; split by surprise sign+magnitude terciles.
+
+  6. Tradeable version via backtest.py: LONG top-surprise-tercile basket / SHORT bottom (or LONG/FLAT if short infeasible
+  — check BCAP inverse ETFs noted in OPS-0111 for index-level; single stocks can''t short, so likely LONG/FLAT top-tercile
+  vs SET50 BH). Hold 20-60d, monthly/quarterly entries staggered.
+
+  7. Placebo: era-matched random earnings-free windows + shifted-announcement placebo; autocorr-preserving where
+  applicable. Costs 0.70% RT model.
+
+
+  Done-when: earnings calendar covers >=40 tickers x >=8 quarters; surprise split scored with CARs; >=2 trade variants
+  vs placebo; report states whether PEAD survives on SET net of costs. NULL is a verdict.
+
+
+  Constraints: pandas .venv; quarterly events => n is inherently limited (~8-12 quarters x ~40 tickers = ~400 obs
+  max, pooled cross-sectionally is fine); document lookahead traps (announcement time vs date); do NOT use restated
+  earnings.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797597600
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-18 19:40
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-18 19:40
+  from: tony
+  text: card captured via board-api
+ref: OPS-0137
