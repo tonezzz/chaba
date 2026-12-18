@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
-column: backlog
-updated: 2026-12-18 13:35
+column: doing
+updated: 2026-12-18 13:37
 priority: high
 tags:
 - timer-alert
@@ -516,6 +516,9 @@ comms:
 - at: 2026-12-18 13:35
   from: tony
   text: retry requested
+- at: 2026-12-18 13:37
+  from: idc02
+  text: claimed
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -523,7 +526,7 @@ spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` 
   applied in the `chaba` repository.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -564,7 +567,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-tony-omen-superseded-branch-audit-1797571.service:
     Failed with result'
@@ -572,5 +575,6 @@ action:
     stale_running: 2026-12-15 14:09
     zero_commit: 2026-12-15 14:09
   queued_at: 1797575723
+  runner: idc02
 claim:
-  since: 2026-12-18 12:31
+  since: 2026-12-18 13:37
