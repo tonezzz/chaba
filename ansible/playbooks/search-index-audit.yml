@@ -14,6 +14,17 @@
 # reports/ansible-benchmark/search-index-audit/<utc-ts>/summary.yml
 # (reports/* is gitignored — evidence is referenced by path, not committed).
 #
+# Catalog-drift leg (card search-catalog-drift-detector): after the
+# declared-index probes, scripts/search/catalog-drift.py diffs
+# discovered-vs-declared per source class (tony-dell file stores vs
+# registry path specs, gdrive:bank-statements tree vs _manifest*.jsonl
+# union, MDDB /v1/stats planes vs declared index URLs). Drift items are
+# written into summary.yml under `catalog_drift` and — outside --check —
+# filed as board-api /inbox entries (label catalog-drift, deduped by
+# ~/.local/state/catalog-drift-alerts.json on the controller). Catalog
+# drift does NOT fail the audit: it is a human-review signal, not a
+# freshness SLO breach.
+#
 # Nothing is written on any target host; --check still produces real
 # evidence (probes carry check_mode: no). This is observability, not
 # enforcement — a stale index means "don't trust finds from that source",
@@ -97,6 +108,15 @@
       changed_when: false
       check_mode: no
 
+    - name: Run catalog drift detection (declared-vs-discovered)
+      ansible.builtin.command: >-
+        python3 {{ playbook_dir }}/../../scripts/search/catalog-drift.py
+        --json {{ '--alert' if not ansible_check_mode else '' }}
+      register: catalog_drift_raw
+      changed_when: false
+      failed_when: false
+      check_mode: no
+
     - name: Evaluate registry against all probe results
       ansible.builtin.shell: |
         python3 - <<'PYEOF'
@@ -112,6 +132,19 @@
         remote_error = data.get("remote_error")
         http_results = data.get("http") or []
         gdrive_results = data.get("gdrive") or []
+
+        # catalog-drift leg: script prints pure JSON on stdout; a
+        # nonzero rc / non-JSON stdout means the leg itself failed
+        # (recorded, never fatal — drift is a review signal).
+        catalog_drift = {"ran": False}
+        try:
+            catalog_drift = json.loads(data.get("catalog_drift_raw") or "")
+            catalog_drift["ran"] = True
+        except Exception:
+            catalog_drift = {
+                "ran": False,
+                "rc": data.get("catalog_drift_rc"),
+                "error": (data.get("catalog_drift_err") or "")[:200]}
 
         REMOTE_TYPES = {"stat", "sqlite", "dir_glob", "git_state"}
 
@@ -290,6 +323,7 @@
             "remote_host": "tony-dell",
             "remote_probe_ok": bool(remote_now) and not remote_error,
             "counts": counts,
+            "catalog_drift": catalog_drift,
             "results": results}))
         PYEOF
       environment:
@@ -299,7 +333,10 @@
               'remote_now': (hostvars['tony-dell'].search_probe.now | default(none)),
               'remote_error': (hostvars['tony-dell'].search_probe.error | default(none)),
               'http': (http_probe_raw.results | default([])),
-              'gdrive': (gdrive_probe_raw.results | default([]))} | to_json }}
+              'gdrive': (gdrive_probe_raw.results | default([])),
+              'catalog_drift_raw': (catalog_drift_raw.stdout | default('')),
+              'catalog_drift_rc': (catalog_drift_raw.rc | default(none)),
+              'catalog_drift_err': (catalog_drift_raw.stderr | default(''))} | to_json }}
       register: audit_eval_raw
       changed_when: false
       check_mode: no
@@ -307,6 +344,16 @@
     - name: Store the evaluation as a fact
       ansible.builtin.set_fact:
         search_audit: "{{ audit_eval_raw.stdout | trim | from_json }}"
+
+    - name: Show catalog drift findings
+      ansible.builtin.debug:
+        msg: >-
+          catalog-drift: {{ search_audit.catalog_drift.drift | length }}
+          item(s)
+          {%- for d in search_audit.catalog_drift.drift %}
+          — {{ d.class }}: {{ d.item }}{% endfor %}
+      when: >-
+        (search_audit.catalog_drift.drift | default([]) | length) > 0
 
     - name: Ensure the report directory exists
       ansible.builtin.file:

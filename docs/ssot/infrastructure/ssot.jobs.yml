@@ -6981,7 +6981,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     reports/ansible-benchmark/search-index-audit/<ts>/summary.yml
     (gitignored) and exits nonzero on stale/missing/error/drift — the
     declared-job health sweep turns consecutive failures into a board
-    card. Read-only: writes nothing on any target host. Runs from
+    card. Also runs scripts/search/catalog-drift.py --alert (card
+    search-catalog-drift-detector): discovered-vs-declared diff per
+    source class (tony-dell stores vs registry specs, gdrive
+    bank-statements tree vs _manifest*.jsonl, MDDB planes vs declared
+    URLs); drift lands in summary.yml catalog_drift + board-api /inbox
+    (label catalog-drift, state-deduped) — never fails the unit, never
+    auto-writes the catalog. Read-only: writes nothing on any target
+    host. Runs from
     ansible/ so ansible.cfg supplies inventory + vault file; needs the
     gdrive: rclone remote and ssh self-access, both already on
     tony-dell. Disable by removing this entry or systemctl --user stop
