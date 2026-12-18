@@ -1,0 +1,32 @@
+title: ada-ocb-eval on idc02 exits 1 on stale ssot-host-spec-tony-macbook eval case; runner-agent redeployed
+subtitle: 9/10 score every 6h run; defect is in ada-voice bridge/eval, not chaba
+date: 2026-12-18
+card: timer-alert-idc02-ada-ocb-eval
+host: idc02
+
+summary: |
+  Card timer-alert-idc02-ada-ocb-eval (attempt 3): scp'd
+  scripts/board/runner-agent.py to idc02:~/.local/bin/runner-agent
+  (md5 58c46f53f0122f4ac966fe448c90b743, matches worktree) and investigated
+  journalctl --user -u ada-ocb-eval.service.
+
+  The unit runs ~/CascadeProjects/ada-voice/scripts/ocb-eval.py 6-hourly.
+  Every run scores 9/10 and exits 1 on one persistent FAIL:
+  ssot-host-spec-tony-macbook — the bridge answer lacks expected tokens
+  100.77.76, Ubuntu, MacBookPro13|tailnet|tailscale (case at
+  ada-voice/tests/eval_ocb/cases.yml ~L25-35; tool ada_ssot_get on
+  collection infrastructure-ssot, key host-roles, selector host=tony-macbook).
+
+  Source data is intact: docs/ssot/infrastructure/ssot.host-roles.yml still
+  carries tailscale_ip 100.77.76.112 and the Ubuntu/MacBookPro13 description.
+  Defect is therefore in ada-voice — ada_ssot_get not returning the doc for
+  that selector, the model answer dropping tokens, or fixture rot. Fix belongs
+  in ada-voice, not chaba (same pattern as prior fixture-rot pitfall).
+
+  Secondary: the run's MDDB publish fails with URLError Connection refused
+  since ~2026-12-17 12:20 (+07), so benchmark docs stop landing in
+  ada-ha-scenario-reports.
+
+action_items:
+  - "ada-voice: replay/debug ssot-host-spec-tony-macbook (scripts/ocb-eval.py --mode replay|live on idc02); check ada_ssot_get host-roles path."
+  - "idc02: check the MDDB endpoint configured for the eval publish step (connection refused since 12-17 12:20)."
