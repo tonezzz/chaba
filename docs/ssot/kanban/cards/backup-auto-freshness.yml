@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-18 08:58
+updated: 2026-12-18 09:07
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -334,5 +334,9 @@ comms:
 
     - job:dell-restic-lab@tony_dell: undeclared-backup-job — ssot.jobs.yml declares dell-restic-lab on'
   req: bfw-summary-2026-12-18
+- at: 2026-12-18 09:07
+  from: devin
+  text: '2026-12-18 sweep: review-column auto card — condition not re-verified this pass (kk-mac unreachable/asleep;
+    sdb already adjudicated false-positive 12-13). Left in review for next monitor cycle.'
 action:
   status: done
