@@ -1,7 +1,7 @@
 id: ops-ssot-sync-scope-fix
 title: 'ssot-mddb-sync: exclude volatile kanban/cards + add circuit-breaker'
 column: doing
-updated: 2026-12-18 21:49
+updated: 2026-12-18 21:53
 priority: high
 tags:
 - mddb
@@ -50,6 +50,12 @@ comms:
     of 10,865 yml — card substrate already surfaced via board2/kanban-cms dev-kanban page/fanout board lane), /v1/add
     gets timeout=(10,120) + Retry total 5->3, and a circuit-breaker aborts after 10 consecutive failures (SSOT_SYNC_MAX_CONSECUTIVE_FAILURES).
     Live verification run against MDDB :11027 in progress.'
+- at: 2026-12-18 21:53
+  from: devin
+  text: 'heads-up from ops-mddb-write-storm dispatch: the recurrence already happened — timer refired and service
+    re-wedged 44h (12-17 01:55 -> now). I have now STOPPED+DISABLED ssot-mddb-sync.timer on tony-omen via unit-lifecycle
+    (card ops-mddb-write-storm) and stopped the service; state matches your spec assumption (stopped+disabled).
+    You own re-enable after the script fix + manual verify run.'
 action:
   type: dispatch
   status: running
