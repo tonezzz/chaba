@@ -247,16 +247,13 @@
       ansible.builtin.debug:
         msg:
           - "showing {{ [(_catalog_findings | default([])) | length, secrets_catalog_show_limit] | min }} of {{ (_catalog_findings | default([])) | length }} findings"
-          - "{{ ((_catalog_findings | default([])) | batch(secrets_catalog_show_limit | int) | first | default([])) }}"
+          - "{{ (((_catalog_findings | default([])) | sort(attribute='severity')) | batch(secrets_catalog_show_limit | int) | first | default([])) }}"
       when: (_catalog_findings | default([])) | length > 0
       tags: [secrets, catalog]
 
-    - name: Fail on ERROR drift when configured
-      ansible.builtin.fail:
-        msg: "Secrets catalog drift detected (see findings above)."
-      when:
-        - secrets_catalog_fail_on_drift | bool
-        - (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'error') | list | length > 0
+    - name: Record catalog error count (gate evaluated after phase 2)
+      ansible.builtin.set_fact:
+        _catalog_error_count: "{{ (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'error') | list | length }}"
       tags: [secrets, catalog]
 
 - name: Security control plan — phase 2 (declared slot compliance)
@@ -634,10 +631,19 @@
       when: _findings | length > 0
       tags: [secrets, compliance]
 
-    - name: Fail on ERROR drift when configured
+    - name: Record compliance error count
+      ansible.builtin.set_fact:
+        _compliance_error_count: "{{ _findings | selectattr('severity', 'equalto', 'error') | list | length }}"
+      tags: [secrets, compliance]
+
+    - name: Fail on ERROR drift when configured (after both phases reported)
       ansible.builtin.fail:
-        msg: "Secrets compliance drift detected (see findings above)."
-      when:
-        - compliance_fail_on_drift | bool
-        - _findings | selectattr('severity', 'equalto', 'error') | list | length > 0
+        msg: >-
+          Secrets plan drift: catalog errors={{ _catalog_error_count | default(0) }}
+          (gate {{ secrets_catalog_fail_on_drift | default(false) }}),
+          compliance errors={{ _compliance_error_count }} (gate {{ compliance_fail_on_drift }})
+        fail_msg: "see findings above"
+      when: >-
+        ((secrets_catalog_fail_on_drift | default(false)) | bool and (_catalog_error_count | default(0) | int) > 0)
+        or ((compliance_fail_on_drift | bool) and (_compliance_error_count | int) > 0)
       tags: [secrets, compliance]
