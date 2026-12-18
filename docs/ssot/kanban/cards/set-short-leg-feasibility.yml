@@ -1,7 +1,7 @@
 id: set-short-leg-feasibility
 title: SET short-leg feasibility — unblock sector-mom12-ls + set-daily-gainer-ls
 column: doing
-updated: 2026-12-18 14:20
+updated: 2026-12-18 14:23
 spec: 'Research dispatch, decision-memo output (not a backtest). Two registered candidates are parked on the same
   unanswered question: can the SHORT leg actually execute in Thailand?
 
@@ -143,7 +143,26 @@ comms:
   text: 'progress: built set_ls_short_coverage.py — bottom-tercile mom12 short book is 100% SET100-PIT eligible;
     Bualuang SBL snapshot covers ~70% of short notional in regime-up months (median 72.5%, p10 39%, 22% of months
     <50%). Now checking CFD single-stock coverage + ETF map + borrow costs.'
+- at: 2026-12-18 14:23
+  from: devin
+  text: 'raised request sector-mom12-ls-short-leg-expression-mem-10cb9a: sector-mom12-ls short-leg expression —
+    memo at docs/reports/set-short-leg-feasibility-2026-12-18.md. SET eligibility is '
 ref: OPS-0073
 claim:
   since: 2026-12-18 14:17
   session: 25691218-141839-research-dispatch-decision-mem
+requests:
+- id: sector-mom12-ls-short-leg-expression-mem-10cb9a
+  ask: sector-mom12-ls short-leg expression — memo at docs/reports/set-short-leg-feasibility-2026-12-18.md. SET
+    eligibility is a non-issue (100% SET100-PIT); broker borrow covers ~70% of short notional (SBL snapshot), SSF
+    ~73% name-share, CFD tape only ~37%. set-daily-gainer-ls stays rejected (borrow coverage ~47% < 50% bar, masked
+    sim negative). How should sector-mom12-ls express the short leg?
+  status: open
+  at: 2026-12-18 14:23
+  from: devin
+  options:
+  - SBL borrow basket + SSF/ETF fill-ins (recommended)
+  - ETF pair expression
+  - long-only variant
+  - drop candidate
+  suggested: SBL borrow basket + SSF/ETF fill-ins (recommended)
