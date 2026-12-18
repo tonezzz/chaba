@@ -713,6 +713,20 @@ jobs:
   host: tony_dell
   dispatch: systemd
   emit_run: true
+  emit_metrics:
+  - status
+  - target
+  - skip_reason
+  - db_bytes_pre
+  - db_bytes_post
+  - reclaim_bytes
+  - df_avail_pre_bytes
+  - df_avail_post_bytes
+  - docs_pre
+  - docs_post
+  - write_probe_elapsed_s
+  - live_est_bytes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-compact/mddb-compact-latest-ops.json'
   on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
@@ -757,6 +771,17 @@ jobs:
     preserves KV data and the fork auto-resnapshots followers on LSN
     gaps, but the first leader run should be watched via
     /v1/replication/status.
+    2026-12-18 update (card mddb-scheduled-compaction): the lane gained a
+    size/bloat trigger — per-bank size_floor_bytes/hard_bytes plus an
+    est-reclaim check against the last compaction's live size (persisted
+    on idc03 at ~/var/chaba/mddb-compact-state.json), so a weekly run
+    skips-with-reason when bloat is low instead of paying the outage for
+    nothing; disk-headroom gate now bounds 1.2x est-live, not 1.2x file.
+    Kill-switch ~/var/chaba/mddb-compact.off on idc03; -e
+    mddb_compact_force=true bypasses only the trigger. Result JSON ->
+    reports/mddb-compact/mddb-compact-latest-<target>.json ->
+    emit_metrics into job-runs.jsonl (status/skip_reason/reclaim/df
+    deltas) for all three banks.
 - id: embed-lane-news
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
@@ -8199,6 +8224,20 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   host: tony_dell
   dispatch: systemd
   emit_run: true
+  emit_metrics:
+  - status
+  - target
+  - skip_reason
+  - db_bytes_pre
+  - db_bytes_post
+  - reclaim_bytes
+  - df_avail_pre_bytes
+  - df_avail_post_bytes
+  - docs_pre
+  - docs_post
+  - write_probe_elapsed_s
+  - live_est_bytes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-compact/mddb-compact-latest-cms.json'
   on_calendar: 'Mon *-*-* 07:00:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
@@ -8211,11 +8250,30 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     of prune-old-docs 09:30; different day than ops (Sun) so two
     compactions never overlap. Gates skip-with-reason when headroom or
     conflicting units make it unsafe — a skip is a successful run.
+    2026-12-18 (card mddb-scheduled-compaction): size/bloat trigger gate
+    live — cms floor 20GiB / hard 50GiB; the 12-14 run skipped on the
+    old 1.2x-file headroom rule while the bank was bloated (the exact
+    failure this card fixes: est-live headroom + bloat gate). Metrics
+    via emit_metrics from reports/mddb-compact/mddb-compact-latest-cms.json.
 - id: mddb-leader-compact
   name: MDDB leader-bank weekly compaction — bbolt byte reclaim
   host: tony_dell
   dispatch: systemd
   emit_run: true
+  emit_metrics:
+  - status
+  - target
+  - skip_reason
+  - db_bytes_pre
+  - db_bytes_post
+  - reclaim_bytes
+  - df_avail_pre_bytes
+  - df_avail_post_bytes
+  - docs_pre
+  - docs_post
+  - write_probe_elapsed_s
+  - live_est_bytes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-compact/mddb-compact-latest-leader.json'
   on_calendar: 'Wed *-*-* 07:00:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
@@ -8232,6 +8290,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     nightly backup window, and prune-old-docs 09:30. Headroom gate is
     1.2x DB + 10GiB (relaxed 2026-12-12); a skip is a successful run,
     not a failure.
+    2026-12-18 (card mddb-scheduled-compaction): size/bloat trigger gate
+    live — leader floor 12GiB / hard 35GiB; est-live headroom replaces
+    1.2x-file when a compaction baseline exists. Metrics via
+    emit_metrics from reports/mddb-compact/mddb-compact-latest-leader.json.
 - id: mddb-follower-compact
   name: MDDB con01 follower-bank weekly compaction — bbolt byte reclaim
   host: tony_dell
