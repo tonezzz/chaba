@@ -34,6 +34,24 @@ immediately → device approved on the phone.
 - Searchable via `ada_memory_search` (bank='yomi') and the MCP tools
 - Privacy default: capture-all; excluded chats via `exclude_chats`
 
+## Known limitation — Thai keyword search (verified 2026-12-14)
+
+`~/.local/share/yomi/search-index.db` `messages_fts` is plain
+`FTS5(search_text)` with the default `unicode61` tokenizer. Thai has no
+spaces, so each space-delimited run becomes ONE token — `MATCH` misses
+Thai substrings entirely (verified: `MATCH 'แม็ก'` = 0 rows while `LIKE`
+finds the row; `search_messages 'แม็ก'` returns `mode:semantic` with the
+keyword leg contributing zero hits).
+
+- MCP `search_messages`/`collect_messages` Thai keyword lookups are
+  silently degraded to fuzzy semantic — exact-match lookups miss.
+- `fanout.py src_yomi` works around this with a `LIKE` probe over
+  `messages.search_text` (cheap at ~4.5k rows).
+- Durable fix (trigram/bigram FTS5 tokenizer or LIKE fallback) lives in
+  the yomi repo, not chaba — tracked on card
+  `yomi-thai-search-verification`. Index details:
+  `docs/ssot/infrastructure/ssot.search-indexes.yml` → `yomi-line-index`.
+
 ## Confusion note for Ada
 
 Yomi ≠ LINE bot. Yomi **reads** (and can send as Tony's account); the
