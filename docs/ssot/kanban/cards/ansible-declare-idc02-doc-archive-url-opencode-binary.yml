@@ -1,7 +1,7 @@
 id: ansible-declare-idc02-doc-archive-url-opencode-binary
 title: Declare today's idc02 host-local edits in ansible (DOC_ARCHIVE_URL, OPENCODE_BINARY, gmail-gdrive skill)
 column: doing
-updated: 2026-12-18 16:27
+updated: 2026-12-18 16:34
 brief: '2026-12-18 hand edits on idc02 are undeclared and will drift: (1) DOC_ARCHIVE_URL in ~/.config/secrets/ada-lab.env
   fixed to http://100.102.134.91:11025 via sed — the secrets role renders env files from host_vars/idc02/secrets-config.yml
   + vault.yml, so a converge may revert it or the vault may still hold the dead idc01 IP 100.74.146.0; (2) OPENCODE_BINARY
@@ -43,6 +43,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691218-161913-1-ansible-inventory-host-vars-
+  sweep:
+    stale_running: 2026-12-18 16:34
 comms:
 - at: 2026-12-18 16:01
   from: chaba
@@ -104,6 +106,10 @@ comms:
     converged via new lineinfile task in idc02-base.yml (startup.env.d proved to be a dead drop-in — no consumer,
     documented instead). gmail-gdrive-access skill codified to ansible/files/idc02/claude-skills/ and deployed live.
     Verified: secrets-converge apply changed=0, idc02-base re-ch'
+- at: 2026-12-18 16:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-161913-1-ansible-inventory-host-vars- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 ref: SEC-0114
 claim:
   since: 2026-12-18 16:18
