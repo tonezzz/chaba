@@ -1,7 +1,7 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
 column: doing
-updated: 2026-12-18 19:10
+updated: 2026-12-18 19:17
 tags:
 - monitoring
 - mcp-health
@@ -178,6 +178,13 @@ comms:
     Resolution: keep master''s snapshot.mjs/server.js, carry forward only the class-fix half — scripts/ops/db-freshness-watchdog.py
     + ssot.jobs.yml declaration + rendered units. Watchdog verified locally: rc=0 fresh, rc=1 on DBFW_MAX_AGE_MIN=0
     (posted real /inbox alert), rc=1 on dead pg co'
+- at: 2026-12-18 19:17
+  from: devin
+  text: 'DONE (dispatch 25691218-190647, commits ccaa30d + feef9fd on dispatch/25691218-190647-root-cause-verified-2026-12-18).
+    Merge conflict resolved per Tony''s answer: kept master''s PR #373 snapshot fix (full check_health sweep every
+    15min tick + inline freshness check + TZ fix), carried forward only the class-fix — db-freshness-watchdog job
+    (scripts/ops/db-freshness-watchdog.py + ssot.jobs.yml + rendered tony_dell units + jobs trail doc). Verified
+    by surface: scheduled 19:13 +07 omen tick wrote +132 '
 claim:
   since: 2026-12-18 19:06
   session: 25691218-190647-root-cause-verified-2026-12-18
