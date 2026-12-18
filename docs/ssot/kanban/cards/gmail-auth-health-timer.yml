@@ -1,7 +1,7 @@
 id: gmail-auth-health-timer
 title: Daily gmail/google OAuth token health-check timer (tony-dell)
 column: backlog
-updated: 2026-12-18 20:20
+updated: 2026-12-18 20:21
 brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
   so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
   jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
@@ -40,6 +40,9 @@ comms:
 - at: 2026-12-18 20:20
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 20:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 action:
   type: dispatch
   status: queued
