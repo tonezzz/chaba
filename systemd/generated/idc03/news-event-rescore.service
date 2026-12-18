@@ -1,0 +1,10 @@
+[Unit]
+Description=News-event window study monthly rescore — hypothesis accumulation (job:news-event-rescore, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/research/event_news_study.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact && { [ -x .venv/bin/python ] || { command -v uv >/dev/null 2>&1 && uv venv .venv >/dev/null 2>&1 && uv pip install --python .venv/bin/python pandas numpy pyyaml scipy >/dev/null 2>&1 || { python3 -m venv .venv && .venv/bin/pip install -q pandas numpy pyyaml scipy; }; }; } && { .venv/bin/python -c "import scipy" 2>/dev/null || { command -v uv >/dev/null 2>&1 && uv pip install --python .venv/bin/python scipy >/dev/null 2>&1 || .venv/bin/python -m pip install -q scipy; }; } && { .venv/bin/python research/event_news_study.py --help 2>/dev/null | grep -q -- --rescore && .venv/bin/python research/event_news_study.py --rescore || .venv/bin/python research/event_news_study.py; }'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job news-event-rescore --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact

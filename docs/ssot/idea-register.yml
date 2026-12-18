@@ -219,6 +219,7 @@ ideas:
     data_needs: [SET sector-basket EOD, US sector-ETF EOD, primary-source event calendars]
     cards:
       - lab-event-calendar-analysis
+      - lab-backtest-harness-preposition
     lessons: []
     screens: []
     findings:
@@ -246,8 +247,28 @@ ideas:
         confirms: [advance-monitoring watch windows for bot_mpc / set_index_review / motor_show / fomc]
         contradicts: [pre-event CAR drift as a tradeable edge for scheduled macro classes]
         invalidates: []
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-scheduled-event-preposition-backtest.md
+        summary: >-
+          Trade-level verdict on the scheduled-event lane: NULL. Generic
+          backtester (experiments/fdi-sector-impact/backtest.py) scored
+          50 pre-registered rules (4 TH classes x 5 baskets x 2 entry
+          timings + 10 fomc->TH secondary) vs 200-draw era-matched
+          placebo at ~0.70% RT cost. 2 nominal survivors
+          (bot_mpc_autos_pre n=14, motor_show_electronics_pre n=8) both
+          fail scrutiny — sub-noise bench excess and single-event
+          driven; zero survive Bonferroni. Stronger asymmetric result:
+          19/50 rules significantly UNDERPERFORM placebo (bot_mpc
+          median p_beat~0.995) — scheduled-event windows are adversely
+          selected for long entries after costs. Lane retired cheaply;
+          harness remains for re-score as calendar accumulates. Follow-up
+          hypothesis if pursued: short/underweight into scheduled events
+          (needs own pre-registration; SET shorting constraints).
+        confirms: []
+        contradicts: [pre-positioning (long) rules around scheduled events as a tradeable edge]
+        invalidates: []
     revisit_after: null
-    updated: 2026-12-15
+    updated: 2026-12-18
 
   - id: vi-us
     idea: Extend the VI value/forensic scoring edge to US-listed names via EDGAR fundamentals — shadow book accumulates mark-only evidence until promotion criteria are met.
