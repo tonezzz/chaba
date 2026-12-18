@@ -1,0 +1,38 @@
+id: fleet-status-host-vitals-heartbeat
+title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
+column: backlog
+updated: 2026-12-18 08:40
+brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
+  (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
+  (board-api on same full disk returned 500 to omen''s alert fires).'
+priority: medium
+tags:
+- infra
+- monitoring
+- fleet-status
+spec: 'From 2026-12-18 systemwide status assessment. Implement in scripts/chaba/fleet-status.py (and producers it
+  calls):
+
+
+  A. HOST-VITALS section: one fail-soft ssh per host (tony-dell, tony-omen, con01, idc02, idc03, michael-ha, mn01,
+  kk-mac, tony-macbook) collecting uptime/load/mem-used%/disk%/failed-unit-count. Thresholds: disk >85% warn, >95%
+  crit; mem avail <10% warn. Keep last-N-days snapshots (jsonl) to compute ''days until full'' disk forecast.
+
+
+  B. DEAD-MAN HEARTBEAT independent of idc03: vitals/health pulse written to a different host (tony-dell or mn01);
+  alert when pulse stale >N h. Breaks the shared-fate blind spot where monitors post to board-api on the host that''s
+  failing.
+
+
+  C. COMMON-CAUSE ROLLUP: when a host-level vital is critical, annotate that host''s job failures in the jobs section
+  as ''suspected: host disk/mem'' instead of flat timeout lists. 2026-12-18 had 27 idc03 timeouts + cross-host 500s
+  all pointing at one cause.
+
+
+  Done when: next fleet-status render includes a host-vitals table, a heartbeat staleness check that does not depend
+  on idc03, and job failures grouped/annotated by suspected host cause.'
+ref: SYS-0003
+comms:
+- at: 2026-12-18 08:40
+  from: tony
+  text: card captured via board-api
