@@ -1,7 +1,7 @@
 id: gdrive-s2g-mirror-copies-only-latest-sna-ab6210
 title: gdrive s2g mirror copies only latest snapshot — home tier (65G) never leaves sdb
 column: doing
-updated: 2026-12-18 16:36
+updated: 2026-12-18 16:50
 brief: 'Found during backup-second-copy-sdb (OPS-2402): restic-gdrive-mirror leg S2G runs `restic copy latest` per
   repo — latest always resolves to the DAILY critical snapshot (03:30), so the weekly home snapshot (Sun 02:00,
   ~65GiB = all of $HOME minus excludes) is NEVER mirrored to rclone:gdrive:chaba-restic/tony-dell. Same reason dell-restic-offsite-copy
@@ -72,6 +72,13 @@ comms:
     primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [gdrive-dr-backup-tier] Night-1 verification + fixes:
     mirror completed 08:25 fai; [gdrive-dr-backup-tier] SCOPE ADDITION (2026-12-12, Tony): mirror EVERYTHING to
     ; [gdrive-mirror-staging-orphan-accumulation] primer injected 8'
+- at: 2026-12-18 16:50
+  from: devin
+  text: 'VERIFY done + option (a) implemented. Findings: gdrive repo has 5 snaps — 1 critical (12-13, STALE) + 4
+    lab; NO home (card confirmed). NEW regression found: since lab tier went live 12-15, plain `copy latest` resolves
+    to lab@04:30 > critical@03:30, so daily critical mirroring silently stopped. Also verified untagged forget keeps
+    only newest snap/day-bucket — would evict critical AND home same-night, so per-tag forget is required, not optional.
+    gdrive quota: 3.5TiB free, repo only 1.3GiB — headro'
 action:
   type: dispatch
   status: running
