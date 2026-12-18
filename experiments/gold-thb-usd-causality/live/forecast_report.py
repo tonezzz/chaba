@@ -44,6 +44,10 @@ BOARD_API = "https://idc03.taila0626a.ts.net:10000/report"
 # login-gated); ada-cms-pages slug set-buyzone-screen
 WIKI_URL = "https://cms.surf-thailand.com/p/set-buyzone-screen"
 MIN_N = 5            # below this, hit-rates are shown but flagged small
+# friction ladder — eval_steps COSTS_RT convention
+# (docs/kb/gold-trading-ylg.md): 0.15% = measured YLG spread + margin,
+# 0.5%/1.0% = stress bounds for unmeasured legs (app quote, Paotang FX)
+COST_LADDER = [0.0015, 0.005, 0.010]
 ICT = timezone(timedelta(hours=7))
 
 
@@ -160,6 +164,27 @@ def build_aggregate(preds, ress):
         if oc.get("forward_return_pct") is not None:
             c["fwd_ret"].append(oc["forward_return_pct"])
 
+    # cost sensitivity — directional resolutions re-scored on the
+    # eval_steps COSTS_RT ladder (docs/kb/gold-trading-ylg.md). dec_bp
+    # is linear in cost: s*ret*100 - cost*1e4, so gross edge recomputes
+    # at any friction. HOLD/flat exempt — no roundtrip is paid.
+    cost_sens = {}  # horizon -> {"n": int, "gross_bp": [s*ret*100]}
+    for (pid, h), r in res_by_key.items():
+        p = by_pid.get(pid)
+        if not p or r.get("status") != "resolved":
+            continue
+        direction = ((p.get("forecast") or {}).get("direction"))
+        if direction not in ("up", "down"):
+            continue
+        ret = ((r.get("outcome") or {})
+               .get("forward_return_pct"))
+        if ret is None:
+            continue
+        s = 1.0 if direction == "up" else -1.0
+        c = cost_sens.setdefault(h, {"n": 0, "gross_bp": []})
+        c["n"] += 1
+        c["gross_bp"].append(s * ret * 100.0)
+
     # invalid count per theory
     invalid_by_theory = {}
     for (pid, h), r in res_by_key.items():
@@ -213,6 +238,14 @@ def build_aggregate(preds, ress):
                         in lf_cells.items()},
         "regime_cells": {f"{t}|{rk}|{h}": v for (t, rk, h), v
                          in regime_cells.items()},
+        "cost_sensitivity": {
+            h: {"n": c["n"],
+                "mean_dec_bp": {
+                    f"{cost:g}": round(
+                        sum(g - cost * 1e4 for g in c["gross_bp"])
+                        / len(c["gross_bp"]), 2)
+                    for cost in COST_LADDER}}
+            for h, c in cost_sens.items() if c["gross_bp"]},
         "calibration": cal,
         "invalid_by_theory": invalid_by_theory,
         "open": open_preds,
@@ -264,6 +297,26 @@ def render_md(agg, theories):
         if c["n"]:
             L.append(f"| {lab} | {c['n']} | {pct(c['hits'] / c['n'])} |")
     L.append("")
+    # cost sensitivity — does directional edge survive real friction?
+    if agg.get("cost_sensitivity"):
+        L += ["## Cost sensitivity — directional edge vs friction", "",
+              "Mean dec.bp recomputed at the eval_steps COSTS_RT "
+              "ladder; directional predictions only (HOLD/flat pays "
+              "no roundtrip). 0.15% = measured YLG board spread + "
+              "margin; 0.5%/1.0% = stress bounds for unmeasured legs "
+              "(app quote, Paotang FX settlement).",
+              "",
+              "| horizon | n | @0.15% | @0.5% | @1.0% |",
+              "|---|---|---|---|---|"]
+        for h in sorted(agg["cost_sensitivity"],
+                        key=lambda x: H_ORDER.get(x, 99)):
+            c = agg["cost_sensitivity"][h]
+            decs = c["mean_dec_bp"]
+            cells = " | ".join(
+                f"{decs.get(f'{cost:g}', 0):+.1f}"
+                for cost in COST_LADDER)
+            L.append(f"| {h} | {c['n']} | {cells} |")
+        L.append("")
     # level fills (rung ladders — BEN-2588)
     if agg.get("level_fills"):
         L += ["## Level fills — rung ladders (close-only, conservative)",
