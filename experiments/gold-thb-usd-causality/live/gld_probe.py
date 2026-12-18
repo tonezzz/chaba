@@ -80,14 +80,16 @@ def latest_actions() -> dict[str, dict]:
             continue
         if rec.get("theory_id") != THEORY:
             continue
+        fc = rec.get("forecast") or {}
         asset = (rec.get("asset") or "").upper()
-        leg = "usd" if "USD" in asset else \
-            ("thb" if "THB" in asset else None)
+        leg = fc.get("leg") or \
+            ("usd" if "USD" in asset else
+             "thb" if "THB" in asset else None)
         if not leg:
             continue
         out[leg] = {
-            "action": rec.get("action"),
-            "regime": (rec.get("forecast_extra") or {}).get("regime"),
+            "action": fc.get("action"),
+            "regime": fc.get("regime"),
             "date": (rec.get("created_ts") or "")[:10],
         }
     return out

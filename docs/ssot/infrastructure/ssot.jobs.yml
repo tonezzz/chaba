@@ -6840,7 +6840,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 08:10:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gld_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true; .venv/bin/python live/set_trail_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true'
   note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
     approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
     reporter for the forecast-vs-reality ledger. advisor_emit.py
