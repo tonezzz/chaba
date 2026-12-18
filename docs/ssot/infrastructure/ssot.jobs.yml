@@ -9019,6 +9019,75 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     live 2026-12-18: refresh grant + profile whoami green on both
     slots.'
 
+- id: google-calendar-token-watch
+  name: Google Calendar OAuth token freshness watch — refresh probe + consent-age fuse
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:52:00'
+  persistent: true
+  timeout: 5m
+  env:
+    GMAIL_WATCH_SERVICE: calendar
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-auth-health-timer (SEC-2587) — calendar leg of the
+    OAuth freshness watch. Same scripts/ops/gmail-token-watch.py as the
+    gmail legs, driven by the GMAIL_WATCH_SERVICE=calendar preset:
+    probes ~/.config/secrets/ada-google-calendar-token.json (refresh
+    grant + calendarList profile), state ~/.local/state/google-
+    calendar-token-watch.json, deduped board-api /inbox findings,
+    exit 1 on dead/missing/malformed/blind-window, off switch
+    ~/.config/google-calendar-token-watch.off. Declared on every host
+    holding the token (ssot.secrets.yml ada-google-calendar-token
+    slots: tony-dell, mn01, tony-omen, idc03 — grant re-minted +
+    verified on all four 2026-12-18 post consent-screen publish).'
+- id: google-calendar-token-watch
+  name: Google Calendar OAuth token freshness watch — refresh probe + consent-age fuse
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:57:00'
+  persistent: true
+  timeout: 5m
+  env:
+    GMAIL_WATCH_SERVICE: calendar
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-auth-health-timer (SEC-2587) — tony_dell leg of the
+    calendar OAuth freshness watch (this host''s
+    ada-google-calendar-token.json slot). Same script/preset/state/
+    alert contract as the idc03 leg; see that entry for details.'
+- id: google-calendar-token-watch
+  name: Google Calendar OAuth token freshness watch — refresh probe + consent-age fuse
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:00:00'
+  persistent: true
+  timeout: 5m
+  env:
+    GMAIL_WATCH_SERVICE: calendar
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-auth-health-timer (SEC-2587) — mn01 leg (declared
+    ada-google-calendar-token slot; consumer ada-ha-tony.service).
+    Same script/preset/state/alert contract as the idc03 leg; see that
+    entry for details. Portable host — Persistent=true catches up
+    after sleep.'
+- id: google-calendar-token-watch
+  name: Google Calendar OAuth token freshness watch — refresh probe + consent-age fuse
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:03:00'
+  persistent: true
+  timeout: 5m
+  env:
+    GMAIL_WATCH_SERVICE: calendar
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-auth-health-timer (SEC-2587) — tony_omen leg
+    (declared ada-google-calendar-token slot). Same
+    script/preset/state/alert contract as the idc03 leg; see that
+    entry for details.'
+
 - id: mail-finance-digest
   name: Weekly finance-mail digest — banks/receipts -> TG + mark read
   host: idc03

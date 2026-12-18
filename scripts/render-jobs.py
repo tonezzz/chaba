@@ -40,7 +40,7 @@ cam-wall-pull-vps chaba-fleet-status chaba-kb-audit chaba-render-memory
 chaba-repo-sync chaba-system-report chrome-sw-cache-gc devin-cleanup
 devin-dispatch-watch devin-session-hide devin-session-prune
 devin-taskdir-prune devin-watchdog dispatch-wt-clean findings-sync
-fleet-restic-backup gmail-token-watch job-health-sweep kk-mac-model-status log-shipper
+fleet-restic-backup gmail-token-watch google-calendar-token-watch job-health-sweep kk-mac-model-status log-shipper
 log-shipper-severe mddb-backup mddb-pre-upgrade-prune
 memory-recall-ablation nest-orphan-reaper nest-worker-gc
 opencode-models-sync opencode-models-verify retry-storm-watch

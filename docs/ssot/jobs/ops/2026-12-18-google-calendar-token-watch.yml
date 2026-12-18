@@ -1,0 +1,81 @@
+title: google-calendar-token-watch — daily OAuth freshness probe on all four calendar token hosts (SEC-2587)
+date: 2026-12-18
+dispatch: 25691218-203949-daily-gmail-google-oauth-token
+card: gmail-auth-health-timer
+ref: SEC-2587
+
+problem: |
+  Card gmail-auth-health-timer asked for a daily timer on tony-dell
+  running scripts/ada/gmail-auth.py --check AND
+  google-calendar-auth.py --check so OAuth expiry is caught in <24h.
+  The gmail leg was already delivered by gmail-token-watch (card
+  gmail-oauth-token-expires-every-7-days-t-a91796, merged 345af4ae +
+  b86bf5f9): daily refresh-grant + profile probe on both ada-gmail-
+  token slots with consent-age fuse, blind window and deduped inbox
+  alerts — strictly better than --check. The CALENDAR leg had no
+  equivalent: ada-google-calendar-token.json died twice on its own
+  7-day Testing-mode cycle (Oct x2, again 2026-12-18 pre-publish,
+  invalid_grant on tony-dell) and nothing watched it between manual
+  --check runs. Consumers: ada-ha calendar/tasks providers (mn01
+  ada-ha-tony.service et al), tasks-report.py.
+
+change: |
+  - scripts/ops/gmail-token-watch.py — generalized from gmail-only to
+    per-service presets. GMAIL_WATCH_SERVICE=gmail (default,
+    byte-identical behaviour) or =calendar selects the preset: token
+    path, profile endpoint (gmail whoami vs calendarList?maxResults=1),
+    state file, off switch, inbox label/tags and every operator hint
+    (consumers, auth script, --host list, scope hint). Every field is
+    also individually env-overridable (GMAIL_WATCH_PROFILE_URL,
+    _NAME, _LABEL, _TAGS, _WHAT, _CONSUMERS, _AUTH, _HOSTS, _SCOPES,
+    _OFF, GMAIL_TOKEN_FILE, GMAIL_WATCH_STATE). Unknown service ->
+    exit 2. State/alert/exit contract unchanged.
+  - scripts/ada/google-calendar-auth.py — _write_token now records
+    consented_at (ISO UTC) like gmail-auth.py, so future grants give
+    the watch an exact mint timestamp instead of the secrets-converge-
+    rewritable mtime fallback.
+  - ssot.jobs.yml — google-calendar-token-watch declared on all four
+    verified token hosts: idc03 06:52, tony_dell 06:57, mn01 07:00,
+    tony_omen 07:03 (daily, persistent, 5m, emit_run, env
+    GMAIL_WATCH_SERVICE=calendar only — preset covers the rest).
+  - scripts/render-jobs.py — google-calendar-token-watch added to
+    FLEET_SHARED_IDS (per-host instances, one per token slot).
+  - ssot.secrets.yml — ada-google-calendar-token slots corrected to
+    reality: tony-dell + idc03 added (grant verified live on all four
+    hosts 2026-12-18 post consent-screen publish).
+  - systemd/generated/{idc03,tony_dell,mn01,tony_omen}/google-
+    calendar-token-watch.{service,timer} rendered; jobs.*.yml
+    catalogs re-rendered.
+
+verify: |
+  - pytest tests/ops/test_gmail_token_watch.py — 14 pass (11 original
+    verdict legs + 3 new ServicePresets: calendar defaults, gmail
+    unchanged, calendar dead-text names google-calendar-auth.py).
+  - --selftest 6/6 fixture legs green; GMAIL_WATCH_SERVICE=calendar
+    --no-alert on a missing file -> FINDING token-missing [high]
+    naming google-calendar-token-watch + google-calendar-auth.py,
+    rc=1; unknown service -> rc=2.
+  - Live probe of the real tony-dell ada-google-calendar-token.json
+    with the calendar preset: refresh grant + calendarList 200 (see
+    dispatch outcome for output).
+  - render-jobs.py --check OK (526 jobs); committed manifests match
+    fresh render.
+
+deployment: |
+  Standard job-card path: merge -> chaba-repo-sync on each host ->
+  ansible jobs-units-converge installs+arms the timers (daily
+  converge-check; jobs_units_apply=true auto-applies new units).
+  Until installed, jobs-render-drift host-check FAILs on the declared-
+  but-absent unit — expected, converge closes it. First elapse
+  ~06:52-07:03 + up-to-5min jitter per host. Card has no
+  verify.deploy_hosts so deploy-window will not shortcut this — the
+  daily converge is the install lane.
+
+notes: |
+  - Member tokens (ada-google-calendar-token-<member>.json, e.g. kk)
+    are NOT watched — the preset watches the shared/tony slot only.
+    Extending = another job entry with GMAIL_TOKEN_FILE override.
+  - The token-age warn (>5d consent) still assumes the 7-day fuse;
+    the 2026-12-18 grant was minted POST-publish so it should be
+    durable — a token-age medium finding after ~2026-12-23 would be
+    informational, not actionable (same caveat as the gmail legs).
