@@ -1,0 +1,15 @@
+id: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
+title: merge-sweep leaks /tmp workdirs — 85 stale dirs ~35G filled idc03 to 100%
+column: backlog
+updated: 2026-12-18 08:35
+priority: high
+spec: '2026-12-18: idc03 disk hit 100% — /tmp held 85 merge-sweep-XXXXXXXX dirs (~600-760M each, ~35G total), newest
+  12-15, oldest 12-05. merge-sweep job (kanban-commit related?) creates temp workdirs and does not clean on crash/exit.
+  Also /tmp/takeout-x-hdk5epin 2.1G (12-04) and /tmp/opencode 1.2G stale. Fix: merge-sweep should rm its mktemp
+  dir on exit (trap), and/or a tmpfiles.d aging rule for /tmp/merge-sweep-*. Evidence: dirs deleted manually 12-18;
+  disk recovered 100%->83%.'
+ref: OPS-0002
+comms:
+- at: 2026-12-18 08:35
+  from: devin
+  text: card captured via board-api
