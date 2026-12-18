@@ -6520,6 +6520,33 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     rc is the unit result. First run also bootstraps the SET50+held
     single-stock coverage added to the archive watch list (OPS-2607 —
     per-stock candidates promote to single-ticker baskets).'
+- id: news-event-rescore
+  name: News-event window study monthly rescore — hypothesis accumulation
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-01 07:30:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact && { [ -x .venv/bin/python ] || { command -v uv >/dev/null 2>&1 && uv venv .venv >/dev/null 2>&1 && uv pip install --python .venv/bin/python pandas numpy pyyaml scipy >/dev/null 2>&1 || { python3 -m venv .venv && .venv/bin/pip install -q pandas numpy pyyaml scipy; }; }; } && { .venv/bin/python -c "import scipy" 2>/dev/null || { command -v uv >/dev/null 2>&1 && uv pip install --python .venv/bin/python scipy >/dev/null 2>&1 || .venv/bin/python -m pip install -q scipy; }; } && { .venv/bin/python research/event_news_study.py --help 2>/dev/null | grep -q -- --rescore && .venv/bin/python research/event_news_study.py --rescore || .venv/bin/python research/event_news_study.py; }'
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/research/event_news_study.py'
+  note: 'Card lab-backtest-harness-preposition — monthly rescore of
+    research/event_news_study.py so the OPS-2643 news-window hypotheses
+    auto-accumulate as the candidate pool matures (~8wk of feeds).
+    --rescore runs the normal study then appends a dated snapshot
+    (pool size, td coverage, n_scored, verdict, hypothesis stats) to
+    data/event_news_study_history.jsonl — a time series the lane card
+    and idea-register can trend. Runs on idc03 ONLY: the candidate
+    pool (data/news_candidates.jsonl) is gitignored and lives solely
+    in the served checkout; tony-dell exec checkout has no pool so a
+    dell unit would score empty. No fetch legs — the daily
+    news-event-study job (06:35) already refreshes prices+CARs; this
+    fires 07:30 on the 1st after it. Exec degrades gracefully: if the
+    checkout predates --rescore (pre-merge window) the --help probe
+    falls back to a plain run, which still recomputes everything
+    minus the history append. Install: render-jobs.py --host idc03
+    --ids news-event-rescore --install after merge + pull.'
 - id: primary-source-boi
   name: BOI/OSOS primary-source feed — e-News items -> news candidates
   host: idc03

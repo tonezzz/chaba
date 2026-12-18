@@ -718,6 +718,13 @@ def main():
     ap.add_argument("--boot", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--match-horizon", type=int, default=MATCH_HORIZON_PRE)
+    ap.add_argument("--rescore", action="store_true",
+                    help="monthly accumulation mode: after the normal "
+                         "run, append a dated snapshot (pool size, "
+                         "coverage, hypothesis stats, verdict) to "
+                         "data/event_news_study_history.jsonl so the "
+                         "OPS-2643 hypotheses auto-accumulate as the "
+                         "candidate pool matures")
     args = ap.parse_args()
     rng = np.random.default_rng(args.seed)
 
@@ -1153,6 +1160,35 @@ def main():
 
     json.dump(res, open(os.path.join(OUT, "event_news_study.json"),
                         "w"), indent=1, default=str)
+
+    if args.rescore:
+        def _jdefault(o):
+            if isinstance(o, (np.integer,)):
+                return int(o)
+            if isinstance(o, (np.floating,)):
+                return None if np.isnan(o) else float(o)
+            if isinstance(o, (np.bool_,)):
+                return bool(o)
+            return str(o)
+        hist = {
+            "at": str(pd.Timestamp.now()),
+            "n_candidates": len(cands),
+            "candidate_td_coverage": {m: [None if v is None else int(v)
+                                          for v in cov[m]]
+                                      for m in cov},
+            "n_events_total": res["n_events_total"],
+            "n_events_covered": res["n_events_covered"],
+            "n_events_matched": res["n_events_matched"],
+            "n_links": res["n_links"],
+            "n_scored": res["n_scored"],
+            "verdict": res["verdict"],
+            "hypotheses": res["hypotheses"],
+        }
+        hp = os.path.join(OUT, "event_news_study_history.jsonl")
+        with open(hp, "a", encoding="utf-8") as hf:
+            hf.write(json.dumps(hist, default=_jdefault) + "\n")
+        print(f"rescore: appended snapshot -> {hp}")
+
     print("\n=== VERDICT ===")
     print(verdict)
     print(json.dumps(res["hypotheses"], indent=1, default=str)[:4000])
