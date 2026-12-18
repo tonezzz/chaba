@@ -610,6 +610,46 @@
     "no improvement vs extgate alone after 40 resolved",
     "gdxgate accumulate ~= extgate accumulate (gate never binds or binds randomly)"
    ]
+  },
+  {
+   "theory_id": "dr80-buy-zone-ladder",
+   "spec_version": "2026-12-18.1",
+   "status": "live",
+   "owner": "gold-lab",
+   "hypothesis": "DR80 depositary-receipt screen (MED-0122): DR80 names in dr80_stock_screen BUY_ZONE (close>SMA200 & r5<=0) get the same mechanical -3/-6/-9% buy ladder as set-buy-zone-ladder. Tests whether the buy-zone signal transfers to US/global underlyings traded as THB DRs. Advisory-only: only NVDA80 is truly liquid; most names are signal-grade. Emitted by advisor_emit.emit_dr80; asset DR80:<T> resolves on data/set50_stocks/<T>.csv (same siamchart store). Universe ~18mo history for most names — survivorship/coverage caveats apply.",
+   "signal_type": "categorical_action",
+   "assets": [
+    "DR80:*"
+   ],
+   "decision_time": "daily_after_dr80_screen",
+   "producers": [
+    "advisor_emit.py",
+    "dr80_screen.py"
+   ],
+   "horizons": [
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.003,
+    "source": "set-fee-estimate-0.15pct-side-plus-slippage — DR80 issuer fees unverified, treat as floor"
+   },
+   "baselines": [
+    "hold_flat",
+    "buy_hold_set50"
+   ],
+   "success_metrics": {
+    "min_resolved": 60,
+    "level_fill_edge_vs_naive": "> 0 after costs"
+   },
+   "kill_criteria": [
+    "buy-zone picks underperform after 60 resolved (thin-history universe => smaller min_resolved)",
+    "signal driven by <5 names (NVDA80/SP500US80 concentration)"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18"
   }
  ],
  "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."

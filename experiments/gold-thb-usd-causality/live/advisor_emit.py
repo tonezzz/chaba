@@ -83,6 +83,7 @@ THEORY_GOLD_EXTGATE_BV = "gold-jump-hazard-regime-extgate-bearveto"
 # miners-cheap (rpos<0) +60..+80bp, miners-rich (rpos>=0) -110bp.
 # Gate: ACCUMULATE only when the miner ratio is NOT rich.
 THEORY_GOLD_EXTGATE_GDX = "gold-jump-hazard-regime-extgate-gdxgate"
+THEORY_DR80 = "dr80-buy-zone-ladder"
 BEAR_VETO_MAX = 0.9    # veto only deep-bear days
 BEAR_GATE_MAX = 0.5    # accumulate ONLY when bear-comp is cold
 GDX_GATE_MAX = 0.0     # accumulate only when GDX/XAU pos < this
@@ -135,8 +136,11 @@ GOLD_VARIANTS = [
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane
 SET_SCREEN_JSON = DATA / "set50_stock_screen.json"
+DR80_SCREEN_JSON = DATA / "dr80_stock_screen.json"
 SET_STATE = (Path.home() / "gold-eval" / "forecast"
              / "advisor_emit_state.json")
+DR80_STATE = (Path.home() / "gold-eval" / "forecast"
+              / "advisor_emit_dr80_state.json")
 SET_REFRESH_D = 10      # re-emit cadence while a name stays in-zone
 
 
@@ -290,27 +294,32 @@ def emit_gold(today: date) -> list[str]:
     return out
 
 
-def emit_set(today: date) -> list[str]:
-    if not SET_SCREEN_JSON.exists():
-        return ["set: no screen json"]
+def _emit_buyzone(today: date, screen_json: Path, state_path: Path,
+                  theory_id: str, variant_id: str,
+                  asset_prefix: str) -> list[str]:
+    """Shared buy-zone ladder emit — SET50 screen and DR80 screen are
+    the same schema; only the paths/theory/asset prefix differ."""
+    label = asset_prefix.rstrip(":")
+    if not screen_json.exists():
+        return [f"{label.lower()}: no screen json"]
     try:
-        scr = json.loads(SET_SCREEN_JSON.read_text())
+        scr = json.loads(screen_json.read_text())
     except Exception as e:
-        return [f"set: screen json unreadable ({e})"]
+        return [f"{label.lower()}: screen json unreadable ({e})"]
     sdate = str(scr.get("date") or "")[:10]
     try:
         age = (today - date.fromisoformat(sdate)).days
     except Exception:
         age = 99
     if age > STALE_DAYS:
-        return [f"set: screen stale ({sdate})"]
+        return [f"{label.lower()}: screen stale ({sdate})"]
     # entry+refresh semantics (BEN-2588): emit on BUY_ZONE entry, then
     # every SET_REFRESH_D days while it stays in-zone. A name parked in
     # zone for weeks is one idea, not 20 correlated predictions — the
     # benchmark needs independent events. State tracks last-seen zone +
     # zone_since per ticker so re-entries after exits re-fire.
     try:
-        state = json.loads(SET_STATE.read_text())
+        state = json.loads(state_path.read_text())
     except Exception:
         state = {}
     new_state = {}
@@ -345,11 +354,12 @@ def emit_set(today: date) -> list[str]:
                     zone_since)).days if zone_since else 0
             except Exception:
                 days_in = 0
+            asset = f"{asset_prefix}{t}"
             rec = fl.record_prediction(
-                theory_id=THEORY_SET,
-                variant_id="advisor-emit-set50",
+                theory_id=theory_id,
+                variant_id=variant_id,
                 producer=PRODUCER,
-                asset=f"SET:{t}",
+                asset=asset,
                 action="BUY",
                 confidence_label="buy_zone",
                 decision_timeframe="1d",
@@ -366,7 +376,7 @@ def emit_set(today: date) -> list[str]:
                     "screen_date": sdate,
                     "entry": prev_zone != "BUY_ZONE",
                 },
-                dedupe_key=f"{THEORY_SET}:SET:{t}:{sdate}",
+                dedupe_key=f"{theory_id}:{asset}:{sdate}",
             )
             pid = (rec or {}).get("prediction_id")
             emitted.append(t if pid else f"{t}(write-fail)")
@@ -374,16 +384,26 @@ def emit_set(today: date) -> list[str]:
         new_state[t] = {"zone": zone, "zone_since": zone_since,
                         "last_emit": last_emit}
     try:
-        SET_STATE.parent.mkdir(parents=True, exist_ok=True)
-        SET_STATE.write_text(json.dumps(new_state, indent=1))
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(json.dumps(new_state, indent=1))
     except Exception:
         pass
-    out = [f"set: {len(emitted)} emitted "
+    out = [f"{label.lower()}: {len(emitted)} emitted "
            f"({len([s for s in stocks if s.get('zone') == 'BUY_ZONE'])} "
            f"in buy-zone, screen {sdate})"]
     if emitted:
         out.append("  " + ", ".join(emitted[:20]))
     return out
+
+
+def emit_set(today: date) -> list[str]:
+    return _emit_buyzone(today, SET_SCREEN_JSON, SET_STATE,
+                         THEORY_SET, "advisor-emit-set50", "SET:")
+
+
+def emit_dr80(today: date) -> list[str]:
+    return _emit_buyzone(today, DR80_SCREEN_JSON, DR80_STATE,
+                         THEORY_DR80, "advisor-emit-dr80", "DR80:")
 
 
 def main() -> int:
@@ -393,6 +413,7 @@ def main() -> int:
     lines = [f"advisor_emit {today}:"]
     lines += ["  " + x for x in emit_gold(today)]
     lines += ["  " + x for x in emit_set(today)]
+    lines += ["  " + x for x in emit_dr80(today)]
     lines += ["  " + x for x in to.emit_lines()]
     lines += ["  " + x for x in sto.emit_lines()]
     print("\n".join(lines))

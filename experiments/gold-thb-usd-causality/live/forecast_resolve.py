@@ -121,10 +121,11 @@ def series_for_asset(asset, daily, intra):
     if asset == "USD_THB" or asset == "THB=X":
         return {"kind": "daily", "series": daily["thb"],
                 "legs": {"thb": intra["thb"]}}
-    if asset.startswith("SET:"):
-        # advisor benchmark (BEN-2588): SET:<T> resolves on the
-        # siamchart EOD store — close-only series, same convention as
-        # the gold legs.
+    if asset.startswith(("SET:", "DR80:")):
+        # advisor benchmark (BEN-2588): SET:<T> / DR80:<T> resolve on
+        # the siamchart EOD store — close-only series, same convention
+        # as the gold legs. DR80 tickers live in the same dir
+        # (fetch_set50_stocks WATCH), so the path is unchanged.
         return {"kind": "daily", "series": set_series(asset[4:]),
                 "legs": {}}
     # default composite baht-gold
