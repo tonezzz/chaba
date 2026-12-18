@@ -1,0 +1,30 @@
+id: tony-dell-timer-unit-repairs
+title: 'tony-dell: log-shipper timer-no-next-elapse + tmp-reaper failing — ANSIBLE unit repairs'
+column: backlog
+updated: 2026-12-18 10:48
+brief: '2026-12-18 digest: log-shipper@tony-dell and log-shipper-severe@tony-dell show timer-no-next-elapse (systemd
+  not scheduling — unit-file problem) + consecutive-failures=28; tmp-reaper@tony-dell consec=6 exit-code. Ironic:
+  the /tmp reaper meant to prevent leaks is itself broken.'
+priority: medium
+tags:
+- infra
+- ansible
+- tony-dell
+spec: 'ANSIBLE-ASSISTED: two unit-level repairs on tony-dell, both belong in ansible playbooks (repo ansible/, host-hygiene
+  rules in docs/kb/host-hygiene-rules.md — declared-or-dead units):
+
+
+  1. log-shipper.timer + log-shipper-severe.timer: timer-no-next-elapse means the timer unit is dead/inactive/masked
+  or its [Timer] section is broken — inspect systemctl list-timers, journalctl -u, unit files; fix via playbook,
+  not hand-edit.
+
+  2. tmp-reaper.service: exit-code rc=1 consec=6 — get journalctl -u tmp-reaper.service error, fix script or unit.
+
+
+  Verify: systemctl list-timers shows next-elapse for both; tmp-reaper exits 0; job-runs.jsonl records success on
+  next sweep. Done when both units healthy AND the fixes are codified in ansible so they don''t regress.'
+ref: SYS-0069
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
