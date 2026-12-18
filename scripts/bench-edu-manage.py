@@ -695,6 +695,7 @@ class AgentLane:
         filed = []
         sig_counts = {}
         stop_text = ""
+        nudged = False
         models_seen, final_text, err = set(), "", None
         arg_repairs = arg_errors = json_retries = 0
         json_retried = False
@@ -740,6 +741,20 @@ class AgentLane:
                             tcalls = [{"id": "fb2", "type": "function",
                                        "function": fb}]
             if not tcalls:
+                if stop_after_filing and not filed and not stop_text \
+                        and not nudged:
+                    nudged = True
+                    messages.append({"role": "assistant",
+                                     "content": content})
+                    messages.append({"role": "user", "content": (
+                        "You have not filed anything yet. Searching or "
+                        "describing an update is not finishing. Call "
+                        "lesson_update on the existing slug copied "
+                        "verbatim from search results, or lesson_create "
+                        "for genuinely new knowledge, or skip if nothing "
+                        "qualifies. Then reply with one summary line "
+                        "including the slug and topic.")})
+                    continue
                 final_text = content
                 break
             messages.append({"role": "assistant", "content": content or None,
