@@ -16,7 +16,7 @@ places.
 |---|---|---|---|
 | Fleet rebuild set — LAN hosts (tony-omen, tony-macbook, mn01): secrets/systemd/containers/devin configs, ~/.local/bin, ~/bin, ~/.ssh, /etc snapshot | `sftp:tony@tony-dell:/dell-backup/restic-fleet/<host>` on sdb | `rclone:gdrive:chaba-restic/<host>` (s2g mirror) | `fleet-restic-backup.timer` ~04:30–05:30 daily |
 | Fleet rebuild set — remote VPS (idc02, idc03, con01) | `rclone:gdrive:chaba-restic/<host>` DIRECT (needs rclone + `gdrive:` remote + `RESTIC_PASSWORD` in `restic-fleet.env`) | `/dell-backup/restic-fleet-gdrive-mirror/<host>` on sdb (g2s pull) | `fleet-restic-backup.timer` 04:30/04:45/04:50 daily |
-| tony-dell critical + home | `/dell-backup/restic` on sdb | `rclone:gdrive:chaba-restic/tony-dell` | `dell-restic-critical` 03:30 daily, `dell-restic-home` Sun 02:00 |
+| tony-dell critical + lab + home | `/dell-backup/restic` on sdb | `rclone:gdrive:chaba-restic/tony-dell` | `dell-restic-critical` 03:30 daily, `dell-restic-lab` 04:30 daily, `dell-restic-home` Sun 02:00 |
 | Consolidated offsite (latest-3 critical + fleet) | `sftp:tony@idc03:restic-offsite` | — (subset of above) | `dell-restic-offsite` Sun 06:00 |
 | MDDB native backups (`*.db.gz`) | idc03 `~/mddb-backups` (newest-1/instance) + idc02 `~/mddb-backups-idc03` (full offload archive) | `gdrive:chaba-mddb-backups/` | `mddb-backup` 02:30 + `mddb-backup-offload` Sun 10:00 |
 | Secrets env tarballs (age-encrypted) | `~/secrets-backup/` on idc02/con01/tony-omen (+tony-dell-m2m) | `gdrive:chaba-secrets-backup/` | `secrets-backup` on idc03 03:00 |
@@ -28,11 +28,18 @@ Mirror job: `restic-gdrive-mirror.timer` on tony-dell, nightly 06:45
 (ansible role `restic-gdrive-mirror`, script
 `scripts/ops/restic-gdrive-mirror.sh`). Two repo directions:
 
-- **S2G** (`slug|src|envfile` legs): `restic -r
+- **S2G** (`slug|src|envfile[|copy_tags]` legs): `restic -r
   rclone:gdrive:chaba-restic/<slug> copy --from-repo <src> latest` for
-  tony-dell + the three LAN fleet hosts. Explicit list — the frozen
-  legacy repos `/dell-backup/restic-fleet/{idc02,idc03}` are NEVER s2g
-  sources (they are `retired` in backup-verify).
+  the LAN fleet hosts. The tony-dell leg carries `copy_tags
+  critical,lab,home` → per-tag `copy --tag <t> latest` + per-tag
+  forget + one prune (card
+  gdrive-s2g-mirror-copies-only-latest-sna-ab6210): plain `latest`
+  resolved to the lab snap after the lab tier went live — critical
+  mirroring silently stopped 2026-12-15 — and an untagged forget
+  keeps only the newest snap per day/week/month bucket, which would
+  evict same-day tiers and the weekly ~66GiB home tier. Explicit
+  list — the frozen legacy repos `/dell-backup/restic-fleet/{idc02,idc03}`
+  are NEVER s2g sources (they are `retired` in backup-verify).
 - **G2S** (`slug|dst|envfile` legs): `restic -r <dst> copy --from-repo
   rclone:gdrive:chaba-restic/<slug> latest` pulling idc02/idc03/con01's
   gdrive primaries into `/dell-backup/restic-fleet-gdrive-mirror/<slug>`.

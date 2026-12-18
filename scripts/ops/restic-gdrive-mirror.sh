@@ -23,6 +23,16 @@
 #   `latest` = one fresh restore point per night; full history stays on
 #   the sdb primary (restic copy preserves snapshot times, so mirror
 #   snapshot ages match the source — backup-verify's <26h probe works).
+#   Legs whose spec carries a 4th `copy_tags` field (comma-sep, s2g
+#   tony-dell: critical,lab,home — card
+#   gdrive-s2g-mirror-copies-only-latest-sna-ab6210) switch to per-tag
+#   coverage: `copy --from-repo <src> --tag <t> latest` per tag +
+#   `forget --tag <t> <policy>` per tag + one `prune`. Required because
+#   /dell-backup/restic holds THREE tiers (critical@03:30, lab@04:30,
+#   home@Sun02:00): plain `latest` resolves to whichever ran last
+#   (lab since 2026-12-15 — critical mirroring silently stopped), and
+#   an UNTAGGED forget keeps only the newest snap per day/week/month
+#   bucket, which would evict critical AND home the same night.
 #   The legacy /dell-backup/restic-fleet/{idc02,idc03} repos are NOT in
 #   the s2g list — their gdrive repos are now written directly by the
 #   hosts; mirroring the frozen sdb repos in would create a second
@@ -85,8 +95,8 @@
 # restic-gdrive-mirror):
 #   RESTIC_GDRIVE_REMOTE          rclone:gdrive:chaba-restic   (repo root)
 #   RESTIC_GDRIVE_REPOS           unset = s2g defaults; set = full s2g
-#                                 list `slug|src|envfile` tokens
-#                                 (set-but-empty disables s2g)
+#                                 list `slug|src|envfile[|copy_tags]`
+#                                 tokens (set-but-empty disables s2g)
 #   RESTIC_GDRIVE_EXTRA_REPOS     appended s2g legs (same format)
 #   RESTIC_GDRIVE_PULL_REPOS      unset = g2s defaults; set = full g2s
 #                                 list `slug|dst|envfile` tokens
@@ -193,12 +203,12 @@ declare -a G2S_LEGS=()
 declare -a CHECK_LEGS=()
 
 parse_leg_specs() {
-  # $1 = var name holding whitespace-separated `a|b|c` tokens
-  local spec a b c
+  # $1 = var name holding whitespace-separated `a|b|c[|d]` tokens
+  local spec a b c d
   for spec in ${!1:-}; do
     [ -z "$spec" ] && continue
-    IFS='|' read -r a b c <<<"$spec"
-    [ -n "$a" ] && [ -n "$b" ] && printf '%s\n' "$a|$b|$c"
+    IFS='|' read -r a b c d <<<"$spec"
+    [ -n "$a" ] && [ -n "$b" ] && printf '%s\n' "$a|$b|$c${d:+|$d}"
   done
 }
 
@@ -214,7 +224,7 @@ build_repo_legs() {
       < <(parse_leg_specs RESTIC_GDRIVE_REPOS)
   else
     S2G_LEGS=(
-      "tony-dell|/dell-backup/restic|restic-dell.env"
+      "tony-dell|/dell-backup/restic|restic-dell.env|critical,lab,home"
       "tony-omen|/dell-backup/restic-fleet/tony-omen|restic-fleet-tony-omen.env"
       "tony-macbook|/dell-backup/restic-fleet/tony-macbook|restic-fleet-tony-macbook.env"
       "mn01|/dell-backup/restic-fleet/mn01|restic-fleet-mn01.env"
@@ -249,13 +259,13 @@ build_repo_legs() {
   # weekly check covers EVERY gdrive repo (s2g dests + remote
   # primaries); spec: dir|slug|gdrive_repo|envfile so RESTIC_GDRIVE_ONLY
   # can filter by direction
-  local seen=" " dir leg slug _p envf
+  local seen=" " dir leg slug _p envf _tags
   local -a legs=()
   for dir in s2g g2s; do
     if [ "$dir" = s2g ]; then legs=("${S2G_LEGS[@]}"); else legs=("${G2S_LEGS[@]}"); fi
     for leg in "${legs[@]}"; do
       [ -z "$leg" ] && continue
-      IFS='|' read -r slug _p envf <<<"$leg"
+      IFS='|' read -r slug _p envf _tags <<<"$leg"
       case "$seen" in *" $slug "*) continue ;; esac
       seen="$seen$slug "
       CHECK_LEGS+=("$dir|$slug|$RESTIC_GDRIVE_REMOTE/$slug|$envf")
@@ -318,10 +328,13 @@ load_repo_env() {
 }
 
 repo_leg() {
-  # $1 = s2g|g2s, $2 = slug|localpath|envfile ; runs entirely in a
-  # subshell with that repo's env
-  local dir="$1" spec="$2" slug path envf src dst
-  IFS='|' read -r slug path envf <<<"$spec"
+  # $1 = s2g|g2s, $2 = slug|localpath|envfile[|copy_tags] ; runs
+  # entirely in a subshell with that repo's env. copy_tags (comma-sep)
+  # switches the leg to per-tag coverage — see header note: needed
+  # when a repo holds multiple snapshot tiers whose `latest` picks
+  # would starve each other.
+  local dir="$1" spec="$2" slug path envf tags src dst
+  IFS='|' read -r slug path envf tags <<<"$spec"
   if [ "$dir" = "s2g" ]; then
     src="$path"; dst="$RESTIC_GDRIVE_REMOTE/$slug"
   else
@@ -358,9 +371,42 @@ repo_leg() {
       run_restic "$slug init" -r "$dst" init || exit $?
     fi
 
-    run_restic "$slug copy" -r "$dst" copy --from-repo "$src" "$RESTIC_GDRIVE_COPY_SPEC" || exit $?
+    if [ -n "$tags" ]; then
+      # per-tag coverage: copy the latest snap of EACH declared tag,
+      # then forget per tag. restic copy is idempotent per source
+      # snapshot (re-copying an already-mirrored snap is a no-op), so
+      # nightly runs only upload genuinely new tier snapshots.
+      local tag
+      for tag in ${tags//,/ }; do
+        [ -z "$tag" ] && continue
+        # skip cleanly when the src has no snaps of this tag yet
+        # (e.g. home tier before its first Sunday run)
+        local n
+        n="$("$RESTIC" -r "$src" snapshots --tag "$tag" --latest 1 \
+              --json 2>/dev/null | grep -c '"time"' || true)"
+        if [ "${n:-0}" -eq 0 ]; then
+          log "$slug: no '$tag'-tagged snapshots in $src — copy SKIP"
+          continue
+        fi
+        run_restic "$slug copy-$tag" -r "$dst" copy --from-repo "$src" \
+          --tag "$tag" latest || exit $?
+      done
+      # per-tag forget (NO --prune here): an untagged forget keeps only
+      # the newest snap per day/week/month bucket across ALL tags, which
+      # would evict same-day tiers (lab@04:30 beats critical@03:30) and
+      # weekly home entirely. forgets only drop snapshot entries; the
+      # single prune below reaps the unreferenced packs once.
+      for tag in ${tags//,/ }; do
+        [ -z "$tag" ] && continue
+        run_restic "$slug forget-$tag" -r "$dst" forget --tag "$tag" \
+          $RESTIC_GDRIVE_FORGET_ARGS || exit $?
+      done
+      run_restic "$slug prune" -r "$dst" prune || exit $?
+    else
+      run_restic "$slug copy" -r "$dst" copy --from-repo "$src" "$RESTIC_GDRIVE_COPY_SPEC" || exit $?
 
-    run_restic "$slug forget" -r "$dst" forget $RESTIC_GDRIVE_FORGET_ARGS --prune || exit $?
+      run_restic "$slug forget" -r "$dst" forget $RESTIC_GDRIVE_FORGET_ARGS --prune || exit $?
+    fi
     log "$slug: leg done"
   )
 }
@@ -548,15 +594,15 @@ if [ "$MODE" = "preflight" ]; then
   echo "preflight: gdrive remote OK"
   local_rc=0
   report_repo_leg() {
-    # $1 = direction label, $2 = slug|localpath|envfile
-    local label="$1" leg="$2" slug path envf pw lstate
-    IFS='|' read -r slug path envf <<<"$leg"
+    # $1 = direction label, $2 = slug|localpath|envfile[|copy_tags]
+    local label="$1" leg="$2" slug path envf tags pw lstate
+    IFS='|' read -r slug path envf tags <<<"$leg"
     pw="$(repo_pw_state "$envf")"
     case "$path" in
       /*) [ -d "$path" ] && lstate="dir" || lstate="absent-or-not-yet" ;;
       *)  lstate="remote" ;;
     esac
-    echo "preflight repo $label: $slug local=$path env=$envf password=$pw localdir=$lstate gdrive=$RESTIC_GDRIVE_REMOTE/$slug"
+    echo "preflight repo $label: $slug local=$path env=$envf password=$pw localdir=$lstate gdrive=$RESTIC_GDRIVE_REMOTE/$slug${tags:+ copy_tags=$tags}"
     [ "$pw" = "set" ] || local_rc=1
     # s2g sources must already exist (they are the primaries); g2s
     # dsts may legitimately not exist yet (init creates them)
