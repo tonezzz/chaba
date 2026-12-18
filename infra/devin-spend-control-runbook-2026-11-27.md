@@ -6,7 +6,7 @@
 - Usage-history dump: "All products, Current cycle (Nov 16 – Dec 16, 2026) — **$6.97 Desktop, Cumulative**".
 - Therefore the spend came from the Desktop/CLI product, not the two cloud handoffs (their `on_demand_usage` was null).
 - Local audit found paid-model sessions on tony-omen (`gpt-6-luna-medium` ×3, `adaptive` ×2) and tony-dell (`gpt-6-luna-medium` ×5, `gpt-5-6-luna-medium` ×2, `adaptive` ×1); six GPT-6 sessions fall inside the current cycle (Nov 16–19). `swe-2-*` and `swe-2-flash-*` are still on free promos and are not the cause.
-- The cloud runner now has an on-demand balance floor (`--min-on-demand-balance`, default $5) but that commit is on `feature/devin-handoff-proposer`, **not yet on master**.
+- The cloud runner has an on-demand balance floor (`--min-on-demand-balance`, default $5) in `scripts/devnest/devin_cloud_runner.py` (`--live` refuses to launch below it, or without a supplied balance) — **on master now** (verified 2026-12-18 by `git grep`; commit 19c7ebcf610 is an ancestor of master).
 
 ## A. Console caps — Tony, in browser
 

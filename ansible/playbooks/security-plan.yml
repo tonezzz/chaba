@@ -642,7 +642,6 @@
           Secrets plan drift: catalog errors={{ _catalog_error_count | default(0) }}
           (gate {{ secrets_catalog_fail_on_drift | default(false) }}),
           compliance errors={{ _compliance_error_count }} (gate {{ compliance_fail_on_drift }})
-        fail_msg: "see findings above"
       when: >-
         ((secrets_catalog_fail_on_drift | default(false)) | bool and (_catalog_error_count | default(0) | int) > 0)
         or ((compliance_fail_on_drift | bool) and (_compliance_error_count | int) > 0)
