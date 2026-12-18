@@ -1,0 +1,22 @@
+id: fleet-vitals-mddb-collection-growth
+title: 'Fleet vitals: track per-collection mddb sizes; flag >20%/week growth'
+column: backlog
+updated: 2026-12-18 10:48
+brief: Disk% is the symptom — mddb-cms grew 11G->74G in ~5 weeks silently before idc03 hit 100%. Host-vitals (SYS-0003,
+  shipped) probes disk/mem/load but not mddb collection sizes.
+priority: medium
+tags:
+- infra
+- monitoring
+- mddb
+spec: 'Extend the host-vitals probe added by fleet-status-host-vitals-heartbeat (scripts/chaba/fleet-status.py)
+  to also collect per-collection mddb store sizes on idc03 (~/.config/containers/mddb*/data or the mddbd-reported
+  collection sizes — whichever is cheaper/more accurate). Keep daily snapshots; flag any collection growing >20%/week
+  or >5G/week absolute. Render as a line under host-vitals: ''mddb: cms 74G (+12G/wk!) ops 42G mddb 17G''. Done
+  when: next digest shows mddb collection sizes with growth deltas, and a >threshold collection produces a warn
+  finding.'
+ref: SYS-0066
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
