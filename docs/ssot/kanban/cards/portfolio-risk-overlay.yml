@@ -1,7 +1,7 @@
 id: portfolio-risk-overlay
 title: 'Portfolio construction layer: sizing, concentration caps, vol target (consultant review)'
 column: backlog
-updated: 2026-12-18 19:56
+updated: 2026-12-18 20:15
 priority: medium
 tags:
 - gold
@@ -25,3 +25,13 @@ comms:
     8 concurrent trail positions; gold THB+USD legs = ONE risk (cap combined delta); default state = cash; correlation
     map treats 9 gold variants as ~3 families. Three decisions left for Tony in doc section 7: probe size per lane,
     which lane gets first probe (gold-THB accum'
+- at: 2026-12-18 20:15
+  from: devin
+  text: 'Tony decisions landed 2026-12-18: BOTH-TINY probe approved (~15-50k THB/lane). Implemented + armed in daily
+    chain:
+
+    - GLD lane: gld_probe.py mirrors extgate-gdxgate USD-leg actions onto GLD.BK (Yahoo GLD.KTAM, 0.25% RT) — ledger
+    ~/gold-eval/probe/. Currently HOLD(gdx_rich>=0.0) both legs.
+
+    - SET lane: set_trail_probe.py mirrors ZT12_stop shadow signals into 8-slot x 3,750 THB equal-weight portfolio
+    (first-come, same-day exits, 0.3% RT = trail COST_RT). First run: 37 signals -> 8 entered (KBANK/TIS'
