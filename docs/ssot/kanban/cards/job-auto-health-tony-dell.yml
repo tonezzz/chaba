@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-19 04:26
+updated: 2026-12-19 05:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,26 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-15 20:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: devnest-report-feed (DevNest durable report feed) — timer-no-next-elapse
-    — journal: 328 attempt(s), 299 success(es), consec-fail=0'
-  req: jhs-tony_dell-devnest-report-feed-new-e5
-- at: 2026-12-15 20:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: jevnest-kk-mac-capacity-producer (JevNest KK-Mac capacity
-    producer) — timer-no-next-elapse — journal: 984 attempt(s), 881 success(es), consec-fail=0'
-  req: jhs-tony_dell-jevnest-kk-mac-capacity-producer-new-e5
-- at: 2026-12-15 20:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: queue-mgr (Queue mgr — mirror ada-nest Drive queue to WP nest_job)
-    — timer-no-next-elapse — journal: 985 attempt(s), 976 success(es), consec-fail=0'
-  req: jhs-tony_dell-queue-mgr-new-e33
-- at: 2026-12-15 20:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-mcp-health (Query tony-omen mcp-health critical
-    score (every 5min)) — timer-no-next-elapse — journal: 985 attempt(s), 834 success(es), consec-fail=0'
-  req: jhs-tony_dell-tony-dell-mcp-health-new-e15
 - at: 2026-12-15 20:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (timer-no-next-elapse), now green.'
@@ -1056,5 +1036,35 @@ comms:
   text: '[job-health-sweep] NEW failure on tony_dell: takeout-nest-pack-worker (Takeout-nest pack worker — tony-dell)
     — timer-no-next-elapse — journal: 5541 attempt(s), 5541 success(es), consec-fail=0'
   req: jhs-tony_dell-takeout-nest-pack-worker-new-e39
+- at: 2026-12-19 05:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
+    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2805 attempt(s), 2804 success(es), consec-fail=0'
+  req: jhs-tony_dell-nest-queue-health-new-e55
+- at: 2026-12-19 05:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: unit:set-ord100-paper (undeclared unit set-ord100-paper) —
+    undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-tony_dell-unit:set-ord100-paper-new-e0
+- at: 2026-12-19 05:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (17 job(s)):
+
+    - bank-inspect: consecutive-failures:3 (consec=3, failing since 2026-12-18)
+
+    - contract-intel-collect: consecutive-failures:3 (consec=3, failing since 2026-12-16)
+
+    - contract-intel-setnews: consecutive-failures:3 (consec=3, failing since 2026-12-16)
+
+    - devnest-capacity-broker: timer-no-next-elapse, consecutive-failures:64 (consec=64, failing since 2026-12-18)
+
+    - flood-alert: consecutive-failures:42 (consec=42, failing since 2026-12-1'
+  req: jhs-tony_dell-summary-2026-12-19
+- at: 2026-12-19 05:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: takeout-nest-pack-worker — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-takeout-nest-pack-worker-rec-e40
 action:
   status: done
