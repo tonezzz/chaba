@@ -1,7 +1,7 @@
 id: mddb-embed-storm-resilience-jobruns-breaker
 title: mddb embed retry storm — collection-scoped breaker + job-runs embed policy
 column: doing
-updated: 2026-12-18 20:45
+updated: 2026-12-18 21:14
 brief: 'Second occurrence of the embed retry storm (first: mddb-cms-cpu-saturation card, stats half fixed). tony-omen
   ollama saturates -> shim 504s -> mddb-cms requeues with maxAttempts=50 -> CPU pegged ~96%, idc03 load ~6, dispatch
   claims starved.'
@@ -70,6 +70,13 @@ comms:
   from: devin
   text: 'dispatch started: recurrence evidence 20:40 ICT — investigating embed retry storm, job-runs exclusion,
     breaker, shim eviction'
+- at: 2026-12-18 21:14
+  from: devin
+  text: DONE (applied+verified). (a) MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs live on mddb-cms via new image localhost/mddb:2.19.14-embedstorm
+    (mddb-fork branch embed-storm-resilience @7014ae66) — pendingEmbeddings 4998->~30, zero job-runs embed jobs
+    since restart, writes unaffected. (b) breaker-open jobs now park until half-open instead of requeue — journal
+    shows circuit open 30s->4m backoff, requeue lines stopped in open windows. (c) embed-pool-shim slow-not-dead
+    eviction deployed (SLOW_MS=8000/SLOW_A
 claim:
   since: 2026-12-18 20:44
   session: 25691218-204518-recurrence-evidence-2026-12-18
