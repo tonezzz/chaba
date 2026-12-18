@@ -1,7 +1,7 @@
 id: fleet-status-host-vitals-heartbeat
 title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
-column: backlog
-updated: 2026-12-18 08:40
+column: doing
+updated: 2026-12-18 08:41
 brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
   (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
   (board-api on same full disk returned 500 to omen''s alert fires).'
@@ -42,11 +42,18 @@ comms:
 - at: 2026-12-18 08:40
   from: devin
   text: queued for processing
+- at: 2026-12-18 08:41
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797558046
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-18 08:41
