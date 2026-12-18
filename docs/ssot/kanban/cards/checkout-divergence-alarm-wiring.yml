@@ -1,7 +1,7 @@
 id: checkout-divergence-alarm-wiring
 title: Wire checkout-divergence detection to a schedule + service-code freshness check
-column: doing
-updated: 2026-12-18 14:54
+column: review
+updated: 2026-12-18 15:04
 tags:
 - ansible
 - observability
@@ -117,23 +117,34 @@ comms:
     no service-code==origin/master check, and inbox-only watchdog alerts. Landed on dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se
     (2 commits, not pushed): (1) repo-sync-recover.yml — unreachable/crashed hosts now board-alert as UNPROBED via
     the ansibl'
+- at: 2026-12-18 15:03
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-142942-follow-up-to-ops-0084-idc03-se/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 15:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-142942-follow-up-to-ops-0084-idc03-se no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797578846
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Failed with result ''exit-code''.
-    | devin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Consumed 3.858s CPU time over 4.223s wall
-    clock time, 212.3M memory peak.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-142942-follow-up-to-ops-0084-idc03-se/transcript.json
+    | devin-task-20261218-142942-follow-up-to-ops-0084-idc03-se.service: Consumed 7min 15.780s CPU time, 554.5M
+    memory peak, 0B memory swap peak.'
   last_failure: 'exit=1 evin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Failed with result ''exit-code''.
     | devin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Consumed 3.858s CPU time over 4.223s wall
     clock time, 212.3M memory peak.'
   runner: con01
   task_id: 20261218-142942-follow-up-to-ops-0084-idc03-se
+  verified: false
+  sweep:
+    stale_running: 2026-12-18 15:04
 claim:
   since: 2026-12-18 14:28
-  session: 20261218-142942-follow-up-to-ops-0084-idc03-se
+review_kind: verify
