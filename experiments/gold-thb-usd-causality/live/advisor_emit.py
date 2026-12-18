@@ -72,6 +72,11 @@ THEORY_GOLD_BEARGATE = "gold-jump-hazard-regime-beargate"
 # score_ext is the discriminating component (today ext~0.03 while
 # ensx=1.00); gate cold on ext<0.5 instead (~44% of history fires).
 THEORY_GOLD_EXTGATE = "gold-jump-hazard-regime-extgate"
+# v5 ext-gated + bear-vetoed (BEN-2588): extgate backtest showed THB
+# +38.6bp @21d but it accumulates into deep-bear days bearveto proved
+# bleed (THB >=0.9 fwd21 -0.49%). Combo tests whether bear-conditioning
+# adds edge on top of the ext gate.
+THEORY_GOLD_EXTGATE_BV = "gold-jump-hazard-regime-extgate-bearveto"
 BEAR_VETO_MAX = 0.9    # veto only deep-bear days
 BEAR_GATE_MAX = 0.5    # accumulate ONLY when bear-comp is cold
 
@@ -113,6 +118,8 @@ GOLD_VARIANTS = [
      True, BEAR_GATE_MAX, "ensx"),
     (THEORY_GOLD_EXTGATE, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
      True, None, "ext"),
+    (THEORY_GOLD_EXTGATE_BV, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
+     True, BEAR_VETO_MAX, "ext"),
 ]
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane

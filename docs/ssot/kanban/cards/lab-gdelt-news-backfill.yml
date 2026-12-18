@@ -1,7 +1,7 @@
 id: lab-gdelt-news-backfill
 title: GDELT historical news backfill for event-window corpus (fix OPS-2643 underpowering)
-column: doing
-updated: 2026-12-18 15:29
+column: done
+updated: 2026-12-18 17:10
 brief: 'OPS-2643 verdict was underpowered-null: candidate pool dense only since ~Oct 2026. Backfill GDELT DOC 2.0
   articles for ~200 known event dates (2019-2026) so rumor-aggregation hypotheses get real n.'
 priority: medium
@@ -38,7 +38,7 @@ spec: 'Context: research/event_news_study.py matched 7,422 candidates x 192 even
   against existing candidates by URL+title.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797576066
   lane: devin
   lane_source: kw
@@ -46,6 +46,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691218-141243-context-research-event-news-st
+  sweep:
+    stale_running: 2026-12-18 17:04
+  verified: true
 comms:
 - at: 2026-12-18 13:41
   from: chaba
@@ -124,7 +127,45 @@ comms:
     only exist inside event-targeted fetch windows, so real events mechanically beat random-day placebo on chatter
     counts. Honest read = CAR-side correlations only: pre_burst_vs_absCAR p=0.092 (marginal, n=29). Will report
     both.'
+- at: 2026-12-18 17:02
+  from: devin
+  text: 'DONE. GDELT artlist backfill complete-as-feasible: +9,246 candidates merged (pool 7,441->16,688), 25/251
+    plan units fetched via 6-host shard under ~1req/few-min/IP throttle (catalog-first ordering). Study re-run:
+    scored events 16->46, matched 21->60, links 773->1984. VERDICT: NULL — hypotheses do not survive real n (intermediate
+    n=29 weak-positive was small-n artifact). Report: docs/reports/2026-12-18-gdelt-backfill-event-news.md; idea-register
+    updated; commits 7831c9116c7+c844c07aa51 on dispatc'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-141243-context-research-event-news-st no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep: merged 745983c5 (dispatch/25691218-141243-context-research-event-news-st from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-141243-context-research-event-news-st.md)
+    — auto-closed'
+- at: 2026-12-18 17:04
+  from: local
+  text: 'pub milestone: card verified: lab-gdelt-news-backfill on idc03 — merged 745983c5 (dispatch/25691218-141243-context-research-event-news-st
+    from tony-dell) -> origin/master — verified — a — merged 745983c5 (dispatch/25691218-141243-context-research-event-news-st
+    from tony-dell) -> origin/master — verified — auto-closed [evt-69f57ed892aaa389]'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-141243-context-research-event-news-st,
+    branch dispatch/25691218-141243-context-research-event-news-st on tony-dell'
+- at: 2026-12-18 17:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 17:10
+  from: chaba
+  text: pushed dispatch/25691218-141243-context-research-event-news-st to origin
+- at: 2026-12-18 17:10
+  from: chaba
+  text: dispatch/25691218-141243-context-research-event-news-st already in origin/master (ancestor check after merge
+    failure)
 ref: OPS-0078
 claim:
   since: 2026-12-18 14:12
-  session: 25691218-141243-context-research-event-news-st
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-141243-context-research-event-news-st.md

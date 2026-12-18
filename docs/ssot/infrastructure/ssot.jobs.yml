@@ -6355,13 +6355,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     for unit/timer continuity. Runs after set-stock-screen (07:20)
     which warms the shared year zip.'
 - id: set-sector-paper
-  name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware)
+  name: SET sector-momentum paper ledger — monthly mark-only refresh
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-02 07:40:00'
   persistent: true
-  timeout: 15m
+  timeout: 10m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2007-01-01 --tag sector-mom12-ls --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-14 --tag sector-mom12-ls-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2369 / card set-sector-rotation-eval — forward OOS
     evidence for the surviving sector-rotation variant: fine-level SET
@@ -6390,26 +6390,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     parity, better drawdown; forward ledger is the arbiter (registry
     sector-mom12-ls stays candidate). LS ledgers:
     ~/set-eval/paper/ledger_ls_sector-mom12-ls{,-oos}_mom12_regime6m_lsv2.csv
-    + summary_ls_*.json + covers_ls_*.json.
-    LS LANE v3 (cards sector-ls-v2-cover-on-demotion-rule-real-0fca7f +
-    sector-mom12-ls-paper-ledger, merged 2026-12-18): the LS commands
-    now run the v2 engine PLUS the decided borrow-coverage expression —
-    short names borrowable iff SET100-PIT member AND in the Bualuang
-    SBL snapshot (research/set_sbl_bualuang_2026-12-04.txt) or TFEX SSF
-    underlying list (research/set_ssf_kasikorn_2026-12-18.txt);
-    unborrowable names substituted same-sector (weight re-EW across
-    borrowable members), zero-survivor groups dropped to
-    uncovered_notional. Rows carry rules_hash (rules + snapshot
-    sha256), holdings, borrow routes, substitutions/uncovered_names/
-    dropped_groups, cost components, sensitivity nets (asym 45bp /
-    borrow5 / flat50) and benchmark columns (SET buy-hold, EW-all-PIT,
-    sector-mom12 LO gated ledger recomputed in-run). Output suffix
-    _lsv3 (was _lsv2 — distinct filenames, no clobber of the OPS-2621
-    seed convention). Install note: unit exec change lands on
-    tony-dell at next render-jobs.py --host tony_dell --install AFTER
-    this merges and chaba-repo-sync pulls the new
-    live/set_sector_ls_paper.py into the exec checkout. Timeout
-    10m->15m for the four panel loads.'
+    + summary_ls_*.json + covers_ls_*.json. Install note: unit exec
+    change lands on tony-dell at next render-jobs.py --host tony_dell
+    --install AFTER this merges and chaba-repo-sync pulls the new
+    live/set_sector_ls_paper.py into the exec checkout.'
 - id: trading-shadow-alerts
   name: Trading-strategy shadow alerts — Wave-1 God journal + staged TG/wiki alerts
   host: tony_dell

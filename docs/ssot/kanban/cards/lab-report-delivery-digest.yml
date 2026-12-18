@@ -1,7 +1,7 @@
 id: lab-report-delivery-digest
 title: 'Report delivery digest + dashboard card: close the produced->delivered gap (42 items)'
-column: doing
-updated: 2026-12-18 16:56
+column: done
+updated: 2026-12-18 17:05
 brief: Ledger shows 42 produced-undelivered reports — artifacts exist but Tony never sees them. Build a digest (Telegram/board)
   of newly-produced reports + a dashboard card with open/produced counts.
 priority: high
@@ -36,7 +36,7 @@ spec: 'Follow-up to KNB-0070 (report-ledger live: docs/ssot/generated/report-led
   <20 lines.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797586589
   lane: free_lane
   lane_source: kw
@@ -45,6 +45,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261218-164129-follow-up-to-knb-0070-report-l
+  sweep:
+    stale_running: 2026-12-18 17:04
+  verified: true
 comms:
 - at: 2026-12-18 16:36
   from: chaba
@@ -107,7 +110,28 @@ comms:
     + real /publish fire (comms+telegram ok); (2) /apps/report-ledger/ page live on edge + tony-ha chaba-admin Reports
     tab pushed via websocket, snapshot resynced; (3) report-ledger-nightly job on idc03 07:45 — timer active next
     2026-12-19 07:46. Job trail: docs/ssot/jobs/infrastructure/2026-12-18-report-delivery-digest.yml'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-164129-follow-up-to-knb-0070-report-l no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'merge-sweep: merged 0ba44483 (dispatch/20261218-164129-follow-up-to-knb-0070-report-l from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-164129-follow-up-to-knb-0070-report-l.md)
+    — auto-closed'
+- at: 2026-12-18 17:05
+  from: local
+  text: 'pub milestone: card verified: lab-report-delivery-digest on idc03 — merged 0ba44483 (dispatch/20261218-164129-follow-up-to-knb-0070-report-l
+    from idc02) -> origin/master — verified — auto- — merged 0ba44483 (dispatch/20261218-164129-follow-up-to-knb-0070-report-l
+    from idc02) -> origin/master — verified — auto-closed [evt-2816a9c0c0520a0e]'
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-164129-follow-up-to-knb-0070-report-l,
+    branch dispatch/20261218-164129-follow-up-to-knb-0070-report-l on idc02'
 ref: KNB-0119
 claim:
   since: 2026-12-18 16:40
-  session: 20261218-164129-follow-up-to-knb-0070-report-l
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-164129-follow-up-to-knb-0070-report-l.md

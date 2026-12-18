@@ -522,6 +522,50 @@
     "accumulate cells not better than bearveto/beargate after 40 resolved",
     "extgate accumulate ~= always-long baseline (no discrimination)"
    ]
+  },
+  {
+   "spec_version": "2026-12-18.2",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime-extgate",
+    "gold-jump-hazard-regime-bearveto",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18",
+   "theory_id": "gold-jump-hazard-regime-extgate-bearveto",
+   "hypothesis": "V5 (BEN-2588): extgate (cold gate on score_ext_h5<0.5) + bearveto (ACCUMULATE suppressed when bear_comp>=0.9). Extgate backtest: THB +38.6bp @21d n=1331 but ungated — includes deep-bear days that bled under bearveto analysis (THB bear>=0.9 fwd21 -0.49%). Tests whether bear-conditioning adds edge on top of the ext gate; expect fewer but cleaner accumulate days than extgate alone.",
+   "success_metrics": {
+    "min_resolved": 40,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime-extgate same cells",
+    "coverage": ">=20 accumulate predictions per leg per year"
+   },
+   "kill_criteria": [
+    "no improvement vs extgate alone after 40 resolved",
+    "coverage too thin to score"
+   ]
   }
  ],
  "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."

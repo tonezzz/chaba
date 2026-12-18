@@ -351,11 +351,20 @@ servers:
       exist on idc02; the override points at ~/CascadeProjects/chaba).
       deploy-mcp-scripts.yml idc02 matrix ships playlive-hosts-loader.py +
       that allowlist. The legacy ~/.config/opencode/opencode.json entry
-      stays disabled (dead scripts/mcp-scripts/ path). Host-local wiring —
-      covered by the suppressed mcp-idc02-undeclared-configured finding;
-      deliberately NOT an ssot.tools.yml opencode: row (the generated
+      stays disabled (dead scripts/mcp-scripts/ path). Declared 2026-12-18
+      (card gen-tool-surfaces-check-opencode-serve-config) as an
+      opencode_serve: spec on the mcp.playlive row in ssot.tools.yml —
+      gen-tool-surfaces emits ada-ocb/opencode-serve.mcp.idc02.json and
+      --check diffs it against the live serve config''s mcp block. Still
+      deliberately NOT an opencode: row (the generated
       ada-ocb/opencode.mcp.json models ada-voice''s canonical
-      opencode/opencode.json, where host-absolute commands do not belong).
+      opencode/opencode.json, where host-absolute commands do not
+      belong); the two idc02 files are different opencode config layers
+      — ~/.config/opencode/opencode.json is the global base every
+      opencode process loads, ~/.config/opencode-serve/opencode.json is
+      the OPENCODE_CONFIG override only `opencode serve` units load —
+      so they legitimately carry different provider/MCP sets and are
+      not consolidated into one file.
 
       '
     config_files:

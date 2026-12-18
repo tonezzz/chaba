@@ -2267,6 +2267,23 @@ tools:
   surfaces:
     devin: playlive
   source: ~/.config/devin/mcp_config.json
+  opencode_serve:
+    hosts:
+    - idc02
+    server_key: playlive
+    type: local
+    command:
+    - /home/tony/.local/venvs/ada-mcp/bin/python
+    - /home/tony/.config/devin/mcp-scripts/mcp-allowlist.py
+    - --allowfile
+    - /home/tony/.config/devin/mcp-scripts/allowlist.playlive.json
+    - --
+    - /home/tony/.local/venvs/ada-mcp/bin/python
+    - /home/tony/.config/devin/mcp-scripts/playlive-hosts-loader.py
+    environment:
+      PLAYLIVE_HOSTS_FILE: /home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/playlive-hosts.yml
+    enabled: true
+    timeout_ms: 120000
   notes: >-
     playlive-hosts-loader.py + mcp-allowlist.py (allowlist.playlive.json,
     14 tools). Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
@@ -2286,8 +2303,11 @@ tools:
     give-ada-ocb-opencode-on-idc02-the-playl): idc02 opencode-serve
     (~/.config/opencode-serve/opencode.json) exposes playlive via
     mcp-allowlist.py + the idc02 allowlist.playlive.json host override —
-    host-local wiring documented in ssot.mcp.yml, not a registry
-    opencode: row (see that file's note for why).
+    declared as the opencode_serve: spec above (per-host serve surface,
+    card gen-tool-surfaces-check-opencode-serve-config 2026-12-18);
+    still not an opencode: row — the generated
+    ada-ocb/opencode.mcp.json models ada-voice's canonical
+    opencode/opencode.json where host-absolute commands do not belong.
 - name: mcp.debug
   kind: provider
   sig: per-tool via mcp_list_tools
