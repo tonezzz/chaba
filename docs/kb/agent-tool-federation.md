@@ -169,6 +169,24 @@ mis-declare a tool to a model but cannot grant a write the door refuses.
      artifact correctly preserves. Remaining lanes (ada-voice manifest
      consumption, ada-ocb opencode.json/ada_mcp.py) are follow-on
      cards.
+   - *2026-12-19 (card nesttools-phase-4b-ada-voice-lane-consum,
+     ADA-2593):* **ada-voice lane adopted** — `backend/tools_loader.py`
+     now merges the generated `tools.d.manifest.yml` fragment over
+     `manifest.yml` at load time (generated keys win per-row,
+     manifest-only keys like `enabled: false`/`daily_cap_usd` survive,
+     hand-declared names absent from the registry stay legal).
+     Generated-only rows whose module hasn't shipped — the
+     declared_not_live staged drops `asset_save`, `kk_places`,
+     `wp_read`, `wp_update` — skip at info level and activate
+     automatically when their module lands (merge order decided:
+     overlay-first, module-presence-gated; no manifest sync step).
+     `ADA_TOOL_SURFACES_MANIFEST` overrides the fragment path (`off`
+     disables); hosts without a chaba checkout get no overlay;
+     `registry()` reload keys on manifest + fragment mtimes.
+     `realtime_provider.decls.yml` stays a drift/coverage baseline —
+     full decl schemas remain inline in realtime_provider.py. Chaba
+     `--check` drift gate is unchanged (it diffs the live manifest
+     FILE; the overlay is a runtime merge, not a file sync).
 
 ## Non-goals / boundaries
 
