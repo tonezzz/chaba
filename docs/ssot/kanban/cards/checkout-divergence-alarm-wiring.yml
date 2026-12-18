@@ -1,7 +1,7 @@
 id: checkout-divergence-alarm-wiring
 title: Wire checkout-divergence detection to a schedule + service-code freshness check
 column: doing
-updated: 2026-12-18 14:36
+updated: 2026-12-18 14:54
 tags:
 - ansible
 - observability
@@ -110,6 +110,13 @@ comms:
     ~/.ansible/tmp) -> probe blind spot, silent; (2) served checkout chaba-tony-dell on idc03 is diverged RIGHT
     NOW (267 behind / 2029 ahead, board-api running off it); (3) served-checkout-watchdog alerted /inbox 09:14 today
     but inbox != card. Plan: unreachable->board-card in repo-sync-rec'
+- at: 2026-12-18 14:54
+  from: devin
+  text: 'DONE (attempt 2) — divergence now produces board cards without human action. Spec was partly stale: ansible-repo-sync-report
+    (idc02 daily 06:45) already probes every declared checkout fleet-wide; the real gaps were unreachable-host blindness,
+    no service-code==origin/master check, and inbox-only watchdog alerts. Landed on dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se
+    (2 commits, not pushed): (1) repo-sync-recover.yml — unreachable/crashed hosts now board-alert as UNPROBED via
+    the ansibl'
 action:
   type: dispatch
   status: running
