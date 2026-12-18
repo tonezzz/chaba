@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# DEPRECATED 2026-12-18 (card ansible-doc-archive-deploy-playbook):
+# superseded by ansible/playbooks/deploy-doc-archive.yml — use that for
+# deploys. This script is kept for reference/manual-fallback only.
+#
 # Deploy doc-archive to idc03: copy source, build a venv, install the systemd
 # USER unit. Idempotent. Does NOT touch master, git, or Drive content.
+set -euo pipefail
 #
 # Prereqs on idc03:
 #   - ~/.config/secrets/doc-archive.env  (see doc-archive.env.example; 0600)

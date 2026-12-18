@@ -20,5 +20,10 @@ restore: >-
   envs + venv portable; doc-mirror needs ~/.config/rclone/rclone.conf
   (covered by secrets-backup).
 related_cards: [idc01-return-role]
+actuator: >-
+  ansible/playbooks/deploy-doc-archive.yml --limit idc03
+  (-e doc_archive_apply=true to restart on drift; registered in
+  scripts/ops/converge-check.py — deploy.sh is superseded, kept for
+  reference only)
 status: deployed
 deployed: 2026-10-05
