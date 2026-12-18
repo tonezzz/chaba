@@ -1,7 +1,7 @@
 id: doc-archive-deploy-sh-missing-gmail-clie-e2be6a
 title: doc-archive deploy.sh missing gmail_client.py — next deploy would break the service
-column: backlog
-updated: 2026-12-18 16:03
+column: doing
+updated: 2026-12-18 16:06
 brief: ADA-2590 shipped gmail_client.py + /v1/gmail/* in doc_archive.py (commit 6ce5a3b8b39) but did NOT update
   stacks/idc01/doc-archive/deploy.sh — it still scp's only drive_client.py, doc_archive.py, mirror-to-ha-www.sh,
   requirements.txt. The next deploy.sh run would leave gmail_client.py behind and doc_archive.py's `from gmail_client
@@ -50,11 +50,17 @@ comms:
 - at: 2026-12-18 16:03
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:06
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   queued_at: 1797584528
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: tony-dell
+  attempts: 1
+claim:
+  since: 2026-12-18 16:06
