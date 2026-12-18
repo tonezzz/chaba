@@ -1,7 +1,7 @@
 id: fleet-status-host-vitals-heartbeat
 title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
 column: doing
-updated: 2026-12-18 08:44
+updated: 2026-12-18 08:45
 brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
   (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
   (board-api on same full disk returned 500 to omen''s alert fires).'
@@ -78,6 +78,11 @@ comms:
 - at: 2026-12-18 08:44
   from: chaba
   text: started devin-task-20261218-084350-from-2026-12-18-systemwide-sta on con01 (dispatch executor=claude)
+- at: 2026-12-18 08:45
+  from: devin
+  text: 'attempt 2 on con01: prior run died in ~4s with no diff — implementing fresh. Plan: vitals ssh probe per
+    host + jsonl snapshots + disk forecast; heartbeat pulse stored on tony-dell/mn01 (not idc03) with per-writer
+    staleness; crit vitals annotate job failures as suspected host cause.'
 action:
   type: dispatch
   status: running
