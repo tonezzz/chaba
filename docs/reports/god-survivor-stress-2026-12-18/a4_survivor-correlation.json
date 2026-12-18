@@ -1,0 +1,90 @@
+{
+ "meta": {
+  "card": "god-survivor-stress-test-batch",
+  "analysis": "A4 survivor correlation",
+  "series": {
+   "sector-mom12": "trading-strategy-eval/sector-mom12/ledger_sector_bop-mom12-regime6m_20261215.csv port_ret_mo (BoP-rescored gated LO, 0.15% cost)",
+   "sector-mom12-ls": "ls-v2-v2_realborrow.csv port_net (v2 stock-level, real borrow 3.5%/yr)",
+   "vi-quality-value": "vi-th-pit-book-tr-2026-12-15.json pit:v1abs quarterly book returns",
+   "mai-dual-momentum": "trading-strategy-eval/ledger_mai-dual-momentum.csv daily eq -> monthly"
+  }
+ },
+ "monthly": {
+  "window": [
+   "2015-07-31",
+   "2026-12-31"
+  ],
+  "n_months": 138,
+  "corr": {
+   "sector-mom12": {
+    "sector-mom12": 1.0,
+    "sector-mom12-ls": 0.472,
+    "mai-dual-momentum": 0.194
+   },
+   "sector-mom12-ls": {
+    "sector-mom12": 0.472,
+    "sector-mom12-ls": 1.0,
+    "mai-dual-momentum": -0.155
+   },
+   "mai-dual-momentum": {
+    "sector-mom12": 0.194,
+    "sector-mom12-ls": -0.155,
+    "mai-dual-momentum": 1.0
+   }
+  },
+  "sharpe": {
+   "sector-mom12": 0.14,
+   "sector-mom12-ls": 0.33,
+   "mai-dual-momentum": 0.52
+  }
+ },
+ "quarterly": {
+  "window": [
+   "2022Q3",
+   "2026Q4"
+  ],
+  "n_quarters": 18,
+  "corr": {
+   "sector-mom12": {
+    "sector-mom12": 1.0,
+    "sector-mom12-ls": 0.745,
+    "mai-dual-momentum": 0.192,
+    "vi-quality-value": 0.532
+   },
+   "sector-mom12-ls": {
+    "sector-mom12": 0.745,
+    "sector-mom12-ls": 1.0,
+    "mai-dual-momentum": 0.145,
+    "vi-quality-value": 0.213
+   },
+   "mai-dual-momentum": {
+    "sector-mom12": 0.192,
+    "sector-mom12-ls": 0.145,
+    "mai-dual-momentum": 1.0,
+    "vi-quality-value": -0.426
+   },
+   "vi-quality-value": {
+    "sector-mom12": 0.532,
+    "sector-mom12-ls": 0.213,
+    "mai-dual-momentum": -0.426,
+    "vi-quality-value": 1.0
+   }
+  },
+  "sharpe_ann": {
+   "sector-mom12": 0.08,
+   "sector-mom12-ls": 0.08,
+   "mai-dual-momentum": -0.69,
+   "vi-quality-value": 0.1
+  },
+  "note": "VI leg is quarterly PIT book (18 obs, last is a stub -> ~17 usable); SET legs compounded from monthly."
+ },
+ "combined": {
+  "equal_weight_quarterly": {
+   "total_ret_pct": 0.69,
+   "cagr_pct": 0.16,
+   "sharpe_ann": 0.06,
+   "maxdd_pct": -13.72
+  },
+  "note": "naive EW across the 4 return streams on quarterly obs; thin sample (n~17) \u2014 diversification read is directional."
+ }
+}
