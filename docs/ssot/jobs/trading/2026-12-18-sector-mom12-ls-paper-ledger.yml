@@ -1,0 +1,121 @@
+title: sector-mom12-ls forward paper ledger — borrow-aware LS expression wired into set-sector-paper
+subtitle: card sector-mom12-ls-paper-ledger — forward-only OOS evidence for the dollar-neutral LS candidate
+icon: chart-line
+version: 1
+
+card: sector-mom12-ls-paper-ledger
+ref: OPS-0100
+date: 2026-12-18
+dispatch: 20261218-153045-wire-a-forward-only-paper-ledg
+
+question: |
+  Registry candidate sector-mom12-ls (experiments/trading-strategy-eval/
+  strategy-registry.json) had in-sample evidence (gated LS +405.8% total,
+  Sharpe 0.75, maxDD -25.8% vs LO gated +358.3%/0.55/-44.1%,
+  docs/reports/set-sector-ls-2026-12-15.md) and a decided short-leg
+  expression (docs/reports/set-short-leg-feasibility-2026-12-18.md:
+  domestic SBL borrow basket + SSF/ETF fill-ins, same-sector
+  next-best-name substitution for the ~30% unborrowed residual). Wire a
+  forward-only paper ledger so the candidate accumulates OOS evidence.
+
+deliverable: |
+  * experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py —
+    new mark-only monthly ledger. Same signal/gate as the eval
+    (fine-sector mom12, top-tercile long / bottom-tercile short
+    dollar-neutral, flat when SET trailing-6m <= 0) but at STOCK level:
+    short names borrowable iff SET100-PIT member at rebalance AND in the
+    Bualuang SBL snapshot (research/set_sbl_bualuang_2026-12-04.txt,
+    route 'sbl') or the TFEX SSF underlying list
+    (research/set_ssf_kasikorn_2026-12-18.txt — NEW snapshot persisted
+    this session, 124 underlyings re-fetched from
+    kasikornsecurities.com; the feasibility session cited the list but
+    did not commit it, route 'ssf'). Unborrowable names in covered
+    sectors are substituted same-sector (group -1/n_bot re-EW'd across
+    borrowable members, recorded in `substitutions`); zero-coverage
+    sectors drop to `dropped_groups`/`uncovered_names`/
+    `uncovered_notional` (book goes slightly net-long — recorded, not
+    hidden). ETF fill-in NOT modeled (no sector-ETF series in lab data).
+  * Costs: 0.15% x stock-level |dw| per leg turnover + 3.5%/yr borrow
+    carry on expressed short notional (monthly accrual). Sensitivity
+    nets per row: net_mo_asym (short turnover 0.45%), net_mo_borrow5
+    (5%/yr borrow), net_mo_flat50 (0.50%/leg turnover).
+  * Benchmarks per row: SET buy-hold (bench_eq), EW-all-PIT (ew_eq),
+    and the sector-mom12 LO gated ledger recomputed in-run via
+    set_sector_paper.run (lo_ret_mo/lo_eq/lo_invested — identical
+    methodology to the live ledger). gross_ideal_mo keeps the
+    eval-convention group-level spread for comparability.
+  * rules_hash (sha256[:16] of frozen rules + both snapshot content
+    hashes) on every row; full spec + snapshot hashes in the summary
+    JSON — borrow-snapshot staleness is auditable.
+  * ssot.jobs.yml: set-sector-paper exec extended with a third command
+    (`live/set_sector_ls_paper.py --from 2026-12-18 --tag
+    sector-mom12-ls-oos`), timeout 10m->15m for the extra panel load.
+    SAME job id/timer — no new unit, so ssot.audit.hosts.yml
+    expected_services unchanged. Regenerated
+    systemd/generated/tony_dell/set-sector-paper.{service,timer} +
+    docs/ssot/generated/jobs.*.yml (con01/idc03 catalog drift from
+    earlier manifest edits also picked up — canonical renderer output).
+  * strategy-registry.json sector-mom12-ls execution_notes updated:
+    ledger path, cost model, first-row timing.
+
+ledger: |
+  ~/set-eval/paper/ledger_sector_sector-mom12-ls-oos_mom12_regime6m.csv
+  + summary_sector_sector-mom12-ls-oos_mom12_regime6m.json on tony-dell
+  (gitignored runtime dir, same convention as the LO ledgers). 42
+  columns — see the schema block in set_sector_ls_paper.py docstring.
+  Key columns: date/earn_month, rules_hash, regime_up, invested,
+  long_groups/short_groups, long_holdings/short_holdings (SYM:w),
+  short_routes (SYM:sbl|ssf), substitutions, uncovered_names,
+  dropped_groups, borrow_coverage_raw (~70% study number),
+  borrow_coverage/uncovered_notional/short_notional (post-substitution),
+  turnover_*/cost_* per component, port_ret_mo + 4 net variants + 4 eq
+  NAVs, bench_eq/ew_eq/lo_*.
+
+schedule_and_first_row: |
+  Job fires 2nd of month 07:40 ICT (persistent). Forward-only from
+  2026-12-18: first eligible rebalance is 2026-12-31, whose row needs
+  the Jan-2027 month-end pair — so the FIRST ledger row materializes on
+  the 2027-02-02 run (same convention as the sector-mom12-oos tag, whose
+  first row lands the same day). The 2027-01-02 run produces no new OOS
+  row for either ledger.
+
+verify: |
+  * Code path smoke-tested end-to-end on a synthetic 45-symbol/9-sector
+    panel (business days 2024-01->2026-12, sector-alpha momentum
+    dispersion, mid-2025 crash for regime-down months, deterministic
+    borrow map): 18 rows, 9 invested; verified SET100-floor exclusion
+    (SET50-only names in the SBL file still substituted, not borrowed),
+    same-sector substitution records, zero-coverage sector drop
+    (dropped_groups + uncovered_names + uncovered_notional=1/3),
+    borrow carry = 0.035/12 x short_notional, flat-month close/reopen
+    turnover costs, weight sums (+1 long / -expressed short), forward-
+    only --from filtering, rules_hash + lo_*/bench columns populated.
+  * Rendered unit diff verified: ExecStart gains the LS command,
+    TimeoutStartSec 600->900, same timer OnCalendar.
+  * Post-merge install path: jobs-units-converge playbook (or
+    render-jobs.py --host tony_dell --ids set-sector-paper --install)
+    picks up the new ExecStart on tony-dell's exec checkout after
+    repo-sync; first real row expected 2027-02-02 07:40 ICT. Until then
+    verify with:
+      ssh tony-dell 'tail -5 ~/set-eval/paper/cron.log; ls
+      ~/set-eval/paper/ledger_sector_sector-mom12-ls-oos*'
+
+notes: |
+  * Dispatch host tony-omen has no SET lab data (set_pit_stocks/,
+    set.csv, set_pit_sectors.csv are gitignored and live only on
+    tony-dell) — real-data run not possible from the worktree; the
+    job itself is the first real execution.
+  * Borrow snapshots are NOT point-in-time (SBL 2026-12-04, SSF
+    2026-12-18 applied to all history) — same optimistic-bound caveat
+    as the feasibility study; rules_hash makes the snapshot identity
+    auditable per row. Refresh both files + bump rules_version when
+    lists revise (SEC SBL tightening 2027-01-01 may also move the
+    3.5%/yr assumption — memo §Q4).
+  * Substitution convention: unborrowable weight is re-EW'd across the
+    same bottom-tercile sector's borrowable members (diversified
+    substitution, not single-name next-best) — recorded per name in
+    `substitutions`; group weight stays -1/n_bot so the sector-level
+    signal is preserved (memo: signal is sector-level, robust to
+    within-sector substitution).
+  * gross_ideal_mo vs port_ret_mo divergence measures the realized
+    cost of borrow-aware substitution vs the idealized group spread.

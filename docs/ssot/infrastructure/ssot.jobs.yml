@@ -6355,14 +6355,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     for unit/timer continuity. Runs after set-stock-screen (07:20)
     which warms the shared year zip.'
 - id: set-sector-paper
-  name: SET sector-momentum paper ledger — monthly mark-only refresh
+  name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS borrow-aware)
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-02 07:40:00'
   persistent: true
-  timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
+  timeout: 15m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-18 --tag sector-mom12-ls-oos >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2369 / card set-sector-rotation-eval — forward OOS
     evidence for the surviving sector-rotation variant: fine-level SET
     sector (industry-group) mom12 top-tercile EW, mark-only sector-level
@@ -6380,7 +6380,25 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ledger (forward rows accrue as data grows) + forward-only oos tag
     from pilot start 2026-12-14. Ledgers:
     ~/set-eval/paper/ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv
-    + summary_sector_*.json; log ~/set-eval/paper/cron.log.'
+    + summary_sector_*.json; log ~/set-eval/paper/cron.log.
+    LS LANE (card sector-mom12-ls-paper-ledger, 2026-12-18): third
+    command emits the sector-mom12-ls candidate ledger — dollar-neutral
+    LS (top-tercile long / bottom-tercile short, regime6m gate) at
+    STOCK level with the decided borrow-aware expression: short names
+    borrowable iff SET100-PIT member AND in the Bualuang SBL snapshot
+    (research/set_sbl_bualuang_2026-12-04.txt) or TFEX SSF underlying
+    list (research/set_ssf_kasikorn_2026-12-18.txt); unborrowable names
+    substituted same-sector (weight re-EW across borrowable members),
+    zero-coverage sectors dropped to uncovered_notional. Costs: 0.15%
+    x stock-level |dw| per leg + 3.5%/yr borrow carry on expressed short
+    notional; sensitivity nets asym/borrow5/flat50. rules_hash pins
+    rules + snapshot hashes per row. Forward-only from 2026-12-18 —
+    first row is the 2026-12-31 rebalance (needs Jan-2027 month-end
+    data, so first ledger row lands on the 2027-02-02 run). Output:
+    ~/set-eval/paper/ledger_sector_sector-mom12-ls-oos_mom12_regime6m.csv
+    + summary_sector_sector-mom12-ls-oos_mom12_regime6m.json. Timeout
+    raised 10m->15m for the third panel load. No new unit — same
+    timer/service id.'
 - id: trading-shadow-alerts
   name: Trading-strategy shadow alerts — Wave-1 God journal + staged TG/wiki alerts
   host: tony_dell
