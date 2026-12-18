@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: backlog
-updated: 2026-12-16 19:04
+updated: 2026-12-18 09:02
 priority: high
 tags:
 - timer-alert
@@ -747,12 +747,15 @@ comms:
   from: local
   text: 'pub alert: card fail: timer-alert-idc03-chaba-bge-education-shadow on idc03 — retry-cap auto re-arms exhausted
     (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-720152ca81a841ee]'
+- at: 2026-12-18 09:02
+  from: tony
+  text: retry requested
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: failed
+  status: queued
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -794,19 +797,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-16 13:03
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17974118.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-bge-education-shadow-17974118.service'
-  queued_at: 1797401008
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17974118.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-bge-education-shadow-17974118.service:
     Failed with result'
-  verified: false
-  runner: idc02
-  task_id: timer-alert-idc03-chaba-bge-education-shadow-17974118
+  queued_at: 1797559359
 claim:
   since: 2026-12-16 16:03
-awaiting_action: true
