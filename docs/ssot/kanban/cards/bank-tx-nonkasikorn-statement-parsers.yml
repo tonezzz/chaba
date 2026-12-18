@@ -1,7 +1,7 @@
 id: bank-tx-nonkasikorn-statement-parsers
 title: 'bank-tx: extend statement parsers beyond kasikorn (bbl CreditAdvice, kkp DEP advices, thanachart-sec triage)'
 column: doing
-updated: 2026-12-19 01:30
+updated: 2026-12-19 01:37
 brief: 'Verified 2026-12-14: pdf-index.db holds 519 ''ok'' non-kasikorn docs but bank-tx-index.py parse_statements()
   is kasikorn-only (WHERE d.bank=''kasikorn''). Transaction-bearing subsets: bangkokbank CreditAdvice ~11 monthly
   card statements, kkp DEP002/DEP008 ~20 monthly deposit advices, thanachart-sec 232 docs (mixed — TNS_* statement-ish
@@ -55,6 +55,13 @@ comms:
     comms can be phantom: only do_action''s success path writ; Dispatch worktrees on con01 have no SET lab data
     (gitignored panels live only on; docs/ssot/generated/ files tripped the SSOT bloat + data-isolation gates; the
     va; [bank-tx-nonkasikorn-statement-parsers] [mail-ci-cardify] CI '
+- at: 2026-12-19 01:37
+  from: devin
+  text: 'dispatched on con01 — pulled pdf-index.db samples via ssh. Layouts confirmed: BBL CreditAdvice=single outbound
+    transfer doc (6 ok), KKP DEP002=deposit-account statement w/ TRN-code rows (19 ok; DEP008=dormant-fee notice,
+    excluded), thanachart-sec TNS types: D007/D008 trade confirmations + D021 cash deposit/withdrawal slips + M007
+    monthly statements = statement-bearing; M008 WHT certs, D024 securities transfers, D029 data-change, TSD letters
+    = skip. Writing parsers now.'
 action:
   type: dispatch
   status: running
