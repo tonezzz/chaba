@@ -1,0 +1,54 @@
+id: lab-report-delivery-digest
+title: 'Report delivery digest + dashboard card: close the produced->delivered gap (42 items)'
+column: backlog
+updated: 2026-12-18 16:36
+brief: Ledger shows 42 produced-undelivered reports — artifacts exist but Tony never sees them. Build a digest (Telegram/board)
+  of newly-produced reports + a dashboard card with open/produced counts.
+priority: high
+tags:
+- lab,process,dashboard
+spec: 'Follow-up to KNB-0070 (report-ledger live: docs/ssot/generated/report-ledger.yml, GET /report-ledger, 259
+  requests: 192 delivered / 42 produced-undelivered / 25 open). Tony ask: ''next to improve?'' — agent recommended
+  closing the delivery gap.
+
+
+  BUILD:
+
+  1. scripts/report-delivery-digest.py: read report-ledger.yml, diff against a state file (data/report-ledger-digest-state.json)
+  to find NEW produced/delivered transitions since last run; emit a compact digest: ''N new reports: <title links>
+  — M still awaiting delivery: < oldest items>''. Post via existing channels: (a) card comms on a standing card
+  or focus-inbox entry, (b) Telegram via the existing publish fan-out (scripts/board/publication.py — PublicationEvent,
+  private-first, noise policy: digest is a real notification, allowed); check how other digests send (news-event
+  --digest precedent posts comms; look at scripts/board/ for telegram helper).
+
+  2. Dashboard card: add a ''Report Ledger'' card to the chaba admin dashboard — counts open/produced-undelivered/oldest-open-age,
+  link to /report-ledger. Follow dashboard conventions (push-dashboard.py flow: mutate live via websocket then sync-ssot-from-live.sh
+  + commit; check how existing cards are defined — likely a dashboard JSON/SSOT).
+
+  3. Cadence: wire digest into nightly-report-ledger-refresh-timer chain (card already exists: nightly-report-ledger-refresh-timer-host-46758e)
+  so ledger regen + digest run together; declare units per host-hygiene, render-jobs --install on the right host.
+
+  4. Done-when: digest fires once manually with correct delta (run twice -> second run shows only new items); dashboard
+  card renders counts; state file prevents re-sends.
+
+
+  Constraints: reuse publication.py sinks, don''t invent a new notify path; Thai+English titles OK; keep digest
+  <20 lines.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797586589
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-18 16:36
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-18 16:36
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 16:36
+  from: tony
+  text: card captured via board-api
+ref: KNB-0119
