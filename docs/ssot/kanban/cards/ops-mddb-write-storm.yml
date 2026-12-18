@@ -1,7 +1,7 @@
 id: ops-mddb-write-storm
 title: MDDB cms write storm — ssot-mddb-sync retry flood wedging /v1/add
 column: doing
-updated: 2026-12-18 21:50
+updated: 2026-12-18 21:53
 priority: high
 tags:
 - mddb
@@ -115,6 +115,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=44s git=6e49c0a03ad
     host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 21:53
+  from: devin
+  text: 'RECURRENCE FOUND + MITIGATED 2026-12-18 ~21:55 ICT: ssot-mddb-sync.timer on tony-omen had refired (still
+    enabled after 12-15) — service re-wedged 44h since 12-17 01:55. Stopped service + STOPPED+DISABLED timer via
+    unit-lifecycle playbook (card-gated); verified no sync process remains. Server side healthy: cms /health 200/0.4s,
+    embed queue 137/4000 dropped=0 (was 4000/4000). Wiki retry DONE: Infrastructure:TG-Channels-Control-Surface
+    created (pageid 578) from the MDDB ada-cms-pages copy. Follow-u'
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
