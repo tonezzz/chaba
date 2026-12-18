@@ -1,7 +1,7 @@
 id: ops-mddb-watchdog-write-probe
 title: 'mddb-cms-wedge-watchdog: add write-latency canary (health=200 masked a dead write path)'
 column: doing
-updated: 2026-12-19 04:47
+updated: 2026-12-19 04:49
 priority: medium
 tags:
 - mddb
@@ -42,6 +42,12 @@ comms:
     (no --all) shows only active+failed units; `list-units --; urllib timeout is per-read, not total — a trickling
     ollama stream never times ou; Live embed queue was at depth 4000/4000 during verification — queue backpressure;
     The door stays the only write path so the MDDB chaba-lessons '
+- at: 2026-12-19 04:49
+  from: devin
+  text: 'working: design settled — write canary = POST /v1/add to dedicated collection mddb-cms-wedge-watchdog (fixed
+    key upsert, curl --max-time 10s), embed queue depth via GET /v1/vector-stats (same endpoint embed-probe reads),
+    both folded into existing fail->alert->gated-restart episode logic + deduped queue-saturation alert on mddb-cms-wedge-alert
+    card. live :11027 verified reachable; /v1/add 200 in ~1s, queue depth currently 0/4000.'
 action:
   type: dispatch
   status: running
