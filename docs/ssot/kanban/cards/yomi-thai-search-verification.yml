@@ -99,6 +99,10 @@ comms:
   text: 'attempt 2 (con01): prior run verified degradation 2026-12-14 (search_messages แม็ก -> mode:semantic, keyword
     leg zero hits; LIKE finds msgId 624656526925365727). Writing durable trail (jobs yml + KB note) and raising
     the fix decision to Tony — yomi index code lives outside this repo.'
+- at: 2026-12-19 02:08
+  from: devin
+  text: 'raised request yomi-thai-keyword-search-is-verified-deg-5757fc: Yomi Thai keyword search is verified degraded:
+    search-index.db messages_fts uses FTS5 unicode61 which cannot tokenize Th'
 action:
   type: dispatch
   status: running
@@ -119,3 +123,19 @@ action:
 claim:
   since: 2026-12-19 02:06
   session: 20261219-020746-found-2026-12-14-while-adding-
+requests:
+- id: yomi-thai-keyword-search-is-verified-deg-5757fc
+  ask: 'Yomi Thai keyword search is verified degraded: search-index.db messages_fts uses FTS5 unicode61 which cannot
+    tokenize Thai (no spaces), so MCP search_messages silently falls back to semantic-only and misses exact Thai
+    lookups (verified with แม็ก, 2026-12-14). fanout.py src_yomi already works around via LIKE. The index/search
+    code lives in the yomi MCPB repo (~/.yomi on tony-dell), not chaba. How should the durable fix proceed?'
+  status: open
+  at: 2026-12-19 02:08
+  from: devin
+  options:
+  - 'Card a yomi-repo fix: rebuild messages_fts with trigram/bigram tokenizer + LIKE fallback for <3-char terms
+    (recommended — fixes all MCP consumers incl. Ada)'
+  - 'Document-only: keep the LIKE/fanout workaround and accept degraded MCP Thai keyword search'
+  - 'Upstream patch: contribute the tokenizer fix to the upstream yomi project instead of forking'
+  suggested: 'Card a yomi-repo fix: rebuild messages_fts with trigram/bigram tokenizer + LIKE fallback for <3-char
+    terms (recommended — fixes all MCP consumers incl. Ada)'
