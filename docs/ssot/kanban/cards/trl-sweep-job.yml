@@ -1,7 +1,7 @@
 id: trl-sweep-job
 title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
 column: doing
-updated: 2026-12-19 00:45
+updated: 2026-12-19 00:54
 brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
   trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
   exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
@@ -81,6 +81,13 @@ comms:
     this repo share a board_notify pattern: opt-in var, /; missing-path QC must gate on the card''s declared action.repo
     — ada-voice/ada-pi ; audit playbooks'' --check --diff on a FRESH worktree fails on missing reports/ans; [ada-voice-cms-reports-plane-sweep]
     primer injected 8 lesson('
+- at: 2026-12-19 00:54
+  from: devin
+  text: 'dispatch 20261219-004525 DONE (branch dispatch/20261219-004525-on-idc03-ansible-playbooks-tra, commit 0534dcbcceb,
+    not pushed). Delivered: scripts/trading/trl_sweep.py (stage map + stall>7d + inter-artifact gap detect + auto-advance
+    lowest-owed-stage + tripwire collapse + digest), trl-sweep-commit.sh, ansible/playbooks/trading-lifecycle-sweep.yml
+    + roles/trading-lifecycle-sweep (dry-run under --check, apply gated on trl_sweep_apply+card_id), ssot.jobs.yml
+    trading-lifecycle-sweep idc03 Sun 08:00 '
 claim:
   since: 2026-12-19 00:44
   session: 20261219-004525-on-idc03-ansible-playbooks-tra
