@@ -5,55 +5,20 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-14"
-  summary: |
+  summary: >-
     Registry/schema hygiene for experiments/trading-strategy-eval/:
-
-    (a) DEAD VARIANTS — the card premise was slightly stale: the
-    stock-level mom6/dualmom/trend variants were never entries in
-    strategy-registry.json (only wave-1 Gods were registered in slice
-    1). They are now registered explicitly with status=dead,
-    status_reason=p-it-artifact, wave=null, evidence pointer to
-    docs/reports/2026-12-13-set-momentum-pit-universe.md — listed for
-    provenance, never scored (score_wave1.py skips status=dead and
-    notes them in scorecard data.notes).
-      - stock-mom6     <- live/set_factor_paper.py --score mom6
-      - stock-dualmom  <- live/set_stock_paper.py --strategy dualmom
-      - stock-trend    <- live/set_stock_paper.py --strategy trend
-
-    (b) HOLDOUT DISCIPLINE — scorecard-schema.json + score_wave1.py now
-    carry per-strategy `registered` (rule-freeze/registration date),
-    `holdout_start`/`holdout_end` (declared frozen holdout window), and
-    a required `verification` block {state, reasons}. Rule implemented
-    literally per card spec: a scorecard is 'verified' ONLY when its
-    evaluation window ends before the strategy's registry registration
-    date (a closed pre-registration window) OR a declared frozen
-    holdout window exists; otherwise 'insample-only'.
-
-    INTERPRETATION NOTE (flagged for Tony): "verified" here means
-    "verified as a closed pre-registration evaluation artifact", NOT
-    "verified out-of-sample edge" — wave-1 scorecards verify because
-    their windows (end 2026-12-11) closed before their 2026-12-14
-    registration. Once data extends past a registration date, the
-    scorecard flips to insample-only unless a holdout is declared —
-    that is the intended forcing function. If the stricter reading was
-    intended (verified requires post-registration OOS data), flip the
-    comparison in verification_for().
-
-    (c) RE-SCORE — wave1-scorecards.{json,md} regenerated against
-    tony-dell exec-checkout data (end 2026-12-11) + ~/set-eval/paper
-    summaries. Result: 3 wave-1 strategies verified; sector-mom12
-    (new registry entry, incubate-paper, promoted out of
-    deferred_or_reference, scored via its paper-ledger summary)
-    flagged insample-only — its 2007->2026-12-11 window was produced by
-    an in-sample eval that selected the variant on the same window and
-    it has no registered date or frozen holdout.
-
-    sector-mom12 scoring path: registry `paper_summary` field names a
-    summary JSON in --paper-dir (default ~/set-eval/paper, written by
-    set-sector-paper job); score_wave1.py surfaces it as
-    evidence_kind=paper-ledger-summary without re-implementing
-    set_sector_paper.py.
+    (a) dead stock-level variants (stock-mom6/dualmom/trend) registered
+    with status=dead, reason=p-it-artifact, never scored;
+    (b) holdout discipline added — scorecard 'verified' only for
+    closed pre-registration windows or declared frozen holdouts;
+    (c) wave1 scorecards regenerated: 3 wave-1 strategies verified,
+    sector-mom12 flagged insample-only (in-sample-selected window,
+    no holdout) — the intended forcing function. Interpretation note:
+    'verified' = closed pre-registration artifact, NOT OOS edge;
+    stricter reading flips verification_for() comparison.
 
     Files: experiments/trading-strategy-eval/{strategy-registry.json,
     scorecard-schema.json,score_wave1.py,README.md},
     docs/reports/trading-strategy-eval/* (regenerated).
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate.)

@@ -5,97 +5,10 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-15"
-  summary: |
+  summary: >-
     Wired the two primary sources for Thai investment events into the
     SAME news_candidates.jsonl pool the OPS-2607 review->promote->CAR
     path already reads, on a 15-minute cadence.
-
-    Sources (verified live 2026-12-15):
-    - OSOS (One Start One Stop Investment Center, osos.boi.go.th) —
-      NOT Incapsula-walled; plain HTTPS. E-NEWS hub
-      /EN/news-group/203/E-NEWS/ -> per-year groups
-      (/EN/news-group/<id>/Year-<yyyy>/) whose server-rendered
-      news_post_small blocks carry day+Mon+year, file/page href and
-      viewCount id. Polls current + previous CE year; each new item
-      (monthly e-news digest PDFs today) becomes a candidate
-      feed='boi', tags_hint=[fdi,boi].
-    - www.boi.go.th — Incapsula-walled for the whole fleet (same
-      household egress IP; headed-Chrome probe from tony-omen got an
-      Incapsula incident page; contract-intel recon 2026-12-15 agrees
-      "BOI site blocks scripted access"). Fallback leg: site:boi.go.th
-      Google News RSS feed added to news_event_feeds.py FEEDS['th']
-      (name 'boi', same feed label).
-    - SET newswire — GET /api/set/news/search?perPage=20&page=N
-      &fromDate=DD/MM/YYYY&toDate=DD/MM/YYYY&lang=th with NO symbol
-      param returns the market-wide disclosure feed (~260 items/day,
-      per-item `symbol` field, real newsdetails URLs). set.or.th is
-      Incapsula-walled: ONE warmed headed-Chrome session under
-      xvfb-run — same pattern as contract-intel-setnews. Items
-      filtered to the 82-name watch universe (SET50 TICKERS+HELD from
-      gold-lab fetch_set50_stocks.py UNION sector_map.yml#th baskets)
-      because only watch names have price coverage for CARs;
-      non-watch disclosures counted, not stored (~9 watch
-      candidates/day observed — reviewable volume).
-
-    Architecture:
-    - experiments/fdi-sector-impact/primary_source_feeds.py — one
-      script, --leg boi|set|all, --sink api|file, --days N.
-      BOI leg is stdlib-only; SET leg lazy-imports playwright.
-    - BOI leg runs on idc03 in the SERVED checkout (job
-      primary-source-boi, every 15m) with --sink file ->
-      news_event_store.ingest() appends cid-deduped rows into
-      data/news_candidates.jsonl — the gitignored file board-api's
-      GET /news-candidates reads.
-    - SET leg runs on tony-dell (job primary-source-set, every 15m)
-      under xvfb-run + gold-lab .venv playwright, --sink api ->
-      POST https://idc03.taila0626a.ts.net:10000/news-candidates
-      {records:[...]}. Tailnet-authed write (board-api-auth model),
-      no creds in the unit.
-    - NEW board-api endpoint POST /news-candidates — the ingest door.
-      news_event_store.ingest() validates (title required, market
-      th|us), ALWAYS recomputes cid (caller-supplied cid ignored),
-      and dedupes against BOTH the ingest-seen file
-      (data/news_candidates_ingested.txt) and every cid already in
-      the pool via an incremental append-only file scan — so replays
-      never double-land regardless of which writer produced the row.
-      kanban-commit's board-api.py-diff self-restart picks the
-      endpoint up on merge+pull.
-
-    Bug fixed en route: SET50_SRC in news_event_feeds.py and
-    fetch_set_archive.py pointed at <repo>/gold-thb-usd-causality
-    (missing experiments/) — the ~56 TH per-stock Google News feeds
-    and the SET50+held archive union had been silently dead since
-    OPS-2607 merged (th_stock_tickers() returned []). Both now resolve
-    experiments/gold-thb-usd-causality/live/fetch_set50_stocks.py.
-
-    Verification performed (from this worktree):
-    - BOI leg live: 16 items parsed from year-2026 (6) + year-2025
-      (10) groups — titles, RFC2822 pubs (+07:00), PDF URLs.
-    - SET leg live under xvfb+playwright (tony-omen): market-wide
-      query returned 522 items/2d -> 18 watch candidates with Thai
-      headlines, symbol->ticker_hint, newsdetails URLs.
-    - store.ingest() round-trip: 2 in / 2 invalid / replay all
-      skipped; candidates_view lists them unreviewed.
-    - board-api do_news_candidates_ingest() exercised in-process:
-      {records:[...]} -> ingested/skipped/invalid counts, cids.
-    - render-jobs.py --check: 510 jobs OK; units rendered under
-      systemd/generated/{idc03,tony_dell}/.
-
-    Install state: DECLARED + rendered, NOT yet installed — dispatch
-    cannot merge/pull/install. Post-merge:
-      idc03:    python3 scripts/render-jobs.py --host idc03 \
-                  --ids primary-source-boi --install
-      tony-dell: python3 scripts/render-jobs.py --host tony_dell \
-                  --ids primary-source-set --install
-    (kanban-commit self-restarts chaba-board-api on the board-api.py
-    diff so POST /news-candidates is live before/with the pulls;
-    jobs-render-drift.py FAILs on declared-but-uninstalled units.)
-
-    Done-when note: "a BOI or SET-filing item lands in
-    news_candidates.jsonl within ~15min of publication" — satisfied
-    by design once timers are active: SET disclosures publish during
-    SET hours and the 15m cadence + 2d lookback catches them; OSOS
-    e-news PDFs likewise. First runs backfill the window once.
 
     Runbook / ops notes:
     - If osos.boi.go.th starts redirecting to /EN/ERROR/ (Huawei WAF
@@ -103,15 +16,5 @@ report:
       recovered; the job's 15m cadence self-heals. Persistent ERROR
       redirects = WAF policy change -> check manually before
       declaring the feed dead.
-    - SET leg failure modes: Incapsula blocking the warm (retries=3
-      re-warm), Chrome/xvfb missing on tony-dell (job fails visibly —
-      contract-intel-setnews shares the same dependency), SET API
-      shape change (page returns non-JSON -> leg stops, rc=1).
-    - Watch universe edits: fetch_set50_stocks.py TICKERS/HELD
-      (canonical) + sector_map.yml th baskets. --all-symbols bypasses
-      the filter for ad-hoc broad pulls.
-    - BOI TH e-news exists at /TH/news-group/<same ids>/<Thai slug>/
-      — intentionally EN-only (dedupes against itself; Thai titles
-      add review load without new information).
-    - candidates carry feed='boi'|'set' — filter the review surface
-      with GET /news-candidates?state=unreviewed and sort by feed.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: experiments/fdi-sector-impact/primary_source_feeds.py.)

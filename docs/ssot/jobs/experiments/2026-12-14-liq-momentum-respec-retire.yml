@@ -7,54 +7,18 @@ report:
   completed_at: "2026-12-14"
   card: liq-momentum-demote-or-respec
   program_card: trading-strategy-evaluation-program
-  summary: |
+  summary: >-
     Tony answered the card's open request with `respec-then-decide`: run one
     re-spec pass — ungated mom6 + alternative liquidity gates through the
     canonical basket-Oracle — then bring the retire/keep decision back with
     numbers. The pass ran and the decision is RETIRE.
-
-    Method: experiments/trading-strategy-eval/respec_liqgate_momentum.py
-    reuses the frozen Wave-1 basket engine (score_wave1.py) and canonical
-    position-episode Oracle (oracle_replay.py) unchanged; only the liquidity
-    gate varies. Same month-end close rebalance, top-10 equal weight,
-    0.15% x turnover cost, 2016-01-04 start, SET100 primary + SET50
-    sensitivity. The mom6-liq50m variant reproduces the registered strategy
-    exactly (363 episodes, actual -2.39%, oracle +13.05%, capture -20.66%),
-    verifying the pipeline.
-
-    Canonical SET100 basket-Oracle results (median capture %):
-
-    | variant | gate | episodes | actual med % | oracle med % | capture med % | capture mean % |
-    |---|---|---|---|---|---|---|
-    | mom6-ungated | none | 348 | -1.72 | +14.48 | -13.41 | -47.66 |
-    | mom6-liq10m | >=10M THB/day | 356 | -2.10 | +13.58 | -14.52 | -49.72 |
-    | mom6-liq20m | >=20M | 358 | -2.44 | +13.17 | -15.25 | -54.65 |
-    | mom6-liq50m | >=50M (registered) | 363 | -2.39 | +13.05 | -20.66 | -52.96 |
-    | mom6-liq100m | >=100M | 335 | -1.30 | +13.24 | -11.60 | -48.78 |
-    | mom6-liq200m | >=200M | 312 | -1.32 | +12.12 | -13.13 | -59.39 |
-    | mom6-liqrel-q25 | >=25th pct cross-sectional | 351 | -1.37 | +12.50 | -13.56 | -52.61 |
-
-    Findings:
-
-    1. The liquidity gate was NOT the cause of the negative capture. Ungated
-       mom6 still captures -13.41% median / -47.66% mean — the momentum
-       factor itself anti-predicts the hindsight-best per-position path on
-       this machinery. Every gate variant stays negative (-11.6% to -20.7%).
-    2. The 50M floor is the worst of both worlds: worst capture (-20.66%)
-       and near-zero equity edge (+16.0% vs +18.3% benchmark, excess -2.35pp).
-    3. Ungated mom6 has the best equity curve by far (+371.6% vs +18.3%,
-       Sharpe 0.74) — but that is the known survivorship-inflated momentum
-       premium on current constituents (PIT mom6 +28.9%/Sharpe 0.22 per
-       docs/reports/2026-12-13-set-momentum-pit-universe.md; stock-level
-       mom6 is being marked dead by strategy-eval-holdout-registry-hygiene).
-       Its Oracle capture is still -13.4%, so it fails the program's
-       canonical judge regardless.
 
     Decision recorded: strategy-registry.json — liquidity-gated-momentum
     removed from wave_1, status=retire, decision block + execution_notes
     pointer added; entry, code and committed ledgers/position artifacts kept
     for provenance. Wave 1 Gods are now neglect-liquidity + mai-dual-momentum.
 
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/2026-12-13-set-momentum-pit-universe.md.)
   artifacts:
     - experiments/trading-strategy-eval/respec_liqgate_momentum.py
     - experiments/trading-strategy-eval/strategy-registry.json

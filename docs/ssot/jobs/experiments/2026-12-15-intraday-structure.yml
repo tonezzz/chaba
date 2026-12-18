@@ -5,48 +5,14 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-15"
-  summary: |
+  summary: >-
     Three structural tests on the set_intraday archive (1h ~2y,
     15m ~2mo, 5m ~1mo; 5 indexes + TDEX + 101 stocks) plus gold
     legs (GC=F, USDTHB -> goldTHB = px product, SET-session-aligned).
-
-    1. HOUR SEASONALITY (bar oc returns by ICT hour, clustered_edge
-       day-collapsed): hour 10 (open+auction) is reliably NEGATIVE
-       across all five SET indexes (mean -4..-6.5bp, t -2..-3) AND
-       the pooled stock cross-section (sym median -6.5bp, only 14%
-       of 101 stocks positive); hour 11 rebounds +2.3..+2.9bp
-       (t~+2.5) and hour 14 (afternoon reopen) is the second
-       positive cell (+1.3..+2.9bp). Vol is U-shaped (136->42->85bp
-       pooled std h10->h13->h14->h16). Gross spread ~8-11bp vs ~30bp
-       RT = statistically real, economically sub-cost; value is as
-       conditioning/filter. MAI breaks pattern (h13 instead of h10).
-       Gold legs: no directional hour seasonality (+-4bp noise);
-       only vol clustering peaking UTC13-15 (US macro window).
-
-    2. VOL SIGNATURE (log-log slope of per-period stdev vs interval,
-       non-overlapping returns inside continuous runs): GC=F 0.507
-       r2~1.0 = textbook diffusion (validates method); stocks
-       0.35-0.37 median [0.29,0.45] sub-diffusive (microstructure +
-       42% median flat-bar staleness, stable across 5m/15m windows);
-       indexes 0.55-0.60 super-diffusive (vol clustering, no
-       microstructure noise). goldTHB 0.53, USDTHB 0.42.
-
-    3. OVERNIGHT vs INTRADAY (SET calendar, 1h): confirms and
-       extends the 2026-12-14 index study to stocks — 82% of stocks
-       have on>oc; median on +10.3bp/d vs oc -6.9bp/d; market agg
-       on +10.4bp/d t=3.3, oc -8.5 t=-2.1. Intraday negative drift
-       decayed H1->H2 (-15.9 -> -1.1bp/d) while overnight persisted
-       (+9.5 -> +11.4). goldTHB SET-aligned: on +7.3bp/d t=1.2 n.s.,
-       decayed to ~0 in H2 — gold does NOT share the SET anomaly.
-       USDTHB alone: on +2.6bp/d t=5.4 (hit 0.33 = rare big up-gaps)
-       — THB-weakness-overnight is the cleaner statement, consistent
-       with the causality screen's global->Thai next-day channel.
-
-    Data-quality finding: median stock has 42% exactly-flat hourly
-    bars (no trades, carried price); h13 lunch 63% flat. All stats
-    carry zero_frac + ex0 variants.
 
     Deliverables:
     - experiments/trading-strategy-eval/intraday_structure.py
     - docs/reports/edge-exhaust/intraday-structure-2026-12-15.{md,json}
     - docs/reports/edge-exhaust/intraday-structure-2026-12-15-hours.csv
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/edge-exhaust/intraday-structure-2026-12-15.{md.)

@@ -5,44 +5,17 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-14"
-  summary: |
+  summary: >-
     Backtested Tony's group-level lead-lag theory (property developers
     bloom -> construction orders/earnings follow with a lag) on PIT
     SET50+SET100 monthly group returns, refined vs the OPS-2369 H4
     arithmetic baseline. Full write-up:
     docs/reports/industry-linkage-2026-12-14.{md,json}.
 
-    Findings (2005->2026-12 month-ends, 24 economic clusters re-cut from
-    SET sector codes, 483 directed pairs, BH-FDR q=0.10):
-    - CORE PAIR DEAD: property_dev->construction partial-corr +0.011 at
-      lag-1, negative at lag-2/3; strict spec (controls follower
-      contemporaneous ret) -0.056. Contemporaneous corr 0.75 — the
-      groups co-move, they do not sequence.
-    - Discriminating test (theory-pair mean pc vs volatility-matched
-      random pairs, 461-pair null, 2000 draws): lag-1 p=0.071,
-      lag-2 p=0.038 — marginal, driven by ~4/12 pairs.
-    - Survivors (suggestive, not tradeable): banks->insurers,
-      oilgas->petrochem, banks->property_dev (lag-1 only),
-      transport_infra->tourism at lag-2 only.
-    - REVERSE DIRECTION: inside the property complex the arrow runs
-      opposite — construction/conmat/media LEAD property_dev
-      (pc~0.18-0.20), property_dev leads banks.
-    - Costs: no pair shows a cost-viable edge (best +0.4-0.6%/mo gross
-      timing, fails strict spec / multiple-testing).
-    - Earnings version: xlsx_panel ~20 quarters, 180 pairs, n=15 —
-      noise-level; core theory names lack coverage entirely.
-    - Recommendation on card: keep verdict=watch on stock-level
-      order/earnings evidence, not group price lead-lag.
-
-    Deliverables:
-    - research/industry_linkage.py — the eval (economic re-clustering,
-      partial-corr pair tests with NW t-stats, matched-random
-      discriminating test, BH-FDR screen, cost check, quarterly
-      earnings mini-test).
-    - docs/reports/industry-linkage-2026-12-14.{md,json}.
-
     Gotchas encoded: run_pair returns lag1/2/3 keys (strict merge needs
     f"lag{k}"); group coverage is uneven (packaging 30mo, auto 57mo,
     insurers 82mo) — pair tests require >=48 overlapping months;
     transport_infra leads many unrelated followers at lag-2 = factor
     artifact, not specific linkage.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/industry-linkage-2026-12-14.{md.)

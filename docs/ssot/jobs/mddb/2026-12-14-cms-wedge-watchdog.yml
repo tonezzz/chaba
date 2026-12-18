@@ -45,7 +45,7 @@ findings: |
   during the rebuild window.
 
 # ------------------------------------------------------------- changes
-changes: |
+changes: >-
   (a) HEALTHCHECK/AUTO-RESTART — new repo script
   scripts/mddb/cms-wedge-watchdog.py modeled on
   scripts/litellm/liveliness-watchdog.py (probe -> consecutive-failure
@@ -54,50 +54,10 @@ changes: |
   daily restart budget). Differences from litellm watchdog: it DOES
   restart — this card's done-when requires auto-recovery.
 
-  Declared as ssot.jobs.yml job `mddb-cms-wedge-watchdog` (host idc03,
-  dispatch systemd, every 2min, timeout 8m, emit_run, BOARD_API pinned
-  to http://127.0.0.1:8787 — board-api's localhost listener, no
-  tailscale hairpin). Rendered units committed under
-  systemd/generated/idc03/. Installed live via
-  scripts/ansible-run.sh playbooks/jobs-units-converge.yml --limit idc03
-  -e jobs_units_apply=true (one transient daemon-reload D-Bus timeout;
-  finished with a manual enable --now — converge is idempotent, next
-  run completes cleanly).
-
-  Probe/actuation contract:
-    - GET http://100.102.134.91:11027/health, curl --max-time 8s.
-    - 2 consecutive failures (~4min) -> ensure/reopen board-api card
-      `mddb-cms-wedge-alert` + WEDGE SUSPECTED comment.
-    - 3 consecutive failures (~6min) -> `systemctl --user restart
-      mddb-cms.service`, then poll /health up to 120s and comment
-      POST-RESTART OK / STILL FAILING.
-    - Restart gates: skip while mddb-backup.service is
-      active/activating/reloading (same is-active text-match guard as
-      restart-with-health.sh / ops-daily-restart.sh); skip while
-      mddb-cms.service itself is activating/reloading; 20min cooldown;
-      6 restarts/day cap (cap exhaustion posts one RESTART BUDGET
-      EXHAUSTED comment per episode).
-    - Recovery (probe 200 after an alerted/restarted episode) ->
-      RECOVERED comment, episode state cleared. Milestone comments at
-      8/16/32 consecutive failures.
-    - Env overrides: MDDB_CMS_HEALTH_URL, MDDB_CMS_PROBE_TIMEOUT_S,
-      MDDB_CMS_ALERT_AFTER, MDDB_CMS_RESTART_AFTER,
-      MDDB_CMS_RESTART_COOLDOWN_S, MDDB_CMS_MAX_RESTARTS_PER_DAY,
-      MDDB_CMS_POST_RESTART_WAIT_S, MDDB_CMS_WATCHDOG_STATE,
-      MDDB_CMS_WATCHDOG_UNIT, MDDB_CMS_BACKUP_UNIT, BOARD_API.
-    - Exits 1 on probe failure so job-emit/fleet-health also sees the
-      wedge (detection redundancy with the board alert).
-
-  (b) DAILY-RESTART PARITY — considered, deferred (documented in the
-  job note): mddb-restart.timer already covers all four banks Sundays
-  05:00; this was the first observed cms wedge; a daily restart costs a
-  guaranteed ~1-3min cms outage daily plus bbolt replay load. Revisit
-  if the watchdog fires repeatedly — its alert card is the recurrence
-  signal.
-
   (c) BACKUP FAILURE — verified caused by the wedge (see findings);
   tonight's 02:30 mddb-backup.timer confirms recovery end-to-end.
 
+  (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
 # ------------------------------------------------------------- verification
 verification: |
   DRILL (simulated wedge, 2026-12-14 ~09:46-09:48 +07): timer stopped,

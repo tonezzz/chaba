@@ -5,7 +5,7 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-15"
-  summary: |
+  summary: >-
     Re-cut the SET economic clusters to isolate the downstream
     fit-out chain (fitout_mep, electrical_dist, it_dist, interior_mat,
     + home_retail) and re-ran the wave-1 machinery (partial-corr
@@ -14,49 +14,11 @@ report:
     membership modes. Full write-up:
     docs/reports/industry-linkage-wave2-2026-12-15.{md,json}.
 
-    Findings (2005->2026-12 month-ends, ever-mode 31 groups / 930
-    pairs; pit-mode 28 groups / 530 pairs):
-    - DOWNSTREAM CHAIN DEAD at group level under both modes:
-      construction->fitout_mep pc=+0.064 (p=.36), property_dev->
-      fitout_mep +0.075, fitout_mep->{electrical_dist,it_dist,
-      interior_mat,home_retail} all |pc|<=0.12 p>.09; matched-null
-      pctiles 0.14-0.86. Groups co-move (contemp 0.28-0.54), they do
-      not sequence.
-    - conmat->construction direct: DEAD confirmed at finer conmat
-      (pc~+0.11-0.12, lag-1 only, strict-weak, rho~0.6).
-    - CORRECTED WAVE-1 ARROWS REPLICATE finer: conmat->property_dev
-      pc=+0.259 (p=4e-6, t=4.6 — strongest pair in study, null
-      pctile 1.000), banks->property_dev +0.241 (pctile 0.997),
-      construction->property_dev +0.145. Strict spec collapses all
-      three (0.26->0.09 etc.) = mostly co-move+autocorr; and
-      property_dev is a generic lag-1 follower (5+ unrelated leaders)
-      so the channel is not specific. lag-2 dead everywhere.
-    - STRUCTURAL FINDING: strict PIT SET50/100 membership leaves
-      fitout_mep/electrical_dist/interior_mat UNTESTABLE (0/6/5
-      covered months) — the downstream names are small caps outside
-      the index. ever-member mode (all ever-index names with live
-      prices) tests them; verdicts identical. Future waves need a
-      wider SET roster, not just SET100.
-    - Costs: no cost-viable claim. conmat->property_dev sign-rule
-      +0.71%/mo t=3.36 is the best cell but strict-spec collapse +
-      pair-selection df keep it non-viable; fitout_mep "edges" are
-      beta-timing artifacts on pc~0.06 pairs.
-    - OPS-2449 candidacy: conmat->property_dev and
-      banks->property_dev are the only survivors -> contract-intel
-      event-matching (earnings/orders), not price lead-lag.
-    - All-pairs curiosities (FDR hits, likely artifacts): agri->
-      electrical_dist (0.220), packaging->interior_mat lag-2 (0.147).
-
-    Deliverables:
-    - research/industry_linkage_wave2.py — re-cluster + dual-mode eval.
-    - docs/reports/industry-linkage-wave2-2026-12-15.{md,json}.
-
     Gotchas encoded: sr.IDX contains "GLOBAL" (index ticker) which
     silently drops the Siam Global House stock file — discard before
     load_prices when the stock is wanted; set_pit_stocks/GLOBAL.csv
     is the stock, not an index. PIT membership is semesterly
     (H1/H2 review periods) — small caps have ~0-6 covered months in
     new clusters; ever-mode membership = full-span intervals over the
-    same ever-SET50/100 price universe. KKC delisted 2024-07
-    (data ends), MRDIYT listed 2025-11 (~10mo), GST file starts
-    2026-09 (51 bars).
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/industry-linkage-wave2-2026-12-15.{md.)
