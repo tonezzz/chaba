@@ -1,0 +1,79 @@
+title: fleet-status host-vitals + dead-man heartbeat + common-cause rollup
+subtitle: card fleet-status-host-vitals-heartbeat / 2026-12-18 systemwide status assessment
+icon: pulse
+
+decision:
+  summary: >
+    The 2026-12-18 systemwide assessment found the fleet-status L0
+    rollup blind to host-level causes: idc03's disk-full produced 27
+    job timeouts plus cross-host 500s rendered as flat per-job
+    failures, and every monitor posted to board-api on idc03 itself —
+    the shared-fate blind spot. fleet-status.py now (a) probes every
+    fleet host's vitals over one fail-soft ssh each, (b) keeps a
+    dead-man pulse on tony_dell+mn01 that never touches idc03, and
+    (c) annotates job failures on crit/down hosts as suspected
+    collateral.
+  changes:
+    - id: host-vitals
+      detail: >
+        scripts/chaba/fleet-status.py collect_vitals() — parallel
+        ThreadPoolExecutor probe of VITALS_HOSTS (tony-dell, tony-omen,
+        con01, idc02, idc03, michael-ha, mn01, kk-mac, tony-macbook)
+        via scripts/lib/ssh_route.py, VITALS_TIMEOUT=15s each. One
+        sectioned remote command (@@UPTIME@@/@@MEM@@/@@MEMTOTAL@@/
+        @@PAGESIZE@@/@@DF@@/@@FAILED@@) parsed locally for both
+        Linux (free -m, systemctl --failed) and macOS (vm_stat,
+        sysctl hw.memsize). Thresholds: disk >85% warn / >95% crit,
+        mem avail <10% warn / <5% crit, failed-units>0 warn.
+        Unreachable = level 'down', never a crash.
+    - id: snapshots-forecast
+      detail: >
+        record_vitals_snapshot() appends one jsonl line per run to
+        ~/.local/state/fleet-vitals.jsonl (30d retention, pruned on
+        write). disk_forecast() runs least-squares over the last
+        FORECAST_DAYS=14d per host; >=3 points spanning >=1d and
+        slope >0.02 pct/day yields days-until-full, rendered as
+        `disk%(~Nd)` in the table. Needs ~3 days of runs before the
+        first forecast appears.
+    - id: heartbeat
+      detail: >
+        update_heartbeat() merges {writer_host: {at, crit, warn, down,
+        v:{...}}} into ~/.local/state/fleet-heartbeat.json on BOTH
+        HB_HOSTS = tony_dell + mn01 (atomic cat>.new && mv; never
+        idc03). Each of the 3 chaba-fleet-status render hosts
+        (tony_dell, tony_omen, idc03) writes its own entry; readers
+        merge both stores. heartbeat_status() flags any
+        EXPECTED_PULSERS entry older than PULSE_STALE_H=30h (daily
+        07:35 cadence + slack) as STALE — if idc03 stops rendering,
+        tony-dell/tony-omen say so. Writers with NO entry yet are
+        skipped (pre-deploy absence is not death); zero readable
+        stores reports 'heartbeat stores unreachable' rather than
+        false-staling everyone.
+    - id: common-cause
+      detail: >
+        render() builds causes{} from vitals rows at level crit/down
+        (hk form matches jhs host keys). Jobs section marks affected
+        per-host counts with `*`, prints a 'suspected host cause'
+        line, and appends `— suspected: host <reason>` to each worst
+        job line and to dark-jhs lines.
+    - id: render
+      detail: >
+        host-vitals markdown table (host/up/load/mem%/disk%/fail/lvl,
+        worst-first) + '- heartbeat:' line sit above the jobs section;
+        MAX_CHARS raised 2600->3400 for the added rows. `--check`
+        stays side-effect free (no snapshot append, no heartbeat
+        write).
+  verified:
+    - "python3 scripts/chaba/fleet-status.py --check on con01: 9 hosts probed (6 linux ok, michael-ha publickey-denied, kk-mac/tony-macbook ssh timeout — all rendered 'down', never crashed)"
+    - "real run seeded ~/.local/state/fleet-heartbeat.json on tony-dell AND mn01 (verified via ssh cat) + first fleet-vitals.jsonl snapshot"
+    - "synthetic render test: idc03 disk 97% crit -> 'idc03:1*', suspected-cause line, per-job annotation, '(~12d)' forecast cell"
+    - "parse_vitals unit-checked against synthetic linux (free -m) and macOS (vm_stat) outputs"
+    - "ssot.jobs.yml safe_load ok after note update (an apostrophe in the single-quoted note broke it once — fixed)"
+  not_done:
+    - "units already exist (chaba-fleet-status @ tony_dell/tony_omen/idc03, daily 07:35) — new code lands on next repo sync; no render-jobs --install needed since exec path unchanged"
+    - "forecast needs ~3 daily snapshots before first days-until-full appears"
+    - "michael-ha/kk-mac/tony-macbook show 'down' from con01 (key denied / asleep) — honest signal; if noisy, scope VITALS_HOSTS per render host later"
+lessons:
+  - "ssot.jobs.yml notes are single-quoted YAML scalars — an apostrophe ('host's') silently breaks the whole file; grep notes for ' before committing"
+  - "read_source() conflates 'ssh unreachable' with 'state file absent' — heartbeat reads needed an explicit `if [ -f ]; then cat; else echo '{}'` remote cmd to distinguish"
+  - "dead-man pulse must skip never-written entries or every host false-alerts 'never' between deploy and first run"
