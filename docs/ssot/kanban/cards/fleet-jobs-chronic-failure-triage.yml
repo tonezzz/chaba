@@ -1,6 +1,6 @@
 id: fleet-jobs-chronic-failure-triage
 title: 'Fleet digest: split new vs chronic job failures; auto-card chronic (>7d) offenders'
-column: backlog
+column: doing
 updated: 2026-12-18 13:27
 brief: '2026-12-18: jobs failing=76 but top offenders are chronic — doc-mirror@con01 consec=32, log-shipper@mn01
   consec=29, log-shipper@tony-dell consec=28 (+timer-no-next-elapse). Chronic failures roll up as noise and never
@@ -27,11 +27,21 @@ comms:
 - at: 2026-12-18 13:27
   from: devin
   text: queued for processing
+- at: 2026-12-18 13:27
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-18 13:27
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797575243
   task_class: report_triage
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-18 13:27
