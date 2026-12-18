@@ -277,6 +277,174 @@ def build_aggregate(preds, ress):
     }
 
 
+# --- OPS-0140 lane scoreboard -----------------------------------------
+# portfolio-overlay-design.md §5: the ~12 gold theories are ~3 families
+# on ONE XAU series — pooled as a single "gold" lane, not 12 votes.
+# §2 evidence gates: probe = >=30 resolved predictions w/ positive net
+# expectancy (each theory's own cost_model already netted into
+# decision_value_bp_net) OR >=20 closed shadow trades PF>1.3.
+# dec_bp pools all resolved horizons per lane — horizon mix noted in
+# the report; the gate counts distinct resolved PREDICTIONS.
+
+def _lane_of(tid):
+    if not tid:
+        return None
+    if tid.startswith("gold-"):
+        return "gold"
+    if tid == "set-buy-zone-ladder":
+        return "set-screen"
+    if tid == "dr80-buy-zone-ladder":
+        return "dr80"
+    return tid
+
+
+TRAIL_TRADES = OUT_DIR / "set_trail_trades.jsonl"
+TRAIL_STATE = OUT_DIR / "set_trail_state.json"
+PROBE_DIR = Path.home() / "gold-eval" / "probe"
+# lane -> probe state file
+LANE_PROBES = {"gold": "gld_probe_state.json",
+               "set-trails": "set_trail_probe_state.json"}
+LANE_TRAIL_VARIANT = "ZT12_stop"   # the variant carrying the probe
+TRAIL_LIVE_SINCE = "2026-12-15"    # overlay ship date (e6f113400aa)
+
+
+def _pf_stats(recs):
+    """PF/mean over a list of ret_net_pct values."""
+    gw = sum(r for r in recs if r > 0)
+    gl = sum(abs(r) for r in recs if r <= 0)
+    return {"n": len(recs),
+            "pf": round(gw / gl, 2) if gl > 0 else None,
+            "mean_ret": round(sum(recs) / len(recs), 2) if recs else None}
+
+
+def _trail_stats():
+    """Closed-trade stats per variant from set_trail_trades.jsonl.
+
+    The file is the FULL-history backtest recomputed daily — split
+    into full-history (context) and live cohort (entries on/after
+    TRAIL_LIVE_SINCE; the only part that counts as shadow evidence).
+    """
+    full, live = {}, {}
+    try:
+        lines = TRAIL_TRADES.read_text().splitlines()
+    except FileNotFoundError:
+        lines = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        if r.get("open"):
+            continue
+        v = r.get("variant") or "?"
+        ret = float(r.get("ret_net_pct") or 0.0)
+        full.setdefault(v, []).append(ret)
+        if (r.get("entry_date") or "") >= TRAIL_LIVE_SINCE:
+            live.setdefault(v, []).append(ret)
+    out = {v: {"full": _pf_stats(rs), "live": _pf_stats(
+        live.get(v, []))} for v, rs in full.items()}
+    # open counts from the overlay state
+    try:
+        st = json.loads(TRAIL_STATE.read_text())
+        open_n = {v: len(vs) for v, vs in st.items() if vs}
+    except Exception:
+        open_n = {}
+    return out, open_n
+
+
+def _probe_state(name):
+    try:
+        return json.loads((PROBE_DIR / name).read_text())
+    except Exception:
+        return None
+
+
+def build_lanes(preds, ress):
+    """Roll predictions+resolutions+shadow ledgers+probes up to lanes."""
+    res_by_key = {(r.get("prediction_id"), r.get("horizon")): r
+                  for r in ress}
+    lanes = {}
+    for p in preds:
+        lane = _lane_of(p.get("theory_id"))
+        if not lane:
+            continue
+        L = lanes.setdefault(lane, {
+            "n_preds": 0, "resolved_pids": set(), "dec_bp": [],
+            "hits": 0, "hit_n": 0, "theories": set()})
+        L["n_preds"] += 1
+        L["theories"].add(p.get("theory_id"))
+        pid = p.get("prediction_id")
+        for h in (p.get("horizons") or []):
+            r = res_by_key.get((pid, h))
+            if not r or r.get("status") != "resolved":
+                continue
+            L["resolved_pids"].add(pid)
+            oc = r.get("outcome") or {}
+            if oc.get("decision_value_bp_net") is not None:
+                L["dec_bp"].append(oc["decision_value_bp_net"])
+            sc = r.get("scores") or {}
+            if sc.get("direction_correct") is not None:
+                L["hit_n"] += 1
+                L["hits"] += int(sc["direction_correct"])
+
+    trail_stats, trail_open = _trail_stats()
+    for lane, L in lanes.items():
+        L["n_resolved_preds"] = len(L["resolved_pids"])
+        L["mean_dec_bp"] = (round(sum(L["dec_bp"]) / len(L["dec_bp"]), 2)
+                            if L["dec_bp"] else None)
+        L["hit_rate"] = (round(L["hits"] / L["hit_n"], 3)
+                         if L["hit_n"] else None)
+        L["theories"] = sorted(L["theories"])
+        del L["resolved_pids"], L["dec_bp"]
+
+    # trails lane — not prediction-based; stats from the shadow ledger.
+    # Gate evidence = LIVE cohort only (entries >= TRAIL_LIVE_SINCE);
+    # full-history PF is context, not OOS proof.
+    tv = trail_stats.get(LANE_TRAIL_VARIANT) or {}
+    live_st = tv.get("live") or {}
+    full_st = tv.get("full") or {}
+    lanes["set-trails"] = {
+        "n_preds": 0, "n_resolved_preds": 0,
+        "theories": ["set_trail_overlay (shadow)"],
+        "trail_variant": LANE_TRAIL_VARIANT,
+        "trail_closed": live_st.get("n", 0),
+        "trail_pf": live_st.get("pf"),
+        "trail_mean_ret_pct": live_st.get("mean_ret"),
+        "trail_pf_full": full_st.get("pf"),
+        "trail_n_full": full_st.get("n", 0),
+        "trail_open": trail_open,
+        "mean_dec_bp": None, "hit_rate": None,
+    }
+
+    # probes + evidence grade (§2 gates)
+    for lane, fname in LANE_PROBES.items():
+        ps = _probe_state(fname)
+        L = lanes.setdefault(lane, {"n_preds": 0,
+                                    "n_resolved_preds": 0,
+                                    "theories": []})
+        L["probe"] = ({"eq": ps.get("eq"), "pos": ps.get("pos"),
+                       "n_trades": ps.get("n_trades"),
+                       "cash": ps.get("cash")}
+                      if ps else None)
+    for lane, L in lanes.items():
+        pred_gate = (L.get("n_resolved_preds", 0) >= 30
+                     and (L.get("mean_dec_bp") or -1) > 0)
+        trail_gate = (lane == "set-trails"
+                      and (L.get("trail_closed") or 0) >= 20
+                      and (L.get("trail_pf") or 0) > 1.3)
+        if L.get("probe"):
+            L["grade"] = ("probing·gate-pass" if pred_gate or trail_gate
+                          else "probing·gate-open")
+        elif pred_gate or trail_gate:
+            L["grade"] = "probe-eligible"
+        elif (L.get("n_resolved_preds", 0) >= 30
+              and (L.get("mean_dec_bp") or 0) <= 0):
+            L["grade"] = "watch-negative"
+        else:
+            L["grade"] = "shadow"
+    return lanes
+
+
 def render_md(agg, theories):
     L = [f"# {CMS_TITLE}", "",
          f"Generated {agg['generated']} by forecast_report.py "
@@ -390,6 +558,43 @@ def render_md(agg, theories):
                  f"{res_count.get(tid, 0)} | "
                  f"{agg['invalid_by_theory'].get(tid, 0)} |")
     L.append("")
+    # lane scoreboard — OPS-0140 overlay: theories pooled into lanes,
+    # evidence graded vs the §2 probe gates
+    if agg.get("lanes"):
+        L += ["## Lane scoreboard — OPS-0140 evidence gates", "",
+              "Theories pooled per portfolio-overlay-design §5 "
+              "(gold variants = one XAU signal). dec.bp pools all "
+              "resolved horizons, net of each theory's own cost "
+              "model. Gates: probe = ≥30 resolved preds w/ mean "
+              "dec.bp>0, or ≥20 closed trail trades PF>1.3.", "",
+              "| lane | grade | preds | resolved | mean dec bp | "
+              "hit% | trail PF | probe eq |",
+              "|---|---|---|---|---|---|---|---|"]
+        for lane in sorted(agg["lanes"]):
+            b = agg["lanes"][lane]
+            pf = b.get("trail_pf")
+            pf_s = f"{pf:.2f}" if pf is not None else "—"
+            tr_n = b.get("trail_closed")
+            fpf = b.get("trail_pf_full")
+            fn = b.get("trail_n_full") or 0
+            tr_s = (f"{pf_s} live n={tr_n}"
+                    + (f" (hist {fpf:.2f} n={fn})"
+                       if fpf is not None else "")
+                    if tr_n or fn else "—")
+            pe = b.get("probe") or {}
+            eq_s = (f"{pe['eq']:.3f}" if pe.get("eq") is not None
+                    else "—")
+            pos_s = f" {pe['pos']}pos" if pe.get("pos") else ""
+            dec = b.get("mean_dec_bp")
+            dec_s = f"{dec:+.1f}" if dec is not None else "—"
+            hr = b.get("hit_rate")
+            hr_s = pct(hr) if hr is not None else "—"
+            nres = (f"{b.get('n_resolved_preds', 0)}/"
+                    f"{b.get('n_preds', 0)}")
+            L.append(f"| {lane} | {b.get('grade', '?')} | "
+                     f"{b.get('n_preds', 0)} | {nres} | {dec_s} | "
+                     f"{hr_s} | {tr_s} | {eq_s}{pos_s} |")
+        L.append("")
     # health
     open_n = len(agg["open"])
     L += ["## Data health", "",
@@ -631,6 +836,7 @@ def main():
     ress = fl.load_resolutions()
     theories = fl._load_theories()
     agg = build_aggregate(preds, ress)
+    agg["lanes"] = build_lanes(preds, ress)
     md = render_md(agg, theories)
     REPORT_MD.write_text(md)
     REPORT_JSON.write_text(json.dumps(agg, indent=2, default=str))
