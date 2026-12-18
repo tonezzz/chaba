@@ -1,7 +1,7 @@
 id: fleet-jobs-chronic-failure-triage
 title: 'Fleet digest: split new vs chronic job failures; auto-card chronic (>7d) offenders'
-column: review
-updated: 2026-12-18 13:42
+column: done
+updated: 2026-12-18 13:49
 brief: '2026-12-18: jobs failing=76 but top offenders are chronic — doc-mirror@con01 consec=32, log-shipper@mn01
   consec=29, log-shipper@tony-dell consec=28 (+timer-no-next-elapse). Chronic failures roll up as noise and never
   get fixed.'
@@ -84,7 +84,11 @@ action:
   task_id: 20261218-132815-in-scripts-chaba-fleet-status-
   result: 'exit=0 e/devin-dispatch/tasks/20261218-132815-in-scripts-chaba-fleet-status-/transcript.json | devin-task-20261218-132815-in-scripts-chaba-fleet-status-.service:
     Consumed 1min 32.804s CPU time over 13min 5.519s wall clock time, 521.3M memory peak.'
-  verified: false
+  verified: true
 claim:
   since: 2026-12-18 13:27
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 13:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-132815-in-scripts-chaba-fleet-status-.md
