@@ -1,7 +1,7 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
 column: doing
-updated: 2026-12-18 19:06
+updated: 2026-12-18 19:10
 tags:
 - monitoring
 - mcp-health
@@ -171,6 +171,13 @@ comms:
     into systemd/generated/<host>/ inside the worktree ; [mcp-health-snapshot-reads-stale-data-wir-54d4f9] primer
     injected 8 lesson(s): [; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; idc02''s
     kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-18 19:10
+  from: devin
+  text: 'attempt 2 (dispatch 25691218-190647): prior failure was a merge conflict — PR #373 landed the snapshot
+    fix (full check_health sweep every 15min tick + inline freshness check + TZ fix) while attempt 1 was in flight.
+    Resolution: keep master''s snapshot.mjs/server.js, carry forward only the class-fix half — scripts/ops/db-freshness-watchdog.py
+    + ssot.jobs.yml declaration + rendered units. Watchdog verified locally: rc=0 fresh, rc=1 on DBFW_MAX_AGE_MIN=0
+    (posted real /inbox alert), rc=1 on dead pg co'
 claim:
   since: 2026-12-18 19:06
   session: 25691218-190647-root-cause-verified-2026-12-18
