@@ -650,7 +650,7 @@
    "name": "Session/Intraday God (H0)",
    "wave": null,
    "status": "candidate",
-   "status_reason": "eval1 discovery pass pre-registered 2026-12-15 (card god-session-intraday-h0-eval1); baseline CAND-1 breadth-conditioned pm tilt remains the only incubate sub-signal",
+   "status_reason": "eval1 2026-12-15 + gap-fade revival 2026-12-18 both rejected at cost; baseline CAND-1 breadth-conditioned pm tilt remains the only incubate sub-signal",
    "registered": "2026-12-14",
    "asset_class": "thai-equities-intraday",
    "primary_horizon": "H0-minutes-hours",
@@ -688,6 +688,24 @@
      "orb15": "OR=hi/lo of 10:00+10:15 bars (first 30min); scan continuous-session 15m bars (labels <13:00 or >=14:30) from 10:30 bar; exit last bar close; idx tier only, provisional ~60d",
      "gap15-fade": "gap=open(first bar >=14:30)/close(last bar <13:00)-1; dir=-sign(gap); exit last bar close; idx tier only"
     },
+    "revival_2026_12_18": {
+     "card": "god-session-gap-fade-revival",
+     "pre_registered": "2026-12-18",
+     "context": "eval1 found stock lunch-gap fade the only real gross effect (+13.5bp liq / +15.7bp all, day-t 7.5/9.9, IS/OOS stable) but REJECTED it at 30bp RT flat (breakeven ~14-16bp). Revival tests two frozen hypotheses under the same falsification contract: (A) gap-down-long only - the +16.7bp gap-down side is long-only executable without SET short-sale eligibility; (B) cheaper execution path - passive limit entry below pm_open plus a cost-grid rescore. Gap-up side NOT re-tested (needs shorting; eval1 dir_split already recorded +9.4bp gross).",
+     "gap_distribution_calibration": "lunch_gap=pm_open/am_close-1 sampled across symbols: P(gap==0)~0.5 (no afternoon repricing), P(gap<0)~0.28, P(gap<-50bp)~0.23, P(gap<-100bp)~0.02 - gaps are bimodal (flat or >=~50bp); deep threshold -100bp keeps ~8% of gap-down days (~800+ symbol-days expected)",
+     "variants_1h": {
+      "gapdn-long": "lunch_gap<0 -> dir=+1 long only; entry pm_open; exit day_close; gap-up and zero-gap days = no trade",
+      "gapdn-deep": "lunch_gap<=-0.01 -> dir=+1 long only; entry pm_open; exit day_close (magnitude sharpening: does the fade strengthen with gap size)",
+      "gapdn-long-lim10": "lunch_gap<0 -> resting limit buy at pm_open*(1-0.001), active during the 14:00 1h bar only; fill iff low(14:00 bar)<=limit; entry=limit price; unfilled=no trade; exit day_close",
+      "gapdn-long-lim25": "same as lim10 at pm_open*(1-0.0025)"
+     },
+     "sensitivity_15m": {
+      "gapdn-long-15m": "precise-window check, liq tier only: gap=open(first 15m bar >=14:30)/close(last 15m bar <13:00)-1; gap<0 -> long at aft_open; exit last bar close; provisional ~40-60d depth"
+     },
+     "cost_model": "headline net at registry 30bp RT flat for ALL variants (conservative: ignores maker rebate on passive entries); ADDITIONALLY every variant rescored on RT grid {5,10,15,20,25,30}bp - cost-grid rescores are not new scored variants per counter_rule",
+     "stats": "identical to eval1: per-symbol-day pnl -> day collapse -> t/hit; IS/OOS split-half; clustered_edge vs unconditional pm_ret baseline (nw_lag=4); regime/year splits; portfolio Sharpe/maxDD; limit variants additionally report eligible/filled counts, fill_rate, mean entry improvement bp, and filled-days vs all-gap-down-days gross read (adverse-selection check)",
+     "scored_variants": "4 rules x 3 tiers (idx/liq/all) on 1h = 12 + gapdn-long-15m on liq = 13 new scored variants; multiple_testing trials +13"
+    },
     "cost_model": "0.15%/side = ~30bp RT flat (registry convention, additive on trade return); gross + breakeven-RT reported per variant; no bid/ask in bars - conservative flat-spread assumption documented in report",
     "stats": "per-symbol-day net pnl -> day-level collapse (cross-sectional mean per date) -> t/hit over days; split-half IS/OOS sign check; clustered_edge.daily_collapsed_edge vs same-window all-days baseline (nw_lag=4); daily equal-weight mean-net equity -> Sharpe(ann.)/maxDD/total return; turnover = trades/day + traded fraction; regime splits = split-half + calendar-year + SET 50d-SMA trend regime",
     "scored_variants": "7 rules x 3 tiers (idx/liq/all) = 21 on 1h + orb15+gap15 on idx = 23 new scored variants; multiple_testing trials +23"
@@ -697,24 +715,26 @@
     "Discovery pass only - the ~2027-01-25 forward re-run on newly accumulated bars is the OOS arbiter; no promotion from this pass.",
     "Supersedes the deferred_or_reference 'session-intraday' stub (data build now exists).",
     "Universe survivorship: current SET100 constituents; delisted names absent - stock-tier results flagged, index-tier headline.",
-    "eval1 2026-12-15 (card god-session-intraday-h0-eval1): all four canonical setups fail the 30bp RT bar - orb1h anti-predictive gross on stocks (t=-7.0/-8.3), fh1 cont/rev ~zero edge, close-trend ~zero, auc-mom unscorable (16:30 auction prints ~2/483d absent from feed). Only real gross effect: stock-level lunch-gap fade +13.5bp (liq,t=7.5) / +15.7bp (all,t=9.9), IS/OOS stable, but needs <=~15bp RT - sub-cost watch item, not a candidate."
+    "eval1 2026-12-15 (card god-session-intraday-h0-eval1): all four canonical setups fail the 30bp RT bar - orb1h anti-predictive gross on stocks (t=-7.0/-8.3), fh1 cont/rev ~zero edge, close-trend ~zero, auc-mom unscorable (16:30 auction prints ~2/483d absent from feed). Only real gross effect: stock-level lunch-gap fade +13.5bp (liq,t=7.5) / +15.7bp (all,t=9.9), IS/OOS stable, but needs <=~15bp RT - sub-cost watch item, not a candidate.",
+    "Revival slate pre-registered 2026-12-18 BEFORE scoring (card god-session-gap-fade-revival, exact_rules.revival_2026_12_18): gapdn-long / gapdn-deep / gapdn-long-lim10 / gapdn-long-lim25 x {idx,liq,all} on 1h + gapdn-long-15m on liq = 13 scored variants (trials 1106->1119).",
+    "Revival eval 2026-12-18 (card god-session-gap-fade-revival): REJECT - gap-down-long confirmed (+16.7/+18.5bp gross liq/all, long-only) but still ~2x below cost bar; passive-limit execution falsified by adverse selection; gapdn-deep net-positive only on survivorship-flagged all tier (no liq replication). Watch item closed as characterized; revival needs real <=15bp RT cost evidence or forward 15m/5m accumulation."
    ],
    "evaluation": {
-    "date": "2026-12-15",
-    "card": "god-session-intraday-h0-eval1",
-    "report": "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.md",
-    "scorecard": "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.json",
-    "eval_script": "experiments/trading-strategy-eval/session_intraday_eval1.py",
-    "window": "1h 2024-12-16->2026-12-15 (~483d, 49,996 symbol-days, 106 symbols); 15m sensitivity ~40d idx-only",
-    "scored_variants": "7 rules x 3 tiers (idx/liq/all) on 1h + orb15/gap15-fade on idx = 23 (trials 1083->1106, pre-registered before scoring)",
-    "headline": "All candidates net-negative at 30bp RT. Gross: orb1h -7.8/-8.2bp stocks (anti-predictive), fh1 ~0, close-trend ~0, auc-mom n<120 unscorable; gap-fade +13.5bp liq / +15.7bp all (day-t 7.5/9.9, clustered edge t 4.7/6.5, IS/OOS same sign) - real but sub-cost (breakeven RT ~14-16bp)"
+    "date": "2026-12-18",
+    "card": "god-session-gap-fade-revival",
+    "report": "docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.md",
+    "scorecard": "docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.json",
+    "eval_script": "experiments/trading-strategy-eval/session_gapfade_revival.py",
+    "window": "1h 2024-12-16->2026-12-17 (50,102 symbol-days, 106 symbols); 15m liq sensitivity ~38d",
+    "scored_variants": "4 revival rules x 3 tiers (idx/liq/all) on 1h + gapdn-long-15m on liq = 13 (trials 1106->1119, pre-registered before scoring); prior eval1: 23 variants, session-intraday-h0-eval1-2026-12-15",
+    "headline": "Revival REJECTED as candidate slate. gap-down-long confirms direction (+16.7bp liq/+18.5bp all gross, day-t 5.1/6.9, clustered t 7.1/19.6, IS/OOS stable, long-only) but still needs <=~15-18bp RT vs 30bp bar. Cheaper-execution via passive limits FALSIFIED (adverse selection: lim10 gross -2.9/-11.3bp, lim25 underperforms market entry). gapdn-deep nets +15.4bp/trade only on survivorship-flagged `all` tier (day-t -0.3, no liq replication n=110) - microstructure signature not alpha. 15m precise window weak/provisional (+3.4bp, 38d)."
    },
    "decision": {
-    "date": "2026-12-15",
+    "date": "2026-12-18",
     "outcome": "reject",
-    "card": "god-session-intraday-h0-eval1",
-    "evidence": "docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.md",
-    "note": "REJECT the eval1 candidate slate (orb1h, fh1-cont/rev, gap-fade/cont, auc-mom, close-trend): all fail the 30bp RT cost bar; three have ~zero gross. God NOT retired - survives only on pre-existing incumbent CAND-1 breadth-conditioned pm tilt (INCUBATE forward-paper, baseline 2026-12-14). gap-fade stock effect logged as sub-cost watch item: revisit only with <~15bp RT execution or sharper 15m/5m pm_open window; any revival needs fresh registration."
+    "card": "god-session-gap-fade-revival",
+    "evidence": "docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.md",
+    "note": "REJECT revival slate (supersedes eval1 watch item, prior decision 2026-12-15 eval1 reject stands): gap-down-long is the confirmed executable form of the lunch-gap-fade effect but remains ~2x below the cost bar; passive-limit cheaper execution is adversely selected and falsified; gapdn-deep's only net-positive cell is high-real-cost-tier microstructure. God NOT retired - survives only on pre-existing incumbent CAND-1 breadth-conditioned pm tilt (INCUBATE forward-paper, baseline 2026-12-14). Revival paths that remain: real SET spread/fee evidence for <=15bp RT, or ~6mo more 15m/5m accumulation for forward persistence - either needs fresh registration."
    }
   }
  ],
@@ -730,9 +750,9 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1106,
-   "last_census": "2026-12-15",
-   "last_increment": "god-session-intraday-h0-eval1: +23 pre-registered before scoring (7 rules x 3 tiers on 1h + orb15/gap15 on 15m)",
+   "cumulative_scored_variants": 1119,
+   "last_census": "2026-12-18",
+   "last_increment": "god-session-gap-fade-revival: +13 pre-registered before scoring (4 gap-fade revival rules x 3 tiers on 1h + gapdn-long-15m on liq); prior: god-session-intraday-h0-eval1 +23",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment"
   },
   "dsr_bar_annualized_sharpe": {
