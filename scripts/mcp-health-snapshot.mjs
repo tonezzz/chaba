@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 // Periodic snapshot of mcp-health status without desktop notifications.
-// Spawns mcp-health via the SSH wrapper, calls get_health_status, logs to file,
-// and posts to the focus inbox via board-api only when something is failing.
+// Spawns mcp-health via the SSH wrapper and calls check_health — the
+// WRITER — so health_checks rows stay fresh (card
+// mcp-health-snapshot-reads-stale-data-wir-54d4f9: get_health_status was a
+// pure read of frozen rows for ~a month). Most 15-min ticks run
+// critical_only (critical+important services, ~7 checks); a full sweep of
+// all ~130 services runs at most once per FULL_CHECK_INTERVAL_MS. Logs to
+// file, and posts to the focus inbox via board-api only when something is
+// failing (6h repeat suppression).
 import { spawn } from "child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
@@ -15,27 +21,52 @@ const LOG_DIR = "/home/tony/CascadeProjects/chaba/logs";
 const LOG_FILE = join(LOG_DIR, "mcp-health-snapshot.log");
 const BOARD_API = (process.env.BOARD_API ||
   "https://idc03.taila0626a.ts.net:10000").replace(/\/+$/, "");
-const WRAPPER = "/home/tony/.config/devin/mcp-scripts/mcp-health-ssh.sh";
+// MCP_HEALTH_WRAPPER overrides the SSH wrapper (testing/ops).
+const WRAPPER = process.env.MCP_HEALTH_WRAPPER ||
+  "/home/tony/.config/devin/mcp-scripts/mcp-health-ssh.sh";
 const STATE_FILE = "/home/tony/.local/state/mcp-health-snapshot.json";
 const ALERT_REPEAT_MS = 6 * 3600 * 1000;
+// Full check_health sweeps every service sequentially (curl timeouts up to
+// 5s each) — cap ~hourly; critical-only ticks cover the 15-min cadence.
+const FULL_CHECK_INTERVAL_MS = 55 * 60 * 1000;
+const FULL_TIMEOUT_MS = 15 * 60 * 1000;
+const CRITICAL_TIMEOUT_MS = 6 * 60 * 1000;
+// Test/ops override: MCP_SNAPSHOT_MODE=full|critical forces the check scope.
+const MODE_OVERRIDE = process.env.MCP_SNAPSHOT_MODE || "";
 
 mkdirSync(LOG_DIR, { recursive: true });
 mkdirSync(dirname(STATE_FILE), { recursive: true });
 
-function lastAlertAt() {
+function readState() {
   try {
-    return JSON.parse(readFileSync(STATE_FILE, "utf8")).at || 0;
+    return JSON.parse(readFileSync(STATE_FILE, "utf8")) || {};
   } catch {
-    return 0;
+    return {};
   }
 }
 
-function markAlerted() {
+function writeState(patch) {
   try {
-    writeFileSync(STATE_FILE, JSON.stringify({ at: Date.now() }));
+    writeFileSync(STATE_FILE, JSON.stringify({ ...readState(), ...patch }));
   } catch (e) {
     log(`state write failed: ${e.message}`);
   }
+}
+
+function lastAlertAt() {
+  return readState().at || 0;
+}
+
+function markAlerted() {
+  writeState({ at: Date.now() });
+}
+
+function lastFullCheckAt() {
+  return readState().full_at || 0;
+}
+
+function markFullCheck() {
+  writeState({ full_at: Date.now() });
 }
 
 function log(message) {
@@ -93,7 +124,7 @@ async function runSnapshot() {
     if (txt) log(`server: ${txt}`);
   });
 
-  const request = (name, args = {}) =>
+  const request = (name, args = {}, timeoutMs = 120000) =>
     new Promise((resolve, reject) => {
       const id = requestId++;
       pending.set(id, { resolve, reject });
@@ -103,7 +134,7 @@ async function runSnapshot() {
           pending.delete(id);
           reject(new Error(`Timeout waiting for ${name}`));
         }
-      }, 120000);
+      }, timeoutMs);
     });
 
   try {
@@ -121,7 +152,25 @@ async function runSnapshot() {
     // Wait briefly for initialize to be acknowledged before making calls
     await new Promise((r) => setTimeout(r, 500));
 
-    const result = await request("get_health_status");
+    // check_health is the only tool that WRITES health_checks rows —
+    // get_health_status was a pure read and let the table freeze for a
+    // month while the snapshot kept reporting the same stale failures.
+    // Scope: full sweep at most hourly, critical-only on the 15-min ticks
+    // (132 services x curl timeouts every 15min would be heavy).
+    const fullDue =
+      !MODE_OVERRIDE &&
+      (Date.now() - lastFullCheckAt() >= FULL_CHECK_INTERVAL_MS);
+    const mode =
+      MODE_OVERRIDE === "full" || MODE_OVERRIDE === "critical"
+        ? MODE_OVERRIDE
+        : fullDue
+          ? "full"
+          : "critical";
+    const checkArgs = mode === "full" ? {} : { critical_only: true };
+    const timeoutMs = mode === "full" ? FULL_TIMEOUT_MS : CRITICAL_TIMEOUT_MS;
+    log(`check_health mode=${mode}`);
+
+    const result = await request("check_health", checkArgs, timeoutMs);
     if (result.error) {
       throw new Error(result.error.message);
     }
@@ -132,6 +181,7 @@ async function runSnapshot() {
     }
 
     const status = JSON.parse(text);
+    if (mode === "full") markFullCheck();
     const { healthy, degraded, error, unknown, total } = status.summary || {};
     log(
       `summary total=${total} healthy=${healthy} degraded=${degraded} error=${error} unknown=${unknown}`

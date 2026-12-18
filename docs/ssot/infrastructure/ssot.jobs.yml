@@ -8546,6 +8546,27 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     repo-sync:
     render-jobs.py --host tony_dell --ids backup-heartbeat-watchdog
     --install.'
+- id: db-freshness-watchdog
+  name: DB table freshness watchdog — reader-green/writer-dead guard (30min)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30min
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/db-freshness-watchdog.py
+  note: 'card mcp-health-snapshot-reads-stale-data-wir-54d4f9
+    (2026-12-18) — class-fix for reader-green/writer-dead pipelines
+    (OPS-0084 family): mcp-health-snapshot.timer stayed green for ~a
+    month while health_checks froze because nothing scheduled
+    check_health. The watchdog asserts max(<ts>) on each table declared
+    in scripts/ops/db-freshness-watchdog.py CHECKS is younger than its
+    bound (health_checks: 45min ~= 3 missed 15-min snapshot ticks); a
+    new table assertion is one dict entry. Fail paths: exit 1 ->
+    tony-dell job-health-sweep -> job-auto-health card (survives
+    board-api loss), plus best-effort board-api /inbox alert naming the
+    stale table with 6h suppression. Install after merge + repo-sync:
+    render-jobs.py --host tony_dell --ids db-freshness-watchdog
+    --install.'
 - id: set-factsheet-harvest
   name: SET50 factsheet harvest — weekly API + filing-zip refresh
   host: tony_dell

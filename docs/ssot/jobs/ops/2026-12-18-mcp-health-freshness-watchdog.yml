@@ -1,0 +1,97 @@
+title: mcp-health freshness fix + db-freshness-watchdog — reader-green/writer-dead class-fix
+date: 2026-12-18
+dispatch: 25691218-181850-root-cause-verified-2026-12-18
+card: mcp-health-snapshot-reads-stale-data-wir-54d4f9
+ref: AUD-0130
+
+problem: |
+  mcp-health-snapshot.timer (tony-omen, every 15min) ran
+  scripts/mcp-health-snapshot.mjs which called get_health_status — a
+  pure READ of the latest row per service in Postgres health_checks.
+  The only writer is check_health (mcp-servers/mcp-health/server.js),
+  which nothing scheduled. Last scheduled write: 2026-11-15 (one-off
+  manual runs 2026-12-07 and 2026-12-18 kept poking it fresh-looking).
+  For ~a month the snapshot re-read frozen rows, reported the same
+  'failing' services, and posted identical focus-inbox alerts every 6h
+  (~120 of them — noise, not incidents). Reader-green/writer-dead, same
+  failure class as OPS-0084 served-checkout divergence: the timer stayed
+  green because the read path worked.
+
+change: |
+  - scripts/mcp-health-snapshot.mjs — now calls check_health (the
+    writer) instead of get_health_status. Scope split: critical_only
+    (critical+important services, ~6 checks, ~1s) on 15-min ticks; a
+    full ~132-service sweep at most once per 55min (measured ~60-70s —
+    well inside the 15min FULL_TIMEOUT_MS). Mode decided by
+    full_at in ~/.local/state/mcp-health-snapshot.json (same file as
+    the 6h alert suppression `at`); MCP_SNAPSHOT_MODE=full|critical and
+    MCP_HEALTH_WRAPPER env overrides added for ops/testing. Per-mode
+    request timeouts (6min critical / 15min full). Inbox-alert-on-
+    failure + 6h suppression unchanged. Response shape is the same
+    {summary, services_by_category} so alert logic is untouched.
+    Graceful degradation: an old mcp-health server ignores the
+    critical_only arg and runs a full check — verified live against
+    the pre-sync mirror (total=132, rc=0, suppression held).
+  - mcp-servers/mcp-health/server.js —
+    (a) check_health accepts critical_only: true, filtering to
+        alerts.service_criticality critical+important (same set
+        quick_health uses). Empty criticality -> falls back to full
+        sweep rather than writing zero rows.
+    (b) pg.types.setTypeParser(TIMESTAMP) parses TIMESTAMP WITHOUT TIME
+        ZONE as UTC. The column stores UTC wall-clock (DB TZ=Etc/UTC)
+        but node-pg's default parser read it in the client TZ
+        (Asia/Bangkok), shifting every last_checked/history timestamp
+        +7h — fresh rows looked 7h stale. Fixes get_health_status,
+        get_health_history, get_health_summary, alerts consistently.
+  - scripts/ops/db-freshness-watchdog.py (new) — generic
+    reader-green/writer-dead guard. CHECKS list declares
+    table.ts_col.max_age_min assertions (health_checks: 45min ~= 3
+    missed 15-min ticks); adding a pipeline's table = one dict entry.
+    Queries via `podman exec chaba-postgres-16 psql` on tony-dell.
+    Fail paths: exit 1 -> tony-dell job-health-sweep -> job-auto-health
+    card (survives board-api loss, same dead-man pattern as
+    backup-heartbeat-watchdog); plus best-effort board-api /inbox alert
+    naming the stale table with 6h suppression
+    (~/.local/state/db-freshness-watchdog.json). DBFW_MAX_AGE_MIN /
+    DBFW_NO_ALERT / DBFW_PG_CONTAINER env overrides for testing.
+  - ssot.jobs.yml — db-freshness-watchdog declared on tony_dell,
+    every 30min, timeout 2m, emit_run.
+  - systemd/generated/tony_dell/db-freshness-watchdog.{service,timer}
+    rendered; docs/ssot/generated/jobs.tony_dell.yml catalog re-rendered.
+
+verification: |
+  (a) Fresh rows on schedule — verified by surface on tony-dell
+      postgres (chaba-postgres-16): max(timestamp) was 2026-12-07
+      04:47 before; after running the new snapshot against the real
+      production wrapper it is 2026-12-18 11:30 with 4741 rows
+      (132-service full sweep + critical ticks).
+  (b) get_health_status last_checked — was ~422min 'stale' for all 132
+      services due to the TZ parse bug; after the type-parser fix,
+      0/132 services older than 60min (sample: Caddy
+      2026-12-18T11:28:27Z).
+  (c) Watchdog — `DBFW_MAX_AGE_MIN=0` -> rc=1 FAIL naming
+      health_checks; `DBFW_PG_CONTAINER=nonexistent` -> rc=1
+      'unreadable'; normal run -> rc=0 '1 table(s) fresh'. The natural
+      stale->fresh transition during this session was the live
+      violation/pass demonstration. Units rendered + committed;
+      install post-merge:
+      `python3 scripts/render-jobs.py --host tony_dell
+      --ids db-freshness-watchdog --install`
+  (d) audit-hosts.py --host tony-omen and --host tony-dell both ran;
+      only expected delta from this change is 'Expected service missing:
+      db-freshness-watchdog.{timer,service}' on dell (declared,
+      awaiting post-merge install). All other deltas are pre-existing
+      host drift already tracked by fleet-health/drift-audit.
+
+notes: |
+  - The ~120 identical stale inbox alerts were noise from frozen rows,
+    not 120 incidents — worth remembering when triaging focus-inbox
+    health-alert clusters.
+  - Post-deploy cadence on tony-omen: first tick after repo-sync runs
+    full (no full_at in omen's state file), then critical-only until
+    55min elapses. Until the chaba-tony-dell mirror syncs the new
+    server.js (hourly), critical_only is ignored -> full checks every
+    15min (~60s each) — heavy but harmless and self-corrects.
+  - LiteLLM LLM Gateway is genuinely in error state (real finding from
+    the first fresh full sweep) — inbox alert posted 2026-12-18 11:26Z;
+    separate from this card's scope.
