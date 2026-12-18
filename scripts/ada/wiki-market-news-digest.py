@@ -325,7 +325,10 @@ def publish_desk_index(board_api, leaf_title):
     try:
         r = _post_json(board_api + "/wiki/page", {
             "title": DESK_ROOT, "wikitext": wikitext, "from": "wiki-market-news-digest",
-            "summary": "Markets desk rollup (wiki-market-news-digest)"})
+            "summary": "Markets desk rollup (wiki-market-news-digest)",
+            # OPS-2450: door-side readback markers — a stored revision
+            # missing these fails the write loudly.
+            "markers": ["= Markets =", "Category:News/Desks/Markets"]})
         print(f"desk rollup {DESK_ROOT}: {r.get('message')}")
         return r
     except Exception as e:
