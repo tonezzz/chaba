@@ -1,7 +1,7 @@
 id: gdrive-s2g-mirror-copies-only-latest-sna-ab6210
 title: gdrive s2g mirror copies only latest snapshot — home tier (65G) never leaves sdb
-column: backlog
-updated: 2026-12-18 16:31
+column: doing
+updated: 2026-12-18 16:35
 brief: 'Found during backup-second-copy-sdb (OPS-2402): restic-gdrive-mirror leg S2G runs `restic copy latest` per
   repo — latest always resolves to the DAILY critical snapshot (03:30), so the weekly home snapshot (Sun 02:00,
   ~65GiB = all of $HOME minus excludes) is NEVER mirrored to rclone:gdrive:chaba-restic/tony-dell. Same reason dell-restic-offsite-copy
@@ -59,10 +59,17 @@ comms:
 - at: 2026-12-18 16:31
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 1.28 > 0.75)'
+- at: 2026-12-18 16:35
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797585998
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-18 16:35
