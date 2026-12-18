@@ -1,7 +1,7 @@
 id: doc-archive-deploy-sh-missing-gmail-clie-e2be6a
 title: doc-archive deploy.sh missing gmail_client.py — next deploy would break the service
 column: done
-updated: 2026-12-18 16:19
+updated: 2026-12-18 18:07
 brief: ADA-2590 shipped gmail_client.py + /v1/gmail/* in doc_archive.py (commit 6ce5a3b8b39) but did NOT update
   stacks/idc01/doc-archive/deploy.sh — it still scp's only drive_client.py, doc_archive.py, mirror-to-ha-www.sh,
   requirements.txt. The next deploy.sh run would leave gmail_client.py behind and doc_archive.py's `from gmail_client
@@ -104,6 +104,13 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-160720-update-stacks-idc01-doc-archiv,
     branch dispatch/25691218-160720-update-stacks-idc01-doc-archiv on tony-dell'
+- at: 2026-12-18 18:07
+  from: chaba
+  text: 'REPO FIX LANDED (2026-12-18): commit 1511febed8b ''fix(doc-archive): ship gmail_client.py in deploy.sh
+    scp + Dockerfile''. Verified on the repo copy: deploy.sh scp list now ships drive_client.py, doc_archive.py,
+    gmail_client.py, mirror-to-ha-www.sh, requirements.txt (bash -n clean); Dockerfile COPY list includes gmail_client.py.
+    Live idc03 copy already manually deployed with both files; /v1/gmail/profile returned the real mailbox earlier.
+    Card can move toward done once the done-chain (smoke tag et'
 action:
   type: dispatch
   repo: chaba
