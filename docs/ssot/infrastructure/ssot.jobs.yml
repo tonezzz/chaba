@@ -6300,35 +6300,31 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     set-stock-jobs-pit-review) — keep as trend-state display, not
     alpha.'
 - id: set-factor-paper
-  name: SET momentum-factor paper-trade (PIT universe) — daily OOS refresh
+  name: SET PIT stocks refresh — daily set_pit_stocks upsert (mom6 legs retired)
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 07:30:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_set_pit_stocks.py --refresh >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_pit_factor_paper.py --index SET50 --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_pit_factor_paper.py --index SET50 --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_pit_factor_paper.py --index SET50 --score mom6 --from 2026-12-12 --tag oos-liqgate --min-turnover 50000000 >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_set_pit_stocks.py --refresh >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy / set-stock-jobs-pit-review
-    — forward OOS evidence for the momentum factor on the TRUE
-    point-in-time universe (live/set_pit_factor_paper.py: eligible set
-    = index membership AS OF each rebalance from
-    data/set_constituents_pit.csv; prices from data/set_pit_stocks/,
-    refreshed daily by the chained fetch_set_pit_stocks.py --refresh —
-    year-zip upsert, same convention as set-stock-screen). Switched
-    2026-12-14 from set_factor_paper.py (current-SET50-only) after the
-    PIT bake-off (master 900955b46fe): the old insample benchmark
-    +183%/sharpe 0.58 was ~7x survivorship-inflated — honest PIT mom6
-    insample is +28.9%/sharpe 0.22 (SET50) and NO stock-level factor
-    survives PIT (mom12/mom12-1/momvol/lowvol all negative; lowvol
-    even loads on soon-to-delist names). OOS tags from 2026-12-12 keep
-    accumulating forward — now PIT-correct for index-review membership
-    changes and delistings inside the window. The oos-liqgate variant
-    (OPS-2284) applies the PIT trailing-252d median-turnover >=50M gate
-    per rebalance. Ledgers:
-    ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv —
-    insample rows rewritten once under the PIT universe (expected
-    step-down vs the old inflated series, not a regression). Runs
-    after set-stock-screen (07:20) which warms the shared year zip.'
+    — STRIPPED 2026-12-18 (OPS-2589 / card
+    ops-mom6-legs-strip-set-factor-paper): the three
+    set_pit_factor_paper.py --score mom6 legs
+    (insample/oos/oos-liqgate) removed after
+    edge-exhaust-mom6-pit-verify verdict RETIRE (Tony-confirmed
+    2026-12-15 — cost-fragile ~0.22%/side breakeven, only 1/48
+    perturbation cells positive, walk-forward picks lose, edge
+    donated in bear regimes). Job is now fetch-only:
+    fetch_set_pit_stocks.py --refresh remains the ONLY daily updater
+    of data/set_pit_stocks/ (year-zip upsert, same convention as
+    set-stock-screen) which set-sector-paper depends on. mom6 ledgers
+    ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_mom6.csv +
+    summaries are frozen at their last run — retained for provenance;
+    vi-scoreboard still lists them as last-known state. Job id kept
+    for unit/timer continuity. Runs after set-stock-screen (07:20)
+    which warms the shared year zip.'
 - id: set-sector-paper
   name: SET sector-momentum paper ledger — monthly mark-only refresh
   host: tony_dell
