@@ -1,7 +1,7 @@
 id: fleet-jobs-chronic-failure-triage
 title: 'Fleet digest: split new vs chronic job failures; auto-card chronic (>7d) offenders'
-column: doing
-updated: 2026-12-18 13:41
+column: review
+updated: 2026-12-18 13:42
 brief: '2026-12-18: jobs failing=76 but top offenders are chronic — doc-mirror@con01 consec=32, log-shipper@mn01
   consec=29, log-shipper@tony-dell consec=28 (+timer-no-next-elapse). Chronic failures roll up as noise and never
   get fixed.'
@@ -55,9 +55,25 @@ comms:
     on recovery). Also fixed frozen consec/last_error state for continuing failures. 46 tests pass; live --check
     shows 9 chronic incl doc-mirror@con01 consec=32. Commit 4207419 on dispatch branch + outcome doc 851993c. Trail:
     docs/ssot/jobs/monitoring/2026-12-18-fleet-jobs-chronic-'
+- at: 2026-12-18 13:42
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261218-132815-in-scripts-chaba-fleet-status-/transcript.json
+    | devin-task-20261218-13281'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 13:42
+  from: chaba
+  text: pushed dispatch/20261218-132815-in-scripts-chaba-fleet-status- to origin
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797575243
   task_class: report_triage
   executor: claude
@@ -66,6 +82,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261218-132815-in-scripts-chaba-fleet-status-
+  result: 'exit=0 e/devin-dispatch/tasks/20261218-132815-in-scripts-chaba-fleet-status-/transcript.json | devin-task-20261218-132815-in-scripts-chaba-fleet-status-.service:
+    Consumed 1min 32.804s CPU time over 13min 5.519s wall clock time, 521.3M memory peak.'
+  verified: false
 claim:
   since: 2026-12-18 13:27
-  session: 20261218-132815-in-scripts-chaba-fleet-status-
+review_kind: verify
