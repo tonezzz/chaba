@@ -1,0 +1,23 @@
+id: board-api-priority-edit-door
+title: 'board-api: admit priority in /card-set (or new door) — priority is create-time-only today'
+column: backlog
+updated: 2026-12-18 13:47
+brief: 'Found 2026-12-18: claim order in dispatch_repos.py respects card.priority (high>medium>low + starve escape),
+  but no board-api write door can change priority on an existing card — /card is create-only, /card-set admits only
+  lane|executor|model|tags|paid_approved. Consequence: cannot deprioritize noise cards (e.g. timer-alerts at priority:high)
+  or promote stuck work without hand-editing served-checkout YAML (violates single-writer). Fix: add priority to
+  /card-set admitted fields with PRIORITIES validation, or a dedicated /priority door. Small change in do_card_set
+  (~line 3925).'
+priority: low
+spec: 'Add priority editing to board-api. Preferred: extend do_card_set admitted set with priority (validate against
+  PRIORITIES high|medium|low). Alternative: POST /priority {id, priority}. Must refuse on running/claimed cards
+  same as other routing fields. Update the /card-set docstring + ssot.board-api door docs.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: KNB-0080
+comms:
+- at: 2026-12-18 13:47
+  from: devin
+  text: card captured via board-api
