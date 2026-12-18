@@ -1,0 +1,55 @@
+title: Incident->analog matcher + wave-riding playbook (OPS-2559)
+subtitle: Dispatch 2026-12-18 (card ops-incident-analog-matcher)
+icon: chart
+
+context:
+  card: ops-incident-analog-matcher
+  ref: OPS-2559
+  depends_on:
+    - OPS-2558 (geopolitical catalog + H1-H7 — STILL BACKLOG, adapter wired)
+    - OPS-2490 tech-shock catalog (done)
+    - fdi-sector-impact catalogs (done)
+    - OPS-2525 group registry docs/ssot/trading/groups.yaml (done)
+  files:
+    - experiments/incident-matcher/matcher.py
+    - experiments/incident-matcher/theories.yml
+    - experiments/incident-matcher/run_backtest.py
+    - experiments/incident-matcher/entry_timing.py
+    - experiments/incident-matcher/fetch_us_prices.py
+    - experiments/incident-matcher/playbooks.yml
+    - experiments/incident-matcher/README.md
+    - docs/reports/incident-analog-matcher-2026-12-18.md
+
+report:
+  status: done
+  completed_at: "2026-12-18"
+  summary: >-
+    Built the analog event matcher end-to-end and ran the first
+    walk-forward backtest. Pipeline: OPS-2558-schema fingerprint ->
+    k-NN analogs over strictly-earlier events -> per-(pattern,
+    instrument-group) PROVED gate on trailing resolved outcomes ->
+    sector_map basket / role-ticker positions -> entry t0+lag, exit
+    +exit_td. 197 cataloged events (96 tech-shock US, 29+9 FDI,
+    58 MOC-trade TH, 5 news) -> 1,320 candidates -> 115/1,151 cells
+    proved -> 163 trades on 78 events. Per-event mean +0.57% net
+    excess, hit 62.8%, regime-dependent (2021-22 negative). Verdict:
+    mechanically validated, economically thin — paper-track only.
+    Paper-forward cells: fdi-th-inbound-fade x power basket
+    (+2.67%/trade t=3.11 hit 90%, placebo edge +8.5%) and
+    ts-announcer-fade US (+1.91%, placebo edge +2.9%). Killed
+    honestly: ts-peer-long (-1.26% walk-forward — CAR edge does not
+    survive t0+1 entry), macro-th-surprise both directions (gross
+    edge < 0.7% TH round-trip cost), ts-supplier-long (beta not
+    alpha, placebo edge +0.2%). Wave rules measured: longs must
+    enter <=t0+1 (edge decays ~60% by lag2); fades enter t0+1 and
+    ride ~+20d. OPS-2558 geopolitical catalog still pending —
+    adapter contract documented at
+    experiments/incident-matcher/catalog/geopolitical_events.jsonl.
+
+verify: >-
+  cd experiments/incident-matcher && python3 run_backtest.py
+  --placebo 5 && python3 entry_timing.py — regenerates
+  data/backtest_results.json, trades_taken.jsonl, playbooks.yml.
+  TH prices read from $INCIDENT_MATCHER_TH_DATA (default
+  ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data on
+  tony-dell); US prices via fetch_us_prices.py (Yahoo, gitignored).
