@@ -1,7 +1,7 @@
 id: yomi-thai-search-verification
 title: Verify yomi MCP Thai search — FTS5 tokenizer may silently miss Thai content
-column: doing
-updated: 2026-12-19 02:17
+column: review
+updated: 2026-12-19 02:18
 priority: medium
 spec: 'Found 2026-12-14 while adding fanout src_yomi: ~/.local/share/yomi/search-index.db on tony-dell has messages_fts
   as plain FTS5(search_text) with the default unicode61 tokenizer — Thai has no spaces so each space-delimited run
@@ -113,26 +113,28 @@ comms:
 - at: 2026-12-19 02:17
   from: chaba
   text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 02:18
+  from: con01
+  text: 'finished (ok): exit=0 4-while-adding-.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-020746-found-2026-12-1'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797618869
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261219-013401-found-2026-12-14-while-adding-.service: Failed with result ''exit-code''.
-    | devin-task-20261219-013401-found-2026-12-14-while-adding-.service: Consumed 3.535s CPU time over 4.337s wall
-    clock time, 249.8M memory peak.'
+  result: 'exit=0 4-while-adding-.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-020746-found-2026-12-14-while-adding-/transcript.json
+    | devin-task-20261219-020746-found-2026-12-14-while-adding-.service: Consumed 21.110s CPU time.'
   last_failure: 'exit=1 evin-task-20261219-013401-found-2026-12-14-while-adding-.service: Failed with result ''exit-code''.
     | devin-task-20261219-013401-found-2026-12-14-while-adding-.service: Consumed 3.535s CPU time over 4.337s wall
     clock time, 249.8M memory peak.'
   runner: con01
   task_id: 20261219-020746-found-2026-12-14-while-adding-
+  verified: false
 claim:
   since: 2026-12-19 02:06
-  session: 20261219-020746-found-2026-12-14-while-adding-
 requests:
 - id: yomi-thai-keyword-search-is-verified-deg-5757fc
   ask: 'Yomi Thai keyword search is verified degraded: search-index.db messages_fts uses FTS5 unicode61 which cannot
@@ -149,3 +151,4 @@ requests:
   - 'Upstream patch: contribute the tokenizer fix to the upstream yomi project instead of forking'
   suggested: 'Card a yomi-repo fix: rebuild messages_fts with trigram/bigram tokenizer + LIKE fallback for <3-char
     terms (recommended — fixes all MCP consumers incl. Ada)'
+review_kind: verify
