@@ -1,0 +1,20 @@
+id: devin-sandbox-partial-containment-acp-review-blocked
+title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
+column: backlog
+updated: 2026-12-18 21:03
+brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
+  --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
+  stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
+  ACP review agent (devin acp --agent-type review) on tony-omen: handshake ok, session/new stalls in MCP warm-up
+  (>180s); summarizer agent creates and completes a session fine, so plumbing works and the stall is review-agent
+  specific. No cloud quota used; SWE-2.1 base '
+priority: medium
+spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with a /tmp-sharing caveat (or add tmpfs/private-tmp
+  to the bwrap profile); (b) unblock the ACP review agent (reduced MCP config for review type or fix its warm-up)
+  - it could become a free independent reviewer for merge-sweep/QC; (c) if adopted, wire hooks PreToolUse/PostToolUse
+  next per the feature-gap report devin-feature-gap-2026-12-18.md.'
+ref: DEV-1709
+comms:
+- at: 2026-12-18 21:03
+  from: tony
+  text: card captured via board-api
