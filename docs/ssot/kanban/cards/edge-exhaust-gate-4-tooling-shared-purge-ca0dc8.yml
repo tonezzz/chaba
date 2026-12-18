@@ -1,0 +1,30 @@
+id: edge-exhaust-gate-4-tooling-shared-purge-ca0dc8
+title: 'Edge-exhaust gate-4 tooling: shared purged/embargoed walk-forward harness'
+column: backlog
+updated: 2026-12-18 15:24
+brief: Gate 4 of the edge-exhaust order requires purged/embargoed walk-forward + deflated-Sharpe for every candidate.
+  DSR half is done and encoded in strategy-registry.json (register-before-score, trials counter, DSR>=0.95 bar).
+  The walk-forward half exists only as copy-pasted research code inside experiments/gold-thb-usd-causality/research/mai_dual_mom_edge_exhaust.py
+  and mom6_pit_stress.py — every future candidate (sector-mom12-ls is next) re-implements it, and TRL stage-5 STRESS
+  artifacts need a walk_forward metric from a canonical implementation.
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- research
+- backtest
+- tooling
+spec: 'Repo: chaba. Build a shared purged/embargoed walk-forward utility for book-level strategy sims (candidate
+  home: experiments/trading-strategy-eval/walkforward_purged.py or scripts/). Requirements: (1) configurable train/test
+  windows with purge gap >= max label horizon and embargo; (2) parameter-selection callback so each study plugs
+  its own grid (reference impls: trailing-5y select -> next-1y test roll in mai_dual_mom_edge_exhaust.py, trailing-3y
+  -> next-1y in mom6_pit_stress.py); (3) emits a standard metrics block compatible with TRL stage-5 artifact schema
+  (docs/ssot/trading-lifecycle.yml, metric path walk_forward) AND a JSON artifact under docs/reports/<study>/; (4)
+  retrofit-proof: refactor is NOT required — new code may import/copy the proven logic; (5) unit test on synthetic
+  data proving no train/test label overlap. Report docs/reports/edge-exhaust/walkforward-harness-<date>.md. Do NOT
+  touch live ~/set-eval or ~/gold-eval paper ledgers.'
+ref: OPS-0108
+comms:
+- at: 2026-12-18 15:24
+  from: tony
+  text: card captured via board-api
