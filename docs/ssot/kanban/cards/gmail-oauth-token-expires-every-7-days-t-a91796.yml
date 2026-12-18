@@ -1,7 +1,7 @@
 id: gmail-oauth-token-expires-every-7-days-t-a91796
 title: Gmail OAuth token expires every ~7 days (Testing-mode consent) — add freshness monitor + publish-app decision
 column: doing
-updated: 2026-12-18 17:11
+updated: 2026-12-18 17:18
 brief: 'scripts/ada/gmail-auth.py warns: GCP OAuth consent screen is still in Testing status, so the ada-gmail-token.json
   refresh token dies after 7 days. This already caused the 2026-12-13 outage and will recur silently until someone
   notices gmail is broken. Token is consumed by scripts/gmail.py + scripts/ops/gmail-*.py on tony-dell/idc03 and
@@ -197,6 +197,13 @@ comms:
     active, next 06:51). Remaining gap: tony_dell leg declared but units not installed (deploy-window skips card
     — no verify.deploy_hosts; converge-check would get it tomorrow 07:17). Installing dell leg now + live-verifying
     both hosts.'
+- at: 2026-12-18 17:18
+  from: devin
+  text: 'DONE (dispatch 20261218-170505, con01, commits 5fc9a7d0b6f + 7b8aefb5113). This was a re-dispatch of already-merged
+    work (345af4ae) — the only real gap was the tony_dell install leg: deploy-window skips this card (no verify.deploy_hosts)
+    and converge-check would not have run until 07:17. Installed via ansible jobs-units-converge --limit tony-dell
+    (check-diff showed it was the ONLY drift in 148 timers); timer active 17:14, next elapse Sat 06:58. VERIFIED
+    both hosts: live probe ok/token refreshes '
 action:
   type: dispatch
   repo: chaba
