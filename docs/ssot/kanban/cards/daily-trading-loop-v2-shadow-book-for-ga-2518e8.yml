@@ -1,0 +1,48 @@
+id: daily-trading-loop-v2-shadow-book-for-ga-2518e8
+title: Daily trading loop v2 — shadow book for gated strategies, plan→paper positions, distance-to-trigger
+column: backlog
+updated: 2026-12-18 13:43
+tags:
+- trading-strategy-eval
+- daily-loop
+- v2
+- shadow-book
+spec: 'Follow-up to OPS-2640 Phase 1 (merged: daily_loop.py + trading-daily-brief.timer 08:45 + trading-daily-reconcile.timer
+  17:30 on tony-dell; journal kinds plan/reconcile/marks; verified live 2026-12-17/18 with ChabaGold posts msg_ids
+  27/29/30/32). Review of real journal output found three gaps:
+
+
+  1. EMPTY SCOREBOARD DURING FLAT — every active strategy is regime-gated off ~43% of months, so reconcile produces
+  zero scored evidence. FIX: shadow book — each day mark what each gated strategy WOULD hold (ungated ledger variant
+  / counterfactual positions from live/set_sector_paper.py machinery + set_paper_trade.py oos ledgers), append as
+  journal kind=shadow-position or extend plan detail; brief shows shadow NAV + hypothetical P&L so FLAT days become
+  measurement days.
+
+
+  2. PLANS NEVER BECOME POSITIONS — a ''buy'' plan has no tracked hypothetical entry, so execution realism is unmeasured.
+  FIX: plan→paper-position bridge — when a plan is non-flat, auto-open shadow positions at next-session open using
+  set_intraday 1h bars (<sym>_bk_1h.csv, ^SET.BK->set_bk) for realistic fills; reconcile marks them like real positions.
+  Respect cost model sf.COST conventions.
+
+
+  3. FLAT DAYS LOW-INFORMATION — FIX: distance-to-trigger metrics in every brief — SET needed % move for mom6 to
+  flip positive, days to next month-end rebalance, current gate value vs threshold, per-strategy ''what would un-gate
+  this''.
+
+
+  All changes in experiments/trading-strategy-eval/daily_loop.py (+shadow_alerts.py only if needed); field ownership
+  rules apply (loop_state.json daily_loop-owned, state.json shadow-alerts-owned); ChabaGold via tg_send.send_gold_bot
+  on material outputs only (noise policy); idempotent /publish keys; timers already exist — extend modes, no new
+  units unless needed.
+
+
+  Deliverable: updated timers firing with v2 outputs evidenced in journal + ChabaGold + comms; docs/reports/ note
+  if behavior changes are user-visible.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-0079
+comms:
+- at: 2026-12-18 13:43
+  from: tony
+  text: card captured via board-api
