@@ -1,7 +1,7 @@
 id: ansible-declare-idc02-doc-archive-url-opencode-binary
 title: Declare today's idc02 host-local edits in ansible (DOC_ARCHIVE_URL, OPENCODE_BINARY, gmail-gdrive skill)
 column: doing
-updated: 2026-12-18 16:18
+updated: 2026-12-18 16:19
 brief: '2026-12-18 hand edits on idc02 are undeclared and will drift: (1) DOC_ARCHIVE_URL in ~/.config/secrets/ada-lab.env
   fixed to http://100.102.134.91:11025 via sed — the secrets role renders env files from host_vars/idc02/secrets-config.yml
   + vault.yml, so a converge may revert it or the vault may still hold the dead idc01 IP 100.74.146.0; (2) OPENCODE_BINARY
@@ -42,6 +42,7 @@ action:
   executor: devin
   runner: tony-dell
   attempts: 1
+  task_id: 25691218-161913-1-ansible-inventory-host-vars-
 comms:
 - at: 2026-12-18 16:01
   from: chaba
@@ -83,6 +84,17 @@ comms:
 - at: 2026-12-18 16:18
   from: tony-dell
   text: claimed
+- at: 2026-12-18 16:19
+  from: chaba
+  text: started devin-task-25691218-161913-1-ansible-inventory-host-vars- on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 16:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): Card premise "idc02 live file absent" was stale within hours — a parallel
+    dispat; `secrets-converge --check -e secrets_apply=true --diff` is the zero-write way to; ansible.cfg `vault_password_file`
+    is mandatory even for --syntax-check-adjacent ; mn01 has no ansible-core and no vault password file; live playbook
+    verification ; no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host; Card premise
+    was ~50% stale: always diff live ~/.local/bin co'
 ref: SEC-0114
 claim:
   since: 2026-12-18 16:18
+  session: 25691218-161913-1-ansible-inventory-host-vars-
