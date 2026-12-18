@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: doing
-updated: 2026-12-18 10:36
+updated: 2026-12-18 10:37
 priority: high
 tags:
 - timer-alert
@@ -1443,6 +1443,13 @@ comms:
   from: devin
   text: 'attempt re-run: re-verifying runner-agent deploy on idc02 + ada-ocb-eval journal (prior run 09:45 DONE/verified
     09:52, re-queued 10:31)'
+- at: 2026-12-18 10:37
+  from: devin
+  text: 'DONE (re-verify): runner-agent.py on idc02 matches repo (md5 58c46f53, deployed 09:45). Journal root cause
+    confirmed live: ada_ssot_get -> MDDB CMS idc03:11027 Connection refused. mddb-cms was wedged (writes 45min timeouts),
+    now DOWN for ad-hoc -compact-db of the 74G mddb.db (started 10:30, output 2.6G, crash-looping on bolt lock —
+    expected until swap+restart). Eval will keep failing until CMS is back; next run ~12:20 likely still 9/10 —
+    not a new defect. Follow-up card ada-ocb-eval-flake-ssot-c'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
