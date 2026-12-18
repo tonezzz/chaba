@@ -250,19 +250,19 @@ services:
     service: litellm.service
     expected_state: active
     timeout: 5
+    host: idc02
     category: datastore
     profiles:
       - home
       - mobile
-    note: "Single LLM API point on idc03 — tailnet-only bind
-      (100.102.134.91:4000). Virtual keys + Postgres spend ledger
-      (litellm-db sidecar, loopback-only). Routing table SSOT:
-      docs/ssot/infrastructure/ssot.llm-gateway.yml"
+    note: "Single LLM API point on idc02 — tailnet-only bind
+      (100.123.163.11:4000, /health/liveliness). Virtual keys + Postgres
+      spend ledger (litellm-db sidecar, loopback-only). Routing table
+      SSOT: docs/ssot/infrastructure/ssot.llm-gateway.yml"
     verification:
-      - "Check service: ssh idc03 systemctl --user status litellm.service litellm-db.service"
-      - "Test health: curl -s http://100.102.134.91:4000/health/liveliness"
-      - "Check logs: ssh idc03 journalctl --user -u litellm.service --since '-1h'"
+      - "Check service: ssh idc02 systemctl --user status litellm.service litellm-db.service"
+      - "Test health: curl -s http://100.123.163.11:4000/health/liveliness"
+      - "Check logs: ssh idc02 journalctl --user -u litellm.service --since '-1h'"
     recovery_actions:
-      - "Restart: ssh idc03 systemctl --user restart litellm.service"
+      - "Restart: ssh idc02 systemctl --user restart litellm.service"
       - "OR key rotation also restarts this (rotate-or-key.sh)"
-    host: idc03
