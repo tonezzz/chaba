@@ -1,0 +1,42 @@
+id: efficient-queue-planning-standard
+title: 'Standardize efficient queue planning: collision-check + waves + inline triage as a repo norm'
+column: backlog
+updated: 2026-12-18 13:28
+brief: '2026-12-18 live case: batch-queued 5 improvement cards using collision analysis (SYS-0065/0066 same-file
+  fleet-status.py sequenced; 0067+0069 parallel-safe ansible wave; kk-mac investigation kept inline). Worked well
+  — codify it.'
+priority: medium
+tags:
+- process
+- kanban
+- dispatch
+spec: 'Make the efficient-queue approach used 2026-12-18 a standard everywhere (Tony request):
+
+
+  1. SKILL: extend .devin/skills/card-ops-sweep/SKILL.md (or sibling skill) with a queue-planning section: extract
+  touched files/hosts from card specs -> collision matrix -> same-path cards sequenced (comms note ''queue after
+  X merges''), independent trees parallel wave, recurrence-preventers first, trivial read-only investigations (<~15min/one
+  host) run inline not dispatched. Mark intended order on the cards via comms.
+
+
+  2. OPTIONAL SCRIPT: scripts/board/queue-plan.py <card-ids...> — pull specs via board-api, regex-extract file paths
+  + hostnames, emit collision matrix + suggested waves. Only if batch-queueing proves frequent.
+
+
+  3. NORM: one line in AGENTS.md kanban-first/sweep-duty section: ''Batch-queueing >=2 cards requires a collision
+  check; same-path cards are sequenced or bundled; trivial investigations run inline.'' Pointer to the skill. This
+  is what makes it standard for Ada + all sessions.
+
+
+  4. ANSIBLE: not applicable to the skill/script itself (repo docs+code); if the script lands, no host changes needed.
+  Where the QUEUED CARDS themselves involve host config, ansible-first already applies per .agents/skills/ansible-first.
+
+
+  Reference case: SYS-0065/0066 (same-file sequence), SYS-0067+SYS-0069 (parallel ansible wave), kk-mac-disk-91
+  (inline). Done when: skill updated, AGENTS.md line present, and the next batch-queue in any session follows the
+  pattern.'
+ref: KNB-0076
+comms:
+- at: 2026-12-18 13:28
+  from: tony
+  text: card captured via board-api
