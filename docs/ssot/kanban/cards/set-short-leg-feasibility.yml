@@ -1,0 +1,94 @@
+id: set-short-leg-feasibility
+title: SET short-leg feasibility — unblock sector-mom12-ls + set-daily-gainer-ls
+column: backlog
+updated: 2026-12-18 12:14
+spec: 'Research dispatch, decision-memo output (not a backtest). Two registered candidates are parked on the same
+  unanswered question: can the SHORT leg actually execute in Thailand?
+
+
+  Candidates affected:
+
+  - sector-mom12-ls (registry candidate): short leg = bottom-tercile sectors / laggard names under the regime6m
+  gate.
+
+  - set-daily-gainer-ls (registry candidate, wave-2): short leg = dead-cat gainers (negative mom6 pops) — eval notes
+  these are the LEAST borrowable cohort.
+
+
+  Questions to answer with evidence (broker lists, SET rules, data we already have):
+
+  1. Short-sale list coverage: how many of the relevant cohorts (bottom-tercile sector names, dead-cat gainers)
+  are actually on the SET shortable list? We have set_constituents_pit.csv + set_pit_stocks/ — cross-reference against
+  the current/published short-sale lists.
+
+  2. CFD route: do Thai CFD brokers offer single-stock CFDs on SET names broadly enough to replicate the baskets?
+  Check instrument coverage vs the ~79-288 name universe.
+
+  3. ETF-pair route: which SET sector ETFs exist and do they map closely enough to the fine-sector baskets to substitute
+  for single-name shorts?
+
+  4. Borrow cost reality: typical Thai stock-borrow fees/rates vs the ~13-30bp edges these strategies need to clear.
+
+
+  Output: decision memo (docs/reports/set-short-leg-feasibility-2026-12-18.md or similar) ending in a recommendation
+  per candidate: CFD basket / ETF pair / long-only variant / drop. This memo is the input to Tony''s one-word decision
+  — do not pick for him, but DO mark a recommended option with reasoning.
+
+
+  Constraints: read-only research + public sources; no live trading anything; cite sources; where data is unavailable
+  say so explicitly rather than estimating.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797570850
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/set-short-leg-feasibility.json
+  target_host: idc02
+  lane_envelope:
+    id: set-short-leg-feasibility
+    card: set-short-leg-feasibility
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/set-short-leg-feasibility.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+comms:
+- at: 2026-12-18 12:14
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-18 12:14
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-18 12:14
+  from: devin
+  text: card captured via board-api
+ref: OPS-0073
