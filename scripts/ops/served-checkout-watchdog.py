@@ -35,9 +35,16 @@ fresh ref (fetch never touches the worktree; failure just means we
 measure against the last-known ref).
 
 Alert channel: board-api /inbox (same door as system-report-watchdog) —
-a deduped focus-inbox entry that surfaces in the daily brief. Dedupe
-per condition, at most once per --repeat-h (default 12h). Recovery is
-silent + journaled, matching the inbox's no-resolve semantics.
+a deduped focus-inbox entry that surfaces in the daily brief — PLUS a
+durable kanban card `served-checkout-watchdog` (card
+checkout-divergence-alarm-wiring, OPS-0084): /inbox is ephemeral and the
+2026-12 OPS-0084 divergence (258 behind / 1936 ahead, board-api serving
+pre-OPS-2612 code ~2 days) proved inbox-only alerting is not enough.
+The card lane dedupes on the active-condition fingerprint — a comment
+only when the condition SET changes; recovery posts one "recovered"
+comment and moves the card to done. Dedupe per condition, at most once
+per --repeat-h (default 12h) for the inbox leg. Recovery is silent +
+journaled on the inbox side, matching its no-resolve semantics.
 
 Exit 0 healthy, 1 when alerting (service-failure semantics so the unit
 shows in `systemctl --user failed` too).
@@ -48,6 +55,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -57,6 +65,8 @@ STATE = Path.home() / ".local/state/served-checkout-watchdog.json"
 GIT_TIMEOUT = 30
 LABEL = "Served checkout unhealthy — idc03 writer"
 TAGS = ["ops", "monitor", "served-checkout", "ops-1117"]
+CARD_ID = "served-checkout-watchdog"
+CARD_FROM = "chaba"
 
 
 def git(repo: Path, *args: str,
@@ -192,6 +202,190 @@ def file_inbox(text: str) -> bool:
         return False
 
 
+# ------------------------------------------------------------- card lane
+# Durable kanban card (card checkout-divergence-alarm-wiring): the inbox
+# entry is a daily-brief blip; the card is the board-visible artifact
+# that survives until the divergence is actually resolved. Pattern
+# mirrors scripts/ops/backup-freshness-watch.py.
+
+
+def api_get(path: str, timeout: int = 30):
+    """GET board-api. Returns (status, json|None, err)."""
+    try:
+        req = urllib.request.Request(
+            f"{BOARD_API}{path}",
+            headers={"User-Agent": "served-checkout-watchdog/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            try:
+                return r.status, json.loads(r.read() or b"{}"), ""
+            except Exception:
+                return r.status, {}, ""
+    except urllib.error.HTTPError as e:
+        try:
+            payload = json.loads(e.read() or b"{}")
+        except Exception:
+            payload = {}
+        return e.code, payload, str(payload.get("error") or e)
+    except Exception as e:
+        return 0, None, f"{type(e).__name__}: {e}"
+
+
+def api_post(path: str, body: dict, timeout: int = 30):
+    try:
+        req = urllib.request.Request(
+            f"{BOARD_API}{path}", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json",
+                     "User-Agent": "served-checkout-watchdog/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            try:
+                payload = json.loads(r.read() or b"{}")
+            except Exception:
+                payload = {}
+            return r.status, payload, ""
+    except urllib.error.HTTPError as e:
+        try:
+            payload = json.loads(e.read() or b"{}")
+        except Exception:
+            payload = {}
+        return e.code, payload, str(payload.get("error") or e)
+    except Exception as e:
+        return 0, None, f"{type(e).__name__}: {e}"
+
+
+def card_post(path: str, body: dict) -> bool:
+    st, payload, err = api_post(path, body)
+    if st == 200 and isinstance(payload, dict) and payload.get("ok"):
+        return True
+    sys.stderr.write(f"watchdog: card {path} failed: http {st}: "
+                     f"{err or payload}\n")
+    return False
+
+
+def card_comment(text: str) -> bool:
+    return card_post("/comment",
+                     {"id": CARD_ID, "from": CARD_FROM,
+                      "text": text[:900]})
+
+
+def card_state() -> str:
+    """'missing'|'open'|'done'|'error'."""
+    st, payload, _err = api_get(f"/card/{CARD_ID}")
+    if st == 404:
+        return "missing"
+    if st != 200 or not isinstance(payload, dict) or "card" not in payload:
+        return "error"
+    col = (payload.get("card") or {}).get("column") or "backlog"
+    return "done" if col == "done" else "open"
+
+
+def ensure_card(details: list[tuple[str, str]], metrics: dict) -> bool:
+    """Create (or reopen) the watchdog card. True when known-open."""
+    exists = card_state()
+    if exists == "missing":
+        conds = ", ".join(c for c, _ in details) or "unknown"
+        body = {
+            "id": CARD_ID,
+            "title": "Served checkout diverged on idc03 — services run "
+                     "non-master code",
+            "column": "review",
+            "review_kind": "triage",
+            "program": "chaba-ci",
+            "priority": "high",
+            "tags": ["ops", "served-checkout", "single-writer",
+                     "ops-1117", "ops-0084"],
+            "brief": ("Automated watchdog (scripts/ops/"
+                      "served-checkout-watchdog.py, hourly on idc03) "
+                      "found the single-writer checkout "
+                      "~/CascadeProjects/chaba-tony-dell diverged or "
+                      "otherwise unhealthy — kanban-commit pushes or "
+                      "git-safe-pull merges are not landing, so "
+                      "board-api and every served-path job run code "
+                      "that matches neither side (the OPS-0084 class: "
+                      "pre-OPS-2612 board-api served ~2 days). Resolve "
+                      "the checkout per git-safe-pull.sh / single-writer "
+                      "rules; the card auto-closes on recovery."),
+            "note": (f"Active conditions: {conds}. "
+                     f"Metrics: behind={metrics.get('behind')} "
+                     f"ahead={metrics.get('ahead')} "
+                     f"dirty={metrics.get('dirty')} "
+                     f"unmerged={metrics.get('unmerged')}. "
+                     "Generated by served-checkout-watchdog — deduped "
+                     "on the condition fingerprint."),
+            "help": ("On idc03: `cd ~/CascadeProjects/chaba-tony-dell && "
+                     "git status` — look for MERGE_HEAD/rebase dirs, "
+                     "then follow scripts/git-safe-pull.sh rescue "
+                     "flow. kanban-commit.timer must be able to pull "
+                     "AND push; check its journal for git-safe-push "
+                     "failures."),
+            "text": "auto-card from served-checkout-watchdog",
+            "from": CARD_FROM,
+        }
+        st, payload, err = api_post("/card", body)
+        if st == 200 and isinstance(payload, dict) and payload.get("ok"):
+            return True
+        if "already exists" in str(err or payload):
+            return True
+        sys.stderr.write(f"watchdog: card create failed: http {st}: "
+                         f"{err or payload}\n")
+        return False
+    if exists == "done":
+        st, payload, err = api_post("/action", {
+            "id": CARD_ID, "do": "move", "column": "review",
+            "reason": "served checkout diverged again — reopening",
+            "from": CARD_FROM})
+        if st == 200 and isinstance(payload, dict) and \
+                payload.get("ok"):
+            return True
+        sys.stderr.write(f"watchdog: card reopen failed: http {st}: "
+                         f"{err or payload}\n")
+        return False
+    return exists == "open" or exists == "error"
+
+
+def close_card() -> bool:
+    """Recovery: comment + move to done (best-effort both legs)."""
+    ok = card_comment(
+        "served-checkout-watchdog: recovered — checkout metrics back "
+        "inside thresholds. Auto-closing.")
+    st, payload, err = api_post("/action", {
+        "id": CARD_ID, "do": "move", "column": "done",
+        "reason": "served checkout healthy again",
+        "from": CARD_FROM})
+    if not (st == 200 and isinstance(payload, dict)
+            and payload.get("ok")):
+        sys.stderr.write(f"watchdog: card close failed: http {st}: "
+                         f"{err or payload}\n")
+        ok = ok and False
+    return ok
+
+
+def sync_card(problems: list[tuple[str, str]], metrics: dict,
+              st: dict) -> None:
+    """Card lane deduped on the active-condition fingerprint — a comment
+    only when the SET of conditions changes, create/reopen on first
+    sight, close on full recovery. card_fp advances only when the board
+    write fully lands, so a board-api outage retries next run instead
+    of silently swallowing the alert."""
+    fp = "+".join(sorted(c for c, _ in problems)) or "clean"
+    if fp == st.get("card_fp"):
+        return
+    if problems:
+        detail = "; ".join(d for _, d in problems)
+        if ensure_card(problems, metrics) and card_comment(
+                f"served-checkout-watchdog: active conditions "
+                f"[{fp}]. {detail} Metrics: behind={metrics.get('behind')} "
+                f"ahead={metrics.get('ahead')} dirty={metrics.get('dirty')} "
+                f"unmerged={metrics.get('unmerged')} on {SERVED}. Hourly "
+                "watchdog — this card updates only when the condition "
+                "set changes and closes on recovery."):
+            st["card_fp"] = fp
+    elif st.get("card_fp") and st["card_fp"] != "clean":
+        if close_card():
+            st["card_fp"] = fp
+    else:
+        st["card_fp"] = fp
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--served-dir", default=str(SERVED),
@@ -259,6 +453,12 @@ def main() -> int:
             st["conditions"][cond] = now
         print(f"ALERT: {detail}")
         rc = 1
+
+    if not args.no_alert:
+        try:
+            sync_card(problems, m, st)
+        except Exception as e:
+            sys.stderr.write(f"watchdog: card sync failed: {e}\n")
 
     if not problems:
         print(f"ok — behind={m['behind']} ahead={m['ahead']} "
