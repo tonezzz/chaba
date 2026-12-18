@@ -1,0 +1,25 @@
+id: doc-archive-deploy-sh-missing-gmail-clie-e2be6a
+title: doc-archive deploy.sh missing gmail_client.py — next deploy would break the service
+column: backlog
+updated: 2026-12-18 15:24
+brief: ADA-2590 shipped gmail_client.py + /v1/gmail/* in doc_archive.py (commit 6ce5a3b8b39) but did NOT update
+  stacks/idc01/doc-archive/deploy.sh — it still scp's only drive_client.py, doc_archive.py, mirror-to-ha-www.sh,
+  requirements.txt. The next deploy.sh run would leave gmail_client.py behind and doc_archive.py's `from gmail_client
+  import Gmail` would ImportError-crash the service. Manually deployed 2026-12-18 (scp'd both files to idc03:~/.local/share/doc-archive/,
+  restarted, verified /v1/gmail/profile returns the real mailbox) — this card is the durable fix.
+priority: high
+program: chaba-ci
+tags:
+- doc-archive
+- deploy
+- regression
+spec: 'Update stacks/idc01/doc-archive/deploy.sh: add gmail_client.py to the scp file list (and gmail_client to
+  any tests/verification step if present). Also audit whether doc-archive.container/quadlet path needs the same
+  file (Dockerfile COPY list). Verify: run deploy.sh --help/dry path or bash -n; confirm `bash -n deploy.sh` clean
+  and the scp line includes all 5 files. Optionally add a post-deploy curl check for /v1/gmail/profile expecting
+  401 (auth-enforced) rather than 404.'
+ref: DEV-0109
+comms:
+- at: 2026-12-18 15:24
+  from: devin
+  text: card captured via board-api
