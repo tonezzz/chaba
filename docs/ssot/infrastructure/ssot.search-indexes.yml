@@ -222,15 +222,17 @@ indexes:
     contains: >-
       one row per transaction parsed from statement PDFs + alert bodies —
       bank/account/dates/description/channel/counterparty/debit/credit/
-      balance/source/doc; ~8.9k rows (2026-12-14). Kasikorn deep history
-      2008->, other banks alert-sparse; bank refs in doc
-      (kbref:/kplusref:/ktbref:/ref:) are exact dedupe keys
+      balance/source/doc/currency; ~9.4k rows (2026-12). Kasikorn deep
+      history 2008->, other banks alert-sparse; bank refs in doc
+      (kbref:/kplusref:/ktbref:/ref:/ktc:/ppay:/kasset:) are exact
+      dedupe keys. currency col added OPS-2422 (ktc/paypal multi-ccy;
+      legacy rows THB)
     producer: >-
       scripts/ops/bank-tx-index.py inside bank-statement-harvest.timer
       (monthly, 5th 04:00 +07) chained after bank-pdf-index.py; dedicated
       parsers for kasikorn legacy+K-PLUS/krungthai/ttb/thanachart/bbl/
-      kkp/set alerts, generic fallback for the rest (OPS-2387, OPS-2422
-      tracks the unparsed remainder)
+      kkp/set/ktc/paypal/kasikornasset alerts, generic fallback for the
+      rest (OPS-2387, OPS-2422)
     query: >-
       ssh tony-dell scripts/ops/bank-tx.py income|expense|list|sql —
       or sqlite3 ~/bank-harvest/txns.db directly

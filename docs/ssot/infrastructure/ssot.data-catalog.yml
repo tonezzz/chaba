@@ -345,13 +345,14 @@ assets:
     schema:
       grain: one row per bank transaction (statement PDF or alert body)
       fields: [bank, account, posted_date, value_date, description, channel,
-               counterparty, debit, credit, balance, source(statement|alert), doc]
+               counterparty, debit, credit, balance, source(statement|alert), doc,
+               currency]
       time_field: posted_date
       dedupe: >-
-        statements on full tuple incl. balance; alerts on econ tuple —
-        bank-ref docs (kbref:/kplusref:/ktbref:/ref:) merge only on ref
-        match (OPS-2365)
-    volume: {hint: "~8.9k rows; kasikorn statements 2008-> + alerts; sparse elsewhere (2026-12-14)"}
+        statements on full tuple incl. balance; alerts on econ tuple +
+        currency — bank-ref docs (kbref:/kplusref:/ktbref:/ref:/ktc:/
+        ppay:/kasset:) merge only on ref match (OPS-2365, OPS-2422)
+    volume: {hint: "~9.4k rows; kasikorn statements 2008-> + alerts; ktc/paypal/kasikornasset alert parsers added 2026-12 (OPS-2422)"}
     sensitivity: confidential
     producer: >-
       scripts/ops/bank-tx-index.py inside bank-statement-harvest.timer

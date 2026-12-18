@@ -7,7 +7,9 @@ Usage:
   bank-tx.py list [--bank B] [--since D] [--until D] [--counterparty TEXT] [--limit N]
   bank-tx.py sql "SELECT ..."   — raw escape hatch
 
-Amounts in THB. Dates ISO (YYYY-MM-DD or YYYY-MM).
+Amounts are native currency — check the currency column (OPS-2422:
+ktc card spend and paypal rows can be USD/EUR/THB; legacy rows are
+THB). Dates ISO (YYYY-MM-DD or YYYY-MM).
 """
 import argparse, sqlite3, sys
 from pathlib import Path
@@ -70,7 +72,7 @@ def main():
     if a.source: cond.append("source = ?"); args.append(a.source)
     where = " AND ".join(cond) or "1=1"
     q(con, f"""SELECT posted_date, bank, account, description, channel,
-        counterparty, debit, credit, balance, source
+        counterparty, debit, credit, balance, source, currency
         FROM txns WHERE {where}
         ORDER BY posted_date DESC, credit DESC, debit DESC LIMIT ?""",
         args + [a.limit])
