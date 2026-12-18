@@ -1,0 +1,48 @@
+{
+ "card": "lab-set-foreign-flow-signal",
+ "date": "2026-12-18",
+ "verdict": "cross-sectional signal survives; no standalone rule survives costs",
+ "data": {
+  "flow": "monthly setmktstat CSV 1995-01..2026-11 (383 obs, gap-free); daily investor-type flow NOT publicly available historically (trailing ~5d only via set.or.th API, playwright required); forward collector committed",
+  "returns": "siamchart daily EOD -> EW sector baskets + indexes, monthly sums; split artifacts masked (|logret|>0.4 -> NaN, 40 member-days)"
+ },
+ "design": {
+  "features": ["net_int=(buy-sell)/(buy+sell)", "fz12/fz24 z-score", "mom3"],
+  "threshold": 1.5,
+  "episodes": "first month of contiguous signal runs only",
+  "horizons_months": [1, 3],
+  "lags": {"0": "enter end of signal month (optimistic)", "1": "enter +1m (publication-lag primary)"},
+  "placebo_primary": "circular flow shift k in [12,36], B=500",
+  "placebo_reference": "random months, 200/cell",
+  "family_cells": 272,
+  "bonferroni_alpha": 0.00018
+ },
+ "results": {
+  "n_bonf_survivors": 7,
+  "survivors": [
+   {"basket": "tourism", "z": "fz12", "direction": "buy", "h": 3, "lag": 1, "ep_n": 24, "mean_excess": 0.0719},
+   {"basket": "operations", "z": "fz12", "direction": "buy", "h": 3, "lag": 1, "ep_n": 19, "mean_excess": 0.0356},
+   {"basket": "estates", "z": "fz12", "direction": "buy", "h": 3, "lag": 1, "ep_n": 20, "mean_excess": 0.0459},
+   {"basket": "petrochem_utilities", "z": "fz24", "direction": "sell", "h": 3, "lag": 1, "ep_n": 18, "mean_excess": -0.0467},
+   {"basket": "petrochem_utilities", "z": "fz12", "direction": "sell", "h": 3, "lag": 1, "ep_n": 19, "mean_excess": -0.0410},
+   {"basket": "construction", "z": "fz12", "direction": "sell", "h": 1, "lag": 1, "ep_n": 22, "mean_excess": -0.0175},
+   {"basket": "telecom", "z": "fz24", "direction": "sell", "h": 1, "lag": 0, "ep_n": 18, "mean_excess": -0.0266, "fragile": "lag0 only"}
+  ],
+  "index_level": "NULL (SET/SET50/SET100/SETHD/banks/healthcare/logistics/suppliers/telecom)",
+  "strategies_net_of_costs": {
+   "electronics": {"net_sharpe": 0.361, "bench_set50_bh": 0.432, "plac_p90": 0.317, "verdict": "inside placebo, below bench"},
+   "SET": {"net_sharpe": -0.064}, "SET50": {"net_sharpe": -0.157},
+   "banks": {"net_sharpe": -0.053}, "power": {"net_sharpe": -0.101},
+   "petrochem_utilities": {"net_sharpe": -0.002}
+  },
+  "regime_interaction_h1c": "not supported — flow-sell in 6m-uptrend -> +0.9% excess (momentum dominates)"
+ },
+ "interpretation": "foreign net-buy intensity = risk-appetite coincident indicator; cross-sectional cyclicals-vs-SET content at 2-4m horizon; coincident not predictive-timing",
+ "artifacts": {
+  "script": "experiments/fdi-sector-impact/research/flow_study.py",
+  "collector": "experiments/fdi-sector-impact/research/fetch_set_investor_type.py",
+  "outputs": "experiments/fdi-sector-impact/data/flow_*.{csv,json} (gitignored)",
+  "report": "docs/reports/set-foreign-flow-2026-12-18.md"
+ },
+ "revisit": "~18-24mo accrued daily flow rows via collector, or a free historical daily source"
+}
