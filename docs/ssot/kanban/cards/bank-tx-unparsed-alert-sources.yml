@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
 column: doing
-updated: 2026-12-19 01:42
+updated: 2026-12-19 01:48
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -69,6 +69,17 @@ comms:
 - at: 2026-12-19 01:42
   from: devin
   text: picked up on tony-dell — reading bank-tx-index.py + real alert samples, then writing KTC/PayPal/KAsset parsers
+- at: 2026-12-19 01:48
+  from: devin
+  text: 'data survey done. KTC: 150 card-spend (137 THB / 12 USD / 1 ZAR — multi-currency!), 19 bill-pay (already
+    covered bank-side by KPLUS for <=2024-09; will record card-side credit to avoid double-count), 16 cash-advances
+    (debit card + credit KTB 9844968232). PayPal: ~180 txns multi-ccy (USD/THB/EUR/JPY). KAsset: 61 confirm emails,
+    bilingual TH+EN duplicate tables, types buy/sell/auto-redeem/switch-in/out. eToro: newsletters only, skip. Raising
+    currency-schema question before implementing.'
+- at: 2026-12-19 01:48
+  from: devin
+  text: 'raised request txns-schema-has-no-currency-column-and-t-64b431: txns schema has no currency column and
+    the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR; PayPal'
 action:
   type: dispatch
   status: running
@@ -82,3 +93,17 @@ action:
 claim:
   since: 2026-12-19 01:41
   session: 25691219-014224-three-alert-jsonl-sources-on-t
+requests:
+- id: txns-schema-has-no-currency-column-and-t-64b431
+  ask: 'txns schema has no currency column and the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR;
+    PayPal: USD/THB/EUR/JPY). How should currency be carried?'
+  status: open
+  at: 2026-12-19 01:48
+  from: devin
+  options:
+  - Add currency TEXT column (default THB) via guarded ALTER — honest model, consumers filter/group by it
+  - Channel tag instead (e.g. channel=alert-usd) — no schema change but conflates source+currency and breaks channel=alert
+    queries
+  - Store native amount, no currency marker — simplest, amounts silently mix
+  suggested: Add currency TEXT column (default THB) via guarded ALTER — honest model, consumers filter/group by
+    it
