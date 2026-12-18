@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: review
-updated: 2026-12-18 11:04
+updated: 2026-12-18 11:10
 priority: high
 tags:
 - timer-alert
@@ -1526,6 +1526,9 @@ comms:
   from: chaba
   text: 'merge-sweep: dispatch/20261218-104531-goal-redeploy-runner-agent-fro already in origin/master — marked
     verified (exit_code=0; outcome doc dispatch-outcome-20261218-104531-goal-redeploy-runner-agent-fro.md) — auto-closed'
+- at: 2026-12-18 11:10
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
@@ -1545,7 +1548,7 @@ spec: 'Goal: Redeploy runner-agent from repository to idc02 via scp and resume t
   done-condition: runner-agent.py is successfully copied to idc02 and the system journal for ada-ocb-eval.service
   is investigated.'
 action:
-  status: done
+  status: failed
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -1572,4 +1575,3 @@ auto_close:
   by: merge-sweep
   at: 2026-12-05 14:30
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-141617-goal-redeploy-runner-agent-fro.md
-awaiting_action: true
