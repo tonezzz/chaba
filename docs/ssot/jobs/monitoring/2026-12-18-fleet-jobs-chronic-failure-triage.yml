@@ -1,0 +1,97 @@
+title: fleet jobs chronic-failure triage — digest age-classes + job-chronic-* pin cards
+subtitle: card fleet-jobs-chronic-failure-triage / SYS-0065 (2026-12-18)
+icon: timer
+
+decision:
+  summary: >
+    The fleet-status digest showed 53-76 failing jobs as one
+    worst-first blob — chronic offenders (doc-mirror@con01 consec=32,
+    log-shipper@mn01 consec=29, log-shipper@tony-dell consec=28)
+    rolled up as noise and persisted for weeks inside the per-host
+    job-auto-health triage cards. Shipped two halves: fleet-status.py
+    now age-classes every failing job and renders 'chronic' first with
+    a !! marker; job-health-sweep.py pins each chronic offender as its
+    own job-chronic-<job>-<host> card so it cannot silently persist.
+  changes:
+    - id: fleet-status-render
+      detail: >
+        scripts/chaba/fleet-status.py jobs section. Collector keeps the
+        full first_seen ISO (was truncated to a bare date). New
+        job_age_class(): 'chronic' = consec>=20 OR first_seen older
+        than 7d; 'new' = first_seen <24h; 'aging' = the remainder
+        (incl. unparseable first_seen — no benefit of the doubt).
+        Render emits three groups worst-first within each: '!!
+        chronic (N) — pinned job-chronic-<job>-<host> cards:' (8 lines
+        + overflow), 'new (<24h) (N):' (4 + overflow), 'aging
+        (24h-7d or age n/a) (N), worst-first:' (2 + overflow), then a
+        per-host detail pointer. Each line shows 'since <date> (<age>)'
+        so the classification is visible, not just implied. Thresholds
+        mirror job-health-sweep.py's pin trigger — the digest's chronic
+        group IS the pinned set.
+    - id: chronic-pin-cards
+      detail: >
+        scripts/ops/job-health-sweep.py. After the existing board
+        writes each tick, every failing job is checked with is_chronic
+        (live verdict consec>=20 OR state first_seen >7d). Chronic
+        jobs get chronic_pin_card(): create job-chronic-<job>-<host>
+        (review/review_kind=triage, priority high, tags ops/jobs/
+        chronic/job-health-sweep/<host>, 'do not dispatch' note) on
+        first trip, reopen via move->review if a human closed it while
+        still chronic, and post one refresh comment per day
+        (request_id jhs-chronic-<host>-<cid>-<date> dedupes). The
+        chronic_card/chronic_ping fields in
+        ~/.local/state/job-health-sweep.json make hourly ticks ~1
+        board touch/day/pin; board errors leave flags set so the next
+        tick retries. chronic_unpin_card() closes the pin (do=close)
+        when the job recovers, drops below threshold, or leaves the
+        evaluated set — called from the recovered loop and the prune
+        loop so pins cannot leak open.
+    - id: state-freshen-fix
+      detail: >
+        Same file, same section: continuing failures only ran
+        sync_job_state at flip time, so consec/last_error/updated froze
+        for the whole episode — job-health-sweep.json (which
+        fleet-status.py renders) showed flip-time streaks, e.g.
+        job-health-sweep@tony-dell 'updated' stuck at 2026-12-07 while
+        last_run stayed hourly. A freshen loop now re-syncs every
+        still-failing job each tick (guarded on state=='failing' so
+        unannounced new failures still retry as new). first_seen is
+        preserved — episode clock unchanged.
+  rejected:
+    - id: per-host-blob-comment
+      detail: >
+        Considered just commenting chronic names onto the existing
+        job-auto-health-<host> cards — rejected: that is the status
+        quo that let offenders drown; dedicated cards are independently
+        visible, prioritizable, and auto-close on recovery.
+    - id: digest-side-board-writes
+      detail: >
+        Considered having fleet-status.py itself POST pin cards —
+        rejected: it runs on 3 render hosts (would need cross-host
+        dedup for creates/closes) and is a pure renderer by contract;
+        job-health-sweep already owns per-job state + board writes and
+        runs hourly per host with no races.
+  verify: >
+    python3 -m unittest tests.ops.test_job_health_sweep
+    tests.ops.test_fleet_status (46 tests). Live render check:
+    scripts/chaba/fleet-status.py --check shows '!! chronic (9)' with
+    doc-mirror@con01, chaba-system-report@con01, timer-health-converge,
+    ansible-audit-board, and job-health-sweep@<host> entries above the
+    'new (<24h)' and 'aging' groups. After merge + repo-sync, each
+    host's next hourly sweep creates job-chronic-* cards for its
+    chronic offenders (expect ~9 on first pass, incl. 5
+    job-health-sweep self-pins pending the timer-no-next-elapse
+    investigation noted below).
+
+notes: >
+  Found while verifying: job-health-sweep flags ITSELF
+  timer-no-next-elapse on all five hosts since ~2026-12-07, yet the
+  timer verifiably fires hourly (next elapse populated, state last_run
+  fresh, direct timer_problems() probe returns probs=[] interactively
+  AND under systemd-run --user). The flag reproduces only inside the
+  sweep service context — likely a probe-environment or load-related
+  false positive in timer_problems' `systemctl --user show` path
+  (empty props -> flagged). Not fixed here (scope); the chronic pins
+  will surface it as job-chronic-job-health-sweep-<host> cards, which
+  is the intended escalation. Worth a dedicated look at the sweep's
+  service env / CTL_TIMEOUT under 8-worker journal load.

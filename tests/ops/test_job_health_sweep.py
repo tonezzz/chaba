@@ -9,6 +9,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -412,6 +413,164 @@ class RunSweepBoardLifecycle(unittest.TestCase):
         paths = [c[0] for c in self.calls]
         self.assertIn("/action", paths)   # reopen move->review
         self.assertIn("/comment", paths)  # new-failure comment
+
+
+class ChronicPinCards(unittest.TestCase):
+    """job-chronic-<job>-<host> pin cards for >7d / consec>=20
+    failures (card fleet-jobs-chronic-failure-triage)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._old_state = mod.STATE
+        mod.STATE = Path(self.tmp.name) / "sweep-state.json"
+        self.calls = []
+        self.board = {}   # card_id -> 'missing'|'open'|'done'
+
+    def tearDown(self):
+        mod.STATE = self._old_state
+        self.tmp.cleanup()
+
+    def _fake_board(self):
+        def fake_post(path, body):
+            self.calls.append((path, dict(body)))
+            bid = body.get("id")
+            if path == "/card":
+                self.board[bid] = "open"
+            elif path == "/action" and body.get("do") == "close":
+                self.board[bid] = "done"
+            elif path == "/action" and body.get("do") == "move":
+                self.board[bid] = "open"
+            return True, "ok"
+
+        def fake_exists(cid):
+            return self.board.get(cid, "missing"), ""
+
+        return patch.object(mod, "post", fake_post), \
+            patch.object(mod, "card_exists", fake_exists)
+
+    def _verdict(self, consec=3, failing=True):
+        return {"id": "demo", "name": "demo",
+                "reasons": ["consecutive-failures:3"] if failing else [],
+                "unit": "demo.service", "consec": consec if failing else 0,
+                "fails": consec, "successes": 0,
+                "attempts": consec + 1, "entries": 9, "oldest_ts": 0,
+                "last_fail_ts": 0, "last_error": "boom"}
+
+    def _run(self, verdicts, jobs=None):
+        p1, p2 = self._fake_board()
+        with patch.object(mod, "evaluate",
+                          lambda j, s, workers=8: (verdicts, [])), \
+                patch.object(mod, "undeclared_units", lambda d: {}), \
+                p1, p2:
+            return mod.run_sweep(
+                "idc02", jobs or [{"id": "demo", "name": "demo"}],
+                "30 days ago")
+
+    def _state(self):
+        return json.loads(mod.STATE.read_text())
+
+    def _pin_calls(self):
+        return [(p, b) for p, b in self.calls
+                if "job-chronic" in str(b.get("id", ""))]
+
+    def test_consec_threshold_creates_pin_card(self):
+        self._run({"demo": self._verdict(consec=25)})
+        cards = [b for p, b in self.calls if p == "/card"]
+        pin = [c for c in cards if c["id"] == "job-chronic-demo-idc02"]
+        self.assertEqual(len(pin), 1)
+        self.assertEqual(pin[0]["column"], "review")
+        self.assertEqual(pin[0]["priority"], "high")
+        self.assertIn("chronic", pin[0]["tags"])
+        # pin announcement comment landed on the pin card
+        self.assertTrue(any(
+            p == "/comment" and b.get("id") == "job-chronic-demo-idc02"
+            for p, b in self.calls))
+        # state remembers the pin
+        ent = self._state()["jobs"]["demo"]
+        self.assertEqual(ent["chronic_card"], "job-chronic-demo-idc02")
+
+    def test_pin_idempotent_within_same_day(self):
+        v = {"demo": self._verdict(consec=25)}
+        self._run(v)
+        self.calls.clear()
+        # same day, same failure -> no pin traffic at all
+        self._run(v)
+        self.assertEqual(self._pin_calls(), [])
+
+    def test_old_first_seen_low_consec_creates_pin(self):
+        # 8d-old episode, consec below threshold -> chronic by age
+        old = (datetime.now(timezone.utc)
+               - timedelta(days=8)).isoformat(timespec="seconds")
+        mod.STATE.write_text(json.dumps({"jobs": {"demo": {
+            "state": "failing", "first_seen": old, "consec": 3,
+            "episode": 0}}}))
+        self._run({"demo": self._verdict(consec=3)})
+        self.assertTrue(any(
+            p == "/card" and b.get("id") == "job-chronic-demo-idc02"
+            for p, b in self.calls))
+        # was already failing -> no NEW-failure comment on blob card
+        self.assertFalse(any(
+            p == "/comment" and b.get("id") == "job-auto-health-idc02"
+            and "NEW failure" in str(b.get("text"))
+            for p, b in self.calls))
+
+    def test_sub_chronic_failure_gets_no_pin(self):
+        self._run({"demo": self._verdict(consec=3)})
+        self.assertEqual(self._pin_calls(), [])
+
+    def test_recovery_closes_pin_card(self):
+        self.board["job-auto-health-idc02"] = "open"
+        self.board["job-chronic-demo-idc02"] = "open"
+        old = (datetime.now(timezone.utc)
+               - timedelta(days=9)).isoformat(timespec="seconds")
+        mod.STATE.write_text(json.dumps({"jobs": {"demo": {
+            "state": "failing", "first_seen": old, "consec": 25,
+            "chronic_card": "job-chronic-demo-idc02",
+            "chronic_ping": "2020-01-01"}}}))
+        self._run({"demo": self._verdict(failing=False)})
+        closes = [b for p, b in self.calls
+                  if p == "/action" and b.get("do") == "close"]
+        self.assertTrue(any(b.get("id") == "job-chronic-demo-idc02"
+                            for b in closes))
+        ent = self._state()["jobs"]["demo"]
+        self.assertNotIn("chronic_card", ent)
+
+    def test_done_pin_reopens_while_still_chronic(self):
+        self.board["job-auto-health-idc02"] = "open"
+        self.board["job-chronic-demo-idc02"] = "done"
+        mod.STATE.write_text(json.dumps({"jobs": {"demo": {
+            "state": "failing",
+            "first_seen": datetime.now(timezone.utc)
+            .isoformat(timespec="seconds"),
+            "consec": 25, "chronic_card": "job-chronic-demo-idc02"}}}))
+        self._run({"demo": self._verdict(consec=26)})
+        moves = [b for p, b in self.calls
+                 if p == "/action" and b.get("do") == "move"
+                 and b.get("id") == "job-chronic-demo-idc02"]
+        self.assertEqual(len(moves), 1)
+        self.assertEqual(moves[0]["column"], "review")
+
+    def test_manifest_removal_closes_pin(self):
+        # job left the evaluated set entirely -> pin must not leak
+        self.board["job-chronic-demo-idc02"] = "open"
+        mod.STATE.write_text(json.dumps({"jobs": {"demo": {
+            "state": "failing", "first_seen": "2020-01-01T00:00:00+00:00",
+            "consec": 30, "chronic_card": "job-chronic-demo-idc02"}}}))
+        self._run({}, jobs=[{"id": "other", "name": "other"}])
+        closes = [b for p, b in self.calls
+                  if p == "/action" and b.get("do") == "close"
+                  and b.get("id") == "job-chronic-demo-idc02"]
+        self.assertEqual(len(closes), 1)
+
+    def test_state_freshens_consec_for_continuing_failures(self):
+        # continuing failures used to freeze consec at flip-time value
+        v1 = {"demo": self._verdict(consec=3)}
+        self._run(v1)
+        self.assertEqual(self._state()["jobs"]["demo"]["consec"], 3)
+        self.calls.clear()
+        v2 = {"demo": self._verdict(consec=9)}
+        self._run(v2)
+        self.assertEqual(self._state()["jobs"]["demo"]["consec"], 9)
 
 
 if __name__ == "__main__":
