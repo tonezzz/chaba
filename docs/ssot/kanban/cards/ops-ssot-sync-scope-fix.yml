@@ -1,7 +1,7 @@
 id: ops-ssot-sync-scope-fix
 title: 'ssot-mddb-sync: exclude volatile kanban/cards + add circuit-breaker'
 column: doing
-updated: 2026-12-18 21:56
+updated: 2026-12-18 22:04
 priority: high
 tags:
 - mddb
@@ -63,6 +63,10 @@ comms:
     now has timeout=(10,120) (it had NONE — that + Retry(total=5) is what wedged the 38h run), Retry total 5->3,
     and a circuit-breaker aborts after 10 consecutive failures (SSOT_SYNC_MAX_CONSECUTIVE_FAILURES). Live verification
     vs MDDB :11027: ~1,121 docs, 175 adds / 946 skips '
+- at: 2026-12-18 22:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-214505-follow-up-to-mem-2534-mddb-wri no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -74,6 +78,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261218-214505-follow-up-to-mem-2534-mddb-wri
+  sweep:
+    stale_running: 2026-12-18 22:04
 claim:
   since: 2026-12-18 21:44
   session: 20261218-214505-follow-up-to-mem-2534-mddb-wri
