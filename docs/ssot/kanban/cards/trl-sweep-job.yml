@@ -1,7 +1,7 @@
 id: trl-sweep-job
 title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
 column: backlog
-updated: 2026-12-18 23:02
+updated: 2026-12-18 23:04
 brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
   trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
   exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
@@ -55,6 +55,11 @@ comms:
 - at: 2026-12-18 23:02
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
 claim: {}

@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
 column: backlog
-updated: 2026-12-18 23:02
+updated: 2026-12-18 23:04
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (11-15 06:02) of `chaba-host-ready-check.service` on `idc03` res
   `journalctl --user -u chaba-host-ready-check.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: SYS-0125
 comms:
-- at: 2026-12-14 16:48
-  from: chaba
-  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 17:48'
 - at: 2026-12-14 18:53
   from: tony
   text: retry requested
@@ -700,6 +697,11 @@ comms:
 - at: 2026-12-18 23:02
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
