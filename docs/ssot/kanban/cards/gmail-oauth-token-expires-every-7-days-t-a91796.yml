@@ -1,7 +1,7 @@
 id: gmail-oauth-token-expires-every-7-days-t-a91796
 title: Gmail OAuth token expires every ~7 days (Testing-mode consent) — add freshness monitor + publish-app decision
 column: doing
-updated: 2026-12-18 17:05
+updated: 2026-12-18 17:06
 brief: 'scripts/ada/gmail-auth.py warns: GCP OAuth consent screen is still in Testing status, so the ada-gmail-token.json
   refresh token dies after 7 days. This already caused the 2026-12-13 outage and will recur silently until someone
   notices gmail is broken. Token is consumed by scripts/gmail.py + scripts/ops/gmail-*.py on tony-dell/idc03 and
@@ -180,6 +180,11 @@ comms:
     fetches `origin` = tony-dell''s LOCAL checkout path, not GitH; Verify-by-surface: /status 200 was true while
     the cast path was still broken (wr; [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-;
     [gmail-oauth-token-expires-every-7-days-t-a91796] merge-sweep'
+- at: 2026-12-18 17:06
+  from: chaba
+  text: 'merge-sweep: dispatch/20261218-162224-two-workstreams-1-monitor-code already in origin/master but verified
+    withheld — work present (outcome doc dispatch-outcome-20261218-162224-two-workstreams-1-monitor-code.md) but
+    the unit exit is unverifiable (no exit record)'
 action:
   type: dispatch
   repo: chaba
@@ -191,6 +196,7 @@ action:
   sweep:
     stale_running: 2026-12-18 16:19
     zero_commit: 2026-12-18 16:19
+    verify_hold: 2026-12-18 17:06
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
     Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing'
@@ -217,3 +223,4 @@ auto_close:
   by: merge-sweep
   at: 2026-12-18 16:49
   note: verified — evidence checks green, closing itself
+awaiting_action: true
