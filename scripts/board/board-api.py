@@ -1485,6 +1485,97 @@ def _outbox_loop() -> None:
             sys.stderr.write(f"board-api outbox loop error: {e}\n")
 
 
+# History rotation (card card-comms-rotation-standing-cards): standing
+# triage cards accumulate unbounded comms — job-auto-health-idc03 hit
+# 1017 entries / a 267KB file, and every board-api write, kanban-commit
+# cycle and card-union merge pays for it linearly forever. comms_add
+# caps the live list at COMMS_CAP and relocates the overflow to a
+# per-card append-log at docs/ssot/kanban/card-archive/<id>.yml — the
+# archive mirrors card shape ({id, comms, requests}) so the card-union
+# merge driver (bound to card-archive/*.yml in .gitattributes +
+# info/attributes) unions concurrent appends instead of conflicting.
+# Entries are never dropped, only moved; the archive is plain greppable
+# YAML committed by the same post-lock commit worker, and /card + the
+# board keep showing the newest CAP entries.
+COMMS_CAP = int(os.environ.get("BOARD_API_COMMS_CAP", "200"))
+REQUESTS_CAP = int(os.environ.get("BOARD_API_REQUESTS_CAP", "200"))
+_RESOLVED_REQ = ("answered", "closed")
+
+
+def _history_archive_path(card: dict) -> Path | None:
+    cid = str(card.get("id") or "").strip()
+    if not cid or "/" in cid or ".." in cid:
+        return None
+    return CARD_DIR.parent / "card-archive" / f"{cid}.yml"
+
+
+def _history_archive_append(card: dict, bucket: str,
+                            moved: list) -> bool:
+    """Append `moved` entries to the card's archive file and queue it
+    for the post-lock commit. Runs BEFORE the live list is truncated so
+    a failed archive write leaves the card untouched — the audit trail
+    is never dropped, rotation just retries on the next append."""
+    ap = _history_archive_path(card)
+    if ap is None or not moved:
+        return False
+    arch: dict = {}
+    try:
+        if ap.exists():
+            d = yaml.load(ap.read_text(), Loader=_YAML_LOAD)
+            if isinstance(d, dict):
+                arch = d
+    except Exception:
+        arch = {}
+    arch.setdefault("id", f"{card.get('id')}-history")
+    arch.setdefault("title",
+                    f"History archive for card {card.get('id')}")
+    arch.setdefault("kind", "card-history-archive")
+    lst = arch.get(bucket)
+    if not isinstance(lst, list):
+        lst = arch[bucket] = []
+    lst.extend(moved)
+    try:
+        card_io.json_safe(arch)
+        text = yaml.dump(arch, Dumper=_YAML_DUMP, allow_unicode=True,
+                         sort_keys=False, width=110)
+        ap.parent.mkdir(parents=True, exist_ok=True)
+        card_io.atomic_write_text(ap, text)
+    except Exception as e:
+        sys.stderr.write(
+            f"board-api history archive write failed "
+            f"({card.get('id')} {bucket}): {e}\n")
+        return False
+    _queue_commit(ap, f"history archive {card.get('id')}")
+    return True
+
+
+def _history_rotate(card: dict, key: str, cap: int,
+                    resolved_only: bool = False) -> None:
+    """Move the oldest entries of card[key] beyond `cap` into the card's
+    archive file. comms rotates the oldest entries outright; requests
+    rotates only resolved (answered/closed) entries — open asks must
+    stay live on the card no matter how old they are."""
+    entries = card.get(key)
+    if not isinstance(entries, list):
+        return
+    if resolved_only:
+        resolved = [e for e in entries
+                    if isinstance(e, dict)
+                    and e.get("status") in _RESOLVED_REQ]
+        excess = len(resolved) - cap
+        if excess <= 0:
+            return
+        moved_ids = {id(e) for e in resolved[:excess]}
+        moved = resolved[:excess]
+        kept = [e for e in entries if id(e) not in moved_ids]
+    else:
+        if len(entries) <= cap:
+            return
+        moved, kept = entries[:-cap], entries[-cap:]
+    if _history_archive_append(card, key, moved):
+        entries[:] = kept   # in-place: callers may hold the list ref
+
+
 def comms_add(card: dict, frm: str, text: str, req: str = "") -> None:
     e = {"at": now(), "from": frm, "text": text[:500]}
     if req:
@@ -1493,6 +1584,10 @@ def comms_add(card: dict, frm: str, text: str, req: str = "") -> None:
     if not isinstance(comms, list):
         card["comms"] = comms = []
     comms.append(e)
+    # every requests mutation (raise/answer/close) is accompanied by a
+    # comms_add, so this one hook covers both histories
+    _history_rotate(card, "comms", COMMS_CAP)
+    _history_rotate(card, "requests", REQUESTS_CAP, resolved_only=True)
 
 
 COMMENT_DEDUP_S = int(os.environ.get("BOARD_API_COMMENT_DEDUP_S", "120"))
