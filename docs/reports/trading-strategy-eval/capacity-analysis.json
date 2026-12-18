@@ -1,0 +1,1580 @@
+{
+  "generated_at": "2026-12-18T18:34:46+00:00",
+  "card": "trading-execution-realism-capacity",
+  "params": {
+    "start": "2016-01-04",
+    "end": null,
+    "books_thb": [
+      1000000,
+      5000000,
+      10000000,
+      25000000,
+      50000000,
+      100000000
+    ],
+    "impact_k": 0.5,
+    "impact_cap": 0.05,
+    "adv_definition": "trailing 252d median close*volume (THB/day), min 126 obs \u2014 score_wave1 L",
+    "cost_model": "flat 0.0015/side baseline; sensitivity = flat + impact_k*sigma_60d*sqrt(participation) per name-side, cap impact_cap"
+  },
+  "lanes": [
+    {
+      "strategy_id": "neglect-liquidity",
+      "universe": "set100_stocks",
+      "window": [
+        "2016-01-04",
+        "2026-12-17"
+      ],
+      "baseline": {
+        "total_ret_pct": 579.3,
+        "cagr_pct": 19.12,
+        "sharpe": 1.06,
+        "maxdd_pct": -63.8,
+        "benchmark_total_ret_pct": 18.39,
+        "excess_total_vs_benchmark_pct": 560.91,
+        "avg_rebal_turnover_pct": 23.33,
+        "pick_median_turnover_m_thb": null,
+        "cost_model": null
+      },
+      "capacity": {
+        "adv_m_thb_day_at_pick": {
+          "p10": 2.5,
+          "p25": 7.4,
+          "median": 19.3,
+          "p75": 28.0,
+          "p90": 35.7,
+          "n": 870
+        },
+        "n_rebalances": 87,
+        "n_rebalances_missing_adv": 0,
+        "binding_adv_m_thb_day": {
+          "p10": 0.1,
+          "median": 2.3,
+          "p90": 14.7
+        },
+        "book_cap_m_thb_entry": [
+          {
+            "participation": 0.1,
+            "horizon_days": 1,
+            "p10_m_thb": 0.1,
+            "median_m_thb": 2.3,
+            "p90_m_thb": 14.7,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.1,
+            "horizon_days": 5,
+            "p10_m_thb": 0.4,
+            "median_m_thb": 11.3,
+            "p90_m_thb": 73.5,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 1,
+            "p10_m_thb": 0.1,
+            "median_m_thb": 4.5,
+            "p90_m_thb": 29.4,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 5,
+            "p10_m_thb": 0.7,
+            "median_m_thb": 22.7,
+            "p90_m_thb": 146.9,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 1,
+            "p10_m_thb": 0.2,
+            "median_m_thb": 6.8,
+            "p90_m_thb": 44.1,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 5,
+            "p10_m_thb": 1.1,
+            "median_m_thb": 34.0,
+            "p90_m_thb": 220.4,
+            "n_rebalances": 87
+          }
+        ],
+        "model": "ADV = trailing 252d median close*volume (THB/day); book cap = participation*horizon*min-pick-ADV*n_picks per rebalance, equal-weight entry notional book/n_picks; percentiles across rebalances"
+      },
+      "book_runs": {
+        "book_1000000": {
+          "book_thb": 1000000,
+          "total_ret_pct": 573.05,
+          "cagr_pct": 19.02,
+          "sharpe": 1.05,
+          "maxdd_pct": -63.84,
+          "excess_total_vs_benchmark_pct": 554.66,
+          "cost_drag": {
+            "total_cost_frac": 0.0281,
+            "mean_rebal_cost_bps": 3.2,
+            "max_rebal_cost_bps": 35.8,
+            "n_rebalances": 87
+          }
+        },
+        "book_5000000": {
+          "book_thb": 5000000,
+          "total_ret_pct": 565.4,
+          "cagr_pct": 18.89,
+          "sharpe": 1.05,
+          "maxdd_pct": -63.88,
+          "excess_total_vs_benchmark_pct": 547.01,
+          "cost_drag": {
+            "total_cost_frac": 0.0396,
+            "mean_rebal_cost_bps": 4.5,
+            "max_rebal_cost_bps": 61.5,
+            "n_rebalances": 87
+          }
+        },
+        "book_10000000": {
+          "book_thb": 10000000,
+          "total_ret_pct": 559.72,
+          "cagr_pct": 18.8,
+          "sharpe": 1.04,
+          "maxdd_pct": -63.91,
+          "excess_total_vs_benchmark_pct": 541.32,
+          "cost_drag": {
+            "total_cost_frac": 0.0481,
+            "mean_rebal_cost_bps": 5.5,
+            "max_rebal_cost_bps": 80.8,
+            "n_rebalances": 87
+          }
+        },
+        "book_25000000": {
+          "book_thb": 25000000,
+          "total_ret_pct": 549.12,
+          "cagr_pct": 18.62,
+          "sharpe": 1.03,
+          "maxdd_pct": -63.97,
+          "excess_total_vs_benchmark_pct": 530.73,
+          "cost_drag": {
+            "total_cost_frac": 0.0643,
+            "mean_rebal_cost_bps": 7.4,
+            "max_rebal_cost_bps": 110.8,
+            "n_rebalances": 87
+          }
+        },
+        "book_50000000": {
+          "book_thb": 50000000,
+          "total_ret_pct": 538.29,
+          "cagr_pct": 18.44,
+          "sharpe": 1.02,
+          "maxdd_pct": -64.04,
+          "excess_total_vs_benchmark_pct": 519.89,
+          "cost_drag": {
+            "total_cost_frac": 0.081,
+            "mean_rebal_cost_bps": 9.3,
+            "max_rebal_cost_bps": 130.4,
+            "n_rebalances": 87
+          }
+        },
+        "book_100000000": {
+          "book_thb": 100000000,
+          "total_ret_pct": 523.27,
+          "cagr_pct": 18.19,
+          "sharpe": 1.01,
+          "maxdd_pct": -64.13,
+          "excess_total_vs_benchmark_pct": 504.87,
+          "cost_drag": {
+            "total_cost_frac": 0.1048,
+            "mean_rebal_cost_bps": 12.0,
+            "max_rebal_cost_bps": 158.1,
+            "n_rebalances": 87
+          }
+        }
+      },
+      "participation": {
+        "book_1000000": {
+          "trade_participation_pct": {
+            "p10": 0.2,
+            "p25": 0.24,
+            "p50": 0.31,
+            "p75": 0.38,
+            "p90": 0.69,
+            "p99": 3.5,
+            "p100": 7.65,
+            "mean": 0.46,
+            "n": 125
+          },
+          "position_participation_pct": {
+            "p10": 0.28,
+            "p25": 0.36,
+            "p50": 0.52,
+            "p75": 1.35,
+            "p90": 3.96,
+            "p99": 141.4,
+            "p100": 359.56,
+            "mean": 4.89,
+            "n": 870
+          },
+          "n_trade_events": 125,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_5000000": {
+          "trade_participation_pct": {
+            "p10": 0.99,
+            "p25": 1.21,
+            "p50": 1.55,
+            "p75": 1.88,
+            "p90": 3.45,
+            "p99": 17.52,
+            "p100": 38.27,
+            "mean": 2.31,
+            "n": 125
+          },
+          "position_participation_pct": {
+            "p10": 1.4,
+            "p25": 1.78,
+            "p50": 2.59,
+            "p75": 6.72,
+            "p90": 19.79,
+            "p99": 707.02,
+            "p100": 1797.79,
+            "mean": 24.45,
+            "n": 870
+          },
+          "n_trade_events": 125,
+          "n_over_20pct": 1,
+          "n_over_30pct": 1
+        },
+        "book_10000000": {
+          "trade_participation_pct": {
+            "p10": 1.98,
+            "p25": 2.42,
+            "p50": 3.09,
+            "p75": 3.76,
+            "p90": 6.9,
+            "p99": 35.04,
+            "p100": 76.54,
+            "mean": 4.63,
+            "n": 125
+          },
+          "position_participation_pct": {
+            "p10": 2.8,
+            "p25": 3.57,
+            "p50": 5.19,
+            "p75": 13.44,
+            "p90": 39.58,
+            "p99": 1414.05,
+            "p100": 3595.57,
+            "mean": 48.91,
+            "n": 870
+          },
+          "n_trade_events": 125,
+          "n_over_20pct": 3,
+          "n_over_30pct": 2
+        },
+        "book_25000000": {
+          "trade_participation_pct": {
+            "p10": 4.95,
+            "p25": 6.04,
+            "p50": 7.73,
+            "p75": 9.4,
+            "p90": 17.25,
+            "p99": 87.58,
+            "p100": 191.34,
+            "mean": 11.57,
+            "n": 125
+          },
+          "position_participation_pct": {
+            "p10": 7.0,
+            "p25": 8.92,
+            "p50": 12.97,
+            "p75": 33.59,
+            "p90": 98.97,
+            "p99": 3535.12,
+            "p100": 8988.93,
+            "mean": 122.27,
+            "n": 870
+          },
+          "n_trade_events": 125,
+          "n_over_20pct": 9,
+          "n_over_30pct": 6
+        },
+        "book_50000000": {
+          "trade_participation_pct": {
+            "p10": 9.89,
+            "p25": 12.09,
+            "p50": 15.46,
+            "p75": 18.8,
+            "p90": 34.5,
+            "p99": 175.16,
+            "p100": 382.68,
+            "mean": 23.15,
+            "n": 125
+          },
+          "position_participation_pct": {
+            "p10": 14.0,
+            "p25": 17.84,
+            "p50": 25.93,
+            "p75": 67.17,
+            "p90": 197.92,
+            "p99": 7070.23,
+            "p100": 17977.85,
+            "mean": 244.54,
+            "n": 870
+          },
+          "n_trade_events": 125,
+          "n_over_20pct": 28,
+          "n_over_30pct": 14
+        },
+        "book_100000000": {
+          "trade_participation_pct": {
+            "p10": 19.77,
+            "p25": 24.17,
+            "p50": 30.91,
+            "p75": 37.6,
+            "p90": 69.01,
+            "p99": 350.32,
+            "p100": 765.35,
+            "mean": 46.29,
+            "n": 125
+          },
+          "position_participation_pct": {
+            "p10": 28.01,
+            "p25": 35.68,
+            "p50": 51.87,
+            "p75": 134.34,
+            "p90": 395.85,
+            "p99": 14140.47,
+            "p100": 35955.7,
+            "mean": 489.07,
+            "n": 870
+          },
+          "n_trade_events": 125,
+          "n_over_20pct": 111,
+          "n_over_30pct": 66
+        }
+      }
+    },
+    {
+      "strategy_id": "neglect-liquidity",
+      "universe": "set50_stocks",
+      "window": [
+        "2016-01-04",
+        "2026-12-17"
+      ],
+      "baseline": {
+        "total_ret_pct": 452.37,
+        "cagr_pct": 16.89,
+        "sharpe": 0.89,
+        "maxdd_pct": -49.21,
+        "benchmark_total_ret_pct": 23.15,
+        "excess_total_vs_benchmark_pct": 429.22,
+        "avg_rebal_turnover_pct": 30.23,
+        "pick_median_turnover_m_thb": null,
+        "cost_model": null
+      },
+      "capacity": {
+        "adv_m_thb_day_at_pick": {
+          "p10": 0.7,
+          "p25": 3.0,
+          "median": 29.3,
+          "p75": 87.0,
+          "p90": 140.6,
+          "n": 870
+        },
+        "n_rebalances": 87,
+        "n_rebalances_missing_adv": 0,
+        "binding_adv_m_thb_day": {
+          "p10": 0.0,
+          "median": 0.3,
+          "p90": 3.5
+        },
+        "book_cap_m_thb_entry": [
+          {
+            "participation": 0.1,
+            "horizon_days": 1,
+            "p10_m_thb": 0.0,
+            "median_m_thb": 0.3,
+            "p90_m_thb": 3.5,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.1,
+            "horizon_days": 5,
+            "p10_m_thb": 0.2,
+            "median_m_thb": 1.3,
+            "p90_m_thb": 17.6,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 1,
+            "p10_m_thb": 0.1,
+            "median_m_thb": 0.5,
+            "p90_m_thb": 7.1,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 5,
+            "p10_m_thb": 0.4,
+            "median_m_thb": 2.6,
+            "p90_m_thb": 35.3,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 1,
+            "p10_m_thb": 0.1,
+            "median_m_thb": 0.8,
+            "p90_m_thb": 10.6,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 5,
+            "p10_m_thb": 0.5,
+            "median_m_thb": 3.9,
+            "p90_m_thb": 52.9,
+            "n_rebalances": 87
+          }
+        ],
+        "model": "ADV = trailing 252d median close*volume (THB/day); book cap = participation*horizon*min-pick-ADV*n_picks per rebalance, equal-weight entry notional book/n_picks; percentiles across rebalances"
+      },
+      "book_runs": {
+        "book_1000000": {
+          "book_thb": 1000000,
+          "total_ret_pct": 444.01,
+          "cagr_pct": 16.73,
+          "sharpe": 0.89,
+          "maxdd_pct": -49.22,
+          "excess_total_vs_benchmark_pct": 420.86,
+          "cost_drag": {
+            "total_cost_frac": 0.0347,
+            "mean_rebal_cost_bps": 4.0,
+            "max_rebal_cost_bps": 47.3,
+            "n_rebalances": 87
+          }
+        },
+        "book_5000000": {
+          "book_thb": 5000000,
+          "total_ret_pct": 433.84,
+          "cagr_pct": 16.53,
+          "sharpe": 0.88,
+          "maxdd_pct": -49.22,
+          "excess_total_vs_benchmark_pct": 410.69,
+          "cost_drag": {
+            "total_cost_frac": 0.0535,
+            "mean_rebal_cost_bps": 6.2,
+            "max_rebal_cost_bps": 79.9,
+            "n_rebalances": 87
+          }
+        },
+        "book_10000000": {
+          "book_thb": 10000000,
+          "total_ret_pct": 426.33,
+          "cagr_pct": 16.38,
+          "sharpe": 0.87,
+          "maxdd_pct": -49.23,
+          "excess_total_vs_benchmark_pct": 403.18,
+          "cost_drag": {
+            "total_cost_frac": 0.0676,
+            "mean_rebal_cost_bps": 7.8,
+            "max_rebal_cost_bps": 104.3,
+            "n_rebalances": 87
+          }
+        },
+        "book_25000000": {
+          "book_thb": 25000000,
+          "total_ret_pct": 411.71,
+          "cagr_pct": 16.08,
+          "sharpe": 0.86,
+          "maxdd_pct": -49.23,
+          "excess_total_vs_benchmark_pct": 388.56,
+          "cost_drag": {
+            "total_cost_frac": 0.0956,
+            "mean_rebal_cost_bps": 11.0,
+            "max_rebal_cost_bps": 152.7,
+            "n_rebalances": 87
+          }
+        },
+        "book_50000000": {
+          "book_thb": 50000000,
+          "total_ret_pct": 396.69,
+          "cagr_pct": 15.76,
+          "sharpe": 0.84,
+          "maxdd_pct": -49.24,
+          "excess_total_vs_benchmark_pct": 373.54,
+          "cost_drag": {
+            "total_cost_frac": 0.1251,
+            "mean_rebal_cost_bps": 14.4,
+            "max_rebal_cost_bps": 207.2,
+            "n_rebalances": 87
+          }
+        },
+        "book_100000000": {
+          "book_thb": 100000000,
+          "total_ret_pct": 380.54,
+          "cagr_pct": 15.41,
+          "sharpe": 0.83,
+          "maxdd_pct": -49.25,
+          "excess_total_vs_benchmark_pct": 357.38,
+          "cost_drag": {
+            "total_cost_frac": 0.1577,
+            "mean_rebal_cost_bps": 18.1,
+            "max_rebal_cost_bps": 284.3,
+            "n_rebalances": 87
+          }
+        }
+      },
+      "participation": {
+        "book_1000000": {
+          "trade_participation_pct": {
+            "p10": 0.05,
+            "p25": 0.07,
+            "p50": 0.14,
+            "p75": 1.7,
+            "p90": 5.76,
+            "p99": 19.16,
+            "p100": 105.53,
+            "mean": 2.51,
+            "n": 130
+          },
+          "position_participation_pct": {
+            "p10": 0.07,
+            "p25": 0.11,
+            "p50": 0.34,
+            "p75": 3.3,
+            "p90": 13.83,
+            "p99": 281.99,
+            "p100": 563.38,
+            "mean": 12.68,
+            "n": 870
+          },
+          "n_trade_events": 130,
+          "n_over_20pct": 1,
+          "n_over_30pct": 1
+        },
+        "book_5000000": {
+          "trade_participation_pct": {
+            "p10": 0.25,
+            "p25": 0.34,
+            "p50": 0.7,
+            "p75": 8.5,
+            "p90": 28.81,
+            "p99": 95.8,
+            "p100": 527.66,
+            "mean": 12.53,
+            "n": 130
+          },
+          "position_participation_pct": {
+            "p10": 0.36,
+            "p25": 0.57,
+            "p50": 1.71,
+            "p75": 16.5,
+            "p90": 69.14,
+            "p99": 1409.92,
+            "p100": 2816.9,
+            "mean": 63.38,
+            "n": 870
+          },
+          "n_trade_events": 130,
+          "n_over_20pct": 19,
+          "n_over_30pct": 13
+        },
+        "book_10000000": {
+          "trade_participation_pct": {
+            "p10": 0.51,
+            "p25": 0.7,
+            "p50": 1.39,
+            "p75": 16.99,
+            "p90": 57.63,
+            "p99": 191.6,
+            "p100": 1055.32,
+            "mean": 25.06,
+            "n": 130
+          },
+          "position_participation_pct": {
+            "p10": 0.71,
+            "p25": 1.15,
+            "p50": 3.42,
+            "p75": 33.0,
+            "p90": 138.27,
+            "p99": 2819.84,
+            "p100": 5633.8,
+            "mean": 126.76,
+            "n": 870
+          },
+          "n_trade_events": 130,
+          "n_over_20pct": 30,
+          "n_over_30pct": 24
+        },
+        "book_25000000": {
+          "trade_participation_pct": {
+            "p10": 1.27,
+            "p25": 1.74,
+            "p50": 3.47,
+            "p75": 42.47,
+            "p90": 144.07,
+            "p99": 479.01,
+            "p100": 2638.29,
+            "mean": 62.64,
+            "n": 130
+          },
+          "position_participation_pct": {
+            "p10": 1.78,
+            "p25": 2.87,
+            "p50": 8.55,
+            "p75": 82.52,
+            "p90": 345.67,
+            "p99": 7049.61,
+            "p100": 14084.51,
+            "mean": 316.89,
+            "n": 870
+          },
+          "n_trade_events": 130,
+          "n_over_20pct": 41,
+          "n_over_30pct": 37
+        },
+        "book_50000000": {
+          "trade_participation_pct": {
+            "p10": 2.54,
+            "p25": 3.48,
+            "p50": 6.94,
+            "p75": 84.94,
+            "p90": 288.14,
+            "p99": 958.02,
+            "p100": 5276.58,
+            "mean": 125.29,
+            "n": 130
+          },
+          "position_participation_pct": {
+            "p10": 3.56,
+            "p25": 5.74,
+            "p50": 17.09,
+            "p75": 165.03,
+            "p90": 691.34,
+            "p99": 14099.2,
+            "p100": 28169.01,
+            "mean": 633.78,
+            "n": 870
+          },
+          "n_trade_events": 130,
+          "n_over_20pct": 45,
+          "n_over_30pct": 43
+        },
+        "book_100000000": {
+          "trade_participation_pct": {
+            "p10": 5.07,
+            "p25": 6.95,
+            "p50": 13.88,
+            "p75": 169.87,
+            "p90": 576.29,
+            "p99": 1916.04,
+            "p100": 10553.17,
+            "mean": 250.58,
+            "n": 130
+          },
+          "position_participation_pct": {
+            "p10": 7.12,
+            "p25": 11.49,
+            "p50": 34.16,
+            "p75": 330.06,
+            "p90": 1382.69,
+            "p99": 28198.41,
+            "p100": 56338.03,
+            "mean": 1267.57,
+            "n": 870
+          },
+          "n_trade_events": 130,
+          "n_over_20pct": 54,
+          "n_over_30pct": 50
+        }
+      }
+    },
+    {
+      "strategy_id": "liquidity-gated-momentum",
+      "universe": "set100_stocks",
+      "window": [
+        "2016-01-04",
+        "2026-12-17"
+      ],
+      "baseline": {
+        "total_ret_pct": 16.2,
+        "cagr_pct": 1.38,
+        "sharpe": 0.18,
+        "maxdd_pct": -50.14,
+        "benchmark_total_ret_pct": 18.39,
+        "excess_total_vs_benchmark_pct": -2.19,
+        "avg_rebal_turnover_pct": 84.37,
+        "pick_median_turnover_m_thb": null,
+        "cost_model": null
+      },
+      "capacity": {
+        "adv_m_thb_day_at_pick": {
+          "p10": 73.4,
+          "p25": 116.6,
+          "median": 224.9,
+          "p75": 475.1,
+          "p90": 928.9,
+          "n": 870
+        },
+        "n_rebalances": 87,
+        "n_rebalances_missing_adv": 0,
+        "binding_adv_m_thb_day": {
+          "p10": 52.1,
+          "median": 66.2,
+          "p90": 99.0
+        },
+        "book_cap_m_thb_entry": [
+          {
+            "participation": 0.1,
+            "horizon_days": 1,
+            "p10_m_thb": 52.1,
+            "median_m_thb": 66.2,
+            "p90_m_thb": 99.0,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.1,
+            "horizon_days": 5,
+            "p10_m_thb": 260.7,
+            "median_m_thb": 330.9,
+            "p90_m_thb": 494.8,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 1,
+            "p10_m_thb": 104.3,
+            "median_m_thb": 132.3,
+            "p90_m_thb": 197.9,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 5,
+            "p10_m_thb": 521.3,
+            "median_m_thb": 661.7,
+            "p90_m_thb": 989.7,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 1,
+            "p10_m_thb": 156.4,
+            "median_m_thb": 198.5,
+            "p90_m_thb": 296.9,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 5,
+            "p10_m_thb": 782.0,
+            "median_m_thb": 992.6,
+            "p90_m_thb": 1484.5,
+            "n_rebalances": 87
+          }
+        ],
+        "model": "ADV = trailing 252d median close*volume (THB/day); book cap = participation*horizon*min-pick-ADV*n_picks per rebalance, equal-weight entry notional book/n_picks; percentiles across rebalances"
+      },
+      "book_runs": {
+        "book_1000000": {
+          "book_thb": 1000000,
+          "total_ret_pct": 13.96,
+          "cagr_pct": 1.2,
+          "sharpe": 0.17,
+          "maxdd_pct": -50.28,
+          "excess_total_vs_benchmark_pct": -4.43,
+          "cost_drag": {
+            "total_cost_frac": 0.1296,
+            "mean_rebal_cost_bps": 14.9,
+            "max_rebal_cost_bps": 29.3,
+            "n_rebalances": 87
+          }
+        },
+        "book_5000000": {
+          "book_thb": 5000000,
+          "total_ret_pct": 11.24,
+          "cagr_pct": 0.98,
+          "sharpe": 0.16,
+          "maxdd_pct": -50.45,
+          "excess_total_vs_benchmark_pct": -7.15,
+          "cost_drag": {
+            "total_cost_frac": 0.1536,
+            "mean_rebal_cost_bps": 17.7,
+            "max_rebal_cost_bps": 35.8,
+            "n_rebalances": 87
+          }
+        },
+        "book_10000000": {
+          "book_thb": 10000000,
+          "total_ret_pct": 9.25,
+          "cagr_pct": 0.81,
+          "sharpe": 0.15,
+          "maxdd_pct": -50.58,
+          "excess_total_vs_benchmark_pct": -9.14,
+          "cost_drag": {
+            "total_cost_frac": 0.1716,
+            "mean_rebal_cost_bps": 19.7,
+            "max_rebal_cost_bps": 40.7,
+            "n_rebalances": 87
+          }
+        },
+        "book_25000000": {
+          "book_thb": 25000000,
+          "total_ret_pct": 5.41,
+          "cagr_pct": 0.48,
+          "sharpe": 0.14,
+          "maxdd_pct": -50.83,
+          "excess_total_vs_benchmark_pct": -12.99,
+          "cost_drag": {
+            "total_cost_frac": 0.2074,
+            "mean_rebal_cost_bps": 23.8,
+            "max_rebal_cost_bps": 50.4,
+            "n_rebalances": 87
+          }
+        },
+        "book_50000000": {
+          "book_thb": 50000000,
+          "total_ret_pct": 1.23,
+          "cagr_pct": 0.11,
+          "sharpe": 0.12,
+          "maxdd_pct": -51.11,
+          "excess_total_vs_benchmark_pct": -17.16,
+          "cost_drag": {
+            "total_cost_frac": 0.2477,
+            "mean_rebal_cost_bps": 28.5,
+            "max_rebal_cost_bps": 61.3,
+            "n_rebalances": 87
+          }
+        },
+        "book_100000000": {
+          "book_thb": 100000000,
+          "total_ret_pct": -4.4,
+          "cagr_pct": -0.41,
+          "sharpe": 0.1,
+          "maxdd_pct": -51.51,
+          "excess_total_vs_benchmark_pct": -22.79,
+          "cost_drag": {
+            "total_cost_frac": 0.3047,
+            "mean_rebal_cost_bps": 35.0,
+            "max_rebal_cost_bps": 77.2,
+            "n_rebalances": 87
+          }
+        }
+      },
+      "participation": {
+        "book_1000000": {
+          "trade_participation_pct": {
+            "p10": 0.01,
+            "p25": 0.02,
+            "p50": 0.04,
+            "p75": 0.09,
+            "p90": 0.14,
+            "p99": 0.2,
+            "p100": 0.22,
+            "mean": 0.06,
+            "n": 727
+          },
+          "position_participation_pct": {
+            "p10": 0.01,
+            "p25": 0.02,
+            "p50": 0.04,
+            "p75": 0.09,
+            "p90": 0.14,
+            "p99": 0.19,
+            "p100": 0.2,
+            "mean": 0.06,
+            "n": 863
+          },
+          "n_trade_events": 727,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_5000000": {
+          "trade_participation_pct": {
+            "p10": 0.05,
+            "p25": 0.1,
+            "p50": 0.21,
+            "p75": 0.46,
+            "p90": 0.72,
+            "p99": 0.98,
+            "p100": 1.08,
+            "mean": 0.3,
+            "n": 734
+          },
+          "position_participation_pct": {
+            "p10": 0.05,
+            "p25": 0.11,
+            "p50": 0.22,
+            "p75": 0.43,
+            "p90": 0.68,
+            "p99": 0.96,
+            "p100": 1.0,
+            "mean": 0.3,
+            "n": 870
+          },
+          "n_trade_events": 734,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_10000000": {
+          "trade_participation_pct": {
+            "p10": 0.1,
+            "p25": 0.2,
+            "p50": 0.42,
+            "p75": 0.92,
+            "p90": 1.44,
+            "p99": 1.96,
+            "p100": 2.16,
+            "mean": 0.6,
+            "n": 734
+          },
+          "position_participation_pct": {
+            "p10": 0.11,
+            "p25": 0.21,
+            "p50": 0.44,
+            "p75": 0.86,
+            "p90": 1.36,
+            "p99": 1.92,
+            "p100": 1.99,
+            "mean": 0.59,
+            "n": 870
+          },
+          "n_trade_events": 734,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_25000000": {
+          "trade_participation_pct": {
+            "p10": 0.24,
+            "p25": 0.49,
+            "p50": 1.06,
+            "p75": 2.29,
+            "p90": 3.6,
+            "p99": 4.9,
+            "p100": 5.39,
+            "mean": 1.5,
+            "n": 734
+          },
+          "position_participation_pct": {
+            "p10": 0.27,
+            "p25": 0.53,
+            "p50": 1.11,
+            "p75": 2.14,
+            "p90": 3.41,
+            "p99": 4.79,
+            "p100": 4.98,
+            "mean": 1.48,
+            "n": 870
+          },
+          "n_trade_events": 734,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_50000000": {
+          "trade_participation_pct": {
+            "p10": 0.48,
+            "p25": 0.98,
+            "p50": 2.12,
+            "p75": 4.57,
+            "p90": 7.19,
+            "p99": 9.79,
+            "p100": 10.79,
+            "mean": 3.0,
+            "n": 734
+          },
+          "position_participation_pct": {
+            "p10": 0.54,
+            "p25": 1.05,
+            "p50": 2.23,
+            "p75": 4.29,
+            "p90": 6.81,
+            "p99": 9.59,
+            "p100": 9.97,
+            "mean": 2.97,
+            "n": 870
+          },
+          "n_trade_events": 734,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_100000000": {
+          "trade_participation_pct": {
+            "p10": 0.96,
+            "p25": 1.96,
+            "p50": 4.23,
+            "p75": 9.14,
+            "p90": 14.37,
+            "p99": 19.6,
+            "p100": 21.58,
+            "mean": 6.0,
+            "n": 734
+          },
+          "position_participation_pct": {
+            "p10": 1.08,
+            "p25": 2.1,
+            "p50": 4.45,
+            "p75": 8.57,
+            "p90": 13.63,
+            "p99": 19.18,
+            "p100": 19.93,
+            "mean": 5.94,
+            "n": 870
+          },
+          "n_trade_events": 734,
+          "n_over_20pct": 3,
+          "n_over_30pct": 0
+        }
+      }
+    },
+    {
+      "strategy_id": "liquidity-gated-momentum",
+      "universe": "set50_stocks",
+      "window": [
+        "2016-01-04",
+        "2026-12-17"
+      ],
+      "baseline": {
+        "total_ret_pct": 98.96,
+        "cagr_pct": 6.48,
+        "sharpe": 0.42,
+        "maxdd_pct": -40.46,
+        "benchmark_total_ret_pct": 23.15,
+        "excess_total_vs_benchmark_pct": 75.81,
+        "avg_rebal_turnover_pct": 73.26,
+        "pick_median_turnover_m_thb": null,
+        "cost_model": null
+      },
+      "capacity": {
+        "adv_m_thb_day_at_pick": {
+          "p10": 104.6,
+          "p25": 191.7,
+          "median": 357.9,
+          "p75": 716.1,
+          "p90": 1130.8,
+          "n": 870
+        },
+        "n_rebalances": 87,
+        "n_rebalances_missing_adv": 0,
+        "binding_adv_m_thb_day": {
+          "p10": 55.8,
+          "median": 94.0,
+          "p90": 186.6
+        },
+        "book_cap_m_thb_entry": [
+          {
+            "participation": 0.1,
+            "horizon_days": 1,
+            "p10_m_thb": 55.8,
+            "median_m_thb": 94.0,
+            "p90_m_thb": 186.6,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.1,
+            "horizon_days": 5,
+            "p10_m_thb": 279.1,
+            "median_m_thb": 469.8,
+            "p90_m_thb": 933.1,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 1,
+            "p10_m_thb": 111.6,
+            "median_m_thb": 187.9,
+            "p90_m_thb": 373.2,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.2,
+            "horizon_days": 5,
+            "p10_m_thb": 558.2,
+            "median_m_thb": 939.7,
+            "p90_m_thb": 1866.1,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 1,
+            "p10_m_thb": 167.5,
+            "median_m_thb": 281.9,
+            "p90_m_thb": 559.8,
+            "n_rebalances": 87
+          },
+          {
+            "participation": 0.3,
+            "horizon_days": 5,
+            "p10_m_thb": 837.3,
+            "median_m_thb": 1409.5,
+            "p90_m_thb": 2799.2,
+            "n_rebalances": 87
+          }
+        ],
+        "model": "ADV = trailing 252d median close*volume (THB/day); book cap = participation*horizon*min-pick-ADV*n_picks per rebalance, equal-weight entry notional book/n_picks; percentiles across rebalances"
+      },
+      "book_runs": {
+        "book_1000000": {
+          "book_thb": 1000000,
+          "total_ret_pct": 96.61,
+          "cagr_pct": 6.37,
+          "sharpe": 0.41,
+          "maxdd_pct": -40.56,
+          "excess_total_vs_benchmark_pct": 73.46,
+          "cost_drag": {
+            "total_cost_frac": 0.1063,
+            "mean_rebal_cost_bps": 12.2,
+            "max_rebal_cost_bps": 27.0,
+            "n_rebalances": 87
+          }
+        },
+        "book_5000000": {
+          "book_thb": 5000000,
+          "total_ret_pct": 93.75,
+          "cagr_pct": 6.23,
+          "sharpe": 0.4,
+          "maxdd_pct": -40.69,
+          "excess_total_vs_benchmark_pct": 70.6,
+          "cost_drag": {
+            "total_cost_frac": 0.121,
+            "mean_rebal_cost_bps": 13.9,
+            "max_rebal_cost_bps": 30.7,
+            "n_rebalances": 87
+          }
+        },
+        "book_10000000": {
+          "book_thb": 10000000,
+          "total_ret_pct": 91.63,
+          "cagr_pct": 6.12,
+          "sharpe": 0.4,
+          "maxdd_pct": -40.79,
+          "excess_total_vs_benchmark_pct": 68.48,
+          "cost_drag": {
+            "total_cost_frac": 0.1319,
+            "mean_rebal_cost_bps": 15.2,
+            "max_rebal_cost_bps": 33.5,
+            "n_rebalances": 87
+          }
+        },
+        "book_25000000": {
+          "book_thb": 25000000,
+          "total_ret_pct": 87.5,
+          "cagr_pct": 5.91,
+          "sharpe": 0.39,
+          "maxdd_pct": -40.98,
+          "excess_total_vs_benchmark_pct": 64.35,
+          "cost_drag": {
+            "total_cost_frac": 0.1537,
+            "mean_rebal_cost_bps": 17.7,
+            "max_rebal_cost_bps": 39.0,
+            "n_rebalances": 87
+          }
+        },
+        "book_50000000": {
+          "book_thb": 50000000,
+          "total_ret_pct": 82.95,
+          "cagr_pct": 5.67,
+          "sharpe": 0.38,
+          "maxdd_pct": -41.19,
+          "excess_total_vs_benchmark_pct": 59.8,
+          "cost_drag": {
+            "total_cost_frac": 0.1782,
+            "mean_rebal_cost_bps": 20.5,
+            "max_rebal_cost_bps": 45.3,
+            "n_rebalances": 87
+          }
+        },
+        "book_100000000": {
+          "book_thb": 100000000,
+          "total_ret_pct": 76.7,
+          "cagr_pct": 5.34,
+          "sharpe": 0.36,
+          "maxdd_pct": -41.49,
+          "excess_total_vs_benchmark_pct": 53.54,
+          "cost_drag": {
+            "total_cost_frac": 0.2129,
+            "mean_rebal_cost_bps": 24.5,
+            "max_rebal_cost_bps": 54.1,
+            "n_rebalances": 87
+          }
+        }
+      },
+      "participation": {
+        "book_1000000": {
+          "trade_participation_pct": {
+            "p10": 0.01,
+            "p25": 0.01,
+            "p50": 0.03,
+            "p75": 0.05,
+            "p90": 0.1,
+            "p99": 0.19,
+            "p100": 0.2,
+            "mean": 0.04,
+            "n": 623
+          },
+          "position_participation_pct": {
+            "p10": 0.01,
+            "p25": 0.01,
+            "p50": 0.03,
+            "p75": 0.05,
+            "p90": 0.1,
+            "p99": 0.18,
+            "p100": 0.2,
+            "mean": 0.04,
+            "n": 860
+          },
+          "n_trade_events": 623,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_5000000": {
+          "trade_participation_pct": {
+            "p10": 0.04,
+            "p25": 0.06,
+            "p50": 0.13,
+            "p75": 0.27,
+            "p90": 0.51,
+            "p99": 0.95,
+            "p100": 1.0,
+            "mean": 0.21,
+            "n": 630
+          },
+          "position_participation_pct": {
+            "p10": 0.04,
+            "p25": 0.07,
+            "p50": 0.14,
+            "p75": 0.26,
+            "p90": 0.48,
+            "p99": 0.9,
+            "p100": 1.0,
+            "mean": 0.21,
+            "n": 870
+          },
+          "n_trade_events": 630,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_10000000": {
+          "trade_participation_pct": {
+            "p10": 0.08,
+            "p25": 0.13,
+            "p50": 0.27,
+            "p75": 0.55,
+            "p90": 1.03,
+            "p99": 1.9,
+            "p100": 1.99,
+            "mean": 0.42,
+            "n": 630
+          },
+          "position_participation_pct": {
+            "p10": 0.09,
+            "p25": 0.14,
+            "p50": 0.28,
+            "p75": 0.52,
+            "p90": 0.96,
+            "p99": 1.79,
+            "p100": 1.99,
+            "mean": 0.41,
+            "n": 870
+          },
+          "n_trade_events": 630,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_25000000": {
+          "trade_participation_pct": {
+            "p10": 0.21,
+            "p25": 0.31,
+            "p50": 0.66,
+            "p75": 1.36,
+            "p90": 2.57,
+            "p99": 4.74,
+            "p100": 4.98,
+            "mean": 1.06,
+            "n": 630
+          },
+          "position_participation_pct": {
+            "p10": 0.22,
+            "p25": 0.35,
+            "p50": 0.7,
+            "p75": 1.3,
+            "p90": 2.39,
+            "p99": 4.47,
+            "p100": 4.98,
+            "mean": 1.03,
+            "n": 870
+          },
+          "n_trade_events": 630,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_50000000": {
+          "trade_participation_pct": {
+            "p10": 0.41,
+            "p25": 0.63,
+            "p50": 1.33,
+            "p75": 2.73,
+            "p90": 5.15,
+            "p99": 9.48,
+            "p100": 9.97,
+            "mean": 2.12,
+            "n": 630
+          },
+          "position_participation_pct": {
+            "p10": 0.44,
+            "p25": 0.7,
+            "p50": 1.4,
+            "p75": 2.61,
+            "p90": 4.78,
+            "p99": 8.94,
+            "p100": 9.97,
+            "mean": 2.06,
+            "n": 870
+          },
+          "n_trade_events": 630,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        },
+        "book_100000000": {
+          "trade_participation_pct": {
+            "p10": 0.83,
+            "p25": 1.25,
+            "p50": 2.66,
+            "p75": 5.44,
+            "p90": 10.29,
+            "p99": 18.95,
+            "p100": 19.93,
+            "mean": 4.24,
+            "n": 630
+          },
+          "position_participation_pct": {
+            "p10": 0.88,
+            "p25": 1.4,
+            "p50": 2.79,
+            "p75": 5.22,
+            "p90": 9.57,
+            "p99": 17.88,
+            "p100": 19.93,
+            "mean": 4.11,
+            "n": 870
+          },
+          "n_trade_events": 630,
+          "n_over_20pct": 0,
+          "n_over_30pct": 0
+        }
+      }
+    }
+  ],
+  "sector_mom12": {
+    "strategy_id": "sector-mom12",
+    "universe": "pit_sector_basket",
+    "basis": "committed basket-position-lots.csv entry_weight x book vs set_pit_stocks ADV at entry_date; group-balanced weights (~2-4%/name), regime6m gated",
+    "n_lots": 3674,
+    "n_unique_tickers": 190,
+    "adv_m_thb_day_at_entry": {
+      "p10": 22.6,
+      "p25": 46.91,
+      "p50": 121.53,
+      "p75": 382.14,
+      "p90": 824.98,
+      "p99": 1967.96,
+      "p100": 4071.2,
+      "mean": 294.37,
+      "n": 3664
+    },
+    "entry_weight": {
+      "p10": 0.03,
+      "p25": 0.03,
+      "p50": 0.04,
+      "p75": 0.04,
+      "p90": 0.05,
+      "p99": 0.06,
+      "p100": 0.07,
+      "mean": 0.04,
+      "n": 3674
+    },
+    "participation": {
+      "book_1000000": {
+        "entry_participation_pct": {
+          "p10": 0.0,
+          "p25": 0.01,
+          "p50": 0.03,
+          "p75": 0.08,
+          "p90": 0.17,
+          "p99": 0.84,
+          "p100": 3.38,
+          "mean": 0.08,
+          "n": 3664
+        },
+        "n_lots": 3664,
+        "n_over_20pct": 0,
+        "n_over_30pct": 0
+      },
+      "book_5000000": {
+        "entry_participation_pct": {
+          "p10": 0.02,
+          "p25": 0.05,
+          "p50": 0.15,
+          "p75": 0.38,
+          "p90": 0.85,
+          "p99": 4.18,
+          "p100": 16.9,
+          "mean": 0.41,
+          "n": 3664
+        },
+        "n_lots": 3664,
+        "n_over_20pct": 0,
+        "n_over_30pct": 0
+      },
+      "book_10000000": {
+        "entry_participation_pct": {
+          "p10": 0.05,
+          "p25": 0.1,
+          "p50": 0.29,
+          "p75": 0.76,
+          "p90": 1.7,
+          "p99": 8.35,
+          "p100": 33.79,
+          "mean": 0.82,
+          "n": 3664
+        },
+        "n_lots": 3664,
+        "n_over_20pct": 7,
+        "n_over_30pct": 3
+      },
+      "book_25000000": {
+        "entry_participation_pct": {
+          "p10": 0.12,
+          "p25": 0.26,
+          "p50": 0.73,
+          "p75": 1.89,
+          "p90": 4.24,
+          "p99": 20.88,
+          "p100": 84.49,
+          "mean": 2.05,
+          "n": 3664
+        },
+        "n_lots": 3664,
+        "n_over_20pct": 39,
+        "n_over_30pct": 21
+      },
+      "book_50000000": {
+        "entry_participation_pct": {
+          "p10": 0.24,
+          "p25": 0.51,
+          "p50": 1.46,
+          "p75": 3.79,
+          "p90": 8.49,
+          "p99": 41.76,
+          "p100": 168.97,
+          "mean": 4.09,
+          "n": 3664
+        },
+        "n_lots": 3664,
+        "n_over_20pct": 138,
+        "n_over_30pct": 73
+      },
+      "book_100000000": {
+        "entry_participation_pct": {
+          "p10": 0.48,
+          "p25": 1.02,
+          "p50": 2.92,
+          "p75": 7.57,
+          "p90": 16.98,
+          "p99": 83.51,
+          "p100": 337.95,
+          "mean": 8.19,
+          "n": 3664
+        },
+        "n_lots": 3664,
+        "n_over_20pct": 315,
+        "n_over_30pct": 203
+      }
+    },
+    "position_notional": {
+      "book_1000000": {
+        "per_name_notional_m_thb": {
+          "p10": 0.03,
+          "p25": 0.03,
+          "p50": 0.04,
+          "p75": 0.04,
+          "p90": 0.05,
+          "p99": 0.06,
+          "p100": 0.07,
+          "mean": 0.04,
+          "n": 3674
+        }
+      },
+      "book_5000000": {
+        "per_name_notional_m_thb": {
+          "p10": 0.14,
+          "p25": 0.15,
+          "p50": 0.18,
+          "p75": 0.22,
+          "p90": 0.26,
+          "p99": 0.29,
+          "p100": 0.33,
+          "mean": 0.19,
+          "n": 3674
+        }
+      },
+      "book_10000000": {
+        "per_name_notional_m_thb": {
+          "p10": 0.29,
+          "p25": 0.29,
+          "p50": 0.36,
+          "p75": 0.43,
+          "p90": 0.53,
+          "p99": 0.59,
+          "p100": 0.67,
+          "mean": 0.37,
+          "n": 3674
+        }
+      },
+      "book_25000000": {
+        "per_name_notional_m_thb": {
+          "p10": 0.71,
+          "p25": 0.74,
+          "p50": 0.89,
+          "p75": 1.09,
+          "p90": 1.32,
+          "p99": 1.47,
+          "p100": 1.67,
+          "mean": 0.93,
+          "n": 3674
+        }
+      },
+      "book_50000000": {
+        "per_name_notional_m_thb": {
+          "p10": 1.43,
+          "p25": 1.47,
+          "p50": 1.79,
+          "p75": 2.17,
+          "p90": 2.63,
+          "p99": 2.94,
+          "p100": 3.33,
+          "mean": 1.86,
+          "n": 3674
+        }
+      },
+      "book_100000000": {
+        "per_name_notional_m_thb": {
+          "p10": 2.86,
+          "p25": 2.94,
+          "p50": 3.57,
+          "p75": 4.35,
+          "p90": 5.26,
+          "p99": 5.88,
+          "p100": 6.67,
+          "mean": 3.73,
+          "n": 3674
+        }
+      }
+    }
+  },
+  "mai_dual_momentum": {
+    "note": "single index instrument (MAI); not directly tradable \u2014 execution caveat already declared in strategy-registry.json; per-name ADV capacity does not apply"
+  }
+}

@@ -34,6 +34,15 @@ BEN-2373.
   liquidity-gated momentum God: ungated mom6 plus alternative liquidity gates
   scored through the same basket engine and canonical position-episode
   Oracle. Outputs land in `docs/reports/trading-strategy-eval/respec-liqgate/`.
+- `capacity_analysis.py` — execution-capacity analysis (card
+  trading-execution-realism-capacity): per-pick ADV distribution vs
+  position notional at candidate book sizes, book-cap grid, and the
+  opt-in ADV-participation cost model (`score_wave1.py
+  --adv-cost-model --book-thb`, default off = flat 0.15% x turnover)
+  re-scored per book size for the basket Gods; sector-mom12 covered
+  from its committed position lots. Writes
+  `docs/reports/trading-strategy-eval/capacity-analysis.{json,md}` +
+  `capacity-pick-events.csv`.
 - `collect_set_intraday.py` — stdlib-only Yahoo intraday collector for
   ^SET.BK/^SET50.BK/^SET100.BK/^MAI.BK/TDEX.BK plus the latest known SET100
   constituent universe from the tracked point-in-time constituent file, unioned

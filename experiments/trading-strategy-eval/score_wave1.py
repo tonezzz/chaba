@@ -33,6 +33,22 @@ TURNOVER_MIN_PERIODS = 126
 MOM_N = 126
 SMA_N = 200
 LIQUIDITY_FLOOR = 50_000_000
+# ADV-participation cost model (card trading-execution-realism-capacity):
+# opt-in via --adv-cost-model / the book_thb arg; default off keeps the
+# flat COST_BASKET x turnover convention. Per-name per-side cost =
+#   flat + IMPACT_K * sigma_daily * sqrt(participation)
+# where participation = |dw| * book_thb / ADV, ADV is the same trailing
+# 252d median close*volume panel L the score uses (THB/day), and
+# sigma_daily is the trailing VOL_WIN-day close-to-close return std.
+# Square-root impact is the standard propagator form; IMPACT_K=0.5 sits
+# mid-range of the empirical ~0.3-1.0 band. The portfolio cost is
+# sum(|dw_i| * cost_i), clipped per name at IMPACT_CAP; names whose
+# participation cannot be priced (no ADV and no cohort median) pay the
+# cap. This is sensitivity evidence, not a strategy-rule change.
+IMPACT_K = 0.5
+IMPACT_CAP = 0.05
+VOL_WIN = 60
+VOL_MIN = 40
 # Missing-close policy (card trading-data-quality-execution-realism):
 # carry the last observed close across ticker-absent benchmark days for
 # at most this many calendar rows (~3 months). Longer silences are series
@@ -157,10 +173,133 @@ def load_stock_panel(data_dir, stocks_sub, bench_csv, price_mode="raw",
     return P, L, bench, raw_close, dir_sub
 
 
+def basket_score(defn, P, L):
+    """Frozen exact_rules -> score panel for the two basket Gods."""
+    if defn["id"] == "neglect-liquidity":
+        return -L
+    if defn["id"] == "liquidity-gated-momentum":
+        return P.pct_change(MOM_N).where(L.ge(LIQUIDITY_FLOOR))
+    raise ValueError(f"not a basket strategy: {defn['id']}")
+
+
+def participation_costs(dw, adv_row, vol_row, book_thb, flat=COST_BASKET,
+                        impact_k=IMPACT_K, impact_cap=IMPACT_CAP):
+    """Per-name per-side cost fraction for weight deltas `dw` at one
+    rebalance under the ADV-participation model (opt-in; card
+    trading-execution-realism-capacity).
+
+    dw: Series of portfolio-weight deltas (new_w - cur_w) on P.columns.
+    adv_row / vol_row: same-indexed ADV (THB/day) and daily-return vol
+    for the rebalance date. Names with |dw| = 0 keep `flat` (their cost
+    contribution is zero either way). ADV/vol gaps fall back to the
+    traded cohort's median for that rebalance; still-unpriceable names
+    pay impact_cap."""
+    out = pd.Series(float(flat), index=dw.index)
+    traded = dw[dw != 0]
+    if traded.empty or book_thb is None:
+        return out
+    if adv_row is not None:
+        adv = adv_row.reindex(traded.index).astype(float)
+    else:
+        adv = pd.Series(np.nan, index=traded.index)
+    med_adv = float(adv.median())
+    if not np.isfinite(med_adv) or med_adv <= 0:
+        med_adv = np.nan
+    part = traded.abs() * float(book_thb) / adv.replace(0, np.nan)
+    if np.isfinite(med_adv):
+        part = part.fillna(traded.abs() * float(book_thb) / med_adv)
+    if vol_row is not None:
+        sig = vol_row.reindex(traded.index).astype(float)
+        med_sig = float(sig.median())
+        sig = sig.fillna(med_sig if np.isfinite(med_sig) else 0.0)
+    else:
+        sig = pd.Series(0.0, index=traded.index)
+    impact = (float(impact_k) * sig.clip(lower=0)
+              * np.sqrt(part.clip(lower=0)))
+    c = (float(flat) + impact).clip(upper=float(impact_cap))
+    out.loc[traded.index] = c.fillna(float(impact_cap))
+    return out
+
+
+def capacity_summary(picks, turnover,
+                     part_caps=(0.10, 0.20, 0.30),
+                     horizons=(1, 5)):
+    """Capacity diagnostics for a monthly top-N basket (read-only).
+
+    turnover is the same trailing-252d-median close*volume panel L the
+    scorer uses (THB/day). Per-pick ADV percentiles describe the names
+    the strategy actually selects; the per-rebalance minimum ADV is the
+    binding name. book_cap assumes equal-weight entry notional
+    book/n_picks and participation = notional/ADV, so the largest
+    supportable book at a (participation, horizon) pair is
+    part*horizon*min_pick_ADV*n_picks per rebalance — reported as
+    percentiles across rebalances (p10 = the tightest month)."""
+    pick_adv, rows = [], []
+    for ds, names in picks.items():
+        if not names:
+            continue
+        d = pd.Timestamp(ds)
+        if d not in turnover.index:
+            continue
+        av = turnover.loc[d, list(names)].astype(float)
+        pick_adv.extend(av.dropna().tolist())
+        valid = av.dropna()
+        rows.append({
+            "min_adv": float(valid.min()) if len(valid) else np.nan,
+            "n_pick": len(names),
+            "n_missing_adv": int(av.isna().sum()),
+        })
+    if not pick_adv:
+        return None
+    pa = pd.Series(pick_adv)
+    rb = pd.DataFrame(rows)
+    bmin = rb["min_adv"].dropna()
+    caps = []
+    for pc in part_caps:
+        for h in horizons:
+            cap = (rb["min_adv"] * rb["n_pick"] * pc * h).dropna()
+            caps.append({
+                "participation": pc, "horizon_days": h,
+                "p10_m_thb": r2(cap.quantile(0.10) / 1e6, 1)
+                if len(cap) else None,
+                "median_m_thb": r2(cap.median() / 1e6, 1)
+                if len(cap) else None,
+                "p90_m_thb": r2(cap.quantile(0.90) / 1e6, 1)
+                if len(cap) else None,
+                "n_rebalances": int(len(cap)),
+            })
+    return {
+        "adv_m_thb_day_at_pick": {
+            "p10": r2(pa.quantile(0.10) / 1e6, 1),
+            "p25": r2(pa.quantile(0.25) / 1e6, 1),
+            "median": r2(pa.median() / 1e6, 1),
+            "p75": r2(pa.quantile(0.75) / 1e6, 1),
+            "p90": r2(pa.quantile(0.90) / 1e6, 1),
+            "n": int(len(pa)),
+        },
+        "n_rebalances": int(len(rb)),
+        "n_rebalances_missing_adv": int((rb["n_missing_adv"] > 0).sum()),
+        "binding_adv_m_thb_day": {
+            "p10": r2(bmin.quantile(0.10) / 1e6, 1) if len(bmin) else None,
+            "median": r2(bmin.median() / 1e6, 1) if len(bmin) else None,
+            "p90": r2(bmin.quantile(0.90) / 1e6, 1) if len(bmin) else None,
+        },
+        "book_cap_m_thb_entry": caps,
+        "model": ("ADV = trailing 252d median close*volume (THB/day); "
+                  "book cap = participation*horizon*min-pick-ADV*"
+                  "n_picks per rebalance, equal-weight entry notional "
+                  "book/n_picks; percentiles across rebalances"),
+    }
+
+
 def run_monthly_score(P, bench, score, start, end=None, topn=TOPN,
-                      cost=COST_BASKET):
+                      cost=COST_BASKET, adv_panel=None, vol_panel=None,
+                      book_thb=None, impact_k=IMPACT_K,
+                      impact_cap=IMPACT_CAP):
     """Monthly top-N equal-weight score basket, matching the existing
-    liquidity/momentum paper engines."""
+    liquidity/momentum paper engines. book_thb=None keeps the flat
+    cost x turnover convention; a book size switches to the per-name
+    ADV-participation cost (sensitivity evidence only)."""
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
     rebal = set(P.loc[P.index >= start_ts].resample("ME").last().index)
@@ -192,8 +331,22 @@ def run_monthly_score(P, bench, score, start, end=None, topn=TOPN,
             new_w = pd.Series(0.0, index=P.columns)
             if len(pick):
                 new_w[pick] = 1.0 / len(pick)
-            turnover = float((new_w - cur_w).abs().sum())
-            eq *= 1 - cost * turnover
+            dw = new_w - cur_w
+            turnover = float(dw.abs().sum())
+            if book_thb is not None:
+                pcost = participation_costs(
+                    dw,
+                    adv_panel.loc[d]
+                    if adv_panel is not None and d in adv_panel.index
+                    else None,
+                    vol_panel.loc[d]
+                    if vol_panel is not None and d in vol_panel.index
+                    else None,
+                    book_thb, flat=cost, impact_k=impact_k,
+                    impact_cap=impact_cap)
+                eq *= 1 - float((dw.abs() * pcost).sum())
+            else:
+                eq *= 1 - cost * turnover
             cur_w = new_w
             if rows:
                 rows[-1]["turnover_bps"] = round(turnover * 1e4, 1)
@@ -453,7 +606,8 @@ def equity_metrics(led, final_eq, picks=None):
 
 def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
                     end=None, write_ledgers=None, price_mode="raw",
-                    series_breaks=None):
+                    series_breaks=None, book_thb=None, impact_k=IMPACT_K,
+                    impact_cap=IMPACT_CAP):
     P, L, bench, raw_close, dir_sub = load_stock_panel(
         data_dir, stocks_sub, defn["universe"]["benchmarks"][stocks_sub],
         price_mode=price_mode, series_breaks=series_breaks)
@@ -463,18 +617,24 @@ def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
     L = L[L.index >= warm_start]
     bench = bench[bench.index >= warm_start]
     raw_close = raw_close[raw_close.index >= warm_start]
-    mom6 = P.pct_change(MOM_N)
-    if defn["id"] == "neglect-liquidity":
-        score = -L
-    elif defn["id"] == "liquidity-gated-momentum":
-        score = mom6.where(L.ge(LIQUIDITY_FLOOR))
-    else:
-        raise ValueError(f"not a basket strategy: {defn['id']}")
+    score = basket_score(defn, P, L)
+    vol_panel = None
+    if book_thb is not None:
+        vol_panel = P.pct_change().rolling(
+            VOL_WIN, min_periods=VOL_MIN).std()
     end = end or str(P.index[-1].date())
-    led, final_eq, picks = run_monthly_score(P, bench, score, start, end)
+    led, final_eq, picks = run_monthly_score(
+        P, bench, score, start, end, adv_panel=L, vol_panel=vol_panel,
+        book_thb=book_thb, impact_k=impact_k, impact_cap=impact_cap)
     metrics = equity_metrics(led, final_eq, picks)
     metrics["n_names"] = int(P.shape[1])
-    metrics["cost_model"] = "0.15% x portfolio turnover at rebalance"
+    if book_thb is None:
+        metrics["cost_model"] = "0.15% x portfolio turnover at rebalance"
+    else:
+        metrics["cost_model"] = (
+            "ADV-participation per-name: flat 0.15% + "
+            f"{impact_k}*sigma_daily*sqrt(notional/ADV) per side, "
+            f"book_thb={book_thb:,.0f}, impact_cap={impact_cap}")
     metrics["rebalance"] = "month-end close; new weights earn next day"
     if price_mode == TR_PRICE_MODE:
         metrics["price_mode"] = TR_PRICE_MODE
@@ -495,6 +655,12 @@ def evaluate_basket(data_dir, defn, stocks_sub, start="2016-01-04",
             "median": r2(np.median(l_at_pick) / 1e6, 1),
             "p10": r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
+    cap = capacity_summary(picks, L)
+    if cap:
+        metrics["capacity"] = cap
+        if book_thb is not None:
+            cap["book_thb"] = float(book_thb)
+            cap["cost_model"] = "adv-participation"
     lots, paths, n_skipped = build_position_lots(
         P, raw_close, picks, defn["id"], dir_sub, end)
     episodes = build_position_episodes(lots, paths)
@@ -796,6 +962,19 @@ def main():
                     help="optional detect_series_breaks.json — masks P "
                          "to NaN on detector basis-break interior dates "
                          "(series break vs tradable halt feed)")
+    ap.add_argument("--adv-cost-model", action="store_true",
+                    help="opt-in ADV-participation per-name cost for "
+                         "basket strategies (card "
+                         "trading-execution-realism-capacity); default "
+                         "off = flat 0.15%% x turnover")
+    ap.add_argument("--book-thb", type=float, default=10_000_000,
+                    help="book size in THB for --adv-cost-model "
+                         "(default 10M)")
+    ap.add_argument("--impact-k", type=float, default=IMPACT_K,
+                    help="sqrt-impact coefficient (default %(default)s)")
+    ap.add_argument("--impact-cap", type=float, default=IMPACT_CAP,
+                    help="per-name per-side cost cap fraction "
+                         "(default %(default)s)")
     a = ap.parse_args()
     outdir = Path(a.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -831,7 +1010,9 @@ def main():
             metrics, lots, paths, episodes = evaluate_basket(
                 a.data, defn, primary_univ, start=a.start_baskets,
                 end=a.end, write_ledgers=write_ledgers,
-                price_mode=a.price_mode, series_breaks=sb)
+                price_mode=a.price_mode, series_breaks=sb,
+                book_thb=a.book_thb if a.adv_cost_model else None,
+                impact_k=a.impact_k, impact_cap=a.impact_cap)
             position_lot_frames.append(lots)
             position_path_frames.append(paths)
             position_episode_frames.append(episodes)
@@ -842,7 +1023,9 @@ def main():
                 sm, slots, spaths, seps = evaluate_basket(
                     a.data, defn, univ, start=a.start_baskets,
                     end=a.end, write_ledgers=write_ledgers,
-                    price_mode=a.price_mode, series_breaks=sb_u)
+                    price_mode=a.price_mode, series_breaks=sb_u,
+                    book_thb=a.book_thb if a.adv_cost_model else None,
+                    impact_k=a.impact_k, impact_cap=a.impact_cap)
                 position_lot_frames.append(slots)
                 position_path_frames.append(spaths)
                 position_episode_frames.append(seps)
@@ -931,7 +1114,8 @@ def main():
                                "detector-flagged basis-break interior "
                                "dates masked to NaN (series break vs "
                                "tradable halt)."]
-                              if a.series_breaks else []) + ([f"Excluded from wave scoring (status=dead, p-it-artifact): {', '.join(dead_ids)} — see docs/reports/2026-12-13-set-momentum-pit-universe.md."]
+                              if a.series_breaks else []) + ([f"adv_cost_model=on: book_thb={a.book_thb:,.0f}, impact_k={a.impact_k}, impact_cap={a.impact_cap} — basket strategies scored with per-name ADV-participation cost instead of flat 0.15% x turnover (sensitivity evidence, card trading-execution-realism-capacity)."]
+                   if a.adv_cost_model else []) + ([f"Excluded from wave scoring (status=dead, p-it-artifact): {', '.join(dead_ids)} — see docs/reports/2026-12-13-set-momentum-pit-universe.md."]
                if dead_ids else []) + ([
                    "neglect-liquidity carries a pit_rescore evidence block: the same exact_rules re-run on the true point-in-time SET membership universe (set_constituents_pit.csv + 45d liveness, set_pit_stocks prices) — see docs/reports/2026-12-14-neglect-liquidity-pit-universe.md."]
                if pit else []),
