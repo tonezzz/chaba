@@ -1,7 +1,7 @@
 id: gmail-oauth-token-expires-every-7-days-t-a91796
 title: Gmail OAuth token expires every ~7 days (Testing-mode consent) — add freshness monitor + publish-app decision
 column: doing
-updated: 2026-12-18 16:27
+updated: 2026-12-18 16:28
 brief: 'scripts/ada/gmail-auth.py warns: GCP OAuth consent screen is still in Testing status, so the ada-gmail-token.json
   refresh token dies after 7 days. This already caused the 2026-12-13 outage and will recur silently until someone
   notices gmail is broken. Token is consumed by scripts/gmail.py + scripts/ops/gmail-*.py on tony-dell/idc03 and
@@ -112,6 +112,13 @@ comms:
     daily. Alerts via board-api /inbox deduped + non-zero exit on dead/>5d-blind. Workstream 2 already decided:
     publish consent screen — answered published on gmail-oauth-publish-consent-screen 13:47 today; will record on
     this card.'
+- at: 2026-12-18 16:28
+  from: devin
+  text: 'DONE (monitor workstream). New job gmail-token-watch on tony_dell (daily 06:10): scripts/ops/gmail-token-watch.py
+    probes refresh_token grant + gmail profile (whoami equiv) and alerts via deduped board-api /inbox on token-missing/token-dead/probe-error/token-aging(>5d
+    consent age). OPS-0581 exit-0 contract. Verified against the REAL expired omen token (invalid_grant -> alert
+    filed/muted/recovered vs stub board-api) + stub-green ok; 8 new unit tests pass; render-jobs --check clean (515
+    jobs); unit'
 action:
   type: dispatch
   repo: chaba
