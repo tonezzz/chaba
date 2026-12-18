@@ -1,0 +1,52 @@
+id: sector-mom12-ls-paper-ledger
+title: sector-mom12-ls forward paper ledger — OOS evidence for LS candidate
+column: backlog
+updated: 2026-12-18 15:08
+tags:
+- trading
+- sector-mom12
+- paper-ledger
+spec: 'Wire a forward-only paper ledger for the sector-mom12-ls candidate now that short-leg expression is decided.
+
+
+  Context: registry candidate sector-mom12-ls (experiments/trading-strategy-eval/strategy-registry.json). In-sample
+  evidence: gated LS +405.8% total, CAGR 8.53%, Sharpe 0.75, maxDD -25.8% vs LO gated +358.3%/0.55/-44.1% (docs/reports/set-sector-ls-2026-12-15.md).
+  Feasibility resolved 2026-12-18: expression = domestic SBL borrow basket + SSF/ETF fill-ins, same-sector next-best-name
+  substitution for the ~30% unborrowed residual (docs/reports/set-short-leg-feasibility-2026-12-18.md).
+
+
+  Frozen rules (from registry exact_rules + set_sector_ls.py): mom12 score over trailing-12m monthly fine-sector
+  returns (~27 groups, EW members, >=2), top tercile LONG / bottom tercile SHORT dollar-neutral, monthly rebalance,
+  flat when SET trailing-6m <= 0. Costs: per-leg 0.15% x |dw| base + short-leg borrow financing ~3.5%/yr on short
+  notional (SBL snapshot convention from the feasibility memo) + sensitivity tiers.
+
+
+  Work:
+
+  1. Follow the set-sector-paper pattern (ssot.jobs.yml job that writes the sector-mom12-oos ledger on the 2nd monthly)
+  — add a sibling ledger tag e.g. sector-mom12-ls-oos OR extend the existing job to emit both ledgers in one run.
+  Prefer extending the existing monthly job if the code path allows; otherwise a sibling job on the same schedule.
+
+  2. Ledger rows must be forward-only from first run; record rules-hash, holdings (long/short legs with weights),
+  costs applied, NAV, and benchmark columns (sector-mom12 LO gated ledger, SET buy-hold).
+
+  3. Borrow-coverage realism: mark short-leg names borrowable/unborrowable per the latest SBL+SSF snapshot used
+  in the feasibility study; unborrowed names get substituted same-sector next-best or dropped with the substitution
+  recorded — the ledger must reflect the DECIDED expression, not idealized 100% borrow.
+
+  4. Declare in ssot.jobs.yml + ssot.audit.hosts.yml expected_services if a new unit is needed; update registry
+  execution_notes when the ledger is live.
+
+
+  Done when: first ledger rows exist (or job verified scheduled with a dry-run row), rules hash recorded, cost model
+  incl. borrow financing documented in the ledger schema, and card comms note the ledger path + first expected run
+  date.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+ref: OPS-0100
+comms:
+- at: 2026-12-18 15:08
+  from: tony
+  text: card captured via board-api
