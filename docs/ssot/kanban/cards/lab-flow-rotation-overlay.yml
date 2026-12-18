@@ -1,0 +1,69 @@
+id: lab-flow-rotation-overlay
+title: 'Foreign-flow sector-rotation overlay: monthly fz z-score -> basket tilts, backtested vs SET50 BH'
+column: backlog
+updated: 2026-12-18 18:50
+brief: 'OPS-0128 found cross-sectional signal: fz12>+1.5 -> tourism/estates/operations +3.6-7.2% 3m excess; fz24<-1.5
+  -> petrochem_utilities -4.7%. No timing edge, but a WHICH-BASKET signal. Test as monthly rotation overlay vs buy-hold.'
+priority: high
+tags:
+- lab,trading,flow,rotation
+spec: 'Follow-up to lab-set-foreign-flow-signal (OPS-0128, report docs/reports/set-foreign-flow-2026-12-18.md, research/flow_study.py).
+  Verdict there: signal is cross-sectional (which basket), not temporal (when). This card tests whether that''s
+  harvestable as a rotation overlay.
+
+
+  DATA (all exists):
+
+  - Monthly foreign net buy/sell: experiments/fdi-sector-impact/data/set-foreign-trade.csv (383 obs 1995-01..2026-11,
+  copied from gold-lab setmktstat).
+
+  - z-scores: fz12 (12m z), fz24, 3m flow momentum — definitions already in research/flow_study.py, REUSE them verbatim
+  for consistency.
+
+  - Baskets: sector_map.yml — tourism/estates/operations exist; petrochem_utilities composite exists (IRPC IVL PTT
+  PTTEP PTTGC TOP BCP); SET/SET50 benchmark.
+
+  - Backtest: experiments/fdi-sector-impact/backtest.py (0.70% RT TH cost model); monthly rebalance = ~12 trades/yr
+  per leg, costs matter less than daily.
+
+
+  PRE-REGISTERED RULE VARIANTS (report all, Bonferroni):
+
+  1. LONG-ONLY TILT: when fz12>+1.5 hold equal-weight {tourism,estates,operations} basket, else SET50 BH. Exit/entry
+  at next month-start after signal month.
+
+  2. ROTATION: same entry; when fz24<-1.5 rotate OUT of petrochem_utilities into SET50 (or hold cash proxy = SET50
+  minus? simplest: hold SET50).
+
+  3. COMBINED: both legs simultaneously, cap gross exposure 100%.
+
+  4. Placebo: circular-shifted flow series (OPS-0128''s autocorr-preserving placebo, B>=500) AND era-matched random-month
+  anchors — the shifted-flow placebo is primary since flow is serially correlated.
+
+
+  METRICS: net Sharpe, CAGR, maxDD vs SET50 BH; per-leg attribution; turnover; signal frequency (how often fz12>+1.5
+  fires — if <5% of months the rule is untradeable regardless of Sharpe).
+
+
+  Done-when: >=3 variants scored vs both placebos; report states whether rotation overlay beats SET50 BH net of
+  costs with p<0.10; if yes -> propose live-book integration card (watch_state regime overlay); if no -> flow joins
+  the NULL pile, lane closes.
+
+
+  Constraints: pandas .venv; monthly granularity only (daily collector accruing separately); do NOT re-derive flow
+  data — use the audited CSV.'
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1797594658
+  lane: manual
+  lane_source: kw
+awaiting_action: true
+comms:
+- at: 2026-12-18 18:50
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-12-18 18:50
+  from: tony
+  text: card captured via board-api
+ref: OPS-0133
