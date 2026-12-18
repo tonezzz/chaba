@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-18 21:26
+updated: 2026-12-18 22:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,18 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-16 05:30
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-retry-storm-watch-rec-e7
-- at: 2026-12-16 05:30
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: rika-wx-alert — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-rika-wx-alert-rec-e9
-- at: 2026-12-16 05:30
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-yomi-update-all-rec-e5
 - at: 2026-12-16 06:27
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: ada-spend-ledger (Daily spend ledger (23:50 + post-smoke refreshes))
@@ -994,5 +982,22 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: focus-dispatcher-overnight — was failing (zero-successes:1 attempt(s),
     0 success(es) in journal window), now green.'
   req: jhs-idc03-focus-dispatcher-overnight-rec-e2
+- at: 2026-12-18 22:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
+    not made via the API)) — timer-no-next-elapse — journal: 2080 attempt(s), 2079 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-board-render-new-e32
+- at: 2026-12-18 22:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: opencode-models-sync (OpenCode models sync — provider map + profile
+    allowlist drift check) — consecutive-failures:3 — journal: 35 attempt(s), 32 success(es), consec-fail=3 — last
+    error: ''  "profile_route_missing: ssot-research allows litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free
+    \u2014 no such route"'''
+  req: jhs-idc03-opencode-models-sync-new-e0
+- at: 2026-12-18 22:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc03-media-inbox-update-kk-rec-e7
 action:
   status: done
