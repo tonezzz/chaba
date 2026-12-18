@@ -8834,6 +8834,48 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     chunk-level failures fail the unit. OFF SWITCH:
     `touch ~/.config/hotmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
 
+- id: gmail-token-watch
+  name: Gmail OAuth token freshness watch — refresh probe + consent-age fuse
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-oauth-token-expires-every-7-days-t-a91796 (AUD-2619).
+    Daily freshness probe for the local ~/.config/secrets/
+    ada-gmail-token.json grant: refresh-token POST to token_uri +
+    Gmail profile whoami (same check as scripts/ada/gmail-auth.py
+    --check, but state-tracked). State ~/.local/state/
+    gmail-token-watch.json records last_ok_at (last successful
+    refresh), per-fingerprint consent_at (7-day Testing-mode fuse —
+    warns at GMAIL_TOKEN_WARN_AGE_D=5d, before death) and the
+    blind-window anchor (>GMAIL_TOKEN_BLIND_ALERT_D=5d without a
+    successful probe alerts — the token may have died silently while
+    the watch was down). Findings -> deduped board-api /inbox
+    (GMAIL_WATCH_ALERT_REPEAT_H=24h); exit 1 on dead/missing/
+    malformed/blind-window so job-health-sweep sees it too. Consent
+    screen published 2026-12-18 (card gmail-oauth-publish-consent-
+    screen) — a post-publish grant should be durable; the watch stays
+    as the belt either way. OFF SWITCH:
+    `touch ~/.config/gmail-token-watch.off`.'
+- id: gmail-token-watch
+  name: Gmail OAuth token freshness watch — refresh probe + consent-age fuse
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:55:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-token-watch.py
+  note: 'Card gmail-oauth-token-expires-every-7-days-t-a91796 (AUD-2619)
+    — tony_dell leg (gmail-statement-index + gmail-bank-fetch consume
+    this host''s ada-gmail-token.json slot). Same script/state/alert
+    contract as the idc03 leg; see that entry for details. Verified
+    live 2026-12-18: refresh grant + profile whoami green on both
+    slots.'
+
 - id: mail-finance-digest
   name: Weekly finance-mail digest — banks/receipts -> TG + mark read
   host: idc03
