@@ -1,7 +1,7 @@
 id: tony-dell-timer-unit-repairs
 title: 'tony-dell: log-shipper timer-no-next-elapse + tmp-reaper failing — ANSIBLE unit repairs'
 column: doing
-updated: 2026-12-18 14:03
+updated: 2026-12-18 14:11
 brief: '2026-12-18 digest: log-shipper@tony-dell and log-shipper-severe@tony-dell show timer-no-next-elapse (systemd
   not scheduling — unit-file problem) + consecutive-failures=28; tmp-reaper@tony-dell consec=6 exit-code. Ironic:
   the /tmp reaper meant to prevent leaks is itself broken.'
@@ -81,6 +81,13 @@ comms:
   from: devin
   text: claimed on tony-macbook — starting read-only diagnosis of log-shipper timers + tmp-reaper on tony-dell,
     then codify fixes in ansible
+- at: 2026-12-18 14:11
+  from: devin
+  text: 'DONE (dispatch branch eeebf09, awaiting merge-sweep). FINDING 1 — log-shipper/log-shipper-severe timers
+    were never broken: all enabled+active(waiting) with real NextElapse, installed units identical to systemd/generated/tony_dell
+    manifests (jobs-render-drift clean for all 5 units). The timer-no-next-elapse flags were a DETECTOR bug: job-health-sweep
+    timer_problems() ignored systemctl rc — `systemctl --user show` hit CTL_TIMEOUT=15s under this morning''s overload
+    (mddb-ops crash-loop / idc03 disk-'
 action:
   type: dispatch
   status: running
