@@ -1,0 +1,54 @@
+title: Market-Outlook auto-scoring + horizon-tagged calls — close the benchmark loop
+subtitle: CALL| machine lines, next-morning scorer, weekly screen refresh
+card: market-calls-auto-score
+date: 2026-12-19
+
+jobs:
+  - market-calls-score      # 07:25 ICT tony_dell, daily
+  - signal-screen-refresh   # Sun 07:10 ICT tony_dell, weekly
+
+spec:
+  source: >
+    Card market-calls-auto-score (ref BEN-2435): Market-Outlook lessons
+    (daily Education:Market-Outlook-YYYY-MM-DD) + Market-Calls-Scorecard
+    existed since 2026-12-14 but scoring was manual. Screen results
+    (docs/reports/2026-12-14-signal-horizon-screen.md) define which
+    cells may be cited as directional calls.
+  scope: >
+    (1) outlook template gains horizon tags (1h/halfday/1d/5d) + a
+    screened-cell marker — only screen survivors get directional
+    language; (2) next-morning scorer reads yesterday's outlook lesson,
+    compares each call vs actuals from the data dir, appends hit/miss
+    rows to Market-Calls-Scorecard; (3) weekly/monthly re-run of
+    research/signal_screen*.py so the eligible-cell list stays fresh.
+
+architecture:
+  summary: >
+    experiments/gold-thb-usd-causality/market_outlook.py is a
+    stdlib-only three-mode tool. `emit` writes the outlook skeleton
+    (wikitext) with per-call horizon + screen=cell:/regime markers and
+    a <pre> block of CALL| machine lines. `score` (daily job) reads all
+    Market-Outlook-* lessons via board-api /lesson op=get source=wiki,
+    evaluates CALL| exprs (band:/lt:/gt:/trend:/manual:) against
+    data/*.csv + data/set_intraday/*_bk_1h.csv, freezes matured results
+    in data/market_calls_state.json, and rewrites the Scorecard +
+    Call-detail tables of Education:Market-Calls-Scorecard through the
+    same door (Thai section stripped pre-write so the door re-translates
+    instead of duplicating). `refresh-eligible` (weekly job, after
+    signal_screen*.py rerun) rebuilds the committed canon
+    docs/reports/signal-screen-eligible.json which `emit` uses as the
+    licensed-cell cheat sheet.
+  call_grammar: 'CALL|<cid>|asset=<A>|horizon=<1h|halfday|1d|5d>|screen=<cell:ASSET:SIGNAL:HD|regime>|conf=<low|low-med|med|high>|expr=<band:LO-HI|lt:N|lte:N|gt:N|gte:N|trend:up|dn|mixed|manual:...>|window=<text>'
+  state: data/market_calls_state.json on tony_dell (gitignored, live-only)
+  canon: docs/reports/signal-screen-eligible.json (committed, regenerated weekly)
+
+verification:
+  done_when:
+    - 'market-calls-score.timer active on tony_dell; first run scores Market-Outlook-2026-12-14 (CALL| block backfilled 2026-12-19) into Education:Market-Calls-Scorecard == Call detail =='
+    - 'signal-screen-refresh.timer active; docs/reports/signal-screen-eligible.json regenerates without manual runs (verified locally: 196 daily survivors/75 strong, 21 intraday/0 — matches 2026-12-14 report)'
+    - 'outlook emit template carries horizon tags + screened-cell marker; only screen=cell: calls may use directional language'
+  status: >
+    Code + job declarations + rendered units committed in dispatch
+    worktree. Units NOT yet installed — requires merge + tony_dell
+    repo-sync + jobs-units-converge (standard job-card flow; install
+    evidence pending, tracked on the card).
