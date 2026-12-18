@@ -75,7 +75,9 @@ def regime_key(p):
                   else "bear_mid" if b >= 0.5 else "bear_lo")
         except (TypeError, ValueError):
             bk = "bear_?"
-        return f"{fc.get('regime') or 'na'}|{bk}"
+        # "/" not "|" — regime_cells keys are "tid|rk|h" and split("|")
+        # must yield exactly 3 (crashed forecast_report 2026-12-17/18)
+        return f"{fc.get('regime') or 'na'}/{bk}"
     ia = snap.get("idx_above")
     if ia is not None:
         return f"idx_{'above' if ia else 'below'}"
@@ -276,7 +278,7 @@ def render_md(agg, theories):
     # regime splits — does the advisor work in regime X under bear Y
     if agg.get("regime_cells"):
         L += ["## Regime splits — hit% / dec.value bp by context", "",
-              "Gold: `regime|bear_bucket` (bear_lo<0.5, mid<0.8, "
+              "Gold: `regime/bear_bucket` (bear_lo<0.5, mid<0.8, "
               "hi>=0.8). SET: `idx_above`/`idx_below` SMA200. "
               "Cells <5 flagged.", "",
               "| theory | regime | horizon | n | hit% | mean dec bp |",
