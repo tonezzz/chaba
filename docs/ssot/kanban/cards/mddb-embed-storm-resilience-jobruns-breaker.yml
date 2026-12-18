@@ -1,6 +1,6 @@
 id: mddb-embed-storm-resilience-jobruns-breaker
 title: mddb embed retry storm — collection-scoped breaker + job-runs embed policy
-column: backlog
+column: doing
 updated: 2026-12-18 20:44
 brief: 'Second occurrence of the embed retry storm (first: mddb-cms-cpu-saturation card, stats half fixed). tony-omen
   ollama saturates -> shim 504s -> mddb-cms requeues with maxAttempts=50 -> CPU pegged ~96%, idc03 load ~6, dispatch
@@ -24,8 +24,11 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1797601352
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 ref: MEM-1708
 comms:
 - at: 2026-12-18 20:42
@@ -49,4 +52,8 @@ comms:
 - at: 2026-12-18 20:44
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-claim: {}
+- at: 2026-12-18 20:44
+  from: tony-dell
+  text: claimed
+claim:
+  since: 2026-12-18 20:44
