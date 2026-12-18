@@ -1,0 +1,95 @@
+title: "lane-gate provider-auth evidence — provider/routing deaths are infra, not stage evidence (S0 epoch-5 fix)"
+date: 2026-12-18
+card: ops-lane-gate-provider-auth-evidence
+ref: OPS lane requalification, S0 climb epoch-5
+session: "devin-dispatch 20261218-220918 on con01 (attempt 2; attempt 1 died exit=1 in ~4s — claude executor unservable on tony-omen, infra not code)"
+status: done — code + tests committed on dispatch branch; lane state untouched (idc02-only live ledger)
+
+bug:
+  symptom: >-
+    6 S0 job runs died ~18s on provider.auth 403 (LiteLLM per-key
+    model allowlist — LITELLM_KEY_BENCH lacks gemini-3.5-flash-lite
+    access; CHABA key has it). Each recorded wall_s~18>0 with
+    failure_reason=missing_artifact, so lane_gate._executed() counted
+    them as real executions -> verified rate 0.286, qualification
+    window dead.
+  root_cause: >-
+    Same class as the 04fcd6b admission-denial fix: infra/routing
+    failures were being counted as stage evidence one layer down.
+    Provider deaths happen AFTER admission, inside the executor —
+    wall_s>0 looked like "executed" even though zero tokens meant the
+    model was never reached. Secondary bug: bench_key() verify only
+    checked /v1/models auth, not per-model chat access, so the dead
+    key passed verification then 403'd at run time.
+  workaround_in_field: "export LITELLM_KEY_BENCH=$LITELLM_KEY_CHABA (used during epoch-5 climb)"
+
+fix:
+  approach_a_plumb_provider_error: >-
+    opencode emits fatal provider/routing deaths as
+    {"type":"error","error":{"name","data":{"statusCode",
+    "isRetryable",...}}} events (SessionError union:
+    ProviderAuthError/APIError/ContextOverflowError/...).
+    shadow_eval.parse_opencode_events now collects them;
+    provider_error_kind() classifies to
+    provider_auth|provider_quota|provider_no_route|provider_error
+    (APIError 401/403->auth, 402/429->quota, 404->no_route, other
+    APIError->provider_error; model-behaviour errors stay stage
+    evidence). run_arm records rec["provider_error"]; lane_gate
+    cmd_s0 maps it to failure_reason=provider_*; opencode_profiles
+    audit_events + classify_failure_reason + runner-agent closeout
+    ledger mirror the same classification. All three writers persist
+    provider_error on the metric for audit.
+  approach_b_zero_token_executed: >-
+    Chose the token-check variant over rewriting wall_s=0: wall_s is
+    honest telemetry (the run did burn ~18s of retry backoff).
+    lane_gate._infra_failure() treats {executor=opencode, wall_s>0,
+    all token fields 0} as infra — this excludes the ALREADY-BANKED
+    poisoned records whose failure_reason=missing_artifact predates
+    provider_* classification. Scoped to opencode because l0/devin
+    arms legitimately record zero tokens. The persisted
+    provider_error field is audit metadata only — a stronger
+    failure_reason (tool_denial/timeout/...) keeps the record
+    executed.
+  bench_key_per_model: >-
+    bench_key(verify, model=) gained a model param; for litellm/*
+    models each /v1/models-verified candidate must also pass a
+    1-token /v1/chat/completions probe (_chat_ok) before winning.
+    load_arm_env passes the arm model through. probe() unchanged
+    (no model -> no chat probe -> stays cheap).
+  review_counters: >-
+    review() now reports admission_denials_excluded (wall_s=0
+    denials, unchanged semantics) AND infra_failures_excluded
+    (provider/routing deaths) separately.
+
+verification:
+  unit_tests: >-
+    tests/devnest/test_shadow_eval.py + ProviderErrorClassification
+    (status mapping, ProviderAuthError, model-behaviour exclusion,
+    rank precedence, events parsing) + bench_key model-probe tests;
+    tests/devnest/test_lane_gate.py + provider-death/banked-shape/
+    executed-still-counts/_executed-unit-rules/denial-vs-infra-split;
+    tests/devnest/test_opencode_profiles.py + audit_events error
+    collection + classify provider precedence. 212 passed across the
+    four touched suites.
+  live_probe: >-
+    _chat_ok verified end-to-end against the real LiteLLM gateway on
+    con01 — file:litellm-chaba.env:LITELLM_KEY passes both
+    /v1/models and the 1-token chat probe for
+    gemini-3.5-flash-lite-free. (con01 has no LITELLM_KEY_BENCH
+    candidate, so the 403-rejection path is covered by unit tests.)
+  suite_status: >-
+    tests/devnest + tests/board: 1984 passed; remaining failures all
+    unrelated/environmental — 20 were the live fleet devin-lane
+    rate-limit hold on con01 (pass with RUNNER_DEVIN_LANE=0), 2 need
+    the gitignored built board2 index.html, 1 is a PRE-EXISTING
+    master bug: evals/opencode-lane/profiles/ops-readonly/profile.yml
+    model.allowed has a comma-joined entry
+    'litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free' so
+    test_author_model_pin_propagates_to_envelope fails on master too
+    (files identical to origin/master).
+  runner_tooling_pin: "runner-agent.py sha256 re-pinned in scripts/devin/runner-tooling.manifest.json (same commit)"
+
+followups:
+  - "opencode_profiles.litellm_key() is a separate env-only resolver (no verify, prefers LITELLM_KEY->BENCH->CHABA->ADA) — same latent per-model-allowlist risk on the staged-dispatch path; evidence exclusion now covers gate poisoning but per-model probing there is a candidate follow-up card"
+  - "ops-readonly profile.yml comma-joined model.allowed entry breaks test_author_model_pin_propagates_to_envelope on master — worth its own card (admission-surface change)"
+  - "idc02 lane still S0; epoch-5+ poisoned windows need a fresh requalification epoch AFTER this fix merges and the lane checkout syncs (chaba-repo-sync on idc02)"

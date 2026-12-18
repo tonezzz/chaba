@@ -949,6 +949,36 @@ def metrics_summary(records):
     return dict(aggregate(effective), raw_ledger_records=len(records))
 
 
+# failure_reason classes that are infra/routing, not stage evidence —
+# the provider or route failed before the model could do the task
+# (shadow_eval.provider_error_kind output). Same class as admission
+# denials: they must not make or break a promote gate.
+INFRA_FAILURE_REASONS = {"provider_auth", "provider_quota",
+                         "provider_no_route", "provider_error"}
+
+_TOKEN_FIELDS = ("input_tokens", "output_tokens",
+                 "cache_read_tokens", "cache_write_tokens")
+
+
+def _infra_failure(m: dict) -> bool:
+    """True when the record is a provider/routing death, not stage
+    evidence. Two signatures: an explicit provider_* failure_reason
+    (shadow_eval.provider_error_kind output, persisted by s0-run and
+    the profile runner), or the banked pre-classification shape —
+    opencode executor, wall_s>0, zero tokens (the model was never
+    reached). The token check is scoped to opencode: it always emits
+    token usage on any completed model step, while l0/devin arms
+    legitimately record zero tokens. The persisted provider_error
+    field is audit metadata only — a stronger failure_reason
+    (tool_denial, timeout, ...) keeps the record executed."""
+    fr = str(m.get("failure_reason") or "").split(":")[0]
+    if fr in INFRA_FAILURE_REASONS:
+        return True
+    return (m.get("executor") == "opencode"
+            and (m.get("wall_s") or 0) > 0
+            and not any(m.get(k) for k in _TOKEN_FIELDS))
+
+
 def _executed(m: dict) -> bool:
     """True when the record represents a run that actually executed.
 
@@ -958,9 +988,19 @@ def _executed(m: dict) -> bool:
     promote gate lets a burst of wrong_stage/supervised_required
     denials poison a clean qualification window (2026-12-18: two
     stale-envelope denials at runner restart held S1 below gate after
-    a verified watched canary)."""
-    return bool((m.get("wall_s") or 0) > 0
-                or m.get("verifier_pass") or m.get("artifact_landed"))
+    a verified watched canary).
+
+    Provider/routing deaths are the same class one layer down: an
+    opencode run that dies on a provider.auth 403 records wall_s~18
+    (retry backoff) and failure_reason=missing_artifact, but zero
+    tokens mean the model was never reached — infra, not evidence
+    (S0 epoch-5: six such runs dragged verified rate to 0.286 and
+    killed the window; card ops-lane-gate-provider-auth-evidence)."""
+    if m.get("verifier_pass") or m.get("artifact_landed"):
+        return True
+    if _infra_failure(m):
+        return False
+    return (m.get("wall_s") or 0) > 0
 
 
 def review(stage_state: dict = None, recs: list = None) -> dict:
@@ -991,9 +1031,12 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
                         for m in recs)
     if invalid_watch:
         qualification_error = qualification_error or "invalid human-watch metric"
-    # Gate evidence = executed runs only; admission denials stay in
-    # `recs`/`ledger` for audit but can't make or break a stage.
+    # Gate evidence = executed runs only; admission denials and
+    # provider/routing deaths stay in `recs`/`ledger` for audit but
+    # can't make or break a stage.
     evidence = [m for m in recs if _executed(m)]
+    excluded = [m for m in recs if not _executed(m)]
+    infra_excluded = sum(1 for m in excluded if _infra_failure(m))
     agg = aggregate([dict(m, human_minutes=0) for m in evidence]
                     if invalid_watch else evidence)
     gate = stage.get("promote_gate")
@@ -1058,7 +1101,8 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
             "gate": gate, "next_review_due":
             (datetime.now(timezone.utc) + timedelta(days=7)).date()
             .isoformat(),
-            "admission_denials_excluded": len(recs) - len(evidence)}
+            "admission_denials_excluded": len(excluded) - infra_excluded,
+            "infra_failures_excluded": infra_excluded}
 
 
 def cmd_review(args):
@@ -1205,6 +1249,10 @@ def cmd_s0(args):
         fr = None
         if den:
             fr = "tool_denial"
+        elif rec.get("provider_error") and not m["verifier_pass"]:
+            # provider/routing death (auth/quota/no-route/generic) —
+            # infra, not stage evidence; _executed() excludes it
+            fr = rec["provider_error"]
         elif not m["artifact_landed"]:
             fr = "missing_artifact"
         elif rec.get("exit_code") == -2:
@@ -1215,12 +1263,15 @@ def cmd_s0(args):
         elif not m["verifier_pass"]:
             fr = "unverified_exit"
         m["failure_reason"] = fr
+        if rec.get("provider_error"):
+            m["provider_error"] = rec["provider_error"]
         record_metric(m)
         results.append({"arm": arm, "verdict": rec.get("verdict"),
                         "artifact": m["artifact_landed"],
                         "tokens_in": m["input_tokens"],
                         "wall_s": m["wall_s"],
-                        "denials": den, "failure": fr})
+                        "denials": den, "failure": fr,
+                        "provider_error": rec.get("provider_error")})
     st = load_stage()
     st.setdefault("jobs_completed", {})
     st["jobs_completed"]["S0"] = st["jobs_completed"].get("S0", 0) + 1

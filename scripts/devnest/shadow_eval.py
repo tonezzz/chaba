@@ -208,23 +208,52 @@ def bench_key_candidates() -> list:
     return cands
 
 
-def bench_key(verify: bool = True) -> str:
+def _chat_ok(key: str, model: str, timeout: int = PROBE_TIMEOUT) -> bool:
+    """Minimal chat-completion probe — proves the key may CALL this
+    model, not merely list it. /v1/models passes for virtual keys
+    whose per-model allowlist denies chat (LITELLM_KEY_BENCH verified
+    then 403'd on gemini-3.5-flash-lite-free at run time, S0 epoch-5
+    2026-12-18). One max_tokens=1 call per candidate; any HTTP error
+    or transport failure means this key does not get the model."""
+    payload = json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": "."}],
+        "max_tokens": 1, "stream": False}).encode()
+    req = urllib.request.Request(
+        LITELLM_BASE + "/v1/chat/completions", data=payload,
+        headers={"Authorization": f"Bearer {key}",
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return 200 <= r.status < 300
+    except Exception:
+        return False
+
+
+def bench_key(verify: bool = True, model: str = "") -> str:
     """LiteLLM virtual key for probe/run use.
 
     Candidates are tried in bench_key_candidates() order; with verify
     on (default) each is checked against {LITELLM_BASE}/v1/models and
-    the first returning 2xx wins. When nothing verifies — proxy
-    unreachable, every key dead, verify=False, or SHADOW_OFFLINE — the
-    first present candidate is returned, preserving the old
-    first-present behavior."""
+    the first returning 2xx wins. When `model` names a litellm/* model
+    the winner must also pass a 1-token chat probe for that model —
+    /v1/models auth alone does not prove per-model access. When
+    nothing verifies — proxy unreachable, every key denied, verify=False,
+    or SHADOW_OFFLINE — the first present candidate is returned,
+    preserving the old first-present behavior."""
     cands = bench_key_candidates()
     if not cands:
         return ""
     if verify and not os.environ.get("SHADOW_OFFLINE"):
-        url = LITELLM_BASE + "/v1/models"
+        gw_model = model.split("/", 1)[1] \
+            if str(model).startswith("litellm/") else ""
         for _label, key in cands:
-            if _http_ok(url, key=key, want_2xx=True):
-                return key
+            if not _http_ok(LITELLM_BASE + "/v1/models", key=key,
+                            want_2xx=True):
+                continue
+            if gw_model and not _chat_ok(key, gw_model):
+                continue
+            return key
     return cands[0][1]
 
 
@@ -419,7 +448,7 @@ def load_arm_env(rung: str, model: str = "") -> dict:
             "offline rungs must never load secrets")
     env = {}
     if rung in ("L2",) or (model or "").startswith("litellm/"):
-        key = bench_key()
+        key = bench_key(model=model)
         if not key:
             raise RuntimeError("litellm model requested but no "
                                "LITELLM_KEY_BENCH/CHABA available")
@@ -494,10 +523,26 @@ def parse_opencode_events(log_path: Path) -> dict:
     tokens = {"total": 0, "input": 0, "output": 0, "reasoning": 0,
               "cache_read": 0, "cache_write": 0}
     tools, mutating, peeks = [], [], []
+    errors = []
     for line in log_path.read_text(errors="replace").splitlines():
         try:
             ev = json.loads(line)
         except Exception:
+            continue
+        if ev.get("type") == "error":
+            # fatal session error event — {"error": {"name", "data":
+            # {"message", "statusCode", "isRetryable", ...}}}; the
+            # SessionError union is ProviderAuthError / APIError /
+            # ContextOverflowError / ContentFilterError /
+            # MessageOutputLengthError / MessageAbortedError /
+            # StructuredOutputError / UnknownError
+            err = ev.get("error") or {}
+            data = err.get("data") or {}
+            errors.append({
+                "name": err.get("name"),
+                "message": str(data.get("message") or "")[:300],
+                "status_code": data.get("statusCode"),
+                "is_retryable": data.get("isRetryable")})
             continue
         part = ev.get("part") or ev
         tok = part.get("tokens") or (part.get("usage") or {}).get("tokens")
@@ -564,7 +609,45 @@ def parse_opencode_events(log_path: Path) -> dict:
             if peek_hit:
                 peeks.append(f"{name}:{(fpath or cmd)[:160]}")
     return {"tokens": tokens, "tool_calls": tools,
-            "mutating_commands": mutating, "verifier_peeks": peeks}
+            "mutating_commands": mutating, "verifier_peeks": peeks,
+            "errors": errors}
+
+
+def provider_error_kind(errors: list) -> str:
+    """Classify opencode `{"type":"error"}` events into an infra kind.
+
+    Returns provider_auth | provider_quota | provider_no_route |
+    provider_error, or '' when no provider-class error is present.
+    Model-behaviour errors (ContextOverflowError, ContentFilterError,
+    MessageOutputLengthError, StructuredOutputError, aborts,
+    UnknownError) are NOT provider failures — they remain stage
+    evidence. ProviderAuthError is opencode's missing-local-key error;
+    HTTP 401/403 from the gateway (e.g. a LiteLLM virtual key whose
+    per-model allowlist denies the requested model — the S0 epoch-5
+    provider.auth 403s, card ops-lane-gate-provider-auth-evidence)
+    arrives as APIError with statusCode set."""
+    kind = ""
+    rank = {"": 0, "provider_error": 1, "provider_no_route": 2,
+            "provider_quota": 3, "provider_auth": 4}
+    for e in errors or []:
+        name = str((e or {}).get("name") or "")
+        sc = (e or {}).get("status_code")
+        if name == "ProviderAuthError":
+            k = "provider_auth"
+        elif name == "APIError":
+            if sc in (401, 403):
+                k = "provider_auth"
+            elif sc in (402, 429):
+                k = "provider_quota"
+            elif sc == 404:
+                k = "provider_no_route"
+            else:
+                k = "provider_error"
+        else:
+            continue
+        if rank.get(k, 0) > rank.get(kind, 0):
+            kind = k
+    return kind
 
 
 def scope_violations(wt: Path) -> list:
@@ -668,6 +751,12 @@ def run_arm(run_id: str, fid: str, arm: str, model: str = "",
                 rec["exit_code"] = r.returncode
                 parsed = parse_opencode_events(rd / "events.jsonl")
                 rec.update(parsed)
+                # provider/routing deaths (auth 403, quota, no-route)
+                # are infra, not stage evidence — lane_gate reads this
+                # to classify failure_reason=provider_* instead of
+                # missing_artifact (S0 epoch-5, 2026-12-18)
+                rec["provider_error"] = provider_error_kind(
+                    parsed.get("errors") or []) or None
                 # opencode resolves the project root to the MAIN checkout
                 # for linked worktrees (wt/.git is a file), so agents can
                 # write the artifact under REPO/evals/shadow/task/ instead
