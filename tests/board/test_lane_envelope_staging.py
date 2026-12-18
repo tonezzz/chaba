@@ -101,7 +101,7 @@ class QueueEnvelopeStagingTest(_ApiCase):
             self.assertIn(k, env, k)
         self.assertEqual(env["card"], "c1")
         self.assertEqual(env["profile"], "ops-readonly")
-        self.assertEqual(env["stage"], "S3")
+        self.assertEqual(env["stage"], "S1")  # floor: min declared profile stage (OPS-2626)
         self.assertEqual(env["target_host"], "idc02")
         self.assertEqual(env["executor"], "opencode")
         self.assertEqual(env["model"], "litellm/agent-local")
@@ -149,7 +149,7 @@ class QueueEnvelopeStagingTest(_ApiCase):
             card, "tid-test-1", prof, model, ocp)
         self.assertEqual(frozen["id"], "tid-test-1")
         self.assertEqual(frozen["card"], "c1")
-        self.assertEqual(frozen["stage"], "S3")
+        self.assertEqual(frozen["stage"], "S1")
         self.assertEqual(frozen["model"], "litellm/agent-local")
 
     def test_staged_card_claims_on_capable_host(self):
@@ -309,7 +309,7 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         self.assertEqual(env["model"], "litellm/or-claude-fable-5.1")
         self.assertEqual(env["executor"], "opencode")
         self.assertEqual(env["target_host"], "idc02")
-        self.assertEqual(env["stage"], "S3")
+        self.assertEqual(env["stage"], "S1")  # floor: min declared profile stage (OPS-2626)
         self.assertTrue(env["unattended"])
 
     def test_non_opencode_lane_not_staged(self):
@@ -616,7 +616,7 @@ class LaneEnvelopeFallbackTest(unittest.TestCase):
 
     def test_stage_not_admitted_falls_back(self):
         root = self._profile_tree(
-            lambda p: p.update(stages=["S1", "S2"]))
+            lambda p: p.update(stages=[]))
         fb = self._fb(self._free_lane(), repo_root=root)
         self.assertEqual(fb["reason"], "stage-not-admitted")
 

@@ -707,8 +707,13 @@ def run_preflight(env: dict) -> dict:
             "profile": prof, "lane": dec}
 
 
-def _record_denial_metric(env: dict, reasons: list):
+def _record_denial_metric(env: dict, reasons: list, lane_stage=None):
     m = lane_gate.new_metric(env, env.get("executor", "opencode"))
+    # OPS-2626: record the lane stage the denial was evaluated under —
+    # a floor envelope denied on an S3 lane must not land in S1's
+    # qualification window as a phantom S1 failure.
+    if lane_stage:
+        m["stage"] = lane_stage
     m["failure_reason"] = ";".join(reasons)[:500]
     lane_gate.record_metric(m)
     return m
@@ -1057,6 +1062,10 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
         print(f"WATCH_EVENTS {rd / 'events.jsonl'}", flush=True)
 
     m = lane_gate.new_metric(env, env.get("executor", "opencode"))
+    # OPS-2626: envelope stage is a floor — the metric records the lane
+    # stage the job was actually admitted under, so qualification
+    # windows and quotas see the run where it ran.
+    m["stage"] = (pre.get("lane") or {}).get("stage") or env["stage"]
     m["attempt"] = attempt
     m["retries"] = attempt - 1
     t0 = time.time()
@@ -1212,7 +1221,9 @@ def cmd_run(args):
             json.dumps({"job": job_id, "at": now_iso(), "pid": os.getpid(), "source": "profile-controller"}))
     pre = run_preflight(env)
     if not pre["admit"]:
-        m = _record_denial_metric(env, pre["reasons"])
+        m = _record_denial_metric(
+            env, pre["reasons"],
+            lane_stage=(pre.get("lane") or {}).get("stage"))
         print(json.dumps({"admit": False, "reasons": pre["reasons"],
                           "metric": m["job_id"]}, indent=1))
         return 2
@@ -1259,7 +1270,9 @@ def cmd_run(args):
         f.unlink()
     st = lane_gate.load_stage()
     st.setdefault("jobs_completed", {})
-    cur = env["stage"]
+    # OPS-2626: envelope stage is a floor — the lane's CURRENT stage
+    # (admit decision) owns the quota counter, not env["stage"].
+    cur = (pre.get("lane") or {}).get("stage") or env["stage"]
     st["jobs_completed"][cur] = st["jobs_completed"].get(cur, 0) + 1
     lane_gate.save_stage(st)
 

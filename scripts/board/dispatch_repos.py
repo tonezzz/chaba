@@ -799,17 +799,23 @@ LANE_PROFILES = {
     "paid_frontier": "paid-frontier-report",
 }
 # The admitted staged-dispatch window (runner-agent
-# prepare_profile_dispatch hard-requires HOST == idc02 + stage S3 +
-# profile in its S3 staged set). Queue-time staging pins the card to
-# that host — honest, not restrictive: no other host can pass the
-# start-time admission anyway, and the pin makes the wait visible
-# instead of attempt-burning on the wrong runner.
+# prepare_profile_dispatch hard-requires HOST == idc02 + an envelope
+# stage the profile declares + profile in its staged set). Queue-time
+# staging pins the card to that host — honest, not restrictive: no
+# other host can pass the start-time admission anyway, and the pin
+# makes the wait visible instead of attempt-burning on the wrong
+# runner.
 STAGED_LANE_HOST = "idc02"
-STAGED_LANE_STAGE = "S3"
+# lane_gate.STAGE_ORDER mirror — envelope stage is a FLOOR (OPS-2626):
+# queue-staging writes the profile's minimum declared stage and
+# lane_gate.admit() accepts any envelope stage <= the lane's current
+# stage, so staged cards survive lane demotions instead of pinning to
+# whatever stage happened to be current at queue time.
+STAGED_STAGE_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5"]
 # task classes the standard (non-remote-read) staged window admits —
 # mirror of prepare_profile_dispatch's `classes` for non-remote-read.
 STAGED_LANE_CLASSES = ("read_only", "report")
-# Profiles prepare_profile_dispatch admits under the staged S3/idc02
+# Profiles prepare_profile_dispatch admits under the staged idc02
 # window — mirror of runner-agent.S3_STAGED_PROFILES. Anything else
 # (ops-remote-read needs a declared subject_host + mcp_debug
 # allowlist the queue can't derive, supervised/pilot profiles aren't
@@ -994,8 +1000,14 @@ def _lane_envelope_plan(card: dict, lane: str,
     prof = _lane_profile_yaml(repo_root, prof_id)
     if not prof or prof.get("status") != "enabled":
         return None, "profile-unavailable"
-    if STAGED_LANE_STAGE not in (prof.get("stages") or []):
+    prof_stages = [s for s in (prof.get("stages") or [])
+                   if s in STAGED_STAGE_ORDER]
+    if not prof_stages:
         return None, "stage-not-admitted"
+    # Floor staging (OPS-2626): the envelope declares the profile's
+    # minimum admitted stage; lane_gate.admit() treats it as a floor
+    # and validates everything else against the lane's CURRENT stage.
+    env_stage = min(prof_stages, key=STAGED_STAGE_ORDER.index)
     # task_class: a declared class must already fit the staged window;
     # undeclared defaults to report (the lane's own output class).
     tc = str(a.get("task_class") or "").strip()
@@ -1084,7 +1096,7 @@ def _lane_envelope_plan(card: dict, lane: str,
         "id": cid,
         "card": cid,
         "task_class": tc,
-        "stage": STAGED_LANE_STAGE,
+        "stage": env_stage,
         "target_host": STAGED_LANE_HOST,
         "executor": "opencode",
         "profile": prof_id,

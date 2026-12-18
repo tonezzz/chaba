@@ -32,8 +32,9 @@ Fail-closed deny reasons: kill_switch, missing_envelope_field,
 denied_class, wrong_stage, class_not_in_stage, wrong_host,
 missing_verifier, denied_tool, denied_path, env_gate, quota_exceeded,
 stale_heartbeat, failed_provider, concurrency_cap, missing_rollback,
-weak_model, weak_verifier. Post-run failure reasons: missing_artifact,
-unverified_exit, tool_denial, timeout, executor_error.
+weak_model, weak_verifier, supervised_required. Post-run failure
+reasons: missing_artifact, unverified_exit, tool_denial, timeout,
+executor_error.
 
 Layout:
     evals/opencode-lane/jobs/*.yaml        committed envelope library
@@ -556,11 +557,20 @@ def admit(env: dict, probe: dict = None, host: str = "",
     cls = env["task_class"]
     if cls in DENIED_CLASSES:
         reasons.append(f"denied_class:{cls}")
-    if estage != cur:
+    # Envelope stage is a FLOOR (OPS-2626): it declares the minimum lane
+    # maturity the job was built for. Every other check below validates
+    # against the CURRENT stage, so an envelope staged at a lower stage
+    # admits wherever the lane has grown past it — queue-staged cards no
+    # longer die on wrong_stage every time the lane sits below S3.
+    # estage > cur still denies: an S3-built envelope can't run on an
+    # S1 lane.
+    stage_ok = STAGE_ORDER.index(estage) <= STAGE_ORDER.index(cur)
+    if not stage_ok:
         reasons.append(f"wrong_stage:job={estage} lane={cur}")
     subject_host = env.get("subject_host")
     remote_read_diagnosis = (
-        estage == "S3" and cls == "diagnosis"
+        STAGE_ORDER.index(cur) >= STAGE_ORDER.index("S3")
+        and cls == "diagnosis"
         and env.get("executor") == "opencode"
         and env.get("profile") == "ops-remote-read"
         and env.get("unattended") is True
@@ -569,11 +579,18 @@ def admit(env: dict, probe: dict = None, host: str = "",
         and subject_host != env.get("target_host")
         and "mcp_debug" in (env.get("mcp_allowlist") or [])
     )
-    # Diagnosis stays outside the general S3 class set; only the bounded
+    # Diagnosis stays outside the general class set; only the bounded
     # remote-read profile may inspect a separately declared subject host.
-    if (estage == cur and cls not in stage["classes"]
+    if (stage_ok and cls not in stage["classes"]
             and not remote_read_diagnosis):
         reasons.append(f"class_not_in_stage:{cls}")
+    # Supervised stages (S1) admit watched runs only — an unattended
+    # envelope would record human_minutes=0 and poison the promote
+    # gate's every-record human-watch requirement (OPS-2626: the
+    # 2026-12-15 paid canary did exactly this).
+    if stage.get("supervised") and env.get("unattended", True) is not False:
+        reasons.append("supervised_required:stage admits supervised "
+                       "runs only (unattended:false)")
 
     # task-scoped profiles (opencode-task-agent-profiles): an opencode
     # job outside the frozen S0 shadow corpus must name a profile —

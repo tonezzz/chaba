@@ -1081,7 +1081,9 @@ class AdmitIntegration(unittest.TestCase):
         self.assertTrue(d["admit"], d["reasons"])
 
     def test_enabled_profile_admits_at_s1(self):
-        d = self._admit(mk_env())
+        # S1 is the supervised stage (OPS-2626): admission requires
+        # unattended:false — the --supervised run path sets it.
+        d = self._admit(mk_env(unattended=False))
         self.assertTrue(d["admit"], d["reasons"])
 
     def test_heartbeat_required_envelope(self):

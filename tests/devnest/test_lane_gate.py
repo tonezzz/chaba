@@ -116,6 +116,75 @@ class Admit(unittest.TestCase):
         self.assertTrue(any(r.startswith("wrong_stage")
                             for r in d["reasons"]))
 
+    def _s1_floor_env(self, **kw):
+        """Valid S1-floor report envelope — admits anywhere the lane
+        has reached S1+ (OPS-2626 floor semantics)."""
+        env = mk_env(task_class="report", stage="S1",
+                     target_host="idc02", profile="ops-readonly",
+                     unattended=True, executor="opencode",
+                     mcp_allowlist=[],
+                     allowed_paths=["evals/opencode-lane/out/"],
+                     artifact={"path": "evals/opencode-lane/out/t.json",
+                               "schema": "ops-readonly contract"},
+                     verifier={"type": "held_out_py",
+                               "ref": ("evals/opencode-lane/profiles/"
+                                       "ops-readonly/fixture/verify.py")},
+                     heartbeat={"required": False})
+        env.update(kw)
+        return env
+
+    def _admit_s3(self, env):
+        return mod.admit(env, probe=PROBE_OK, host="idc02",
+                         stage_state=stage_state("S3"), inflight=0,
+                         env_get=lambda k, d=None:
+                         "1" if k == "OPENCODE_LANES" else d)
+
+    def test_lower_stage_envelope_admits_at_higher_lane(self):
+        # OPS-2626: envelope stage is a floor — an S1-built envelope
+        # runs on an S3 lane; every other check still applies.
+        d = self._admit_s3(self._s1_floor_env())
+        self.assertTrue(d["admit"], d["reasons"])
+
+    def test_higher_stage_envelope_still_denied(self):
+        # the floor only widens downward: an S3 envelope can't run on
+        # an S1 lane
+        d = admit(self._s1_floor_env(stage="S3"), stage="S1")
+        self.assertFalse(d["admit"])
+        self.assertTrue(any(r.startswith("wrong_stage")
+                            for r in d["reasons"]))
+
+    def test_floor_envelope_class_checked_against_current_stage(self):
+        # an S0 shadow_replay envelope does NOT ride the floor into
+        # S3's class set
+        d = self._admit_s3(mk_env(task_class="shadow_replay",
+                                  stage="S0", target_host="idc02",
+                                  profile="ops-readonly",
+                                  unattended=True,
+                                  mcp_allowlist=[],
+                                  allowed_paths=["evals/shadow/task/"]))
+        self.assertFalse(d["admit"])
+        self.assertIn("class_not_in_stage:shadow_replay", d["reasons"])
+
+    def test_s1_denies_unattended_runs(self):
+        # OPS-2626: S1 is the supervised canary — an unattended
+        # envelope would record human_minutes=0 and poison the
+        # every-record human-watch promote gate.
+        env = self._s1_floor_env(unattended=True)
+        d = mod.admit(env, probe=PROBE_OK, host="idc02",
+                      stage_state=stage_state("S1"), inflight=0,
+                      env_get=lambda k, d=None:
+                      "1" if k == "OPENCODE_LANES" else d)
+        self.assertFalse(d["admit"])
+        self.assertTrue(any(r.startswith("supervised_required")
+                            for r in d["reasons"]))
+        env["unattended"] = False
+        d2 = mod.admit(env, probe=PROBE_OK, host="idc02",
+                       stage_state=stage_state("S1"), inflight=0,
+                       env_get=lambda k, d=None:
+                       "1" if k == "OPENCODE_LANES" else d)
+        self.assertFalse(any(r.startswith("supervised_required")
+                             for r in d2["reasons"]))
+
     def test_production_class_never_admitted(self):
         for s in mod.STAGE_ORDER:
             d = admit(mk_env(task_class="production", stage=s), stage=s)

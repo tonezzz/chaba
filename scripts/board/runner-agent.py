@@ -2437,7 +2437,12 @@ def _staged_lane_defer(env: dict) -> str:
         return ""
     transient = [r for r in (dec.get("reasons") or [])
                  if str(r).split(":", 1)[0] in
-                 ("wrong_stage", "quota_exceeded", "kill_switch")]
+                 ("wrong_stage", "quota_exceeded", "kill_switch",
+                  # stage-capability gaps that promotion resolves:
+                  # S1 admits supervised runs only, S2 demands
+                  # independent_devin verifiers lane envelopes don't
+                  # carry — both clear at S3 (OPS-2626)
+                  "supervised_required", "weak_verifier")]
     if dec.get("admit") or not transient:
         return ""
     return ("staged lane_envelope cannot be admitted by this host's "
