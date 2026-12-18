@@ -1,7 +1,7 @@
 id: wiki-page-write-readback-verification
 title: Wiki page writes need non-empty readback verification
 column: doing
-updated: 2026-12-19 02:24
+updated: 2026-12-19 02:40
 brief: 'Incident 2026-12-14: Reports:Trading-Strategy-Evaluation-Program revid 1650 was empty (size 0) after a retirement
   update; restored from revid 1643 and reapplied updates as revid 1653. A bare write-success response was insufficient
   evidence.'
@@ -82,6 +82,13 @@ comms:
     + markers + full-text match) enforced in both; /wiki/page gains optional markers[]; wiki-market-news-digest
     rollup passes markers. 4 new OPS-2450 regression tests; runbook docs/kb/wiki-write-readback.md + jobs trail.
     tests/board/test_publication.py 99 passed; full suite running.'
+- at: 2026-12-19 02:40
+  from: devin
+  text: 'DONE (dispatch 25691219-020917, commit 989e2601044 on dispatch branch). Standard helper pub.verify_wiki_readback
+    (revid-pinned refetch: size>0 + markers + full-text match) now enforced in BOTH write surfaces: MediaWikiSink.publish
+    — covers wiki/wiki-private/wiki-education/wiki-reports sinks incl. the Reports: report path — and do_wiki_page
+    (/wiki/page door, new optional markers[] field). Failures loud: 502 at door, WikiReadbackError->outbox at sinks.
+    wiki-market-news-digest rollup passes markers'
 action:
   type: dispatch
   status: running
