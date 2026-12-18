@@ -1,0 +1,133 @@
+title: 'set-anomaly-scan — daily SET gainer/loser surface scan that files hypothesis cards only on repeated patterns'
+subtitle: ssot.jobs.yml entry + install record for live/set_anomaly_scan.py
+icon: radar
+
+card: recurring-set-gainer-loser-anomaly-scan-823be4
+ref: OPS-2603
+date: 2026-12-18
+dispatch: 20261218-202032-origin-2026-12-15-manual-top-g
+
+decision:
+  summary: >
+    Card recurring-set-gainer-loser-anomaly-scan-823be4. The 2026-12-15
+    manual top-gainer scan (/tmp/top_gainers.py pattern — Yahoo daily
+    bars over the SET50+SET100 PIT union joined to set_pit_sectors.csv
+    sector momentum + regime gate) worked well as a one-off. Added job
+    `set-anomaly-scan` to docs/ssot/infrastructure/ssot.jobs.yml plus
+    experiments/gold-thb-usd-causality/live/set_anomaly_scan.py and
+    scripts/set-anomaly-scan-commit.sh (vi-paper-commit.sh twin),
+    rendered units committed under systemd/generated/tony_dell/.
+    This is the "generate more speculation" layer of the trading-eval
+    flywheel: cheap daily surface scan -> recurring anomalies become
+    dispatch-queued cards -> dispatch runs the event study.
+  cadence: >
+    Daily 20:30 Asia/Bangkok (RandomizedDelaySec=5min, Persistent
+    catchup). After the SET close (~16:30-16:40 ICT) so Yahoo .BK EOD
+    bars exist; the script is latest-bar-driven, so a missed day
+    self-heals on the next run and holiday/stale-feed days exit 0
+    quietly with no report. Sits after the whole morning data chain
+    (thai-assets-lab 06:50 -> set-paper-trade 07:15 -> set-stock-screen
+    07:20 -> set-factor-paper 07:30 which refreshes set_pit_stocks).
+  scan: >
+    Loads the same panel as research/set_sector_rotation.py
+    (set_pit_stocks/<T>.csv + set.csv calendar + set_constituents_pit.csv
+    PIT membership), fetches the latest daily bar per symbol from Yahoo
+    (raw close — matches the siamchart panel convention, NOT adjclose),
+    ranks top/bottom 25 by 1d change vs the panel's last close, and tags
+    each mover with fine-sector mom12 rank/tercile (EW member daily
+    returns compounded over trailing 252d, PIT members at the scan date,
+    >=2 members / >=60% coverage — same mins as the sector eval),
+    stock mom6/mom12 (126/252 trading days, OPS-2601 conventions), the
+    regime6m gate (SET trailing-126d > 0), and the MAI+USDTHB
+    dual-momentum state computed from data/mai.csv + data/usd_thb.csv
+    with the live/set_paper_trade.py rule verbatim (mom6m(mai)>0 AND
+    mom6m(usd_thb)<0, 126 rows) — NOT from Yahoo, because Yahoo has no
+    ^MAI symbol (404) and the local CSVs are what the traded signal
+    actually reads.
+  phenotypes: >
+    Gainters are classified with the OPS-2601 eval vocabulary:
+    continuation = stock mom6>0 AND sector top-tercile; dead_cat =
+    stock mom6<=0 (pop against a downtrend); sector_laggard = mom6>0
+    without the sector tailwind; unknown = missing momentum data.
+    Losers get the breakdown/pullback analogue. The dead-cat
+    reversion variant itself was REJECTED 2026-12-18 (card
+    dead-cat-gainer-reversion-v2-borrow-cove-41b3bd, borrow coverage
+    <50% + net-negative sims) — the scan still reports the phenotype
+    mix because dominance shifts are themselves anomaly evidence, but
+    filed cards are told to check prior verdicts before re-running.
+  anomaly_rules: >
+    The spam guard — cards file ONLY when a pattern repeats, never on
+    single-day noise:
+    R1 sector-momfit-cluster: same sector produces >=3 momentum-fit
+       (stock mom6>0) gainers within a trailing 7-day window AND the
+       gainers span >=2 distinct run dates (a one-day sector burst is
+       noise);
+    R2 deadcat-dominance: dead_cat >=60% of classifiable top-25
+       gainers for >=2 consecutive runs;
+    R3 continuation-dominance: continuation >=60% same.
+    State lives in data/set_anomaly_scan/state.json (gitignored,
+    per-checkout — the job only runs on the tony-dell exec checkout),
+    last 30 runs kept.
+  outputs: >
+    docs/reports/set-anomaly-scan-<date>.{json,md} every real session
+    (committed by ExecStart[1] set-anomaly-scan-commit.sh —
+    CHABA_ROLE_COMMIT_OK exec-role escape + git-safe-push, the
+    vi-paper-commit.sh/contract-intel-commit.sh pattern; kanban-commit
+    does NOT sweep this path and uncommitted files would be dropped by
+    git-safe-pull's autostash). Every run posts ONE heartbeat comment
+    to the standing tracker card `set-anomaly-scan-tracker`
+    (auto-created on first run — already created live during dispatch
+    verification). Triggered anomalies file deterministic-id cards
+    `set-anomaly-<slug>` (set-anomaly-sector-<sector>,
+    set-anomaly-deadcat-dom, set-anomaly-cont-dom) with
+    action.type=dispatch + queue:true (conformance-frontier precedent)
+    so dispatch runs the event study; deterministic id = natural
+    dedupe — open cards get an evidence comment on signature change,
+    done cards are skipped.
+  degraded_modes: >
+    board-api unreachable -> report still commits and the anomalies
+    block records the failure; _card_column returns "error" so nothing
+    is filed or signature-marked, and the trigger re-evaluates next run
+    (a failed /card create leaves the card "missing" -> retried).
+    Yahoo coverage gap: ~59 of 288 PIT symbols
+    currently 404 on Yahoo .BK ("may be delisted" — includes DTAC, BPP,
+    LHBANK, BIGC; verified consistent, not rate-limiting) — they are
+    excluded from the 1d-change ranking and listed in
+    day_stats.fetch_failures; the panel itself is unaffected (siamchart
+    refresh). If the fail set grows sharply that is itself a signal.
+  verification: >
+    Dispatch-verified 2026-12-18 on tony-dell exec-checkout data:
+    --root <exec>/experiments/gold-thb-usd-causality --no-board produced
+    docs/reports-equivalent output for asof 2026-12-18 (288-symbol
+    panel, latest Yahoo bar 2026-12-18 vs panel 2026-12-17, 59 fetch
+    failures, regime FLAT mom6 -9.5%, dual-mom False MAI -3.96%/
+    USDTHB +1.76%, 17 sector ranking, phenotype mix cont=8 dead=10
+    lagg=6) — no trigger on day 1 (correct: R1 requires >=2 run dates,
+    R2/R3 require 2 consecutive runs). eval_anomalies unit-tested for
+    all three rules + negative cases. Board path verified live:
+    ensure_tracker() created set-anomaly-scan-tracker and _comment
+    posted. Install pending: render-jobs --host tony_dell --install
+    after merge + chaba-repo-sync on tony-dell (dispatch does not
+    install units).
+  files:
+    - experiments/gold-thb-usd-causality/live/set_anomaly_scan.py (new)
+    - scripts/set-anomaly-scan-commit.sh (new — pathspec commit+push)
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: set-anomaly-scan)
+    - systemd/generated/tony_dell/set-anomaly-scan.{service,timer}
+    - docs/ssot/jobs/trading/2026-12-18-set-anomaly-scan.yml (this)
+  caveats: >
+    Sector mom12 here is a daily-EW 252d approximation of the strategy's
+    monthly-rebalance mom12 — close enough for tagging, not the ledger
+    itself. Sector membership uses the CURRENT set_pit_sectors.csv
+    snapshot restricted to PIT index members (delisted names mostly
+    UNKNOWN — same caveat as the sector eval). Yahoo raw close vs panel
+    close can diverge on ex-div/split days (rare; shows as noise chg).
+    The 59-symbol Yahoo 404 set means today's scan sees ~80% of the
+    universe — a gainer among the missing names is invisible until the
+    panel refresh picks it up next morning (it never enters the
+    top-25 anyway since it has no bar).
+  note: >
+    No secrets required — public Yahoo endpoints + board-api tailnet
+    POSTs. emit_run: true wires job-emit.py ExecStopPost. condition_path
+    on the scan script makes the unit skip cleanly until
+    chaba-repo-sync lands it post-merge.

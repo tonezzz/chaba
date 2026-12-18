@@ -6376,9 +6376,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:20:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_stock_screen.py >> %h/set-eval/screen.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_stock_screen.py >> %h/set-eval/screen.log 2>&1; .venv/bin/python live/dr80_screen.py >> %h/set-eval/screen.log 2>&1 || true'
   note: 'OPS-2222 / card set-trading-strategy — daily refresh of
-    data/set50_stocks/<T>.csv for all SET50 constituents (siamchart
+    data/set50_stocks/<T>.csv for all SET50 constituents + DR80
+    depositary receipts (siamchart
     current-year EOD zip, ~8MB, self-healing within the year) then a
     trend screen: BUY ZONE = close>SMA200 & r5<=0, ABOVE, BELOW.
     Posts/edits a card in DevNestHA ''SET stocks'' topic (thread 393,
@@ -6390,7 +6391,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (see set50_stock_analysis.json); stock-level factor selection has
     NO point-in-time edge per the 2026-12-13 bake-off (card
     set-stock-jobs-pit-review) — keep as trend-state display, not
-    alpha.'
+    alpha. Chain also runs live/dr80_screen.py (MED-0122): same
+    buy-zone zone logic on the 50-ticker DR80 universe, writes
+    data/dr80_stock_screen.json (index block = DR80 breadth, no DR80
+    index exists); advisor_emit.emit_dr80 emits DR80:<T> ladder
+    predictions under theory dr80-buy-zone-ladder. Advisory-only —
+    only NVDA80 is truly liquid.'
 - id: set-factor-paper
   name: SET PIT stocks refresh — daily set_pit_stocks upsert (mom6 legs retired)
   host: tony_dell
@@ -6840,7 +6846,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 08:10:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gld_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true; .venv/bin/python live/set_trail_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true'
   note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
     approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
     reporter for the forecast-vs-reality ledger. advisor_emit.py
@@ -9817,6 +9823,58 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     depend on the 17:15 collect. State/log shared:
     ~/set-eval/shadow-alerts/{journal.jsonl,marks.jsonl,
     loop_state.json}, ~/set-eval/daily-loop.log.'
+- id: set-anomaly-scan
+  name: SET daily anomaly scan — top/bottom movers + recurring-pattern hypothesis cards
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 20:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 20m
+  condition_path: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_anomaly_scan.py'
+  cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
+  exec:
+  - /usr/bin/bash -c '.venv/bin/python live/set_anomaly_scan.py >> %h/set-eval/anomaly-scan.log 2>&1'
+  - /bin/bash %h/CascadeProjects/chaba/scripts/set-anomaly-scan-commit.sh
+  note: 'card recurring-set-gainer-loser-anomaly-scan-823be4 (OPS-2603)
+    — recurring version of the 2026-12-15 manual top-gainer scan
+    (/tmp/top_gainers.py pattern): the "generate more speculation" layer
+    of the trading-eval flywheel. live/set_anomaly_scan.py fetches
+    latest Yahoo daily bars for the SET50+SET100 PIT union (same
+    set_sector_rotation loaders + set_pit_stocks panel the sector jobs
+    use), ranks top/bottom 25 gainers+losers by 1d change, tags each
+    with fine-sector mom12 rank/tercile, stock mom6/mom12, the regime6m
+    gate state and the MAI+USDTHB dual-momentum state (local
+    data/mai.csv + data/usd_thb.csv — the same inputs the live
+    set_paper_trade signal reads; Yahoo has no ^MAI), then evaluates
+    REPEAT anomaly rules against data/set_anomaly_scan/state.json
+    (gitignored): R1 same sector >=3 momentum-fit (mom6>0) gainers in a
+    trailing 7d window spanning >=2 run dates; R2 dead-cat phenotype
+    >=60% of gainers for 2+ consecutive runs; R3 continuation >=60%
+    same. Single-day noise
+    stays in the report — only repeats file cards. Outputs
+    docs/reports/set-anomaly-scan-<date>.{json,md} (committed via
+    ExecStart[1] set-anomaly-scan-commit.sh, vi-paper-commit.sh twin:
+    CHABA_ROLE_COMMIT_OK exec escape + git-safe-push; kanban-commit does
+    NOT sweep this path). Every run posts ONE heartbeat comment to the
+    standing tracker card set-anomaly-scan-tracker (auto-created);
+    triggered anomalies file deterministic-id cards
+    set-anomaly-<slug> QUEUED FOR DISPATCH (action.type=dispatch,
+    executor=devin, lane=free_lane — conformance-frontier precedent) so
+    dispatch runs the event study; open cards get an evidence comment
+    instead of a duplicate, done cards are skipped. No-new-bar days
+    (SET holidays / stale Yahoo) exit 0 quietly with no report so the
+    report dir only carries real sessions; board-api outages degrade
+    to report-only (board block records the failure). TIMING: daily
+    20:30 Asia/Bangkok — after the SET close (~16:30-16:40) so Yahoo
+    .BK EOD bars exist; the script is latest-bar-driven so a missed
+    day self-heals on the next run (persistent=true catches host-
+    down gaps). Runs after the whole morning data chain (thai-assets-
+    lab 06:50 -> set-factor-paper 07:30 refreshes set_pit_stocks).
+    timeout 20m covers ~295 serial Yahoo fetches (~2-4min warm).
+    Install via render-jobs --host tony_dell --install after merge +
+    repo-sync on tony-dell; runbook docs/ssot/jobs/trading/
+    2026-12-18-set-anomaly-scan.yml.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
