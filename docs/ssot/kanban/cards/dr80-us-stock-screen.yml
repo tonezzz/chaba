@@ -1,7 +1,7 @@
 id: dr80-us-stock-screen
 title: DR80 US-stock screen — the tradeable THB US-equity lane has zero signal
 column: backlog
-updated: 2026-12-18 19:29
+updated: 2026-12-18 20:20
 brief: 'Coverage gap found in TG report audit (BEN-2588): Paotang/Krungthai DR80 gives ~20 US mega-caps tradable
   in THB on the SET board, but no screen/signal exists for them. Build path: (1) fetch DR price history — DRs trade
   on SET so siamchart/yahoo SETDR tickers likely work (verify symbol format first); (2) replicate the buy-zone screen
@@ -22,3 +22,13 @@ comms:
     by measured monthly turnover — NVDA80 dominates ~102M THB/mo, tail <5M untradeable; includes global underlyings
     (BABA/BIDU/TENCENT/XIAOMI) + ETF DRs SP500US80/GOLDUS80 (gold-in-THB vehicle!); (4) WATCH += DR80 -> daily upsert
     via 07:20 set-stock-screen job, backfill running now (~390 ro'
+- at: 2026-12-18 20:20
+  from: devin
+  text: 'BUILD COMPLETE 2026-12-18 (commit e374c47f5fa + rendered units 39af23fe3eb, converged on tony-dell via
+    jobs-units-converge):
+
+    - live/dr80_screen.py: stock_state zone logic on 50 DR80 tickers, writes data/dr80_stock_screen.json (index
+    block = DR80 breadth — no DR80 index exists). Wired into set-stock-screen 07:20 chain after price upsert.
+
+    - advisor_emit.emit_dr80: BUY_ZONE names -> DR80:<T> -3/-6/-9% ladder predictions, theory dr80-buy-zone-ladder
+    (pre-registered spec 2026-12-18.1), variant adviso'
