@@ -195,6 +195,10 @@ Endpoints (after prefix strip):
                   backup-freshness-watch job on idc03 reads
                   GET /backup-heartbeat and alerts on staleness.
   GET  /backup-heartbeat -> {ok, repos:{<repo>: {at, ok, age_h, ...}}}
+  GET  /report-ledger[?status=&source=&min_age=&limit=]
+                -> filtered view of docs/ssot/generated/report-ledger.yml
+                  (report-request ledger, card lab-report-request-ledger;
+                  regenerate via scripts/report-ledger.py — read-only)
   POST /wp-comment {post|post_id, parent?, content|text,
                     as: devin|ada|chaba} — in-thread WP comment reply
                     under a REAL agent identity (card
@@ -8267,6 +8271,46 @@ def backup_heartbeat_view() -> dict:
     return {"ok": True, "repos": state.get("repos") or {}}
 
 
+REPORT_LEDGER_YML = REPO / "docs/ssot/generated/report-ledger.yml"
+
+
+def report_ledger_view(q: dict) -> dict:
+    """GET /report-ledger — read surface over the generated report-request
+    ledger (card lab-report-request-ledger). Regenerate with
+    scripts/report-ledger.py; this endpoint only filters, never writes.
+    'Did we miss anything' = ?status=open&min_age=14."""
+    if not REPORT_LEDGER_YML.exists():
+        return {"ok": False, "error": "ledger not generated",
+                "hint": "run scripts/report-ledger.py on a repo checkout"}
+    try:
+        ledger = yaml.load(REPORT_LEDGER_YML.read_text(),
+                           Loader=_YAML_LOAD) or {}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"ledger unreadable: {e}"}
+    reqs = ledger.get("requests") or []
+    status = _q1(q, "status").strip().lower()
+    if status:
+        reqs = [r for r in reqs
+                if str(r.get("status", "")).lower() == status]
+    src = _q1(q, "source").strip()
+    if src:
+        reqs = [r for r in reqs if r.get("source_sink") == src]
+    try:
+        min_age = int(_q1(q, "min_age") or 0)
+    except ValueError:
+        min_age = 0
+    if min_age:
+        reqs = [r for r in reqs if (r.get("age_days") or 0) >= min_age]
+    try:
+        limit = int(_q1(q, "limit", "200") or 200)
+    except ValueError:
+        limit = 200
+    limit = max(1, min(limit, 1000))
+    return {"ok": True, "generated_at": ledger.get("generated_at"),
+            "summary": ledger.get("summary"),
+            "count": len(reqs), "requests": reqs[:limit]}
+
+
 CARDS_JSON = REPO / "stacks/web/public/apps/board/cards.json"
 
 # The read-side contract (AUD-1033, card ops-manual-command-api-mcp-
@@ -8874,6 +8918,8 @@ class H(BaseHTTPRequestHandler):
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
         if path == "/backup-heartbeat":
             return self._send(200, backup_heartbeat_view())
+        if path == "/report-ledger":
+            return self._send(200, report_ledger_view(parse_qs(url.query)))
         if path == "/brake":
             try:
                 got = acquire_lock(READY_LOCK, 10)
