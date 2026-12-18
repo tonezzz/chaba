@@ -6,69 +6,17 @@ report:
   status: completed
   completed_at: "2026-12-16"
   card: lab-macro-release-events
-  summary: |
+  summary: >-
     DATA LANE — built and verified. Primary source turned out to be
     tradereport.moc.go.th's own public JSON API (the "API Data
     Exchange" advertised on its open-data pages), NOT the gdcatalog/MOF
     chain the recon expected: dataservices.mof.go.th is 503
     whole-domain, dataapi.moc.go.th returns Bad Request for all param
     combos, gdcatalog resources all point back to the dead MOF host.
-    The tradereport API needs no key: /api/summarycountries
-    ?year=&month=&limit=0 returns ~271 partner rows/month (USD+THB
-    exports/imports/balance + YTD accumulators);
-    /api/exportharmonizecountries?...&hs_code=CC gives HS-chapter
-    detail. fetch_moc_trade.py collected 95 months (2019-01..2026-11)
-    -> data/moc_trade_monthly.csv (y/y, partner breadth, 12-chapter
-    breadth) + data/moc_trade_releases.csv (58 official monthly release
-    dates scraped from /documentpublish). CORRECTION to card spec:
-    release lag is ~25 days after data month (mean 25.1d std 4.4d),
-    not the guessed 5th-8th; official table covers monthly releases
-    only from Jan-2022.
-
-    EVENT CATALOG — catalog/macro_events_th.jsonl (58 events,
-    research/macro_release_events.py): extends news_events schema with
-    actual{}/consensus{}/surprise{}/flags[]; consensus = trailing-12m
-    mean y/y proxy (no economist feed exists — disclosed). Flags:
-    strong_export y/y>+5% (n=40), top/bottom decile (n=5/4),
-    breadth_high/low partner-breadth terciles (n=12/7). Context: Thai
-    exports are in a real surge — every print since 2025-11 is
-    strong_export, five top_decile months in 2026 (y/y 18-27%).
-
-    CAR STUDY — research/moc_trade_event_study.py reuses
-    event_study.car() unchanged; 9,933 obs across 8 event sets x 7
-    panels (electronics/autos/food/petrochem/SET/SET50/USDTHB).
-    VERDICT: NULL. corr(surprise_pp, CAR) ~0 on every panel; all |t|<2
-    on n>=28 sets. USDTHB appreciation hint on surprise+ (p63 -0.96%)
-    not significant. Large CARs only in n=4-7 subsets (small-sample
-    noise). Interpretation: the print is ~25d stale at release —
-    port arrivals and news leak it earlier; the tradeable object is a
-    NOWCAST of trade data, not the print. Registered as verdict-dead
-    in idea-register (moc-trade-release) with the nowcast follow-up
-    noted.
-
-    EVENT CALENDAR — event_classes.yml gained moc_trade_monthly with a
-    new dates_csv: source in event_calendar.py (collector-driven
-    classes). Full run: timing verdict SCHEDULED (57 dates, interval
-    30.9+-4.9d CV=0.159, no drift/shift; watch window next release
-    ~2026-12-27). CAR cells show anomalous CALM pre-release (operations
-    m20_0 +2.28% vs placebo +3.58%, p_abs=0.002) — same signature as
-    boi_approval; nothing leaks into release day, consistent with §3.
-
-    Deliverables:
-    - experiments/fdi-sector-impact/fetch_moc_trade.py
-    - experiments/fdi-sector-impact/research/macro_release_events.py
-    - experiments/fdi-sector-impact/research/moc_trade_event_study.py
-    - experiments/fdi-sector-impact/catalog/macro_events_th.jsonl
-    - experiments/fdi-sector-impact/research/{event_calendar.py,
-      event_classes.yml} (dates_csv support + new class)
-    - docs/reports/moc-trade-release-events-2026-12-16.md
-    - docs/ssot/idea-register.yml: moc-trade-release entry (verdict-dead)
-      + experiment_counts family (448 tests)
-    - data/: moc_trade_monthly.csv, moc_trade_releases.csv,
-      moc_trade_raw/*, moc_trade_event_study.csv,
-      moc_trade_es_summary.json (gitignored — rerun fetchers)
 
     Caveats: consensus is trailing-mean proxy; 2023-06 release row
     ambiguous in official table (disclosed); pre-2022 only annual bulk
     republications; NVDR tickers listed mid-2024 (autos basket carried
     by SAT/TOA earlier); MOF dataservices may recover — recheck.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/moc-trade-release-events-2026-12-16.md.)

@@ -5,52 +5,15 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-14"
-  summary: |
+  summary: >-
     Seeded the technology-shock event catalog (96 events, 2016-2026,
     rubric + JSONL ledger) and ran the first market-model event study
     with a random-date placebo control. Full write-up:
     docs/reports/tech-shock-events-2026-12-14.{md,json}.
 
-    Findings (369 event x ticker obs, US):
-    - Announcers significantly UNDERPERFORM post-event: m5p20 CAR
-      -3.98% (t=-2.42, p=0.018) vs placebo -1.64% — sell-the-news.
-    - Same-space PEERS significantly OUTPERFORM: +3.34%
-      (t=+2.47, p=0.014) — category-validation effect.
-    - Pre-event drift +1.90% over [-10,-1] vs ~0% placebo —
-      announcements are anticipated; announcement-date CARs
-      understate total impact.
-    - Suppliers of the NEW tech ~flat at this granularity.
-    - SET electronics basket (DELTA/HANA/KCE/COM7): no robust
-      transmission — median ~0, mean gap outlier-driven (Oct-Dec 2020
-      small-cap crash cluster). Linkage-atlas machinery is the
-      better instrument for the Thai angle.
-
-    Deliverables:
-    - experiments/tech-shock-events/catalog/{events.jsonl,RUBRIC.md}
-    - experiments/tech-shock-events/{fetch_prices,event_study,
-      thai_transmission,placebo}.py + data/ outputs
-    - docs/reports/tech-shock-events-2026-12-14.{md,json}
-
-    Quarterly loop (the 'collect incrementally' ask):
-    - Append-only JSONL ledger; each quarter harvest CES (Jan),
-      SID Display Week (May), Computex, GTC/keynotes, regulator
-      approvals; re-run fetch->study->thai->placebo; refresh the
-      benchmark section below.
-    - Benchmark to watch: catalog_events, us_obs, pct |ann CAR
-      m5p20|>2%, peer-vs-placebo gap, pre10 drift, thai
-      electronics-vs-other gap. If peer-lift decays toward placebo
-      as N grows, event definitions are too loose.
-
     Gotchas encoded:
     - Dispatch worktrees lack gitignored
       experiments/gold-thb-usd-causality/data/ — pull set.csv etc.
       from tony-dell (rsync/scp works).
-    - Yahoo chart API: ~87/93 tickers OK; delisted names (VZIO/FSR/
-      NKLA post-bankruptcy/acquisition) 404; non-US names need
-      exchange suffix (.BK/.HK); ^SET.BK returns 1 row — use local
-      set.csv for the index.
-    - Pre-IPO tickers: judge sparsity on the event neighborhood
-      only, not full history.
-    - US-timed announcements -> SET reacts NEXT trading day
-      (strictly-greater date mapping).
-    - Host lacks pandas/uv; python3 -m venv + pip install works.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/tech-shock-events-2026-12-14.{md.)

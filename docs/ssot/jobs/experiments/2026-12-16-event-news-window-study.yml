@@ -5,7 +5,7 @@ icon: chart
 report:
   status: completed
   completed_at: "2026-12-16"
-  summary: |
+  summary: >-
     Built research/event_news_study.py end-to-end and ran it against the
     live candidates pool. Pipeline: candidates (board-api
     /news-candidates, gitignored live-only pool — pulled 7,423 records,
@@ -16,27 +16,6 @@ report:
     pre[t-10,t-1]/post[t0,t0+10] aggregates (n_items, sources, lexicon
     sentiment per domain, slope, lead, burst) -> market-model CARs ->
     hypotheses a-d vs 400 placebo rows (25 random non-event t0s/event,
-    +-15td exclusion, bootstrap B=1000).
-
-    RESULT: 16 events scored (done-when >=10 met), 11 adequate (>=8
-    matches). Verdict NULL — no measurable predictive power at current
-    coverage. All correlation cells n.s. (pre_n vs |CAR_m5_0| rho=0.04
-    p=0.89; drift vs p20 rho=0.46 p=0.21 n=9); event |CAR| 0.974% vs
-    placebo 0.948% p=0.81; car_p20 p=0.37. UNDERPOWERED null: pool dense
-    only since ~2026-10 (30-90/day), 100-800/day since 12-08; matched
-    events are coverage-selected (7 fomc, 5 bot_mpc, 3 set_review, 1
-    motor expo). pre_n placebo win (7.5 vs 0.04) is tautological —
-    event-term matching clusters by construction.
-
-    Deliverables:
-    - experiments/fdi-sector-impact/research/event_news_study.py
-    - docs/reports/2026-12-16-event-news-window-study.md (per-event
-      table + hypothesis verdicts + coverage disclosure)
-    - docs/ssot/idea-register.yml: new idea news-event-windows
-      (stage verdict-dead at this coverage, revisit_after ~2027-02 pool
-      age) + experiment_counts entry (22 tests)
-    - data/event_news_{links.jsonl,windows.csv,cars.csv,events.csv,
-      placebo.csv,placebo_detail.csv,study.json} (gitignored)
 
     Gotchas:
     - Candidate pool is gitignored + live-only on idc03 served checkout;
@@ -44,8 +23,5 @@ report:
     - 'covered-by-pool' in the script = window overlaps candidate td
       SPAN (stragglers reach 2011), not density — real coverage gate is
       match count; read n_events_matched/n_scored.
-    - detect_lag_h is fetched_at-pub and is meaningless for bulk-pulled
-      pools (days) — disclosure field only.
-    - Placebo pre/post SENTIMENT is underpowered by construction:
-      placebo windows rarely contain event-matched items; CAR-side
-      placebo metrics are the informative ones.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/2026-12-16-event-news-window-study.md.)
