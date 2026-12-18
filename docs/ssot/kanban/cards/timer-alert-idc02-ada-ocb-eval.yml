@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: backlog
-updated: 2026-12-18 08:50
+updated: 2026-12-18 09:12
 priority: high
 tags:
 - timer-alert
@@ -1278,6 +1278,9 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-18 06:20) of `ada-ocb-eval.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u ada-ocb-eval.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-18 09:12
+  from: tony
+  text: queued for processing
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
@@ -1297,7 +1300,7 @@ spec: 'Goal: Redeploy runner-agent from repository to idc02 via scp and resume t
   done-condition: runner-agent.py is successfully copied to idc02 and the system journal for ada-ocb-eval.service
   is investigated.'
 action:
-  status: done
+  status: queued
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -1313,9 +1316,7 @@ action:
   result: 'exit=0 l/share/devin-dispatch/tasks/20261215-134821-goal-redeploy-runner-agent-fro/transcript.json |
     devin-task-20261215-134821-goal-redeploy-runner-agent-fro.service: Consumed 22.511s CPU time over 2min 2.389s
     wall clock time, 678.3M memory peak.'
-  runner: tony-macbook
-  task_id: 20261215-134821-goal-redeploy-runner-agent-fro
-  verified: false
+  queued_at: 1797559963
 claim:
   since: 2026-12-15 13:47
 review_kind: verify
@@ -1323,4 +1324,3 @@ auto_close:
   by: merge-sweep
   at: 2026-12-05 14:30
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-141617-goal-redeploy-runner-agent-fro.md
-awaiting_action: true
