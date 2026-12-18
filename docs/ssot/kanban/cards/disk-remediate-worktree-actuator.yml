@@ -1,7 +1,7 @@
 id: disk-remediate-worktree-actuator
 title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
-column: review
-updated: 2026-12-18 17:55
+column: done
+updated: 2026-12-18 18:04
 brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
   dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
   or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
@@ -102,3 +102,7 @@ comms:
 claim:
   since: 2026-12-18 17:38
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:04
+  note: verified — evidence checks green, closing itself
