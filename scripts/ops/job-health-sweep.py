@@ -90,6 +90,14 @@ CONSEC_MIN = 3
 # successful completion for health purposes; a failure without a marker
 # still flags normally.
 SUMMARY_EVERY_S = 20 * 3600      # still-failing digest cadence (~daily)
+# Chronic escalation (card fleet-jobs-chronic-failure-triage,
+# 2026-12-18): a job failing >7d or >=CHRONIC_CONSEC consecutive
+# activations gets a dedicated job-chronic-<job>-<host> pin card —
+# the per-host job-auto-health triage blob drowns offenders that
+# persist for weeks (doc-mirror@con01 consec=32 et al). Thresholds
+# mirror scripts/chaba/fleet-status.py's chronic age-class.
+CHRONIC_CONSEC = 20
+CHRONIC_AGE_S = 7 * 86400
 # OPS-1529: 60s was too tight for large per-unit JSON journals; a timeout
 # here is sweep-level blindness, not a job failure. Bounded headroom only.
 # Narrow window (above) is the primary guard; timeout stays generous.
@@ -614,6 +622,125 @@ def _parse_ts(s: str) -> float:
         return 0.0
 
 
+# ------------------------------------------------------- chronic pins
+def chronic_card_id(host: str, key: str) -> str:
+    """Deterministic pin-card id for a failing job key ('demo',
+    'unit:foo', 'sweep:probes') on this host — board-api ids allow
+    [a-z0-9-] only, max 61 chars."""
+    slug = re.sub(r"[^a-z0-9]+", "-", key.lower()).strip("-") or "job"
+    hd = host.replace("_", "-")
+    room = 61 - len("job-chronic-") - len(hd) - 1
+    slug = slug[:max(8, room)].strip("-")
+    return f"job-chronic-{slug}-{hd}"
+
+
+def is_chronic(v: dict, ent: dict, now_ts: float) -> bool:
+    """Chronic = >=CHRONIC_CONSEC consecutive failures OR first_seen
+    older than CHRONIC_AGE_S. consec comes from the LIVE verdict (the
+    state copy only feeds first_seen)."""
+    if int(v.get("consec") or 0) >= CHRONIC_CONSEC:
+        return True
+    fs = _parse_ts(str(ent.get("first_seen") or ""))
+    return bool(fs) and (now_ts - fs) > CHRONIC_AGE_S
+
+
+def chronic_pin_card(host: str, key: str, v: dict, ent: dict,
+                     today: str) -> None:
+    """Ensure/refresh the job-chronic-* pin card for one failing job.
+    Idempotent across hourly ticks: the chronic_card state flag +
+    once-daily chronic_ping stamp keep it to ~1 board touch/day/pin.
+    Board errors leave the flags set so the next tick retries."""
+    cid = chronic_card_id(host, key)
+    ent["chronic_card"] = cid
+    if ent.get("chronic_ping") == today[:10]:
+        return
+    exists, _det = card_exists(cid)
+    if exists == "error":
+        return                     # board unreachable — retry next tick
+    since_s = str(ent.get("first_seen") or today)[:10]
+    streak = (f"consec={v.get('consec', 0)}, failing since {since_s}, "
+              f"reasons: {'; '.join(v.get('reasons') or [])[:200]}")
+    if exists == "missing":
+        body = {
+            "id": cid,
+            "title": f"Chronic job failure — {key} on {host}",
+            "column": "review",
+            "review_kind": "triage",
+            "program": "chaba-ci",
+            "priority": "high",
+            "tags": ["ops", "jobs", "chronic", "job-health-sweep",
+                     host],
+            "brief": ("Automated chronic-failure pin (scripts/ops/"
+                      "job-health-sweep.py, card fleet-jobs-chronic-"
+                      "failure-triage): this job has been failing "
+                      ">7d or >=20 consecutive activations and keeps "
+                      "getting drowned in the per-host "
+                      "job-auto-health triage card. Fix on the host; "
+                      "the pin auto-closes when the job recovers."),
+            "note": (f"{key} on {host} chronic: {streak}. Generated "
+                     "by job-health-sweep — do not dispatch."),
+            "help": ("Investigate on the host: `journalctl --user -u "
+                     "<job>.service -n 100` for the failure tail, "
+                     "`systemctl --user list-timers` / `is-enabled "
+                     "<job>.timer` for never-fires cases, and "
+                     "`systemctl --user cat <job>.service` for unit "
+                     "drift. Declared set: docs/ssot/infrastructure/"
+                     "ssot.jobs.yml host: " + host + "."),
+            "text": "auto-card from job-health-sweep chronic pin",
+            "from": "chaba",
+        }
+        ok, msg = post("/card", body)
+        if ok or "already exists" in msg:
+            ent["chronic_ping"] = today[:10]
+            comment(cid, f"[job-health-sweep] CHRONIC pin: {key} on "
+                         f"{host} — {streak}")
+        else:
+            sys.stderr.write(
+                f"job-health-sweep: chronic pin create failed: {msg}\n")
+        return
+    if exists == "done":
+        # a human/auto close does not retire the pin — a still-chronic
+        # job reopens it rather than going silently green
+        ok, msg = post("/action", {"id": cid, "do": "move",
+                                   "column": "review", "from": "chaba"})
+        if ok:
+            ent["chronic_ping"] = today[:10]
+            comment(cid, f"[job-health-sweep] CHRONIC pin reopened — "
+                         f"{key} on {host} still failing ({streak})")
+        else:
+            sys.stderr.write(
+                f"job-health-sweep: chronic pin reopen failed: {msg}\n")
+        return
+    # open — daily refresh keeps the streak/age current on the pin
+    rid = f"jhs-chronic-{host}-{cid}-{today[:10]}"
+    if comment(cid, f"[job-health-sweep] CHRONIC pin — {key} on "
+                    f"{host} still failing: {streak}", req=rid):
+        ent["chronic_ping"] = today[:10]
+
+
+def chronic_unpin_card(host: str, key: str, ent: dict) -> None:
+    """Close the pin card when the job recovers or drops below the
+    chronic threshold. Keeps the flag on board errors so the close
+    retries next tick instead of orphaning an open pin."""
+    cid = ent.get("chronic_card")
+    if not cid:
+        return
+    exists, _det = card_exists(cid)
+    if exists == "error":
+        return                     # board unreachable — retry next tick
+    if exists == "open":
+        ok, msg = post("/action", {"id": cid, "do": "close",
+                                   "from": "chaba"})
+        if not ok:
+            sys.stderr.write(
+                f"job-health-sweep: chronic unpin {cid} failed: {msg}\n")
+            return
+        comment(cid, f"[job-health-sweep] chronic pin closed — {key} "
+                     f"on {host} recovered / no longer chronic.")
+    ent.pop("chronic_card", None)
+    ent.pop("chronic_ping", None)
+
+
 def run_sweep(host: str, jobs: list[dict], since: str,
               no_alert: bool = False, workers: int = 8) -> int:
     card_id = f"job-auto-health-{host.replace('_', '-')}"
@@ -784,6 +911,29 @@ def run_sweep(host: str, jobs: list[dict], since: str,
                 st["last_summary"] = today
                 posted["summary"] = 1
 
+    # --- state freshen: continuing failures only synced at flip time,
+    # so consec/last_error/updated froze for the whole episode —
+    # fleet-status.py renders this file and understated streaks
+    # (card fleet-jobs-chronic-failure-triage). Guarded on
+    # state=='failing' so unannounced new failures still retry as new.
+    for k, v in failing.items():
+        if (st_jobs.get(k) or {}).get("state") == "failing":
+            sync_job_state(k, v, "failing")
+
+    # --- chronic pins (card fleet-jobs-chronic-failure-triage):
+    # >7d or consec>=20 gets a dedicated job-chronic-* card so chronic
+    # offenders can't persist silently inside the per-host blob.
+    # Independent of card_open — pins matter even when the blob card
+    # is unreachable.
+    for k, v in sorted(failing.items()):
+        ent = st_jobs.get(k)
+        if ent is None:
+            continue
+        if is_chronic(v, ent, now):
+            chronic_pin_card(host, k, v, ent, today)
+        elif ent.get("chronic_card"):
+            chronic_unpin_card(host, k, ent)
+
     # --- recovered (only for jobs/units still being evaluated —
     # a job that left the manifest isn't "recovered", it's gone).
     # The state flip is UNCONDITIONAL: the job is verifiably green this
@@ -804,12 +954,16 @@ def run_sweep(host: str, jobs: list[dict], since: str,
         sync_job_state(k, {"reasons": [], "consec": 0,
                            "attempts": 0, "successes": 0,
                            "last_error": ""}, "ok")
+        chronic_unpin_card(host, k, st_jobs.get(k, {}))
         if ok:
             posted["recovered"] += 1
 
-    # prune state for evaluated-set members that went away entirely
+    # prune state for evaluated-set members that went away entirely —
+    # a job that left the manifest isn't "recovered", but its pin card
+    # is still moot and must not leak open.
     for k in list(st_jobs):
         if k not in live:
+            chronic_unpin_card(host, k, st_jobs.get(k, {}))
             st_jobs.pop(k, None)
 
     # ---- all-clear -> close the card

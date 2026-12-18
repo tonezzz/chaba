@@ -31,6 +31,12 @@ probes added for card fleet-status-host-vitals-heartbeat
                        <ts>/summary.yml under the tony-dell exec checkout
                        (weekly nesttools-efficiency-audit playbook)
 
+The jobs block age-classes failures (card
+fleet-jobs-chronic-failure-triage): 'chronic' (>7d failing or
+consec>=20 — job-health-sweep pins these as job-chronic-* cards)
+renders first and stands out, then 'new (<24h)', then the 'aging'
+middle tier — chronic offenders must not drown in per-host noise.
+
 Runs on each memory-render host (tony_dell, tony_omen, idc03 — the
 chaba-render-memory job set). Reads locally when the source lives on
 this host, else fetches over tailnet ssh via scripts/lib/ssh_route.py
@@ -122,7 +128,14 @@ PULSE_STALE_H = 30                     # daily 07:35 + slack
 # per-source staleness budget (expected cadence + slack)
 STALE_H = {"jobs": 6, "drift": 30, "mcp-fleet": 30, "nesttools": 24 * 9}
 
-MAX_JOB_LINES = 5          # individual worst failing jobs shown
+# jobs section age classes (card fleet-jobs-chronic-failure-triage) —
+# thresholds mirror job-health-sweep.py's chronic pin-card trigger.
+CHRONIC_CONSEC = 20
+CHRONIC_AGE_H = 24 * 7
+NEW_AGE_H = 24
+MAX_CHRONIC_LINES = 8      # chronic offenders listed individually
+MAX_NEW_LINES = 4          # fresh failures listed individually
+MAX_AGING_LINES = 2        # mid-tier worst-first tail
 MAX_DRIFT_LINES = 5        # individual drift/error verdicts shown
 MAX_FINDING_LINES = 3      # open mcp-fleet findings shown
 MAX_CHARS = 3400           # producer-side cap; section soft budget ~2400
@@ -194,7 +207,7 @@ def collect_jhs() -> list[dict]:
                 "consec": int(v.get("consec") or 0),
                 "attempts": int(v.get("attempts") or 0),
                 "last_error": str(v.get("last_error") or "")[:80],
-                "first_seen": str(v.get("first_seen") or "")[:10],
+                "first_seen": str(v.get("first_seen") or ""),
             })
         failing.sort(key=lambda f: (-f["consec"], -f["attempts"], f["id"]))
         rows.append({"host": hk, "doc": doc, "failing": failing,
@@ -622,6 +635,21 @@ def age_h(ts_str: str) -> float | None:
     return (datetime.now(ICT) - dt.astimezone(ICT)).total_seconds() / 3600
 
 
+def job_age_class(f: dict) -> str:
+    """'chronic' | 'new' | 'aging' for one failing-job row.
+    chronic = consec>=CHRONIC_CONSEC or first_seen older than
+    CHRONIC_AGE_H; new = first_seen younger than NEW_AGE_H; aging is
+    the remainder (incl. unparseable first_seen — no benefit of the
+    doubt). Thresholds mirror job-health-sweep.py's pin trigger."""
+    age = age_h(f.get("first_seen") or "")
+    if f["consec"] >= CHRONIC_CONSEC or (
+            age is not None and age > CHRONIC_AGE_H):
+        return "chronic"
+    if age is not None and age < NEW_AGE_H:
+        return "new"
+    return "aging"
+
+
 def stale_mark(ts_str: str, kind: str) -> str:
     h = age_h(ts_str)
     if h is None:
@@ -716,23 +744,63 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
                     f"{h.replace('_', '-')} {causes[h]}" for h in culprits)
                 lines.append(f"  - suspected host cause: {bits} "
                              f"(* = failures may be collateral, not job bugs)")
-        worst = sorted((f for r in live for f in r["failing"]),
-                       key=lambda f: (-f["consec"], -f["attempts"],
-                                      f["id"]))[:MAX_JOB_LINES]
-        for f in worst:
+        # age-classed groups (card fleet-jobs-chronic-failure-triage):
+        # chronic (>7d or consec>=20) renders first and stands out —
+        # job-health-sweep pins these as job-chronic-* cards. 'new' is
+        # the <24h fresh-failure window; 'aging' is everything between
+        # (incl. unparseable first_seen — no benefit of the doubt).
+        groups = {"chronic": [], "new": [], "aging": []}
+        for r in live:
+            for f in r["failing"]:
+                f["_age_h"] = age_h(f.get("first_seen") or "")
+                groups[job_age_class(f)].append(f)
+        for g in groups.values():
+            g.sort(key=lambda f: (-f["consec"],
+                                  f.get("first_seen") or "9999",
+                                  f["id"]))
+
+        def job_line(f: dict, mark: str = "-") -> str:
             reasons = ",".join(r.split(":", 1)[0] for r in f["reasons"])
-            tail = f" '{f['last_error']}'" if f["last_error"] else ""
+            err = f["last_error"]
+            if len(err) > 60:
+                err = err[:57].rstrip() + "…"
+            tail = f" '{err}'" if err else ""
             sus = (f" — suspected: {causes[f['host']]}"
                    if f["host"] in causes else "")
-            lines.append(
-                f"  - {f['id']}@{f['host'].replace('_', '-')} "
-                f"[{reasons}] consec={f['consec']}{tail}{sus}")
-        rest = n_fail - len(worst)
-        if rest > 0:
-            lines.append(f"  - …+{rest} more failing "
-                         f"(cards job-auto-health-<host>)")
-        elif n_fail:
-            lines.append("  (cards job-auto-health-<host>)")
+            age = f.get("_age_h")
+            seen = ""
+            if f.get("first_seen"):
+                seen = f" since {f['first_seen'][:10]}"
+                if age is not None:
+                    seen += (f" ({age / 24:.0f}d)" if age >= 48
+                             else f" ({age:.0f}h)")
+            return (f"  {mark} {f['id']}@{f['host'].replace('_', '-')} "
+                    f"[{reasons}] consec={f['consec']}{seen}{tail}{sus}")
+
+        ch, nw, ag = groups["chronic"], groups["new"], groups["aging"]
+        if ch:
+            lines.append(f"  !! chronic ({len(ch)}) — pinned "
+                         f"job-chronic-<job>-<host> cards:")
+            for f in ch[:MAX_CHRONIC_LINES]:
+                lines.append(job_line(f, mark="!!"))
+            if len(ch) > MAX_CHRONIC_LINES:
+                lines.append(f"    …+{len(ch) - MAX_CHRONIC_LINES} "
+                             f"more chronic")
+        if nw:
+            lines.append(f"  new (<{NEW_AGE_H}h) ({len(nw)}):")
+            for f in nw[:MAX_NEW_LINES]:
+                lines.append(job_line(f))
+            if len(nw) > MAX_NEW_LINES:
+                lines.append(f"    …+{len(nw) - MAX_NEW_LINES} more new")
+        if ag:
+            lines.append(f"  aging ({NEW_AGE_H}h-{CHRONIC_AGE_H // 24}d "
+                         f"or age n/a) ({len(ag)}), worst-first:")
+            for f in ag[:MAX_AGING_LINES]:
+                lines.append(job_line(f))
+            if len(ag) > MAX_AGING_LINES:
+                lines.append(f"    …+{len(ag) - MAX_AGING_LINES} more "
+                             f"aging")
+        lines.append("  (per-host detail: cards job-auto-health-<host>)")
     else:
         lines.append("- jobs: no sweep data")
     for r in dark:
