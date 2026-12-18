@@ -670,7 +670,7 @@ jobs:
     Skips while mddb-backup runs. Complements mddb-ops-daily-restart
     (daily 04:30, ops bank only).
 - id: mddb-cms-wedge-watchdog
-  name: mddb-cms wedge watchdog (:11027 health probe -> alert + gated auto-restart)
+  name: mddb-cms wedge watchdog (:11027 health + write-canary probes -> alert + gated auto-restart)
   host: idc03
   dispatch: systemd
   emit_run: true
@@ -706,7 +706,23 @@ jobs:
     MDDB_CMS_ALERT_AFTER, MDDB_CMS_RESTART_AFTER, MDDB_CMS_RESTART_COOLDOWN_S,
     MDDB_CMS_MAX_RESTARTS_PER_DAY, MDDB_CMS_POST_RESTART_WAIT_S,
     MDDB_CMS_WATCHDOG_STATE, MDDB_CMS_WATCHDOG_UNIT, MDDB_CMS_BACKUP_UNIT,
-    BOARD_API. Install after merge: scripts/ansible-run.sh
+    BOARD_API.
+    2026-12-19 write-canary (card ops-mddb-watchdog-write-probe, MEM-2549):
+    the 2026-12-15 write storm held /v1/add 18-32min at embed queue
+    4000/4000 while /health stayed 200 — health-only probing was blind.
+    Each run now also POSTs a tiny /v1/add to collection
+    mddb-cms-wedge-watchdog (fixed key upsert, no skipEmbeddings — the
+    embed-queue wait IS the signal) with curl --max-time
+    MDDB_CMS_WRITE_TIMEOUT_S=10s, and GETs /v1/vector-stats for the cms
+    embed-queue depth (alert comment at >=MDDB_CMS_QUEUE_ALERT_DEPTH=3000,
+    drained note <MDDB_CMS_QUEUE_OK_DEPTH=500; stats are observational,
+    never a probe failure). Either probe failing counts toward the same
+    alert/restart episode; post-restart wait requires health AND canary.
+    Env adds: MDDB_CMS_WRITE_URL, MDDB_CMS_WRITE_TIMEOUT_S,
+    MDDB_CMS_VECTOR_STATS_URL, MDDB_CMS_STATS_TIMEOUT_S,
+    MDDB_CMS_PROBE_COLLECTION, MDDB_CMS_PROBE_KEY,
+    MDDB_CMS_QUEUE_ALERT_DEPTH, MDDB_CMS_QUEUE_OK_DEPTH.
+    Install after merge: scripts/ansible-run.sh
     playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact
   name: MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868)
@@ -6353,7 +6369,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:15:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
     the only positive-Sharpe variant from set_backtest.py first pass:
     D_dual_mom on MAI (long when mom6m(mai)>0 & mom6m(usd_thb)<0; exit
@@ -6363,17 +6379,11 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tradable — signal-quality evidence only; execution mapping (MAI ETF
     / constituents via Tony''s securities broker) decided only if OOS
     holds. Runs after thai-assets-lab (06:50) refreshes the CSVs.
-    Ledgers: ~/set-eval/paper/ledger_{insample,oos,oos-mtf-g0,oos-sma200entry}.csv.
+    Ledgers: ~/set-eval/paper/ledger_{insample,oos,oos-mtf-g0}.csv.
     --mtf-log + oos-mtf-g0 variant added 2026-12-12 (MTF overlay on
     SET, same machinery as gold OPS-2214): in-sample MAI y10 sharpe
     0.47->0.54, trades 49->26, maxdd -22.8->-16.3% at gate 0; gate is
-    entry-only, exits unchanged. oos-sma200entry variant added
-    2026-12-19 (card edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99):
-    --entry-sma-gate opt-in flag requires px>=sma200 at FLAT->BUY —
-    registered candidate mai-dual-momentum-sma200-entry, a DIFFERENT
-    strategy from canonical (50/54 canonical entries are below sma200);
-    in-sample +97.3%/Sharpe 0.76 on only 5 round-trips, fails DSR —
-    forward ledger from 2026-12-19 is the honest arbiter.'
+    entry-only, exits unchanged.'
 - id: set-stock-screen
   name: SET50 stock daily screen — CSV refresh + buy-zone TG card
   host: tony_dell
