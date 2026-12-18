@@ -1,7 +1,7 @@
 id: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
 title: merge-sweep leaks /tmp workdirs — 85 stale dirs ~35G filled idc03 to 100%
 column: backlog
-updated: 2026-12-18 08:35
+updated: 2026-12-18 09:27
 priority: high
 spec: '2026-12-18: idc03 disk hit 100% — /tmp held 85 merge-sweep-XXXXXXXX dirs (~600-760M each, ~35G total), newest
   12-15, oldest 12-05. merge-sweep job (kanban-commit related?) creates temp workdirs and does not clean on crash/exit.
@@ -13,3 +13,10 @@ comms:
 - at: 2026-12-18 08:35
   from: devin
   text: card captured via board-api
+- at: 2026-12-18 09:27
+  from: devin
+  text: 'Code pointer (verified 2026-12-18 on master): scripts/board/merge-sweep.py merge_strict() line ~1435 —
+    mwt=tempfile.mkdtemp(prefix=''merge-sweep-''), finally only runs ''git worktree remove --force'' + ''worktree
+    prune'' (30s timeouts). Gaps: (1) no shutil.rmtree fallback if worktree remove fails/is refused (ignored files
+    like .venv inside the tree — same shadow-guard class); (2) if worktree add fails early the empty mkdtemp dir
+    leaks; (3) SIGKILL/timeout kills bypass finally entirely. Fix = rmtree(mw'
