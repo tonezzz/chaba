@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-15 04:15) of `kanban-commit.service` on `idc03` result=exit-code — investigate journal: `journalctl
-  --user -u kanban-commit.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (12-15 04:15) of `kanban-commit.service` on `idc03` result=exit-code — investigate journal:
+  `journalctl --user -u kanban-commit.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: KNB-2492
 comms:
 - at: 2026-12-15 04:38
@@ -25,11 +25,21 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-15 23:48
   from: devin
-  text: '[reopened — condition recurred] Last run (12-15 23:30) of `kanban-commit.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u kanban-commit.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[reopened — condition recurred] Last run (12-15 23:30) of `kanban-commit.service` on `idc03`
+    result=exit-code — investigate journal: `journalctl --user -u kanban-commit.service` on the host.
+    See CMS `timer-timeline-idc03`.'
 - at: 2026-12-15 23:58
   from: devin
-  text: '[still suspicious] Last run (12-15 23:44) of `kanban-commit.service` on `idc03` result=exit-code — investigate
-    journal: `journalctl --user -u kanban-commit.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-15 23:44) of `kanban-commit.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u kanban-commit.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-16 13:25
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: Investigate and resolve the failing execution of `kanban-commit.service` on host idc03, as reported
+  by the timer-sentinel. The target repository is chaba, which handles fleet ops, systemd services, and
+  timers. The runner must inspect the systemd user journal using `journalctl --user -u kanban-commit.service`
+  on idc03 to identify the root cause of the exit-code failure. The verifiable done-condition is that
+  a subsequent run of `kanban-commit.service` on idc03 exits successfully with code 0 and no recurring
+  failures are logged.

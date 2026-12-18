@@ -639,6 +639,36 @@ sessions:
       - "cards commented: runner-auto-{kk-mac,tony-dell,tony-omen,mn01,tony-macbook}, disk-auto-idc03-root"
       - "dispatch-outcome-20261212-192853-goal-execute-the-approved-rete.md (retention-tighten trail)"
 
+  - date: "2026-12-18"
+    session: devin-macbook-trading-lifecycle
+    focus: "Trading research lifecycle (TRL) + edge-exhaustion program + fleet ops hardening"
+    source: user request (status/weakpoint/improvement loop across session)
+    plan:
+      - Continue signal-geometry exploration; card remaining screens
+      - Design TRL gate pipeline; card program + schema + scoreboard + sweep
+      - Triage ops weakpoints (idc03 load, Jev starvation, queue stalls)
+    done:
+      - "In-session card verdicts: OPS-2578 ordinal-grammar PASS (MAI-only structure), OPS-2580 lyapunov ceiling NULL, OPS-2582 jev-gate REJECTED (student zero-discrimination, jevos starved)"
+      - "edge-exhaust-mai-ordinal-basket DONE: pattern 100->FLAT 20d SURVIVES-BASKET +182%/SR0.80 @1x, +136%/SR0.67 @2x vs always-long +7.6% — first nonlinear signal with tradable path; up-letter LONG side COST-DEAD"
+      - "TRL program OPS-2597 carded; schema OPS-2598 done; scoreboard KNB-2600 + sweep OPS-2599 queued"
+      - "idc03 netdata fixed: stream.conf chart filter (was send charts=*, 3737 charts/78% CPU) -> 9.5%; load 22-26 -> ~7; jevos recovered un-wedged"
+      - "Gmail Netdata hygiene: label + 7d retention + hourly timer on idc03 (311-msg backlog cleared)"
+      - "7 stranded backlog cards re-queued via board-api /action do=queue; cap=3 trial live (BOARD_API_DEVIN_CAP drop-in) — 0 rate-limits so far"
+      - "Carded: board-api-priority-edit-door KNB-0080, card-comms-rotation KNB-0083, devin-lane-adaptive-cap DEV-0096, idc03 failover runbook KNB-2604"
+    follow_up:
+      - "cap=3 trial verdict ~48h: abort to 2 if rate_limits>5/day or hold_s accumulates"
+      - "trl-sweep-job spec must include auto-filing next-stage cards — verify on dispatch"
+      - "Forward books need 8-12w marks before PAPER-stage verdicts mean anything"
+      - "mddb-scheduled-compaction completed; ops-mddb-write-storm card still in doing"
+    next_action: "TRL scoreboard + sweep dispatches; cap=3 trial monitoring; jev-gate dryrun re-run now that jevos is healthy"
+    decisions:
+      - id: netdata-stream-chart-filter
+        title: "idc03 netdata stream.conf: excluded app.*/user.*/usergroup.*/systemdunits_*/prometheus_*/chrony_*/redis_* — omen parent keeps host-level charts only; backup stream.conf.<ts> on idc03"
+      - id: devin-cap-3-trial
+        title: "BOARD_API_DEVIN_CAP=3 trial through ~2026-12-20; revert to 2 on rate_limits>5/day or sustained hold_s"
+    kb_items:
+      - "gmail-netdata-hygiene.py on idc03 ~/.local/bin + gmail-netdata-hygiene.timer (hourly)"
+      - "board-api /devin-lane status endpoint; cap lives in chaba-board-api.service.d/devin-cap.conf"
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml
