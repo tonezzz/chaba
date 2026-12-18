@@ -1,0 +1,46 @@
+id: mddb-cms-cpu-saturation-embed-retry-stor-a6c528
+title: mddb-cms CPU saturation — embed retry storm + 5-min stats duty cycle
+column: backlog
+updated: 2026-12-18 18:25
+tags:
+- mddb
+- idc03
+- performance
+- embed-pool
+spec: 'Observed 2026-12-18 ~17:00-18:30 ICT: mddb-cms container on idc03 pinned at 122% CPU for 7h+, driving idc03
+  load5/cpu to ~1.8 and starving kanban-dispatch claims. Root causes found:
+
+
+  1. EMBED RETRY STORM — MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436 (embed-pool-shim) returned 504 ''no
+  upstream answered in time'' for hours. Upstream tony-omen ollama (100.75.102.88:11434) /api/embed was hanging
+  >20s while /api/version answered 200 — saturated llama-server runner, not dead. Every failed embed requeues the
+  doc with maxAttempts=50 — job-runs collection (cam-frame-refresh, takeout-nest-pack-worker, devin-dispatch-watch,
+  podman-lock-watchdog etc.) cycles endlessly. Circuit breaker pauses per-provider but the queue keeps refilling.
+
+
+  2. STATS DUTY CYCLE — journal shows ''database statistics computed'' took=4m38s-5m8s EVERY ~5min = ~100% CPU continuously
+  on mddb-cms. Interval is too aggressive for DB size; find the stats-interval config (env or mddb source) and raise
+  it, or make stats incremental/exclude largest collections.
+
+
+  3. FAILED ONESHOTS — mddb-ops-daily-restart.service failed today 04:34 (exit 1; bbolt freelist/RSS hygiene skipped
+  — last success Dec 16) and mddb-backup.service failed 02:32 (exit 125). Check journalctl for both.
+
+
+  FIXES TO EVALUATE (pick minimal effective set): (a) exclude or embed-on-read for job-runs/telemetry collections
+  — vectors add little value there; (b) collection-scoped circuit breaker or global embed pause when provider down;
+  (c) raise stats interval / incremental stats; (d) embed-pool-shim per-upstream health eviction so a saturated
+  primary doesn''t eat the whole timeout; (e) fix the two failed oneshots.
+
+
+  Constraints: mddb-cms is the CMS/kanban-idx store on :11027 — do not restart casually during dispatch hours without
+  checking active consumers; quadlet at ~/.config/containers/systemd/mddb-cms.container; env in podman inspect.
+  Deliverable: report + applied config changes verified by CPU/load before-after, card comms with evidence.'
+action:
+  type: dispatch
+  executor: devin
+ref: MEM-0131
+comms:
+- at: 2026-12-18 18:25
+  from: tony
+  text: card captured via board-api
