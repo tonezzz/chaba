@@ -1,7 +1,7 @@
 id: openchamber-ada-ocb-wedged-silently-add-e659b5
 title: openchamber (ada-ocb) wedged silently — add auto-restart on health-check timeout
 column: doing
-updated: 2026-12-18 17:18
+updated: 2026-12-18 17:22
 brief: '2026-12-15: openchamber.service on idc02 was systemd-active and listening on 127.0.0.1:3000 but HTTP hung
   indefinitely — the 10-day-old OpenCode child wedged (Transport timeouts, periodic health check failed class=timeout).
   Manual `systemctl --user restart` fixed it. The built-in lifecycle health check detected the failure but nothing
@@ -90,6 +90,12 @@ comms:
   text: 'dispatch started — going with option (a): dedicated wedge-watchdog script + ssot.jobs.yml timer on idc02,
     modeled on mddb-cms-wedge-watchdog (probe /health, deduped board alert, gated auto-restart). Option (b) would
     mean patching openchamber node_modules — fragile vs the managed-patch flow.'
+- at: 2026-12-18 17:22
+  from: devin
+  text: 'watchdog INSTALLED + live on idc02: openchamber-wedge-watchdog.timer enabled (2min cadence, first run rc=0,
+    /health probe ok). Script+units copied to exec checkout ahead of merge (git-safe-pull will aside-move the untracked
+    script when the tracked file lands — identical content). Now running the card''s verify drill: kill -STOP the
+    serve process, expect auto-restart at 3rd consecutive failed probe (~6min) + RECOVERED on openchamber-wedge-alert.'
 action:
   type: dispatch
   repo: chaba
