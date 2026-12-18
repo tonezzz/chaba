@@ -201,6 +201,15 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-190647-root-cause-verified-2026-12-18,
     branch dispatch/25691218-190647-root-cause-verified-2026-12-18 on tony-dell'
+- at: 2026-12-18 19:20
+  from: chaba
+  text: 'merge-sweep: dispatch/25691218-181850-root-cause-verified-2026-12-18 conflicts with origin/master: docs/ssot/jobs/ops/2026-12-18-mcp-health-freshness-watchdog.yml,
+    scripts/mcp-health-snapshot.mjs, scripts/ops/db-freshness-watchdog.py — merge aborted, card stays for human
+    resolution'
+- at: 2026-12-18 19:20
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18:
+    2 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-18 19:06
 requests:
@@ -224,6 +233,25 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-18 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/ops/2026-12-18-mcp-health-freshness-watchdog.yml,
+    scripts/mcp-health-snapshot.mjs, scripts/ops/db-freshness-watchdog.py. Merge tony-dell: by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-18 19:20
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
 auto_close:
   by: merge-sweep
