@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-18 19:54
+updated: 2026-12-18 19:58
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -360,5 +360,10 @@ comms:
     -> HTTP 500 while the backup succeeded. board-api on idc03 was running pre-OPS-2612 code on the diverged served
     checkout until the 16:00 restart today; since restart the endpoint returns 200 (verified: test POST 200, GET
     shows fresh rows trickling in). Expect the stale cluste'
+- at: 2026-12-18 19:58
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: repo:devin-probe-test (undeclared@?) — undeclared-heartbeat-repo
+    — board-api holds heartbeats for ''devin-probe-test'' not declared in ssot.backup-repos.yml'
+  req: bfw-repo:devin-probe-test-new-e0
 action:
   status: done
