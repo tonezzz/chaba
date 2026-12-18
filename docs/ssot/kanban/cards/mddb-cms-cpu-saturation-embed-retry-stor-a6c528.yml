@@ -1,7 +1,7 @@
 id: mddb-cms-cpu-saturation-embed-retry-stor-a6c528
 title: mddb-cms CPU saturation — embed retry storm + 5-min stats duty cycle
 column: doing
-updated: 2026-12-18 19:25
+updated: 2026-12-18 19:39
 tags:
 - mddb
 - idc03
@@ -104,6 +104,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.005502370186150074 choice=replan backends={''noul'': ''jev-student'',
     ''choice'': ''jevos''}) — job still running, watching'
+- at: 2026-12-18 19:39
+  from: devin
+  text: 'DONE. Applied: MDDB_STATS_TTL=3600 on mddb-cms quadlet (live idc03 + canonical stacks/idc03/mddb-cms/,
+    committed) — root cause was stats walks (5min walk vs 300s TTL = ~100% CPU duty cycle; prev container burned
+    9h CPU in 7h uptime). Verified: journal nextAfter=1h0m0s, ZERO stats walks in 47min post-restart. Embed storm
+    was transient tony-omen saturation — recovered ~19:25, 1106 embeds completed, 0 errors since; shim dead-cooldown+capacity-weighting
+    already working. Both oneshots fixed: mddb-ops'
 claim:
   since: 2026-12-18 18:37
   session: 20261218-183748-observed-2026-12-18-17-00-18-3
