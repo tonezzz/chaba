@@ -1,7 +1,7 @@
 id: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
 title: merge-sweep leaks /tmp workdirs — 85 stale dirs ~35G filled idc03 to 100%
-column: doing
-updated: 2026-12-18 09:36
+column: review
+updated: 2026-12-18 09:44
 priority: high
 spec: '2026-12-18: idc03 disk hit 100% — /tmp held 85 merge-sweep-XXXXXXXX dirs (~600-760M each, ~35G total), newest
   12-15, oldest 12-05. merge-sweep job (kanban-commit related?) creates temp workdirs and does not clean on crash/exit.
@@ -59,9 +59,24 @@ comms:
     a startup aging sweep (MERGE_SWEEP_TMP_STALE_S=7200) that reaps stale merge-sweep-* dirs every 15min run — the
     in-job tmpfiles.d equivalent, covers SIGKILL. Same rmtree fallback applied to dispatch_repos dispatch-merge-*/dispatch-baseline-*
     sites; runner-tooling pin bumped. 5 ne
+- at: 2026-12-18 09:44
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-092906-2026-12-18-idc03-dis'
+- at: 2026-12-18 09:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 09:44
+  from: chaba
+  text: pushed dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- to origin
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797560843
   lane: devin
   lane_source: fallback
@@ -69,6 +84,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691218-092906-2026-12-18-idc03-disk-hit-100-
+  result: 'exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-092906-2026-12-18-idc03-disk-hit-100-.service:
+    Consumed 2min 29.190s CPU time over 7min 59.049s wall clock time, 1.6G memory peak, 19.4M memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-18 09:28
-  session: 25691218-092906-2026-12-18-idc03-disk-hit-100-
+review_kind: verify
