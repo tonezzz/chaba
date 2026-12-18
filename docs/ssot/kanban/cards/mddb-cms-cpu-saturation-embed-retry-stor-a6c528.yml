@@ -1,7 +1,7 @@
 id: mddb-cms-cpu-saturation-embed-retry-stor-a6c528
 title: mddb-cms CPU saturation — embed retry storm + 5-min stats duty cycle
-column: doing
-updated: 2026-12-18 19:39
+column: review
+updated: 2026-12-18 19:45
 tags:
 - mddb
 - idc03
@@ -39,12 +39,15 @@ spec: 'Observed 2026-12-18 ~17:00-18:30 ICT: mddb-cms container on idc03 pinned 
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   queued_at: 1797593250
   runner: mn01
   repo: chaba
   attempts: 1
   task_id: 20261218-183748-observed-2026-12-18-17-00-18-3
+  result: 'exit=0 are/devin-dispatch/tasks/20261218-183748-observed-2026-12-18-17-00-18-3/transcript.json | devin-task-20261218-183748-observed-2026-12-18-17-00-18-3.service:
+    Consumed 56.686s CPU time over 1h 1min 51.655s wall clock time, 912.7M memory peak.'
+  verified: true
 ref: MEM-0131
 comms:
 - at: 2026-12-18 18:25
@@ -111,6 +114,33 @@ comms:
     9h CPU in 7h uptime). Verified: journal nextAfter=1h0m0s, ZERO stats walks in 47min post-restart. Embed storm
     was transient tony-omen saturation — recovered ~19:25, 1106 embeds completed, 0 errors since; shim dead-cooldown+capacity-weighting
     already working. Both oneshots fixed: mddb-ops'
+- at: 2026-12-18 19:45
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261218-183748-observed-2026-12-18-17-00-18-3/transcript.json
+    | devin-task-20261218-183'
+- at: 2026-12-18 19:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 19:45
+  from: chaba
+  text: pushed dispatch/20261218-183748-observed-2026-12-18-17-00-18-3 to origin
+- at: 2026-12-18 19:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 19:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 19:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 19:45
+  from: chaba
+  text: auto-merged 2573a5b0 (dispatch/20261218-183748-observed-2026-12-18-17-00-18-3) → origin/master
+- at: 2026-12-18 19:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-183748-observed-2026-12-18-17-00-18-3,
+    branch dispatch/20261218-183748-observed-2026-12-18-17-00-18-3'
 claim:
   since: 2026-12-18 18:37
-  session: 20261218-183748-observed-2026-12-18-17-00-18-3
+review_kind: verify
