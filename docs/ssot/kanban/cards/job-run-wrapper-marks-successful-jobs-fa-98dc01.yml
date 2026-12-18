@@ -1,0 +1,15 @@
+id: job-run-wrapper-marks-successful-jobs-fa-98dc01
+title: job-run wrapper marks successful jobs failed when mddb post errors
+column: backlog
+updated: 2026-12-18 09:07
+priority: medium
+spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
+  but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
+  sweeps + job-auto-health cards report failures for jobs that actually succeeded — noise that hid real signal during
+  the idc03 disk-full event. Options: (a) treat mddb post as warn-only in wrapper exit code, (b) separate job_ok
+  vs report_ok fields, (c) retry mddb post with backoff before failing. File under job-runner semantics.'
+ref: OPS-0062
+comms:
+- at: 2026-12-18 09:07
+  from: devin
+  text: card captured via board-api
