@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
-column: backlog
-updated: 2026-12-18 16:24
+column: doing
+updated: 2026-12-18 16:26
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -821,9 +821,12 @@ comms:
 - at: 2026-12-18 16:24
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:26
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -864,7 +867,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'start failed: Preparing worktree (new branch ''dispatch/mcp-devin-lane-coverage-1797582190'')
 
     Updating files:   9% (2543/25593)
@@ -891,8 +894,9 @@ action:
     Updating files:  12% (3072/25593)
 
     Updating files:  13% (3328'
+  runner: idc02
 claim:
-  since: 2026-12-18 15:23
+  since: 2026-12-18 16:26
 requests:
 - id: the-previous-execution-failed-795196
   ask: The previous execution failed with 'exit=2 -coverage staged read-only profile' because the runner used the
@@ -941,4 +945,3 @@ spec: 'Goal: fix MCP lane coverage for the devin host — servers mcp.colab_upst
 
   Done-condition: the devin lane coverage check passes including those two servers, OR the SSOT lane declaration
   is updated to the intended coverage; evidence under evals/opencode-lane/out/ or reports/.'
-awaiting_action: true
