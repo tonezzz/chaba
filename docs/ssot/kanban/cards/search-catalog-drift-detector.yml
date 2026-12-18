@@ -1,7 +1,7 @@
 id: search-catalog-drift-detector
 title: search catalog drift detector — flag sources that exist but aren't cataloged
 column: doing
-updated: 2026-12-19 02:03
+updated: 2026-12-19 02:04
 priority: medium
 spec: 'Fanout''s MDDB leg now self-expands (aefdf56568b, live /v1/stats discovery), but the CATALOG layer is still
   manual: bank-txns (txns.db) existed 2026-12-07→14 uncataloged; bank-alert-parse txns/ output, gmail-index pilot
@@ -71,6 +71,13 @@ comms:
     flags 2 real drifts (bank-alerts-txns 13 files, MDDB :11027 21col/524k docs undeclared) — both filed to /inbox
     via new --alert (state-deduped). Playbook wired + verified end-to-end (summary.yml catalog_drift section, muted:2
     on rerun). fanout bank-txns probe already exists (aefdf56568b'
+- at: 2026-12-19 02:04
+  from: devin
+  text: 'DONE (dispatch ba57a687ad7, impl d592f3ca411). catalog-drift.py v2: registry-driven declared coverage +
+    new legs (bank-alerts/txns subdir, gdrive tree vs _manifest*.jsonl union, MDDB plane-vs-declared-URL) + --alert
+    -> board-api /inbox per drift item (state-deduped 168h, never writes catalog). Wired into search-index-audit.yml
+    localhost play — drift lands in summary.yml catalog_drift, does not fail the unit; verified end-to-end live.
+    fanout bank-txns sqlite probe already existed (aefdf56568b) — '
 action:
   type: dispatch
   status: running
