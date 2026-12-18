@@ -148,6 +148,33 @@ def snapshot():
     return out
 
 
+_GDX_POS_CACHE = None
+
+
+def gdx_ratio_pos():
+    """{date: GDX/XAU ratio position vs trailing-200d mean - 1}.
+
+    Miner-leverage regime (OPS-0121): miners rich vs gold (rpos>=0)
+    marks an equity-beta-driven gold bid; cheap (rpos<0) marks a
+    'pure' bid. Min 60 bars of ratio history before scoring.
+    """
+    global _GDX_POS_CACHE
+    if _GDX_POS_CACHE is not None:
+        return _GDX_POS_CACHE
+    gx = dict(_load(DATA / "gdx.csv"))
+    xx = dict(_load(DATA / "xau_usd.csv"))
+    dates = sorted(set(gx) & set(xx))
+    ratio = {d: gx[d] / xx[d] for d in dates}
+    out = {}
+    for i, d in enumerate(dates):
+        if i < 60:
+            continue
+        win = [ratio[t] for t in dates[max(0, i - 199):i + 1]]
+        out[d] = ratio[d] / (sum(win) / len(win)) - 1
+    _GDX_POS_CACHE = out
+    return out
+
+
 def breadth(snap=None):
     """Global equity risk gauge: fraction of 'eq' series above SMA200."""
     snap = snap if snap is not None else snapshot()

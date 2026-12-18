@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE))
 import advisor_emit as ae  # noqa: E402
 import forecast_ledger as fl  # noqa: E402
 import forecast_resolve as fr  # noqa: E402
+import macro_ctx  # noqa: E402
 
 UTC = timezone.utc
 HORIZONS = ["1d", "3d", "5d", "10d", "21d"]
@@ -49,7 +50,8 @@ def load_rows(fname):
 
 
 def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
-               variant, bear_max=None, bear_map=None, cold="ensx"):
+               variant, bear_max=None, bear_map=None, cold="ensx",
+               gdx_max=None, gdx_map=None):
     """Resolve every historical hazard row -> list of outcome dicts for
     one advisor variant (theory x rung spec x leg scope). bear_map:
     {date_str: bear_comp} for bear-gated variants — same gate as live
@@ -67,6 +69,9 @@ def replay_leg(fname, asset, daily, intra, buy_r, sell_r, use_levels,
             action, regime = ae.apply_bear_gate(
                 action, regime,
                 (bear_map or {}).get(d), bear_max)
+        if gdx_max is not None:
+            action, regime = ae.apply_gdx_gate(
+                action, regime, (gdx_map or {}).get(d), gdx_max)
         levels = None
         if use_levels:
             if action == "DISTRIBUTE":
@@ -204,9 +209,15 @@ def main():
             bear_maps[leg] = {
                 str(ix.date()): to._f(v)
                 for ix, v in to.bear_comp(df, rc).items()}
+    # GDX/XAU 200d-position map (OPS-0121) — computed once, shared by
+    # gdx-gated variants; {} when gdx/xau csvs are unavailable
+    try:
+        gdx_map = macro_ctx.gdx_ratio_pos()
+    except Exception:
+        gdx_map = {}
     rows_by_variant = {}
-    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max, cold \
-            in ae.GOLD_VARIANTS:
+    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max, cold, \
+            gdx_max in ae.GOLD_VARIANTS:
         leg_rows = {}
         for fname, asset, leg in ae.GOLD_LEGS:
             if leg not in legs or (legs_ok and leg not in legs_ok):
@@ -214,7 +225,8 @@ def main():
             rows = replay_leg(fname, asset, daily, intra,
                               buy_r, sell_r, use_levels, theory,
                               bear_max=bear_max,
-                              bear_map=bear_maps.get(leg), cold=cold)
+                              bear_map=bear_maps.get(leg), cold=cold,
+                              gdx_max=gdx_max, gdx_map=gdx_map)
             leg_rows[leg] = rows
             print(f"{theory}/{leg}: {len(rows)} resolved cells",
                   file=sys.stderr)

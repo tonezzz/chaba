@@ -566,6 +566,50 @@
     "no improvement vs extgate alone after 40 resolved",
     "coverage too thin to score"
    ]
+  },
+  {
+   "spec_version": "2026-12-18.3",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime-extgate",
+    "gold-jump-hazard-regime-extgate-bearveto",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18",
+   "theory_id": "gold-jump-hazard-regime-extgate-gdxgate",
+   "hypothesis": "V6 (BEN-2588, OPS-0121): extgate cold gate (score_ext_h5<0.5) + miner-leverage gate: ACCUMULATE suppressed when GDX/XAU ratio position vs own trailing-200d mean >= 0. Analysis on extgate accumulate days: rpos<0 (miners cheap vs gold = 'pure' bullion bid) fwd21 +60bp USD/+80bp THB n~1000; rpos>=0 (miners rich = equity-beta bid) fwd21 -110bp both legs n~200-300. Flow/momentum versions of the same ratio showed ~0 discrimination — the LEVEL (fossil record of completed rotation) carries the signal, not contemporaneous flows. Tests whether miner-leverage regime conditioning improves accumulate cells.",
+   "success_metrics": {
+    "min_resolved": 40,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime-extgate same cells",
+    "coverage": ">=20 accumulate predictions per leg per year"
+   },
+   "kill_criteria": [
+    "no improvement vs extgate alone after 40 resolved",
+    "gdxgate accumulate ~= extgate accumulate (gate never binds or binds randomly)"
+   ]
   }
  ],
  "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."

@@ -46,6 +46,7 @@ ICT = timezone(timedelta(hours=7))
 
 sys.path.insert(0, str(HERE))
 import forecast_ledger as fl  # noqa: E402
+import macro_ctx  # noqa: E402
 import trail_overlay as to  # noqa: E402
 # set_trail_overlay imported lazily in main() — it pulls
 # set_screen_backtest which imports advisor_emit (cycle otherwise)
@@ -77,8 +78,14 @@ THEORY_GOLD_EXTGATE = "gold-jump-hazard-regime-extgate"
 # bleed (THB >=0.9 fwd21 -0.49%). Combo tests whether bear-conditioning
 # adds edge on top of the ext gate.
 THEORY_GOLD_EXTGATE_BV = "gold-jump-hazard-regime-extgate-bearveto"
+# v6 gdx-gated candidate (OPS-0121): on extgate ACCUMULATE days,
+# GDX/XAU ratio position vs own 200d splits fwd21 by ~220bp —
+# miners-cheap (rpos<0) +60..+80bp, miners-rich (rpos>=0) -110bp.
+# Gate: ACCUMULATE only when the miner ratio is NOT rich.
+THEORY_GOLD_EXTGATE_GDX = "gold-jump-hazard-regime-extgate-gdxgate"
 BEAR_VETO_MAX = 0.9    # veto only deep-bear days
 BEAR_GATE_MAX = 0.5    # accumulate ONLY when bear-comp is cold
+GDX_GATE_MAX = 0.0     # accumulate only when GDX/XAU pos < this
 
 # regime thresholds — pre-registered in theories.json spec_version
 HOT_EXT_ENSX = 0.9
@@ -100,26 +107,30 @@ GOLD_LEGS = [  # (hazard csv, asset, leg label)
 ]
 
 # (theory_id, allowed leg labels or None=all, buy rungs, sell rungs,
-#  emit_levels, bear_max, cold_mode) — v1 champion + shadow candidates.
-# bear_max gates ACCUMULATE: bear_comp >= bear_max -> HOLD/cold_bear.
-# cold_mode picks the ACCUMULATE gate score: "ensx" (champion spec) or
-# "ext" (extgate — survives evt saturation).
+#  emit_levels, bear_max, cold_mode, gdx_max) — v1 champion + shadow
+#  candidates. bear_max gates ACCUMULATE: bear_comp >= bear_max ->
+#  HOLD/cold_bear. cold_mode picks the ACCUMULATE gate score: "ensx"
+#  (champion spec) or "ext" (extgate — survives evt saturation).
+#  gdx_max gates ACCUMULATE on miner leverage: GDX/XAU 200d-position
+#  >= gdx_max -> HOLD/gdx_rich (None = no gate).
 GOLD_VARIANTS = [
     (THEORY_GOLD, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS, True, None,
-     "ensx"),
+     "ensx", None),
     (THEORY_GOLD_WIDE, None, GOLD_BUY_RUNGS_W, GOLD_SELL_RUNGS_W,
-     True, None, "ensx"),
+     True, None, "ensx", None),
     (THEORY_GOLD_THB, ("thb",), GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, None, "ensx"),
-    (THEORY_GOLD_FLAT, None, None, None, False, None, "ensx"),
+     True, None, "ensx", None),
+    (THEORY_GOLD_FLAT, None, None, None, False, None, "ensx", None),
     (THEORY_GOLD_BEARVETO, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, BEAR_VETO_MAX, "ensx"),
+     True, BEAR_VETO_MAX, "ensx", None),
     (THEORY_GOLD_BEARGATE, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, BEAR_GATE_MAX, "ensx"),
+     True, BEAR_GATE_MAX, "ensx", None),
     (THEORY_GOLD_EXTGATE, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, None, "ext"),
+     True, None, "ext", None),
     (THEORY_GOLD_EXTGATE_BV, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
-     True, BEAR_VETO_MAX, "ext"),
+     True, BEAR_VETO_MAX, "ext", None),
+    (THEORY_GOLD_EXTGATE_GDX, None, GOLD_BUY_RUNGS, GOLD_SELL_RUNGS,
+     True, None, "ext", GDX_GATE_MAX),
 ]
 
 STALE_DAYS = 3          # hazard CSV / screen older than this -> skip lane
@@ -171,6 +182,17 @@ def apply_bear_gate(action, regime, bear, bear_max):
     return action, regime
 
 
+def apply_gdx_gate(action, regime, gdx_pos, gdx_max):
+    """Suppress ACCUMULATE when GDX/XAU 200d-position >= gdx_max
+    (miners rich vs gold — equity-beta-driven bid, fwd21 -110bp on
+    accumulate days vs +60-80bp when cheap). Shared live/backtest;
+    gdx_pos=None or gdx_max=None -> passthrough."""
+    if (gdx_max is not None and action == "ACCUMULATE"
+            and gdx_pos is not None and gdx_pos >= gdx_max):
+        return "HOLD", f"gdx_rich>={gdx_max}"
+    return action, regime
+
+
 def _levels(rungs, side):
     return [{"side": side, "offset_pct": off, "label": f"rung{i + 1}",
              "weight": round(w, 4)} for i, (off, w) in enumerate(rungs)]
@@ -199,8 +221,12 @@ def emit_gold(today: date) -> list[str]:
         except Exception:
             trail = {}
         leg_rows[leg] = (fname, asset, hazard_tail(fname), trail)
-    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max, cold \
-            in GOLD_VARIANTS:
+    try:
+        gdx_pos = macro_ctx.gdx_ratio_pos()
+    except Exception:
+        gdx_pos = {}
+    for theory, legs_ok, buy_r, sell_r, use_levels, bear_max, cold, \
+            gdx_max in GOLD_VARIANTS:
         for fname, asset, leg in GOLD_LEGS:
             if legs_ok is not None and leg not in legs_ok:
                 continue
@@ -221,6 +247,8 @@ def emit_gold(today: date) -> list[str]:
                          if r.get("bear") is not None), None)
             action, regime = apply_bear_gate(
                 action, regime, bear, bear_max)
+            action, regime = apply_gdx_gate(
+                action, regime, gdx_pos.get(hdate), gdx_max)
             levels = None
             if use_levels:
                 if action == "DISTRIBUTE":
