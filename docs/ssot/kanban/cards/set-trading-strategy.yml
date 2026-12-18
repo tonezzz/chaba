@@ -1,7 +1,7 @@
 id: set-trading-strategy
 title: SET index trading strategy — research, backtest, paper-trade
 column: doing
-updated: 2026-12-19 01:59
+updated: 2026-12-19 02:00
 brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
   + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
   gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
@@ -194,6 +194,17 @@ comms:
   text: dispatch 25691219-015832 picked up (card was stall-reaped to backlog 12-15, re-queued by overnight dispatcher).
     Prior phases A/B landed 12-12; this pass = verify + refresh on data through 12-18, collect OOS ledger state,
     confirm Phase C gate status.
+- at: 2026-12-19 02:00
+  from: devin
+  text: 'dispatch 25691219-015832 DONE — Phase A/B verified+refreshed, report committed (830a859, docs/reports/set-trading-strategy-oos-2026-12-19.md).
+
+
+    PHASE A (data thru 12-17): no new edge. MAI D_dual_mom still sole survivor — y10 +49.5%/sharpe0.50 vs buy-hold
+    -66.2%; cov2021+ +60.3%/0.86 vs -39.8%. All other index/family combos fail vs buy-hold. Mean-revert + gold-analog
+    + sentiment variants confirmed dead ends.
+
+
+    PHASE B (OOS, 3 rows 12-14/15/17): MAI dual-mom FLAT whole window — mom6m~-4%, thb_mom6m'
 action:
   sweep:
     stalled_claim: 2026-12-15 10:22
