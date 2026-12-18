@@ -1,7 +1,7 @@
 id: trading-surrogate-model
 title: 'Screening surrogate: cheap model predicting edge-screen outcomes to prioritize which variants to run'
 column: doing
-updated: 2026-12-18 13:14
+updated: 2026-12-18 13:19
 brief: We have ~1005 scored variants / ~2124 runs of screen outcomes (BEN-2540 census). Train a surrogate (GBM/sklearn)
   mapping cheap features (family, lookback, universe size, turnover, vol regime) -> outcomes (IC, excess return,
   DSR, survives-costs). Then virtual-screen 10k+ parameter combos and only physically run the top candidates. ~50x
@@ -28,6 +28,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691218-125747-on-tony-dell-training-data-cen
+  sweep:
+    stale_running: 2026-12-18 13:19
 ref: OPS-2583
 comms:
 - at: 2026-12-15 17:27
@@ -70,6 +72,10 @@ comms:
     (screens-only +0.016). BUT within-family ranking works for regular sweeps: held-out sig-daily +0.72, sig-intraday
     +0.64, regime-calendar +0.47, robust-costs +0.80 Spearman — viable as pre-screen pruner, not a screen replacement.
     Deliverables: docs/reports/edge-exhaust/surrogate-2026-1'
+- at: 2026-12-18 13:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-125747-on-tony-dell-training-data-cen no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-18 12:57
   session: 25691218-125747-on-tony-dell-training-data-cen
