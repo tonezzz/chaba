@@ -1,7 +1,7 @@
 id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
 title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
 column: doing
-updated: 2026-12-18 18:18
+updated: 2026-12-18 18:31
 tags:
 - monitoring
 - mcp-health
@@ -95,6 +95,13 @@ comms:
     into systemd/generated/<host>/ inside the worktree ; Duplicate systemd units survive job migrations: ssot.jobs.yml
     said con01 but ome; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; no chaba-audit.service/chaba-audit-full.service
     entries exist'
+- at: 2026-12-18 18:31
+  from: devin
+  text: 'progress: snapshot now calls check_health (critical_only 15min / full ~hourly via state file); server.js
+    gained critical_only + UTC timestamp parser fix (last_checked was +7h skewed); new db-freshness-watchdog job
+    declared+rendered on tony_dell. Verified live: health_checks max(timestamp) 2026-12-07 -> 2026-12-18 11:30Z
+    via real wrapper; get_health_status 0/132 stale; watchdog rc=1 on simulated stale/unreachable, rc=0 fresh. Committing
+    next.'
 claim:
   since: 2026-12-18 18:18
   session: 25691218-181850-root-cause-verified-2026-12-18
