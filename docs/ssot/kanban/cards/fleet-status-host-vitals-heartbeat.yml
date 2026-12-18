@@ -1,7 +1,7 @@
 id: fleet-status-host-vitals-heartbeat
 title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
 column: doing
-updated: 2026-12-18 08:50
+updated: 2026-12-18 08:51
 brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
   (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
   (board-api on same full disk returned 500 to omen''s alert fires).'
@@ -90,6 +90,10 @@ comms:
     forecast), a heartbeat line backed by per-writer pulses on tony-dell+mn01 (never idc03, >30h stale flags), and
     common-cause annotations (crit/down host -> suspected collateral on its job failures). Verified live on con01:
     heartbeat seeded on both stores, snapshot written, synthetic'
+- at: 2026-12-18 08:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-084350-from-2026-12-18-systemwide-sta no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -107,6 +111,8 @@ action:
     clock time, 257M memory peak.'
   runner: con01
   task_id: 20261218-084350-from-2026-12-18-systemwide-sta
+  sweep:
+    stale_running: 2026-12-18 08:51
 claim:
   since: 2026-12-18 08:42
   session: 20261218-084350-from-2026-12-18-systemwide-sta
