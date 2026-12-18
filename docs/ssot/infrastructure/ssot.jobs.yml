@@ -8203,6 +8203,56 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     OOS-ledger pos + step_advisor bias + spot vs GATA floor, USD/THB vs
     30.90/34.85 bands. Monitoring surface, not validated alpha —
     stock-level picks excluded per PIT verdict (OPS-2388).'
+- id: market-calls-score
+  name: Market-Outlook auto-scorer — CALL| lines vs actuals -> Market-Calls-Scorecard
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:25:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/market_outlook.py score --data %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data
+  note: 'card market-calls-auto-score — closes the Market-Outlook ->
+    Scorecard benchmark loop. Reads every Education:Market-Outlook-YYYY-MM-DD
+    lesson via board-api /lesson op=get (source=wiki), evaluates each
+    CALL| machine line (horizon 1h|halfday|1d|5d sessions; expr
+    band:/lt:/gt:/trend:/manual:) against the lab data dir
+    (experiments/gold-thb-usd-causality/data + set_intraday 1h archive),
+    and rewrites the == Scorecard == / == Call detail (auto-scored) ==
+    block of Education:Market-Calls-Scorecard through the same /lesson
+    door (Thai re-translated by the door). Matured hit/miss results are
+    frozen in data/market_calls_state.json; pending/no-data re-evaluate
+    each run so 5d calls mature on schedule. 07:25 ICT sits after the
+    overnight US settle (~05:00) and the 06:30-07:00 data refresh chain,
+    before the 07:35 TG brief. Stdlib-only script — no .venv needed.
+    First fire scores the backfilled Market-Outlook-2026-12-14 calls.'
+- id: signal-screen-refresh
+  name: Signal x horizon screen refresh — eligible-cell canon regeneration
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 07:10:00'
+  persistent: true
+  timeout: 30m
+  exec:
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python research/signal_screen.py --data data --out data/signal_screen_grid.csv && .venv/bin/python research/signal_screen_intraday.py --data data/set_intraday --out data/set_intraday/signal_screen_intraday_grid.csv || true'
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/market_outlook.py refresh-eligible --data %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data --repo %h/CascadeProjects/chaba
+  - /usr/bin/bash %h/CascadeProjects/chaba/scripts/trading/signal-screen-commit.sh
+  note: 'card market-calls-auto-score — keeps the directional-call
+    eligible-cell list fresh as data accumulates (was a manual rerun of
+    research/signal_screen*.py). Weekly Sun 07:10 after the 06:30-06:50
+    data refresh chain: daily screen (14 assets x 9 signals x 4 horizons,
+    ~3s) + intraday 1h screen (SET indexes, tolerates missing
+    set_intraday — || true), then market_outlook.py refresh-eligible
+    rebuilds docs/reports/signal-screen-eligible.json (the committed
+    canon emit() reads for screen=cell: cheat-sheet) + local
+    data/signal_screen_eligible.json, and signal-screen-commit.sh
+    pathspec-commits+pushes the JSON (CHABA_ROLE_COMMIT_OK exec escape,
+    trl-sweep-commit.sh twin). set_intraday 5m/15m still too thin —
+    the intraday screen self-gates on MIN_N_HALF; gold GC=F 1h backfill
+    remains the optional unlock for a gold intraday screen. Install:
+    render-jobs.py --host tony_dell --ids signal-screen-refresh then
+    jobs-units-converge after merge + repo-sync on tony_dell.'
 - id: gmail-statement-index
   name: Gmail bank-mail index — daily incremental metadata -> gdrive JSONL
   host: tony_dell
