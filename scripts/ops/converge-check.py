@@ -262,8 +262,11 @@ CONVERGES = [
     # absent files as whitelisted changes, the check-mode timer probe keeps
     # the play rc=0 (pre-2026-12-13 it exited rc!=0 -> status=error ->
     # auto-apply permanently blocked; OPS-2320), and the real apply
-    # enables the freshly-copied timers in the same pass. Orphan prune
-    # stays opt-in via jobs_units_prune (not passed here).
+    # enables the freshly-copied timers in the same pass. Orphan prune is
+    # wired permanently via EXTRA_E below (card
+    # enable-jobs-units-prune-in-converge-chec-8fa596 — ~15 orphan
+    # rendered-unit pairs on tony-dell alone were failing
+    # jobs-render-drift forever).
     ("playbooks/jobs-units-converge.yml", "tony-dell",
      "jobs_units_apply"),
     ("playbooks/jobs-units-converge.yml", "tony-omen",
@@ -451,6 +454,31 @@ CONVERGES = [
     ("playbooks/cloudflare-dns-converge.yml", "idc03", "cf_dns_apply"),
 ]
 
+# Extra -e key=value pairs appended to EVERY invocation of a playbook —
+# --check --diff, real apply, and the fix_command display string — keyed
+# by playbook basename (CONVERGES paths are flat playbooks/<name>.yml).
+# jobs-units-converge: jobs_units_prune=true makes the playbook's
+# marker-gated orphan sweep part of every converge cycle. Orphans are
+# installed .service/.timer files carrying the ssot.jobs.yml render
+# marker (or the retired chaba-jobs dispatcher meta-units) that are
+# absent from the host's committed manifest — jobs removed, disabled or
+# moved whose unit files were never deleted. The probe never selects
+# hand-managed units (no marker), and the file-absent deletes classify
+# whitelist-safe (file module, no MANUAL_PATTERNS path), so orphan drift
+# auto-applies and re-verifies like any other converge change. Approved
+# by Tony 2026-12-18 (card enable-jobs-units-prune-in-converge-chec-
+# 8fa596, request orphan-rendered-units-15-pairs-on-tony-d-4ee7b9).
+EXTRA_E = {
+    "jobs-units-converge.yml": ["jobs_units_prune=true"],
+}
+
+
+def _extra_e_args(playbook: str) -> list:
+    """['-e', 'k=v', ...] tail for ansible cmdlines; [] when unmapped."""
+    return [a for kv in EXTRA_E.get(Path(playbook).name, [])
+            for a in ("-e", kv)]
+
+
 # Playbooks whose apply path carries side effects the per-task module
 # whitelist cannot see: notified handlers (service restarts) fire on a
 # real apply but never appear as changed tasks in --check output, so
@@ -522,8 +550,10 @@ ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
 
 def fix_command(playbook: str, host: str, var: str) -> str:
     """Canonical apply command — via scripts/ansible-run.sh (OPS-1676)."""
+    extra = "".join(f" -e {kv}" for kv in
+                    EXTRA_E.get(Path(playbook).name, []))
     return (f"cd ~/CascadeProjects/chaba && scripts/ansible-run.sh "
-            f"playbooks/{playbook} --limit {host} -e {var}=true")
+            f"playbooks/{playbook} --limit {host} -e {var}=true{extra}")
 
 
 def manual_tag(text: str) -> str:
@@ -587,7 +617,8 @@ def run_check(playbook: str, host: str, var: str) -> dict:
     """One ansible-playbook --check --diff apply-path run."""
     pb_name = Path(playbook).name
     cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
-           "--limit", host, "-e", f"{var}=true", "--check", "--diff"]
+           "--limit", host, "-e", f"{var}=true",
+           *_extra_e_args(playbook), "--check", "--diff"]
     try:
         proc = subprocess.run(
             cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
@@ -843,7 +874,8 @@ def classify_apply(v: dict, pmap: dict) -> tuple:
 def run_apply(playbook: str, host: str, var: str) -> dict:
     """Real converge run (no --check). Returns rc + combined output."""
     cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
-           "--limit", host, "-e", f"{var}=true"]
+           "--limit", host, "-e", f"{var}=true",
+           *_extra_e_args(playbook)]
     try:
         proc = subprocess.run(
             cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
