@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
-column: doing
-updated: 2026-12-18 09:12
+column: backlog
+updated: 2026-12-18 09:13
 priority: high
 tags:
 - timer-alert
@@ -600,6 +600,16 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-idc02-superseded-branch-audit-1797559950 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-18 09:13
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branc
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 09:13
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 09:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 10:13'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -607,7 +617,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -652,14 +662,13 @@ action:
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-15 21:21
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797558072.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797558072.service'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797559950.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797559950.service'
   queued_at: 1797558124
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797558072.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797558072.service:
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797559950.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc02-superseded-branch-audit-1797559950.service:
     Failed with result'
   runner: idc02
   task_id: timer-alert-idc02-superseded-branch-audit-1797559950
 claim:
   since: 2026-12-18 09:12
-  session: timer-alert-idc02-superseded-branch-audit-1797559950
