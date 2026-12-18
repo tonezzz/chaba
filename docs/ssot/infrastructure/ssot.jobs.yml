@@ -2768,19 +2768,40 @@ jobs:
     remote copy before any local delete, board-api alert on failure.
     Directly increases compaction headroom (backup dir ~24G). First
     run moves ~20G — expect ~30-60min over tailscale.'
+- id: security-plan-gate
+  name: Weekly secrets/security plan gate (live catalog + declared compliance)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sat *-*-* 07:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 4h
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/security-plan.yml'
+  exec: /usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/security-plan-gate.sh
+  note: 'Turns the unified secrets plan into a gate (2026-12-18, Tony
+    approved): scripts/ops/security-plan-gate.sh runs security-plan.yml
+    with compliance_fail_on_drift and secrets_catalog_fail_on_drift both
+    true. Read-only on every host; metadata only (no secret values).
+    Phase 1 = batched live catalog + undeclared reconciliation; phase 2 =
+    declared-slot compliance. Weekly Sat 07:30, after the daily audit lane.
+    EXPECTED RED until the remaining declared-slot findings close
+    (openrouter var-key-missing and the idc03 bad-mode set) - a red run is
+    the gate working, not a broken unit. Explicit ANSIBLE_CONFIG is set in
+    the wrapper (delegated tasks need the vault password file).'
 - id: mddb-backup-remote-retention
-  name: mddb-backups-idc03 hot-tier retention (keep 3/bank, archive->gdrive cold)
+  name: mddb-backups-idc03 hot-tier retention (keep 2/bank, archive->gdrive cold)
   host: idc02
   dispatch: systemd
   emit_run: true
   on_calendar: 'Sun *-*-* 12:00:00 Asia/Bangkok'
   persistent: true
   timeout: 12h
-  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
+  exec: /usr/bin/env MDDB_RETENTION_KEEP=2 /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
   condition_path: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh'
   note: 'Card idc02-disk-97 (2026-12-13, Tony approved): the offload
     target had NO retention — 56G and growing ~10G/week was the #1
-    idc02 disk consumer. Keeps newest-3 dated snapshots per bank hot
+    idc02 disk consumer. Keeps newest KEEP dated snapshots per bank hot
     (mddb/mddb-ops/mddb-cms); older dated snapshots are rclone-copied
     to gdrive:chaba-mddb-archive/ (cold tier, outside the
     restic-gdrive-mirror leg-C sync path) and size-verified BEFORE
@@ -2788,7 +2809,9 @@ jobs:
     upgrade snapshots excluded (mddb-pre-upgrade-prune lifecycle).
     Weekly Sun 12:00 after the 10:00 offload; first run archived
     ~25GiB/9 files. 12h timeout covers WAN upload of the initial
-    backlog; steady-state is ~3 files/week. Dry-run without --apply.'
+    backlog. KEEP lowered 3 -> 2 on 2026-12-18 (Tony approved): the
+    cold archive is the durable tier, ~12G more stays free on idc02.
+    Dry-run without --apply.'
 - id: mddb-pre-upgrade-prune
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc03

@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly secrets/security plan gate (live catalog + declared compliance) (job:security-plan-gate, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/security-plan.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=14400
+ExecStart=/usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/security-plan-gate.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job security-plan-gate --host idc02 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
