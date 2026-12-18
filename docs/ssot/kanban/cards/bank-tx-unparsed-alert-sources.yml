@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
-column: doing
-updated: 2026-12-19 01:56
+column: review
+updated: 2026-12-19 01:57
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -87,9 +87,24 @@ comms:
     still unanswered, easy to revert to channel-tag if preferred). Live --alerts-only on tony-dell: ktc 6->183 (+16
     krungthai cash legs), paypal 0->193, kasikornasset 0->64; eToro confirmed all-marketing, stays generic. bank-tx.py
     + fanout.py + ssot catalog/search-indexes updated.'
+- at: 2026-12-19 01:57
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691219-014224-three-alert-jsonl-sources-on-t/transcript.json | devin-task-25691219-014224-three-alert-jsonl-sour'
+- at: 2026-12-19 01:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 01:57
+  from: chaba
+  text: pushed dispatch/25691219-014224-three-alert-jsonl-sources-on-t to origin
+- at: 2026-12-19 01:57
+  from: chaba
+  text: 'auto-merge conflicts: tests/ops/test_bank_tx_index.py — card stays in review for manual resolution'
+- at: 2026-12-19 01:57
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797618543
   lane: devin
   lane_source: fallback
@@ -97,9 +112,11 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691219-014224-three-alert-jsonl-sources-on-t
+  result: 'exit=0 5691219-014224-three-alert-jsonl-sources-on-t/transcript.json | devin-task-25691219-014224-three-alert-jsonl-sources-on-t.service:
+    Consumed 2min 19.623s CPU time over 14min 11.293s wall clock time, 1.2G memory peak, 317.3M memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-19 01:41
-  session: 25691219-014224-three-alert-jsonl-sources-on-t
 requests:
 - id: txns-schema-has-no-currency-column-and-t-64b431
   ask: 'txns schema has no currency column and the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR;
@@ -114,3 +131,4 @@ requests:
   - Store native amount, no currency marker — simplest, amounts silently mix
   suggested: Add currency TEXT column (default THB) via guarded ALTER — honest model, consumers filter/group by
     it
+review_kind: verify
