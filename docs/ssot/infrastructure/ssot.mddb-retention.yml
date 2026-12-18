@@ -67,6 +67,20 @@ mechanism:
     to con01 — compaction preserves all KV data and the fork
     auto-resnapshots followers on LSN gaps, but watch
     /v1/replication/status after early leader runs.
+    2026-12-18 (card idc03-disk-full-mddb-growth): cms-compact skipped
+    12-14 (gate skip-with-reason) and CANNOT run while the cms db is
+    ~74G — the >=1.2x+10GiB headroom gate needs ~99G free of 290G.
+    The gate keys on INPUT file size, but bbolt compact output ~=
+    live data only; on a high-freelist bank the real requirement is
+    far lower. Doc mass is NOT the driver: cms held ~390k docs
+    (job-runs 367k = 94%) on 12-15 yet the file grew 23G->74G in 3d —
+    freelist/revision churn with no successful compaction. Manual
+    `mddbd -compact-db` (Procedure C, docs/kb/mddb-prune-compact.md)
+    is the escape hatch when the lane gate is unreachable; measure
+    live:total first on a backup-scratch copy. Per-collection doc
+    counts when /v1/stats is unanswerable: POST /v1/aggregate
+    {"collection":"<c>","group_by":"__none__","limit":1} -> totalDocs
+    (~23s on 367k-doc job-runs vs /v1/stats pending >15min).
 
 banks:
   leader:

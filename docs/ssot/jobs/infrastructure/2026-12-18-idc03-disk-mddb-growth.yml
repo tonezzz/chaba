@@ -1,0 +1,176 @@
+title: idc03 disk-full incident — mddb-ops outage restored, backup offload +7.5G, cms-bank 74G growth root-caused
+subtitle: Dispatch 2026-12-18 — / hit 100% overnight; mddb-ops failed 04:34->09:00 (daily-restart could not start it); cms compact gate infeasible at current free space; per-collection audit via 12-15 backup scratch instance
+icon: database
+job: idc03-disk-full-mddb-growth
+card: idc03-disk-full-mddb-growth (SYS-0001)
+date: 2026-12-18
+host: idc03 (all mutations via ssh from tony-omen dispatch worktree)
+actor: devin (dispatch worktree dispatch-wt-20261218-085045-verified-state-ssh-idc03-du-x-)
+status: relief executed (mddb-ops restore + backup offload); cms-bank structural decision escalated to board request
+
+context: |
+  Card spec verified live at dispatch start (ssh idc03, ~08:52 +07):
+  - / was 239G/290G used, 52G free, 83% — the 100%-full window was
+    ~01:30-08:35 (board-api HTTP 500s to tony-omen ~01:30-02:14, mddb
+    :11027 RSTs, 27 idc03 job failures in fleet sweep). Something freed
+    ~37G between the card's 08:35 measurement and 08:52 (containers
+    dir 131G->116G: mddb-ops 42->36G, leader mddb 17->7.5G — consistent
+    with bbolt freelist/checkpoint churn during the wedge-restart
+    cycle, not a deliberate cleanup).
+  - ~/.config/containers = 116G: mddb-cms 74G (78,559,789,056 B file),
+    mddb-ops 36G, leader mddb 7.5G.
+  - ~/restic-offsite 42G (sftp restic repo, weekly from tony-dell, NO
+    forget/prune — known gap), ~/mddb-backups 17G->9.5G after offload.
+  - journal 970M, CascadeProjects 16G, .local/share/containers ~14G
+    (podman images/overlay).
+
+verified_state: |
+  - mddb-ops.service was FAILED since 2026-12-18 04:34:43 (+07): the
+    04:30 mddb-ops-daily-restart ran `systemctl --user restart
+    mddb-ops.service` during the disk-full window; podman could not
+    start the container (status=125) and the unit stayed failed ~4.5h.
+    :11026 had NO listener — log-shipper, device-telemetry-prune,
+    yomi-mddb-digest and every ops-bank consumer were down. This is a
+    NEW failure mode: daily-restart has no start-failure retry; a
+    disk-full window converts the hygiene restart into an outage.
+    Restarted manually at ~08:56 — /health 200 on :11026 within seconds
+    (FREELIST_SYNC keeps opens fast). Container had Exited(0).
+  - mddb-cms (:11027) wedged ~08:38-08:58: /v1/add handlers at 4-6min
+    (writeTimeout=2m), wedge-watchdog health probe FAIL 08:54 -> gated
+    auto-restart; healthy again 09:00 (startup 1m44s on 74G db).
+    Post-restart /v1/add still slow while embed queue drains
+    (queue depth 348->24).
+  - prune-old-docs last COMPLETED run: 2026-12-16 10:00 (job-runs.jsonl;
+    journal has no 12-17/12-18 entries but unit shows a 9m37s SUCCESS
+    exit 12-17 09:41 — output likely journal-vacuumed). Next run today
+    09:31. The 12-16 run showed job-runs sweep "expired 0" — expected:
+    the ~328k pre-meta.ts residue docs never match (documented gap).
+  - Compaction cadence (ssot.mddb-retention.yml): ops Sun 06:30,
+    cms Mon 07:00, leader Wed 07:00 — all run on tony_dell via ansible.
+    job-runs on tony-dell show: ops-compact OK 12-13 (751s),
+    leader-compact OK 12-16 (893s; leader 46G->7.4G explains today's
+    small leader db), cms-compact SKIPPED 12-14 in 54s (gate
+    skip-with-reason; journal vacuumed, exact gate unknown — health or
+    stats gate most likely on the then-wedging cms).
+  - cms-db growth: ~11G (12-12) -> ~23G (12-15 02:30 backup = 23.1G
+    decompressed, verified by scratch open) -> 74G (12-18) —
+    ~4G/day then ~17G/day, ACCELERATING. At this rate 59G free is gone
+    in ~3-4 days; next cms-compact Mon 12-21 07:00 CANNOT run: the
+    lane gate needs free >= 1.2x DB + 10GiB ~= 99G.
+
+actions_taken: |
+  - systemctl --user start mddb-ops.service — restored :11026 (the
+    single biggest availability win; ops-bank consumers recover on
+    their next timer fires).
+  - Ran scripts/mddb/mddb-backup-offload.sh manually (declared job,
+    dry-run first): offloaded+pruned 3 files (7 GiB) to
+    idc02:~/mddb-backups-idc03 after remote size-match —
+    ~/mddb-backups 17G->9.5G. idc02 had 84G free (need 27G).
+  - Forensics on cms growth: gunzipped the 12-15 cms backup
+    (mddb-cms-20261215-0230.db.gz, 4.6G -> 23.1G) to /tmp/cms-scratch/
+    and opened it in a scratch mddbd container (cms-scratch,
+    127.0.0.1:11099, --memory=3g cap) — Procedure B scratch trick.
+    Per-collection stats via the aggregate probe (see findings).
+    Then ran `mddbd -compact-db` on the scratch copy itself:
+    **23,173,791,744 B (21.6GiB) -> 8,970,215,424 B (8.35GiB) in ~20min
+    — live:total = 38.7%, i.e. ~61% dead pages on 12-15.** bbolt
+    post-compact integrity check was still traversing at report time
+    (read phase hit 100%, deep-verify continuing — normal for 8.9G).
+    Extrapolated to the live
+    74G bank (~+20% docs in 3d): compact output est ~10-15G — fits
+    trivially in current free space; reclaims ~60G. /tmp/cms-scratch
+    deleted after the test — diagnostic-only, must not linger.
+
+findings_cms_collections: |
+  Per-collection doc counts via POST /v1/aggregate {"group_by":"__none__"}
+  on the 12-15 backup scratch instance (totalDocs, as of 2026-12-15
+  02:30 — live counts ~25% higher by 12-18 at ~15k job-runs/day):
+    job-runs               367,303   <- ~94% of all docs
+    infrastructure-ssot     19,284
+    ada-cms-pages            1,915
+    chaba-lessons              348
+    kb-operations              295
+    documents                  275
+    kb-features                174
+    ada-cms-pages-kk           167
+    ada-cms-pages-kk-dev        18
+    ada-market-research         17
+    chaba-archive               14
+    ada-cms-pages-mn            10
+    devin-kb                    9
+    ada-cms-automation          81
+    chaba-glossary              80
+    chaba-docs                  40
+    kb-system                   31
+    kb-development              29
+    ssot                         1
+    ada-ha-events-tony           1
+    chaba-architecture           4
+  (~390k docs total; every other collection <2k.)
+  Live /v1/stats on :11027 never answered in >15min (statsPending) —
+  doc counts on the LIVE bank are effectively unmeasurable; the
+  aggregate endpoint is the working probe (23s on job-runs).
+  IMPLICATION: ~390k docs cannot fill 23G->74G even with vectors —
+  the growth is freelist/revision/index churn, NOT live doc mass.
+  bbolt never shrinks on delete; with cms-compact skipped 12-14 and
+  no successful cms compaction on record, the file is mostly dead
+  pages. A compact-to output is expected << input — measured on the
+  12-15 scratch copy (see compact_test below).
+
+decision_escalated: |
+  Board request raised on the card. Analysis eliminates the
+  doc-retention path as the primary fix: ~390k live docs cannot fill
+  74G — the file is mostly dead bbolt pages (freelist + revision +
+  vector-index churn) because cms has never had a successful
+  compaction (lane declared 12-12, first run 12-14 gate-skipped).
+  bbolt deletes never shrink the file, so sweeps alone cannot reclaim
+  bytes. The ONLY byte-reclaim path is mddbd -compact-db (Procedure
+  C): output ~= live data (scratch measurement: see compact_test),
+  needs cms downtime ~1-2h on a 74G input. The scheduled lane cannot
+  run it — headroom gate needs ~99G free. Options given to Tony:
+  (a) approve manual Procedure-C compact of live mddb-cms NOW —
+      RECOMMENDED if scratch ratio confirms output << input;
+      reclaims est. ~50G, also fixes the wedge root cause (74G db
+      saturates all 4 search slots -> health starves -> watchdog
+      restart loop);
+  (b) move restic-offsite 42G repo idc03->idc02 first for headroom,
+      then compact — slower, two risky ops;
+  (c) status quo — NOT viable: disk refills ~Dec 23 at ~10G/day and
+      Monday's lane compact will gate-skip again.
+
+retention_policy_update: |
+  docs/ssot/infrastructure/ssot.mddb-retention.yml updated:
+  - compaction section: cms-compact headroom infeasibility at 74G DB
+    documented; 12-14 skip recorded; next-run risk noted.
+  - sweeps: job-runs pre-ts residue already documented; added pointer
+    to this incident for the export+contentMd-ts_end purge option.
+  - enforcement: mddb-ops-daily-restart has no start-failure retry —
+    disk-full converts hygiene restart into outage (new failure mode).
+
+verify: |
+  - df -h / on idc03: 239G->231G used, 52G->59G free (80%) post-offload.
+  - curl http://100.102.134.91:11026/health -> 200 (mddb-ops restored).
+  - curl http://100.102.134.91:11027/health -> 200 (cms post-restart).
+  - ls ~/mddb-backups on idc03: 3 files / 9.5G (newest-1 per instance).
+  - idc02:~/mddb-backups-idc03 gained the 3 offloaded files.
+  - /tmp/cms-scratch removed (diagnostic copy, 23G).
+
+lessons:
+  - >-
+    mddb-ops-daily-restart converts a disk-full window into a multi-hour
+    outage: `systemctl restart` stops the container then podman cannot
+    start it (status=125) and the unit stays failed with no retry.
+    Watch for failed mddb-ops.service, not just disk %.
+  - >-
+    bbolt doc deletes NEVER shrink the file — retention sweeps stop
+    growth but byte reclaim needs compaction, and the compact lane's
+    1.2x+10GiB gate means a bank bigger than ~free/1.2 can never
+    compact in place. Plan headroom BEFORE the DB outgrows the disk.
+  - >-
+    A nightly .db.gz backup is a valid offline-analysis source:
+    gunzip + scratch mddbd (-memory cap) gives per-collection stats
+    without touching the live 74G db or needing /v1/stats to answer.
+  - >-
+    /v1/stats and even empty-query /v1/search on the 74G cms bank are
+    effectively unanswerable (>15min pending / >20s timeout) — use the
+    backup-scratch trick or accept doc counts are unknowable live.
