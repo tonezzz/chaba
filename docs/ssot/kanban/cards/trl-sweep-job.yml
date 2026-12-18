@@ -1,7 +1,7 @@
 id: trl-sweep-job
 title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
-column: doing
-updated: 2026-12-19 00:54
+column: review
+updated: 2026-12-19 00:59
 brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
   trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
   exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
@@ -23,11 +23,13 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
-  status: running
+  status: done
   queued_at: 1797570787
   runner: idc03
   attempts: 1
   task_id: 20261219-004525-on-idc03-ansible-playbooks-tra
+  result: 20261219-004525-on-idc03-ansible-playbooks-tra finished (inactive) — see `devin-dispatch logs 20261219-004525-on-idc03-ansible-playbooks-tra`
+  merge_pending: true
 ref: OPS-2599
 comms:
 - at: 2026-12-15 19:24
@@ -88,6 +90,29 @@ comms:
     lowest-owed-stage + tripwire collapse + digest), trl-sweep-commit.sh, ansible/playbooks/trading-lifecycle-sweep.yml
     + roles/trading-lifecycle-sweep (dry-run under --check, apply gated on trl_sweep_apply+card_id), ssot.jobs.yml
     trading-lifecycle-sweep idc03 Sun 08:00 '
+- at: 2026-12-19 00:56
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-19 00:59
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 00:59
+  from: chaba
+  text: pushed dispatch/20261219-004525-on-idc03-ansible-playbooks-tra to origin
+- at: 2026-12-19 00:59
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 00:59
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 00:59
+  from: chaba
+  text: auto-merged 315210cf (dispatch/20261219-004525-on-idc03-ansible-playbooks-tra) → origin/master
+- at: 2026-12-19 00:59
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-004525-on-idc03-ansible-playbooks-tra,
+    branch dispatch/20261219-004525-on-idc03-ansible-playbooks-tra'
 claim:
   since: 2026-12-19 00:44
-  session: 20261219-004525-on-idc03-ansible-playbooks-tra
+review_kind: verify
