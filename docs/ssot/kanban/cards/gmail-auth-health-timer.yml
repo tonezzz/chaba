@@ -1,7 +1,7 @@
 id: gmail-auth-health-timer
 title: Daily gmail/google OAuth token health-check timer (tony-dell)
-column: doing
-updated: 2026-12-18 20:51
+column: review
+updated: 2026-12-18 20:56
 brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
   so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
   jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
@@ -72,9 +72,32 @@ comms:
     calendar leg delivered: gmail-token-watch.py now has GMAIL_WATCH_SERVICE presets; google-calendar-token-watch
     declared on all 4 verified ada-google-calendar-token hosts (idc03 06:52, tony_dell 06:57, mn01 07:00, tony_omen
     07:03); secrets.yml slots corrected (+tony-dell,+idc03); google-ca'
+- at: 2026-12-18 20:56
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691218-203949-daily-gmail-google-oauth-token/transcript.json | devin-task-25691218-203949-daily-gmail-google-o'
+- at: 2026-12-18 20:56
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:56
+  from: chaba
+  text: pushed dispatch/25691218-203949-daily-gmail-google-oauth-token to origin
+- at: 2026-12-18 20:56
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 20:56
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 20:56
+  from: chaba
+  text: auto-merged 501134c1 (dispatch/25691218-203949-daily-gmail-google-oauth-token) → origin/master
+- at: 2026-12-18 20:56
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-203949-daily-gmail-google-oauth-token,
+    branch dispatch/25691218-203949-daily-gmail-google-oauth-token'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797600002
   lane: devin
   lane_source: kw
@@ -82,6 +105,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691218-203949-daily-gmail-google-oauth-token
+  result: 'exit=0 /25691218-203949-daily-gmail-google-oauth-token/transcript.json | devin-task-25691218-203949-daily-gmail-google-oauth-token.service:
+    Consumed 3min 26.350s CPU time over 11min 38.853s wall clock time, 1.1G memory peak, 677M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-18 20:39
-  session: 25691218-203949-daily-gmail-google-oauth-token
+review_kind: verify
