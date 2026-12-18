@@ -1,7 +1,7 @@
 id: idc03-disk-full-mddb-growth
 title: idc03 root disk 100% full — MDDB stores 133G + restic/mddb-backups 59G; fleet jobs failing
 column: done
-updated: 2026-12-18 09:41
+updated: 2026-12-18 09:44
 brief: idc03 / is 290G/290G, 0 bytes free (verified 2026-12-18 08:35 +07). Likely contributing to idc03:27 failing
   jobs, board-api HTTP 500s, mddb connection-refused seen from tony-omen ~01:30-02:14.
 priority: high
@@ -129,6 +129,14 @@ comms:
     idc02); all 3 mddb banks /health=healthy; failed units 59->50 recovering. ROOT-CAUSED cms 74G: only ~390k docs
     (job-runs 367k=94%) — ~61% dead bbolt pages (proved: compacted 12-15 backup 23.2G->9.0G). Compact lane gate
     needs ~99G free = unreachable; manual Procedure-C compact est recl'
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'raised request job-input-idc03-disk-full-mddb-growth-1797561870: Job needs your input: Approve manual mddbd
+    -compact-db of live mddb-cms on idc03? (~1-1.5h cms downtime, reclaims ~60G, '
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'needs input: Approve manual mddbd -compact-db of live mddb-cms on idc03? (~1-1.5h cms downtime, reclaims
+    ~60G, fixes wedge root cause)'
 requests:
 - id: idc03-is-100-full-which-relief-path-firs-5a8bc3
   ask: idc03 / is 100% full. Which relief path first? (mddb-cms 74G is the biggest lever; restic-offsite 42G + mddb-backups
@@ -168,6 +176,20 @@ requests:
   - free-space-first — move restic-offsite 42G to idc02, then use the normal compact lane
   suggested: compact-cms-now — run mddbd -compact-db on live mddb-cms (Procedure C, ~1-1.5h cms downtime, est reclaims
     ~60G)
+- id: job-input-idc03-disk-full-mddb-growth-1797561870
+  ask: 'Job needs your input: Approve manual mddbd -compact-db of live mddb-cms on idc03? (~1-1.5h cms downtime,
+    reclaims ~60G, fixes wedge root cause)'
+  status: open
+  at: 2026-12-18 09:44
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
 action:
   type: dispatch
   status: done
@@ -182,3 +204,4 @@ claim:
   since: 2026-12-18 08:49
   session: 20261218-085045-verified-state-ssh-idc03-du-x-
 review_kind: verify
+awaiting_action: true
