@@ -1,0 +1,90 @@
+title: Trading daily loop v2 — shadow book + plan bridge + distance-to-trigger
+subtitle: Card daily-trading-loop-v2-shadow-book-for-ga-2518e8 — daily_loop.py v2, same timers, kind=shadow-position journal records
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-18"
+  card: daily-trading-loop-v2-shadow-book-for-ga-2518e8
+  summary: |
+    Phase-1 review of real journal output found three gaps; this slice
+    closes them inside the existing trading-daily-brief (08:45 ICT) and
+    trading-daily-reconcile (17:30 ICT) jobs — no new units, same
+    ExecStart, advisory/paper only.
+
+    1. EMPTY SCOREBOARD DURING FLAT — every active strategy is
+       regime-gated off ~43% of months, so reconcile produced zero
+       scored evidence on flat days. Fix: a shadow book in
+       loop_state.json marks what each gated strategy WOULD hold
+       without its gate, every reconcile, journaled as
+       kind=shadow-position snapshots. sector-mom12 tracks the
+       UNGATED top-tercile fine-sector book (the gated ledger's
+       `groups` picks + PIT membership at the ledger decision date +
+       member EW marks; group-balanced weights drift between monthly
+       rebalances, 0.15% x |dw| turnover cost per sf.COST). MAI
+       dual-momentum tracks always-long MAI — the opportunity cost of
+       its flat periods. kind=shadow-position is deliberately OUTSIDE
+       the position family (entry/exit/position) so _fold_journal
+       position tables, collect_marks' real-position path and
+       compute_scoreboard never see counterfactuals.
+
+    2. PLANS NEVER BECOME POSITIONS — a 'hold' plan had no tracked
+       hypothetical entry, so execution realism was unmeasured. Fix:
+       plan->paper bridge. A non-flat plan registers a pending entry
+       in loop_state.bridge_pending{}; the next reconcile fills it at
+       that session's first set_intraday 1h-bar open
+       (set_intraday/<sym>_bk_1h.csv, ^SET.BK->set_bk) — the realistic
+       next-session fill vs the close-fill convention — then marks and
+       exits it like a real position (MAI exit rule px<SMA200 at
+       close, 0.15%/side both ways). Pendings cancel when the latest
+       plan goes flat and expire after 7 days.
+
+    3. FLAT DAYS LOW-INFORMATION — every brief now carries a
+       'Distance to trigger' section: the signed SET % move that flips
+       mom6_126d / regime6m (closed-form 1/(1+mom)-1 on the trailing
+       window), days to the next month-end rebalance (trading-day
+       month-ends, business-day lookahead ~45d disclosed with '~'),
+       the gate value vs threshold (ledger regime_up authoritative,
+       same source the plan builder uses), and per-strategy
+       what-would-un-gate text.
+
+    User-visible changes: brief + reconcile ChabaGold TG bodies gain
+    the shadow/trigger sections (same daily cadence — no new
+    messages); plan journal records carry detail.trigger /
+    detail.shadow_book / detail.bridge; reconcile records carry
+    detail.shadow (books + bridge episode stats) and
+    detail.bridge_activity; the Reports journal wiki page gains a
+    'Shadow book (counterfactual)' section (book snapshot table +
+    plan-bridge episode table). /publish stays gated on material
+    deviation only; journal/wiki/TG run daily as before.
+
+    Field ownership kept: loop_state.json stays daily_loop-owned
+    (gains shadow_book{} + bridge_pending{}); state.json stays
+    shadow-alerts-owned and is only READ for strategy pos.
+
+  verification: |
+    Verified on con01 with a synthetic fixture (no live data on this
+    host): /tmp fixture with set/mai/usd_thb CSVs, PIT constituents +
+    sectors, set_pit_stocks members and set_intraday 1h bars.
+    brief -> 5 plan records with trigger/shadow_book/bridge detail +
+    bridge_pending registered; reconcile -> bridge filled at the
+    first 1h-bar open (516.02), two shadow snapshots appended
+    (kind=shadow-position), shadow scoreboard in the reconcile
+    record; same-day re-run appended only the reconcile record
+    (snapshot journal_ids dedupe); next-day reconcile with MAI below
+    SMA200 exited the bridge at close (-17.50% net of 0.15%/side) and
+    both books marked; flat-plan pending cancelled; missing-ledger
+    and empty-groups paths degrade to stale/flat notes. Wiki renderer
+    smoke-tested — shadow section renders book NAVs and the bridge
+    episode table.
+
+    NOT yet verified on tony-dell live data — the units run the same
+    command; first live reconcile after merge+sync writes the first
+    real shadow snapshots (inception = that day; forward-only NAV,
+    no backfill by design).
+
+  deployment: |
+    No new units — trading-daily-brief.timer (08:45) and
+    trading-daily-reconcile.timer (17:30) on tony_dell pick up the new
+    code on the next chaba-repo-sync after merge. ssot.jobs.yml notes
+    updated for both jobs.

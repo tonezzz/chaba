@@ -40,6 +40,11 @@ runner:
       allowed_running   — fnmatch globs allowed to run undeclared
       known_failed      — failed units that are tolerated/explained
       offline_ok        — unreachable host is normal (laptops)
+      code_checkouts    — git trees services execute code from; audited
+        for behind/ahead vs <ref> (default origin/master) — staleness or
+        divergence = running code != origin/master (OPS-0084 class).
+        Per-entry: path (required, ~ = remote $HOME), ref, role, behind_max,
+        ahead_max; host defaults code_behind_max/code_ahead_max = 50.
       retired           — host out of the placement contract; not audited
       oom_kills_tolerance, expected_resources — resource thresholds
       expected_boot_target, expected_display_manager — boot contract:
@@ -94,6 +99,22 @@ hosts:
     # the silent multi-user.target fallback (tony-omen incident 2026-12-02).
     expected_boot_target: graphical.target
     expected_display_manager: active
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): exec checkout + chaba-tony-dell — the frozen pull-only
+    # mirror (OPS-0725) that dell exec units still run code from.
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 100
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
+      - path: ~/CascadeProjects/chaba-tony-dell
+        role: readonly
+        behind_max: 50
+        ahead_max: 10
+        services: [dell exec/job units — mirror is their code source]
+        note: frozen mirror synced hourly by chaba-served-mirror-sync;
+          never commit/edit here
     expected_services:
       - name: app-devin-desktop
         type: scope
@@ -883,6 +904,15 @@ hosts:
     # Restored 2026-12-02 after ~3 weeks on multi-user.target went unnoticed.
     expected_boot_target: graphical.target
     expected_display_manager: active
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): job-exec checkout — jobs on this host run whatever HEAD
+    # is, so behind/ahead drift = stale code execution.
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 100
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
     expected_services:
       - name: arp-inventory-scan.service
         type: service
@@ -1638,6 +1668,15 @@ hosts:
     # Boot contract: laptop seat — graphical.target + live DM when awake.
     expected_boot_target: graphical.target
     expected_display_manager: active
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): job-exec checkout — offline_ok absorbs sleep; a reachable
+    # host with a stale tree still cards.
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 200
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
     expected_services:
       - name: ssh.service
         type: service
@@ -1727,6 +1766,15 @@ hosts:
     # Boot contract: physical PC seat in mn-home — graphical.target + live DM.
     expected_boot_target: graphical.target
     expected_display_manager: active
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): job-exec checkout — jobs on this host run whatever HEAD
+    # is, so behind/ahead drift = stale code execution.
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 100
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
     expected_services:
       - name: caddy-mn01.service
         type: service
@@ -2034,6 +2082,25 @@ hosts:
     # audit-gap-boot-target-display-manager-dr-2d2274.
     expected_boot_target: multi-user.target
     expected_display_manager: inactive
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): job-exec checkout + the SERVED writer checkout
+    # board-api/kanban-commit run from — staleness/divergence here is
+    # literally "the door serves pre-merge code". behind_max 50 ≈ several
+    # missed 15-min sync cycles; ahead_max 50 ≈ pushes failing for hours
+    # (kanban-commit churn is single digits between cycles).
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 100
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
+      - path: ~/CascadeProjects/chaba-tony-dell
+        role: served
+        behind_max: 50
+        ahead_max: 50
+        services: [chaba-board-api.service, kanban-commit.timer]
+        note: single-writer checkout; hourly served-checkout-watchdog
+          covers the same metrics at */11 — this is the daily card lane
     expected_services:
       - name: ssh.service
         type: service
@@ -2745,6 +2812,15 @@ hosts:
     # audit-gap-boot-target-display-manager-dr-2d2274.
     expected_boot_target: multi-user.target
     expected_display_manager: inactive
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): job-exec checkout — jobs on this host run whatever HEAD
+    # is, so behind/ahead drift = stale code execution.
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 100
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
     expected_services:
       - name: ssh.service
         type: service
@@ -3134,6 +3210,15 @@ hosts:
     # audit-gap-boot-target-display-manager-dr-2d2274.
     expected_boot_target: multi-user.target
     expected_display_manager: inactive
+    # Code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): job-exec checkout — jobs on this host run whatever HEAD
+    # is, so behind/ahead drift = stale code execution.
+    code_checkouts:
+      - path: ~/CascadeProjects/chaba
+        role: exec
+        behind_max: 100
+        ahead_max: 10
+        services: [job-exec checkout — ssot.jobs repo map]
     expected_services:
       - name: ssh.service
         type: service

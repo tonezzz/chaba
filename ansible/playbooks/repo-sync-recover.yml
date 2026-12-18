@@ -47,12 +47,26 @@
 #   bad-origin — origin URL not matching repo_sync_origin_allow (e.g. a
 #                non-bare checkout or stale mirror — behind/ahead are
 #                measured against the WRONG upstream, never auto-pull)
+#   noncanonical-origin — origin passes repo_sync_origin_allow but is not
+#                the canonical repo (repo_sync_origin_canonical, default
+#                tonezzz/chaba) — e.g. a fork or a different chaba repo;
+#                added 2026-12-18 (card deploy-map-conformance-report item
+#                4): the allow regex only proved "looks like github", not
+#                "is OUR repo". Fork/drift checkouts get attention-flagged
+#                instead of silently classed current/clean-behind.
 #   missing    — no checkout at the canonical path
 #
 # Attention also fires when a checkout's behind > repo_sync_stale_behind
 # (200) regardless of class — a persistently-behind host means the
 # recover lane is failing or not running (OPS-2059, con01 978-behind
 # wedge 2026-12-07).
+#
+# UNPROBED attention (2026-12-18, card checkout-divergence-alarm-wiring):
+# a host that never produces probe facts — unreachable over ssh (the
+# idc03 ~/.ansible/tmp ENOSPC outage 2026-12-17/18) or a crashed probe —
+# is itself board-alerted. A blind host hides divergence completely;
+# this is the lane that would have caught OPS-0084 even while idc03
+# was unreachable from the controller.
 #
 # Extra modes:
 #   -e tooling_refresh=true  refresh repo_sync_tooling_files straight from
@@ -98,6 +112,12 @@
   vars:
     repo_sync_recover_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
     repo_sync_origin_allow: "github\\.com|gh-chaba"
+    # Canonical-repo check folded in 2026-12-18 (card
+    # deploy-map-conformance-report): allow only proved the URL looks
+    # github-ish; this proves it IS tonezzz/chaba (the repo every exec
+    # checkout must track). Matches scp-style (git@github.com:tonezzz/
+    # chaba.git, git@gh-chaba:tonezzz/chaba.git) and https URLs.
+    repo_sync_origin_canonical: "tonezzz/chaba(\\.git)?$"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
     # Sync-critical files refreshed directly from origin/master when
     # -e tooling_refresh=true — the cure can't wait for the sync it fixes
@@ -135,17 +155,29 @@
       - 'stacks/web/public/apps/focus/data/decision-tree.json'
 
   tasks:
+    - name: Record play scope for unprobed detection
+      ansible.builtin.set_fact:
+        # Play 2 compares probed hosts against THIS list (not the full
+        # audited set) so --limit runs don't false-positive UNPROBED
+        # alerts for hosts the run never targeted. set_fact runs even
+        # on hosts whose ssh is dead, so unreachable hosts still carry
+        # it — they just never reach the probe-derived facts below.
+        play1_scope_hosts: "{{ ansible_play_hosts_all | sort }}"
+
     - name: Probe checkout state (read-only)
       ansible.builtin.shell: |
         set -u
-        python3 - "{{ repo_sync_recover_path }}" "{{ repo_sync_origin_allow }}" "{{ repo_sync_stale_behind }}" <<'PY'
+        python3 - "{{ repo_sync_recover_path }}" "{{ repo_sync_origin_allow }}" "{{ repo_sync_stale_behind }}" "{{ repo_sync_origin_canonical }}" <<'PY'
         import json, os, re, subprocess, sys
 
-        primary, allow_pat, stale_behind = sys.argv[1], sys.argv[2], int(sys.argv[3])
+        primary, allow_pat, stale_behind, canon_pat = \
+            sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
         allow = re.compile(allow_pat)
+        canon = re.compile(canon_pat)
         root = os.path.dirname(primary)  # .../CascadeProjects
         ATTENTION = ('stuck', 'diverged', 'ahead-only', 'on-branch',
-                     'bad-origin', 'missing', 'probe-error')
+                     'bad-origin', 'noncanonical-origin', 'missing',
+                     'probe-error')
 
         def git(repo, *a, timeout=90):
             try:
@@ -215,6 +247,8 @@
                 return 'stuck'
             if not allow.search(c.get('origin_url') or ''):
                 return 'bad-origin'
+            if not canon.search(c.get('origin_url') or ''):
+                return 'noncanonical-origin'
             if (c.get('branch') or '') != 'master':
                 return 'on-branch'
             a, b = int(c.get('ahead') or 0), int(c.get('behind') or 0)
@@ -544,6 +578,41 @@
     board_api_base: "https://idc03.taila0626a.ts.net:10000"
     board_from: "devin"
   tasks:
+    - name: Derive probe scope
+      ansible.builtin.set_fact:
+        # Host list play 1 actually targeted (--limit aware). Falls
+        # back to the full audited set when no host recorded scope
+        # (e.g. play 1 never ran).
+        probe_scope_hosts: >-
+          {%- set scopes = hostvars.values()
+              | selectattr('play1_scope_hosts', 'defined')
+              | map(attribute='play1_scope_hosts')
+              | list -%}
+          {{ scopes[0] if scopes else audited_hosts }}
+
+    - name: Derive probed hosts
+      ansible.builtin.set_fact:
+        # Hosts that never produced probe facts = unreachable (ssh down,
+        # ansible tmp ENOSPC — the 2026-12-17/18 idc03 blind spot behind
+        # OPS-0084) or a crashed probe task. A blind host is itself
+        # attention: divergence there is invisible to this lane, so it
+        # must board-alert like any attention class.
+        probed_hosts: >-
+          {{
+            probe_scope_hosts
+            | select('in', hostvars)
+            | map('extract', hostvars)
+            | selectattr('checkout_list', 'defined')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
+
+    - name: Derive unprobed hosts
+      ansible.builtin.set_fact:
+        # Separate task — set_fact keys cannot reference siblings
+        # defined in the same call.
+        unprobed_hosts: "{{ probe_scope_hosts | difference(probed_hosts) }}"
+
     - name: Collect attention hosts
       ansible.builtin.set_fact:
         attention_hosts: >-
@@ -562,6 +631,9 @@
             {%- if h in hostvars and (hostvars[h].attention_host | default(false)) -%}
               {%- set _ = parts.append(h ~ ':' ~ (hostvars[h].attention_labels | default([]) | join(','))) -%}
             {%- endif -%}
+          {%- endfor -%}
+          {%- for h in unprobed_hosts -%}
+            {%- set _ = parts.append(h ~ ':UNPROBED') -%}
           {%- endfor -%}
           {{ parts | join(' ') }}
 
@@ -597,6 +669,9 @@
               {%- set _ = parts.append(h ~ ':' ~ hostvars[h].attention_fp) -%}
             {%- endif -%}
           {%- endfor -%}
+          {%- for h in unprobed_hosts -%}
+            {%- set _ = parts.append(h ~ ':UNPROBED') -%}
+          {%- endfor -%}
           {{ parts | join('|') }}
 
     - name: Ensure report dir exists
@@ -620,9 +695,10 @@
           repo-sync-recover {{ 'RECOVER' if (recover | default(false) | bool) else 'REPORT' }}:
           classes fp={{ recover_fingerprint }}.
           attention(needs-decision)={{ attention_detail or 'none' }}.
+          unprobed={{ unprobed_hosts | join(',') or 'none' }}.
           recovered={{ recover_actions | join(',') or 'none' }}.
           preserve_failed={{ preserve_failed_hosts | join(',') or 'none' }}.
           See reports/ansible-benchmark/repo-sync-recover/.
       when:
         - board_notify | bool
-        - (attention_hosts | length) > 0 or (recover_actions | length) > 0 or (preserve_failed_hosts | length) > 0
+        - (attention_hosts | length) > 0 or (recover_actions | length) > 0 or (preserve_failed_hosts | length) > 0 or (unprobed_hosts | length) > 0

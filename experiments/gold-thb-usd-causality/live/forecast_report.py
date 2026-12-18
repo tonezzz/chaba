@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import forecast_ledger as fl  # noqa: E402
+import macro_ctx  # noqa: E402
 
 try:
     import tg_send  # noqa: E402
@@ -39,6 +40,8 @@ TG_STATE = OUT_DIR / "tg_state.json"
 CMS_SLUG = "market-theory-benchmark"
 CMS_TITLE = "Market theory benchmark — forecast vs reality"
 BOARD_API = "https://idc03.taila0626a.ts.net:10000/report"
+WIKI_URL = ("https://wiki.surf-thailand.com/index.php?title="
+            "Reports%3ASET-BuyZone-Screen")
 MIN_N = 5            # below this, hit-rates are shown but flagged small
 ICT = timezone(timedelta(hours=7))
 
@@ -430,6 +433,15 @@ def render_tg(agg, theories, preds=None):
             seg += (" | index above sma200" if idx.get("above")
                     else " | index BELOW sma200 (hostile)")
         lines.append(seg)
+        for s in sorted(bz, key=lambda s: -(s.get("mom6") or -9))[:3]:
+            px = s["px"]
+            r = [px * (1 - x) for x in (0.03, 0.06, 0.09)]
+            sma = s.get("sma")
+            sup = f"{sma:,.2f}" if sma else "-"
+            lines.append(
+                f"  {s['t']} {px:,.2f} L{r[0]:,.2f}/{r[1]:,.2f}"
+                f"/{r[2]:,.2f} sup {sup}")
+        lines.append("  table: " + WIKI_URL)
     set_trail = _jload(OUT_DIR / "set_trail_state.json") or {}
     st_bits = []
     for v, vs in sorted(set_trail.items()):
@@ -441,6 +453,20 @@ def render_tg(agg, theories, preds=None):
                        f"{top[0]} {(top[1].get('u_pnl_pct') or 0):+.0f}%")
     if st_bits:
         lines.append("set-trail " + " | ".join(st_bits))
+
+    # --- macro context: US + AU index snapshot ---
+    snap = macro_ctx.snapshot()
+    macro = []
+    us = " ".join(macro_ctx.seg(k, snap[k]) for k in
+                  ("SPX", "VIX", "DXY", "US10Y") if k in snap)
+    au = " ".join(macro_ctx.seg(k, snap[k]) for k in
+                  ("ASX200", "AUDUSD") if k in snap)
+    if us:
+        macro.append("US " + us)
+    if au:
+        macro.append("AU " + au)
+    if macro:
+        lines.append("Macro " + " | ".join(macro))
 
     lines += [
         f"Forecast: {fc}",

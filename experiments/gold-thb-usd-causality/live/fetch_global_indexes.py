@@ -54,6 +54,10 @@ SYMBOLS = [
     ("us_vix.csv",  "^VIX",     "^vix"),
     ("dxy.csv",     "DX-Y.NYB", "dx.f"),
     ("us10y.csv",   "^TNX",     "10usy.b"),
+    # AU market context (BEN-2588 desk digest macro line) — ASX200 +
+    # AUD/USD. stooq symbols unverified; Yahoo fallback covers.
+    ("asx200.csv",  "^AXJO",    "^axjo"),
+    ("audusd.csv",  "AUDUSD=X", "audusd"),
 ]
 
 

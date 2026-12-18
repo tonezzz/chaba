@@ -439,9 +439,17 @@ def _git(cwd, *args, timeout=60):
 
 
 def _top_dirs_minus_excluded():
-    r = _git(REPO, "ls-tree", "-d", "--name-only", "HEAD")
-    dirs = [l.strip() for l in r.stdout.splitlines()
-            if l.strip() and not l.strip().startswith("evals")]
+    # mode+name: include real trees (040000) only; skip gitlinks/submodules
+    # (160000) which break sparse-checkout set in worktrees.
+    r = _git(REPO, "ls-tree", "HEAD")
+    dirs = []
+    for line in r.stdout.splitlines():
+        parts = line.split(None, 3)
+        if len(parts) < 4:
+            continue
+        mode, kind, _sha, name = parts[0], parts[1], parts[2], parts[3].strip()
+        if kind == "tree" and mode == "040000" and name and not name.startswith("evals"):
+            dirs.append(name)
     return dirs
 
 

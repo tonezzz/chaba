@@ -930,6 +930,81 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
         lines.append("No reconcile records yet — the daily-loop "
                      "reconcile job writes them each evening.")
         lines.append("")
+    # --- v2 shadow book (daily_loop counterfactuals) -------------------
+    shadows = [r for r in folded if r.get("kind") == "shadow-position"]
+    snaps: dict = {}
+    bridge_rows = []
+    for r in shadows:
+        sh = (r.get("detail") or {}).get("shadow") or {}
+        if sh.get("variant") == "plan-bridge":
+            bridge_rows.append(r)
+            continue
+        key = (r.get("strategy_id"), sh.get("variant"))
+        if r.get("as_of") and (
+                key not in snaps
+                or str(r["as_of"]) > str(snaps[key].get("as_of"))):
+            snaps[key] = r
+    lines += ["== Shadow book (counterfactual — NOT real positions) ==",
+              ""]
+    if snaps:
+        lines += ["Ungated / always-long counterfactual books marked "
+                  "daily by the 17:30 reconcile — FLAT days are "
+                  "measurement days:", "",
+                  "{| class=\"wikitable\"",
+                  "! book !! as_of !! nav !! total !! day !! detail"]
+        for (sid, var), r in sorted(snaps.items()):
+            sh = (r.get("detail") or {}).get("shadow") or {}
+            nav = sh.get("nav")
+            tot = sh.get("total_ret_pct")
+            dayr = sh.get("day_ret_pct")
+            det = ""
+            if sh.get("n_groups") is not None:
+                det = (f"{sh.get('n_groups')} groups, "
+                       f"{sh.get('members_fresh', '—')} members fresh")
+            elif sh.get("instrument"):
+                det = str(sh.get("instrument"))
+            def _f2(v, suf=""):
+                try:
+                    return "—" if v is None else f"{float(v):+.2f}{suf}"
+                except (TypeError, ValueError):
+                    return "—"
+            lines.append("| " + " | ".join([
+                f"{sid} [{var}]",
+                str(r.get("as_of") or ""),
+                str(nav if nav is not None else "—"),
+                _f2(tot, "%"), _f2(dayr, "%"),
+                _wiki_cell(det, 80),
+            ]) + " |")
+        lines.append("|}")
+        lines.append("")
+    if bridge_rows:
+        lines += ["Plan-bridge episodes — hypothetical entries filled "
+                  "at the next session's first 1h-bar open, marked "
+                  "and exited like real positions (0.15%/side):", "",
+                  "{| class=\"wikitable sortable\"",
+                  "! as_of !! God !! ticker !! status !! entry !! "
+                  "exit !! net !! reason !! journal_id"]
+        for r in sorted(bridge_rows,
+                        key=lambda x: str(x.get("as_of") or ""))[-40:]:
+            sh = (r.get("detail") or {}).get("shadow") or {}
+            out = r.get("outcome") or {}
+            lines.append("| " + " | ".join([
+                str(r.get("as_of") or ""),
+                str(r.get("god") or r.get("strategy_id") or ""),
+                str(r.get("ticker") or ""),
+                str(r.get("status") or ""),
+                str(sh.get("entry_px") or ""),
+                str(out.get("exit_px") or ""),
+                _fmt_pct(out.get("actual_net_return_pct")),
+                str(out.get("exit_reason") or ""),
+                str(r.get("journal_id") or ""),
+            ]) + " |")
+        lines.append("|}")
+        lines.append("")
+    if not snaps and not bridge_rows:
+        lines.append("No shadow records yet — they start with the "
+                     "first v2 reconcile run.")
+        lines.append("")
     lines += [
         "== How to read ==", "",
         "* Rows are the strategy's own signal events (basket month-end "
@@ -949,7 +1024,12 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
         "* 'Daily reconcile' is the post-close check: marks vs plan, "
         "closures with outcome class (hit/miss/invalidated) and "
         "attribution (signal vs regime-flip vs data), plus the "
-        "scoreboard snapshot.", "",
+        "scoreboard snapshot.",
+        "* 'Shadow book' rows are counterfactuals (kind="
+        "shadow-position), never real positions: ungated sector book "
+        "+ always-long MAI measure what regime-gating costs on FLAT "
+        "days; plan-bridge rows are hypothetical next-open fills of "
+        "non-flat plans measuring execution realism.", "",
         "[[Category:Reports]]", "[[Category:Trading]]",
     ]
     return "\n".join(lines) + "\n"

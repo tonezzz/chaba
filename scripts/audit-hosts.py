@@ -626,6 +626,122 @@ def _is_local(host: str) -> bool:
     return bool(hn) and hn.split(".")[0].lower() == host.lower()
 
 
+_CODE_CHECKOUT_SCRIPT = r'''
+TO=""
+command -v timeout >/dev/null 2>&1 && TO="timeout 25"
+probe() {
+  i="$1"; d="$2"; ref="$3"
+  if [ ! -d "$d/.git" ]; then
+    printf 'CO|%s|missing||||||\n' "$i"
+    return
+  fi
+  ( cd "$d" && GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes" $TO git fetch -q --no-tags origin ) >/dev/null 2>&1 || true
+  head=$(git -C "$d" rev-parse --short HEAD 2>/dev/null)
+  om=$(git -C "$d" rev-parse --short "$ref" 2>/dev/null)
+  if [ -z "$om" ]; then
+    printf 'CO|%s|noref||||||\n' "$i"
+    return
+  fi
+  br=$(git -C "$d" branch --show-current 2>/dev/null)
+  behind=$(git -C "$d" rev-list --count "HEAD..$ref" 2>/dev/null)
+  ahead=$(git -C "$d" rev-list --count "$ref..HEAD" 2>/dev/null)
+  gd=$(git -C "$d" rev-parse --absolute-git-dir 2>/dev/null)
+  inp=""
+  if [ -n "$gd" ]; then
+    for n in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD; do
+      [ -e "$gd/$n" ] && inp="${inp}${n} "
+    done
+  fi
+  printf 'CO|%s|ok|%s|%s|%s|%s|%s|%s\n' "$i" "$head" "$om" "$br" "${behind:-0}" "${ahead:-0}" "${inp% }"
+}
+'''
+
+
+def _code_checkout_decls(ssot_path: Path, host: str) -> list[dict]:
+    """code_checkouts declarations for one host, path-filtered."""
+    try:
+        ssot = yaml.safe_load(ssot_path.read_text()) or {}
+    except Exception:
+        return []
+    decls = ((ssot.get("hosts", {}) or {}).get(host, {}) or {}) \
+        .get("code_checkouts") or []
+    out = []
+    for d in decls:
+        p = str((d or {}).get("path") or "").strip()
+        if not p:
+            continue
+        out.append({
+            "path": p,
+            "ref": str(d.get("ref") or "origin/master"),
+            "role": str(d.get("role") or "code"),
+            "behind_max": d.get("behind_max"),
+            "ahead_max": d.get("ahead_max"),
+        })
+    return out
+
+
+def _remote_checkout_path(path: str) -> str:
+    """Expand a leading ~ to $HOME so the REMOTE shell resolves it."""
+    if path == "~":
+        return "$HOME"
+    if path.startswith("~/"):
+        return "$HOME/" + path[2:]
+    return path
+
+
+def _probe_code_checkouts(host: str, observed: dict, ssh: bool | None,
+                          ssot_path: Path) -> None:
+    """Populate observed['code_checkouts'] — one extra ssh/local pass
+    over the host's declared code_checkouts (card
+    checkout-divergence-alarm-wiring, OPS-0084): services execute code
+    straight from these trees, so checkout staleness IS service-code
+    staleness. Best-effort: a failed probe lands as per-entry obs,
+    never crashes the audit."""
+    decls = _code_checkout_decls(ssot_path, host)
+    if not decls or observed.get("unreachable"):
+        return
+    if ssh is None:
+        ssh = not _is_local(host)
+    script = [_CODE_CHECKOUT_SCRIPT]
+    for i, d in enumerate(decls):
+        script.append(
+            f'probe {i} "{_remote_checkout_path(d["path"])}" "{d["ref"]}"')
+    cmd = "\n".join(script)
+    out, _err, rc = (run_ssh(host, cmd, timeout=180) if ssh
+                     else run_local(cmd, timeout=180))
+    obs = [None] * len(decls)
+    for line in (out or "").splitlines():
+        if not line.startswith("CO|"):
+            continue
+        f = line.split("|")
+        f += [""] * (9 - len(f))
+        try:
+            idx = int(f[1])
+        except (ValueError, IndexError):
+            continue
+        if not (0 <= idx < len(decls)):
+            continue
+        d = decls[idx]
+        obs[idx] = {
+            "path": d["path"], "role": d["role"], "ref": d["ref"],
+            "status": f[2] or "unprobed",
+            "exists": f[2] not in ("", "missing"),
+            "head": f[3] or None,
+            "origin_ref": f[4] or None,
+            "branch": f[5] or "",
+            "behind": int(f[6]) if f[6].isdigit() else None,
+            "ahead": int(f[7]) if f[7].isdigit() else None,
+            "in_progress": f[8].strip() or None,
+            "probe_rc": rc,
+        }
+    for i, d in enumerate(decls):
+        if obs[i] is None:
+            obs[i] = {"path": d["path"], "role": d["role"],
+                      "ref": d["ref"], "status": "unprobed",
+                      "exists": False, "probe_rc": rc}
+    observed["code_checkouts"] = obs
+
+
 def audit_host(host: str, ssh: bool | None = None) -> dict:
     if ssh is None:
         ssh = not _is_local(host)
@@ -947,6 +1063,81 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
             observed.get("local_bin_unit_refs") or {},
             expected_names))
 
+    # code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): expected services execute code straight from these
+    # checkouts — a stale/diverged tree means the RUNNING code is not
+    # origin/master (board-api served pre-OPS-2612 code ~2 days while
+    # the served checkout sat 258 behind / 1936 ahead).
+    deltas.extend(_code_checkout_deltas(host_ssot, observed))
+
+    return deltas
+
+
+def _code_checkout_deltas(host_ssot: dict, observed: dict) -> list[str]:
+    decls = {(d.get("path") or ""): d
+             for d in (host_ssot.get("code_checkouts") or [])}
+    deltas = []
+    for co in observed.get("code_checkouts") or []:
+        decl = decls.get(co.get("path") or "", {})
+        path = co.get("path") or "?"
+        role = co.get("role") or decl.get("role") or "code"
+        ref = co.get("ref") or "origin/master"
+        label = f"{path} ({role})"
+        status = co.get("status") or "unprobed"
+        if status == "missing":
+            deltas.append(
+                f"Declared code checkout missing: {label} — the tree "
+                "services execute from is gone")
+            continue
+        if status == "unprobed" or co.get("exists") is False:
+            deltas.append(
+                f"Declared code checkout unprobed: {label} "
+                f"(status={status}) — service-code freshness is blind "
+                "here; verify the path and ssh reachability")
+            continue
+        if status == "noref":
+            deltas.append(
+                f"Code checkout has no {ref}: {label} — fetch/upstream "
+                "broken or repo moved")
+            continue
+        if co.get("in_progress"):
+            deltas.append(
+                f"Code checkout mid-operation: {label} "
+                f"({co['in_progress']}) — a pull/rebase is in progress; "
+                "verify it completes")
+            continue
+        behind = co.get("behind")
+        ahead = co.get("ahead")
+        if behind is None or ahead is None:
+            deltas.append(
+                f"Code checkout metrics unreadable: {label} "
+                f"(behind={behind} ahead={ahead})")
+            continue
+        bmax = int(decl.get("behind_max")
+                   if decl.get("behind_max") is not None
+                   else host_ssot.get("code_behind_max", 50))
+        amax = int(decl.get("ahead_max")
+                   if decl.get("ahead_max") is not None
+                   else host_ssot.get("code_ahead_max", 50))
+        branch = co.get("branch") or ""
+        if branch and branch != "master" and ref.endswith("/master"):
+            deltas.append(
+                f"Code checkout on unexpected branch: {label} on "
+                f"'{branch}' (expected master)")
+        if ahead > 0 and behind > 0:
+            deltas.append(
+                f"Code checkout diverged: {label} {behind} behind / "
+                f"{ahead} ahead of {ref} — running code matches neither "
+                "side (OPS-0084 split-brain signature)")
+        elif behind > bmax:
+            deltas.append(
+                f"Code checkout stale: {label} {behind} behind {ref} "
+                f"(max {bmax}) — services execute pre-merge code")
+        elif ahead > amax:
+            deltas.append(
+                f"Code checkout unpushed: {label} {ahead} ahead of "
+                f"{ref} (max {amax}) — local commits not reaching "
+                "origin (push/split-brain signature)")
     return deltas
 
 
@@ -1280,6 +1471,7 @@ def run_one(host: str, args) -> int:
         ssh = False
 
     observed = audit_host(host, ssh)
+    _probe_code_checkouts(host, observed, ssh, args.ssot)
     deltas = diff_against_ssot(host, observed, args.ssot)
     observed["deltas"] = deltas
 
