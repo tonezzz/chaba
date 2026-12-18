@@ -1,0 +1,80 @@
+title: Execution-capacity analysis + ADV-participation cost flag for wave-1 baskets
+subtitle: Card trading-execution-realism-capacity — capacity bound per strategy, opt-in participation cost model, scorecard capacity fields
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-19"
+  card: trading-execution-realism-capacity
+  summary: |
+    Closed data-quality-execution-realism §4.1. The wave-1 basket
+    scorecards assumed flat 0.15%/side costs, TOPN=10 equal weight with
+    no participation cap, and LIQUIDITY_FLOOR gating only the retired
+    liquidity-gated-momentum — while neglect-liquidity's score=-L
+    deliberately selects the LEAST liquid SET names.
+
+    - score_wave1.py: new read-only `capacity` evidence block per
+      basket evaluation (per-pick ADV percentiles, per-rebalance
+      binding min-ADV pick, book-cap grid =
+      participation*horizon*minADV*n_picks) — diagnostics only,
+      scoring untouched; score_wave1_pit.py evaluate_pit carries the
+      same block. scorecard-schema.json documents the field.
+    - score_wave1.py: opt-in ADV-participation cost model behind
+      --adv-cost-model/--book-thb (default OFF = current flat-cost
+      behavior, verified byte-identical engine output vs the
+      pre-change file on the same data). Per-name per-side cost =
+      0.15% + 0.5*sigma_60d*sqrt(notional/ADV), capped at 5%;
+      unpriceable participation pays the cap.
+    - capacity_analysis.py (new driver): re-scores both basket Gods
+      x {set100,set50} at book sizes 1M-100M THB under the flag,
+      computes per-(rebalance,ticker) traded/position participation
+      vs ADV, and covers sector-mom12 from its committed
+      basket-position-lots.csv (group-balanced weights, ~2-4%/name).
+      mai-dual-momentum noted as single-index (not per-name scoped).
+
+    Headline: neglect-liquidity set100 pick ADV median 19.3M THB/day,
+    p10 2.5M; the binding (worst) pick each month caps a 20%-of-ADV
+    single-day book at median ~4.5M THB (p10 month ~0.1M). Under the
+    participation cost model at a 10M THB book the strategy's total
+    return degrades 579.3% -> 559.7% (still retire-status evidence,
+    not a rescue); at 100M -> 523.3%. liquidity-gated-momentum (the
+    LIQUID names by construction) degrades 16.2% -> -4.4% at 100M on
+    set100 — high turnover (84%) amplifies impact. sector-mom12's
+    diversified group-balanced book stays under 1% median ADV
+    participation to ~25M THB and only reaches >20%-ADV trades on
+    tail names beyond ~50M — an order of magnitude more capacious
+    than the bottom-turnover basket, as expected.
+
+  artifacts: |
+    - docs/reports/trading-strategy-eval/capacity-analysis.md — report
+    - docs/reports/trading-strategy-eval/capacity-analysis.json —
+      machine-readable lanes/book-runs/participation
+    - docs/reports/trading-strategy-eval/capacity-pick-events.csv —
+      7,944 per-(rebalance/lot,ticker) ADV + participation rows
+    - experiments/trading-strategy-eval/capacity_analysis.py — driver
+    - experiments/trading-strategy-eval/score_wave1.py — capacity
+      block + --adv-cost-model/--book-thb/--impact-k/--impact-cap
+    - experiments/trading-strategy-eval/score_wave1_pit.py — same
+      capacity block on the PIT evidence path
+    - experiments/trading-strategy-eval/scorecard-schema.json —
+      evidence.capacity + evidence.cost_model documented
+    - experiments/trading-strategy-eval/README.md — file entry
+
+  verification: |
+    - py_compile clean on score_wave1.py + capacity_analysis.py.
+    - Default-path equivalence: pre-change (git show HEAD:) and
+      post-change evaluate_basket produce identical metrics
+      (ret 593.01 / Sharpe 1.07 / 868 lots, end=2026-12-14) on the
+      same data — refactor is behavior-preserving; committed
+      scorecards untouched.
+    - Cost-model sanity: book->0 converges to flat cost; book_1M
+      mean rebal cost ~3.2bps vs flat-model ~3.5bps on neglect
+      set100 (delta = impact term only); monotonic degradation with
+      book size across all four basket lanes.
+    - capacity_summary smoke-tested on synthetic picks; book-cap
+      formula verified against hand computation
+      (0.2*5d*5M ADV*3 names = 15M THB).
+    - Committed wave1-scorecards.{json,md}, pit-scorecard dirs and
+      basket-position-*.csv NOT regenerated — card scope is
+      sensitivity evidence only; capacity fields land on the next
+      manual scorecard regen.

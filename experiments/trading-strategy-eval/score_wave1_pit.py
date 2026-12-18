@@ -179,6 +179,9 @@ def evaluate_pit(data_dir, index, bench_csv, label, start="2016-01-04",
             "median": sw.r2(np.median(l_at_pick) / 1e6, 1),
             "p10": sw.r2(np.percentile(l_at_pick, 10) / 1e6, 1),
         }
+    cap = sw.capacity_summary(picks, L)
+    if cap:
+        metrics["capacity"] = cap
     lot_univ = label + "_tr" if price_mode == sw.TR_PRICE_MODE else label
     lots, paths, n_skipped = sw.build_position_lots(
         P, raw_close, picks, "neglect-liquidity", lot_univ, end)
