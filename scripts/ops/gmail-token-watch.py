@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gmail-token-watch — freshness probe for the ada-gmail-token.json grant.
+"""gmail-token-watch — freshness probe for host-local Google OAuth grants.
 
 card gmail-oauth-token-expires-every-7-days-t-a91796 (AUD-2619,
 2026-12-18): the GCP project 517766007004 OAuth consent screen was in
@@ -12,19 +12,30 @@ tony-dell, doc-archive door) just start failing. Consent screen was
 published 2026-12-18 (card gmail-oauth-publish-consent-screen); until a
 post-publish grant proves durable, the 7-day fuse assumption stays.
 
-Declared per token host — ssot.jobs.yml gmail-token-watch @ tony_dell +
-idc03 (the two ada-gmail-token slots in ssot.secrets.yml), daily:
+card gmail-auth-health-timer (SEC-2587, 2026-12-18): the same gap
+existed for the calendar grant — ada-google-calendar-token.json died
+twice on its own 7-day cycle before the publish. GMAIL_WATCH_SERVICE
+selects a per-service preset (gmail default, calendar) so ONE script
+watches every Google OAuth slot; only endpoints/labels/hints differ.
 
-  1. reads ~/.config/secrets/ada-gmail-token.json (GMAIL_TOKEN_FILE
-     override) — the probe ships the refresh grant to Google and only
-     verdict metadata is ever recorded; secret values never leave the
-     host and never enter the state file (refresh_token is tracked as
-     sha256[:8] fingerprint only);
-  2. probes liveness the same way gmail-auth.py --check does:
-     refresh-token grant at token_uri, then GET gmail profile (whoami);
-  3. tracks freshness in ~/.local/state/gmail-token-watch.json:
+Declared per token host — ssot.jobs.yml gmail-token-watch @ tony_dell +
+idc03 (the two ada-gmail-token slots in ssot.secrets.yml) and
+google-calendar-token-watch @ tony_dell + mn01 + tony_omen + idc03
+(the four ada-google-calendar-token slots), daily:
+
+  1. reads the service's token file (GMAIL_TOKEN_FILE override;
+     default ~/.config/secrets/ada-<svc>-token.json) — the probe ships
+     the refresh grant to Google and only verdict metadata is ever
+     recorded; secret values never leave the host and never enter the
+     state file (refresh_token is tracked as sha256[:8] fingerprint
+     only);
+  2. probes liveness the same way <svc>-auth.py --check does:
+     refresh-token grant at token_uri, then GET the service profile
+     endpoint (GMAIL_WATCH_PROFILE_URL; gmail whoami / calendarList);
+  3. tracks freshness in ~/.local/state/<watch-name>.json
+     (GMAIL_WATCH_STATE override):
        - grants{fp}.consent_at — first-seen file mtime (or the
-         consented_at field gmail-auth.py now writes) per token
+         consented_at field *-auth.py now writes) per token
          fingerprint; immune to secrets-converge mtime rewrites. The
          Testing-mode fuse is 7d from consent, so age > WARN_AGE_D
          (5d) warns BEFORE the token dies;
@@ -46,10 +57,19 @@ Usage:
   gmail-token-watch.py --no-alert       # evaluate + print, no board writes
   gmail-token-watch.py --selftest       # synthetic fixtures through evaluate()
 
-Env: GMAIL_TOKEN_FILE, GMAIL_WATCH_STATE, BOARD_API,
+Env: GMAIL_WATCH_SERVICE (gmail|calendar — preset selector),
+     GMAIL_TOKEN_FILE, GMAIL_WATCH_STATE, GMAIL_WATCH_OFF,
+     GMAIL_WATCH_PROFILE_URL, GMAIL_WATCH_NAME, GMAIL_WATCH_LABEL,
+     GMAIL_WATCH_TAGS (csv), GMAIL_WATCH_WHAT, GMAIL_WATCH_CONSUMERS,
+     GMAIL_WATCH_AUTH, GMAIL_WATCH_HOSTS (space-sep ssh aliases),
+     GMAIL_WATCH_SCOPES, BOARD_API,
      GMAIL_TOKEN_WARN_AGE_D (5), GMAIL_TOKEN_BLIND_ALERT_D (5),
      GMAIL_WATCH_ALERT_REPEAT_H (24), GMAIL_WATCH_HTTP_TIMEOUT_S (30).
-OFF SWITCH: `touch ~/.config/gmail-token-watch.off` — each run exits
+Every GMAIL_WATCH_* field env overrides its preset value; the
+per-service defaults cover token path, state file, off switch, inbox
+label/tags and every operator hint — a calendar job needs only
+GMAIL_WATCH_SERVICE=calendar.
+OFF SWITCH: `touch ~/.config/<watch-name>.off` — each run exits
 silently while present (same contract as the other *-watch jobs).
 """
 from __future__ import annotations
@@ -67,20 +87,71 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path.home()
+
+# Per-service presets — the probe mechanics (refresh grant + API
+# profile liveness + consent-age fuse + blind window + deduped inbox +
+# exit contract) are identical across Google OAuth grants; only the
+# endpoints, labels and operator hints differ. GMAIL_WATCH_* envs
+# override any field; GMAIL_WATCH_SERVICE picks the preset.
+_PRESETS = {
+    "gmail": {
+        "name": "gmail-token-watch",
+        "label": "Gmail OAuth token freshness",
+        "tags": "ops,monitor,gmail,oauth,gmail-token-watch",
+        "token_file": ".config/secrets/ada-gmail-token.json",
+        "profile_url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+        "what": "gmail",
+        "consumers": "statement-index/bank-fetch/mail-watch/mail-archive/doc-archive door",
+        "auth": "scripts/ada/gmail-auth.py",
+        "hosts": "tony-dell idc03",
+        "scopes": "gmail.readonly+modify+send",
+    },
+    "calendar": {
+        "name": "google-calendar-token-watch",
+        "label": "Google Calendar OAuth token freshness",
+        "tags": "ops,monitor,google-calendar,oauth,calendar-token-watch",
+        "token_file": ".config/secrets/ada-google-calendar-token.json",
+        "profile_url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1",
+        "what": "calendar",
+        "consumers": "ada-ha calendar/tasks providers + tasks-report.py",
+        "auth": "scripts/ada/google-calendar-auth.py",
+        "hosts": "tony-dell mn01 tony-omen idc03",
+        "scopes": "calendar.readonly+calendar.events+tasks",
+    },
+}
+
+SERVICE = os.environ.get("GMAIL_WATCH_SERVICE", "gmail").strip().lower()
+_preset = _PRESETS.get(SERVICE) or _PRESETS["gmail"]
+
+
+def _env(key: str, default: str) -> str:
+    v = os.environ.get(key)
+    return v if v else default
+
+
+WATCH_NAME = _env("GMAIL_WATCH_NAME", _preset["name"])
+LABEL = _env("GMAIL_WATCH_LABEL", _preset["label"])
+TAGS = [t.strip() for t in _env(
+    "GMAIL_WATCH_TAGS", _preset["tags"]).split(",") if t.strip()]
 TOKEN_FILE = Path(os.environ.get(
-    "GMAIL_TOKEN_FILE",
-    HOME / ".config/secrets/ada-gmail-token.json"))
+    "GMAIL_TOKEN_FILE", HOME / _preset["token_file"]))
 STATE = Path(os.environ.get(
     "GMAIL_WATCH_STATE",
-    HOME / ".local/state/gmail-token-watch.json"))
+    HOME / ".local/state" / f"{WATCH_NAME}.json"))
+OFF_PATH = Path(_env(
+    "GMAIL_WATCH_OFF", f"~/.config/{WATCH_NAME}.off")).expanduser()
+PROFILE_URL = _env("GMAIL_WATCH_PROFILE_URL", _preset["profile_url"])
+WHAT = _env("GMAIL_WATCH_WHAT", _preset["what"])
+CONSUMERS = _env("GMAIL_WATCH_CONSUMERS", _preset["consumers"])
+AUTH_SCRIPT = _env("GMAIL_WATCH_AUTH", _preset["auth"])
+TOKEN_HOSTS = _env("GMAIL_WATCH_HOSTS", _preset["hosts"])
+SCOPE_HINT = _env("GMAIL_WATCH_SCOPES", _preset["scopes"])
 BOARD_API = os.environ.get(
     "BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 WARN_AGE_D = float(os.environ.get("GMAIL_TOKEN_WARN_AGE_D", "5"))
 BLIND_ALERT_D = float(os.environ.get("GMAIL_TOKEN_BLIND_ALERT_D", "5"))
 ALERT_REPEAT_H = float(os.environ.get("GMAIL_WATCH_ALERT_REPEAT_H", "24"))
 HTTP_TIMEOUT_S = float(os.environ.get("GMAIL_WATCH_HTTP_TIMEOUT_S", "30"))
-LABEL = "Gmail OAuth token freshness"
-TAGS = ["ops", "monitor", "gmail", "oauth", "gmail-token-watch"]
 
 
 def now_utc() -> datetime:
@@ -169,7 +240,7 @@ def _post_form(url: str, form: dict):
 
 
 def probe_token(path: Path) -> dict:
-    """Live probe: refresh grant + gmail profile whoami.
+    """Live probe: refresh grant + service profile liveness.
     -> {status: ok|dead|error|warn, detail}."""
     meta = token_meta(path)
     if not meta["present"] or meta["err"]:
@@ -188,11 +259,9 @@ def probe_token(path: Path) -> dict:
         "refresh_token": data["refresh_token"],
     })
     if st == 200 and body.get("access_token"):
-        # refresh grant alive — confirm the Gmail API still accepts the
-        # token (scope revocation shows up here, not at refresh time).
-        prof_st, prof = _get_json(
-            "https://gmail.googleapis.com/gmail/v1/users/me/profile",
-            body["access_token"])
+        # refresh grant alive — confirm the service API still accepts
+        # the token (scope revocation shows up here, not at refresh).
+        prof_st, prof = _get_json(PROFILE_URL, body["access_token"])
         detail = {"email": (prof or {}).get("emailAddress"),
                   "profile_http": prof_st}
         if prof_st in (401, 403):
@@ -264,23 +333,22 @@ def evaluate(probe: dict, st: dict, now: "datetime") -> tuple[list, dict]:
 
     host = os.uname().nodename.split(".")[0]
     token_path = str(TOKEN_FILE)
+    hosts_arg = " ".join(f"--host {h}" for h in TOKEN_HOSTS.split())
 
     if not meta.get("present"):
         findings.append((
             "token-missing", "high",
-            f"gmail-token-watch@{host}: {token_path} absent — every gmail "
-            "consumer on this host is dead (statement-index/bank-fetch/"
-            "mail-watch/mail-archive/doc-archive door). Re-provision via "
-            "scripts/ada/gmail-auth.py."))
+            f"{WATCH_NAME}@{host}: {token_path} absent — every {WHAT} "
+            f"consumer on this host is dead ({CONSUMERS}). Re-provision "
+            f"via {AUTH_SCRIPT}."))
         upd["last_status"] = "missing"
         return findings, upd
 
     if meta.get("err"):
         findings.append((
             "token-malformed", "high",
-            f"gmail-token-watch@{host}: {token_path} {meta['err']} — "
-            "token file incomplete/corrupt; re-run "
-            "scripts/ada/gmail-auth.py."))
+            f"{WATCH_NAME}@{host}: {token_path} {meta['err']} — "
+            f"token file incomplete/corrupt; re-run {AUTH_SCRIPT}."))
         upd["last_status"] = "malformed"
         return findings, upd
 
@@ -288,11 +356,10 @@ def evaluate(probe: dict, st: dict, now: "datetime") -> tuple[list, dict]:
         det = probe.get("detail") or {}
         findings.append((
             "token-dead", "high",
-            f"gmail-token-watch@{host}: refresh grant REJECTED "
+            f"{WATCH_NAME}@{host}: refresh grant REJECTED "
             f"(http={det.get('http')} {det.get('error')}) — token dead, "
-            "gmail consumers failing NOW. Re-consent: "
-            "scripts/ada/gmail-auth.py [--manual] then --host tony-dell "
-            "--host idc03. fp=" + str(fp)))
+            f"{WHAT} consumers failing NOW. Re-consent: "
+            f"{AUTH_SCRIPT} [--manual] then {hosts_arg}. fp=" + str(fp)))
         upd["last_status"] = "dead"
         return findings, upd
 
@@ -302,7 +369,7 @@ def evaluate(probe: dict, st: dict, now: "datetime") -> tuple[list, dict]:
         if blind_d is not None and blind_d > BLIND_ALERT_D:
             findings.append((
                 "blind-window", "high",
-                f"gmail-token-watch@{host}: no successful refresh in "
+                f"{WATCH_NAME}@{host}: no successful refresh in "
                 f"{blind_d:.1f}d (> {BLIND_ALERT_D:g}d) and the probe is "
                 f"still failing ({det}) — the token may have died "
                 "silently inside the blind window. Check this host's "
@@ -317,26 +384,26 @@ def evaluate(probe: dict, st: dict, now: "datetime") -> tuple[list, dict]:
         det = probe.get("detail") or {}
         findings.append((
             "token-scope", "medium",
-            f"gmail-token-watch@{host}: refresh OK but Gmail profile "
+            f"{WATCH_NAME}@{host}: refresh OK but service profile "
             f"rejected (http={det.get('profile_http')}) — access token "
             "works yet the API denies it; check granted scopes vs "
-            "gmail.readonly+modify+send."))
+            f"{SCOPE_HINT}."))
     elif blind_d is not None and blind_d > BLIND_ALERT_D:
         findings.append((
             "blind-recovered", "medium",
-            f"gmail-token-watch@{host}: refresh succeeded after "
+            f"{WATCH_NAME}@{host}: refresh succeeded after "
             f"{blind_d:.1f}d blind (> {BLIND_ALERT_D:g}d) — token alive "
             "but consumers may have failed silently while probes "
-            "errored; check gmail job logs for the gap."))
+            f"errored; check {WHAT} job logs for the gap."))
     if age_d is not None and age_d > WARN_AGE_D:
         fuse_left = max(0.0, 7.0 - age_d)
         findings.append((
             "token-age", "medium",
-            f"gmail-token-watch@{host}: consent ~{age_d:.1f}d ago "
+            f"{WATCH_NAME}@{host}: consent ~{age_d:.1f}d ago "
             f"(fp={fp}) — Testing-mode fuse leaves ~{fuse_left:.1f}d "
             "before the refresh token dies (7d rule; consent screen "
             "published 2026-12-18 — a post-publish grant should be "
-            "durable, re-run scripts/ada/gmail-auth.py to mint one)."))
+            f"durable, re-run {AUTH_SCRIPT} to mint one)."))
     return findings, upd
 
 
@@ -352,7 +419,7 @@ def file_inbox(text: str, priority: str = "high") -> bool:
         with urllib.request.urlopen(req, timeout=20) as r:
             return 200 <= r.status < 300
     except Exception as e:
-        sys.stderr.write(f"gmail-token-watch: inbox post failed: {e}\n")
+        sys.stderr.write(f"{WATCH_NAME}: inbox post failed: {e}\n")
         return False
 
 
@@ -422,9 +489,12 @@ def main() -> int:
     args = ap.parse_args()
     if args.selftest:
         return selftest()
-    off = Path.home() / ".config/gmail-token-watch.off"
-    if off.exists():
-        print("gmail-token-watch: off switch present — exiting")
+    if SERVICE not in _PRESETS:
+        print(f"{WATCH_NAME}: unknown GMAIL_WATCH_SERVICE={SERVICE!r} "
+              f"(known: {', '.join(sorted(_PRESETS))})", file=sys.stderr)
+        return 2
+    if OFF_PATH.exists():
+        print(f"{WATCH_NAME}: off switch present — exiting")
         return 0
     TOKEN_FILE = Path(args.token_file).expanduser()
     STATE = Path(args.state).expanduser()
