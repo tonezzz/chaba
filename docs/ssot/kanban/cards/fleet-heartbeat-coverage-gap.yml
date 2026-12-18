@@ -1,0 +1,24 @@
+id: fleet-heartbeat-coverage-gap
+title: 'Fleet heartbeat coverage gap: con01/mn01/tony-macbook show board_only while actively working'
+column: backlog
+updated: 2026-12-18 16:05
+brief: 'Found 2026-12-18 via /host-status: con01 holds active dispatch leases (daily-trading-loop-v2-shadow-book,
+  deploy-map-conformance-report) but heartbeat_age=12d, online=False, confidence=board_only. mn01 and tony-macbook
+  also board_only. Root cause: ssot.jobs.yml declares ada-nest-heartbeat-{tony-dell,idc02,idc03,tony-omen} only
+  — con01, mn01, tony-macbook were never enrolled (kk-mac covered by kk_mac_lane_probe instead). Effect: fleet monitoring
+  blind to real work; host-status online=False is a false negative that could mask real outages.'
+priority: medium
+spec: 'Add ada-nest-heartbeat-{con01,mn01,tony-macbook} jobs to docs/ssot/infrastructure/ssot.jobs.yml cloning the
+  existing pattern (exec scripts/ops/ada-nest-heartbeat.sh, 300s interval, MDDB ada-nest-heartbeats collection).
+  con01 reachable via ssh from idc03 (verified today). Render/install units per host repo-sync/ansible path. Verify:
+  /host-status?host=con01 flips to confidence=live with fresh heartbeat_age. Note: macbook may need the probe path
+  checked separately if it lacks the jobs runtime.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: OPS-0116
+comms:
+- at: 2026-12-18 16:05
+  from: devin
+  text: card captured via board-api
