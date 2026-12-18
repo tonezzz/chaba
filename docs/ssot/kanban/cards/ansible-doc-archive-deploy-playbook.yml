@@ -2,7 +2,7 @@ id: ansible-doc-archive-deploy-playbook
 title: Convert doc-archive deploy to ansible playbook (deploy.sh is manual scp — ADA-2590 code sat undeployed 3
   days)
 column: backlog
-updated: 2026-12-18 16:02
+updated: 2026-12-18 18:37
 brief: 'stacks/idc01/doc-archive/deploy.sh is a hand-run scp+ssh script, not ansible. Result: ADA-2590''s gmail_client.py
   + /v1/gmail/* merged to master 2026-12-15 but was never deployed — live service ran the Nov-27 build until manually
   scp''d on 2026-12-18. DEV-0109 (deploy.sh missing gmail_client.py in scp list) is a symptom; the durable fix is
@@ -55,4 +55,11 @@ comms:
 - at: 2026-12-18 16:02
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.73 > 0.7)'
+- at: 2026-12-18 18:37
+  from: devin
+  text: 'DONE — built manually in worktree (idc03 dispatch kept deferring on host overload). Playbook ansible/playbooks/deploy-doc-archive.yml
+    landed on master (9ec2f7c89d0): explicit source list incl. gmail_client.py, venv+requirements, user unit, apply-gated
+    restart (doc_archive_apply), surface verify (/health + /v1/gmail/profile + /v1/drive/search must 401 not 404).
+    Registered in converge-check CONVERGES for daily --check drift. deploy.sh marked superseded; stack.yml actuator
+    + README updated. First -'
 ref: OPS-0113
