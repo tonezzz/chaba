@@ -441,6 +441,25 @@ nodes:
     references:
       - docs/ssot/infrastructure/ssot.audit.hosts.yml
     children: []
+  - id: deploy-map-audit
+    layer: L1-producer
+    purpose: Deploy-map vs systemctl conformance — would a deploy silently
+      skip a service? Diffs each deploy path's declared unit map
+      (deploy-ada.sh host_config, deploy-diff.sh DEPLOY_POINTS,
+      deploy-mn-ha-dev.sh, promote-lane lanes, ssot.jobs rendered units)
+      against systemctl --user reality per deploy-target host; read-only,
+      deploymap-auto-<host> cards on drift. Live-vs-SSOT drift stays with
+      audit-hosts (card deploy-map-conformance-report / OPS-2485)
+    generator: scripts/deploy/deploy-map-audit.py --cards via
+      deploy-map-audit.timer (con01, daily 07:10 Asia/Bangkok)
+    cadence: 24h
+    output: reports/deploy-map-audit
+    artifact_pattern: "*.yml"
+    meta: reports/deploy-map-audit/meta.deploy-map-audit.yml
+    references:
+      - docs/ssot/infrastructure/ssot.jobs.yml
+      - docs/ssot/kanban/cards/deploy-map-conformance-report.yml
+    children: []
   - id: disk-trend
     layer: L1-producer
     purpose: Per-host df trend — SSH samples to ~/var/chaba/health/disk-trend.jsonl,
@@ -595,6 +614,7 @@ nodes:
       - health-monitor
       - host-loads
       - disk-trend
+      - deploy-map-audit
   # --- Audit domain ---
   - id: audit-suite
     layer: L2-domain
