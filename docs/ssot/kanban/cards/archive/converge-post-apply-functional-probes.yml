@@ -1,0 +1,121 @@
+id: converge-post-apply-functional-probes
+title: 'converge playbooks: post-apply functional probes (verify-by-surface for ansible)'
+column: done
+updated: 2026-12-19 04:24
+brief: '2026-12-07 evidence: postgre-DNS quadlet bug — live quadlet file MATCHED canonical so drift detection saw
+  nothing, but OPS-1935 codification had silently dropped the DNS alias the old hand-unit carried -> yomi-api ENOTFOUND
+  ~1 day unnoticed (caught by timer-alert, not converge). File-diff drift cannot catch semantic migration loss.
+  Build: a post-apply probe layer for converge playbooks — after copy/daemon-reload tasks, run surface checks per
+  unit type: quadlet -> podman exec <ctr> getent hosts <declared alias> + HTTP health; job units -> systemctl list-timers
+  next-elapse + last-trigger Result;'
+priority: medium
+tags:
+- ops
+- ansible
+ref: OPS-2078
+comms:
+- at: 2026-12-07 20:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:23
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-08 20:23
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 20:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.25 > 1.5)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.41 > 0.7)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:26
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 20:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:27
+  from: chaba
+  text: started devin-task-20261208-202743-converge-playbooks-post-apply- on tony-macbook (dispatch executor=devin)
+- at: 2026-12-08 20:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): `unit_active()`-style liveness probes must be runtime-aware: systemd-only
+    checks; ansible `command` tasks skip in --check mode; read-only probes need `check_mode:; ssot.audit.hosts.yml-declared
+    user units (e.g. sidecar-collector.service) have n; ansible/playbooks/jevos-service.yml was claimed by the live
+    unit header but abse; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; [ansible-mcp-scripts-converge]
+    primer injected 8 lesson(s): ['
+- at: 2026-12-08 20:33
+  from: devin
+  text: 'design settled: shared include ansible/playbooks/tasks/post-apply-probes.yml (JSON spec via env, one python
+    round-trip, house style of search-index-probe.yml). Probe types: quadlet (parse deployed .container for ContainerName
+    + --add-host aliases, podman exec getent + optional health_url), service (is-active), timer (next-elapse + last-trigger
+    Result), http (curl, optional container exec). Wiring: container-quadlet-converge (auto probes per deployed
+    quadlet + yomi-api health), caddy-converge (ad'
+- at: 2026-12-08 20:39
+  from: devin
+  text: 'DONE: post-apply probe layer built + wired. New shared include ansible/playbooks/tasks/post-apply-probes.yml
+    (quadlet/service/timer/http probe types, JSON spec via post_apply_probes, one python round-trip, skips under
+    --check so converge-check dry-runs are safe, failures fail the apply). Wired: container-quadlet-converge (auto
+    quadlet probe per deployed .container — parses LIVE file for --add-host aliases + podman exec getent, the postgre-DNS
+    bug class — + yomi-api health on idc03), caddy-conver'
+- at: 2026-12-08 20:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261208-202743-converge-playbooks-post-apply-/transcript.json
+    | devin-task-20261208-2027'
+- at: 2026-12-08 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:41
+  from: chaba
+  text: "checkpoint failed: commit: ⚠️  ansible-lint not installed — fast ansible gate skipped (GitHub CI still
+    runs ansible-lint)\n\U0001F50D Validating SSOT files...\n\U0001F4CB Found SSOT files to validate:\ndocs/s"
+- at: 2026-12-08 20:41
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:41
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-08 20:41
+  from: chaba
+  text: 'worktree kept: dirty — 9 uncommitted file(s)'
+- at: 2026-12-08 20:46
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261208-202743-converge-playbooks-post-apply- on tony-macbook still
+    dirty — 9 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (9d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 re/devin-dispatch/tasks/20261208-202743-converge-playbooks-post-apply-/transcript.json | devin-task-20261208-202743-converge-playbooks-post-apply-.service:
+    Consumed 1min 32.742s CPU time over 12min 678ms wall clock time, 537.3M memory peak.'
+  sweep:
+    dirty: 9
+claim:
+  since: 2026-12-08 20:26
+review_kind: verify

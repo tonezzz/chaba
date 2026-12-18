@@ -1,0 +1,187 @@
+id: tei-reranker-eval-complete
+title: Complete TEI reranker eval — Thai slice + larger n + vs existing bge-rerank-server
+column: done
+updated: 2026-12-19 04:24
+brief: 'SYS-2038 Phase C was inconclusive: partial-n positive on EN only (gte-reranker +0.137 / bge-reranker-v2-m3
+  +0.114 nDCG@10 vs dense, n=11/5 queries, TH pending). Also discovered omen already runs scripts/ada/bge-rerank-server.py
+  (up 20h+) — an existing rerank lane the eval never compared against. This card finishes the eval: (a) Thai-weighted
+  query set (the whole point for this fleet), (b) larger n (~40-50 queries, graded top-10), (c) head-to-head vs
+  bge-rerank-server.py baseline AND vector-only, (d) latency per rerank on available hardware (CPU vs GPU if VRAM
+  allows). Then recommend: adopt rer'
+priority: medium
+tags:
+- ml
+- infra
+- llm
+spec: 'CONTEXT: SYS-2038 proved TEI bge-m3 embed = same vector space (parity PASS) and proved rerank infra works,
+  but Phase C stopped at partial-n EN-only. Findings: gte-multilingual-reranker-base +0.137 nDCG@10, bge-reranker-v2-m3
+  +0.114 vs dense baseline (n=11/5 — underpowered). omen also runs scripts/ada/bge-rerank-server.py (chaba-ml-gpu-venv,
+  up ~20h at discovery) — an existing rerank service never benchmarked in this eval.
+
+
+  SCOPE: eval only — no prod search-path changes. If a reranker wins, adoption (MDDB/Weaviate rerank stage or LiteLLM
+  TEI-rerank leg) is a follow-up card.
+
+
+  WORK:
+
+  1. Redeploy needed TEI rerank quadlets on omen (tei-hf-cache volume is warm — fast) OR run on con01/idc02 CPU
+  if omen is busy; check load gates first. Also locate/understand bge-rerank-server.py''s model+endpoint for the
+  baseline leg.
+
+  2. Eval set: 40-50 real queries — HALF Thai (lessons/news/kanban-style), half EN; candidate pool = top-50 vector
+  hits from mddb-embed or weaviate; grade top-10 relevance (agent-graded, document method — reuse whatever SYS-2038''s
+  session built if findable in its outcome/branch).
+
+  3. Arms: vector-only baseline, +bge-reranker-v2-m3, +gte-multilingual-reranker-base, +existing bge-rerank-server.py
+  (if it''s a cross-encoder; if it''s a bi-encoder embedder, note that and exclude).
+
+  4. Metrics: nDCG@10, MRR, P@5 per arm; per-query added latency p50/p95; EN vs TH split; host class note (CPU vs
+  GPU).
+
+  5. Gate: adopt-worthy = nDCG@10 lift >= +0.03 vs vector-only at acceptable latency, consistent across EN+TH (a
+  Thai-only win still counts — that''s our corpus).
+
+  6. Report: reports/tei-rerank-eval-<date>.md + recommendation (which model, which host, integration path via LiteLLM
+  TEI rerank or direct).'
+ref: SYS-2045
+comms:
+- at: 2026-12-07 13:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:58
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-08 20:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.83 > 1.5)'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.89 > 0.7)'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 21:00
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 21:10
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 21:15
+  from: con01
+  text: claimed
+- at: 2026-12-08 21:16
+  from: chaba
+  text: started devin-task-20261208-211554-context-sys-2038-proved-tei-bg on con01 (dispatch)
+- at: 2026-12-08 21:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; The parity bypass cards offer two reconciles — "tighten the lane gate OR relabel; ada_mcp two-call gates validate
+    the card BEFORE the confirm check (ada_envelope_; [idc03-load-gate-and-sampler-check] primer injected 8 lesson(s):
+    idc02''s kanban-; [llm-admission-shim-prod-wiring] primer injected 8 lesson(s): idc02''s kanban-dis; [llm-local-admission-shim]
+    primer injected 8 lesson(s): idc02'
+- at: 2026-12-08 21:19
+  from: devin
+  text: 'started: found prior eval corpus on idc03 /tmp/embedeval (48 queries 34EN/14TH + judged qrels + dense top-50
+    hits), TEI rerank quadlets exist for con01 CPU + omen; omen load=35 so using con01 CPU lane; bge-rerank-server
+    alive on omen:11555 (device=cpu). Building TH-heavy query extension next.'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:33
+  from: devin
+  text: 'infra up: con01 TEI CPU quadlets started (omen GPU busy w/ embed bench + load 35); bge-rerank-server arm
+    authenticated OK (~60s/q on omen CPU). Eval set = 50 queries exactly half-Thai (25EN subset of judged 48 + 25TH
+    = 14 judged + 11 new mined from bankq corpus, fresh dense pools pulled from live idc02:11028 bank). Rerank arms
+    running at depth-30 (disclosed); vector baseline done. ETA ~2h for TEI CPU legs under con01 load.'
+- at: 2026-12-08 22:53
+  from: devin
+  text: 'progress: vector+tei-gte+bge-server arms complete (50q each); new-TH queries judged (269 docs, Gemini same-rubric).
+    tei-bge leg ~50% done — con01 CPU contention makes it ~2-4min/q; stopped idle tei-gte unit to free cores. Partial
+    signal on 39 judged old queries: vector nDCG@10 .54, tei-gte .66, bge-server .72 — rerank lift is real and large.'
+- at: 2026-12-08 23:59
+  from: devin
+  text: 'DONE — verdict ADOPT-WORTHY: bge-reranker-v2-m3 nDCG@10 0.752 vs vector 0.539 (+0.213, CI[+0.125,+0.301],
+    38W/7L/3T) on 50q half-Thai; TH split +0.175, EN +0.249. tei-gte +0.114 overall but only +0.056 TH — fails the
+    consistency bar. tei-bge ≈ bge-server (same weights) = TEI serving parity. Latency p50 52-112s/q on contended
+    CPU is the real adoption gate — recommend follow-up card for GPU/dedicated-CPU/depth before wiring prod. Deliverables:
+    reports/tei-rerank-eval-2026-12-08.md + evals/tei-rera'
+- at: 2026-12-08 23:59
+  from: devin
+  text: 'follow-up carded: SYS-2124 tei-rerank-adoption (backlog) — serving/host/depth/integration decisions + latency
+    bench before any prod wiring.'
+- at: 2026-12-09 00:01
+  from: chaba
+  text: 'patch-relay: dispatch/20261208-211554-context-sys-2038-proved-tei-bg from con01 — 1953273B bundle in patch-inbox
+    (tei-reranker-eval-complete-8342e4cbd0.bundle); merge-sweep will land it'
+- at: 2026-12-09 00:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-211554-context-sys-2038-proved-tei-bg no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-09 00:02
+  from: chaba
+  text: "merge-sweep: landing devin-task-20261208-211554-context-sys-2038-proved-tei-bg failed: push: remote: error:
+    GH013: Repository rule violations found for refs/heads/master.        \nremote: \nremote: - GITHUB PUSH PROTECTION
+    \       \nremote:   —————————————————————————————————————————        \nremo"
+- at: 2026-12-09 00:07
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261208-211554-context-sys-2038-proved-tei-bg.service:
+    Failed to ope'
+- at: 2026-12-09 00:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 00:07
+  from: chaba
+  text: 'session-end checkpoint 8342e4cb: 1 leftover file(s) committed'
+- at: 2026-12-09 00:07
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 00:07
+  from: chaba
+  text: "branch push failed: remote: error: GH013: Repository rule violations found for refs/heads/dispatch/20261208-211554-context-sys-2038-proved-tei-bg.
+    \       \nremote: \nremote: - GITHUB PUSH PROTECTION        \nremote:   —————"
+- at: 2026-12-09 00:07
+  from: chaba
+  text: push failed → session head relayed to the board host as a bundle (tei-reranker-eval-complete-8342e4cbd0.bundle,
+    1953273B) — merge-sweep will land it from patch-inbox
+- at: 2026-12-09 00:07
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-09 00:07
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (9d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 00:01
+    merge_err: 2026-12-09 00:02
+  result: 'exit=0 ice: No such file or directory | devin-task-20261208-211554-context-sys-2038-proved-tei-bg.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261208-211554-context-sys-2038-proved-tei-bg.service:
+    No such file or directory'
+  verified: false
+claim:
+  since: 2026-12-08 21:15
+review_kind: verify

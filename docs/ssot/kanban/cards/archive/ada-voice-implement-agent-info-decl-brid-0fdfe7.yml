@@ -1,0 +1,124 @@
+id: ada-voice-implement-agent-info-decl-brid-0fdfe7
+title: 'ada-voice: implement agent.info decl + bridge tool, alias old agent.* names'
+column: done
+updated: 2026-12-19 04:24
+priority: low
+tags:
+- nesttools
+- ada-voice
+spec: 'Follow-up to agent-meta-tools-collapse (OPS-2054). Registry now declares canonical agent.info (action,knob,value,person,voice,key,resolution)
+  on ada-voice/ada-dev/ada-ocb with the five old rows as alias_of records — see docs/ssot/jobs/mcp-tools/2026-12-09-agent-meta-tools-collapse.yml.
+  Work needed in ada-voice repo (deploy-gated per its AGENTS.md): (1) realtime_provider.py — replace ada_persona
+  + ada_resolve_action decls with one ada_info decl (action=persona*|resolve, union params), dispatch in the tool
+  handler, add _ALIASES entries ada_persona->ada_info, ada_resolve_action->ada_info; (2) opencode/ada_mcp.py — single
+  ada_info FastMCP tool action=self_test|self_verify|bridge_info (+persona/resolve if wanted) with aliases for ada_self_test/ada_self_verify/ada_bridge_info;
+  (3) deploy via deploy-ada.sh on idc03, then gen-tool-surfaces.py --check goes fully clean (ada_info leaves declared_not_live).
+  After adoption, remove the five alias_of rows from ssot.tools.yml.'
+ref: ADA-2139
+comms:
+- at: 2026-12-09 07:12
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-09 08:38
+  from: chaba
+  text: classified as paid_frontier (kw:implement a conf 1.00)
+- at: 2026-12-09 08:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 08:39
+  from: con01
+  text: claimed
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: started devin-task-20261209-084017-follow-up-to-agent-meta-tools- on con01 (dispatch)
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): gen-tool-surfaces.py `--check` drift gate compares generated decl names against
+    ; [agent-meta-tools-collapse] primer injected 8 lesson(s): When two dispatches bac; "The render_job writer"
+    is NOT in chaba — writers are ada-voice tools; chaba onl; [nesttools-channel-aware-decls] primer injected 8
+    lesson(s): /api/tools on ada-v; The card lives in the chaba kanban but the fix target was the ada-voice repo
+    — c; Write-door audit rows keyed off the ssot.tools.yml `backend:`'
+- at: 2026-12-09 08:55
+  from: devin
+  text: 'picked up on con01 — mapped the collapse: runner _ALIASES in tool_runner/common.py, decl+dispatch in realtime_provider.py,
+    FastMCP tool in opencode/ada_mcp.py. Deploy path confirmed: tony-dell checkout main -> idc03 deploy-ada.sh.
+    Building in ada-voice-wt worktree now.'
+- at: 2026-12-09 09:22
+  from: devin
+  text: 'ada_info collapse implemented + merged to tony-dell main (485ae61): one ada_info decl replaces ada_persona+ada_resolve_action;
+    _ALIASES keep old names callable; ada_mcp.py has ada_info + hidden alias registration. tool-lint clean, pytest
+    2095 pass. Deploying via deploy-ada.sh on idc03 now.'
+- at: 2026-12-09 09:30
+  from: devin
+  text: 'DONE. ada_info collapse landed end-to-end: ada-voice 460e5e4 merged to main (485ae61), pushed to github,
+    deployed to idc03 via deploy-ada.sh (2097 tests pass, all 7 services active). ada-ocb bridge on idc02 synced.
+    Chaba registry cleanup committed on dispatch branch (b6562c4): five alias_of rows removed, surfaces regen, gen-tool-surfaces
+    --check = 0 failures (ada_info out of declared_not_live). Job trail: docs/ssot/jobs/mcp-tools/2026-12-09-agent-info-collapse-impl.yml.
+    Outcome doc in worktree.'
+- at: 2026-12-09 09:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-084017-follow-up-to-agent-meta-tools- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-09 09:31
+  from: chaba
+  text: 'merge-sweep: merged a03be250 (dispatch/20261209-084017-follow-up-to-agent-meta-tools- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-084017-follow-up-to-agent-meta-tools-.md)
+    — auto-closed'
+- at: 2026-12-09 09:31
+  from: local
+  text: 'pub milestone: card verified: ada-voice-implement-agent-info-decl-brid-0fdfe7 on idc03 — merged a03be250
+    (dispatch/20261209-084017-follow-up-to-agent-meta-tools- from con01) -> origin/master — verified — auto- — merged
+    a03be250 (dispatch/20261209-084017-follow-up-to-agent-meta-tools- from con01) -> origin/master — verified —
+    auto-closed [evt-634c21e9dfcc023a]'
+- at: 2026-12-09 09:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-084017-follow-up-to-agent-meta-tools-,
+    branch dispatch/20261209-084017-follow-up-to-agent-meta-tools- on con01'
+- at: 2026-12-09 09:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 09:33
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 09:33
+  from: chaba
+  text: pushed dispatch/20261209-084017-follow-up-to-agent-meta-tools- to origin
+- at: 2026-12-09 09:33
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 09:33
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261209-084017-follow-up-to-agent-meta-tools- - not something
+    we can merge — close will block until merged'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (9d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 09:31
+  verified: true
+claim:
+  since: 2026-12-09 08:39
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 09:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-084017-follow-up-to-agent-meta-tools-.md

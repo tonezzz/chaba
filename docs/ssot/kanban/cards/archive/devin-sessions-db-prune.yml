@@ -1,0 +1,148 @@
+id: devin-sessions-db-prune
+title: devin sessions.db bloat — 6.0-6.6GB on tony-dell + tony-macbook
+column: done
+updated: 2026-12-19 04:24
+priority: low
+spec: 'nesttools-audit: ~/.local/share/devin/cli/sessions.db is 6.0GB (tony-dell) and 6.6GB (tony-macbook), both
+  actively written (age<3h). It is the utilization census source (tool_call_state table). Check if Devin CLI has
+  a prune/vacuum command; else sqlite VACUUM during idle + retention policy for old sessions. Careful: sessions.db
+  is live — backup before vacuum.'
+note: 'AUD-1944 finding #5.'
+ref: DEV-2005
+comms:
+- at: 2026-12-06 18:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 16:17
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-07 16:17
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 16:18
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.30 > 1.5)'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.08 > 0.7)'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 16:20
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 16:32
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 17:25
+  from: con01
+  text: claimed
+- at: 2026-12-07 17:28
+  from: chaba
+  text: started devin-task-20261207-172740-nesttools-audit-local-share-de on con01 (dispatch)
+- at: 2026-12-07 17:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): devin-cli `sessions.db` bloat (5.8G on omen) makes every auto-backup multi-GB;
+    v; [omen-maintenance-preflight-back-up-ha-st-b3738f] Dispatch started on tony-macbo; The session-audit marker
+    and summary corpus live on tony-macbook (`~/.local/shar; [disk-response-playbooks] PART C DONE — disk-remediate.yml
+    gained the last cache; Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip; Dispatch
+    transcripts under `~/.local/share/devin-dispatch/tas'
+- at: 2026-12-07 17:48
+  from: devin
+  text: 'progress: audit complete — no native CLI prune/vacuum exists. Root cause found: every vacuum path starved
+    (zero-devin-fuser never true w/ 24/7 desktop acp agents) and devin-cleanup was dead code fleet-wide (code.lock
+    condition + macbook GNU-only script). Live census: dell 5.7G/4.2G freelist, macbook 6.7G real message_nodes
+    data (auto_vacuum=FULL). Fix committed on dispatch branch: session-prune.py --vacuum-only patient waiter + devin-vacuum-idle
+    jobs 4x/day on dell/macbook/omen, dead code.lock g'
+- at: 2026-12-07 17:48
+  from: devin
+  text: 'DONE (dispatch 20261207-172740, con01) — commits 005734dfee2 + f4ea2150019 on dispatch/20261207-172740-nesttools-audit-local-share-de.
+    Verdict: no native CLI prune/vacuum; retention existed but was dead code — vacuum starved by 24/7 desktop acp
+    agents, devin-cleanup gated on always-present code.lock (and on macbook execd a GNU-only script macOS cannot
+    run). Fix: --vacuum-only patient waiter + devin-vacuum-idle jobs (4x/day, ~22h coverage) on dell/macbook/omen;
+    dead code.lock conditions removed s'
+- at: 2026-12-07 17:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-172740-nesttools-audit-local-share-de no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 17:50
+  from: chaba
+  text: 'merge-sweep: merged df7a146a (dispatch/20261207-172740-nesttools-audit-local-share-de from con01) -> origin/master
+    — marked verified (exit_code=0; 8 file(s) changed vs base) — auto-closed'
+- at: 2026-12-07 17:50
+  from: local
+  text: 'pub milestone: card verified: devin-sessions-db-prune on idc03 — merged df7a146a (dispatch/20261207-172740-nesttools-audit-local-share-de
+    from con01) -> origin/master — verified — auto- — merged df7a146a (dispatch/20261207-172740-nesttools-audit-local-share-de
+    from con01) -> origin/master — verified — auto-closed [evt-5c1415120addd4cc]'
+- at: 2026-12-07 17:50
+  from: chaba
+  text: 'patch-relay: dispatch/20261207-172740-nesttools-audit-local-share-de from con01 — 27828B bundle in patch-inbox
+    (devin-sessions-db-prune-f4ea215001.bundle); merge-sweep will land it'
+- at: 2026-12-07 17:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 17:57
+  from: chaba
+  text: banked 6 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:57
+  from: chaba
+  text: "branch push failed: To github.com:tonezzz/chaba.git\n ! [rejected]                dispatch/20261207-172740-nesttools-audit-local-share-de
+    -> dispatch/20261207-172740-nesttools-audit-local-share-de (non-fast-forward)\nerror"
+- at: 2026-12-07 17:57
+  from: chaba
+  text: push failed → session head relayed to the board host as a bundle (devin-sessions-db-prune-f4ea215001.bundle,
+    27828B) — merge-sweep will land it from patch-inbox
+- at: 2026-12-07 17:57
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-07 17:57
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 18:02
+  from: chaba
+  text: 'patch-relay: dispatch/20261207-172740-nesttools-audit-local-share-de from con01 — 27828B bundle in patch-inbox
+    (devin-sessions-db-prune-f4ea215001.bundle); merge-sweep will land it'
+- at: 2026-12-07 18:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 18:08
+  from: chaba
+  text: banked 121 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 18:08
+  from: chaba
+  text: "branch push failed: To github.com:tonezzz/chaba.git\n ! [rejected]                dispatch/20261207-172740-nesttools-audit-local-share-de
+    -> dispatch/20261207-172740-nesttools-audit-local-share-de (non-fast-forward)\nerror"
+- at: 2026-12-07 18:08
+  from: chaba
+  text: push failed → session head relayed to the board host as a bundle (devin-sessions-db-prune-f4ea215001.bundle,
+    27828B) — merge-sweep will land it from patch-inbox
+- at: 2026-12-07 18:08
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-07 18:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-10 21:28
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261207-172740-nesttools-audit-local-share-de
+    head f4ea2150 → origin refs/heads/wip/dispatch/20261207-172740-nesttools-audit-local-share-de'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 17:49
+  verified: true
+claim:
+  since: 2026-12-07 17:25
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 17:50
+  note: verified — exit_code=0; 8 file(s) changed vs base

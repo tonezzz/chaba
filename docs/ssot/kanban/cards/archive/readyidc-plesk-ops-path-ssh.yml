@@ -1,0 +1,69 @@
+id: readyidc-plesk-ops-path-ssh
+title: 'readyidc Plesk ops path: enable SSH (or confirm FTP-only) for wiki/boards host'
+column: done
+updated: 2026-12-19 04:24
+brief: 'The ReadyIDC/Plesk host 103.99.11.249 (boards.surf-thailand.com WP + wiki.h3/h3 MediaWiki origin) has NO
+  SSH ops path: port 22 filtered, alternates probed closed 2026-11-24. WIKI_SSH_HOST/USER/PASSWORD vars already
+  exist in tony-dell''s wiki-h3-gizmo.env but no listener answers. All webroot edits go through jailed Plesk FTP
+  (now codified: scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml, SYS-1743). Enabling SSH for the
+  Plesk subscription would give a real ansible-managed path (fetch/edit/template whole files, run php -l, manage
+  vhosts) and could obsolete the FTP bridge. Requires Pl'
+priority: medium
+tags:
+- infra
+spec: 'Blocked on Tony supplying Plesk panel login (https://103.99.11.249:8443) or ReadyIDC client-area credentials.
+  Once available: store as ~/.config/secrets/h3-plesk.env (PLESK_URL/PLESK_USER/PLESK_PASSWORD per ssot.secrets.yml),
+  enable SSH access for the subscription in Plesk, verify WIKI_SSH_* login, then evaluate adding the host to ansible/inventory
+  as a real (jailed) target vs keeping the FTP bridge.'
+ref: SYS-1748
+comms:
+- at: 2026-12-04 19:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 19:49
+  from: devin
+  text: 'raised request need-plesk-panel-access-to-enable-ssh-fo-4229d6: Need Plesk panel access to enable SSH for
+    the ReadyIDC wiki/boards subscription. Which do you want to provide?'
+- at: 2026-12-04 20:07
+  from: devin
+  text: 'Credential check 2026-12-04: plesk-ssh.env IS already vaulted+deployed on idc02 (PLESK_HOST=h3.gizmo-thailand.com,
+    PLESK_USER=ada, PLESK_PASSWORD — slot since 2026-12-02). BUT it does not authenticate the Plesk panel: POST
+    /login_up.php on https://103.99.11.249:8443, https://h3.gizmo-thailand.com:8443 and http://103.99.11.249:8880
+    all return ''incorrect''. SSH :22 still filtered so the SSH interpretation can''t be tested either. Likely stale
+    password or it''s a subscription-SSH cred that only works '
+- at: 2026-12-05 06:55
+  from: tony
+  text: 'answered need-plesk-panel-access-to-enable-ssh-fo-4229d6: Plesk panel login (panel.plesk.io or https://103.99.11.249:8443)
+    ★'
+- at: 2026-12-05 06:55
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-05 07:13
+  from: devin
+  text: '2026-12-05: WIKI_FTP_PASSWORD verified working for FTP (login OK as ada-ocb, 59 webroot entries — no manual
+    entry needed for the FTP path). Cross-tested it against the Plesk panel /login_up.php as ada and ada-ocb — ''incorrect''
+    both ways, so the FTP password is NOT the panel password either. Panel access still needs the real Plesk/ReadyIDC
+    credential.'
+- at: 2026-12-10 18:01
+  from: devin
+  text: 'Owner decision (2026-12-10): FTP-only. SSH/8443 not required; operate ReadyIDC/Plesk host via FTP path
+    (already verified). Close as decided.'
+- at: 2026-12-10 18:01
+  from: devin
+  text: closed by devin
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, board over card cap)
+requests:
+- id: need-plesk-panel-access-to-enable-ssh-fo-4229d6
+  ask: Need Plesk panel access to enable SSH for the ReadyIDC wiki/boards subscription. Which do you want to provide?
+  status: answered
+  at: 2026-12-04 19:49
+  from: devin
+  options:
+  - Plesk panel login (panel.plesk.io or https://103.99.11.249:8443) ★
+  - ReadyIDC client-area login (I enable SSH via their UI)
+  - Skip — FTP bridge is good enough, close card
+  answer: Plesk panel login (panel.plesk.io or https://103.99.11.249:8443) ★
+action:
+  status: done

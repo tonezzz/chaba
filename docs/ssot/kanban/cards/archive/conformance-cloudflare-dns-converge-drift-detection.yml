@@ -1,0 +1,126 @@
+id: conformance-cloudflare-dns-converge-drift-detection
+title: 'cloudflare-dns-converge.yml: wire into converge-check drift detection (or document on-demand-only)'
+column: done
+updated: 2026-12-19 04:24
+priority: medium
+tags:
+- conformance
+- ansible
+- dns
+note: 'Conformance verdict debt (docs/reports/conformance/verdicts/ansible-playbooks-cloudflare-dns-converge-yml.json).
+  The playbook is well-gated (cf_dns_apply + card_id + check_mode guard, no deletes, post-apply verify assert) but
+  is NOT in scripts/ops/converge-check.py CONVERGES — the governed surf-thailand.com zone has no scheduled drift
+  detection; drift accumulates silently until someone runs it manually. Fix: add report-only CONVERGES pairs (playbook
+  is read-only by default; apply stays manual) o'
+ref: OPS-2121
+comms:
+- at: 2026-12-08 21:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-09 08:38
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-09 08:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: mn01
+  text: claimed
+- at: 2026-12-09 08:38
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-09 08:39
+  from: chaba
+  text: started devin-task-20261209-083903-cloudflare-dns-converge-yml-wi on mn01 (dispatch executor=claude)
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and
+    unt; ansible-playbook is NOT installed on con01 — the fleet controller is idc02 for t; mn01 has no ansible-playbook;
+    fleet ansible runs go through the tony-dell contro; [ansible-backup-verify-playbook] primer injected 8 lesson(s):
+    editing `ssot.jobs; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-ssot-parity-loader-gates]
+    primer injected 8 lesson(s'
+- at: 2026-12-09 08:40
+  from: devin
+  text: 'progress: plan is (1) emit DRIFT-AUDIT verdict from cloudflare-dns-converge.yml diff task so converge-check
+    can see drift under --check, (2) register report-only CONVERGES pair idc03 + DIGEST_ONLY_PLAYBOOKS (apply mutates
+    live DNS — never auto-apply), (3) playbook_registry entry in ssot.ansible-change-procedure.yml, (4) registry
+    invariant test. unmanaged live records go in detail but do not flip drift=yes (matches playbook post-apply assert
+    semantics).'
+- at: 2026-12-09 08:47
+  from: devin
+  text: done (commit 4589dbf5f1e on dispatch branch). cloudflare-dns-converge.yml now emits a canonical DRIFT-AUDIT
+    verdict (drift=yes iff to_create/to_update non-empty — same condition as its post-apply assert; unmanaged live
+    records appear in detail but never flip drift, since the play never deletes). converge-check.py registers (playbooks/cloudflare-dns-converge.yml,
+    idc03, cf_dns_apply) report-only + DIGEST_ONLY_PLAYBOOKS — drift is detected/carded/consult-advised daily but
+    can NEVER auto-apply (rea
+- at: 2026-12-09 08:48
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261209-083903-cloudflare-dns-converge-yml-wi/transcript.json
+    | devin-task-20261209-08390'
+- at: 2026-12-09 08:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 08:48
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 08:48
+  from: chaba
+  text: pushed dispatch/20261209-083903-cloudflare-dns-converge-yml-wi to origin
+- at: 2026-12-09 08:48
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 08:48
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 08:49
+  from: chaba
+  text: 'merge-sweep: merged 5c778dd6 (dispatch/20261209-083903-cloudflare-dns-converge-yml-wi from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-083903-cloudflare-dns-converge-yml-wi.md)
+    — auto-closed'
+- at: 2026-12-09 08:49
+  from: local
+  text: 'pub milestone: card verified: conformance-cloudflare-dns-converge-drift-detection on idc03 — merged 5c778dd6
+    (dispatch/20261209-083903-cloudflare-dns-converge-yml-wi from mn01) -> origin/master — verified — auto-c — merged
+    5c778dd6 (dispatch/20261209-083903-cloudflare-dns-converge-yml-wi from mn01) -> origin/master — verified — auto-closed
+    [evt-078c90cc7f38aea3]'
+- at: 2026-12-09 08:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-083903-cloudflare-dns-converge-yml-wi,
+    branch dispatch/20261209-083903-cloudflare-dns-converge-yml-wi on mn01'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (5c778dd)
+    [2026-12-09T01:51] — maps to OPS-2121'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (5c778dd) [2026-12-09T01:50]
+    — maps to OPS-2121'
+- at: 2026-12-10 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (5c778dd) [2026-12-09T01:50]
+    — maps to OPS-2121'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261209-083903-cloudflare-dns-converge-yml-wi/transcript.json | devin-task-20261209-083903-cloudflare-dns-converge-yml-wi.service:
+    Consumed 1min 48.063s CPU time over 8min 36.882s wall clock time, 711.8M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-09 08:38
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 08:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-083903-cloudflare-dns-converge-yml-wi.md

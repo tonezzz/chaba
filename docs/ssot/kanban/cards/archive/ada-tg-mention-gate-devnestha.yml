@@ -1,0 +1,61 @@
+id: ada-tg-mention-gate-devnestha
+title: Ada mention-gate in DevNestHA — opt-in TG_GROUP_MENTION_ONLY_CHATS
+column: done
+updated: 2026-12-19 04:24
+brief: Tony wants to talk to Ada inside the DevNestHA forum without her answering every devnest card-command message.
+  Built opt-in mention gate in ada-voice tg_relay; deployed to idc03; awaiting Tony adding @ChabaClawBot to the
+  group + live verify.
+priority: medium
+spec: 'backend/tg_relay.py: new env TG_GROUP_MENTION_ONLY_CHATS (comma-separated chat ids). For chats listed, Ada
+  only responds when addressed: @mention entity, text mention by user id, reply to her message, caption mention,
+  or trigger prefix (word-boundary). Unlisted chats unchanged (respond-to-everything). Tests: tests/test_tg_relay_mention_gate.py
+  11 cases pass. Env on idc03 ada-tg-relay: TELEGRAM_ALLOWED_CHAT_IDS=8960073266,-5410424865,-1003998821809 and
+  TG_GROUP_MENTION_ONLY_CHATS=-1003998821809. Deploy: ada-voice 8983e8e merged on idc03 as 9321d80; deploy-ada.sh
+  gates passed (2097 tests) but ssh dropped before restart step — relays restarted manually, all active, log confirms
+  bot identity @ChabaClawBot id=8602668716. PENDING: Tony must add @ChabaClawBot to DevNestHA group in Telegram
+  (bots cannot be added via API), then verify: unaddressed msg -> no Ada reply (relay logs mention-gate skip), @ChabaClawBot
+  hello -> reply.'
+ref: ADA-2106
+comms:
+- at: 2026-12-08 20:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:22
+  from: devin
+  text: 'raised request add-chabaclawbot-to-the-devnestha-telegr-80c03d: Add @ChabaClawBot to the DevNestHA Telegram
+    group (group settings -> Add members; bots cannot be added via API). Then li'
+- at: 2026-12-08 20:48
+  from: tony
+  text: 'answered add-chabaclawbot-to-the-devnestha-telegr-80c03d: done — tested both paths'
+- at: 2026-12-08 20:48
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-08 21:02
+  from: chaba
+  text: 'answer-sweep: executed ''done — tested both paths'' -> moved to done'
+- at: 2026-12-08 21:19
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
+    owns the close decision'
+- at: 2026-12-10 21:16
+  from: devin
+  text: closed by devin
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, board over card cap)
+requests:
+- id: add-chabaclawbot-to-the-devnestha-telegr-80c03d
+  ask: 'Add @ChabaClawBot to the DevNestHA Telegram group (group settings -> Add members; bots cannot be added via
+    API). Then live-verify: post an unaddressed message (should get NO Ada reply — devnest relay may still answer
+    card commands) and an @ChabaClawBot mention or reply to her (should get an Ada reply).'
+  status: answered
+  at: 2026-12-08 20:22
+  from: devin
+  options:
+  - done — tested both paths
+  - issue — describe what happened
+  answer: done — tested both paths
+  executed: 2026-12-08 close
+action:
+  status: done
+claim: {}

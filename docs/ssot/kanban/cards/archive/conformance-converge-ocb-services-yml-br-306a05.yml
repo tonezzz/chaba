@@ -1,0 +1,110 @@
+id: conformance-converge-ocb-services-yml-br-306a05
+title: 'conformance: converge-ocb-services.yml broken — templates/ocb-converge.sh.j2 never committed'
+column: done
+updated: 2026-12-19 04:24
+priority: high
+tags:
+- conformance
+- ansible
+- ocb
+spec: 'ansible/playbooks/converge-ocb-services.yml renders templates/ocb-converge.sh.j2 which does not exist anywhere
+  in the repo — playbook fails at the template task on master since introduction (pre-existing, documented in docs/ssot/jobs/infrastructure/2026-12-05-ansible-ssot-parity.yml).
+  It is still advertised in ssot.ansible-change-procedure.yml playbook_registry, so agents reach for a dead door.
+  Fix: restore the template (per-host expected_services/expected_absent converge script) or retire the playbook
+  + registry entry. Evidence: docs/reports/conformance/verdicts/ansible-playbooks-converge-ocb-services-yml.json'
+ref: OPS-2146
+comms:
+- at: 2026-12-09 21:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-10 10:01
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-10 10:01
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-10 10:01
+  from: tony
+  text: queued for processing
+- at: 2026-12-10 10:01
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.69 > 1.5)'
+- at: 2026-12-10 10:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-10 10:01
+  from: tony-dell
+  text: claimed
+- at: 2026-12-10 10:02
+  from: chaba
+  text: started devin-task-25691210-100219-ansible-playbooks-converge-ocb on tony-dell (dispatch executor=devin)
+- at: 2026-12-10 10:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): converge-ocb-services.yml has been broken on master since introduction — its
+    ocb; converge-ocb-services.yml has been broken on master since introduction — ocb-con; [sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176]
+    attempt 2 on tony-dell: attemp; Debt precedent: playbook_registry omission alone was judged debt for ada-ocb
+    com; systemd/generated/ + docs/ssot/generated are committed render output; any ssot.j; [ansible-sshd-hardening-dropins]
+    playbook+SSOT written; --che'
+- at: 2026-12-10 10:13
+  from: devin
+  text: 'Fixed by restoring the template (kept the playbook — it is the registered enablement owner referenced by
+    *-base.yml). New ansible/playbooks/templates/ocb-converge.sh.j2 renders a per-host converge script from ssot.audit.hosts.yml
+    expected_services/expected_absent: audit-only by default, -e apply=true enforces start/enable + stop/disable,
+    mirrors audit-hosts.py semantics (oneshot=file-exists, transient scopes report-only). Playbook render+run tasks
+    now check_mode:false with APPLY forced 0 under -'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691210-100219-ansible-playbooks-converge-ocb no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep: merged 2da9c9a5 (dispatch/25691210-100219-ansible-playbooks-converge-ocb from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691210-100219-ansible-playbooks-converge-ocb.md)
+    — auto-closed'
+- at: 2026-12-10 10:16
+  from: local
+  text: 'pub milestone: card verified: conformance-converge-ocb-services-yml-br-306a05 on idc03 — merged 2da9c9a5
+    (dispatch/25691210-100219-ansible-playbooks-converge-ocb from tony-dell) -> origin/master — verified — a — merged
+    2da9c9a5 (dispatch/25691210-100219-ansible-playbooks-converge-ocb from tony-dell) -> origin/master — verified
+    — auto-closed [evt-74cb9dbbc0f8ccdc]'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691210-100219-ansible-playbooks-converge-ocb,
+    branch dispatch/25691210-100219-ansible-playbooks-converge-ocb on tony-dell'
+- at: 2026-12-10 10:19
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 10:19
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:19
+  from: chaba
+  text: pushed dispatch/25691210-100219-ansible-playbooks-converge-ocb to origin
+- at: 2026-12-10 10:19
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 10:19
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691210-100219-ansible-playbooks-converge-ocb - not something
+    we can merge — close will block until merged'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-10 10:16
+  verified: true
+claim:
+  since: 2026-12-10 10:01
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691210-100219-ansible-playbooks-converge-ocb.md

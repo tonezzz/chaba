@@ -1,0 +1,128 @@
+id: mddb-add-ready-endpoint-503-until-vector-a6da78
+title: 'mddb: add /ready endpoint — 503 until vector-index load + follower snapshot apply finish'
+column: done
+updated: 2026-12-19 04:24
+brief: con01 follower served warming-invisible health for ~45-60min during vector rebuild (MEM-1920 eval). /health
+  stays 200 healthy while vectorIndex.progress runs; no readiness probe exists.
+priority: low
+tags:
+- mddb
+- upstream
+- observability
+spec: 'Upstream-worthy small patch in mddb-fork (tradik/mddb upstream candidate). Add GET /ready and /v1/ready beside
+  /health in services/mddbd/routes.go: 503 {status:warming_up, phase, vectorIndex:{ready:false,progress}} until
+  s.Ready AND vector load done (s.vectorLoad.Load()==nil || progress()==nil); for followers (s.ReplicationClient)
+  also 503 while needSnapshot/snapshot apply in progress — expose a snapshotInProgress flag on ReplicationClient
+  if none exists. Keep /health pure liveness; do NOT fold readiness into its status. Reuse startupClock.healthHandler
+  shape for the warming body. Tests: extend db_probe_test/handlers_test pattern — ready flips 503->200 after loadVectorIndex
+  finishes; follower case can stub needSnapshot. Eval trail: chaba docs/ssot/jobs/mddb/2026-12-08-follower-warmup-health-eval.yml.
+  NOTE: con01 allowlist flat,quantized has zero Persistable coverage — even with /ready the rebuild recurs every
+  boot; durable fix is checkpoint coverage (see MEM-2025 gap card) or adding a Persistable algo.'
+action:
+  type: dispatch
+  repo: mddb-fork
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  attempts: 1
+  result: 'exit=0 .local/share/devin-dispatch/tasks/20261209-090750-upstream-worthy-small-patch-in/transcript.json
+    | devin-task-20261209-090750-upstream-worthy-small-patch-in.service: Consumed 1min 21.962s CPU time, 1.0G memory
+    peak, 780.0K memory swap peak.'
+  verified: true
+ref: MEM-2108
+comms:
+- at: 2026-12-08 20:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-09 08:37
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-09 08:37
+  from: chaba
+  text: lane_envelope not staged (foreign-repo) — fell back to executor=devin
+- at: 2026-12-09 08:37
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: push guard: no push:mddb-fork label and `git push --dry-run` fails in /home/tony/CascadeProjects/mddb-fork
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: push guard: no push:mddb-fork label and `git push --dry-run` fails in /home/tony/CascadeProjects/mddb-fork
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'tony-dell defers: push guard: no push:mddb-fork label and `git push --dry-run` fails in /home/tony/CascadeProjects/mddb-fork
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'con01 defers: push guard: no push:mddb-fork label and `git push --dry-run` fails in /home/tony/CascadeProjects/mddb-fork
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-09 08:42
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 09:07
+  from: idc02
+  text: claimed
+- at: 2026-12-09 09:07
+  from: chaba
+  text: started devin-task-20261209-090750-upstream-worthy-small-patch-in on idc02 (dispatch executor=devin)
+- at: 2026-12-09 09:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): MDDB_VECTOR_ALGORITHMS=flat,quantized gets zero .ann checkpoint coverage —
+    the "; SRCH-023 checkpoints require a Persistable searcher (hnsw/ivf/pq/opq/sq/sq4); ba; mddb /health on 2.19.14
+    is liveness-only by design — readiness signals live in n; mddb /v1/health during startup returns 503 warming_up
+    from the early listener wh; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    idc02 also runs non-fleet mddb containers (`mddb-ops` on trad'
+- at: 2026-12-09 09:17
+  from: devin
+  text: 'Done on dispatch branch (commit 5d74cb2a): GET /ready + /v1/ready added beside /health in services/mddbd
+    — 503 warming_up {phase, vectorIndex:{ready,progress}} until init+vector load done and (followers) snapshot
+    apply not in flight; /health untouched as liveness. ReplicationClient gained snapshotInProgress flag; loadVectorIndex
+    feeds progress counters. Tests in ready_test.go cover 503->200 flip, init phase, follower snapshot, route registration.
+    go build/vet/test green in golang:1.27.1 containe'
+- at: 2026-12-09 09:18
+  from: idc02
+  text: 'finished (ok): exit=0 .local/share/devin-dispatch/tasks/20261209-090750-upstream-worthy-small-patch-in/transcript.json
+    | devin-task-202'
+- at: 2026-12-09 09:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-09 09:18
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 09:18
+  from: chaba
+  text: pushed dispatch/20261209-090750-upstream-worthy-small-patch-in to origin
+- at: 2026-12-09 09:18
+  from: chaba
+  text: 'test gate skipped: no tests/ dir in merged tree'
+- at: 2026-12-09 09:18
+  from: chaba
+  text: auto-merged f080ccb1 (dispatch/20261209-090750-upstream-worthy-small-patch-in) → origin/main
+- at: 2026-12-09 09:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-090750-upstream-worthy-small-patch-in,
+    branch dispatch/20261209-090750-upstream-worthy-small-patch-in'
+- at: 2026-12-09 09:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (9d in done, verified)
+claim:
+  since: 2026-12-09 09:07
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 09:19
+  note: verified — evidence checks green, closing itself
