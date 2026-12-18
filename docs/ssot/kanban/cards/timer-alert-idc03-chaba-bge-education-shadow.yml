@@ -824,6 +824,11 @@ comms:
 - at: 2026-12-18 12:19
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 13:19'
+- at: 2026-12-18 12:19
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
@@ -874,14 +879,15 @@ action:
   attempts: 2
   sweep:
     stale_running: 2026-12-13 17:33
-    zero_commit: 2026-12-16 13:03
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17975711.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-bge-education-shadow-17975711.service'
+    zero_commit: 2026-12-18 12:19
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   queued_at: 1797569276
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17975711.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-chaba-bge-education-shadow-17975711.service:
     Failed with result'
   runner: idc02
   task_id: timer-alert-idc03-chaba-bge-education-shadow-17975711
+  verified: false
 claim:
   since: 2026-12-18 12:18
