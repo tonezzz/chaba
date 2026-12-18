@@ -1,0 +1,52 @@
+id: lab-gdelt-news-backfill
+title: GDELT historical news backfill for event-window corpus (fix OPS-2643 underpowering)
+column: backlog
+updated: 2026-12-18 13:41
+brief: 'OPS-2643 verdict was underpowered-null: candidate pool dense only since ~Oct 2026. Backfill GDELT DOC 2.0
+  articles for ~200 known event dates (2019-2026) so rumor-aggregation hypotheses get real n.'
+priority: medium
+tags:
+- lab,trading,news,gdelt
+spec: 'Context: research/event_news_study.py matched 7,422 candidates x 192 events -> 538 links -> 16 scored events;
+  all hypotheses n.s. partly because news_candidates.jsonl (Google News RSS) only exists since ~2026-10. GDELT fills
+  history.
+
+
+  BUILD:
+
+  1. scripts/gdelt_event_backfill.py (or research/): for each event date in catalog/events_{th,us}.jsonl + news_events
+  + macro_events_th.jsonl, query GDELT DOC 2.0 API (https://api.gdeltproject.org/api/v2/doc/doc — free, no key,
+  ~15min cadence irrelevant for history; supports start/end datetime + query). Queries per event: sector/entity
+  keywords from event record (reuse matcher terms from event_news_study.py) + country filter (Thailand/US). Window:
+  t-10..t0+10 days.
+
+  2. Normalize into same schema as data/news_candidates.jsonl so event_news_study.py consumes without changes (add
+  source=''gdelt'' field; keep url dedupe; GDELT returns title/url/domain/date/tone — map tone into sentiment fields
+  or leave for lexicon scorer).
+
+  3. Respect GDELT rate limits (one request per ~5s; use timespan chunks per event, not per-day); cache raw JSONL
+  under data/gdelt_raw/.
+
+  4. Re-run event_news_study.py after backfill; update docs/reports/2026-12-16-event-news-window-study.md or write
+  2026-12-XX-gdelt-backfill-event-news.md with new n and verdict; update idea-register entries.
+
+  5. Done-when: >=50 events have pre-window news coverage; scored-event count materially >16; report states whether
+  hypotheses survive with real n (still NULL acceptable — that''s a verdict not a failure).
+
+
+  Constraints: no API key needed; stdlib+venv pandas; don''t hammer API (max ~1 req/5s, total runtime <2h); dedupe
+  against existing candidates by URL+title.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797576066
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-18 13:41
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-18 13:41
+  from: tony
+  text: card captured via board-api
+ref: OPS-0078
