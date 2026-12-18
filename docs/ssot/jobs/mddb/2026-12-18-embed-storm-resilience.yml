@@ -1,0 +1,111 @@
+---
+title: "mddb embed-storm resilience — collection skip-list, breaker park, shim slow-eviction"
+subtitle: >
+  2026-12-18 ~20:40 ICT recurrence of the embed retry storm (parent card
+  mddb-cms-cpu-saturation-embed-retry-stor-a6c528 / MEM-0131): tony-omen
+  ollama /api/embed ~14s under load7.3 — slow-not-dead defeats the shim
+  timeout. Applied the minimal effective set: (a) job-runs excluded from
+  embedding on mddb-cms, (b) breaker-open jobs park instead of requeue,
+  (c) embed-pool-shim evicts chronically slow upstreams.
+icon: database-check
+date: 2026-12-18
+card: mddb-embed-storm-resilience-jobruns-breaker
+ref: MEM-1708
+host: idc03 (mddb-cms :11027, embed-pool-shim :11436), tony-dell (build)
+status: applied-verified
+
+problem: >
+  Second embed retry storm in one day. embed-pool-shim :11436 returned
+  504 "no upstream answered in time" for hours; every failed embed
+  requeued job-runs docs with maxAttempts=50; mddb-cms pinned ~96-122%
+  CPU and idc03 load5/core ~1.2-2.0 starved kanban-dispatch claims.
+  Upstream tony-omen ollama: /api/version instant, /api/embed 14s —
+  saturated, not dead, so dead-cooldown never engaged.
+
+root_cause: >
+  Three gaps: (1) job-runs/telemetry collections queue vectors nobody
+  searches semantically — 331k embeddings, the dominant share of every
+  storm; (2) the global embed breaker paused embed ATTEMPTS but failed
+  jobs still requeued instantly, so the queue churned through
+  park/requeue/retry cycles burning CPU between breaker windows;
+  (3) embed-pool-shim only evicted upstreams on hard failure — a
+  saturated primary answering in ~14s (< 16s timeout) stayed in
+  rotation and every win cost the caller most of the timeout.
+
+changes:
+  mddb_fork:
+    branch: "embed-storm-resilience @7014ae66 (pushed to tonezzz/mddb
+      fork; base persist-quantized @906cea45)"
+    items:
+      - "MDDB_EMBEDDING_SKIP_COLLECTIONS (new env): comma-separated
+        collection names, trailing '*' = prefix match. Matching
+        collections' documents are written WITHOUT embedding jobs —
+        checked once in firePostBatchHooks, the single enqueue point for
+        every write path. FTS/geo/TTL/webhooks unaffected; docs keep
+        working keyword search, just no vectors unless reindexed."
+      - "Embedding worker run(): a failed job whose provider circuit is
+        OPEN now parks until the breaker half-open deadline instead of
+        requeueing into workers that can only fail again. maxAttempts
+        still bounds total failures; jobs parked this way stay pending."
+      - "services/mddbd/embedding_skip_test.go covers exact/prefix/empty."
+  chaba_dispatch_branch:
+    - "scripts/nest/embed-pool-shim.py: per-upstream SLOW eviction —
+      EMBED_POOL_SLOW_MS (default 8000) / EMBED_POOL_SLOW_AFTER
+      (default 3): SLOW_AFTER consecutive winning embeds slower than
+      SLOW_MS park the upstream for DEAD_COOLDOWN_S (slow_until),
+      excluded by _alive() exactly like dead-cooldown; a fast win
+      resets. /health exposes slow_evicted + slow_ms/slow_after.
+      All-parked tiers still race (never worse than no eviction)."
+    - "stacks/idc03/mddb-cms/mddb-cms.container: Image ->
+      localhost/mddb:2.19.14-embedstorm + MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs."
+  live_idc03:
+    - "podman load localhost/mddb:2.19.14-embedstorm (6f2e638eadd6,
+      built on tony-dell from mddb-fork embed-storm-resilience);
+      ~/.config/containers/systemd/mddb-cms.container repinned + env,
+      backup mddb-cms.container.bak-20261218-embedstorm;
+      daemon-reload + restart 20:56:3x, /health 200 at 20:57:40
+      (~70s bbolt+vector rebuild, in line with the known window)."
+    - "embed-pool-shim.py copied into idc03's exec checkout
+      (~/CascadeProjects/chaba) + embed-pool-shim.service restarted
+      ~20:57; /health confirms slow_ms=8000 slow_after=3. chaba-repo-sync
+      autostash keeps the file until the dispatch branch merges."
+
+verification:
+  before: "mddb-cms ~97-122% CPU, pendingEmbeddings=4998, idc03 load
+    3.78/4.77/5.61, 504s streaming every few seconds across job-runs +
+    ada-cms-pages."
+  after_restart: "pendingEmbeddings=0->~30 (was 4998); ZERO
+    collection=job-runs embed jobs since 20:57:33 (skip works); writes
+    still land (write-tx counter +45 in 8min)."
+  breaker_engaged: "journal 21:00:27 'embedding provider circuit open —
+    pausing embed attempts' backoff=30s consecutiveFailures=8, then
+    re-opened 1m0s -> 2m0s -> 4m0s (exponential). 'requeueing job' lines
+    STOP after 21:00:11 — failed jobs now park until half-open."
+  shim_eviction: "post-restart /health: 100.72.146.39 defer upstream
+    wins=9 last_ms=10996 slow_evicted=true — the slow-not-dead case
+    live; four other upstreams in dead-cooldown (consec~21)."
+  cpu_load: "mddb-cms 98%->28% at 20:57:48 right after index load;
+    transient 140-180% 20:59-21:06 = one-time vector-index rebuild
+    (353k docs, 1m54s) + startup stats walk (took=4m58s,
+    nextAfter=1h0m0s). Steady-state CPU needs the next hour to confirm;
+    load5 remained elevated (host-wide, other tenants)."
+
+notes: >
+  - Upstream fleet is FULLY saturated right now: tony-omen primary 0
+    wins/0 fails post-restart (never answered), every defer upstream
+    either dead-cooldown or slow (~11s). Eviction cannot create capacity
+    — it stops the shim/mddb from feeding a saturated provider, which is
+    what the breaker+park now does. tony-omen ollama load is the real
+    upstream problem (outside this card's scope).
+  - Residual mddb-cms CPU is the WRITE path (job-runs + ada-cms-pages
+    constant writes -> FTS bulk + revisions + binlog), not embeds —
+    queue depth is ~30. If steady-state CPU stays >100%, the follow-up
+    is write-path cost for telemetry collections (MEM-0132 covers the
+    broader collection embed policy + scalable stats walk).
+  - Rollback: repin quadlet Image=localhost/mddb:2.19.14-quantpersist
+    (retained on idc03), drop MDDB_EMBEDDING_SKIP_COLLECTIONS,
+    daemon-reload + restart; shim rollback = git checkout the file on
+    idc03 exec checkout + restart embed-pool-shim.
+  - MEM-0132 (collection embed policy + scalable stats) partially
+    superseded: skip-list shipped as env on cms; the fork collection-
+    config flag and cheaper stats walk remain open there.
