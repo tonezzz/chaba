@@ -1,0 +1,59 @@
+id: edge-exhaust-mai-ord100-paper
+title: Register mai-ord100-flat + start forward paper accumulation (JOB card — install evidence required)
+column: backlog
+updated: 2026-12-19 04:49
+brief: The ord100 ''100''-pattern flat-overlay survived the PIT basket + cost test (+182%/SR0.80 @1x vs always-long
+  +7.6%/SR0.13) but has zero forward data — its report says register it and paper it forward, and the program ledger
+  names calendar time as the binding constraint. This card starts the forward clock.
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- mai
+- ordinal
+- paper
+- job
+spec: 'JOB CARD — ''merged to master'' is NOT done. Done-when MUST carry install evidence per docs/ssot/templates/card.yml
+  job-cards block: ssot.jobs.yml entry rendered to committed systemd/generated/tony_dell/<job-id>.{timer,service},
+  timer active on tony-dell (systemctl --user is-active), first service run rc=0 or a documented reason it has not
+  fired yet (on_calendar window not elapsed / persistent catchup pending) — post the evidence in card comms. jobs-render-drift.py
+  must stay green.
+
+
+  WORK:
+
+  1. Register `mai-ord100-flat` in experiments/trading-strategy-eval/strategy-registry.json — status: candidate
+  (NOT incubate-paper; forward evidence must accrue first). Universe: MAI-index ordinal signal -> PIT small-cap
+  basket execution (same mapping as mai-ordinal-basket). Evidence: docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.{md,json}.
+  Record caveats: in-sample same-regime transfer (not true OOS), crisis-alpha concentrated in drawdown years; ord100_flat20
+  beat dual-mom on the same basket but dual-mom holds the live OOS book — ord100 is complementary (fast crash-continuation
+  overlay, ~54% invested vs dual-mom ~26% exposure); the natural next experiment is a combined book (dual-mom gate
+  AND ord100 flat) — note it, do NOT build it here.
+
+  2. Forward paper accumulation: extend the live paper machinery — preferred: add an ord100 leg to experiments/gold-thb-usd-causality/live/set_paper_trade.py
+  emitting ~/set-eval/paper/ledger_{insample,oos}_ord100.csv (insample backfill from 2015-06-01 for provenance,
+  oos accumulating from activation), reusing the EXACT letter construction from experiments/trading-strategy-eval/mai_ordinal_basket.py
+  (a=3 alphabet, trailing-252d z-score buckets, pattern ''100'' end -> flat next 20d trading days else long; month-end
+  days earn 0 per inherited convention). Fallback if set_paper_trade.py is too dual-mom-shaped: sibling script live/mai_ord100_paper.py
+  emitting the same ledger schema.
+
+  3. Wire daily refresh: extend the existing set-paper-trade job exec in docs/ssot/infrastructure/ssot.jobs.yml
+  OR add a sibling job (e.g. set-ord100-paper) on the same ~07:15 ICT slot after thai-assets-lab — whichever is
+  cleaner; render units via the standard jobs-render flow and install on tony-dell (jobs-units-converge / render-jobs
+  --install per repo convention). Verify list-timers shows it; run the service once manually -> ledger files exist,
+  rc=0.
+
+  4. Do NOT promote, do NOT touch the dual-mom book, do NOT add Telegram alerting — paper accumulation only.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797630585
+ref: OPS-1717
+comms:
+- at: 2026-12-19 04:49
+  from: devin
+  text: card captured via board-api

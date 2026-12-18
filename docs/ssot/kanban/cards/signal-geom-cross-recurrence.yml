@@ -1,0 +1,63 @@
+id: signal-geom-cross-recurrence
+title: 'Cross-recurrence lead-lag screen: CRQA measures between asset pairs — nonlinear complement to the TE screen'
+column: backlog
+updated: 2026-12-19 04:49
+brief: Named child of the signal-geometry program that was never carded. Cross-recurrence quantification (CRQA)
+  on delay-embedded asset pairs tests lead-lag through recurrence structure rather than information theory — the
+  nonlinear-dynamics complement to signal-geom-causality (transfer entropy + wavelet coherence, OPS-2577).
+priority: medium
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- recurrence
+- crqa
+- lead-lag
+- nonlinear
+spec: 'On tony-dell. Gate order per program parent edge-exhaust-signal-geometry: screen -> clustered_edge inference
+  -> verdict; survivors get PIT-universe/cost/tournament cards, not promotion from this screen.
+
+
+  DATA: same lab dir as siblings — ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data (the EXEC checkout;
+  dispatch worktrees lack it — read from that absolute path). Series: set index (set.csv), mai.csv, xau_usd.csv,
+  usd_thb_extended.csv (thb), dxy_1d.csv, goldthb composite = xau*thb log returns — the 6 nodes of experiments/trading-strategy-eval/causality_screen.py.
+
+
+  METHOD: cross-recurrence quantification analysis. For each ORDERED pair (X->Y) and lag L in -63..+63 trading days
+  (step 1d for |L|<=10, step 5d beyond): delay-embed both daily log-return series (Takens m in {3,5}, tau in {1,5},
+  z-scored each; test sensitivity to m/tau), build the cross-recurrence matrix R_ij = 1[||x_i - y_{i+L}|| < eps]
+  with eps fixed by a target recurrence rate (~5-10%, sweep {3,5,10}%), compute CRQA measures per cell: RR, DET
+  (determinism), LAM (laminarity), mean diagonal line length, mean vertical line length, trapping time TT. Directional
+  asymmetry — measure(X->Y at +L) vs measure(Y->X at -L) — is the lead-lag readout.
+
+
+  TOOLS: pyunicorn 1.0.0 is already in the gold-lab venv on tony-dell (experiments/gold-thb-usd-causality/.venv)
+  — check whether it exposes CrossRecurrencePlot; if not, the measures are ~100 lines of line-counting on a binary
+  matrix, implement directly (nolitsa is an acceptable alternative for embedding utilities).
+
+
+  INFERENCE: clustered_edge-style — every claimed cell must beat phase-shift + amplitude-preserving surrogates (reuse
+  surrogate machinery from causality_screen.py / determinism_screen.py). BH-FDR across the full pair x lag x measure
+  x embedding grid; IS/OOS split mandatory (last 30% holdout).
+
+
+  HEAD-TO-HEAD: pairs where causality found leads are the positive controls — dxy->thb (TE=0.034), xau->thb, dxy->mai,
+  goldthb->thb (docs/reports/edge-exhaust/causality-screen-2026-12-15.md). Does CRQA confirm, extend, or contradict?
+  Also test the card-interest pairs thb->goldthb and dxy->xau (both refuted by TE — does nonlinear recurrence disagree?).
+
+
+  VERDICTS per pair: leads / coincident / none, plus an adds-over-TE flag where CRQA finds structure TE missed (or
+  vice versa). Report docs/reports/edge-exhaust/cross-recurrence-<date>.md + .json; script experiments/trading-strategy-eval/cross_recurrence.py.
+  Register the trial count in multiple_testing_census.py per convention.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797630584
+ref: OPS-1714
+comms:
+- at: 2026-12-19 04:49
+  from: devin
+  text: card captured via board-api
