@@ -493,8 +493,9 @@ Rules:
   ada-nest-<topic> (e.g. ada-nest-heartbeat-escalation), not spaced words.
 - Lesson content is a standalone HTML fragment using only h3, h4, p, ul,
   ol, li, code, pre, strong, em, a (NO h1/h2/html/head/body). Start with
-  a direct answer in 1-2 sentences, ~150-400 words, strip personal
-  specifics (names, addresses, schedules, devices).
+  a direct answer in 1-2 sentences, ~200-300 words (aim for the middle
+  of the range; drafts that are much shorter lose length marks), strip
+  personal specifics (names, addresses, schedules, devices).
 - New lessons get status=open and next_review=today+7 unless told
   otherwise.
 - Recall questions: do NOT create or update anything. Call lesson_search
