@@ -1,7 +1,7 @@
 id: fleet-status-host-vitals-heartbeat
 title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
 column: doing
-updated: 2026-12-18 08:41
+updated: 2026-12-18 08:42
 brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
   (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
   (board-api on same full disk returned 500 to omen''s alert fires).'
@@ -52,6 +52,16 @@ comms:
 - at: 2026-12-18 08:41
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.83 > 0.75)'
+- at: 2026-12-18 08:42
+  from: chaba
+  text: started devin-task-20261218-084211-from-2026-12-18-systemwide-sta on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 08:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-host-software-alert] ansible verify-host-software: 6 host(s) alerting.
+    ; [timer-alert-idc03-chaba-host-ready-check] [resolved] mn01 venv probe failed bec; [config-drift-audit] [config-drift-audit]
+    drift reappeared — card reopened. con0; Never delete stale ~/.local/bin copies in the same change that repoints
+    exec — i; `ssh <alias>` from a job host to itself can fail (con01→con01 publickey denied) ; ssot.jobs.yml has
+    manifest/generated drift on idc02/idc03/ton'
 action:
   type: dispatch
   status: running
@@ -62,5 +72,7 @@ action:
   runner: tony-omen
   repo: chaba
   attempts: 1
+  task_id: 20261218-084211-from-2026-12-18-systemwide-sta
 claim:
   since: 2026-12-18 08:41
+  session: 20261218-084211-from-2026-12-18-systemwide-sta
