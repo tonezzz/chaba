@@ -47,6 +47,13 @@
 #   bad-origin — origin URL not matching repo_sync_origin_allow (e.g. a
 #                non-bare checkout or stale mirror — behind/ahead are
 #                measured against the WRONG upstream, never auto-pull)
+#   noncanonical-origin — origin passes repo_sync_origin_allow but is not
+#                the canonical repo (repo_sync_origin_canonical, default
+#                tonezzz/chaba) — e.g. a fork or a different chaba repo;
+#                added 2026-12-18 (card deploy-map-conformance-report item
+#                4): the allow regex only proved "looks like github", not
+#                "is OUR repo". Fork/drift checkouts get attention-flagged
+#                instead of silently classed current/clean-behind.
 #   missing    — no checkout at the canonical path
 #
 # Attention also fires when a checkout's behind > repo_sync_stale_behind
@@ -105,6 +112,12 @@
   vars:
     repo_sync_recover_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
     repo_sync_origin_allow: "github\\.com|gh-chaba"
+    # Canonical-repo check folded in 2026-12-18 (card
+    # deploy-map-conformance-report): allow only proved the URL looks
+    # github-ish; this proves it IS tonezzz/chaba (the repo every exec
+    # checkout must track). Matches scp-style (git@github.com:tonezzz/
+    # chaba.git, git@gh-chaba:tonezzz/chaba.git) and https URLs.
+    repo_sync_origin_canonical: "tonezzz/chaba(\\.git)?$"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
     # Sync-critical files refreshed directly from origin/master when
     # -e tooling_refresh=true — the cure can't wait for the sync it fixes
@@ -154,14 +167,17 @@
     - name: Probe checkout state (read-only)
       ansible.builtin.shell: |
         set -u
-        python3 - "{{ repo_sync_recover_path }}" "{{ repo_sync_origin_allow }}" "{{ repo_sync_stale_behind }}" <<'PY'
+        python3 - "{{ repo_sync_recover_path }}" "{{ repo_sync_origin_allow }}" "{{ repo_sync_stale_behind }}" "{{ repo_sync_origin_canonical }}" <<'PY'
         import json, os, re, subprocess, sys
 
-        primary, allow_pat, stale_behind = sys.argv[1], sys.argv[2], int(sys.argv[3])
+        primary, allow_pat, stale_behind, canon_pat = \
+            sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
         allow = re.compile(allow_pat)
+        canon = re.compile(canon_pat)
         root = os.path.dirname(primary)  # .../CascadeProjects
         ATTENTION = ('stuck', 'diverged', 'ahead-only', 'on-branch',
-                     'bad-origin', 'missing', 'probe-error')
+                     'bad-origin', 'noncanonical-origin', 'missing',
+                     'probe-error')
 
         def git(repo, *a, timeout=90):
             try:
@@ -231,6 +247,8 @@
                 return 'stuck'
             if not allow.search(c.get('origin_url') or ''):
                 return 'bad-origin'
+            if not canon.search(c.get('origin_url') or ''):
+                return 'noncanonical-origin'
             if (c.get('branch') or '') != 'master':
                 return 'on-branch'
             a, b = int(c.get('ahead') or 0), int(c.get('behind') or 0)
