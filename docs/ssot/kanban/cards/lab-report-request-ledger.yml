@@ -1,6 +1,6 @@
 id: lab-report-request-ledger
 title: 'Report-request ledger: capture rule + index job over existing sinks (no parallel registry)'
-column: backlog
+column: doing
 updated: 2026-12-18 11:21
 brief: 'Tony asked: catalog all report requests so nothing is missed. Design: capture-at-request-time rule + nightly
   index aggregating cards/focus-inbox/ada-cms-pages/docs-reports into one ledger view.'
@@ -33,11 +33,14 @@ spec: 'Tony: ''do we have a catalog for all my report requests? is it a good ide
   assessments, event-study asks) with correct artifact links; misses: zero silently-dropped asks in sample.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797567672
   task_class: report_triage
   executor: claude
   executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-18 11:21
   from: chaba
@@ -49,4 +52,12 @@ comms:
   from: chaba
   text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
     — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 11:21
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-18 11:21
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: KNB-0070
+claim:
+  since: 2026-12-18 11:21
