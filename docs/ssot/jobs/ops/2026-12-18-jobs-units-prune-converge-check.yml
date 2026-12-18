@@ -1,0 +1,101 @@
+title: jobs-units-converge — orphan prune wired permanently into converge-check
+subtitle: Card enable-jobs-units-prune-in-converge-chec-8fa596 — EXTRA_E per-playbook -e map; orphan rendered units self-delete every converge cycle; jobs-render-drift 35 fails -> 0
+icon: broom
+version: 1
+
+card: enable-jobs-units-prune-in-converge-chec-8fa596
+date: 2026-12-18
+dispatch: 20261218-173527-found-via-scripts-ops-jobs-ren
+request: orphan-rendered-units-15-pairs-on-tony-d-4ee7b9
+
+finding: |
+  jobs-render-drift.py audit (2026-12-18) reported ~35 FAILs, of which
+  28 files (14 .service+.timer pairs) on tony-dell alone were ORPHAN
+  rendered units — jobs removed/disabled/moved in ssot.jobs.yml whose
+  installed unit files were never deleted (news-flood,
+  wp-lane-timeline, wp-news-fetch, wp-news-situation,
+  mail-finance-digest, line-chat-timeline, kraut-rain-watch,
+  hotmail-mail-watch + hotmail-mail-archive, gmail-mail-watch +
+  gmail-mail-archive, chaba-report-watch, chaba-repeat-asks-sync,
+  chaba-nag). All confirmed disabled+inactive — inert, but each FAILed
+  the drift gate permanently and drowned real signals.
+
+  The actuator already existed: jobs-units-converge.yml has a marker-
+  gated 'Remove orphan rendered units' task behind jobs_units_prune,
+  but converge-check deliberately never passed it ("Orphan prune stays
+  opt-in"). Tony answered the card's board request 2026-12-18 15:53:
+  "Auto-prune fleet-wide (recommended)".
+
+action: |
+  converge-check.py gained an EXTRA_E map — per-playbook-basename
+  extra -e key=value pairs appended to EVERY ansible invocation
+  (run_check --check --diff, run_apply, and the fix_command display
+  string). jobs-units-converge.yml -> jobs_units_prune=true covers all
+  7 jobs_units hosts at once. Orphan drift now surfaces as a changed
+  'Remove orphan rendered units' task (file module, whitelist-safe, no
+  MANUAL_PATTERNS path) so converge-check auto-applies the deletions
+  and re-verifies like any other converge change — no manual lane.
+
+  Safety scope verified before wiring: the playbook's orphan probe
+  only selects .service/.timer files that either contain the
+  'rendered from ssot.jobs.yml' marker bytes or are the retired
+  chaba-jobs dispatcher meta-units (no dispatch:dispatcher jobs remain
+  in ssot.jobs.yml — OPS-0790 migration completed). Hand-managed units
+  can never match. Orphans = probed-minus-manifest, so units for jobs
+  moved between hosts are pruned on the wrong host too.
+
+  Same-session manual verification on tony-dell (the worst host):
+  probe -> 324 rendered units installed vs 296 manifest files -> 28
+  orphans, all 14 timers confirmed disabled+inactive -> deleted the
+  28 files + `systemctl --user daemon-reload` (exactly what the prune
+  task does). Playbook itself could not run from tony-omen (no vault
+  password on non-controller) nor from tony-dell's checkout (45
+  commits behind origin/master — a stale-manifest prune would have
+  computed a superset of orphans AND copied stale set-sector-paper
+  units).
+
+  Also cleared the two remaining non-orphan FAILs the same audit
+  surfaced: re-ran render-jobs-catalog.py (jobs.idc02.yml +
+  jobs.idc03.yml content drift — additive job entries only), installed
+  the missing con01/deploy-map-audit.{service,timer} pair
+  (scp + daemon-reload + enable --now; next elapse 2026-12-19 07:14
+  +07), and refreshed tony-dell's stale set-sector-paper units to the
+  LS-v3 render.
+
+rule: |
+  Orphan rendered units are now converge-check's problem, not the
+  drift gate's: any installed marker-carrying unit absent from the
+  host's committed systemd/generated/<host>/ manifest is deleted on
+  the next daily cycle fleet-wide. Do NOT hand-delete rendered units
+  anymore — if a deletion looks wrong, the bug is in the manifest or
+  the probe, not the file. converge-check runs on tony-dell from
+  ~/CascadeProjects/chaba — the change only takes effect after this
+  branch merges AND tony-dell's checkout pulls (kanban-commit.timer,
+  ~15min cadence).
+
+verification: |
+  - tests/ops/test_converge_check.py: 54 pass (3 new ExtraEArgsTests
+    pin that -e jobs_units_prune=true reaches run_check, run_apply and
+    fix_command for jobs-units-converge and nothing else).
+  - jobs-render-drift.py full run after the manual prune + installs:
+    "1 ok, 1 warn, 0 fail" (was ~35 fails). Only WARN left is retired
+    idc01 ssh-unreachable, tolerated by design.
+  - tony-dell: 28 orphan files removed, daemon-reload ok; re-probe
+    shows zero orphans vs the canonical manifest.
+  - con01: deploy-map-audit.timer enabled+active, NEXT
+    2026-12-19 07:14:23 +07.
+
+followups: |
+  - First live proof of the wired path is the next converge-check run
+    on tony-dell after merge+pull: expect 'Remove orphan rendered
+    units' changed=0 everywhere (tony-dell already clean) — any host
+    that still has orphans will show the task changed once, then
+    clean. Watch the converge-digest-<host> cards.
+  - tony-dell's checkout was 45 commits behind origin/master at
+    17:40 — kanban-commit pull cadence means converge-check always
+    runs a slightly-stale playbook/manifest set; prune correctness
+    depends on that checkout staying current (git-safe-pull).
+  - Orphan .timer wants-symlinks (timers.target.wants/) are NOT
+    cleaned by file-absent — all current orphans were disabled so no
+    symlinks existed; a future enabled-then-orphaned timer leaves a
+    dangling symlink systemd ignores. Revisit only if it ever bites.

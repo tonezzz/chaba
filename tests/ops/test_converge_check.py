@@ -726,5 +726,47 @@ class RunAllChecksTests(unittest.TestCase):
             self.assertEqual(load().CHECK_WORKERS, 4)
 
 
+class ExtraEArgsTests(unittest.TestCase):
+    """EXTRA_E per-playbook -e pairs must reach every ansible invocation
+    — --check --diff, real apply, and the fix_command display string —
+    so jobs_units_prune stays on for all 7 jobs-units-converge pairs
+    (card enable-jobs-units-prune-in-converge-chec-8fa596)."""
+
+    def test_extra_e_args_mapping(self):
+        want = ["-e", "jobs_units_prune=true"]
+        # run_check/run_apply pass the full playbook path; fix_command
+        # callers pass the basename — both must resolve.
+        self.assertEqual(
+            mod._extra_e_args("playbooks/jobs-units-converge.yml"), want)
+        self.assertEqual(mod._extra_e_args("jobs-units-converge.yml"), want)
+        self.assertEqual(mod._extra_e_args("playbooks/other.yml"), [])
+
+    def test_run_check_and_apply_pass_extra_e(self):
+        cmds = []
+
+        def fake_run(cmd, **kw):
+            cmds.append(list(cmd))
+            return mock.Mock(returncode=0, stdout="", stderr="")
+
+        with mock.patch.object(mod.subprocess, "run",
+                               side_effect=fake_run):
+            mod.run_check("playbooks/jobs-units-converge.yml",
+                          "tony-dell", "jobs_units_apply")
+            mod.run_apply("playbooks/jobs-units-converge.yml",
+                          "tony-dell", "jobs_units_apply")
+            mod.run_check("playbooks/other.yml", "h", "v")
+        self.assertIn("jobs_units_prune=true", cmds[0])
+        self.assertIn("jobs_units_prune=true", cmds[1])
+        self.assertNotIn("jobs_units_prune=true", cmds[2])
+
+    def test_fix_command_shows_extra_e(self):
+        s = mod.fix_command("jobs-units-converge.yml", "tony-dell",
+                            "jobs_units_apply")
+        self.assertIn("-e jobs_units_apply=true", s)
+        self.assertIn("-e jobs_units_prune=true", s)
+        self.assertNotIn("jobs_units_prune",
+                         mod.fix_command("other.yml", "h", "v"))
+
+
 if __name__ == "__main__":
     unittest.main()
