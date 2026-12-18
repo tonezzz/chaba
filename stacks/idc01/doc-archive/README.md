@@ -18,7 +18,7 @@ see `drive_client.py` (factored from `scripts/gdrive-archive.py`).
 | `doc-archive.service` | systemd **user** unit (venv + uvicorn) |
 | `doc-archive.container` | rootless-podman quadlet alternative (host net) |
 | `Dockerfile` | image for the quadlet (`localhost/doc-archive`) |
-| `deploy.sh` | copies source + unit to idc03, builds venv, enables service |
+| `deploy.sh` | **superseded** by `ansible/playbooks/deploy-doc-archive.yml` — kept for reference only |
 | `doc-archive.env.example` | env template → `~/.config/secrets/doc-archive.env` |
 | `tests/` | pytest suite; Drive + MDDB fully mocked |
 
@@ -121,7 +121,22 @@ curl -s http://100.102.134.91:11025/v1/archive \
 | `GMAIL_LIST_MAX` | `50` | cap on `/v1/gmail/messages` `limit=` |
 | `GMAIL_TEXT_MAX_BYTES` | `65536` | cap on decoded body in `?full=true` |
 
-## Deploy (review first — not yet run)
+## Deploy
+
+Canonical actuator: `ansible/playbooks/deploy-doc-archive.yml` (registered
+in `scripts/ops/converge-check.py` — daily `--check` drift detection,
+apply-gated restart):
+
+```bash
+ansible-playbook ansible/playbooks/deploy-doc-archive.yml --limit idc03 --check --diff
+ansible-playbook ansible/playbooks/deploy-doc-archive.yml --limit idc03 -e doc_archive_apply=true
+```
+
+`deploy.sh` below is superseded (manual scp+ssh; it once left
+`gmail_client.py` undeployed for 3 days — DEV-0109/OPS-0113). Kept for
+reference; do not run for routine deploys.
+
+Manual fallback only:
 
 1. Copy `[gdrive]` rclone.conf creds to idc03 (design doc §4, option a).
 2. `install -m600 doc-archive.env.example ~/.config/secrets/doc-archive.env`

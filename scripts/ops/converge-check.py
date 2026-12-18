@@ -166,6 +166,15 @@ CONVERGES = [
     ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # deploy-doc-archive.yml converges the doc-archive service sources +
+    # user unit on idc03 (stacks/idc01/doc-archive -> ~/.local/share/
+    # doc-archive). File copies are the converge; the service RESTART is
+    # gated on doc_archive_apply and only fires when sources/unit
+    # changed — restart tasks classify unsafe for auto-apply, so daily
+    # drift detection reports and a dispatch/human applies. Codified
+    # 2026-12-18 (card ansible-doc-archive-deploy-playbook, replaces the
+    # manual deploy.sh that left ADA-2590's gmail door undeployed 3d).
+    ("playbooks/deploy-doc-archive.yml", "idc03", "doc_archive_apply"),
     # deploy-devin-mcp-config.yml converges ~/.config/devin/mcp_config.json
     # onto ssot.mcp.yml via generate-mcp-config.py + mcp-config-merge.py
     # (live secrets preserved onto <PRIVATE_> placeholders; live-only
