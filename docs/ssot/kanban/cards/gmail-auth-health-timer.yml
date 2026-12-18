@@ -1,7 +1,7 @@
 id: gmail-auth-health-timer
 title: Daily gmail/google OAuth token health-check timer (tony-dell)
 column: backlog
-updated: 2026-12-15 18:09
+updated: 2026-12-18 17:17
 brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
   so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
   jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
@@ -16,3 +16,9 @@ comms:
 - at: 2026-12-15 18:09
   from: tony
   text: card captured via board-api
+- at: 2026-12-18 17:17
+  from: devin
+  text: 'SUPERSEDED by gmail-token-watch (card gmail-oauth-token-expires-every-7-days-t-a91796, merged 345af4ae):
+    scripts/ops/gmail-token-watch.py now probes refresh grant + gmail profile whoami daily on BOTH token hosts (idc03
+    06:50, tony_dell 06:55), state-tracks last_ok_at + 7d consent-age fuse + blind window, alerts via deduped board-api
+    /inbox. Timers installed+active on both hosts 2026-12-18. Safe to close as superseded.'
