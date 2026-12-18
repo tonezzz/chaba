@@ -1,7 +1,7 @@
 id: gdrive-s2g-mirror-copies-only-latest-sna-ab6210
 title: gdrive s2g mirror copies only latest snapshot — home tier (65G) never leaves sdb
 column: doing
-updated: 2026-12-18 16:35
+updated: 2026-12-18 16:36
 brief: 'Found during backup-second-copy-sdb (OPS-2402): restic-gdrive-mirror leg S2G runs `restic copy latest` per
   repo — latest always resolves to the DAILY critical snapshot (03:30), so the weekly home snapshot (Sun 02:00,
   ~65GiB = all of $HOME minus excludes) is NEVER mirrored to rclone:gdrive:chaba-restic/tony-dell. Same reason dell-restic-offsite-copy
@@ -62,6 +62,16 @@ comms:
 - at: 2026-12-18 16:35
   from: mn01
   text: claimed
+- at: 2026-12-18 16:36
+  from: chaba
+  text: started devin-task-20261218-163557-verify-on-tony-dell-restic-r-r on mn01 (dispatch)
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gdrive-dr-backup-tier] FOLLOW-UP FIX (found during idc02-disk card probe
+    ~20:10; [backup-second-copy-sdb] primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [backup-second-copy-sdb]
+    primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [gdrive-dr-backup-tier] Night-1 verification + fixes:
+    mirror completed 08:25 fai; [gdrive-dr-backup-tier] SCOPE ADDITION (2026-12-12, Tony): mirror EVERYTHING to
+    ; [gdrive-mirror-staging-orphan-accumulation] primer injected 8'
 action:
   type: dispatch
   status: running
@@ -71,5 +81,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261218-163557-verify-on-tony-dell-restic-r-r
 claim:
   since: 2026-12-18 16:35
+  session: 20261218-163557-verify-on-tony-dell-restic-r-r
