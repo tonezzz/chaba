@@ -1,7 +1,7 @@
 id: deploy-map-conformance-report
 title: Daily deploy-map conformance report — catch the service a deploy would silently skip
-column: doing
-updated: 2026-12-18 14:49
+column: backlog
+updated: 2026-12-18 14:50
 brief: The Ada-1756 deploy skipped Michael's live instance on two consecutive runs while exiting 0, because deploy-ada.sh's
   idc03 unit map named ada-ha-michael (which does not exist there) and omitted ada-ai-kraut (:8003), ada-ha-ada
   (:8006), ada-chaba (:8008) and the mn Telegram relay. Nobody compares a deploy map to systemctl reality, so map
@@ -112,19 +112,26 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261218-144854-goal-one-daily-read-only-repor no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-18 14:50
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797578748
+  status: queued
+  queued_at: 1797580207
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: con01
   repo: chaba
   attempts: 1
-  task_id: 20261218-144854-goal-one-daily-read-only-repor
   sweep:
     stale_running: 2026-12-18 14:49
+    zero_commit: 2026-12-18 14:50
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
 claim:
   since: 2026-12-18 14:48
-  session: 20261218-144854-goal-one-daily-read-only-repor
