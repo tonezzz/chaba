@@ -1,7 +1,7 @@
 id: daily-trading-loop-phase-2-intraday-trac-d39c3e
 title: Daily trading loop Phase 2 — intraday tracking vs plan (~12:45/16:00 ICT)
-column: doing
-updated: 2026-12-18 20:32
+column: done
+updated: 2026-12-18 20:39
 tags:
 - trading-strategy-eval
 - daily-loop
@@ -28,12 +28,15 @@ spec: 'Continuation of OPS-2640 Phase 1 (merged: daily_loop.py brief+reconcile, 
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   queued_at: 1797598468
   runner: con01
   repo: chaba
   attempts: 1
   task_id: 20261218-200835-continuation-of-ops-2640-phase
+  sweep:
+    stale_running: 2026-12-18 20:33
+  verified: true
 ref: OPS-2645
 comms:
 - at: 2026-12-16 10:03
@@ -101,6 +104,38 @@ comms:
     deviations at |unreal|>=5%/|day|>=4%/|fill-vs-assumed|>=2%/invalidation, material-sig episode throttle for ChabaGold+/publish
     (quiet stays journal+marks+wiki). ssot.jobs.yml + rendered units committed; timers ACTIVE on tony-dell (midday
     next 12:49 ICT, close next 16:04 ICT) with p'
+- at: 2026-12-18 20:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-200835-continuation-of-ops-2640-phase no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'merge-sweep: merged 2bbd7ca6 (dispatch/20261218-200835-continuation-of-ops-2640-phase from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-200835-continuation-of-ops-2640-phase.md)
+    — auto-closed'
+- at: 2026-12-18 20:34
+  from: local
+  text: 'pub milestone: card verified: daily-trading-loop-phase-2-intraday-trac-d39c3e on idc03 — merged 2bbd7ca6
+    (dispatch/20261218-200835-continuation-of-ops-2640-phase from con01) -> origin/master — verified — auto- — merged
+    2bbd7ca6 (dispatch/20261218-200835-continuation-of-ops-2640-phase from con01) -> origin/master — verified —
+    auto-closed [evt-7b191bb426d8f5ea]'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-200835-continuation-of-ops-2640-phase,
+    branch dispatch/20261218-200835-continuation-of-ops-2640-phase on con01'
+- at: 2026-12-18 20:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:39
+  from: chaba
+  text: pushed dispatch/20261218-200835-continuation-of-ops-2640-phase to origin
+- at: 2026-12-18 20:39
+  from: chaba
+  text: dispatch/20261218-200835-continuation-of-ops-2640-phase already in origin/master (ancestor check after merge
+    failure)
 claim:
   since: 2026-12-18 20:07
-  session: 20261218-200835-continuation-of-ops-2640-phase
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 20:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-200835-continuation-of-ops-2640-phase.md

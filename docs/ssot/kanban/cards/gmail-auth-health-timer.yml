@@ -1,7 +1,7 @@
 id: gmail-auth-health-timer
 title: Daily gmail/google OAuth token health-check timer (tony-dell)
-column: backlog
-updated: 2026-12-18 20:21
+column: doing
+updated: 2026-12-18 20:44
 brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
   so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
   jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
@@ -46,10 +46,35 @@ comms:
 - at: 2026-12-18 20:21
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:39
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 20:39
+  from: chaba
+  text: started devin-task-25691218-203949-daily-gmail-google-oauth-token on tony-dell (dispatch)
+- at: 2026-12-18 20:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): Sibling cards overlap: gmail-auth-health-timer (backlog) is superseded by
+    this j; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; [gmail-oauth-token-expires-every-7-days-t-a91796]
+    primer injected 8 lesson(s): S; [gmail-oauth-token-expires-every-7-days-t-a91796] primer injected 8 lesson(s):
+    T; Card specs age fast: ansible-disk-headroom/ansible-fleet-services were listed as; jobs-units-converge.yml
+    (landed same day) auto-installs commi'
+- at: 2026-12-18 20:44
+  from: devin
+  text: 'dispatch started — gmail leg already covered by gmail-token-watch (merged 345af4ae, live both hosts). Residual
+    gap: calendar leg (google-calendar-auth.py --check) has NO watch — ada-google-calendar-token died twice pre-publish.
+    Plan: extend gmail-token-watch.py with a calendar service preset + declare google-calendar-token-watch on the
+    4 verified token hosts (tony-dell, mn01, tony-omen, idc03).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797600002
   lane: devin
   lane_source: kw
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-203949-daily-gmail-google-oauth-token
+claim:
+  since: 2026-12-18 20:39
+  session: 25691218-203949-daily-gmail-google-oauth-token
