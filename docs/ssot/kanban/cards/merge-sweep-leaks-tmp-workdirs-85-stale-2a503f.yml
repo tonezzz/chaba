@@ -1,7 +1,7 @@
 id: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
 title: merge-sweep leaks /tmp workdirs — 85 stale dirs ~35G filled idc03 to 100%
-column: review
-updated: 2026-12-18 09:44
+column: done
+updated: 2026-12-18 09:49
 priority: high
 spec: '2026-12-18: idc03 disk hit 100% — /tmp held 85 merge-sweep-XXXXXXXX dirs (~600-760M each, ~35G total), newest
   12-15, oldest 12-05. merge-sweep job (kanban-commit related?) creates temp workdirs and does not clean on crash/exit.
@@ -86,7 +86,11 @@ action:
   task_id: 25691218-092906-2026-12-18-idc03-disk-hit-100-
   result: 'exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-092906-2026-12-18-idc03-disk-hit-100-.service:
     Consumed 2min 29.190s CPU time over 7min 59.049s wall clock time, 1.6G memory peak, 19.4M memory swap peak.'
-  verified: false
+  verified: true
 claim:
   since: 2026-12-18 09:28
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 09:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-092906-2026-12-18-idc03-disk-hit-100-.md
