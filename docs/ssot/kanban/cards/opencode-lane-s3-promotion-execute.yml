@@ -1,7 +1,7 @@
 id: opencode-lane-s3-promotion-execute
 title: 'Execute decision C: promote opencode lane S0→S3 for free read-only/report dispatch'
 column: doing
-updated: 2026-12-18 17:55
+updated: 2026-12-18 17:56
 priority: high
 tags:
 - dispatch
@@ -203,6 +203,10 @@ comms:
     (e) fleet map confirmed: idc02 is the ONLY staged free_lane host (STAGED_LANE_HOST=idc02 + prepare_profile_dispatch
     HOST==idc02; tony-dell has no lane state). (b-d) NOT advanced: epoch-7 climb ran on idc02 10:52-10:55Z during
     this sessio'
+- at: 2026-12-18 17:56
+  from: devin
+  text: 'raised request 7-qualification-epochs-on-idc02-all-fail-afcfd1: 7 qualification epochs on idc02 all failed
+    today (6x requalify + epoch-7 just poisoned on missing_artifact x3 across thr'
 action:
   type: dispatch
   status: running
@@ -227,3 +231,18 @@ action:
 claim:
   since: 2026-12-18 17:50
   session: 20261218-175130-tony-decided-option-c-on-openc
+requests:
+- id: 7-qualification-epochs-on-idc02-all-fail-afcfd1
+  ask: 7 qualification epochs on idc02 all failed today (6x requalify + epoch-7 just poisoned on missing_artifact
+    x3 across three different free-tier models). S1+ also requires your watched canary and the runner is quiesced.
+    How should this card proceed?
+  status: open
+  at: 2026-12-18 17:56
+  from: devin
+  options:
+  - Hold card — you are driving the re-pilot on idc02; a later dispatch verifies + continues once a climb lands
+  - Keep auto-retrying dispatches to drive S0-S3 (will keep poisoning until a free-tier model passes fixtures)
+  - Relax S0 fixture contracts or admit a paid model for qualification, then re-dispatch
+  - You complete S1 watch + promotion manually; card becomes verify-only
+  suggested: Hold card — you are driving the re-pilot on idc02; a later dispatch verifies + continues once a climb
+    lands
