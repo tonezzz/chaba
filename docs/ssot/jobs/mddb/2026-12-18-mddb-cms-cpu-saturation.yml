@@ -77,15 +77,22 @@ applied:
     at dispatch end — see verification)."
 
 verification:
-  - "Before: podman stats mddb-cms 122.48% CPU, load 5.65/6.80/6.66 on
-    4 cores (18:38). After restart + TTL: watch podman stats +
-    'database statistics computed' journal cadence — expect one walk
-    post-boot then silence for ~1h, CPU settling to single digits
-    outside the hourly 5-min walk."
-  - "Embed path: curl -X POST http://100.102.134.91:11436/api/embed
-    {'model':'bge-m3','input':'test'} -> 200 in 3.4s (18:41)."
-  - "journalctl --user-unit=mddb-backup.service --since 18:45 for the
-    catch-up run result; ~/mddb-backups/ for new artifacts."
+  - "APPLIED + VERIFIED: journal 18:51:59 'database statistics computed
+    took=6m2s nextAfter=1h0m0s' — TTL live; stats refresh capped ~6min/h
+    vs continuous before. mddb-cms restarted 18:43:18, serving 18:44:06,
+    /v1/health 200."
+  - "mddb-ops-daily-restart re-run 18:43:26 -> status=0/SUCCESS,
+    :11026/health 200."
+  - "mddb-backup catch-up run (started 18:45:15, still in flight at
+    ~19:15): leader 2.1G verified 18:54, ops 1.1G verified 19:06, cms
+    leg in server-side integrity check (~11G staged). Disk 63-66%."
+  - "Embed path at 18:41: manual POST :11436/api/embed -> 200 in 3.4s;
+    shim /health primary consec=0. Residual intermittent 504s = fleet
+    embed-capacity saturation on tony-omen, upstream-bound."
+  - "CPU caveat: ~100% mddb-cms during 18:44-19:15+ is the backup's
+    in-server integrity check + embed catch-up, NOT stats — next stats
+    walk eligible ~19:52. Post-backup settle expected well below the
+    old ~1-core floor."
 
 followups:
   - "mddb code: collection-scoped embed policy (e.g. collection config
