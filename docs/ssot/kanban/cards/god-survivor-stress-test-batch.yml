@@ -1,0 +1,52 @@
+id: god-survivor-stress-test-batch
+title: Survivor stress-test batch — walk-forward gates, borrow-constrained LS replay, sensitivity, correlation
+column: backlog
+updated: 2026-12-18 15:54
+tags:
+- trading
+- stress-test
+- god-survivors
+spec: 'Backtesting work while forward OOS accumulates. Robustness/stress on EXISTING registry candidates only —
+  NO new variant screens (N=1,119+ DSR bar; expected value of new screens is low until Feb/Mar OOS marks land).
+
+
+  Scope (four analyses, one report docs/reports/god-survivor-stress-2026-12-18.md + JSON artifacts):
+
+
+  1. sector-mom12 gate honesty: the regime6m gate was selected in-sample. Re-evaluate with walk-forward / purged-CPCV:
+  gate-on vs gate-off vs always-on vs a naive always-invested baseline across sub-periods. Report whether the gated
+  edge survives honest OOS-style evaluation or was gate-selection bias. Parameter sensitivity: score lookback 9/12/18m,
+  tercile vs quintile picks — flag if edge exists only at the exact chosen params.
+
+
+  2. sector-mom12-ls borrow realism (de-risks OPS-0100 paper ledger BEFORE it accumulates): (a) breakeven borrow
+  rate — at what annualized short-financing rate does the LS Sharpe edge die? (b) constrained replay using docs/reports/set-ls-short-coverage-monthly.csv:
+  mask short-leg names not in the monthly borrowable set, apply same-sector next-best substitution (the DECIDED
+  expression), re-run net equity/Sharpe. Report expected net Sharpe under real borrow vs the idealized +0.75.
+
+
+  3. vi-quality-value sensitivity: sub-period splits of the 18 quarterly obs, sector/score concentration, sensitivity
+  to PIT universe definition. Flag any single-period or single-name dependence.
+
+
+  4. Survivor correlation: monthly returns of sector-mom12 (live ledger + in-sample), vi-quality-value, mai-dual-momentum
+  proxy — correlation matrix + combined-portfolio Sharpe. Are the 3 survivors actually diversifying?
+
+
+  Constraints: read-only research; reuse existing scripts (experiments/gold-thb-usd-causality/research/set_sector_ls.py,
+  set_ls_short_coverage.py, sector paper tooling); frozen rules — do NOT retune parameters to improve results, sensitivity
+  is measurement not optimization; cite data sources; where data is missing say so.
+
+
+  Done when: report + artifacts landed, each analysis ends in a one-line verdict (robust / fragile / biased / insufficient-data),
+  and registry status_reason fields updated ONLY if a verdict materially changes a candidate (e.g. LS collapses
+  under borrow constraint -> flag on card for Tony, do not unilaterally reject).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+ref: OPS-0112
+comms:
+- at: 2026-12-18 15:54
+  from: tony
+  text: card captured via board-api
