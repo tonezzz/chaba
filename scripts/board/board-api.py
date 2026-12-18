@@ -5077,6 +5077,13 @@ def do_wiki_page(body: dict, frm: str) -> dict:
         raise ValueError("wikitext required")
     if len(text) > WIKI_PAGE_TEXT_MAX:
         raise ValueError(f"wikitext over {WIKI_PAGE_TEXT_MAX} chars")
+    markers = body.get("markers")
+    if markers is not None and (
+            not isinstance(markers, list) or len(markers) > 20
+            or any(not isinstance(m, str) or not m.strip()
+                   or len(m) > 300 for m in markers)):
+        raise ValueError("markers must be a list of <=20 non-empty "
+                         "strings (<=300 chars each)")
     env, api_url = _wiki_env()
     opener = urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(CookieJar()))
@@ -5109,8 +5116,21 @@ def do_wiki_page(body: dict, frm: str) -> dict:
         err = result.get("error") or {}
         raise UpstreamError("mediawiki edit failed: " +
                             str(err.get("info") or edited or result)[:300])
+    # OPS-2450 non-empty readback: 'edit: Success' proved nothing — the
+    # master trading-eval page was blanked three times by writes that
+    # reported success. Fetch the revision back through the same login
+    # session and require size>0, the submitted wikitext, and any
+    # caller-supplied markers before claiming delivered.
+    try:
+        readback = pub.verify_wiki_readback(
+            lambda p, post=False: _wiki_api_call(api_url, opener, p, post),
+            title=title, revid=edited.get("newrevid"),
+            markers=markers or (), expect_text=text)
+    except pub.WikiReadbackError as e:
+        raise UpstreamError(str(e))
     return {"wiki_title": title, "pageid": edited.get("pageid"),
             "revid": edited.get("newrevid"),
+            "readback": readback,
             "action": edited.get("result", "").lower(),
             "actor": frm,
             "message": f"wiki page {edited.get('result', '?').lower()}: "

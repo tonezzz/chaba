@@ -624,6 +624,82 @@ class TelegramSink(Sink):
                        if isinstance(r, dict) else "tg"}
 
 
+class WikiReadbackError(DeliveryError):
+    """Post-write readback verification failed — the edit API said
+    Success but the stored revision is empty, missing, or doesn't
+    carry what was sent (card wiki-page-write-readback-verification,
+    OPS-2450: Reports:Trading-Strategy-Evaluation-Program was blanked
+    three times by writes that reported success)."""
+
+
+def verify_wiki_readback(api_call, title: str | None = None,
+                         revid=None, markers=(), expect_text: str | None = None,
+                         min_chars: int = 1) -> dict:
+    """Fetch a wiki page back after a write and prove the stored
+    revision actually landed — the standard non-empty readback every
+    wiki write path must run (OPS-2450).
+
+    `api_call` is the caller's MediaWiki Action-API callable:
+    ``api_call(params: dict, post: bool = False) -> dict`` (the sinks'
+    ``self._api``; board-api adapts ``_wiki_api_call``). Pass `revid`
+    (the edit's newrevid) to pin the check to OUR revision, or `title`
+    to check the page's latest revision. Hard failures raise
+    WikiReadbackError: missing page/revision, size<=0 or blank
+    wikitext, a missing marker substring, or an `expect_text` mismatch
+    (compared with trailing whitespace stripped — MediaWiki stores
+    wikitext verbatim, so a real divergence means the write didn't
+    land as sent). Returns {"title", "pageid", "revid", "size"}.
+    """
+    params = {"action": "query", "prop": "revisions",
+              "rvprop": "content|size", "rvslots": "main",
+              "format": "json"}
+    if revid:
+        params["revids"] = str(revid)
+    else:
+        if not title:
+            raise WikiReadbackError("verify_wiki_readback needs "
+                                    "title or revid")
+        params["titles"] = title
+        params["rvlimit"] = "1"
+    r = api_call(params)
+    pages = (r.get("query") or {}).get("pages") or {}
+    page = next(iter(pages.values()), None)
+    if page is None or "missing" in page:
+        raise WikiReadbackError(
+            f"readback: page {title or revid} missing after write")
+    rev = (page.get("revisions") or [None])[0]
+    if rev is None:
+        raise WikiReadbackError(
+            f"readback: no revision returned for {title or revid}")
+    content = str((rev.get("slots") or {}).get("main", {})
+                  .get("*", "") or "")
+    size = int(rev.get("size") or len(content.encode("utf-8")))
+    got_revid = rev.get("revid", revid)
+    problems = []
+    if size <= 0 or not content.strip():
+        problems.append(f"readback content EMPTY (size={size})")
+    elif len(content) < min_chars:
+        problems.append(
+            f"readback content {len(content)} chars < min {min_chars}")
+    for m in markers:
+        m = str(m)
+        if m and m not in content:
+            problems.append(f"readback marker missing: {m[:80]!r}")
+    if expect_text is not None \
+            and content.rstrip() != str(expect_text).rstrip():
+        problems.append(
+            f"readback wikitext differs from submitted "
+            f"({len(content)} vs {len(str(expect_text))} chars)")
+    if problems:
+        raise WikiReadbackError(
+            f"wiki readback verification failed for "
+            f"{page.get('title') or title or revid}: "
+            + "; ".join(problems))
+    return {"title": page.get("title") or title,
+            "pageid": page.get("pageid"), "revid": got_revid,
+            "size": size}
+
+
 class MediaWikiSink(Sink):
     """Verified-public news adapter for a MediaWiki Action API.
 
@@ -752,15 +828,23 @@ class MediaWikiSink(Sink):
             "action": "query", "meta": "tokens", "format": "json"
         })["query"]["tokens"]["csrftoken"]
         ev = self._prepare_event(ev, title)
+        wikitext = self._wikitext(ev)
         edited = self._api({
-            "action": "edit", "title": title, "text": self._wikitext(ev),
+            "action": "edit", "title": title, "text": wikitext,
             "summary": f"{self.edit_label} {ev['event_id']}",
             "token": csrf, "format": "json"}, post=True).get("edit", {})
         if edited.get("result") not in ("Success", "Nochange"):
             raise DeliveryError("mediawiki edit failed")
+        # OPS-2450: 'edit: Success' is not evidence the page landed —
+        # fetch the revision back and prove it is non-empty and carries
+        # what was sent before reporting delivered.
+        readback = verify_wiki_readback(
+            self._api, title=title, revid=edited.get("newrevid"),
+            markers=[str(ev["event_id"])], expect_text=wikitext)
         return {"ref": f"wiki:{title}",
                 "pageid": edited.get("pageid"),
                 "revid": edited.get("newrevid"),
+                "readback": readback,
                 "action": edited.get("result", "").lower()}
 
 
