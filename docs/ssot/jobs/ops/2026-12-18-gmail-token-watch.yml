@@ -71,8 +71,27 @@ verify: |
     --repo-only 0 fail.
 
 deployment: |
-  Standard job-card path: merge -> chaba-repo-sync on each host ->
-  ansible jobs-units-converge installs+arms the timers. First elapse
-  idc03 ~06:50+5min jitter, tony-dell ~06:55+5min jitter next day.
-  Until installed, jobs-render-drift host-check FAILs on the declared-
-  but-absent unit — expected, converge closes it.
+  INSTALLED + VERIFIED 2026-12-18 (dispatch 20261218-170505, con01):
+  - idc03: units landed ~16:51 via ansible jobs-units-converge post-merge;
+    gmail-token-watch.timer active since 16:52:06, next elapse
+    2026-12-19 06:51:47 +07.
+  - tony_dell: units were still absent at 17:05 (deploy-window skips this
+    card — no verify.deploy_hosts; converge-check would not have run
+    until 07:17 next day). Installed via the sanctioned path:
+    `ansible-playbook playbooks/jobs-units-converge.yml --limit tony-dell
+    -e jobs_units_apply=true` — --check --diff first showed gmail-
+    token-watch.{service,timer} as the ONLY drift (148 timers, 1
+    problem); apply copied both units, daemon-reload, enable --now.
+    Timer active since 17:14:22 +07, next elapse 2026-12-19 06:58:07.
+  - Live probe both hosts: `ok — token refreshes (tonezzzz@gmail.com)`,
+    rc=0, 0 findings.
+  - Simulated expiry (bogus refresh_token/token_uri copy, con01):
+    FINDING token-dead [high], rc=1; missing file -> token-missing
+    [high], rc=1; --selftest 6/6.
+  - jobs-render-drift --hosts tony_dell,idc03: zero findings for
+    gmail-token-watch. (30 pre-existing orphan-unit FAILs on those
+    hosts — units for jobs moved off dell/idc03, e.g. gmail-mail-watch,
+    mail-finance-digest, report-ledger-nightly — unrelated to this
+    card; orphan prune stays opt-in via jobs_units_prune.)
+  First scheduled elapse: idc03 06:50+jitter, tony_dell 06:55+jitter
+  on 2026-12-19; persistent=true catches up if the host was off.
