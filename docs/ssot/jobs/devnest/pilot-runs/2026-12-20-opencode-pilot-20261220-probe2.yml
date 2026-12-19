@@ -1,0 +1,49 @@
+title: OpenCode lane pilot 1/3 (retry) — read-only host health probe,
+  PASS gate / closeout held on stage-floor bug
+run_record: >-
+  OPS-2747 lane pilot, card opencode-pilot-20261220-probe2 (OPS-2793).
+  Same chore as the failed probe card with model repinned to
+  litellm/gemini-3.5-flash-lite. Envelope stage declared S1 (floor
+  semantics) while the lane sits at S3 — admit+verify passed, closeout
+  held on metric.stage mismatch (see report + bug card).
+card_id: opencode-pilot-20261220-probe2
+pilot_class: readonly-report-lesson-update
+executor: opencode
+model: litellm/gemini-3.5-flash-lite
+prompt_at: '2026-12-19T18:31:38Z'  # run.json metric.at
+session_start: '2026-12-20T01:31:36+07:00'
+session_end: '2026-12-20T01:31:53+07:00'
+wall_time_s: 17  # unit wall; agent wall_s=14.2
+tokens_in: 44515
+tokens_out: 375
+tokens_cache_read: 39858
+litellm_spend_delta_usd: 0.015960  # SpendLogs chaba key, window
+  # 18:31:30-18:32:30Z, 4 calls, 86,272 total_tokens
+litellm_note: >-
+  run.json provider_cost_usd=0.004601 excludes cache-read billing;
+  SpendLogs spend is the authoritative gateway list-price number.
+gate_result: >-
+  pass — held-out verifier 12/12 checks true (required fields,
+  read_only, host==target_host idc02, disk/mem/cpu/load sanity,
+  failed_units list, uptime). artifact landed
+  evals/opencode-lane/out/opencode-pilot-20261220-probe2.json.
+human_intervention_min: 0
+merge_success: >-
+  held — "staged profile closeout held: metric differs from the frozen
+  executor identity". OPS-2626 floor semantics: metric.stage records
+  the admitted lane stage (S3), env.stage is the floor (S1); the
+  closeout equality check predates the floor change. Branch
+  dispatch/opencode-pilot-20261220-probe2-1797705088 local on idc02;
+  artifact is under gitignored evals/*/out/ (lane artifacts are
+  worktree evidence, not merge content — by design).
+escalation: none
+cost_per_passed_gate_usd: 0.015960  # this run alone; see report table
+attempt2: >-
+  merge-sweep retry 2026-12-20 01:36-01:37 +07 (task
+  opencode-pilot-20261220-probe2-1797705391): gate pass again,
+  unit wall 12s, agent wall 9.9s, SpendLogs window
+  18:36:40-18:36:50Z = 4 calls / 86,268 tok / $0.015950. Same
+  closeout hold; card then failed on merge-sweep zero-commit
+  (attempts=2, dead).
+verified_note: card column=backlog, verified=False, action.status=failed
+  (closeout hold + zero-commit merge-sweep), action.result exit=0.

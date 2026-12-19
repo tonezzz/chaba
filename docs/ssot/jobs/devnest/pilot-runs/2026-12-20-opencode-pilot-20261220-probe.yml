@@ -1,0 +1,38 @@
+title: OpenCode lane pilot 1/3 — read-only host health probe (attempt 1,
+  infra failure)
+run_record: >-
+  OPS-2747 lane pilot, card opencode-pilot-20261220-probe. Author-staged
+  lane_envelope pinned model=litellm/agent-local — disabled:true in the
+  idc02 opencode provider map -> provider.no-route before any model
+  call. Two dispatch attempts (00:58 + 01:29 +07), identical failure.
+  Superseded by opencode-pilot-20261220-probe2 (litellm/gemini-3.5-flash-lite).
+card_id: opencode-pilot-20261220-probe
+pilot_class: readonly-report-lesson-update  # nearest Oct-26 class; read-only probe
+executor: opencode
+model: litellm/agent-local  # DISABLED in provider map — see notes
+prompt_at: '2026-12-19T17:58:25Z'  # taskdir meta.json started_at (attempt 1)
+session_start: '2026-12-20T00:58:25+07:00'
+session_end: '2026-12-20T01:29:51+07:00'  # attempt 2 unit exit
+wall_time_s: 15   # attempt 2 unit wall; attempt 1 ~16s — both died pre-inference
+litellm_spend_delta_usd: 0.0  # provider.no-route — zero gateway calls
+litellm_note: >-
+  SpendLogs (idc02 litellm-db, chaba virtual key) shows no rows in the
+  run windows — opencode never reached the gateway.
+tokens_in: 0
+tokens_out: 0
+gate_result: >-
+  fail — missing_artifact. run.json metric: input_tokens=0,
+  output_tokens=0, wall_s=5.8, failure_reason=missing_artifact,
+  provider_error event {"type":"provider.no-route","message":"Model
+  unavailable: litellm/agent-local"} in events.jsonl.
+merge_success: >-
+  no — card held after attempt cap; no branch content (zero-diff run).
+human_intervention_min: ~10  # diagnosis + card replacement design
+escalation: manual  # envelope model repinned by hand to gemini-3.5-flash-lite
+root_cause: >-
+  litellm/agent-local is disabled:true in ~/.config/opencode/opencode.json
+  providers.litellm.models on idc02 AND con01 — yet it is the compiled
+  LANE_MODELS default for free_lane (OPS-1363). Every free_lane envelope
+  without an explicit action.model override dies provider.no-route.
+verified_note: >-
+  failure is honest data, not false-done — the lane contract held.
