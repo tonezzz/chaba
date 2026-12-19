@@ -1,7 +1,7 @@
 id: fleet-vitals-mddb-collection-growth
 title: 'Fleet vitals: track per-collection mddb sizes; flag >20%/week growth'
-column: doing
-updated: 2026-12-19 10:35
+column: done
+updated: 2026-12-19 10:39
 brief: Disk% is the symptom — mddb-cms grew 11G->74G in ~5 weeks silently before idc03 hit 100%. Host-vitals (SYS-0003,
   shipped) probes disk/mem/load but not mddb collection sizes.
 priority: medium
@@ -171,7 +171,7 @@ comms:
     deltas and a ''! mddb growth warn:'' finding over 5G/wk or 20%'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797649794
   task_class: report_triage
   executor: claude
@@ -189,6 +189,10 @@ action:
     clock time, 168M memory peak.'
   runner: mn01
   task_id: 20261219-103029-extend-the-host-vitals-probe-a
+  verified: true
 claim:
   since: 2026-12-19 10:29
-  session: 20261219-103029-extend-the-host-vitals-probe-a
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:39
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-103029-extend-the-host-vitals-probe-a.md
