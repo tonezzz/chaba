@@ -9,9 +9,11 @@ BEFORE first score:
                              (idx-set50/idx-set100/idx-mai + basket-ew)
   * trend-donchian-index    — T4 index-only alias (shares T1 index cells)
   * trend-regression-channel— T2 OLS regression channel pullback-to-mean
-  * trend-pivot-trendline   — T3 PHASE-2 GATED: intentionally NOT
-                             implemented here; do not add without a
-                             phase-2 re-freeze.
+  * trend-pivot-trendline   — T3 PHASE-2 GATED: canonical cell
+                             implemented for phase-2 (card
+                             trading-trendline-phase2-t3-sensitivities,
+                             gate met 2026-12-19); retest entry remains
+                             a declared variant, not scored.
 
 Frozen rules live in the registry entries — this script is the
 reference implementation. Any rule change requires re-registration;
@@ -79,6 +81,8 @@ T1_EXITS = ("donchian-low-10", "donchian-low-20", "atr-trail-3")
 T1_EXIT_M = {"donchian-low-10": 10, "donchian-low-20": 20}
 T2_L = (20, 60)
 REG_K = 2.0                     # channel half-width in residual sigmas
+T3_FRAC = 2                     # 5-bar fractal pivot (i-2..i+2)
+T3_ANCHOR = 2                   # last-2 confirmed pivot lows
 NW_LAG = 5                      # Newey-West lag for daily active-return t
 
 
@@ -231,6 +235,91 @@ def regchannel_position(close, L, start=None):
                 trades.append({"date": str(d.date()), "side": "SELL",
                                "px": round(float(px), 4)})
         pos.iloc[i] = state
+    return pos, trades
+
+
+def pivot_trendline_position(df, start=None):
+    """Frozen T3 canonical rules -> position Series + trade list.
+
+    df: OHLC frame (index legs only per freeze). Canonical cell =
+    5-bar fractal (frac=2) x last-2-pivot anchor x break entry x
+    pivot-low exit:
+
+    * pivot low at bar i CONFIRMED at close i+2 when low_i < low_j
+      for all j in [i-2, i+2], j != i (strict; NaN comparisons fail
+      -> not a pivot). Only confirmed pivots are usable — pivot at
+      bar i enters the usable set at bar i+2 (no lookahead).
+    * anchor = straight line through the two most recent confirmed
+      pivot lows; valid only when its slope > 0; evaluated by
+      extension at bar t.
+    * entry (canonical break): flat -> long at close t when
+      close_t > trendline_value_t.
+    * exit: long -> flat at close t when close_t < most recent
+      confirmed pivot low.
+
+    start: window start — the state machine is FLAT before it (repo
+    convention: position state resets at the scoring window; pivots
+    still use full-history bars for warmup). The retest entry is a
+    declared variant, NOT implemented here.
+    """
+    c = df["close"].astype(float)
+    lo = df["low"].astype(float)
+    n = len(df)
+    f = T3_FRAC
+    lows = lo.values
+    closes = c.values
+    idx = df.index
+    # confirmed pivot lows over FULL history: (bar_i, low_i, confirm_i)
+    piv_bar, piv_low, piv_conf = [], [], []
+    for i in range(f, n - f):
+        li = lows[i]
+        if not np.isfinite(li):
+            continue
+        ok = True
+        for j in range(i - f, i + f + 1):
+            if j == i:
+                continue
+            if not (li < lows[j]):
+                ok = False
+                break
+        if ok:
+            piv_bar.append(i)
+            piv_low.append(float(li))
+            piv_conf.append(i + f)
+    pos = pd.Series(0, index=df.index, dtype=int)
+    trades = []
+    state = 0
+    start_ts = pd.Timestamp(start) if start else None
+    usable = []                      # confirmed (bar_i, low_i), bar order
+    pi = 0
+    npiv = len(piv_bar)
+    for t in range(n):
+        while pi < npiv and piv_conf[pi] <= t:
+            usable.append((piv_bar[pi], piv_low[pi]))
+            pi += 1
+        if start_ts is not None and idx[t] < start_ts:
+            pos.iloc[t] = 0
+            continue
+        px = closes[t]
+        if not np.isfinite(px):
+            pos.iloc[t] = state
+            continue
+        if state == 0:
+            if len(usable) >= T3_ANCHOR:
+                (i1, l1), (i2, l2) = (usable[-T3_ANCHOR], usable[-1])
+                slope = (l2 - l1) / (i2 - i1)
+                if slope > 0 and px > l2 + slope * (t - i2):
+                    state = 1
+                    trades.append({"date": str(idx[t].date()),
+                                   "side": "BUY",
+                                   "px": round(float(px), 4)})
+        else:
+            if px < usable[-1][1]:
+                state = 0
+                trades.append({"date": str(idx[t].date()),
+                               "side": "SELL",
+                               "px": round(float(px), 4)})
+        pos.iloc[t] = state
     return pos, trades
 
 
