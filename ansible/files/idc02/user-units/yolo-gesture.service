@@ -1,0 +1,32 @@
+[Unit]
+Description=YOLO hand-pointer — gesture uplink (screen 0) -> vcast screen room (rebuild card rebuild-gesture-control-using-yolo-83cf4a)
+After=network-online.target
+
+[Service]
+Type=simple
+# hand detector: single-class "hand" yolov8n (Bingsu/adetailer, vendored in
+# experiments/ultralytics-yolo-ha/hand_yolov8n.pt)
+Environment=YOLO_MODEL=hand_yolov8n.pt
+# frame source: input-bridge (idc03 relay) latest screen-0 frame, meta=1 so
+# the JSON envelope carries the "0:gesture-N" key + ts. No token param —
+# newest-wins across tokens; non-gesture frames park the detector
+# (YOLO_IDLE_MS) instead of emitting stale pointers.
+Environment=YOLO_FRAME_URL=http://100.102.134.91:3010/frame?screen=0&meta=1
+# pointer output: vcast:auto resolves the target screen from the uplink
+# token (gesture-1 -> screen 1 = vcast-real@1 on this host)
+Environment=POINTER_SINK=vcast:auto
+Environment=INPUT_BRIDGE=http://100.102.134.91:3010
+Environment=YOLO_HOST=127.0.0.1
+Environment=YOLO_PORT=8785
+Environment=YOLO_LOOP_MS=150
+Environment=YOLO_IDLE_MS=60000
+Environment=YOLO_IDLE_POLL_MS=3000
+# knobs: POINTER_CLASSES=hand  POINTER_MIN_CONF=0.35  POINTER_EMIT_MS=100
+#        POINTER_GONE_MS=800   POINTER_FLIP=1 (front-facing phone cam)
+WorkingDirectory=/home/tony/CascadeProjects/chaba/experiments/ultralytics-yolo-ha
+ExecStart=/home/tony/CascadeProjects/chaba/experiments/ultralytics-yolo-ha/run.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
