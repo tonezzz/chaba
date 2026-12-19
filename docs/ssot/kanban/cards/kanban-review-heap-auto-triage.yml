@@ -1,7 +1,7 @@
 id: kanban-review-heap-auto-triage
 title: 'Review-column auto-triage: self-closing job cards, batched digests, disk-alert lane'
 column: review
-updated: 2026-12-19 22:56
+updated: 2026-12-19 23:05
 brief: Review column hit 85 cards (was 68 in ~30min) — almost all machine-filed job-health/regression/drift/disk
   alerts nobody reviews. Real items drown. Producers must file cards that close themselves.
 priority: high
@@ -38,6 +38,8 @@ action:
   result: 'exit=0 ks/25691219-222437-context-verified-2026-12-19-re/transcript.json | devin-task-25691219-222437-context-verified-2026-12-19-re.service:
     Consumed 10min 7.626s CPU time over 28min 17.325s wall clock time, 1.9G memory peak, 1G memory swap peak.'
   verified: true
+  sweep:
+    close_held: 2026-12-19 23:05
 ref: KNB-2760
 comms:
 - at: 2026-12-19 21:00
@@ -146,6 +148,11 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-222437-context-verified-2026-12-19-re,
     branch dispatch/25691219-222437-context-verified-2026-12-19-re'
+- at: 2026-12-19 23:05
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691219-222437-context-verified-2026-12-19-re.md
+    declares not-done/partial: "(4) BACKFILL — auto_done_when stamped retroactively; green j", "DONE WHEN: review
+    column contains only cards needing human j")'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 22:23
