@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
-column: backlog
-updated: 2026-12-19 16:18
+column: doing
+updated: 2026-12-19 16:23
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-co
   --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1526
 comms:
-- at: 2026-12-16 06:26
-  from: chaba
-  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
-    review. /action do=retry re-arms it.
 - at: 2026-12-16 06:26
   from: local
   text: 'pub alert: card fail: timer-alert-idc02-jev-retrain on idc03 — retry-cap auto re-arms exhausted (2/2) —
@@ -709,19 +705,22 @@ comms:
 - at: 2026-12-19 16:18
   from: tony
   text: queued for processing
+- at: 2026-12-19 16:23
+  from: tony-dell
+  text: claimed
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
   is verified when the failure cause is identified and documented in the card comments, or the service is successfully
   fixed and verified running.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits
     supervised runs only (unattended:false) | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797649772.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin'
@@ -735,8 +734,9 @@ action:
   result: 'exit=0 rted: ~/.local/share/devin-dispatch/tasks/20261219-160804-investigate-the-failure-of-jev/transcript.json
     | devin-task-20261219-160804-investigate-the-failure-of-jev.service: Consumed 5.994s CPU time, 300.9M memory
     peak, 0B memory swap peak.'
+  runner: tony-dell
 claim:
-  since: 2026-12-19 16:07
+  since: 2026-12-19 16:23
 requests:
 - id: jev-retrain-root-cause-is-confirmed-depl-a0f0bf
   ask: 'jev-retrain root cause is confirmed: deployed script still targets retired idc01; retarget exists as open
