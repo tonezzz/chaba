@@ -5,7 +5,8 @@
            ?auto=1 (unattended display — pair with chrome
                     --autoplay-policy=no-user-gesture-required)
            ?dir=<json> (director poll — page follows {"src"|"tracks","theme"?,"viz"?}
-                    assignments written by senders, e.g. /apps/yt-cache/viz/now.json) */
+                    assignments; canonical /api/input-bridge/viz-now on the relay,
+                    file fallback /apps/yt-cache/viz/now.json) */
 "use strict";
 
 const $ = (id) => document.getElementById(id);

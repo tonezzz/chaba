@@ -11,7 +11,8 @@
 #
 # Usage:
 #   publish-viz-media.sh <file> [name]        # -> yt-cache/viz/<name>
-#   publish-viz-media.sh --now <file.json>    # -> yt-cache/viz/now.json (director)
+#   publish-viz-media.sh --now <file.json>    # -> yt-cache/viz/now.json (file-based director;
+#                                             #    canonical send is scripts/viz/send-viz.sh -> POST /api/input-bridge/viz)
 set -euo pipefail
 
 DELL="${VIZ_DELL:-tony-dell}"

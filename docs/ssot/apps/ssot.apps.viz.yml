@@ -13,7 +13,7 @@ sections:
       - label: Mix mode (pre-rendered + live)
         text: "Point ?src= at an MP4 rendered by scripts/viz/render-music-video.sh (ffmpeg showwaves+showspectrum, ~1.7x realtime 1080p30 on omen CPU) — the page plays the video AND overlays the live reactive canvas on top. ?viz=0 gives the clean rendered video."
       - label: Director mode (?dir=)
-        text: "Display pages poll a JSON assignment every 4s and follow it — the 'send to screen' channel. Write {\"src\":\"...\"} or {\"tracks\":[...],\"theme\":\"wave\",\"viz\":true} to e.g. /apps/yt-cache/viz/now.json via scripts/viz/publish-viz-media.sh --now; every paired display switches within ~4s. Same assignment is ignored (no restart loop)."
+        text: "Display pages poll a JSON assignment every 4s and follow it — the 'send to screen' channel. Canonical: POST /api/input-bridge/viz {src|tracks,theme?,viz?} on the relay (idc03, persisted viz-now.json) via scripts/viz/send-viz.sh; displays launched with ?dir=/api/input-bridge/viz-now follow it. File fallback: ?dir=/apps/yt-cache/viz/now.json written by publish-viz-media.sh --now. Same assignment is ignored (no restart loop)."
       - label: Unattended display
         text: "?auto=1 skips the tap-to-start gate. Pair with chrome --autoplay-policy=no-user-gesture-required --start-fullscreen (or --kiosk) for a zero-touch screen. Voice still needs a real user gesture/browser support — degrade gracefully to buttons."
   - title: URL params
@@ -41,7 +41,7 @@ sections:
       - label: vcast (managed)
         text: "Pair the PC browser as a vcast screen once, then POST /api/input-bridge/pub {screen:N,msg:{type:'nav',url:'...viz?...'}} — caveat: viz inside the vcast iframe may need one tap for audio; director mode is top-level and avoids this."
       - label: Phone trigger
-        text: "chaba-phone -> board-api comment/phone-cmd or a future app button writes now.json via publish-viz-media.sh --now (ssh to tony-dell or direct scp to the cache dir)."
+        text: "chaba-phone -> Termus curl POST /api/input-bridge/viz (tailnet) or send-viz.sh from any checkout — one call updates every ?dir= display; a future phoneapp button wraps the same POST."
   - title: Files
     icon: "🗂️"
     layout: list
