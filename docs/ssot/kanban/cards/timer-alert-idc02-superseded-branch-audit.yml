@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: doing
-updated: 2026-12-19 12:04
+updated: 2026-12-19 12:07
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-13 07:02) of `superseded-branch-audit.service` on `idc02` re
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: AUD-2246
 comms:
-- at: 2026-12-14 19:40
-  from: idc02
-  text: claimed
 - at: 2026-12-14 19:40
   from: chaba
   text: started devin-task-timer-alert-idc02-superseded-branch-audit-1797252027 on idc02 (dispatch executor=opencode
@@ -705,6 +702,13 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-timer-alert-idc02-superseded-branch-audit-1797649783
     on con01 — if the work was never pushed it may be gone'
+- at: 2026-12-19 12:07
+  from: devin
+  text: 'ROOT CAUSE (verified 12-19): throughput-vs-timeout, not a hang. 12-13 run burned 25m39s CPU then SIGTERM
+    at TimeoutStartSec=1800. chaba on idc02 audits ~2.5k refs (803 local incl 536 dispatch/*, ~1711 origin heads
+    incl 1496 dispatch/*, 456 remote + 128 local non-ancestor of origin/master) — idc02 is the dispatch executor
+    so its checkout accumulates branches; peers completed with 532-829 total refs. Per-ref cost ~1-4s (measured
+    merge-base 0.77s, merge-tree 0.84s; unmerged refs add per-commit git '
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
