@@ -194,9 +194,15 @@ def collect_key_maps(repo: Path):
 
     gv_dir = repo / ANSIBLE_DIR / "inventory" / "group_vars"
     if gv_dir.is_dir():
-        for f in sorted(gv_dir.glob("*.yml")):
+        # rglob: the canonical ssot_key_map lives in the directory form
+        # group_vars/all/main.yml — a top-level *.yml glob misses it and
+        # every inventory->audit resolution silently falls back to
+        # identity (2026-12-19 ansible-audit-board inv-to-audit /
+        # audit-to-inv FAILs on tony-macbook->macbook).
+        for f in sorted(gv_dir.rglob("*.yml")):
             try:
-                scan_doc(_load_yaml(f), f"group_vars/{f.name}")
+                scan_doc(_load_yaml(f),
+                         f"group_vars/{f.relative_to(gv_dir)}")
             except yaml.YAMLError:
                 continue
 
