@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: doing
-updated: 2026-12-19 22:01
+updated: 2026-12-19 22:05
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -254,6 +254,10 @@ comms:
     (non-generated). Verified against the real incident: flags merge 9172b0a0ed9 dropping d7d3a0e2514 lines (restored-on-tip
     marked correctly), ~8s/scan, zero false positives across ~30h of merges. Reports to board digest card merge-fix-guard
     (created live + incident comment posted, '
+- at: 2026-12-19 22:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-214746-detect-when-a-merge-commit-rev no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -269,6 +273,8 @@ action:
     slot'
   runner: idc02
   task_id: 20261219-214746-detect-when-a-merge-commit-rev
+  sweep:
+    stale_running: 2026-12-19 22:05
 claim:
   since: 2026-12-19 21:47
   session: 20261219-214746-detect-when-a-merge-commit-rev
