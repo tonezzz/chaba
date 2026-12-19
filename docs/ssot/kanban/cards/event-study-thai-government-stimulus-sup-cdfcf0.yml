@@ -1,0 +1,43 @@
+id: event-study-thai-government-stimulus-sup-cdfcf0
+title: 'Event-study: Thai government stimulus/support packages — sector CAR battery'
+column: backlog
+updated: 2026-12-19 16:40
+priority: medium
+tags:
+- research
+- trading
+- event-study
+- thailand
+spec: 'Explore whether Thai government stimulus announcements move sector equities — Tony ask 2026-12-19 (''government
+  support funds and other plans'').
+
+
+  SCOPE (pre-register before measuring): stimulus/fund packages with clear announcement dates 2020-2026 — คนละครึ่ง
+  co-pay phases, digital wallet scheme, EV BOI privileges/subsidies, tourism subsidy packages, co-pay healthcare,
+  SME soft-loan programs. ~10-20 events expected; catalog them in experiments/event-stimulus-th/catalog/events.jsonl
+  with {date, package, beneficiary_sectors, surprise flag}.
+
+
+  HYPOTHESES (per geopolitical-risk-events/HYPOTHESES.md style):
+
+  H1: beneficiary sectors (retail/consumption for co-pay; auto/EV for EV subsidies; tourism for tourism packages)
+  show positive CAR_m5p20 vs matched non-beneficiary sectors; non-beneficiaries ~0.
+
+  H2: effect is announcement-date driven — pre10 leakage check mandatory (stimulus is usually telegraphed → likely
+  surprise:false, measure announcement window only).
+
+  H3: repeated/phased packages show diminishing CAR (market learns the script).
+
+
+  METHOD: reuse experiments/geopolitical-risk-events/event_study.py market-model CAR machinery — SET names vs ^SET.BK
+  market model, windows pre10/day0/m1p1/m5p1/m5p5/m5p20/m5p60; sector peers as controls; placebo = same windows
+  on non-event months.
+
+
+  DONE: per-hypothesis report block (n_events, CAR mean/med/CI per window, exposed-vs-control t, DSR-deflated bar)
+  posted to this card + findings to BEN-2588. Kill criterion: <5 usable events → report inconclusive by construction.'
+ref: OPS-2695
+comms:
+- at: 2026-12-19 16:40
+  from: devin
+  text: card captured via board-api
