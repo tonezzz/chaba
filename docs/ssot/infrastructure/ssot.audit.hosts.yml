@@ -1217,8 +1217,8 @@ hosts:
       # yomi-fetch.timer + yomi-process.timer removed 2026-12-12 —
       # omen yomi stack retired (OPS-2193); canonical timers are the
       # tony-dell user units + idc03 ssot.jobs.yml yomi-* jobs.
-      - {name: runner-agent.service, type: service, scope: user, expected_state: inactive, note: "static unit fired by runner-agent.timer; parked with the disabled timer"}
-      - {name: runner-agent.timer, type: timer, scope: user, expected_state: inactive, note: "disabled on omen; card timer-alert-tony-omen-runner-agent tracks the revival decision"}
+      - {name: runner-agent.service, type: oneshot, scope: user, note: "oneshot claim+execute via runner-agent.timer (enabled+firing — the 'disabled on omen' census was stale, verified live 2026-12-20); OPENCODE_LANES=1 + OPENCODE_BIN=%h/.opencode/bin/opencode via runner-agent.service.d/opencode-lane.conf (deployed 2026-12-20, card ops-opencode-lanes-mn01-omen) — groundwork only: omen is NOT in STAGED_LANE_HOSTS {idc02,con01} and lane stage.json absent (S0), so it holds unstaged free_lane cards for staging and defers lane_envelope claims as non-pool. type:oneshot — legitimately inactive between fires"}
+      - {name: runner-agent.timer, type: timer, scope: user, note: "enabled+firing ~60s cadence (verified live 2026-12-20 — supersedes the stale 'disabled on omen / timer-alert-tony-omen-runner-agent' note; revival evidently landed)"}
       - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: inactive, note: "stopped + disabled 2026-11-26 (job 2026-11-26-openclaw-tg-error-loop.yml); re-enable only with owner approval"}
       - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared here to clear the false 'unexpected running' delta"}
       - {name: gev-workspace-guard.timer, type: timer, scope: user, expected_state: inactive, note: "5min guard — starts gev-workspace only while local X :0 exists; stops it cleanly at the greeter so the Chromium launch stops crash-looping (22k restarts, 2026-12-01). DISABLED on omen since before 2026-12-02 — Tony decided 2026-12-05: stays disabled, card MED-1641 archived; re-enable only on request"}
@@ -1813,7 +1813,8 @@ hosts:
       - {name: log-shipper.timer, type: timer, scope: user}
       - {name: log-shipper-severe.timer, type: timer, scope: user}
       - {name: mn01-canary.timer, type: timer, scope: user}
-      - {name: runner-agent.timer, type: timer, scope: user}
+      - {name: opencode-models-sync.timer, type: timer, scope: user, note: "job:opencode-models-sync (mn01 leg, hourly :53) — declared in ssot.jobs.yml + installed 2026-12-20 (card ops-opencode-lanes-mn01-omen); no --serve-config leg, mn01 runs no opencode-serve"}
+      - {name: runner-agent.timer, type: timer, scope: user, note: "60s claim timer; OPENCODE_LANES=1 + OPENCODE_BIN=%h/.opencode/bin/opencode via runner-agent.service.d/opencode-lane.conf (deployed 2026-12-20, card ops-opencode-lanes-mn01-omen) — opencode-capable groundwork only: mn01 is NOT in STAGED_LANE_HOSTS {idc02,con01} and lane stage.json absent (S0), so it holds unstaged free_lane cards for staging and defers lane_envelope claims as non-pool"}
       - {name: device-telemetry.timer, type: timer, scope: user}
       # 2026-11-24: nest-mgr fleet rollout (stacks/services/nest-mgr) was
       # never declared here — running+active in daily audits since install.
