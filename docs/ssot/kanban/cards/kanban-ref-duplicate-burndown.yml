@@ -1,7 +1,7 @@
 id: kanban-ref-duplicate-burndown
 title: 'Kanban ref duplicates: renumber live cards + scope ref_unique lint to live collisions'
 column: doing
-updated: 2026-12-20 00:38
+updated: 2026-12-20 00:50
 brief: 171 duplicate refs exist across cards+card-archive (allocator fix 67d166a stops NEW ones). Most are done×done
   historical collisions that can never be renamed without falsifying comms citations — the lint should stop warning
   on those while still catching live-card ambiguity.
@@ -106,6 +106,13 @@ comms:
     OPS-2222, OPS-2453 — live card vs done card each). Plan: renumber the 5 live cards via served-checkout hand-fix
     under /tmp/board-api.lock using board-api alloc_ref (proper sequence), add ref admission to /card-set, rescope
     ref_unique lint to live collisions, document in ssot.kanban.yml.'
+- at: 2026-12-20 00:50
+  from: devin
+  text: 'DONE. Enumerated: 20 dup-ref groups in lint scope (card''s 171 was stale), 5 live-involved — all live-vs-done
+    pairs. Renumbered the 5 live cards on idc03 served checkout under /tmp/board-api.lock via alloc_ref: OPS-0011->OPS-2785,
+    OPS-1716->OPS-2786, OPS-1737->OPS-2787, OPS-2222->OPS-2788, OPS-2453->OPS-2789 (commit 93804b5abda; terminal
+    twins untouched). Added /card-set ref admission (CAT-NNNN or next, uniqueness-checked vs live+archive, audited)
+    + board-cli --ref; ref_unique lint now warns only'
 claim:
   since: 2026-12-20 00:30
   session: 25691220-003132-context-verified-2026-12-19-sc
