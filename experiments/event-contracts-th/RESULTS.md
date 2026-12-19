@@ -56,3 +56,51 @@ at this n.
   pre-2022 gap and non-SET50 names (STECON/WHA/AP/BTS/BEM in PIT store).
 - If GDELT stays rate-limited: card stays open with stage-1 negative
   result documented; rerun analyze.py after catalog v2 merges.
+
+---
+
+# Catalog v2 — BOI approvals as sector-basket events (2026-12-19)
+
+GDELT leg was killed (hours of 429 backoff, 0 articles). Replaced by the
+OSOS E-NEWS enum: ids 1100-2500 fully harvested on tony-dell → 1,127
+articles → `extract_boi_events.py` → 48 approval candidates
+(`~/gold-eval/forecast/event_contracts/boi_candidates.jsonl`).
+
+Ticker-level mapping yielded only ~3 usable names (BOI approvals are
+sector-level government news, not company filings) → redesigned as
+**sector-basket events**: `build_boi_catalog_v2.py` hand-maps 18
+project-level approvals to official SET sector codes
+(`set_pit_sectors.csv`), beneficiary basket vs all-other-universe
+control basket; 29 aggregate-stat/policy releases recorded with empty
+groups (audit trail, no CAR). `BOI-1785` dropped as exact dup of 1783.
+
+## Results (analyze_boi.py, n=18 events, 2021-04 → 2026-07)
+
+Paired beneficiary − control excess CAR:
+
+| window | mean | median | hit% |
+|---|---|---|---|
+| day0 | −0.22% | −0.36% | 28% |
+| m5p20 | +0.05% | −0.36% | 44% |
+| m5p60 | +0.82% | +0.85% | 56% |
+
+Beneficiary-vs-index CAR: negative at most windows (m5p20 −1.14%,
+m5p60 −1.59% mean; medians positive — mean dragged by two consumer
+crashes: BOI2-2269 Homa −36.5% and BOI2-2084 Haier −19.8% m5p60, both
+CONS names hit by 2025 tariff/trade-war selling, not BOI effects).
+Placebo context: event m5p20 mean −1.22% inside placebo p10/p90
+(−5.91/+5.42) — pure noise.
+
+## H3 verdict: REJECTED at sector level too
+
+BOI project approvals do **not** produce beneficiary-sector excess
+returns at any horizon. Combined with stage-1 (contract wins = GULF
+artifact, no fade, peers underperform), OPS-2697 closes:
+
+- contract/BOI announcement headlines carry **no tradeable signal**
+- the only contract-study survivor remains descriptive: spectrum
+  license day0 pop (n=3) — too thin to act on
+
+Note: OSOS E-NEWS now flows continuously into the news_candidates pool
+via the `primary-source-boi` job (15m cadence) — future BOI approvals
+are captured automatically if a catalyst ever emerges.
