@@ -1,7 +1,7 @@
 id: job-chronic-job-health-sweep-idc02
 title: Chronic job failure — job-health-sweep on idc02
 column: done
-updated: 2026-12-19 17:10
+updated: 2026-12-19 17:32
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -39,5 +39,12 @@ comms:
 - at: 2026-12-19 17:10
   from: chaba
   text: '[job-health-sweep] chronic pin closed — job-health-sweep on idc02 recovered / no longer chronic.'
+- at: 2026-12-19 17:32
+  from: devin
+  text: 'Pin auto-closed 17:10 — but the underlying verdict was a FALSE POSITIVE, now fixed: the sweep flagged its
+    own just-triggered timer every hourly tick (elapse recomputed mid-run), plus transient unarmed windows on ~175
+    relative OnUnitActiveSec timers (takeout-nest-pack-worker, kk-mac-model-status, chaba-host-loads flapped too).
+    Fix 7561ef3d32f+3de6318c342: self-probe skip via cgroup leaf, LastTriggerUSec recency exemption for relative
+    timers (bound=max(3x cadence,10min)), boot-only timers exempt, '
 action:
   status: done

@@ -1,7 +1,7 @@
 id: job-chronic-ansible-audit-board-idc02
 title: Chronic job failure — ansible-audit-board on idc02
 column: review
-updated: 2026-12-19 00:27
+updated: 2026-12-19 17:32
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -33,3 +33,9 @@ comms:
   text: '[job-health-sweep] CHRONIC pin — ansible-audit-board on idc02 still failing: consec=2, failing since 2026-12-08,
     reasons: zero-successes:2 attempt(s), 0 success(es) in journal window'
   req: jhs-chronic-idc02-job-chronic-ansible-audit-board-idc02-2026-12-19
+- at: 2026-12-19 17:32
+  from: devin
+  text: 'Root cause + fix (a09559ea056): memory-verify.yml delegated copy to ~/.local/share/chaba/recall/verify-collect/<host>/
+    failed ''Destination directory does not exist'' on tony-dell+idc03 — the tree was pruned and copy doesn''t create
+    parents. Added file: state=directory task before the copy loop (self-healing) + mkdir''d the 3 host dirs live
+    on idc02. Next daily run should pass; pin auto-closes on recovery.'
