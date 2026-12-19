@@ -1,0 +1,65 @@
+title: Kanban lint flip_after deadline — live verification of promotion behavior
+subtitle: spec-gap remainder — real-node proof that warn->error promotion fires past flip_after and stays warn before it
+icon: clipboard-check
+version: 1
+
+card: kanban-lint-flip-deadline-spec-gap
+parent_card: kanban-lint-flip-deadline
+date: 2026-12-20
+dispatch: 20261220-021015-remainder-of-kanban-lint-flip-
+
+summary: |
+  The implementation merged earlier (dispatch 20261220-011330, merge
+  1c164b0d -> origin/master) was held in review only because its outcome
+  doc declared the DONE WHEN items partial — con01 has no node, so the
+  promotion path was verified via extracted Python, not the real script.
+  This run re-verified everything end-to-end on tony-dell with node
+  v26.13.1 against the real `node scripts/ssot-validate-all.mjs`.
+
+merged_state:
+  flip_after: 'docs/ssot/ssot.programs.yml config.lint.flip_after: "2026-12-26" — present on origin/master'
+  sev_logic: >-
+    scripts/ssot-validate-all.mjs — LINT_FLIP_RULES={program,ref_unique}
+    + _kanban_lint_gate() promote configured 'warn' to 'error' once
+    today > flip_after, appending the greppable note
+    "[burn-in flip_after YYYY-MM-DD passed — warn promoted to error]".
+    program (call site ~L450) and ref_unique (~L479) go through the
+    gate; column/spec_freshness/epic keep _kanban_lint_sev.
+  docs: >-
+    docs/ssot/kanban/ssot.kanban.yml card_schema.program +
+    spec_verified notes document the hard deadline and that
+    spec_freshness is deliberately outside the flip set.
+  merge: "dispatch/20261220-011330-context-card-schema-program-re merged to origin/master as 1c164b0d (card comms 2026-12-20 01:35)"
+
+lint_runs:
+  baseline_real_date:
+    cmd: "node scripts/ssot-validate-all.mjs"
+    result: "9850 files, 0 errors, 532 warnings (414 = spec_freshness burn-in baseline), exit 0, ~88s cold"
+    note: "zero program/ref_unique/epic/column violations — the 2026-12-26 flip lands on a green board"
+  promotion_past_date:
+    setup: "flip_after temporarily set to \"2026-12-19\" + two scratch cards: zzz-lint-flip-verify-a (program: bogus-unregistered-program-verify, ref: SCRATCH-VERIFY-1) and -b (same ref)"
+    result: >-
+      exit 1, 3 errors — program and ref_unique violations emitted as
+      errors carrying "[burn-in flip_after 2026-12-19 passed — warn
+      promoted to error]" on both colliding cards.
+    sample: >-
+      Kanban schema: program 'bogus-unregistered-program-verify' is not
+      in ssot.programs.yml — register it or fix the slug [burn-in
+      flip_after 2026-12-19 passed — warn promoted to error]
+  warn_direction_future_date:
+    setup: "flip_after restored to \"2026-12-26\", scratch cards still present"
+    result: >-
+      exit 0, 0 errors — identical violations emitted as plain warnings
+      with NO promotion note (535 warnings = 532 baseline + 3 scratch).
+    note: "proves the gate is date-driven, not hardcoded"
+  final_clean:
+    setup: "scratch cards deleted, flip_after back at 2026-12-26"
+    result: "9850 files, 0 errors, 532 warnings, exit 0 (cache-warm 305ms); git status clean"
+
+interpretation: |
+  All four DONE WHEN items verified with the real validator binary:
+  flip_after exists on master, the severity logic honors it in both
+  directions, promotion output is greppable in lint stdout, and the
+  change is merged. The earlier partial mark was a tooling artifact
+  (no node on con01), not a code gap — no code change was needed in
+  this remainder dispatch.
