@@ -1,7 +1,7 @@
 id: tony-omen-hard-down-2026-12-19-diagnose-866ee0
 title: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
 column: doing
-updated: 2026-12-19 15:00
+updated: 2026-12-19 15:04
 priority: high
 tags:
 - fleet
@@ -114,6 +114,13 @@ comms:
   text: 'dispatch picking up post-recovery items: omen reachable (13d uptime, no crash/suspend/OOM in journal window
     — confirms DNS-loss diagnosis). Enabling WoL on eno1 + recording MACs in ansible host_vars. Checking fleet-vitals
     coverage gap + ACE-Step resume.'
+- at: 2026-12-19 15:04
+  from: devin
+  text: 'ON-RETURN ITEMS DONE (dispatch 145854): (1) journalctl window clean — no panic/OOM/suspend, uptime continuous
+    13d => confirms DNS-loss root cause, not hardware. (2) MACs captured + recorded: eno1 b0:22:7a:f0:73:cd (192.168.2.86),
+    wlo1 d0:57:7b:ea:6a:3c -> ansible host_vars wake_on_lan block; NM wake-on-lan=magic set on eno1 + TONY-WIFI_5G
+    profiles, ethtool already showed Wake-on:g. BIOS WoL still needs physical check. (3) fleet-vitals did NOT fire
+    — host-vitals only runs inside daily 07:35 chaba'
 action:
   type: dispatch
   status: running
