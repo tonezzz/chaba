@@ -1,6 +1,6 @@
 id: gmail-old-mail-triage-plan
 title: Old-mail triage plan — tier A/B/C classification, sample-first backfill, digest engine
-column: doing
+column: backlog
 updated: 2026-12-19 17:49
 brief: '74,800 msgs total; 68,798 >1yr, 66,380 >2yr, 10,746 unread>1yr. Inbox healthy (479). Bulk is marketing/newsletters/notifications.
   Plan: classify every sender into tier A(records)/B(reference)/C(noise) via ssot.apps.mail-triage.yml; tier C gets
@@ -230,27 +230,32 @@ comms:
     finished (failed): exit=1 evin-task-20261219-160308; runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB
     Integration Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup h; `local-bin-census-report.py`
     classify() keys on INVENTORY hos'
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'merge-sweep: zero-commit x3 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1797675421
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  last_failure: 'exit=1  devin-task-20261219-171523-assessment-measured-2026-12-19.service: Failed with result ''exit-code''.
-    | devin-task-20261219-171523-assessment-measured-2026-12-19.service: Consumed 3.018s CPU time over 4.109s wall
-    clock time, 179M memory peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-19 15:34
-    zero_commit: 2026-12-19 16:37
-    zero_commit_streak: 2
+    zero_commit: 2026-12-19 17:49
+    zero_commit_streak: 3
   result: 'exit=1  devin-task-20261219-171523-assessment-measured-2026-12-19.service: Failed with result ''exit-code''.
     | devin-task-20261219-171523-assessment-measured-2026-12-19.service: Consumed 3.018s CPU time over 4.109s wall
     clock time, 179M memory peak.'
   runner: tony-omen
   task_id: 20261219-174854-assessment-measured-2026-12-19
+  verified: false
 claim:
   since: 2026-12-19 17:47
-  session: 20261219-174854-assessment-measured-2026-12-19
