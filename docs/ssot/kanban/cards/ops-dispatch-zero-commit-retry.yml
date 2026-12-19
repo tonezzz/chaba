@@ -1,7 +1,7 @@
 id: ops-dispatch-zero-commit-retry
 title: 'Zero-commit dispatch auto-retry: session exit=0 but no commits -> auto requeue instead of parking in review'
-column: backlog
-updated: 2026-12-19 09:57
+column: doing
+updated: 2026-12-19 10:03
 brief: 'OPS-1735 advisory dispatch: exit=0, 41s CPU, zero commits — merge-sweep marked ''failed attempt'' but card
   parked in review awaiting manual retry. Auto-retry on this failure class.'
 priority: medium
@@ -37,11 +37,14 @@ spec: 'Evidence (chat 2026-12-19): lab-book-advisory-overlay dispatch on con01 �
   scenario covered.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797648999
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-19 09:56
   from: chaba
@@ -65,4 +68,9 @@ comms:
 - at: 2026-12-19 09:57
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:03
+  from: tony-omen
+  text: claimed
 ref: OPS-1741
+claim:
+  since: 2026-12-19 10:03
