@@ -1,0 +1,62 @@
+id: lab-corporate-political-events
+title: 'Event study: corporate actions (exec changes, product launches, M&A, dividends/rights) + Thai political
+  events (elections, no-confidence, budget)'
+column: backlog
+updated: 2026-12-19 17:17
+brief: 'Coverage audit: earnings done (PEAD NULL), FDI/BOI news done (NULL). UNTESTED: exec changes, product launches,
+  M&A, dividend/rights issues, elections, no-confidence motions, budget readings. Harvest event dates, run CAR event-study
+  vs matched placebo.'
+priority: medium
+tags:
+- lab,trading,event-study,corporate,politi
+spec: 'Tony asked (chat 2026-12-19): ''company preparing to open new products, events, changing executive. Political
+  events, elections, have we explored them all yet?'' Honest answer: NO — only earnings (OPS-0137, NULL tradeable)
+  and FDI/BOI news (OPS-2643, NULL) were tested. Everything below is untested.
+
+
+  DATA SOURCES (reuse, don''t rebuild):
+
+  - SET newswire/FILINGS already collected (news_event_feeds.py, catalog/news_events_*.jsonl) — mine filing categories
+  for: executive changes (chairman/CEO/CFO appointments), product launches, M&A announcements, dividend declarations,
+  rights issues.
+
+  - If filing text lacks categories: GDELT pool (catalog/, 16,688 candidates) + Thai news archive.
+
+  - Political events: hand-build the known calendar — general elections (2019-03-24, 2023-05-14), no-confidence
+  motions, budget-reading dates, cabinet formations. Small n — that IS the honest finding for political.
+
+  - Prices: existing set_stocks PIT panels + event_study.py machinery.
+
+
+  METHOD (same discipline as anomaly sweep):
+
+  1. Build event catalogs per class with announcement dates (PIT-safe — announcement date, not effective date).
+
+  2. CAR [-1,+1], [-1,+5], [-1,+21] vs matched placebo (same-sector same-era non-event names) + market-adjusted.
+
+  3. Pre-register hypotheses: exec-change drift direction, product-launch pop-and-fade (PEAD-analog), dividend/rights
+  issue drift, election-cycle drift (pre/post), budget-cycle drift.
+
+  4. Report ALL incl NULLs + n per class honestly — political n will be tiny, say so plainly.
+
+
+  Done-when: per-class event catalog committed (catalog/), report docs/reports/event-study-corporate-political-<date>.md
+  with CAR tables + verdicts, idea-register updated.
+
+
+  Constraints: pandas .venv; reuse event_study.py/backtest.py; no new paid data; filing-category mining may need
+  NLP-lite keyword rules — document precision honestly (sample-check ~20 events).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797675425
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 17:17
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 17:17
+  from: tony
+  text: card captured via board-api
+ref: OPS-2704
