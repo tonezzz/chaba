@@ -1,7 +1,7 @@
 id: phone-node-chaba
 title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
 column: backlog
-updated: 2026-12-19 17:52
+updated: 2026-12-19 18:09
 priority: medium
 spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
   :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
@@ -169,6 +169,16 @@ comms:
 - at: 2026-12-19 17:52
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'lane stall: envelope phone-node-chaba unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.32 > 0.7)'
 action:
   sweep:
     stalled_claim: 2026-12-16 21:03
@@ -177,48 +187,15 @@ action:
   queued_at: 1797676736
   lane: free_lane
   lane_source: kw
-  executor: opencode
-  agent_profile: ops-readonly
-  task_class: report
-  artifact: evals/opencode-lane/out/phone-node-chaba.json
-  target_host: idc02
-  lane_envelope:
-    id: phone-node-chaba
-    card: phone-node-chaba
-    task_class: report
-    stage: S1
-    target_host: idc02
-    executor: opencode
-    profile: ops-readonly
-    model: litellm/agent-local
-    provider: litellm
-    unattended: true
-    mcp_allowlist: []
-    allowed_paths:
-    - evals/opencode-lane/out/
-    - reports/
-    artifact:
-      path: evals/opencode-lane/out/phone-node-chaba.json
-      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
-    verifier:
-      type: held_out_py
-      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
-    escalation:
-      on_fail: manual
-      allowed_on_fail:
-      - manual
-      max_retries: 1
-    rollback:
-      kind: none
-    heartbeat:
-      required: true
-      stale_s: 300
-    timeout_s: 420
+  executor: devin
   repo: chaba
   attempts: 1
   result: 'exit=1 node-chaba-1797676666.service: Main process exited, code=exited, status=1/FAILURE | devin-task-phone-node-chaba-1797676666.service:
     Failed with result ''exit-code''. | devin-task-phone-node-chaba-1797676666.service: Consumed 16.298s CPU time.'
   last_failure: 'exit=1 node-chaba-1797676666.service: Main process exited, code=exited, status=1/FAILURE | devin-task-phone-node-chaba-1797676666.service:
     Failed with result ''exit-code''. | devin-task-phone-node-chaba-1797676666.service: Consumed 16.298s CPU time.'
+  lane_stall:
+    qts: 1797676736
+    fb_at: 1797678560
 claim:
   since: 2026-12-19 17:37
