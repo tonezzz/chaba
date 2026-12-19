@@ -1,8 +1,8 @@
 id: lab-cataloged-events-batch
 title: 'Pipeline batch: 4 cataloged-not-studied event classes (rights_issue, shareholder_meeting, political_protest,
   political_event)'
-column: doing
-updated: 2026-12-19 20:10
+column: review
+updated: 2026-12-19 20:17
 brief: 'OPS-2705 framework landed — these 4 classes are already in the event store but never scored. Pure pipeline-config
   runs: prereg -> CAR -> era-split -> placebo -> verdict. Near-zero harvest cost.'
 priority: high
@@ -29,7 +29,7 @@ spec: 'Tony-approved (chat 2026-12-19). Run research/event_pipeline.py on the 4 
   matrix regenerated; all NULLs reported as honestly as survivors.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797679035
   lane: devin
   lane_source: kw
@@ -37,6 +37,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-194517-tony-approved-chat-2026-12-19-
+  result: 'exit=0 .local/share/devin-dispatch/tasks/20261219-194517-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261219-194517-tony-approved-chat-2026-12-19-.service: Consumed 18min 32.784s CPU time, 1002.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-19 18:17
   from: chaba
@@ -146,7 +150,17 @@ comms:
     survivors + 32.6% anchor contamination w/ dividend XD), political_protest=NULL (thin-n15), political_event=PROMOTE
     mechanical (+3.71% 21d p=0.010, caveats documented). Taxonomy updated, coverage regenerated (cataloged backlog
     empty), report docs/reports/event-batch-cataloged-'
+- at: 2026-12-19 20:17
+  from: idc02
+  text: 'finished (ok): exit=0 .local/share/devin-dispatch/tasks/20261219-194517-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-202'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 20:17
+  from: chaba
+  text: pushed dispatch/20261219-194517-tony-approved-chat-2026-12-19- to origin
 ref: OPS-2720
 claim:
   since: 2026-12-19 19:44
-  session: 20261219-194517-tony-approved-chat-2026-12-19-
+review_kind: verify
