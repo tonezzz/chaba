@@ -1,0 +1,116 @@
+id: conformance-bench-edu-manage-scope-and-registry
+title: 'bench-edu-manage.yml: add --limit scope guard + playbook_registry entry'
+column: done
+updated: 2026-12-20 04:23
+priority: low
+tags:
+- conformance
+- ansible
+note: 'Conformance verdict debt (docs/reports/conformance/verdicts/ansible-playbooks-bench-edu-manage-yml.json).
+  ansible/playbooks/bench-edu-manage.yml declares hosts: all with only a header comment telling operators to --limit;
+  ssot.ansible-change-procedure.yml target_policy says never a blanket all: run, and sibling gated playbooks enforce
+  scope via an ansible_limit assert. Also absent from playbook_registry (locate step cannot discover it) and repo
+  var hardcodes /home/tony/CascadeProjects/chaba with'
+ref: BEN-2120
+comms:
+- at: 2026-12-08 21:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-09 08:38
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-09 08:38
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-09 08:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-09 08:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-09 08:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 08:40
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 08:41
+  from: idc02
+  text: claimed
+- at: 2026-12-09 08:42
+  from: chaba
+  text: started devin-task-20261209-084226-bench-edu-manage-yml-add-limit on idc02 (dispatch executor=devin)
+- at: 2026-12-09 08:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc03-earlyoom-parity] DONE — earlyoom live on idc03 via repo-declared config.
+    ; /home/tony/ansible on idc02 is a git repo with history but ALL working files unt; The five "audit alert" cards
+    are fed by `ansible-audit-board.timer` on idc02 (da; [ansible-backup-verify-playbook] merge-sweep: landing devin-task-20261207-115517;
+    [conformance-ocb-playbook-registry-gap] merge-sweep: landing devin-task-20261206; [ollama-fleet-tune-bench-ansible]
+    Gated apply COMPLETE on all'
+- at: 2026-12-09 08:43
+  from: devin
+  text: 'done in worktree dispatch/20261209-084226-bench-edu-manage-yml-add-limit (commit 92d6817): (1) ansible_limit
+    assert added as first task — unscoped runs now fail; (2) bench-edu-manage.yml registered in playbook_registry;
+    (3) repo var now uses chaba_repo_path inventory var (per-host overrides, e.g. idc03->chaba-tony-dell) instead
+    of hardcoded path. ansible --syntax-check PASS. Outcome doc: dispatch-outcome-20261209-084226-bench-edu-manage-yml-add-limit.md'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-115517 no longer active on idc02 but card still says running — sweeping
+    its branch'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261207-115517 on idc02 — if the work was never
+    pushed it may be gone'
+- at: 2026-12-09 08:55
+  from: idc02
+  text: 'finished (ok): exit=0 y posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261209-084226-bench-edu-mana'
+- at: 2026-12-09 08:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-09 08:55
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 08:55
+  from: chaba
+  text: pushed dispatch/20261209-084226-bench-edu-manage-yml-add-limit to origin
+- at: 2026-12-09 08:55
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 08:55
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because the remo — close will block until merged"
+- at: 2026-12-09 08:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-084226-bench-edu-manage-yml-add-limit,
+    branch dispatch/20261209-084226-bench-edu-manage-yml-add-limit'
+- at: 2026-12-12 17:11
+  from: tony
+  text: closed by tony
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 08:46
+    session_gone: 2026-12-09 08:46
+  result: 'exit=0 y posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261209-084226-bench-edu-manage-yml-add-limit/transcript.json
+    | devin-task-20261209-084226-bench-edu-manage-yml-add-limit.service: Consumed 7.613s CPU time.'
+claim:
+  since: 2026-12-09 08:41
+review_kind: verify

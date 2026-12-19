@@ -1,0 +1,140 @@
+id: devnest-report-feed-exceeds-timeoutstart-4d1088
+title: devnest-report-feed exceeds TimeoutStartSec=180 — killed at 3min every run
+column: done
+updated: 2026-12-20 04:23
+tags:
+- tony-dell
+- devnest
+- timeout
+- sweep-2026-12-12
+spec: '2026-12-12 sweep: devnest-report-feed.service on tony-dell fails every run with `start operation timed out`
+  (signal=TERM) at exactly 3min; unit has TimeoutStartSec=180, job needs longer (consumed ~3min CPU-light wall time
+  before kill).
+
+
+  Exec: `python3 %h/CascadeProjects/chaba/scripts/devnest/devnest_report_feed.py --max-age-hours 168 --max-new 10`
+  every ~15min.
+
+
+  FIX OPTIONS: (a) raise timeout in ssot.jobs.yml job def (e.g. timeout: 10m) and re-render units — proper checkout
+  needed, this mirror is readonly; (b) reduce --max-age-hours/--max-new if the feed genuinely only needs a smaller
+  window; (c) profile the script — it may be doing something O(n) that should be incremental.
+
+
+  DONE WHEN: service completes within timeout for 24h.'
+ref: KNB-2192
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:14
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-12 17:14
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-12 17:14
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.92 > 0.7)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-12 17:16
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 17:16
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-12 17:17
+  from: chaba
+  text: started devin-task-20261212-171706-2026-12-12-sweep-devnest-repor on tony-macbook (dispatch executor=claude)
+- at: 2026-12-12 17:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/git-safe-pull-untracked-scan-wedge.md: git-safe-pull untracked-c;
+    Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact — alwa; `systemctl --user list-units
+    devin-task-*` is the live-session source of truth, ; chaba-vault on idc03 is a DATA replica, not an exec checkout
+    — code must run fro; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; idc03''s
+    `~/CascadeProjects/chaba` exec checkout had dirty unr'
+- at: 2026-12-12 17:18
+  from: devin
+  text: 'Root cause: per-candidate `rclone lsf` seen-probes — one slow gdrive call per report in the 168h window
+    blew the 3m cap. Fix: single `lsf sources/` listing cached per run (O(1) network calls) + timeout 3m->10m in
+    ssot.jobs.yml + re-rendered unit. Unit tests added; unittest suite green.'
+- at: 2026-12-12 17:19
+  from: devin
+  text: 'DONE on dispatch branch adac59d2abd. Fix: seen-checks batched into one rclone lsf sources/ listing per
+    run (was one probe per candidate report — that is what ate the 3m), timeout 3m->10m in ssot.jobs.yml, unit re-rendered
+    (TimeoutStartSec=600). tests/devnest/test_report_feed.py added, 8/8 unittest OK, render-jobs --check clean.
+    After merge+checkout-sync+daemon-reload on tony-dell, done-condition = 24h of clean runs. Deliverables: dispatch-outcome-20261212-171706-2026-12-12-sweep-devnest-repor.md'
+- at: 2026-12-12 17:20
+  from: tony-macbook
+  text: 'finished (ok): exit=0 l/share/devin-dispatch/tasks/20261212-171706-2026-12-12-sweep-devnest-repor/transcript.json
+    | devin-task-20261212'
+- at: 2026-12-12 17:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 17:20
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:20
+  from: chaba
+  text: pushed dispatch/20261212-171706-2026-12-12-sweep-devnest-repor to origin
+- at: 2026-12-12 17:20
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-12 17:20
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 17:22
+  from: chaba
+  text: 'merge-sweep: merged be741926 (dispatch/20261212-171706-2026-12-12-sweep-devnest-repor from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-171706-2026-12-12-sweep-devnest-repor.md)
+    — auto-closed'
+- at: 2026-12-12 17:22
+  from: local
+  text: 'pub milestone: card verified: devnest-report-feed-exceeds-timeoutstart-4d1088 on idc03 — merged be741926
+    (dispatch/20261212-171706-2026-12-12-sweep-devnest-repor from tony-macbook) -> origin/master — verified — merged
+    be741926 (dispatch/20261212-171706-2026-12-12-sweep-devnest-repor from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-6ec6f774a2000362]'
+- at: 2026-12-12 17:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-171706-2026-12-12-sweep-devnest-repor,
+    branch dispatch/20261212-171706-2026-12-12-sweep-devnest-repor on tony-macbook'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 l/share/devin-dispatch/tasks/20261212-171706-2026-12-12-sweep-devnest-repor/transcript.json |
+    devin-task-20261212-171706-2026-12-12-sweep-devnest-repor.service: Consumed 22.896s CPU time over 2min 6.160s
+    wall clock time, 367.9M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-12 17:16
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-171706-2026-12-12-sweep-devnest-repor.md

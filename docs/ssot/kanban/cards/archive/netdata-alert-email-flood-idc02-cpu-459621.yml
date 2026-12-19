@@ -1,0 +1,110 @@
+id: netdata-alert-email-flood-idc02-cpu-459621
+title: netdata-alert-email-flood-idc02-cpu
+column: done
+updated: 2026-12-20 04:23
+note: 'Gmail tonezzzz@ inbox held 972 no-reply@netdata.cloud mails — repeated CPU/load alarm cycles on idc02 (Escalated
+  to Critical ~95% CPU, Warning ~85%, Recovered), spanning weeks. Mails moved to Netdata-Alerts label 2026-12-12
+  (reversible). Root cause is alarm tuning, not the mails: idc02 CPU pressure is a known issue (nest-mgr CPU card
+  in doing). Options: (a) raise alarm hysteresis/duration in netdata health config so flapping does not email each
+  transition, (b) route netdata notifications to a no'
+ref: OPS-2224
+comms:
+- at: 2026-12-12 19:35
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-12 19:57
+  from: chaba
+  text: classified as devin (fallback conf 0.16)
+- at: 2026-12-12 19:57
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-12 19:58
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 19:58
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 19:59
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 19:59
+  from: chaba
+  text: started devin-task-20261212-195935-netdata-alert-email-flood-idc0 on tony-macbook (dispatch)
+- at: 2026-12-12 19:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssh to idc03 works from idc02 dispatch worktrees, so `--check`''s canonical-host
+    ; [ansible-mcp-verify-alert] TRIAGE 2026-11-27 13:11-13:14 re-run (idc02 controlle; [config-drift-audit] [config-drift-audit]
+    drift reappeared — card reopened. flee; [idc03-resource-pressure-load-20-swap-9-4-afe9dc] primer injected 8
+    lesson(s): [; [lessons-mddb-mirror-thin] DONE (attempt 2, con01): premise was stale — chaba-le; [timer-alert-idc02-ada-ocb-smoke]
+    RESOLVED 2026-12-04 19:2x +'
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'triaged live: idc02 native netdata v2.13.0 evaluates stock template 10min_cpu_usage (warn>85/crit>95, exit
+    75/85, down-only 15m debounce) — 17 warn/crit/clear transitions in 7d, each emailing via shared Netdata Cloud
+    claim (claim_id b56743a2, parent tony-omen). Parent does NOT re-evaluate child alarms (alarm_log shows tony-omen
+    only), so fix belongs in idc02 /etc/netdata/health.d override. idc03 flaps worse (47 transitions/7d) — same
+    override will cover it. Building ansible playbook now.'
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'DONE — option (a) implemented + deployed live. New ansible/playbooks/netdata-alarm-tuning.yml installs
+    /etc/netdata/health.d/chaba-cpu-usage.conf: same-name template override of stock 10min_cpu_usage with wider
+    hysteresis (warn 88/65, crit 97/80) + delay up 1h down 1h multiplier 2 max 8h, to: sysadmin kept. Converged
+    + verified via netdata API on idc02 AND idc03 (idc03 flapped worse, ~47 transitions/7d — same fix applied).
+    Recheck idempotent (changed=0). Alarm now latches through normal oscillat'
+- at: 2026-12-12 20:16
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261212-195935-netdata-alert-email-flood-idc0/transcript.json
+    | devin-task-20261212-19593'
+- at: 2026-12-12 20:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 20:16
+  from: chaba
+  text: pushed dispatch/20261212-195935-netdata-alert-email-flood-idc0 to origin
+- at: 2026-12-12 20:16
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-12 20:16
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-12 20:16
+  from: chaba
+  text: auto-merged ce67b22e (dispatch/20261212-195935-netdata-alert-email-flood-idc0) → origin/master
+- at: 2026-12-12 20:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-195935-netdata-alert-email-flood-idc0,
+    branch dispatch/20261212-195935-netdata-alert-email-flood-idc0'
+- at: 2026-12-12 20:18
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261212-195935-netdata-alert-email-flood-idc0/transcript.json | devin-task-20261212-195935-netdata-alert-email-flood-idc0.service:
+    Consumed 1min 1.213s CPU time over 10min 15.501s wall clock time, 668.6M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-12 19:58
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 20:18
+  note: verified — evidence checks green, closing itself

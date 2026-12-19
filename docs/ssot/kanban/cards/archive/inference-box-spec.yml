@@ -1,0 +1,174 @@
+id: inference-box-spec
+title: Cheap dedicated inference box — spec + purchase decision
+column: done
+updated: 2026-12-20 04:23
+brief: 'Fleet has no owned GPU inference node: primary chat/agent/summary/classify lane rides kk-mac qwen3:8b (member
+  device, sleeps, 69C at 32B — retired); batch lanes degraded (session-mining can''t complete on chat-local); omen
+  GTX1650 4GB = embed/vision only. Spec''d 3 tiers; recommendation = used RTX 3090 24GB tower (~฿35-45k all-in)
+  as the always-on ollama_managed node, or N100 mini PC (~฿12k) as CPU-only batch lane.'
+priority: medium
+tags:
+- hardware
+- llm
+- ollama
+- purchase
+spec: 'PURPOSE: dedicated always-on Ollama node for Chaba — take 8B-class chat/agent/summary/classify/bench legs
+  off kk-mac permanently; headroom for 14B/32B experiments; join ollama_managed group + litellm routing (ansible/playbooks/ollama-models.yml
+  + ollama-tune.yml already converge OLLAMA_* env). VRAM math Q4_K_M: 8B~5GB, 14B~9GB, 32B~20GB, 70B~40GB. TIER
+  1 (recommended, ~฿35-45k): used RTX 3090 24GB ฿20.5-28.9k Shopee/IT shops (test before pay; eBay ~฿53k too dear)
+  + used tower PCIe x16 + 650-850W PSU ~฿8-15k + PSU ~฿2-3k. Perf: 32B Q4 ~20-25t/s, 8B ~80t/s. ~350W load. Ubuntu+Ollama,
+  fully ansible-managed. TIER 2 (~฿32-43k): Mac mini M4 24GB (GCS ฿34.9k/Quiz ฿31.96k) — silent/efficient but joins
+  as ollama_remote like kk-mac (no ansible), second macOS to manage. TIER 3 (~฿12-13k): N100 mini PC (AOOSTAR WTR
+  Pro ~79+RAM/SSD) CPU-only — 8B Q4 ~5-8t/s, too slow for chat but ideal always-on batch lane (session-mining/enrichment);
+  direct fix for degraded chat-local lane. SKIP: Strix Halo ~฿76k, Tesla P40 (Pascal driver pain), 16GB cards (4060Ti/5060Ti
+  cap at ~14B). DECISION NEEDED: tier + budget. After purchase: rack/host prep, Ubuntu install, ansible inventory
+  + ollama_managed, ollama-models.yml catalog entries, litellm leg migration off kk-mac (keep kk-mac as overflow),
+  hw-census picks it up automatically. Context: docs/ssot/infrastructure/ssot.ollama-models.yml, ssot.llm-gateway.yml,
+  docs/ssot/jobs/infrastructure/2026-12-08-hardware-census.yml.'
+ref: OPS-2116
+comms:
+- at: 2026-12-08 21:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-10 10:07
+  from: chaba
+  text: classified as devin (fallback conf 0.37)
+- at: 2026-12-10 10:07
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.75 > 0.7)'
+- at: 2026-12-10 10:08
+  from: chaba
+  text: '[auto-dispatch] wave 50 (2026-12-10 10:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:08
+  from: mn01
+  text: claimed
+- at: 2026-12-10 10:09
+  from: chaba
+  text: started devin-task-20261210-100905-purpose-dedicated-always-on-ol on mn01 (dispatch)
+- at: 2026-12-10 10:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s): [ollama-fleet-tune-b;
+    chat-local (local 7B) cannot serve ~7k-char batch prompts even when the gateway ; member-device lanes (kk-mac)
+    sleep without warning — bench gates fail closed; sc; tony-omen ollama serves qwen2.5:7b CPU-only (api/ps size_vram=0):
+    agent-loop ben; [kkmac-ollama-04017-upgrade] primer injected 8 lesson(s): runbook docs/kb/kkmac-; [llm-speculative-decode-bench]
+    primer injected 8 lesson(s): ['
+- at: 2026-12-10 10:11
+  from: devin
+  text: 'dispatch started (mn01): verified live fleet state — kk-mac ollama :11434 unreachable + admission shim
+    :11447 503 right now; omen/dell/idc02/idc03 ollama all 200. Re-verifying TH prices (3090 used ฿20.5-28.9k confirmed,
+    Mac mini M4 24GB ฿32-35k, AOOSTAR WTR Pro N100 ~$316+ barebones). Writing decision doc + board request next.'
+- at: 2026-12-10 10:13
+  from: devin
+  text: 'raised request inference-tier-decision: Purchase decision needed: which tier for the dedicated always-on
+    Ollama node? Verified live today — kk-mac :11434 unreac'
+- at: 2026-12-10 10:14
+  from: devin
+  text: 'DONE (awaiting Tony decision). Verified live: kk-mac ollama unreachable + shim :11447 503 right now — leg-1
+    of agent-local/summary/classify/bench chains is down; omen/dell/idc02/idc03 all healthy. Prices re-verified
+    and hold (3090 used ฿20.5-28.9k, Mac mini M4 24GB ~฿34k, AOOSTAR N100 ~฿13k). Deliverable: docs/ssot/jobs/infrastructure/2026-12-10-inference-box-purchase-decision.yml
+    — tier analysis + recommendation (Tier 1 RTX 3090 tower ~฿40k: only ansible-managed always-on GPU option with
+    32B he'
+- at: 2026-12-10 10:15
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261210-100905-purpose-dedicated-always-on-ol/transcript.json
+    | devin-task-20261210-'
+- at: 2026-12-10 10:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 10:15
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:15
+  from: chaba
+  text: pushed dispatch/20261210-100905-purpose-dedicated-always-on-ol to origin
+- at: 2026-12-10 10:15
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-10 10:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-10 10:17
+  from: chaba
+  text: 'merge-sweep: merged 6c7d498f (dispatch/20261210-100905-purpose-dedicated-always-on-ol from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-100905-purpose-dedicated-always-on-ol.md)
+    — held in review (open request(s) [''inference-tier-decision''] block close)'
+- at: 2026-12-10 10:17
+  from: local
+  text: 'pub milestone: card verified: inference-box-spec on idc03 — merged 6c7d498f (dispatch/20261210-100905-purpose-dedicated-always-on-ol
+    from mn01) -> origin/master — verified — held i — merged 6c7d498f (dispatch/20261210-100905-purpose-dedicated-always-on-ol
+    from mn01) -> origin/master — verified — held in review (open request(s) [''inference-ti [evt-8814189817ef2b1a]'
+- at: 2026-12-10 10:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-100905-purpose-dedicated-always-on-ol,
+    branch dispatch/20261210-100905-purpose-dedicated-always-on-ol on mn01'
+- at: 2026-12-10 10:19
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''inference-tier-decision''] block close)'
+- at: 2026-12-10 22:16
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-12 15:59
+  from: tony
+  text: 'answered inference-tier-decision: tier1-3090 — Tier 1 — used RTX 3090 24GB tower, ~฿40k all-in (recommended)'
+- at: 2026-12-12 15:59
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 16:02
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261210-100905-purpose-dedicated-always-on-ol/transcript.json | devin-task-20261210-100905-purpose-dedicated-always-on-ol.service:
+    Consumed 35.688s CPU time over 5min 30.028s wall clock time, 394.1M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-10 10:19
+claim:
+  since: 2026-12-10 10:08
+requests:
+- id: inference-tier-decision
+  ask: 'Purchase decision needed: which tier for the dedicated always-on Ollama node? Verified live today — kk-mac
+    :11434 unreachable + admission shim 503 (agent-local/summary/classify/bench leg-1 DOWN, chains on $0/paid fallbacks);
+    prices re-verified (3090 used ฿20.5-28.9k, Mac mini M4 24GB ฿32-35k, AOOSTAR N100 ~฿13k). Full analysis + post-purchase
+    ansible checklist: docs/ssot/jobs/infrastructure/2026-12-10-inference-box-purchase-decision.yml. RECOMMEND tier1:
+    only option that is ansible-managed + always-on + fast enough for chat/agent legs + 24GB headroom for 14B/32B
+    experiments; est. opex ~฿450-900/mo electricity vs ~฿50-90 for the others.'
+  status: answered
+  at: 2026-12-10 10:13
+  from: devin
+  options:
+  - id: tier1-3090
+    label: Tier 1 — used RTX 3090 24GB tower, ~฿40k all-in (recommended)
+    action: queue
+  - id: tier2-macmini
+    label: Tier 2 — Mac mini M4 24GB, ~฿34k (joins as unmanaged ollama_remote)
+    action: queue
+  - id: tier3-n100
+    label: Tier 3 — N100 CPU batch lane only, ~฿13k (rescope card off kk-mac chat legs)
+    action: queue
+  - id: tier1-plus-3
+    label: Tier 1 now + N100 batch node later (~฿53k total)
+    action: queue
+  - id: defer
+    label: Defer — no purchase now
+    action: hold
+  suggested: tier1-3090
+  escalated_at: 2026-12-10 22:16
+  answer: tier1-3090 — Tier 1 — used RTX 3090 24GB tower, ~฿40k all-in (recommended)
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 16:02
+  note: verified — evidence checks green, closing itself

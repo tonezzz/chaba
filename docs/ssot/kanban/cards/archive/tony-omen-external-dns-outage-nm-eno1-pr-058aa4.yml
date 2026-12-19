@@ -1,0 +1,148 @@
+id: tony-omen-external-dns-outage-nm-eno1-pr-058aa4
+title: tony-omen external DNS outage — NM eno1 profile has no DNS
+column: done
+updated: 2026-12-20 04:23
+tags:
+- dns
+- tony-omen
+- sweep-2026-12-12
+spec: 'Found in 2026-12-12 systemwide sweep. tony-omen cannot resolve ANY external hostname (github.com, oauth2.googleapis.com)
+  since ~2026-12-10.
+
+
+  ROOT CAUSE: NM connection `eno1` is ipv4.method=manual with EMPTY ipv4.dns; wlo1 is down (need authentication).
+  Tailnet has NO global resolvers configured (same on tony-dell, which survives because enp0s31f6 has LAN DNS 192.168.2.1+1.1.1.1).
+  systemd-resolved on omen only has tailscale0 in DNS scope -> total external DNS failure. IP connectivity is fine
+  (curl https://1.1.1.1 -> 301).
+
+
+  IMPACT: chaba-backup.service fails nightly since 12-10 (rclone gdrive token refresh: DNS lookup oauth2.googleapis.com
+  fails); likely cause of 7/22 mcp live-probe failures on tony_omen (github, context7, docs-trade, notebooklm, alphavantage,
+  colab-mcp all remote).
+
+
+  FIX (needs sudo/polkit on tony-omen — agents have no sudo): `nmcli con mod eno1 ipv4.dns "192.168.2.1 1.1.1.1"
+  && nmcli con up eno1`. Also check why wlo1 lost its auth (TP-Link_C4DC) — possible network change ~12-10.
+
+
+  DONE WHEN: getent hosts github.com resolves on tony-omen; next chaba-backup run (02:00) completes; mcp-fleet probe
+  re-run shows omen lanes recovered.'
+ref: OPS-2188
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:15
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-12 17:15
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.15 > 0.7)'
+- at: 2026-12-12 17:17
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-12 17:22
+  from: mn01
+  text: claimed
+- at: 2026-12-12 17:23
+  from: chaba
+  text: started devin-task-20261212-172329-found-in-2026-12-12-systemwide on mn01 (dispatch executor=devin)
+- at: 2026-12-12 17:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): A card''s "likely also affects X" hypothesis needs a live check: timer-sentinel
+    r; [mn01-idc02-audit-stack-unit-failures-aud-1a526d] Follow-up ~12:05: mn01 polkit-; mn01''s github_deploy key
+    is chaba-scoped (push to tonezzz/mddb denied); mddb-for; [merge-sweep-repo-field-unknown-no-land] investigating:
+    root cause confirmed — a; [timer-alert-tony-omen-opencode-models-verify] ROOT-CAUSE FOUND + FIX SHIPPED (2;
+    The active NM connection on omen''s eno1 is named `eno1`, not '
+- at: 2026-12-12 17:28
+  from: devin
+  text: 'VERIFIED RESOLVED. eno1 ipv4.dns=192.168.2.1,1.1.1.1 persisted (NM audit: connection-update uid=0 at 12-12
+    11:41 + re-activation); wlo1/TP-Link_C4DC also back up. getent hosts github.com resolves; rclone lsd gdrive:
+    works (oauth2.googleapis.com path healthy — last backup failure 12-12 02:14 predates the 11:41 fix; next run
+    12-13 02:00 is the scheduled proof). mcp-inventory --host tony_omen live probe re-run: 18/22 ok (was 15/22 on
+    12-11) — github, context7, docs-trade, alphavantage all recovered'
+- at: 2026-12-12 17:28
+  from: devin
+  text: 'DONE — dispatch complete. DNS fix verified live (eno1 ipv4.dns persisted, getent+resolvectl clean, rclone
+    gdrive OK, wlo1 back up). Probe re-run 18/22 ok; residual 4 fails root-caused to non-DNS causes: mn01 podman
+    conmon crash-loop -> OPS-2205 filed; yomi missing run.mjs; colab-mcp pre-existing. Remaining scheduled proof:
+    chaba-backup 12-13 02:00. Deliverables: docs/ssot/jobs/ops/2026-12-12-tony-omen-dns-outage-verify.yml + dispatch-outcome
+    md (commits 7f3f512fbe2, 9fd36204797 on dispatch branc'
+- at: 2026-12-12 17:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-172329-found-in-2026-12-12-systemwide no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 17:36
+  from: chaba
+  text: 'merge-sweep: merged ebc42736 (dispatch/20261212-172329-found-in-2026-12-12-systemwide from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-172329-found-in-2026-12-12-systemwide.md)
+    — auto-closed'
+- at: 2026-12-12 17:36
+  from: local
+  text: 'pub milestone: card verified: tony-omen-external-dns-outage-nm-eno1-pr-058aa4 on idc03 — merged ebc42736
+    (dispatch/20261212-172329-found-in-2026-12-12-systemwide from mn01) -> origin/master — verified — auto-c — merged
+    ebc42736 (dispatch/20261212-172329-found-in-2026-12-12-systemwide from mn01) -> origin/master — verified — auto-closed
+    [evt-fb435f101b0d8d3d]'
+- at: 2026-12-12 17:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172329-found-in-2026-12-12-systemwide,
+    branch dispatch/20261212-172329-found-in-2026-12-12-systemwide on mn01'
+- at: 2026-12-12 17:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 17:38
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:38
+  from: chaba
+  text: pushed dispatch/20261212-172329-found-in-2026-12-12-systemwide to origin
+- at: 2026-12-12 17:38
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261212-172329-found-in-2026-12-12-systemwide - not something
+    we can merge — close will block until merged'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 17:36
+  verified: true
+claim:
+  since: 2026-12-12 17:22
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:36
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-172329-found-in-2026-12-12-systemwide.md

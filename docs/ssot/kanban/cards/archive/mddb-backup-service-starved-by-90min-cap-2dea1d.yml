@@ -1,0 +1,294 @@
+id: mddb-backup-service-starved-by-90min-cap-2dea1d
+title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
+column: done
+updated: 2026-12-20 04:23
+brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
+  (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
+  cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
+priority: high
+tags:
+- mddb
+- backup
+- idc03
+- timer-alert
+spec: 'Evidence (verified 2026-12-08 ~22:1x +07 on idc03):
+
+  - journalctl --user -u mddb-backup.service: 2026-12-08 02:30 run completed mddb-20261208-0230.db.gz (6.0G) at
+  03:46 then killed status=15/TERM at 04:00 (timeout); 07:35 re-run completed mddb-20261208-0735.db.gz at 08:50
+  then killed at 09:05:47 same way.
+
+  - ~/mddb-backups/: newest mddb-ops backup is mddb-ops-20261207-0230.db.gz — NO mddb-ops-20261208-* exists. cms
+  leg never reached either.
+
+  - Unit: TimeoutStartUSec=1h30min (ssot.jobs.yml mddb-backup; raised 15m->45m->90m on 2026-12-06 already).
+
+  - mddb-ops DB is 21.8G and growing ~7.8G/day (host-logs ingest, no effective retention on file size — see mddb-ops-52gb-ops-db-bloat
+  + compaction-cadence cards). Native /v1/backup wait NATIVE_WAIT_S=1800 may also be too short for a 21.8G DB, forcing
+  the slower filecopy fallback.
+
+  - timer-alert-idc03-mddb-backup auto-resolved 2026-12-08 10:33 claiming result=success, but journal shows both
+  runs failed timeout — possible sentinel false-positive worth checking (systemctl show Result=success while ExecMainStatus=15).
+
+  - Headroom guard needs free >= 2x expected dump; ops dump ~21.8G needs ~44G free — currently 53G, marginal.
+
+
+  Direction options (pick at triage): (a) raise TimeoutStartSec to ~4h or split per-bank units/timers so one slow
+  bank cannot starve the rest; (b) backup mddb-ops less often or via a lighter path; (c) fix root cause — ops DB
+  regrowth (retention/maxRevisions/compaction cadence) so backups stay small; (d) verify sentinel reads real Result
+  not ExecStopPost exit.
+
+
+  Done when: >=2 consecutive nightly runs produce mddb-ops-YYYYMMDD-*.db.gz AND exit 0, verified via journal + ~/mddb-backups
+  listing.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: codemod
+  lane_source: kw
+  attempts: 1
+  last_failure: 'stagnation-gate HALT (noul p=0.37780672553176314, choice=halt, streak=2): no exit record — unit
+    not-found reports collected defaults (unproven, not ok) 2-08-2.service: Sending signal SIGTERM to process 1899314
+    (sleep) on client request. | devin-task-20261209-044951-evidence-verified-2026-12-08-2.ser'
+  runner: tony-dell
+  result: 'exit=0 asks/25691209-183021-evidence-verified-2026-12-08-2/transcript.json | devin-task-25691209-183021-evidence-verified-2026-12-08-2.service:
+    Consumed 36.049s CPU time over 13min 1.018s wall clock time, 1.3G memory peak, 465.7M memory swap peak.'
+  verified: true
+ref: MEM-2122
+comms:
+- at: 2026-12-08 22:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 22:07
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-08 22:07
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 22:07
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.50 > 1.5)'
+- at: 2026-12-08 22:07
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:07
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.69 > 0.7)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: '[auto-dispatch] wave 49 (2026-12-08 22:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-09 03:33
+  from: tony-dell
+  text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: started devin-task-25691209-033354-evidence-verified-2026-12-08-2 on tony-dell (dispatch)
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-retire-broken-user-units] DONE + verified. netdata.service user unit
+    was ; [timer-sentinel-postreboot-false-heal] New instance 2026-12-05 14:15: OPS-1150 (; Rendered units (ssot.jobs.yml
+    -> systemd user) need BOTH the SSOT job removed an; systemd user journal ''No entries'' for never-run-this-boot
+    units is expected — ve; [ada-dev-lane-down-since-1127] primer injected 8 lesson(s): The card lives in th; [devin-sessions-db-prune]
+    progress: audit complete — no nativ'
+- at: 2026-12-09 03:55
+  from: devin
+  text: 'triage: tonight''s 02:33 run is doomed (leader done 03:23, ops staged 22.3G/23G still finalizing, 90min
+    kill at 04:03 leaves no room for ops pull+cms). Plan: (a) raise timeout 90m->4h + NATIVE_WAIT_S 1800->3600 via
+    ssot.jobs.yml env; (b) free disk via declared mddb-backup-offload (offload running now, ~27G eligible); (c)
+    after the 04:03 kill, make-up run of ops+cms legs under the NEW unit via temporary INSTANCES drop-in (keeps
+    is-active guards working for 04:34 ops-restart); (d) sentinel false-he'
+- at: 2026-12-09 04:07
+  from: devin
+  text: '[progress 04:10] Fix committed on dispatch branch (ssot.jobs.yml timeout 90m->4h + NATIVE_WAIT_S=3600,
+    rendered unit live on idc03, sentinel heal now requires ExecMainStatus=0 — unit-tested: killed-run stays open,
+    clean-run heals). Tonight 02:33 run SURVIVED the 90min mark — daemon-reload applied 4h to the in-flight activation;
+    ops native staged file completed server-side ~04:02, pull_staged streaming now (602M/6.5G), cms leg next, ETA
+    ~05:0x exit 0 = done-run 1/2. Offload rsync to idc02 running'
+- at: 2026-12-09 04:32
+  from: chaba
+  text: 'stagnation gate: halt verdict 1/2 (noul p=0.4009897655026837 choice=halt backends={''noul'': ''jevos'',
+    ''choice'': ''jevos''}) — one more interval before killing'
+- at: 2026-12-09 04:35
+  from: devin
+  text: '[progress 04:40] SECOND bug found+fixed: backup-running guards never fired — `systemctl is-active` exits
+    3 on "activating" (the whole run for a oneshot), so ops-daily-restart fired 04:31:26 mid-pull_staged, killed
+    mddb-ops, truncated the 1.4G gz pull → filecopy fallback now running (raw 23G cat, ~20MB/s, ETA ~04:50 + verify+gzip).
+    Masked until now because 90min cap always killed backup before 04:31. Fixed ops-daily-restart.sh + restart-with-health.sh
+    + mddb-ops-maintenance.yml assert — committed'
+- at: 2026-12-09 04:48
+  from: chaba
+  text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.004872526507824659 choice=halt backends={''noul'':
+    ''jev-student'', ''choice'': ''jevos''}) — SIGTERM to devin-task-25691209-033354-evidence-verified-2026-12-08-2;
+    finish pass reports it failed'
+- at: 2026-12-09 04:48
+  from: tony-dell
+  text: 'finished (failed): stagnation-gate HALT (noul p=0.004872526507824659, choice=halt, streak=2): exit=15 nce-verified-2026-12-08-2.service:
+    Se — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-09 04:48
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-09 05:18'
+- at: 2026-12-09 04:48
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-09 04:49
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-09 04:49
+  from: chaba
+  text: started devin-task-20261209-044951-evidence-verified-2026-12-08-2 on tony-macbook (dispatch)
+- at: 2026-12-09 04:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-backup-service-starved-by-90min-cap-2dea1d] primer injected 8 lesson(s):
+    [; [idc02-retire-broken-user-units] DONE + verified. netdata.service user unit was ; [timer-sentinel-postreboot-false-heal]
+    New instance 2026-12-05 14:15: OPS-1150 (; Rendered units (ssot.jobs.yml -> systemd user) need BOTH the SSOT
+    job removed an; systemd user journal ''No entries'' for never-run-this-boot units is expected — ve; [ada-dev-lane-down-since-1127]
+    primer injected 8 lesson(s): T'
+- at: 2026-12-09 05:00
+  from: devin
+  text: '[attempt 2] Replicated prior attempt commits onto this dispatch branch (3df181181a2) + found+fixed a THIRD
+    bug they missed: timer-sentinel heal reads state.json but timer-timeline-update.py never wrote ExecMainStatus
+    into it — exit check would have silently disabled auto-heal fleet-wide. Collector now writes exit; tests cover
+    heal/killed-run/missing-field (8 pass). ALSO found mddb-restart.service (Sun 05:00) has unmanaged drop-in ->
+    ~/.local/bin/mddb-restart-with-health.sh (stale Nov-29 copy, sa'
+- at: 2026-12-09 05:33
+  from: devin
+  text: '[05:33] Timer run: filecopy attempt 2 also tore (invalid freelist page — expected on live 23G bbolt), attempt
+    3 cat running until ~05:45 then verify; cap 06:33. Insurance: fired transient unit mddb-backup-ops-makeup (MDDB_BACKUP_INSTANCES=mddb-ops:11026,
+    NATIVE_WAIT_S=3600) — native /v1/backup staging now, 3.6G/23G in 30s. Lands mddb-ops-20261209-0532.db.gz ~06:1x
+    regardless of timer outcome. Committed 3df181181a2 on dispatch branch.'
+- at: 2026-12-09 05:40
+  from: chaba
+  text: 'stagnation gate: halt verdict 1/2 (noul p=0.005066756159067154 choice=halt backends={''noul'': ''jev-student'',
+    ''choice'': ''jevos''}) — one more interval before killing'
+- at: 2026-12-09 05:55
+  from: chaba
+  text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.37780672553176314 choice=halt backends={''noul'':
+    ''jevos'', ''choice'': ''jevos''}) — SIGTERM to devin-task-20261209-044951-evidence-verified-2026-12-08-2; finish
+    pass reports it failed'
+- at: 2026-12-09 05:56
+  from: tony-macbook
+  text: 'finished (failed): stagnation-gate HALT (noul p=0.37780672553176314, choice=halt, streak=2): no exit record
+    — unit not-found reports collec — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-09 05:56
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-09 06:26'
+- at: 2026-12-09 18:29
+  from: tony
+  text: retry requested
+- at: 2026-12-09 18:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.96 > 1.5)'
+- at: 2026-12-09 18:29
+  from: tony-dell
+  text: claimed
+- at: 2026-12-09 18:30
+  from: chaba
+  text: started devin-task-25691209-183021-evidence-verified-2026-12-08-2 on tony-dell (dispatch)
+- at: 2026-12-09 18:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-backup-service-starved-by-90min-cap-2dea1d] primer injected 8 lesson(s):
+    [; [mddb-backup-service-starved-by-90min-cap-2dea1d] primer injected 8 lesson(s): [; [idc02-retire-broken-user-units]
+    DONE + verified. netdata.service user unit was ; [mddb-backup-service-starved-by-90min-cap-2dea1d] finished
+    (failed): stagnation-; [mddb-backup-service-starved-by-90min-cap-2dea1d] finished (failed): stagnation-; [timer-sentinel-postreboot-false-heal]
+    New instance 2026-12-0'
+- at: 2026-12-09 18:38
+  from: devin
+  text: '[attempt 3] Recovered both prior attempts'' work onto this branch (2 commits): 4h timeout+NATIVE_WAIT_S=3600,
+    sentinel exit==0 heal gate, is-active/activating guard fixes (3 sites), PLUS attempt-2''s lost collector fix
+    — timer-timeline-update.py now persists ExecMainStatus as exit into state.json (without it the heal gate would
+    stay disabled fleet-wide) + 10 sentinel tests pass. LIVE state verified on idc03: unit already 4h/env=3600,
+    guard scripts hot-patched in exec checkout + ~/.local/bin drop-i'
+- at: 2026-12-09 18:43
+  from: devin
+  text: '[final] Attempt 3 complete — 3 commits on dispatch/25691209-183021-evidence-verified-2026-12-08-2 (2 fix
+    + 1 outcome doc). All prior-attempt work recovered: 4h timeout+NATIVE_WAIT_S=3600 (live on idc03), sentinel
+    exit==0 heal gate, is-active/activating guard fixes x3, collector exit-field fix + 10 passing tests, trail doc
+    docs/ssot/jobs/infrastructure/2026-12-09-mddb-backup-timeout-4h-sentinel-heal.yml. Verified: 07:34 run exit
+    0 all 3 legs incl mddb-ops-20261209-0734.db.gz; manual verification '
+- at: 2026-12-09 18:44
+  from: tony-dell
+  text: 'finished (ok): exit=0 asks/25691209-183021-evidence-verified-2026-12-08-2/transcript.json | devin-task-25691209-183021-evidence-verifie'
+- at: 2026-12-09 18:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 18:44
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 18:44
+  from: chaba
+  text: pushed dispatch/25691209-183021-evidence-verified-2026-12-08-2 to origin
+- at: 2026-12-09 18:44
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 6932fb2e151)
+
+    error: unable to write file .dispatch-scratch/nestroot/doc-pilot/audio/music-bed-ducked-v1.wav
+
+    error: unable to write file .dispatch-scratch/nestroot/doc — close will block until merged'
+- at: 2026-12-09 18:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 18:46
+  from: chaba
+  text: 'merge-sweep: merged 3fc393a6 (dispatch/25691209-183021-evidence-verified-2026-12-08-2 from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691209-183021-evidence-verified-2026-12-08-2.md)
+    — auto-closed'
+- at: 2026-12-09 18:46
+  from: local
+  text: 'pub milestone: card verified: mddb-backup-service-starved-by-90min-cap-2dea1d on idc03 — merged 3fc393a6
+    (dispatch/25691209-183021-evidence-verified-2026-12-08-2 from tony-dell) -> origin/master — verified — a — merged
+    3fc393a6 (dispatch/25691209-183021-evidence-verified-2026-12-08-2 from tony-dell) -> origin/master — verified
+    — auto-closed [evt-48b97f71b1afed84]'
+- at: 2026-12-09 18:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691209-183021-evidence-verified-2026-12-08-2,
+    branch dispatch/25691209-183021-evidence-verified-2026-12-08-2 on tony-dell'
+- at: 2026-12-12 21:15
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-25691209-033354-evidence-verified-2026-12-08-2
+    head 59019e81 → origin refs/heads/wip/dispatch/25691209-033354-evidence-verified-2026-12-08-2'
+- at: 2026-12-12 21:24
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261209-044951-evidence-verified-2026-12-08-2 ended 87h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261209-044951-evidence-verified-2026-12-08-2
+    transcript if the work matters.'
+- at: 2026-12-12 21:24
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261209-044951-evidence-verified-2026-12-08-2
+    head 3df18118 → origin refs/heads/wip/dispatch/20261209-044951-evidence-verified-2026-12-08-2'
+- at: 2026-12-12 21:24
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261209-044951-evidence-verified-2026-12-08-2: dropped 1 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261209-044951-evidence-verified-2026-12-08-2
+    transcript if needed.'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-09 18:29
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 18:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691209-183021-evidence-verified-2026-12-08-2.md
