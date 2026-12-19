@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-19 10:24
+updated: 2026-12-19 11:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,21 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-14 20:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
-    timer-no-next-elapse — journal: 3221 attempt(s), 3221 success(es), consec-fail=0'
-  req: jhs-idc02-takeout-nest-pack-worker-new-e26
-- at: 2026-12-14 20:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e27
-- at: 2026-12-14 21:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
-    — journal: 659 attempt(s), 659 success(es), consec-fail=0'
-  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e6
 - at: 2026-12-14 21:26
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
@@ -1038,5 +1023,20 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: unit:chaba-data-sync (undeclared unit chaba-data-sync) — undeclared-job-unit:
     installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
   req: jhs-idc02-unit:chaba-data-sync-new-e0
+- at: 2026-12-19 11:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: embed-pool-capacity-idc02 (Embed-pool capacity producer (idc02
+    -> MDDB embed-pool-capacity)) — timer-no-next-elapse — journal: 1586 attempt(s), 1586 success(es), consec-fail=0'
+  req: jhs-idc02-embed-pool-capacity-idc02-new-e8
+- at: 2026-12-19 11:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
+    picker)) — timer-no-next-elapse — journal: 3172 attempt(s), 3172 success(es), consec-fail=0'
+  req: jhs-idc02-kk-mac-model-status-new-e32
+- at: 2026-12-19 11:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
+    timer-no-next-elapse — journal: 3172 attempt(s), 3172 success(es), consec-fail=0'
+  req: jhs-idc02-takeout-nest-pack-worker-new-e44
 action:
   status: done
