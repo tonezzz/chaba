@@ -6369,7 +6369,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:15:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
     the only positive-Sharpe variant from set_backtest.py first pass:
     D_dual_mom on MAI (long when mom6m(mai)>0 & mom6m(usd_thb)<0; exit
@@ -6379,11 +6379,50 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tradable — signal-quality evidence only; execution mapping (MAI ETF
     / constituents via Tony''s securities broker) decided only if OOS
     holds. Runs after thai-assets-lab (06:50) refreshes the CSVs.
-    Ledgers: ~/set-eval/paper/ledger_{insample,oos,oos-mtf-g0}.csv.
+    Ledgers: ~/set-eval/paper/ledger_{insample,oos,oos-mtf-g0,oos-sma200entry}.csv.
     --mtf-log + oos-mtf-g0 variant added 2026-12-12 (MTF overlay on
     SET, same machinery as gold OPS-2214): in-sample MAI y10 sharpe
     0.47->0.54, trades 49->26, maxdd -22.8->-16.3% at gate 0; gate is
-    entry-only, exits unchanged.'
+    entry-only, exits unchanged. oos-sma200entry variant added
+    2026-12-19 (card edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99):
+    --entry-sma-gate opt-in flag requires px>=sma200 at FLAT->BUY —
+    registered candidate mai-dual-momentum-sma200-entry, a DIFFERENT
+    strategy from canonical (50/54 canonical entries are below sma200);
+    in-sample +97.3%/Sharpe 0.76 on only 5 round-trips, fails DSR —
+    forward ledger from 2026-12-19 is the honest arbiter.'
+- id: set-ord100-paper
+  name: SET ord100 flat-overlay paper ledger — daily refresh (MAI '100' -> PIT small-cap basket)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:55:00'
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/mai_ord100_paper.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/build_total_return.py --data data --panels set_pit_stocks --breaks ../../docs/reports/trading-strategy-eval/total-return-2026-12-15/series-breaks.json >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/mai_ord100_paper.py --from 2015-06-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/mai_ord100_paper.py --from 2026-12-19 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'card edge-exhaust-mai-ord100-paper (OPS-1717, edge-exhaust-
+    signal-geometry program) — forward OOS evidence for the MAI ordinal
+    ''100''-pattern flat overlay on the PIT SET100-SET50 EW basket:
+    in-sample same-regime transfer +182%/SR 0.80 @1x cost
+    (docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.md) but
+    zero forward data — calendar time is the binding constraint.
+    live/mai_ord100_paper.py reuses mai_ordinal_basket.py EXACTLY
+    (letters_for a=3 trailing-252d z terciles, ''100'' end -> FLAT 20
+    trading days else LONG; BoP month-end membership, liveness <=45d,
+    turnover >=25M THB/day, tr_close, month-end days earn 0,
+    cost-model-v2 panel @1x). Step 1 rebuilds data/set_pit_stocks_tr
+    via build_total_return.py (the _tr panel was a one-off 2026-12-15
+    build — without this the ledger would mark stale prices; ~2.6min,
+    deterministic, same events file + committed series-breaks.json as
+    the original build). Ledgers:
+    ~/set-eval/paper/ledger_{insample,oos}_ord100.csv +
+    summary_{insample,oos}_ord100.json; insample backfill from
+    2015-06-01 for provenance, oos accumulating from activation
+    2026-12-19. condition_path gates the whole unit until the script
+    lands via merge -> chaba-repo-sync (pre-merge install pattern).
+    Paper-only: no promotion, no Telegram, dual-mom book untouched.
+    Runs 07:55 after thai-assets-lab (06:50, mai.csv) and
+    set-factor-paper (07:30, set_pit_stocks refresh).'
 - id: set-stock-screen
   name: SET50 stock daily screen — CSV refresh + buy-zone TG card
   host: tony_dell
