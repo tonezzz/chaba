@@ -1,7 +1,7 @@
 id: netdata-mail-digest-lane
 title: Netdata mail lane — own label + day/week/month/year digest emails + Telegram ping, trash after digest
 column: review
-updated: 2026-12-19 13:46
+updated: 2026-12-19 13:50
 brief: Gmail Netdata Cloud alerts (no-reply@netdata.cloud) currently sit in inbox up to 30d before gmail-mail-archive
   files them to Archive/Notifications. Tony wants them auto-filed to their own label quickly, digested into periodic
   summaries, raw mails trashed after processing — inbox stays clean, label remains as log store.
@@ -342,6 +342,14 @@ comms:
 - at: 2026-12-19 13:46
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-125949-two-parts-part-1-fast-filing-1 conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261219-125949-two-parts-part-1-fast-filing-1:
+    1 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -359,6 +367,27 @@ action:
     | devin-task-20261219-125949-two-parts-part-1-fast-filing-1.service: Consumed 4min 8.077s CPU time, 902.9M memory
     peak, 103.2M memory swap peak.'
   merge_pending: true
+  sweep:
+    conflict_sig: adef0b8de81a|docs/ssot/infrastructure/ssot.jobs.yml
 claim:
   since: 2026-12-19 12:59
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261219-125949-two-parts-part-1-fast-filing-1: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge idc02:/home/tony/CascadeProjects/dispatch-wt-20261219-125949-two-parts-part-1-fast-filing-1
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-19 13:50
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
