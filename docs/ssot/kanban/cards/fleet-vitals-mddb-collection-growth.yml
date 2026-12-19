@@ -1,7 +1,7 @@
 id: fleet-vitals-mddb-collection-growth
 title: 'Fleet vitals: track per-collection mddb sizes; flag >20%/week growth'
-column: backlog
-updated: 2026-12-19 10:04
+column: doing
+updated: 2026-12-19 10:07
 brief: Disk% is the symptom — mddb-cms grew 11G->74G in ~5 weeks silently before idc03 hit 100%. Host-vitals (SYS-0003,
   shipped) probes disk/mem/load but not mddb collection sizes.
 priority: medium
@@ -108,20 +108,24 @@ comms:
 - at: 2026-12-19 10:04
   from: tony
   text: retry requested
+- at: 2026-12-19 10:07
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797649498
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261219-090224-extend-the-host-vitals-probe-a.service: Failed with result ''exit-code''.
     | devin-task-20261219-090224-extend-the-host-vitals-probe-a.service: Consumed 3.158s CPU time over 3.699s wall
     clock time, 189.4M memory peak.'
   sweep:
     stale_running: 2026-12-19 09:51
     zero_commit: 2026-12-19 09:52
+  runner: tony-omen
 claim:
-  since: 2026-12-19 09:51
+  since: 2026-12-19 10:07
