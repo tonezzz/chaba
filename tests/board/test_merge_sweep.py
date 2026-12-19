@@ -896,6 +896,140 @@ class Case(unittest.TestCase):
         # the hold explanation posts once, not every pass
         self.assertFalse(ms.sweep_card(self.read_card(), {}, dry=False))
 
+    # ------------------------------------------- approved-apply hold
+    # merge-sweep-auto-close-pending-approved-apply (KNB-2689): an
+    # answered apply-type request with no post-answer execution
+    # evidence holds the verified close; evidence, the staleness
+    # window, executed stamps, and negated answers all release it.
+    @staticmethod
+    def _ts(days_ago: float = 0.0) -> str:
+        return time.strftime(
+            "%Y-%m-%d %H:%M",
+            time.localtime(time.time() - days_ago * 86400))
+
+    def _apply_req(self, answer="Apply idc02+mn01, stop stale scan",
+                   rid="apply-x", days_ago=1.0):
+        return {"id": rid,
+                "ask": "Approve applying the verified fix on the hosts?",
+                "status": "answered", "answer": answer,
+                "options": ["Apply idc02+mn01, stop stale scan",
+                            "Hold — do not apply"],
+                "at": self._ts(days_ago + 1), "from": "devin"}
+
+    def _apply_comms(self, rid="apply-x",
+                     answer="Apply idc02+mn01, stop stale scan",
+                     days_ago=1.0):
+        return [{"at": self._ts(days_ago), "from": "tony",
+                 "text": f"answered {rid}: {answer}"}]
+
+    def _verified_kwargs(self, **kw):
+        kw.setdefault("action", {"type": "dispatch", "status": "done",
+                                 "task_id": TID, "repo": "chaba",
+                                 "verified": True})
+        return kw
+
+    def test_verified_answered_apply_request_holds(self):
+        # the 2026-12-13 idc02-aide burn: Tony's apply approval landed
+        # 5min before merge-sweep auto-closed — the gated ansible apply
+        # never ran. Answered != executed; the close must wait for
+        # apply evidence or triage.
+        card = self.write_card(**self._verified_kwargs(
+            requests=[self._apply_req()],
+            comms=self._apply_comms()))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertEqual(c["column"], "review")
+        self.assertNotIn("auto_close", c)
+        self.assertTrue(any("held in review" in m.get("text", "")
+                            and "answered apply" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+        # held under its own sweep key — an earlier open-request hold
+        # must not swallow the apply-hold explanation
+        self.assertTrue((c["action"].get("sweep") or {})
+                        .get("apply_hold"))
+        # idempotent — the next pass changes nothing, posts nothing
+        n_comms = len(self.read_card().get("comms") or [])
+        self.assertFalse(ms.sweep_card(self.read_card(), {}, dry=False))
+        self.assertEqual(
+            len(self.read_card().get("comms") or []), n_comms)
+
+    def test_verified_apply_answer_with_evidence_closes(self):
+        # post-answer apply evidence (the ansible-run comms line the
+        # real apply left) releases the hold — the work DID execute.
+        comms = self._apply_comms() + [
+            {"at": self._ts(0.5), "from": "chaba",
+             "text": "ansible-run playbook playbooks/audit-aide-converge.yml"
+                     " limit=idc02 apply=True check=False rc=0 dur=57s"}]
+        card = self.write_card(**self._verified_kwargs(
+            requests=[self._apply_req()], comms=comms))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertEqual(c["column"], "done")
+        self.assertEqual((c.get("auto_close") or {}).get("by"),
+                         "merge-sweep")
+
+    def test_verified_non_apply_answer_closes(self):
+        # a design-answer request ('which cache?') carries no apply
+        # intent — answered requests don't block the close.
+        req = {"id": "cache-pick", "ask": "Which cache backend?",
+               "status": "answered", "answer": "option b — use redis",
+               "options": ["option a — memcached", "option b — use redis"],
+               "at": self._ts(2), "from": "devin"}
+        comms = [{"at": self._ts(1), "from": "tony",
+                  "text": "answered cache-pick: option b — use redis"}]
+        card = self.write_card(**self._verified_kwargs(
+            requests=[req], comms=comms))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertEqual(self.read_card()["column"], "done")
+
+    def test_verified_negated_apply_answer_closes(self):
+        # 'Hold — do not apply' is a declined apply, not an approved
+        # one — the veto keeps it from holding the card hostage.
+        comms = self._apply_comms(answer="Hold — do not apply")
+        card = self.write_card(**self._verified_kwargs(
+            requests=[self._apply_req(answer="Hold — do not apply")],
+            comms=comms))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertEqual(self.read_card()["column"], "done")
+
+    def test_verified_executed_apply_request_closes(self):
+        # answer-sweep stamped `executed` — the answer already became
+        # board work; nothing left to guard.
+        req = self._apply_req()
+        req["executed"] = "2026-12-13 consume"
+        card = self.write_card(**self._verified_kwargs(
+            requests=[req], comms=self._apply_comms()))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertEqual(self.read_card()["column"], "done")
+
+    def test_verified_stale_apply_answer_warns_on_close(self):
+        # past the hold window the close proceeds — but never silently:
+        # the auto-close comms + auto_close note carry the warning so
+        # the unexecuted apply stays visible for triage.
+        card = self.write_card(**self._verified_kwargs(
+            requests=[self._apply_req(days_ago=30)],
+            comms=self._apply_comms(days_ago=30)))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertEqual(c["column"], "done")
+        self.assertTrue(any("WARNING" in m.get("text", "")
+                            and "answered apply" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+        self.assertIn("WARNING",
+                      (c.get("auto_close") or {}).get("note") or "")
+
+    def test_verified_ask_apply_assent_holds(self):
+        # card-level ask: a bare 'yes' to an apply-approval question is
+        # an approved apply — ask.answered_at dates the answer.
+        ask = {"question": "Approve applying the aide rescope?",
+               "status": "answered", "answer": "yes",
+               "answered_at": self._ts(1)}
+        card = self.write_card(**self._verified_kwargs(ask=ask))
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertEqual(c["column"], "review")
+        self.assertNotIn("auto_close", c)
+
     def test_verified_triage_card_holds(self):
         # triage = sweep-generated cleanup — also a human skim, not
         # auto-closed (only verify/absent closes).

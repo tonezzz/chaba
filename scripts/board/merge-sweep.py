@@ -76,7 +76,10 @@ For each card in doing/review with action.type=dispatch:
      Tony: "if it passes the standard, close it automatically"): the
      verified stamp also flips action.status->done and, unless the
      card is human-gated (review_kind decide/triage, an open request,
-     or an unanswered ask — the same contract kanban-act enforces),
+     an unanswered ask, or a fresh answered apply-type ask with no
+     observed execution — the approved-apply hold, KNB-2689 — the
+     same contract kanban-act enforces plus the merge-sweep-only
+     apply gate),
      column->done with an auto_close record. Human-gated verified
      cards surface in review with a comms note. Cards verified by
      ANY writer (this stamp, close_out, a previous pass) get the
@@ -1814,6 +1817,195 @@ def flag_once(card: dict, key: str, text: str, dry: bool,
     return True
 
 
+# ------------------------------------------------- approved-apply hold
+# merge-sweep-auto-close-pending-approved-apply (the 2026-12-13 -> 19
+# idc02-aide burn, KNB-2689): an ANSWERED request whose answer approves
+# a gated/manual apply step (ansible playbook, prod config change,
+# service stop) is not executed by the merge — landing the code is only
+# half the job. close_hold_reason already blocks OPEN requests; an
+# answered one used to release the close even while awaiting_action
+# stayed set and no apply evidence existed — the card auto-closed 5min
+# after Tony's approvals and the ~194G/day aide scan ran 6 more days.
+# A verified card now holds in review while a fresh answered apply-type
+# ask lacks post-answer execution evidence; the window bounds the hold
+# so a never-executed apply surfaces for triage (stale-close warning)
+# instead of parking the card forever.
+APPLY_ANSWER_WINDOW_D = 14.0
+
+# request-id prefixes another component executes — their answers are
+# never generic apply approvals (same ownership split answer-sweep
+# keeps; spec-compose asks are process artifacts).
+_OWNED_ASK_PREFIXES = ("lab-review", "merge-conflict", "spec-compose")
+
+_APPLY_INTENT_RE = re.compile(
+    r"\b(apply|applies|applying|applied|deploy\w*|execut\w*|ansible|"
+    r"playbook|provision\w*|roll ?outs?|systemctl|restart\w*|reboot|"
+    r"install\w*|upgrad\w*|patch\w*|cut ?over|go live|push to prod)\b",
+    re.I)
+# a declined/deferred answer is NOT an approved apply — veto before the
+# intent scan so 'Hold — do not apply' can't hold the card hostage.
+_APPLY_NEG_STRONG_RE = re.compile(
+    r"\b(reject\w*|declin\w*|deny|denied|refuse\w*|hold|postpone\w*|"
+    r"skip\w*|don'?t|do not|does not|did not|not yet|never|cancel\w*|"
+    r"abort\w*)\b", re.I)
+_APPLY_NEG_HEAD_RE = re.compile(r"\bno\b", re.I)  # head segment only
+_APPLY_ASSENT_RE = re.compile(
+    r"^\W*(yes|yeah|yep|yup|ok|okay|approve[sd]?|confirm(?:ed)?|"
+    r"proceed|go|lgtm|sounds good|option\s*[a-z0-9]+|[a-z]\)?|[0-9]+|"
+    r"the\s+\w+\s+(one|option))\b", re.I)
+# post-answer comms that count as the apply having run: an ansible/apply
+# line carrying a success token. --check/check=True lines are excluded
+# — a dry-run rc=0 is not an apply.
+_APPLY_EVIDENCE_RE = re.compile(
+    r"(ansible-run|ansible-playbook|\bansible\b|\bapply\b|\bapplied\b|"
+    r"\bapplying\b|\bdeploy\w*\b|\bexecut\w*\b)"
+    r"[^\n]{0,160}?"
+    r"(\brc=0\b|\brc 0\b|\bsuccess\w*\b|\bexecuted\b|\bapplied\b|"
+    r"\bok\b|\bcompleted\b|changed=\d+|apply=True|"
+    r"audit_aide_apply=true)", re.I)
+_APPLY_CHECK_RE = re.compile(r"--check\b|check=True|check_mode", re.I)
+
+
+def _apply_window_days() -> float:
+    try:
+        return max(0.0, float(os.environ.get(
+            "MERGE_SWEEP_APPLY_ANSWER_DAYS", str(APPLY_ANSWER_WINDOW_D))))
+    except (TypeError, ValueError):
+        return APPLY_ANSWER_WINDOW_D
+
+
+def _norm_txt(s) -> str:
+    return " ".join(str(s or "").split())
+
+
+def _answered_unexecuted_asks(card: dict) -> list:
+    """(kind, ask) pairs — requests[] entries plus the card-level ask
+    that are status=answered with no `executed` stamp. The same set
+    answer-sweep.pending() triages, minus the owned prefixes whose
+    executors stamp `executed` themselves."""
+    out = []
+    for r in card.get("requests") or []:
+        if not isinstance(r, dict):
+            continue
+        rid = str(r.get("id") or "")
+        if any(rid.startswith(p) for p in _OWNED_ASK_PREFIXES):
+            continue
+        if r.get("status") == "answered" and not r.get("executed"):
+            out.append(("request", r))
+    ask = card.get("ask")
+    if isinstance(ask, dict) and ask.get("status") == "answered" \
+            and not ask.get("executed"):
+        out.append(("ask", ask))
+    return out
+
+
+def _apply_answer_ts(card: dict, kind: str, req: dict):
+    """Epoch of the (re-)answer. ask.answered_at first; requests[]
+    carry no answered_at so recover it from the 'answered <rid>:' /
+    're-answered <rid>:' comms line (newest wins). Falls back to the
+    ask's own `at` — the raise time, an underestimate that only ever
+    lengthens the hold."""
+    if kind == "ask":
+        t = _ts_epoch(req.get("answered_at"))
+        if t is not None:
+            return t
+    rid = str(req.get("id") or "ask")
+    pat = re.compile(r"^(?:re-)?answered\s+" + re.escape(rid)
+                     + r"\s*:")
+    for m in reversed(card.get("comms") or []):
+        if pat.match(str(m.get("text") or "")):
+            return _ts_epoch(m.get("at"))
+    return _ts_epoch(req.get("at"))
+
+
+def _apply_signal(req: dict) -> str:
+    """'answer'|'option'|'ask'|'' — does this answered ask approve a
+    gated/manual apply step? The intent word must appear in the answer
+    itself, in the exact option the answer resolved to, or (bare
+    assent answers like 'yes'/'option b') in the ask text — a design
+    question whose ask merely mentions 'deploy' doesn't qualify."""
+    ans = str(req.get("answer") or "")
+    head = re.split(r"\s+[—–-]\s+|\s*—\s*", ans, maxsplit=1)[0]
+    if _APPLY_NEG_STRONG_RE.search(ans) \
+            or _APPLY_NEG_HEAD_RE.search(head):
+        return ""
+    if _APPLY_INTENT_RE.search(ans):
+        return "answer"
+    norm_ans = _norm_txt(ans).lower().strip(" .!*")
+    for o in req.get("options") or []:
+        texts = ([str(o.get("id") or ""), str(o.get("label") or "")]
+                 if isinstance(o, dict) else [str(o)])
+        for t in texts:
+            t = t.strip()
+            if t and _norm_txt(t).lower().strip(" .!*") == norm_ans \
+                    and _APPLY_INTENT_RE.search(t):
+                return "option"
+    ask = str(req.get("ask") or req.get("question") or "")
+    if ask and _APPLY_ASSENT_RE.match(ans.strip()) \
+            and _APPLY_INTENT_RE.search(ask):
+        return "ask"
+    return ""
+
+
+def _apply_evidence(card: dict, since_ts) -> str:
+    """First post-answer comms line that looks like the apply ran —
+    '' when none. Undated lines can't be ordered, so they never count
+    (an evidence miss only ever lengthens the hold, the safe side)."""
+    if since_ts is None:
+        return ""
+    for m in card.get("comms") or []:
+        t = _ts_epoch(m.get("at"))
+        if t is None or t <= since_ts:
+            continue
+        text = str(m.get("text") or "")
+        if _APPLY_CHECK_RE.search(text):
+            continue
+        if _APPLY_EVIDENCE_RE.search(text):
+            return text[:120]
+    return ""
+
+
+def _apply_ask_state(card: dict, kind: str, req: dict) -> tuple:
+    """('pending'|'stale'|'clear', detail) for one answered ask.
+    pending = apply-type answer inside the window with no observed
+    execution — blocks auto-close. stale = same but past the window —
+    close proceeds with a warning comm. clear = not apply-type, or
+    execution evidence exists post-answer."""
+    sig = _apply_signal(req)
+    if not sig:
+        return "clear", ""
+    rid = str(req.get("id") or "ask")
+    ans = _norm_txt(req.get("answer"))[:60]
+    det = f"{rid} ({sig}: {ans!r})"
+    ts = _apply_answer_ts(card, kind, req)
+    if _apply_evidence(card, ts):
+        return "clear", ""
+    age_d = (time.time() - ts) / 86400.0 if ts is not None else 0.0
+    if age_d <= _apply_window_days():
+        return "pending", det
+    return "stale", det
+
+
+def pending_apply_answer(card: dict) -> str:
+    """Detail of the first fresh answered-apply ask with no execution
+    evidence — '' when the card may close."""
+    for kind, req in _answered_unexecuted_asks(card):
+        st, det = _apply_ask_state(card, kind, req)
+        if st == "pending":
+            return det
+    return ""
+
+
+def stale_apply_answer(card: dict) -> str:
+    """Same scan for asks past the window — the close proceeds but the
+    caller warns that an approved apply was never observed running."""
+    for kind, req in _answered_unexecuted_asks(card):
+        st, det = _apply_ask_state(card, kind, req)
+        if st == "stale":
+            return det
+    return ""
+
+
 # ----------------------------------------------------- verified drain
 def close_hold_reason(card: dict) -> str:
     """Why a verified card stays in review instead of closing itself —
@@ -1835,6 +2027,10 @@ def close_hold_reason(card: dict) -> str:
         blockers.append("ask")
     if blockers:
         return f"open request(s) {blockers} block close"
+    pend = pending_apply_answer(card)
+    if pend:
+        return (f"answered apply request {pend} — approved apply has "
+                "no observed execution (needs triage)")
     if vc.is_structured(card):
         # OPS-1893: a card carrying the structured verify: contract is
         # never auto-closed here — verify-closeout runs the checks from
@@ -1868,6 +2064,7 @@ def drain_verified(card: dict, dry: bool) -> bool:
                  else "auto-close (column -> done)"))
         return True
     out = {}
+    stale_apply = stale_apply_answer(card)
 
     def apply(c):
         # re-check under the lock — the card may have closed or been
@@ -1898,23 +2095,35 @@ def drain_verified(card: dict, dry: bool) -> bool:
             c["auto_close"] = {
                 "by": "merge-sweep", "at": now(),
                 "note": "verified — evidence checks green, "
-                        "closing itself"}
+                        "closing itself"
+                        + (f"; WARNING answered apply {stale_apply} "
+                           "unexecuted past the hold window"
+                           if stale_apply else "")}
             changed = True
         return changed
 
     changed = locked_edit(cid, apply)
     if out.get("hold"):
         # the request/kind is the visible gate — explain once (sweep
-        # stamp), even when the card itself needed no field change
+        # stamp), even when the card itself needed no field change.
+        # The apply-hold gets its own key: a card first held for OPEN
+        # requests then answered into the apply-hold must still say why.
         flagged = flag_once(
-            card, "close_held",
+            card,
+            "apply_hold"
+            if str(out["hold"]).startswith("answered apply request")
+            else "close_held",
             f"merge-sweep: verified — held in review ({out['hold']})",
             dry)
         return bool(changed or flagged)
     if not changed:
         return False
     card_note(cid, "merge-sweep: verified — auto-closed "
-                   "(column -> done)", dry)
+                   "(column -> done)"
+                   + (f" — WARNING: answered apply {stale_apply} shows "
+                      f"no execution within {_apply_window_days():g}d; "
+                      "verify the approved apply actually ran"
+                      if stale_apply else ""), dry)
     return True
 
 
