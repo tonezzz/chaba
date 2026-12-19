@@ -26,12 +26,15 @@ job still running at its deadline is marked deferred — jobs are
 in-memory server-side and continue regardless; the next run attaches to
 them via GET /v1/vector-reindex/jobs instead of hitting 409.
 
-Writes ops-event docs to ada-ha-events-tony — the reindex itself must
-stay on the leader :11023 (the ops instance has no vector index).
-Per-collection failures emit immediately (an errors[] sample is kept —
-the old sync path discarded it); one summary event lands at the end and
-lists per-collection results plus unattempted/deferred collections
-explicitly, so an incomplete sweep is never silent.
+Writes ops-event docs to ada-ha-events-tony — the default target is the
+leader :11023; the cms plane :11027 is a second valid target (content
+collections live there) and MUST set MDDB_REINDEX_SKIP_COLLECTIONS=job-runs
+— job-runs is under MDDB_EMBEDDING_SKIP_COLLECTIONS on the cms quadlet and
+a sweep would re-embed ~200k telemetry docs (the 2026-12-18 embed-storm
+profile). Per-collection failures emit immediately (an errors[] sample is
+kept — the old sync path discarded it); one summary event lands at the end
+and lists per-collection results plus unattempted/deferred/policy-skipped
+collections explicitly, so an incomplete sweep is never silent.
 
 Env (all optional):
   MDDB_BASE_URL / MDDB_OPS_URL / ADA_OPS_COLLECTION  — unchanged
@@ -56,6 +59,10 @@ Env (all optional):
                               run; 0 = unlimited             (default 0 —
                               careful: collections run smallest-first, so a
                               cap starves the largest collections every run)
+  MDDB_REINDEX_SKIP_COLLECTIONS  comma-separated collection names never
+                              launched (policy skips, e.g. telemetry
+                              collections under MDDB_EMBEDDING_SKIP_COLLECTIONS
+                              on the target plane)             (default "")
   NOTE: MDDB_REINDEX_MAX_CONCURRENT is deliberately unused — GO-054
   server-side slots need mddb >=2.19.8; deployed is 2.18.10 with
   unlimited concurrency, so this client keeps its own serialization.
@@ -88,6 +95,8 @@ MIN_HEALTHY_UPSTREAMS = int(
 MAX_QUEUE_DEPTH = int(os.environ.get("MDDB_REINDEX_MAX_QUEUE_DEPTH", "2500"))
 QUEUE_POLL_S = int(os.environ.get("MDDB_REINDEX_QUEUE_POLL_S", "30"))
 MAX_DOCS = int(os.environ.get("MDDB_REINDEX_MAX_DOCS", "0"))
+SKIP_COLLECTIONS = {c.strip() for c in os.environ.get(
+    "MDDB_REINDEX_SKIP_COLLECTIONS", "").split(",") if c.strip()}
 ACTIVE_STATUSES = ("queued", "running")
 
 
@@ -319,6 +328,16 @@ def main() -> int:
         (c for c in (_get("/v1/stats").get("collections") or [])
          if c.get("name")),
         key=lambda c: int(c.get("documentCount") or 0))
+    policy_skipped = []
+    if SKIP_COLLECTIONS:
+        kept = []
+        for c in collections:
+            (policy_skipped if c.get("name") in SKIP_COLLECTIONS
+             else kept).append(c)
+        collections = kept
+        if policy_skipped:
+            print(f"policy-skipped {len(policy_skipped)} collection(s): "
+                  f"{', '.join(sorted(policy_skipped))}")
     print(f"reindexing {len(collections)} collections via async jobs "
           f"(sweep budget {SWEEP_BUDGET_S}s, launch cutoff in "
           f"{max(0, launch_deadline - time.time()):.0f}s, "
@@ -513,6 +532,8 @@ def main() -> int:
            if unattempted else "")
         + (f" | deferred(still running server-side): {', '.join(deferred)[:400]}"
            if deferred else "")
+        + (f" | policy-skipped: {', '.join(sorted(policy_skipped))[:300]}"
+           if policy_skipped else "")
         + (f" | failures: {', '.join(bad)[:400]}" if bad else "")
         + "\n" + "\n".join(lines))
     print(detail)
