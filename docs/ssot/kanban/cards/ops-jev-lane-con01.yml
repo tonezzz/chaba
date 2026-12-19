@@ -1,7 +1,7 @@
 id: ops-jev-lane-con01
 title: Enable JEV_LANE=1 on con01 runner-agent (last host missing lane classification)
 column: doing
-updated: 2026-12-19 11:05
+updated: 2026-12-19 11:06
 priority: medium
 spec: 'Fleet check 2026-12-15: JEV_LANE=1 already set on tony-dell, idc02, idc03, tony-omen, mn01 runner/dispatch
   units. con01 runner-agent.service lacks it — only host gap. Add drop-in ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf
@@ -99,6 +99,12 @@ comms:
     primer injected 8 lesson(s): s; [timer-alert-idc03-chaba-host-ready-check] finished (failed): profile admission
     ; [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-; [timer-alert-idc03-chaba-host-ready-check]
     finished (failed):'
+- at: 2026-12-19 11:06
+  from: devin
+  text: 'verified on con01: drop-in ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf already live since
+    2026-12-15 14:56 ([Service] Environment=JEV_LANE=1); systemctl --user show runner-agent.service Environment
+    includes JEV_LANE=1; timer enabled+active, last runs Result=success. Adding SSOT declare-verify note + job trail;
+    no host change needed.'
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
