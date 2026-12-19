@@ -4,5 +4,5 @@ Description=Thai assets lab — KAsset fund NAV + SET index daily upsert (job:th
 [Service]
 Type=oneshot
 TimeoutStartSec=1500
-ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true"
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true; .venv/bin/python ../fdi-sector-impact/research/fetch_set_margin_accounts.py --latest 1 || true"
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job thai-assets-lab --host tony_dell --unit %n

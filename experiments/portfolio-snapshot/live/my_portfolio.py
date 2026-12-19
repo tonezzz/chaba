@@ -273,6 +273,16 @@ def render():
           + (f" · era-A archive {ea_real:+,.0f} ฿" if ea_real is not None
              else ""))
     p("")
+    # ---- advisory context (card lab-book-advisory-overlay) ----
+    # Descriptive signals only — advisory.py degrades per-source, and
+    # any failure lands on the page as a bullet instead of killing it.
+    try:
+        import advisory
+        L.extend(advisory.section())
+        p("")
+    except Exception as e:
+        p(f"== Advisory ==\n_advisory block unavailable ({e})_")
+        p("")
     p("Detail: [[Education:My-Gold]] · [[Education:My-Funds-Portfolio]]")
     p("_Gold unrealized/cost shown FIFO; TTB Wealth marked at Aug-2026 "
       "statement; KTB/Paotang cash is Apr-2026 vintage._")
