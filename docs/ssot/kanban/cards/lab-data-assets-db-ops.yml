@@ -1,0 +1,23 @@
+id: lab-data-assets-db-ops
+title: 'data-assets-db ops: weekly regen job + postgres-mcp endpoint fix'
+column: backlog
+updated: 2026-12-19 16:55
+priority: low
+tags:
+- lab
+- data
+- ops
+spec: 'Follow-ups from lab-database-catalog (docs/kb/data-assets-db-catalog.md):
+
+
+  1. Wire a weekly regen job for docs/ssot/generated/data-assets-db.yml (scripts/data-asset-catalog-db.py) so the
+  DB-tier catalog does not go stale — job card, needs install evidence per job-card rules.
+
+  2. postgres MCP pg_connect fails: postgres-mcp-ro.env DATABASE_URL resolves localhost->127.0.1.1 but chaba-postgres-16
+  binds only 127.0.0.1/100.68.142.13. Repoint env to 127.0.0.1 (or tailnet IP) on hosts running run-postgres-mcp.sh;
+  verify pg_connection_status connected=true.'
+ref: OPS-2701
+comms:
+- at: 2026-12-19 16:55
+  from: devin
+  text: card captured via board-api
