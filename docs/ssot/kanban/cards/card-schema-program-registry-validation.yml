@@ -1,8 +1,8 @@
 id: card-schema-program-registry-validation
 title: Card schema integrity — program registry + column/ref validation at write time (root cause of misleading
   CMS surfaces)
-column: doing
-updated: 2026-12-19 10:55
+column: review
+updated: 2026-12-19 11:01
 brief: 'Root-cause fix behind the dev-kanban audit (docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md, PR
   #379): card fields program:/column:/ref: are write-anything strings with no referential integrity — program-slugs
   become section titles, epics are convention-only, refs collide (MEM-1732 x2 on 2026-12-19), column vocab is uncontrolled
@@ -31,12 +31,15 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797650931
   runner: tony-dell
   repo: chaba
   attempts: 1
   task_id: 25691219-104609-three-parts-1-program-registry
+  result: 'exit=0 ainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-104609-three-parts-1-program-registry.service:
+    Consumed 4min 41.138s CPU time over 9min 17.296s wall clock time, 1.3G memory peak, 19.7M memory swap peak.'
+  verified: true
 ref: KNB-1749
 comms:
 - at: 2026-12-19 10:28
@@ -96,6 +99,32 @@ comms:
   text: 'done: registry + CI lint + write-door warnings all landed on dispatch/25691219-104609-three-parts-1-program-registry
     (commit ecd14845354). Baseline: 0 errors, 530 warnings (489 spec-freshness, 41 ref-dup) — all live program values
     registry-clean. Flip config.lint.* to error after ~2wk burn-in. Outcome: dispatch-outcome-25691219-104609-three-parts-1-program-registry.md'
+- at: 2026-12-19 11:01
+  from: tony-dell
+  text: 'finished (ok): exit=0 ainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-104609-three-parts-1-progra'
+- at: 2026-12-19 11:01
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 11:01
+  from: chaba
+  text: pushed dispatch/25691219-104609-three-parts-1-program-registry to origin
+- at: 2026-12-19 11:01
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 11:01
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 11:01
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 11:01
+  from: chaba
+  text: auto-merged 07a13c69 (dispatch/25691219-104609-three-parts-1-program-registry) → origin/master
+- at: 2026-12-19 11:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-104609-three-parts-1-program-registry,
+    branch dispatch/25691219-104609-three-parts-1-program-registry'
 claim:
   since: 2026-12-19 10:45
-  session: 25691219-104609-three-parts-1-program-registry
+review_kind: verify
