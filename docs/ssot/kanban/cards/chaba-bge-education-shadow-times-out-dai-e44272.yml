@@ -1,0 +1,30 @@
+id: chaba-bge-education-shadow-times-out-dai-e44272
+title: chaba-bge-education-shadow times out daily — lesson sync is O(n) sequential board-api calls
+column: backlog
+updated: 2026-12-19 12:11
+priority: medium
+tags:
+- job-health
+- bge
+- timeout
+spec: 'Make chaba-bge-education-shadow.service finish within TimeoutStartSec=1800 on idc03. Root cause (verified
+  2026-12-19): scripts/ada/bge-lessons-shadow.py sync() loops 363 lessons sequentially; each iteration does POST
+  {BOARD_API}/lesson op=get (~8s) + POST {MDDB}/add (~0.6s). ~48min of sequential GETs exceeds the 30min unit timeout;
+  bge-hybrid-recall.py --build and bge-education-shadow.py never execute. Preferred fix: fetch lessons in bulk (add
+  op=mget to board-api /lesson, or return content in op=list) and/or parallelize with a small thread pool; optionally
+  skip unchanged lessons via meta.revision. Done-when: next scheduled run (07:00 ICT) completes result=success and
+  docs.json mtime refreshes.'
+note: 'Unit chaba-bge-education-shadow.service on idc03 fails result=timeout daily (12-07/12/18/19; 12-19 killed
+  at TimeoutStartSec=1800 after 30min with only 3.6s CPU). Step1 scripts/ada/bge-lessons-shadow.py --sync does one
+  board-api /lesson get (~8s measured) + one MDDB /add per lesson x363 lessons = ~48min of GETs alone; steps 2-3
+  never run (docs.json last built 12-11). Fix options: batch/mget lesson fetch, parallelize sync, or skip unchanged
+  lessons by revision. Evidence: docs/reports/triage/2026-'
+ref: OPS-2654
+comms:
+- at: 2026-12-19 12:11
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 12:11
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
