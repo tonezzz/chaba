@@ -1,12 +1,16 @@
 """Tests for scripts/chaba/fleet-status.py — the jobs-section age
 classification (chronic / new / aging) and grouped rendering added
-for card fleet-jobs-chronic-failure-triage."""
+for card fleet-jobs-chronic-failure-triage, plus the mddb store-size
+line added for card fleet-vitals-mddb-collection-growth."""
 
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
+import tempfile
 import unittest
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -110,6 +114,134 @@ class GroupedRender(unittest.TestCase):
                 for i in range(mod.MAX_CHRONIC_LINES + 3)]
         text = render_jobs({"con01": jobs})
         self.assertIn("…+3 more chronic", text)
+
+
+class _FakeResp:
+    def __init__(self, payload):
+        self._b = json.dumps(payload).encode()
+
+    def read(self):
+        return self._b
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class CollectMddb(unittest.TestCase):
+    def test_collects_database_size_per_store(self):
+        sizes = {11023: 8 * mod.GIB, 11026: 9 * mod.GIB, 11027: 25 * mod.GIB}
+
+        def fake_urlopen(req, timeout=None):
+            port = int(req.full_url.rsplit(":", 1)[1].split("/")[0])
+            if port == 11026:
+                raise OSError("refused")
+            return _FakeResp({"databaseSize": sizes[port]})
+
+        orig = urllib.request.urlopen
+        urllib.request.urlopen = fake_urlopen
+        try:
+            rows = {r["name"]: r for r in mod.collect_mddb()}
+        finally:
+            urllib.request.urlopen = orig
+        self.assertEqual(rows["mddb"]["bytes"], 8 * mod.GIB)
+        self.assertEqual(rows["cms"]["bytes"], 25 * mod.GIB)
+        self.assertIn("err", rows["ops"])  # fail-soft, never raises
+
+
+class MddbGrowth(unittest.TestCase):
+    def _snap(self, days_sizes):
+        """days_sizes: {store: [bytes oldest->newest]} -> temp jsonl."""
+        d = Path(tempfile.mkdtemp())
+        snap = d / "fleet-vitals.jsonl"
+        now = datetime.now(mod.ICT)
+        n = max(len(v) for v in days_sizes.values())
+        lines = []
+        for i in range(n):
+            ts = (now - timedelta(days=n - 1 - i)).isoformat(
+                timespec="seconds")
+            m = {k: v[i] for k, v in days_sizes.items() if i < len(v)}
+            lines.append(json.dumps({"at": ts, "v": {}, "m": m}))
+        snap.write_text("\n".join(lines) + "\n")
+        return snap
+
+    def test_week_rate_from_daily_snapshots(self):
+        g = 1024 ** 3
+        old = mod.VITALS_SNAP
+        try:
+            mod.VITALS_SNAP = self._snap(
+                {"cms": [int((10 + 2 * i) * g) for i in range(8)]})
+            growth = mod.mddb_growth()
+        finally:
+            mod.VITALS_SNAP = old
+        # +2G/day -> +14G/wk on a ~24G base
+        self.assertAlmostEqual(growth["cms"]["week_gib"], 14.0, places=3)
+        self.assertGreater(growth["cms"]["week_pct"], 20)
+
+    def test_single_snapshot_yields_no_rate(self):
+        g = 1024 ** 3
+        old = mod.VITALS_SNAP
+        try:
+            mod.VITALS_SNAP = self._snap({"cms": [int(20 * g)]})
+            self.assertEqual(mod.mddb_growth(), {})
+        finally:
+            mod.VITALS_SNAP = old
+
+    def test_missing_snapshot_file_yields_empty(self):
+        old = mod.VITALS_SNAP
+        try:
+            mod.VITALS_SNAP = Path(tempfile.mkdtemp()) / "none.jsonl"
+            self.assertEqual(mod.mddb_growth(), {})
+        finally:
+            mod.VITALS_SNAP = old
+
+
+class MddbRender(unittest.TestCase):
+    MDDB = [{"name": "mddb", "bytes": int(7.5 * 1024 ** 3)},
+            {"name": "ops", "bytes": int(8 * 1024 ** 3)},
+            {"name": "cms", "bytes": int(24 * 1024 ** 3)}]
+
+    def _render(self, growth):
+        return mod.render([], {"err": "x"}, {"err": "x"}, {"missing": True},
+                          vitals=[], forecast={}, hb={},
+                          mddb=self.MDDB, mddb_growth=growth)
+
+    def test_line_renders_sizes_sorted_desc(self):
+        text = self._render({})
+        self.assertIn("- mddb: cms 24G ops 8G mddb 7.5G", text)
+
+    def test_growth_annotation_and_warn(self):
+        growth = {"cms": {"week_gib": 14.0, "week_pct": 58.0},
+                  "ops": {"week_gib": 0.2, "week_pct": 2.0}}
+        text = self._render(growth)
+        self.assertIn("cms 24G (+14G/wk!)", text)
+        self.assertIn("! mddb growth warn: cms +14.0G/wk (58%/wk)",
+                      text)
+        # below-threshold growth annotates without '!' or warn line
+        self.assertIn("ops 8G", text)
+        self.assertNotIn("ops +", text.split("- mddb:")[1]
+                         .splitlines()[0])
+
+    def test_pct_threshold_alone_trips(self):
+        growth = {"mddb": {"week_gib": 1.6, "week_pct": 25.0}}
+        text = self._render(growth)
+        self.assertIn("mddb 7.5G (+2G/wk!)", text)
+        self.assertIn("! mddb growth warn: mddb +1.6G/wk (25%/wk)", text)
+
+    def test_shrink_never_trips(self):
+        growth = {"cms": {"week_gib": -14.0, "week_pct": -58.0}}
+        text = self._render(growth)
+        self.assertIn("cms 24G (-14G/wk)", text)
+        self.assertNotIn("mddb growth warn", text)
+
+    def test_unreachable_renders_note(self):
+        text = mod.render([], {"err": "x"}, {"err": "x"},
+                          {"missing": True}, vitals=[], forecast={},
+                          hb={}, mddb=[{"name": "cms",
+                                        "err": "TimeoutError: x"}])
+        self.assertIn("- mddb: unreachable", text)
 
 
 if __name__ == "__main__":

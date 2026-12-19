@@ -17,6 +17,12 @@ probes added for card fleet-status-host-vitals-heartbeat
                        uptime/load/mem/disk/failed-units; snapshots
                        append to ~/.local/state/fleet-vitals.jsonl
                        (30d) for a linear disk-full forecast
+  * mddb stores         idc03's three mddb instances' /v1/stats
+                       databaseSize (parallel HTTP, fail-soft); sizes
+                       ride the same jsonl snapshot ('m' key) and a
+                       least-squares weekly rate flags >5G/wk or
+                       >20%/wk growth (card fleet-vitals-mddb-
+                       collection-growth)
   * heartbeat           per-writer pulse stored on tony_dell + mn01
                        (~/.local/state/fleet-heartbeat.json) — never
                        idc03, whose board-api is the shared-fate blind
@@ -56,10 +62,12 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import os
 import re
 import socket
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -114,6 +122,19 @@ VITALS_CMD = (
     "df -k /System/Volumes/Data 2>/dev/null | tail -n +2; "
     "echo '@@FAILED@@'; systemctl --failed --no-legend 2>/dev/null | wc -l"
 )
+
+# ---- mddb store sizes (card fleet-vitals-mddb-collection-growth) ------
+# idc03 runs three mddb wr instances (mddb, mddb-ops, mddb-cms
+# quadlets); each is ONE bbolt file, so per-collection bytes are not
+# measurable — /v1/stats databaseSize is the accurate per-store size
+# (cheaper than ssh+du: ~100ms HTTP GET vs a remote stat walk, and it
+# excludes stale precompact residue). Ports from the *.container units.
+MDDB_BASE = os.environ.get("MDDB_FLEET_BASE", "http://100.102.134.91")
+MDDB_STORES = [("mddb", 11023), ("ops", 11026), ("cms", 11027)]
+MDDB_TIMEOUT = 12
+MDDB_GROWTH_PCT_WEEK = 20.0    # flag when weekly growth exceeds either
+MDDB_GROWTH_ABS_WEEK_GIB = 5.0
+GIB = 1024 ** 3
 
 # ---- dead-man heartbeat (independent of idc03) --------------------------
 # Each render host merges its own pulse entry into a shared doc stored on
@@ -420,16 +441,22 @@ def collect_vitals() -> list[dict]:
         return list(ex.map(_probe_host, VITALS_HOSTS))
 
 
-def record_vitals_snapshot(vitals: list[dict]) -> None:
-    """Append one jsonl line (all reachable hosts) + prune to KEEP_DAYS."""
+def record_vitals_snapshot(vitals: list[dict],
+                           mddb: list[dict] | None = None) -> None:
+    """Append one jsonl line (all reachable hosts + mddb store sizes)
+    + prune to KEEP_DAYS."""
     live = {r["host"]: {"d": r.get("disk"), "m": r.get("mem_avail"),
                         "l": r.get("load"), "f": r.get("failed"),
                         "u": r.get("up")}
             for r in vitals if r.get("ok")}
-    if not live:
+    mddb_sz = {r["name"]: r["bytes"] for r in (mddb or [])
+               if r.get("bytes")}
+    if not live and not mddb_sz:
         return
     snap = {"at": datetime.now(ICT).isoformat(timespec="seconds"),
             "v": live}
+    if mddb_sz:
+        snap["m"] = mddb_sz
     try:
         VITALS_SNAP.parent.mkdir(parents=True, exist_ok=True)
         with VITALS_SNAP.open("a") as fh:
@@ -492,6 +519,72 @@ def disk_forecast() -> dict:
         days = (100 - pts[-1][1]) / slope_day
         if 0 < days < 3650:
             out[alias] = round(days)
+    return out
+
+
+def collect_mddb() -> list[dict]:
+    """Per-store mddb databaseSize (bytes) from each idc03 instance's
+    /v1/stats. Parallel fail-soft — an unreachable/wedged instance
+    yields err, never a crash (mddb-cms wedges are a known mode)."""
+    def probe(item):
+        name, port = item
+        row = {"name": name}
+        try:
+            req = urllib.request.Request(f"{MDDB_BASE}:{port}/v1/stats")
+            with urllib.request.urlopen(req, timeout=MDDB_TIMEOUT) as r:
+                size = json.loads(r.read()).get("databaseSize")
+            if not size:
+                raise ValueError("no databaseSize in /v1/stats")
+            row["bytes"] = int(size)
+        except Exception as e:  # noqa: BLE001
+            row["err"] = f"{type(e).__name__}: {e}"[:120]
+        return row
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=len(MDDB_STORES)) as ex:
+        return list(ex.map(probe, MDDB_STORES))
+
+
+def mddb_growth() -> dict:
+    """{store: {week_gib, week_pct}} — least-squares bytes/day over the
+    snapshot 'm' map in fleet-vitals.jsonl, extrapolated to a week.
+    Needs >=2 points spanning >=18h (two daily renders); below that the
+    store renders size-only until history accumulates."""
+    series: dict[str, list[tuple[float, float]]] = {}
+    try:
+        lines = VITALS_SNAP.read_text().splitlines()
+    except Exception:  # noqa: BLE001
+        return {}
+    cutoff = datetime.now(ICT) - timedelta(days=FORECAST_DAYS)
+    for line in lines:
+        try:
+            snap = json.loads(line)
+            ts = datetime.fromisoformat(snap["at"])
+        except Exception:  # noqa: BLE001
+            continue
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=ICT)
+        if ts < cutoff:
+            continue
+        t = ts.timestamp()
+        for name, b in (snap.get("m") or {}).items():
+            if isinstance(b, (int, float)) and b > 0:
+                series.setdefault(name, []).append((t, float(b)))
+    out = {}
+    for name, pts in series.items():
+        pts.sort()
+        if len(pts) < 2 or pts[-1][0] - pts[0][0] < 18 * 3600:
+            continue
+        n = len(pts)
+        sx = sum(p[0] for p in pts) / n
+        sy = sum(p[1] for p in pts) / n
+        sxx = sum((p[0] - sx) ** 2 for p in pts)
+        if not sxx:
+            continue
+        slope_day = sum((p[0] - sx) * (p[1] - sy) for p in pts) / sxx * 86400
+        week_b = slope_day * 7
+        latest = pts[-1][1]
+        out[name] = {"week_gib": week_b / GIB,
+                     "week_pct": week_b / latest * 100 if latest else None}
     return out
 
 
@@ -658,10 +751,12 @@ def stale_mark(ts_str: str, kind: str) -> str:
 
 
 def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
-           hb=None) -> str:
+           hb=None, mddb=None, mddb_growth=None) -> str:
     vitals = vitals or []
     forecast = forecast or {}
     hb = hb or {}
+    mddb = mddb or []
+    mddb_growth = mddb_growth or {}
     now = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
     lines = [f"## Fleet status — {now} +07", ""]
 
@@ -711,6 +806,44 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
                 lvl = "down"
             lines.append(f"  | {r['host']} | {r.get('up', '?')} | {load} "
                          f"| {mem} | {disk} | {fc} | {lvl} |")
+
+    # ---- mddb store sizes (idc03; card fleet-vitals-mddb-collection-
+    # growth). One line under host-vitals: 'mddb: cms 24G (+12G/wk!)
+    # ops 8G mddb 8G' — size always, (+/-NG/wk) once >=2 daily
+    # snapshots exist, '!' + a warn line when a store exceeds
+    # MDDB_GROWTH_ABS_WEEK_GIB or MDDB_GROWTH_PCT_WEEK.
+    if mddb:
+        cells, trips = [], []
+        for r in mddb:
+            if r.get("err") or not r.get("bytes"):
+                continue
+            gib = r["bytes"] / GIB
+            size = (f"{gib:.1f}G" if gib < 10 else f"{gib:.0f}G"
+                    ).replace(".0G", "G")
+            g = mddb_growth.get(r["name"]) or {}
+            wg, wp = g.get("week_gib"), g.get("week_pct")
+            if wg is None:
+                cells.append((gib, f"{r['name']} {size}"))
+                continue
+            over = (wg > MDDB_GROWTH_ABS_WEEK_GIB
+                    or (wp is not None
+                        and wp > MDDB_GROWTH_PCT_WEEK))
+            if over:
+                pct = f" ({wp:.0f}%/wk)" if wp is not None else ""
+                trips.append(f"{r['name']} +{wg:.1f}G/wk{pct}")
+            ann = (f" ({wg:+.0f}G/wk{'!' if over else ''})"
+                   if abs(wg) >= 0.5 else "")
+            cells.append((gib, f"{r['name']} {size}{ann}"))
+        if cells:
+            cells.sort(key=lambda c: -c[0])
+            lines.append("- mddb: " + " ".join(c[1] for c in cells))
+        elif any(r.get("err") for r in mddb):
+            lines.append("- mddb: unreachable "
+                         f"({next(r['err'] for r in mddb if r.get('err'))})")
+        for t in trips:
+            lines.append(f"  ! mddb growth warn: {t} exceeds "
+                         f"{MDDB_GROWTH_ABS_WEEK_GIB:.0f}G/wk / "
+                         f"{MDDB_GROWTH_PCT_WEEK:.0f}%/wk")
 
     # ---- heartbeat (dead-man, stores on tony-dell + mn01 — not idc03)
     if hb.get("summary"):
@@ -904,12 +1037,14 @@ def main() -> int:
     mcp = collect_mcp()
     nest = collect_nest()
     vitals = collect_vitals()
+    mddb = collect_mddb()
     forecast = disk_forecast()
+    mddb_g = mddb_growth()
     hb_merged, hb_errs, hb_nread = update_heartbeat(
         vitals, write=not args.check)
     hb_summary, hb_stale = heartbeat_status(hb_merged, hb_nread)
     if not args.check:
-        record_vitals_snapshot(vitals)
+        record_vitals_snapshot(vitals, mddb=mddb)
 
     # "got" = at least one source group returned real payload data;
     # zero means the producer itself is blind (exit 1 -> job-health-sweep).
@@ -917,11 +1052,13 @@ def main() -> int:
            + (0 if "err" in drift else 1)
            + (0 if "err" in mcp else 1)
            + (1 if isinstance(nest, dict) and "doc" in nest else 0)
-           + sum(1 for r in vitals if r.get("ok")))
+           + sum(1 for r in vitals if r.get("ok"))
+           + (1 if any(r.get("bytes") for r in mddb) else 0))
     text = render(jhs, drift, mcp, nest, vitals=vitals,
                   forecast=forecast,
                   hb={"summary": hb_summary, "stale": hb_stale,
-                      "store_errs": hb_errs})
+                      "store_errs": hb_errs},
+                  mddb=mddb, mddb_growth=mddb_g)
 
     if args.check:
         sys.stdout.write(text)
