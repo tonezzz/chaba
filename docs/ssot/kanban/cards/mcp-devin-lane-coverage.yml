@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
-column: doing
-updated: 2026-12-19 10:13
+column: backlog
+updated: 2026-12-19 10:14
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -15,15 +15,6 @@ tags:
 note: fleet finding mcp-devin-lane-coverage sev=warn kind=lane-coverage host=devin servers=mcp.colab_upstream, mcp.ha_mn_ha_dev
 ref: DEV-2114
 comms:
-- at: 2026-12-12 15:59
-  from: tony
-  text: retry requested
-- at: 2026-12-12 16:00
-  from: idc02
-  text: claimed
-- at: 2026-12-12 16:00
-  from: chaba
-  text: started devin-task-mcp-devin-lane-coverage-1797066013 on idc02 (dispatch executor=opencode profile=ops-readonly)
 - at: 2026-12-12 16:01
   from: idc02
   text: 'finished (failed): exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797066013.service:
@@ -691,9 +682,20 @@ comms:
 - at: 2026-12-19 10:13
   from: chaba
   text: started devin-task-mcp-devin-lane-coverage-1797650015 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-19 10:14
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage
+    admits supervised runs only ( — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -736,17 +738,17 @@ action:
   repo: chaba
   attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage admits
-    supervised runs only (unattended:false) | exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797585992.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT |'
+    supervised runs only (unattended:false) | exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797650015.service:
+    Main process exited, code=exited, status'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 18:47
-  queued_at: 1797587947
-  runner: idc02
-  task_id: mcp-devin-lane-coverage-1797650015
+  queued_at: 1797650059
+  result: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false) | exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797650015.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT |'
 claim:
   since: 2026-12-19 10:13
-  session: mcp-devin-lane-coverage-1797650015
 requests:
 - id: the-previous-execution-failed-795196
   ask: The previous execution failed with 'exit=2 -coverage staged read-only profile' because the runner used the
@@ -795,3 +797,4 @@ spec: 'Goal: fix MCP lane coverage for the devin host — servers mcp.colab_upst
 
   Done-condition: the devin lane coverage check passes including those two servers, OR the SSOT lane declaration
   is updated to the intended coverage; evidence under evals/opencode-lane/out/ or reports/.'
+awaiting_action: true
