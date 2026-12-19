@@ -97,6 +97,34 @@ UID is frozen** — shell uid is not in the frozen cgroup. Used it to save
 ssot.apps.android-node.yml). Phone stayed on TONY-WIFI_2.4G-ext
 (RSSI -48 vs TP-Link_C4DC -60) — TP-Link is now failover, not primary.
 
+## Update 2026-12-20 (later) — watchdog v3 daemon
+
+`phone-watchdog` on idc03 was upgraded from oneshot+timer bursts to a
+persistent daemon (`Type=simple`, `Restart=always`; timer kept as backstop).
+Canonical source now lives in the repo: `scripts/host/idc03/phone-watchdog.sh`
+(+ `.service`/`.timer` beside it) — previously the script existed only on
+idc03. Three modes:
+
+- **guard** — a dedicated `poke_daemon` background loop fires
+  `KEYCODE_WAKEUP` every ~5s (flag-file gated), holding the phone out of
+  `Asleep` so the UID cgroup never freezes. Pokes pause while the keyguard
+  is *unlocked* (unlocked+asleep does not freeze, and poking then would
+  hold the screen on) and resume instantly if ssh fails.
+- **test** — every 30min pokes pause 120s; if ssh survives an observed
+  Asleep+locked window the freezer is considered fixed → probe mode.
+- **probe** — no pokes, ssh check every 20s; any failure drops back to
+  guard. Self-corrects if the fix is reverted.
+
+Why the dedicated poke loop: idc03 runs at load ~20 on 4 cores — main-loop
+process-spawn stalls were stretching poke-to-poke past the 10s keyguard
+override, letting the phone sleep+freeze ~35% of the time even with
+"continuous" pokes in the main loop. Isolating pokes to a loop that does
+one adb call + one file check per ~5s fixed it (verified: freeze=0
+sustained, no poke gaps >9s logged).
+
+ssh probes are async (background subshell → result file) so a hung ssh can
+never stall pokes. `phone-watchdog.sh --once` remains for manual recovery.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with
