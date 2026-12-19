@@ -1,6 +1,6 @@
 id: efficient-queue-planning-standard
 title: 'Standardize efficient queue planning: collision-check + waves + inline triage as a repo norm'
-column: doing
+column: backlog
 updated: 2026-12-19 16:37
 brief: '2026-12-18 live case: batch-queued 5 improvement cards using collision analysis (SYS-0065/0066 same-file
   fleet-status.py sequenced; 0067+0069 parallel-safe ansible wave; kk-mac investigation kept inline). Worked well
@@ -186,18 +186,23 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261219-163626-make-the-efficient-queue-appro no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-19 16:37
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — branch head == base tip — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when;
+    likely provider/session error, needs investigation; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1797671029
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  last_failure: 'exit=1 evin-task-20261219-160158-make-the-efficient-queue-appro.service: Failed with result ''exit-code''.
-    | devin-task-20261219-160158-make-the-efficient-queue-appro.service: Consumed 3.824s CPU time over 3.908s wall
-    clock time, 170.2M memory peak.'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'exit=1 evin-task-20261219-160158-make-the-efficient-queue-appro.service: Failed with result ''exit-code''.
     | devin-task-20261219-160158-make-the-efficient-queue-appro.service: Consumed 3.824s CPU time over 3.908s wall
     clock time, 170.2M memory peak.'
@@ -205,6 +210,8 @@ action:
   task_id: 20261219-163626-make-the-efficient-queue-appro
   sweep:
     stale_running: 2026-12-19 16:37
+    zero_commit: 2026-12-19 16:37
+    zero_commit_streak: 1
+  verified: false
 claim:
   since: 2026-12-19 16:35
-  session: 20261219-163626-make-the-efficient-queue-appro
