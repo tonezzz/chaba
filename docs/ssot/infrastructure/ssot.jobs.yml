@@ -3434,6 +3434,7 @@ jobs:
     in the unit env at cutover. Runbook:
     docs/ssot/jobs/education/2026-10-27-education-maintenance-report.yml'
 - id: chaba-host-ready-check
+  expected_alert_exit: true  # nonzero exit with alert marker is a completed activation
   name: R7 host software readiness probe
   host: idc03
   dispatch: systemd
@@ -3448,7 +3449,12 @@ jobs:
     ssh-checks every declared capability in ssot.host-software.yml on
     every host (python/venv/python_ml/ollama models/node/podman).
     Nonzero exit on any fail. Follow-up: focus-inbox flagging when the
-    fail-set changes (lesson-drift-check pattern). Added 2026-11-07.'
+    fail-set changes (lesson-drift-check pattern). Added 2026-11-07.
+    expected_alert_exit (2026-12-19, card timer-alert-idc03-chaba-host-
+    ready-check): exit 1 IS the finding signal — the script prints
+    alert filed:/alert muted markers so watchdogs verdict the run as a
+    completed activation instead of re-filing timer-alert cards every
+    week the probe finds drift (first false-positive card 2026-11-15).'
 - id: chaba-bge-education-shadow
   name: BGE education shadow refresh (lesson sync + snapshot + report)
   host: idc03
