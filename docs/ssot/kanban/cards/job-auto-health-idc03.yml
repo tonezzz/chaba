@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-19 08:24
+updated: 2026-12-19 09:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,15 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-16 11:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: takeout-nest-pack-worker (Takeout-nest pack worker — idc03) —
-    timer-no-next-elapse — journal: 1880 attempt(s), 1880 success(es), consec-fail=0'
-  req: jhs-idc03-takeout-nest-pack-worker-new-e29
-- at: 2026-12-16 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e23
 - at: 2026-12-16 11:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-cms-regen — was failing (consecutive-failures:3), now green.'
@@ -1015,5 +1006,15 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: trading-lifecycle-sweep — was failing (units-missing:trading-lifecycle-sweep.service,trading-lifecycle-sweep.timer),
     now green.'
   req: jhs-idc03-trading-lifecycle-sweep-rec-e1
+- at: 2026-12-19 09:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: gmail-mail-watch (Gmail unread-mail watch — TG digest on flagged
+    mail + ephemeral archive) — timer-no-next-elapse — journal: 161 attempt(s), 161 success(es), consec-fail=0'
+  req: jhs-idc03-gmail-mail-watch-new-e8
+- at: 2026-12-19 09:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — timer-no-next-elapse
+    — journal: 160 attempt(s), 88 success(es), consec-fail=0'
+  req: jhs-idc03-media-inbox-update-kk-new-e9
 action:
   status: done
