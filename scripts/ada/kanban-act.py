@@ -33,7 +33,9 @@ Check kinds are the whole vocabulary — no arbitrary commands ever:
 
 Eligibility gates (safety — spec'd on kanban-act-loop): only
 column:review cards are considered, review_kind:decide cards are never
-auto-closed, and any open request or unanswered ask blocks the close.
+auto-closed, any open request or unanswered ask blocks the close, and
+a fresh answered apply-type ask with no observed execution blocks it
+too (merge-sweep's approved-apply hold, KNB-2689).
 
 Runs from the chaba-tony-dell checkout (single-writer rule) — the
 kanban-commit timer persists the card edits.
@@ -50,6 +52,7 @@ Usage:
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -199,6 +202,37 @@ CHECKS = {
 }
 
 
+_MS = None
+_MS_TRIED = False
+
+
+def _merge_sweep():
+    """Lazy import of scripts/board/merge-sweep.py for its
+    pending_apply_answer() — the approved-apply hold must gate EVERY
+    verified->done path, not just merge-sweep's own drain
+    (merge-sweep-auto-close-pending-approved-apply, KNB-2689): a card
+    this layer closes would otherwise bypass the hold merge-sweep just
+    put it in review for. None when the module can't load — the gate
+    degrades open, same as the other optional imports here."""
+    global _MS, _MS_TRIED
+    if _MS_TRIED:
+        return _MS
+    _MS_TRIED = True
+    cand = Path(__file__).resolve().parents[2] \
+        / "scripts" / "board" / "merge-sweep.py"
+    if not cand.exists():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "merge_sweep", cand)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _MS = mod
+    except Exception:
+        _MS = None
+    return _MS
+
+
 def gate_hold_reason(c: dict) -> str | None:
     """Non-check safety gates for a t2 card — a reason string when the
     card must be held, None when it may be evaluated.
@@ -207,6 +241,8 @@ def gate_hold_reason(c: dict) -> str | None:
       checks passing early is not proof the work ran)
     * review_kind:decide is a human judgment call, always
     * an open request or unanswered ask blocks the close
+    * a fresh answered apply-type ask with no observed execution
+      blocks too — merge-sweep's approved-apply hold (KNB-2689)
     """
     if c.get("column") != "review":
         return f"column={c.get('column')!r} — only review drains"
@@ -224,6 +260,15 @@ def gate_hold_reason(c: dict) -> str | None:
         blockers.append("ask")
     if blockers:
         return f"open request(s) {blockers} block close"
+    ms = _merge_sweep()
+    if ms is not None:
+        try:
+            pend = ms.pending_apply_answer(c)
+        except Exception:
+            pend = ""
+        if pend:
+            return (f"answered apply request {pend} — approved apply "
+                    "has no observed execution (needs triage)")
     return None
 
 
