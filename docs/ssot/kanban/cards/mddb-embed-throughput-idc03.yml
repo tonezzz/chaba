@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03
 title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
 column: backlog
-updated: 2026-12-19 20:18
+updated: 2026-12-19 20:32
 brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
   rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
   on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
@@ -71,6 +71,9 @@ comms:
 - at: 2026-12-19 20:18
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
