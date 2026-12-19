@@ -7,10 +7,6 @@ note: Explore rebuilding gesture control using YOLO instead of MediaPipe on the 
 ref: OPS-1742
 comms:
 - at: 2026-12-13 08:27
-  from: chaba
-  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797125211 on idc02 (dispatch executor=opencode
-    profile=ops-readonly)
-- at: 2026-12-13 08:27
   from: idc02
   text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
     requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
@@ -715,6 +711,10 @@ comms:
 - at: 2026-12-19 15:04
   from: tony
   text: queued for processing
+- at: 2026-12-19 15:04
+  from: tony
+  text: 'answered client-code-placement-the-answered-spec-5ac117: Restore client changes in chaba — it is the only
+    served copy and already contained this code pre-retirement'
 requests:
 - id: we-need-to-decide-where-the-yo-3fa9c7
   ask: We need to decide where the YOLO-based gesture control client code should live and how it integrates with
@@ -734,7 +734,7 @@ requests:
     repo exists on any reachable host — the live /apps/vcast + /apps/gesture pages are served from chaba stacks/web/public
     (public repo, mounted into caddy-edge on idc03). The done-condition (vcast-real@1 runs YOLO gesture control)
     is impossible without restoring the retired engine=yolo + hand-mode code into those pages. Proceed how?'
-  status: open
+  status: answered
   at: 2026-12-19 14:38
   from: devin
   options:
@@ -743,6 +743,7 @@ requests:
     lands)
   - Deploy everything live on idc02/idc03 but keep client edits uncommitted (drift, reverts on next repo-sync)
   suggested: Restore client changes in chaba — it is the only served copy and already contained this code pre-retirement
+  answer: Restore client changes in chaba — it is the only served copy and already contained this code pre-retirement
 spec: 'Goal: Rebuild V-Cast hand-gesture control by replacing browser-side MediaPipe with a YOLO-based detector,
   using the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client code
   in an unlisted vcast repository. Host: idc02. Constraints: Verify against live vcast code before building, and
