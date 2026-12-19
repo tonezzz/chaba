@@ -2,7 +2,7 @@ id: lab-corporate-political-events
 title: 'Event study: corporate actions (exec changes, product launches, M&A, dividends/rights) + Thai political
   events (elections, no-confidence, budget)'
 column: review
-updated: 2026-12-19 20:29
+updated: 2026-12-19 20:34
 brief: 'Coverage audit: earnings done (PEAD NULL), FDI/BOI news done (NULL). UNTESTED: exec changes, product launches,
   M&A, dividend/rights issues, elections, no-confidence motions, budget readings. Harvest event dates, run CAR event-study
   vs matched placebo.'
@@ -59,6 +59,8 @@ action:
   result: 'exit=0 25691219-193113-tony-asked-chat-2026-12-19-com/transcript.json | devin-task-25691219-193113-tony-asked-chat-2026-12-19-com.service:
     Consumed 15min 56.439s CPU time over 56min 59.314s wall clock time, 1.7G memory peak, 1.2G memory swap peak.'
   merge_pending: true
+  sweep:
+    conflict_sig: 51fdb1489b95|docs/ssot/event-taxonomy.yml
 comms:
 - at: 2026-12-19 17:17
   from: chaba
@@ -212,7 +214,34 @@ comms:
 - at: 2026-12-19 20:29
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: 'merge-sweep: dispatch/25691219-193113-tony-asked-chat-2026-12-19-com conflicts with origin/master: docs/ssot/event-taxonomy.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691219-193113-tony-asked-chat-2026-12-19-com:
+    2 commit(s) conflict with origin/master '
 ref: OPS-2704
 claim:
   since: 2026-12-19 19:30
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691219-193113-tony-asked-chat-2026-12-19-com: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/event-taxonomy.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691219-193113-tony-asked-chat-2026-12-19-com
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-19 20:34
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
