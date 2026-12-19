@@ -464,12 +464,20 @@ while [ $attempt -lt "$PUSH_RETRIES" ]; do
     # somebody notices (2026-11-07: board-api served 14-min-stale code
     # across a merge, OPS-1107). try-restart is a no-op where the unit
     # isn't running.
+    # Watch the whole Python surface board-api imports from, not just
+    # board-api.py: it pulls card_io/dispatch_repos/board_notify/
+    # host_status/publication/opencode_command/board_views/
+    # verify_contract/card_schema siblings plus scripts/lib deps
+    # (goals etc.) — a merge touching ONLY one of those left the door
+    # silently stale (2026-12-19 spec_verified door shipped alongside
+    # a card_schema.py edit; single-file watch got lucky). *.py keeps
+    # shell/docs churn from bouncing the write door.
     if [ -n "$pre_pull_head" ] \
         && [ "$pre_pull_head" != "$(git rev-parse HEAD 2>/dev/null)" ] \
         && ! git diff --quiet "$pre_pull_head" HEAD \
-            -- scripts/board/board-api.py; then
+            -- 'scripts/board/*.py' 'scripts/lib/*.py'; then
         systemctl --user try-restart chaba-board-api.service 2>/dev/null \
-            && echo "kanban-commit: board-api.py changed in pull — restarted chaba-board-api" \
+            && echo "kanban-commit: board python changed in pull — restarted chaba-board-api" \
             || true
     fi
     push_log="$(git push origin master 2>&1)"; rc=$?
