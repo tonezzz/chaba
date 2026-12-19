@@ -1,7 +1,7 @@
 id: ops-dispatch-zero-commit-retry
 title: 'Zero-commit dispatch auto-retry: session exit=0 but no commits -> auto requeue instead of parking in review'
-column: review
-updated: 2026-12-19 10:29
+column: done
+updated: 2026-12-19 10:35
 brief: 'OPS-1735 advisory dispatch: exit=0, 41s CPU, zero commits — merge-sweep marked ''failed attempt'' but card
   parked in review awaiting manual retry. Auto-retry on this failure class.'
 priority: medium
@@ -52,7 +52,7 @@ action:
   sweep:
     stale_running: 2026-12-19 10:05
     zero_commit: 2026-12-19 10:05
-  verified: false
+  verified: true
   runner: mn01
   task_id: 20261219-101617-evidence-chat-2026-12-19-lab-b
 comms:
@@ -156,3 +156,7 @@ ref: OPS-1741
 claim:
   since: 2026-12-19 10:15
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-101617-evidence-chat-2026-12-19-lab-b.md
