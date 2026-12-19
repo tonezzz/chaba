@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-probe
 title: 'opencode lane pilot 1/3: read-only host health probe on idc02'
-column: doing
-updated: 2026-12-20 00:58
+column: backlog
+updated: 2026-12-20 00:59
 brief: OPS-2747 measurement chore. Trivial read-only probe through executor=opencode pinned to idc02; declared artifact
   under evals/opencode-lane/out/.
 tags:
@@ -51,11 +51,15 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: running
-  queued_at: 1797702864
-  runner: idc02
+  status: queued
+  queued_at: 1797703153
   attempts: 1
-  task_id: opencode-pilot-20261220-probe-1797703098
+  result: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797703098.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-probe-1797703098.service: Consumed 17.756s
+    CPU time.'
+  last_failure: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797703098.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-probe-1797703098.service: Consumed 17.756s
+    CPU time.'
 ref: OPS-2791
 comms:
 - at: 2026-12-20 00:54
@@ -71,6 +75,12 @@ comms:
 - at: 2026-12-20 00:58
   from: chaba
   text: started devin-task-opencode-pilot-20261220-probe-1797703098 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-20 00:59
+  from: idc02
+  text: 'finished (failed): exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797703098.ser
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 00:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-20 01:29'
 claim:
   since: 2026-12-20 00:58
-  session: opencode-pilot-20261220-probe-1797703098
