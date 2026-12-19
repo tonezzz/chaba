@@ -1,7 +1,7 @@
 id: ops-dispatch-zero-commit-retry
 title: 'Zero-commit dispatch auto-retry: session exit=0 but no commits -> auto requeue instead of parking in review'
 column: done
-updated: 2026-12-19 10:35
+updated: 2026-12-19 15:06
 brief: 'OPS-1735 advisory dispatch: exit=0, 41s CPU, zero commits — merge-sweep marked ''failed attempt'' but card
   parked in review awaiting manual retry. Auto-retry on this failure class.'
 priority: medium
@@ -166,6 +166,13 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-101617-evidence-chat-2026-12-19-lab-b,
     branch dispatch/20261219-101617-evidence-chat-2026-12-19-lab-b on mn01'
+- at: 2026-12-19 15:06
+  from: devin
+  text: 'Field evidence for detector tuning (2026-12-19): lab-database-catalog was routed executor=kk_mac_local
+    (ollama qwen3:8b) — finished exit=0 in ~2min with 1,951 tokens and ZERO commits. This is a distinct zero-commit
+    CAUSE worth classifying separately from provider flakes: executor-capability mismatch (small local model on
+    a repo-coding task). Suggest the auto-retry path check action.executor — if executor in {kk_mac_local, opencode-lite}
+    and task touched repo files, prefer re-route to devin on re'
 ref: OPS-1741
 claim:
   since: 2026-12-19 10:15
