@@ -1,7 +1,7 @@
 id: ops-shared-data-tier
 title: 'Shared read-only data tier for dispatch worktrees: kill the repeated gitignored-data staging tax'
 column: doing
-updated: 2026-12-19 12:37
+updated: 2026-12-19 12:46
 brief: Every data-touching dispatch re-stages the same gitignored datasets (primer lessons repeat it). Build ~/CascadeProjects/chaba-data/
   synced nightly via OPS-1737 machinery; worktrees consume via env/symlink instead of re-fetching.
 priority: high
@@ -285,6 +285,13 @@ comms:
     `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
     the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
     Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 12:46
+  from: devin
+  text: 'attempt-2 recovery DONE — cherry-picked attempt-1 verified work (60a3a8b+e664d5c) onto current master,
+    caught+fixed a cherry-pick silent revert in ssot.jobs.yml (39 lines of same-day master edits were dropped; restored,
+    block re-inserted byte-identical — final diff pure +107). Re-verified live: exact merge-gate pytest set 256/256
+    pass (attempt-1 hold was test_claim_cycle_races flake), render-jobs --check OK 542 jobs, tier populated on ALL
+    6 hosts (425M each, status.json ok, timers active+enabled'
 ref: OPS-1742
 claim:
   since: 2026-12-19 12:36
