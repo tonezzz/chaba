@@ -1,0 +1,110 @@
+# Pre-registration — lab-corporate-political-events (OPS-2704)
+# Written 2026-12-19 BEFORE study.py scoring. Card spec: CAR
+# [-1,+1], [-1,+5], [-1,+21] vs matched placebo (same-sector same-era
+# non-event names) + market-adjusted, all results incl. NULLs.
+#
+# Method (fixed):
+#   - t0 = first SET trading day >= ann_date (16:30-ICT roll already
+#     applied at classify time; raw filed_at kept in meta).
+#   - CAR = market model, est window [-60,-11] vs SET bench, >=30 joint
+#     obs, OLS with intercept — identical to event_study.car; windows
+#     m1p1/m1p5/m1p21 are the card's [-1,+1]/[-1,+5]/[-1,+21].
+#   - Placebo A (primary, card spec): for each event, CARs of matched
+#     names at the SAME t0 — same-sector basket mates when the event
+#     ticker is in >=1 SMAP basket (fallback: all panel names),
+#     excluding the event ticker and any name with a catalog event
+#     (any class) within +/-21td. Class pool = concatenation;
+#     p-values by bootstrap resample of n_events draws (B=2000).
+#   - Placebo B (robustness): anchor-shift random dates on the same
+#     ticker, era-matched, excluding +/-21td around real t0s.
+#   - Political classes: SET index window log-return vs all-days
+#     placebo pool (market-level; no cross-section).
+#   - Era split: median-date halves; survivor needs same sign both
+#     halves. Verdicts: NULL|MONITOR|KILL|PROMOTE (pipeline vocab).
+
+registered_at: '2026-12-19'
+card: lab-corporate-political-events
+
+classes:
+  exec_change:
+    hypothesis: >
+      Board/executive turnover is a governance-uncertainty event.
+      Direction a priori unclear (clean succession vs distress
+      signal) -> two-sided. Expectation: small mean CAR, possibly
+      elevated |CAR| vs placebo at m1p1.
+    expect: null
+    min_n: 30
+    min_effect: 0.005
+  product_launch:
+    hypothesis: >
+      New product/COD announcements = positive signal -> pop at
+      m1p1; PEAD-analog fade possible by m1p21. Test both signs;
+      headline hypothesis is bullish m1p1.
+    expect: bullish
+    min_n: 15
+    min_effect: 0.005
+    note: >
+      n expected small (filings under-report launches; news pool
+      adds medium-confidence rows). If n<min_n verdict is honest
+      NULL/MONITOR regardless of p.
+  ma_announcement:
+    hypothesis: >
+      Acquisition/divestment/tender announcements are material;
+      Thai acquirer-announcement drift is typically mildly positive
+      but mixed -> two-sided primary, bullish lean noted.
+    expect: null
+    min_n: 30
+    min_effect: 0.005
+  buyback:
+    hypothesis: >
+      Buyback program announcements signal undervaluation + future
+      demand -> bullish drift (OPS-2643-adjacent anomaly class).
+    expect: bullish
+    min_n: 15
+    min_effect: 0.005
+    note: n likely small (~100-300 over 5y) — honest.
+  rights_issue:
+    hypothesis: >
+      Equity capital-raise announcements (RO/PP/ESOP) signal
+      dilution + financing need -> bearish drift.
+    expect: bearish
+    min_n: 20
+    min_effect: 0.005
+  dividend_declaration:
+    hypothesis: >
+      Dividend declaration announcements signal cash-return
+      confidence -> bullish m1p1/m1p5; complements existing
+      dividend_declaration xdate study (MONITOR, cum-div window).
+      'งดจ่าย' (no-dividend) decisions are the bearish tail — kept
+      in-class, disclosed.
+    expect: bullish
+    min_n: 30
+    min_effect: 0.005
+  no_confidence:
+    hypothesis: >
+      No-confidence votes are rare, binary political-risk events.
+      Pre-vote drift on uncertainty; post-vote relief if govt
+      survives (all modern votes survived). n=6 -> hypothesis-
+      generating only; verdict will be NULL/underpowered unless
+      effect is enormous.
+    expect: null
+    min_n: 5
+    min_effect: 0.01
+    market_level: true
+  budget_reading:
+    hypothesis: >
+      Budget passage = scheduled policy clarity; spending impulse
+      mildly positive for domestic-demand sectors. n=8 ->
+      hypothesis-generating.
+    expect: null
+    min_n: 5
+    min_effect: 0.01
+    market_level: true
+
+verdict_rules: |
+  n==0 -> NULL. n<min_n -> MONITOR iff placebo p<=0.20 else NULL.
+  p_two<=alpha(0.05) & era-stable & |mean|>=min_effect -> PROMOTE.
+  p_two<=alpha but era-unstable -> MONITOR.
+  0.05<p_two<=0.20 -> MONITOR. else NULL.
+  KILL only if powered (n>=min_n) opposite-sign effect with |t|>=2.
+  Class verdict = best window-cell by rank PROMOTE>MONITOR>KILL>NULL.
