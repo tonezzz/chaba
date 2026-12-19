@@ -576,6 +576,7 @@ def _write_have(path, keys):
         with open(tmp, "w") as f:
             for k in sorted(keys):
                 f.write(k + "\n")
+        os.chmod(tmp, 0o600)   # target keys are credential metadata: private
         os.replace(tmp, path)
     except OSError as e:
         print(f"  warn: banks have write failed: {e}", file=sys.stderr)
@@ -586,7 +587,8 @@ def _append_have(path, keys):
         return
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a") as f:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a") as f:
             for k in keys:
                 f.write(k + "\n")
     except OSError as e:
