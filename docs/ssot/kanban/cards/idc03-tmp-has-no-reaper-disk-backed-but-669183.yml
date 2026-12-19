@@ -1,7 +1,7 @@
 id: idc03-tmp-has-no-reaper-disk-backed-but-669183
 title: idc03 /tmp has no reaper — disk-backed but hit 100% (merge-sweep leak + takeout-x/opencode stale)
 column: doing
-updated: 2026-12-19 09:06
+updated: 2026-12-19 09:07
 priority: medium
 spec: '2026-12-18 incident: idc03 /tmp (on root disk, NOT tmpfs) hit disk 100% — 85 merge-sweep-* dirs ~35G (fixed
   in card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f via in-job trap + aging sweep) plus stale /tmp/takeout-x-hdk5epin
@@ -55,6 +55,10 @@ comms:
     can be outcome-doc-only — always check `git show --stat` ; idc02''s kanban-dispatch.service was a linked unit
     running a stale scripts/-only ; [disk-remediate-sweep-var-tmp-podman-pull-be06c1] primer injected 8 lesson(s):
     P; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 '
+- at: 2026-12-19 09:07
+  from: devin
+  text: 'dispatch picked up — implementing option (a): adding tmp-reaper job for idc03 in ssot.jobs.yml + opencode
+    pattern in tmp-reaper.py, regenerating systemd units'
 action:
   type: dispatch
   status: running
