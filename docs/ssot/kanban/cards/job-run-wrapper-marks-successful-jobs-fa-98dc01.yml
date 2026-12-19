@@ -1,7 +1,7 @@
 id: job-run-wrapper-marks-successful-jobs-fa-98dc01
 title: job-run wrapper marks successful jobs failed when mddb post errors
 column: doing
-updated: 2026-12-19 13:32
+updated: 2026-12-19 13:34
 priority: medium
 spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
   but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
@@ -126,6 +126,10 @@ comms:
     emit{jsonl,mddb} separating job_ok vs report_ok (JSONL carries final mddb status; MDDB doc carries emit.mddb=self),
     MDDB mirror retries 0/5/15s backoff. ssot.jobs.yml emit_run doc + trail doc docs/ssot/jobs/ops/2026-12-19-job-emit-report-semantics.yml.
     Tests: 28 passed (test_job_emit+tes'
+- at: 2026-12-19 13:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-132846-2026-12-18-observation-during- no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -147,6 +151,8 @@ action:
     parked: true
   runner: con01
   task_id: 20261219-132846-2026-12-18-observation-during-
+  sweep:
+    stale_running: 2026-12-19 13:34
 claim:
   since: 2026-12-19 13:28
   session: 20261219-132846-2026-12-18-observation-during-
