@@ -417,6 +417,125 @@ class Case(unittest.TestCase):
         self.assertEqual(a.get("attempts"), 1)
         self.assertFalse(self.remote_has("master", "p.py"))
 
+    # -------------------- zero-commit retry classification
+    # ops-dispatch-zero-commit-retry (the 2026-12-19 lab-book-advisory-
+    # overlay burn): exit=0 + zero commits is a mechanical
+    # provider/session failure — merge-sweep auto-retries it under the
+    # attempt cap with a 'zero-commit retry n/N' comm, parks loudly at
+    # the cap or on a consecutive streak, and never retries over
+    # salvage evidence.
+
+    def test_zero_commit_retry_comm_and_streak(self):
+        # under the cap: queued + 'zero-commit retry n/N' comm +
+        # streak counter for the escalation lane.
+        card = self.write_card()
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "queued")
+        self.assertEqual(c.get("column"), "backlog")
+        sw = a.get("sweep") or {}
+        self.assertTrue(sw.get("zero_commit"))
+        self.assertEqual(sw.get("zero_commit_streak"), 1)
+        self.assertTrue(any("zero-commit retry 1/2" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_zero_commit_at_cap_parks_with_investigation_comm(self):
+        # attempts already at the cap: failed, NOT queued, and the comm
+        # names the provider/session suspicion + investigation — never
+        # a silent review park.
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba", "attempts": 2})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "failed")
+        self.assertEqual(c.get("column"), "backlog")
+        self.assertEqual((a.get("sweep") or {}).get(
+            "zero_commit_streak"), 1)
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertTrue(any("zero-commit x1" in t
+                            and "needs investigation" in t
+                            for t in texts), texts)
+
+    def test_consecutive_zero_commit_escalates(self):
+        # second consecutive empty dispatch under the attempt cap:
+        # auto-retry stops — likely systemic provider/session fault.
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba", "attempts": 1,
+                    "sweep": {"zero_commit_streak": 1}})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "failed")  # NOT requeued
+        self.assertEqual((a.get("sweep") or {}).get(
+            "zero_commit_streak"), 2)
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertTrue(any("zero-commit x2 consecutive" in t
+                            and "auto-retry stopped" in t
+                            for t in texts), texts)
+
+    def test_nonzero_failure_resets_zero_commit_streak(self):
+        # a real failure (unit exit!=0 on committed work) is not a
+        # zero-commit — it requeues on the generic path and breaks the
+        # consecutive streak.
+        commit(self.wt, "p.py", "x=1\n", "partial")
+        (self.task_dir / "exit_code").write_text("1\n")
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba", "attempts": 1,
+                    "sweep": {"zero_commit_streak": 1}})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        a = self.read_card()["action"]
+        self.assertEqual(a.get("status"), "queued")
+        self.assertEqual((a.get("sweep") or {}).get(
+            "zero_commit_streak"), 0)
+        c = self.read_card()
+        self.assertFalse(any("zero-commit" in m.get("text", "")
+                             for m in c.get("comms") or []),
+                         c["comms"])
+
+    def test_zero_commit_merge_conflict_not_retried_as_empty(self):
+        # 'commits exist but merge failed' keeps the existing path —
+        # the conflict request fires, never the zero-commit retry.
+        commit(self.wt, "file.txt", "branch\n", "conflicting work")
+        other = self.tmp / "other"
+        subprocess.run(["git", "clone", "-q", str(self.origin),
+                        str(other)], capture_output=True)
+        commit(other, "file.txt", "served\n", "served move")
+        r = git(other, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        # the session branch diverged before base moved — merge_strict
+        # hits the file.txt conflict and takes the conflict-request
+        # path, never the zero-commit fail_attempt lane
+        card = self.write_card()
+        ms.sweep_card(card, {}, dry=False)
+        c = self.read_card()
+        a = c["action"]
+        self.assertFalse((a.get("sweep") or {}).get(
+            "zero_commit_streak"))
+        self.assertFalse(any("zero-commit" in m.get("text", "")
+                             for m in c.get("comms") or []),
+                         c["comms"])
+
+    def test_zero_commit_salvage_skips_auto_retry(self):
+        # verify-pending partial work (uncommitted worktree files whose
+        # status probe was unreadable) must not be retried over — the
+        # card parks failed with an investigation comm.
+        card = self.write_card()
+        self.assertTrue(ms.fail_attempt(
+            card, "no delivered work — nothing committed", dry=False,
+            zero_commit=True, salvage=True))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "failed")
+        self.assertIs(a.get("verified"), False)
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertTrue(any("salvage" in t and "investigation" in t
+                            for t in texts), texts)
+
     def test_no_exit_record_with_work_holds(self):
         # produced work, mergeable, but no usable exit record anywhere
         # (pre-exit_code era) -> merge lands, verified is withheld and
