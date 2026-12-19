@@ -384,8 +384,29 @@ if not out["repo_name"] and out.get("repo_root"):
 try:
     ecp = tdir / "exit_code"
     out["exit_code"] = ecp.read_text().strip() if ecp.is_file() else None
+    # exit_code mtime ~ the finish moment — duration evidence for the
+    # zero-commit capability re-route even before the watch stamps
+    # meta.finished_at (ops-executor-capability-floor).
+    out["exit_mtime"] = ecp.stat().st_mtime if ecp.is_file() else None
 except Exception:
     out["exit_code"] = None
+    out["exit_mtime"] = None
+# session-size evidence for the same re-route: usage.json token fields
+# (opencode input/output, kk_mac ollama eval counts) and the devin
+# transcript's final_metrics.
+try:
+    out["usage"] = json.loads((tdir / "usage.json").read_text())
+except Exception:
+    out["usage"] = {}
+try:
+    _tj = json.loads((tdir / "transcript.json").read_text())
+    _fm = _tj.get("final_metrics") or {}
+    out["transcript"] = {
+        k: _fm.get(k) for k in
+        ("total_prompt_tokens", "total_cached_tokens",
+         "total_completion_tokens")}
+except Exception:
+    out["transcript"] = {}
 try:
     r = subprocess.run(["systemctl", "--user", "show",
                         f"devin-task-{tid}.service",
@@ -570,14 +591,32 @@ def runner_probe(host: str, script: str, *argv: str):
 def _local_exit_evidence(tid: str, out: dict) -> None:
     """Same exit evidence the REMOTE_SESSION_PROBE collects, for a task
     on this host: task-dir exit_code (survives --collect GC), live unit
-    Result, journal Succeeded/Failed lines."""
+    Result, journal Succeeded/Failed lines — plus the session-size
+    fields (exit_mtime, usage, transcript metrics) the zero-commit
+    capability re-route reads."""
     tdir = dr.dispatch_dir() / "tasks" / tid
     try:
         ecp = tdir / "exit_code"
         out["exit_code"] = ecp.read_text().strip() \
             if ecp.is_file() else None
+        out["exit_mtime"] = ecp.stat().st_mtime \
+            if ecp.is_file() else None
     except Exception:
         out["exit_code"] = None
+        out["exit_mtime"] = None
+    try:
+        out["usage"] = json.loads((tdir / "usage.json").read_text())
+    except Exception:
+        out["usage"] = {}
+    try:
+        tj = json.loads((tdir / "transcript.json").read_text())
+        fm = tj.get("final_metrics") or {}
+        out["transcript"] = {
+            k: fm.get(k) for k in
+            ("total_prompt_tokens", "total_cached_tokens",
+             "total_completion_tokens")}
+    except Exception:
+        out["transcript"] = {}
     r = sh(["systemctl", "--user", "show", f"devin-task-{tid}.service",
             "-p", "ExecMainStatus", "-p", "Result", "-p", "LoadState"],
            timeout=15)
@@ -1200,7 +1239,8 @@ def _fleet_vitals_note() -> str:
 
 def fail_attempt(card: dict, why: str, dry: bool,
                  zero_commit: bool = False,
-                 salvage: bool = False) -> bool:
+                 salvage: bool = False,
+                 probe: dict | None = None) -> bool:
     """verified-gate failure: verified=False + requeue on the same
     path kanban-dispatch's merge step uses (attempts/max_attempts cap,
     last_failure carries the evidence into the next run's RETRY_RAILS).
@@ -1212,7 +1252,10 @@ def fail_attempt(card: dict, why: str, dry: bool,
     means verify-pending partial-work evidence exists (uncommitted
     worktree files whose status probe was unreadable) — a zero-commit
     verdict then parks for a human rather than auto-retrying over
-    possibly-real work."""
+    possibly-real work. probe is the session_probe result — the
+    zero-commit retry uses it (plus card evidence) to classify
+    capability_mismatch vs provider_flake and bump the executor a
+    tier on mismatch (ops-executor-capability-floor)."""
     cid = card.get("id") or "?"
     if dry:
         print(f"  [dry] {cid}: verified gate failed — {why[:110]}")
@@ -1252,6 +1295,22 @@ def fail_attempt(card: dict, why: str, dry: bool,
             a.pop("task_id", None)
             text = (f"merge-sweep: zero-commit retry {att + 1}/"
                     f"{max_att} — verified gate failed — {why[:200]}")
+            # capability-mismatch re-route
+            # (ops-executor-capability-floor POINT 2): a floored small
+            # executor + repo-code spec + trivially-small session is a
+            # deterministic re-failure on the SAME executor — bump one
+            # tier before re-queue; provider_flake keeps the executor.
+            rr = dr.zero_commit_reroute(c, probe)
+            if rr and rr["to"] != rr["from"]:
+                dropped = dr.apply_executor_reroute(a, rr["to"])
+                text += (f" — capability floor: executor "
+                         f"{rr['from']} -> {rr['to']} "
+                         f"({rr['cause']}; dropped: "
+                         f"{', '.join(dropped) or 'none'})")
+            elif rr:
+                text += (f" — capability floor: executor "
+                         f"{rr['from']} already top tier "
+                         f"({rr['cause']})")
         elif zero_commit:
             # empty dispatch that must NOT auto-retry: attempt cap, the
             # consecutive-streak escalation, or salvage evidence — all
@@ -2045,7 +2104,8 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
             bool(probe.get("wt_exists"))
             and probe.get("dirty") is None)
         return fail_attempt(card, g["why"], dry,
-                            bool(g.get("zero_commit")), salvage=salvage)
+                            bool(g.get("zero_commit")), salvage=salvage,
+                            probe=probe)
 
     def stamp_gate_result(merged_txt: str) -> bool:
         """Apply the gate verdict after a merge/already-merged check."""

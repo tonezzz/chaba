@@ -887,6 +887,32 @@ STAGED_CODE_WINDOW = 60
 STAGED_CODE_NEG_WINDOW = 120
 
 
+def _verb_code_surface_hit(t: str, verb_re, surfaces: bool = True) -> bool:
+    """Shared verb+surface/path proximity check — the body of
+    lane_code_intent parameterized on the verb regex so the executor
+    capability floor can run the same vetted window logic with its own
+    verb set (write-family verbs lane_code_intent deliberately omits).
+    surfaces=False restricts the hit to real code PATHS — a write verb
+    near 'classifier'/'board-api' is report-about-code subject matter,
+    not a deliverable, while 'write scripts/x.py' is repo work."""
+    code_paths = [(m.start(), m.end())
+                  for m in STAGED_CODE_PATH_RE.finditer(t)
+                  if not _path_under_roots(
+                      m.group(0).lstrip("/."), STAGED_LANE_ROOTS)]
+    for m in verb_re.finditer(t):
+        prefix = t[max(0, m.start() - STAGED_CODE_NEG_WINDOW):m.start()]
+        clause = re.split(r"[.!?;\n]", prefix)[-1]
+        if STAGED_CODE_NEG_TAIL_RE.search(clause):
+            continue
+        lo = max(0, m.start() - STAGED_CODE_WINDOW)
+        hi = min(len(t), m.end() + STAGED_CODE_WINDOW)
+        if surfaces and STAGED_CODE_SURFACE_RE.search(t[lo:hi]):
+            return True
+        if any(ps < hi and pe > lo for ps, pe in code_paths):
+            return True
+    return False
+
+
 def lane_code_intent(text: str) -> bool:
     """True when card text asks for branch/code-class work — the
     deliverable mutates a code surface rather than producing a
@@ -897,22 +923,7 @@ def lane_code_intent(text: str) -> bool:
         return False
     if STAGED_CODE_CLASS_RE.search(t):
         return True
-    code_paths = [(m.start(), m.end())
-                  for m in STAGED_CODE_PATH_RE.finditer(t)
-                  if not _path_under_roots(
-                      m.group(0).lstrip("/."), STAGED_LANE_ROOTS)]
-    for m in STAGED_CODE_VERB_RE.finditer(t):
-        prefix = t[max(0, m.start() - STAGED_CODE_NEG_WINDOW):m.start()]
-        clause = re.split(r"[.!?;\n]", prefix)[-1]
-        if STAGED_CODE_NEG_TAIL_RE.search(clause):
-            continue
-        lo = max(0, m.start() - STAGED_CODE_WINDOW)
-        hi = min(len(t), m.end() + STAGED_CODE_WINDOW)
-        if STAGED_CODE_SURFACE_RE.search(t[lo:hi]):
-            return True
-        if any(ps < hi and pe > lo for ps, pe in code_paths):
-            return True
-    return False
+    return _verb_code_surface_hit(t, STAGED_CODE_VERB_RE)
 
 
 def _path_under_roots(path: str, roots) -> bool:
@@ -1460,10 +1471,11 @@ def kk_mac_prompt(card: dict) -> str:
             .strip())
 
 
-def kk_mac_route(card: dict) -> str:
-    """Bounded-lane auto-route: the kk_mac_local task class this card
-    should pin at queue time, or "" to leave routing alone. A card
-    routes only when ALL hold:
+def _kk_mac_route_impl(card: dict) -> str:
+    """Bounded-lane auto-route admission rule BEFORE the capability
+    floor — kk_mac_route wraps this. Kept separate so
+    executor_floor_reason can ask 'would this route absent the floor'
+    without recursing. A card routes only when ALL hold:
 
       - nothing is already routed: no action.executor, no action.lane
         (any declaration is the author's own routing and wins);
@@ -1595,10 +1607,10 @@ def _claude_cross_repo(card: dict, a: dict, low: str) -> bool:
     return False
 
 
-def claude_route(card: dict) -> str:
-    """Bounded-class auto-route to executor=claude: the claude task
-    class this card should pin at queue time, or "" to leave routing
-    alone. A card routes only when ALL hold:
+def _claude_route_impl(card: dict) -> str:
+    """Bounded-class auto-route admission rule BEFORE the capability
+    floor — claude_route wraps this (same split as _kk_mac_route_impl).
+    A card routes only when ALL hold:
 
       - dispatch-typed and nothing already routed: no action.executor,
         no action.lane (any declaration is the author's own routing);
@@ -1647,6 +1659,407 @@ def claude_route(card: dict) -> str:
         else:
             return ""
     return tc
+
+
+# --- executor capability floor (card ops-executor-capability-floor,
+# 2026-12-19; the OPS-2658 miss) --------------------------------------
+# Evidence: lab-database-catalog self-routed to
+# kk_mac_local/qwen3:8b because 'cash_summary.json' substring-matched
+# the 'summar' class keyword — a ~2min/1951-token run that committed
+# nothing, and OPS-1741's zero-commit retry re-ran the SAME executor
+# (a deterministic re-failure for a capability mismatch). Two guards
+# close the loop:
+#
+#   classify-time — executor_floor_reason() vetoes EXECUTOR_FLOOR_EXCLUDE
+#     executors (small local-model lanes) on repo-work specs. It runs
+#     inside kk_mac_route/claude_route, so BOTH stamping doors inherit
+#     it: board-api's queue-time classify and runner-agent's claim
+#     backstop. Explicitly read-only/probe/report-only specs stay
+#     eligible — bounded text work IS their lane (the mirror guard).
+#   retry-time — zero_commit_reroute() classifies a zero-commit finish
+#     as capability_mismatch vs provider_flake; merge-sweep bumps the
+#     executor one tier (EXECUTOR_TIER_UP) before re-queue.
+#
+# The floor only gates CLASSIFIER output — an author-declared
+# action.executor is never vetoed (same provenance rule as
+# lane_source), and a host pin/label keeps its own routing anyway.
+EXECUTOR_FLOOR_EXCLUDE = frozenset(
+    s.strip() for s in os.environ.get(
+        "EXECUTOR_FLOOR_EXCLUDE", "kk_mac_local").split(",")
+    if s.strip())
+
+# Repo-work signals, recall-biased like the STAGED_CODE_* block (a
+# false positive costs one executor=devin fallback — the safe executor;
+# a false negative burns a bounded lane on work it can't do). Two
+# strengths: 'strong' = unambiguous mutation intent and always floors;
+# 'weak' = a repo path/surface mention with no change verb — subject
+# matter that only floors when the spec isn't marked read-only.
+EXECUTOR_FLOOR_PATH_RE = re.compile(
+    r"(?<![\w.-])(?:scripts|tests|experiments|ansible|systemd|"
+    r"playbooks|deploy)/[\w./-]*"
+    r"|\bdocs/(?:ssot|kb|infrastructure|jobs|templates)(?:/[\w./-]*)?"
+    r"|[\w.-]+\.(?:py|sh|ya?ml|js|ts)\b", re.I)
+# Bare build/implement — code-authoring verbs that need no surface
+# proximity to mean repo work in this corpus.
+EXECUTOR_FLOOR_STRONG_VERB_RE = re.compile(
+    r"\b(?:build\w*|implement\w*)\b", re.I)
+# The write family lane_code_intent deliberately omits (report
+# authoring is the bounded lane's own output) — for the floor it counts
+# ONLY aimed at a code surface via the shared window check, so
+# 'write the report' stays off the floor while 'write scripts/x.py'
+# doesn't.
+EXECUTOR_FLOOR_WRITE_VERB_RE = re.compile(
+    r"\b(?:re)?writ\w*\b", re.I)
+# A report-noun between the write verb and the code path means the
+# write targets the REPORT about the path, not the path itself —
+# 'write a report about scripts/x.py' is bounded-lane work.
+EXECUTOR_FLOOR_REPORT_NOUN_RE = re.compile(
+    r"\b(?:report|summary|digest|write[-\s]?up|recap|assessment|"
+    r"postmortem|triage|findings?)\b", re.I)
+
+# Mirror-image guard: an explicitly read-only/probe/report-only spec
+# keeps floored executors eligible. Consulted ONLY for weak repo-work
+# signals — a spec that says 'Extend scripts/x.py' floors even when a
+# method note says 'psql read-only' (the OPS-2658 card did exactly
+# that: read-only was a query METHOD, the deliverable was a BUILD).
+# The report-authoring alternative keeps 'write a report about
+# scripts/x.py' on the bounded lane — producing text IS its job.
+EXECUTOR_FLOOR_RO_RE = re.compile(
+    r"\b(?:read[-\s]?only|probes?|probing|report[-\s]?only|"
+    r"reports?\s+only|verify[-\s]?only)\b"
+    r"|\bno[-\s]?(?:code|file|repo)[-\s]?changes?\b"
+    r"|\bdo\s+not\s+(?:modify|change|edit|write|touch|commit|push)"
+    r"\w*\b"
+    r"|\bwithout\s+(?:modifying|changing|editing|committing)\w*\b"
+    r"|\b(?:write|draft|produce|generate|compile|summari[sz]\w*|"
+    r"recap)\s+(?:a|an|the|up\s+a|up\s+the)\s+[\w-]*\s*"
+    r"(?:report|summary|digest|write[-\s]?up|recap|assessment|"
+    r"postmortem|triage)\b", re.I)
+
+
+def _floor_text(card: dict) -> str:
+    """Lowercased spec text the floor scans — _spec_text (title+brief+
+    spec+note) plus action.prompt, the bounded lane's actual input."""
+    return " ".join(str(x) for x in
+                    (_spec_text(card),
+                     _act(card).get("prompt")) if x).lower()
+
+
+def repo_work_strength(card: dict) -> str:
+    """'' | 'weak' | 'strong' — how clearly the spec asks for repo-code
+    work. 'strong' is unambiguous mutation intent (bare build/implement,
+    lane_code_intent's vetted verb+surface hits); 'weak' is a repo
+    path/surface mention without a change verb — possibly subject
+    matter rather than deliverable, so the read-only guard can still
+    exempt it."""
+    text = _floor_text(card)
+    if not text:
+        return ""
+    if EXECUTOR_FLOOR_STRONG_VERB_RE.search(text):
+        return "strong"
+    if lane_code_intent(text):
+        return "strong"
+    # write/create-family verbs count as strong only with a real code
+    # path in the window AND no report-noun between them — 'write
+    # scripts/x.py' floors even under a read-only marker, 'write a
+    # report about scripts/x.py' is bounded-lane work.
+    code_paths = [(m.start(), m.end())
+                  for m in STAGED_CODE_PATH_RE.finditer(text)
+                  if not _path_under_roots(
+                      m.group(0).lstrip("/."), STAGED_LANE_ROOTS)]
+    for m in EXECUTOR_FLOOR_WRITE_VERB_RE.finditer(text):
+        prefix = text[max(0, m.start() - STAGED_CODE_NEG_WINDOW):
+                      m.start()]
+        clause = re.split(r"[.!?;\n]", prefix)[-1]
+        if STAGED_CODE_NEG_TAIL_RE.search(clause):
+            continue
+        lo = max(0, m.start() - STAGED_CODE_WINDOW)
+        hi = min(len(text), m.end() + STAGED_CODE_WINDOW)
+        for ps, pe in code_paths:
+            if ps < hi and pe > lo and \
+                    not EXECUTOR_FLOOR_REPORT_NOUN_RE.search(
+                        text[m.end():ps]):
+                return "strong"
+    if EXECUTOR_FLOOR_PATH_RE.search(text):
+        return "weak"
+    return ""
+
+
+def _executor_would_route(card: dict, executor: str) -> bool:
+    """Would `executor`'s auto-route admit this card absent the floor?
+    Unknown floored executors (future small-local lanes with no route
+    fn yet) return True — the floor decides on the spec alone."""
+    if executor == "kk_mac_local":
+        return bool(_kk_mac_route_impl(card))
+    if executor == "claude":
+        return bool(_claude_route_impl(card))
+    return True
+
+
+def executor_floor_reason(card: dict, executor: str) -> str:
+    """'' when `executor` may take this card's auto-route, else the floor
+    reason slug ('repo-code spec'). See the capability-floor block
+    above — EXECUTOR_FLOOR_EXCLUDE members lose repo-work specs; the
+    read-only/probe/report-only mirror guard keeps bounded text work
+    eligible, and the veto only fires on a route the executor would
+    otherwise win (a class-miss isn't a floor event)."""
+    ex = str(executor or "").strip()
+    if ex not in EXECUTOR_FLOOR_EXCLUDE:
+        return ""
+    if not _executor_would_route(card, ex):
+        return ""
+    strength = repo_work_strength(card)
+    if not strength:
+        return ""
+    if strength == "weak" and EXECUTOR_FLOOR_RO_RE.search(
+            _floor_text(card)):
+        return ""
+    return "repo-code spec"
+
+
+def kk_mac_route(card: dict) -> str:
+    """Bounded-lane auto-route: the kk_mac_local task class this card
+    should pin at queue time, or "" to leave routing alone — '' also
+    when the capability floor vetoes a repo-code spec (see
+    executor_floor_reason; both board-api's queue classify and
+    runner-agent's claim backstop inherit the floor through this fn)."""
+    tc = _kk_mac_route_impl(card)
+    if tc and executor_floor_reason(card, "kk_mac_local"):
+        return ""
+    return tc
+
+
+def claude_route(card: dict) -> str:
+    """Bounded-class auto-route to executor=claude: the claude task
+    class this card should pin at queue time, or "" to leave routing
+    alone — '' also when the capability floor vetoes (off by default:
+    claude isn't in EXECUTOR_FLOOR_EXCLUDE, but a configured floor
+    applies symmetrically)."""
+    tc = _claude_route_impl(card)
+    if tc and executor_floor_reason(card, "claude"):
+        return ""
+    return tc
+
+
+# --- zero-commit retry re-route (POINT 2 of the same card) -----------
+# OPS-1741 retries a zero-commit dispatch on the SAME executor — right
+# for a provider flake, a deterministic re-failure for a capability
+# mismatch. zero_commit_reroute classifies which: a floored (small)
+# executor + repo-touching spec + a trivially-small session (tokens <
+# EXECUTOR_FLOOR_TOKEN_CAP or duration < EXECUTOR_FLOOR_SESSION_S) is
+# capability_mismatch -> bump one tier via EXECUTOR_TIER_UP before
+# re-queue; anything else — including missing evidence — is
+# provider_flake and merge-sweep keeps the same executor.
+EXECUTOR_TIER_UP = {"kk_mac_local": "devin", "opencode-lite": "devin"}
+EXECUTOR_FLOOR_TOKEN_CAP = 10000
+EXECUTOR_FLOOR_SESSION_S = 600.0
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, "") or default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _iso_ts_epoch(s) -> float:
+    """ISO-8601 timestamp (meta.json started_at/finished_at) -> epoch;
+    0.0 when absent/unparseable."""
+    s = str(s or "").strip()
+    if not s:
+        return 0.0
+    try:
+        return datetime.fromisoformat(
+            s.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return 0.0
+
+
+def _comm_ts_epoch(s) -> float:
+    """Card comms `at` stamp ('YYYY-MM-DD HH:MM' in CARD_TZ) -> epoch;
+    0.0 when absent/unparseable."""
+    try:
+        return datetime.strptime(str(s or ""), "%Y-%m-%d %H:%M").replace(
+            tzinfo=CARD_TZ).timestamp()
+    except Exception:
+        return 0.0
+
+
+def session_duration_s(card: dict, probe: dict | None = None) -> float | None:
+    """Seconds the card's latest dispatch session ran — None when no
+    evidence survives. Sources: meta.started_at -> meta.finished_at
+    (devin-dispatch-watch stamps it), the taskdir exit_code mtime the
+    probes carry as exit_mtime (the finish moment even before the
+    watch stamps), then the card's own comms 'started devin-task-' /
+    'finished' stamps (minute resolution)."""
+    probe = probe or {}
+    meta = probe.get("meta") or {}
+    start = _iso_ts_epoch(meta.get("started_at"))
+    end = (_iso_ts_epoch(meta.get("finished_at"))
+           or float(probe.get("exit_mtime") or 0))
+    if start and end and end >= start:
+        return end - start
+    # comms fallback — the newest 'started devin-task-' launch line
+    # brackets the latest attempt; the first 'finished' report after
+    # it is the end. Both stamps are minute-resolution ICT.
+    start_e = end_e = 0.0
+    for m in card.get("comms") or []:
+        if not isinstance(m, dict):
+            continue
+        text = str(m.get("text") or "")
+        at = _comm_ts_epoch(m.get("at"))
+        if not at:
+            continue
+        if "started devin-task-" in text:
+            start_e, end_e = at, 0.0
+        elif re.search(r"\bfinished\b", text) and start_e:
+            end_e = at
+    if start_e and end_e and end_e >= start_e:
+        return end_e - start_e
+    return None
+
+
+_TOKENS_FRAGMENT_RE = re.compile(
+    r'"tokens":\{"total":(\d+),"input":\d+,"output":\d+')
+
+
+def session_tokens_total(card: dict,
+                         probe: dict | None = None) -> int | None:
+    """Total tokens the latest session consumed — None when no source
+    survives. Sources: the taskdir usage.json the probes carry
+    (probe.usage — opencode input/output fields or the kk_mac ollama
+    prompt_eval_count/eval_count pair, cache fields excluded: re-reads
+    aren't generation work), the devin transcript final_metrics the
+    probe carries as probe.transcript, the lane-savings token fragment
+    prepended to action.result ('{"tokens":{"total":N,...}}'), then
+    meta token fields if a runner stamps them."""
+    probe = probe or {}
+    usage = probe.get("usage") or {}
+    total = 0
+    found = False
+    for k in ("input_tokens", "output_tokens",
+              "prompt_eval_count", "eval_count"):
+        try:
+            v = int(usage.get(k) or 0)
+        except (TypeError, ValueError):
+            v = 0
+        if v:
+            total += v
+            found = True
+    if not found:
+        # kk_mac nests its ollama counts under usage.usage
+        u2 = usage.get("usage") or {}
+        for k in ("prompt_eval_count", "eval_count"):
+            try:
+                v = int(u2.get(k) or 0)
+            except (TypeError, ValueError):
+                v = 0
+            if v:
+                total += v
+                found = True
+    if found:
+        return total
+    tr = probe.get("transcript") or {}
+    try:
+        p = int(tr.get("total_prompt_tokens") or 0)
+        c = int(tr.get("total_completion_tokens") or 0)
+    except (TypeError, ValueError):
+        p = c = 0
+    if p or c:
+        return p + c
+    m = _TOKENS_FRAGMENT_RE.search(str(_act(card).get("result") or ""))
+    if m:
+        return int(m.group(1))
+    meta = probe.get("meta") or {}
+    for k in ("tokens_total", "total_tokens", "tokens"):
+        try:
+            v = int(meta.get(k) or 0)
+        except (TypeError, ValueError):
+            v = 0
+        if v:
+            return v
+    return None
+
+
+def zero_commit_reroute(card: dict,
+                        probe: dict | None = None) -> dict | None:
+    """Retry-time executor re-route for a zero-commit dispatch
+    (ops-executor-capability-floor POINT 2). Returns
+    {"from","to","cause","reason","tokens","duration_s"} when the empty
+    run looks like a capability mismatch — the resolved executor is a
+    small/bounded lane (EXECUTOR_FLOOR_EXCLUDE or EXECUTOR_TIER_UP
+    member) AND the spec is repo-touching AND the session was
+    trivially small (tokens < EXECUTOR_FLOOR_TOKEN_CAP or duration <
+    EXECUTOR_FLOOR_SESSION_S, both env-overridable) — else None
+    (provider_flake: merge-sweep keeps the same executor). `to` is
+    EXECUTOR_TIER_UP[frm] (default 'devin' for floored executors
+    without a map entry); 'devin' maps to itself — the caller notes
+    'already top tier' rather than changing anything."""
+    probe = probe or {}
+    meta = probe.get("meta") or {}
+    frm = str(meta.get("executor") or card_executor(card) or "").strip()
+    if not frm:
+        frm = "devin"
+    small = frm in EXECUTOR_FLOOR_EXCLUDE or frm in EXECUTOR_TIER_UP
+    if not small or frm == "devin":
+        return None
+    if not repo_work_strength(card):
+        return None
+    tokens = session_tokens_total(card, probe)
+    dur = session_duration_s(card, probe)
+    cap = _env_float("EXECUTOR_FLOOR_TOKEN_CAP",
+                     EXECUTOR_FLOOR_TOKEN_CAP)
+    scap = _env_float("EXECUTOR_FLOOR_SESSION_S",
+                      EXECUTOR_FLOOR_SESSION_S)
+    tiny = (tokens is not None and tokens < cap) or \
+        (dur is not None and dur < scap)
+    if not tiny:
+        return None
+    to = str(EXECUTOR_TIER_UP.get(frm) or "devin")
+    return {"from": frm, "to": to,
+            "cause": "capability_mismatch",
+            "reason": (f"small executor {frm} + repo-code spec + "
+                       f"tiny session (tokens={tokens} "
+                       f"dur_s={None if dur is None else round(dur)})"),
+            "tokens": tokens,
+            "duration_s": dur}
+
+
+def apply_executor_reroute(a: dict, to: str) -> list:
+    """Stamp the tier-up executor on a re-queued card's action dict —
+    returns the dropped field names for the audit comm. Contract
+    fields of the OLD executor must not survive the re-route: a stale
+    lane_envelope whose executor disagrees holds the claim as
+    'routing conflict' forever (lane_envelope_conflict), task_class
+    validates only with kk_mac_local/claude, and an opencode-namespace
+    model pin exits 'Unknown model' on the devin path."""
+    dropped = []
+    frm = str(a.get("executor") or "")
+    if frm == to:
+        return dropped
+    a["executor"] = to
+    a.pop("executor_source", None)   # old route's provenance
+    tc = str(a.get("task_class") or "")
+    pair_ok = ((to == "kk_mac_local" and tc in KK_MAC_TASK_CLASSES)
+               or (to == "claude" and tc in CLAUDE_TASK_CLASSES))
+    if tc and not pair_ok:
+        a.pop("task_class", None)
+        dropped.append("task_class")
+    env = a.get("lane_envelope")
+    if isinstance(env, dict) and \
+            str(env.get("executor") or "opencode") != to:
+        a.pop("lane_envelope", None)
+        dropped.append("lane_envelope")
+    if to != "opencode":
+        for k in ("agent_profile", "profile"):
+            if a.get(k):
+                a.pop(k, None)
+                dropped.append(k)
+    model = str(a.get("model") or "")
+    if model and not model_valid_for_executor(model, to):
+        a.pop("model", None)
+        dropped.append("model")
+    return dropped
 
 
 def repos() -> dict:
@@ -2702,6 +3115,7 @@ REPO_TESTS = {
     "chaba": {"command": "python3 -m pytest "
               "tests/board/test_dispatch_close_out.py "
               "tests/board/test_merge_sweep.py "
+              "tests/board/test_executor_capability_floor.py "
               "tests/board/test_dispatch_repos_registry.py "
               "tests/board/test_claim_order.py "
               "tests/board/test_claim_cycle_races.py "
