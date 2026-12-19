@@ -1,0 +1,11 @@
+[Unit]
+Description=SET50/SET100 index-review watcher — roster diff + runup CAR cohort (BEN-2588) (job:set50-review-watch, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/event-set50-review-th/live/set50_review_watch.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/xvfb-run -a %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python %h/CascadeProjects/chaba/experiments/event-set50-review-th/live/set50_review_watch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set50-review-watch --host tony_dell --unit %n
+Environment="BOARD_API=https://idc03.taila0626a.ts.net:10000"
+Environment="SET50_WATCH_CARD=BEN-2588"

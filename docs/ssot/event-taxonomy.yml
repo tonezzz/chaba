@@ -147,20 +147,25 @@ classes:
     label: "Rights issues / warrants / subsidiary rights (SET)"
     market: th
     status: verdict
-    verdict: KILL
+    verdict: MONITOR
     n_events: 185
     sources: [set_api, corporate-actions-v1.jsonl, set_newswire_ann]
-    cards: [lab-corporate-political-events]
+    cards: [lab-corporate-political-events, lab-cataloged-events-batch]
     last_studied: "2026-12-19"
     notes: >-
-      Two anchors now cataloged: xdate rows (106, ann_date=null —
-      declaration date unknown, PIT gap) + announcement rows (79,
-      ann_date=filing, ex-date null). Announcement-anchor study
-      (CAR [-1,+1]/[-1,+5]/[-1,+21], matched+anchor placebos):
-      mechanical KILL at m1p1 (+1.03%, pA=0.018) but FRAGILE —
-      placebo-B p=0.155, median +0.10%≈0, yearly signs flip
-      (2022 +3.4 / 2023 -2.9). No reliable dilution drift; treat as
-      NULL-leaning. Report: docs/reports/event-study-corporate-political-2026-12-19.md.
+      Two anchors studied 2026-12-19, different lenses. Announcement
+      anchor (79 rows, CAR vs matched+anchor placebos): mechanical
+      KILL at m1p1 (+1.03%, pA=0.018) but FRAGILE — placebo-B
+      p=0.155, median +0.10%~0, yearly signs flip (2022 +3.4 /
+      2023 -2.9) -> NULL-leaning. Effective-date anchor (pipeline,
+      168 cells): MONITOR but effectively thin — median 1
+      event/ticker, no cell reaches min_n=10; 9 MONITOR-grade
+      underpowered hints direction-consistent with dilution
+      (BWG/MBK/SCN/SOLAR negative) n<=4. xdate rows (106) have
+      ann_date=null — declaration date unknown, PIT gap. Pooled
+      cross-sectional test needs pipeline support — candidate
+      follow-on. Reports: docs/reports/event-study-corporate-political-2026-12-19.md,
+      docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: buyback
     label: "Share buyback announcements (SET)"
@@ -255,13 +260,25 @@ classes:
   - class: shareholder_meeting
     label: "SET shareholder meetings (AGM/EGM)"
     market: th
-    status: cataloged
-    verdict: n/a
+    status: verdict
+    verdict: "NULL"
     n_events: 1582
     sources: [set_api, corporate-actions-v1.jsonl]
-    cards: []
-    last_studied: null
-    notes: "kind=meeting rows; governance-calendar events, untested for drift."
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      kind=meeting rows; governance-calendar events. Pipeline
+      2026-12-19: per-ticker CAR vs SET on effective_date anchor,
+      726 cells / 119 powered (n>=8). Mechanical best-cell verdict
+      was PROMOTE (4 cells p<=0.05, all negative drift) but it does
+      NOT survive scrutiny -> recorded NULL: (a) 4 survivors vs
+      ~6 expected by chance at alpha=0.05 across powered cells;
+      (b) 32.6% of all meeting xdates coincide +-7d with a dividend
+      XD — the meeting anchor is contaminated by the already-studied
+      dividend ex-date effect (INTUCH's 5 meeting dates ARE its
+      dividend XD dates); (c) no incremental signal beyond
+      dividend_declaration. Adequately powered, no reliable effect.
+      Report: docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: index_review
     label: "SET index reviews — adds/drops (SET50/SET100)"
@@ -328,24 +345,41 @@ classes:
   - class: political_protest
     label: "Political protests / coups (TH)"
     market: th
-    status: cataloged
-    verdict: n/a
+    status: verdict
+    verdict: "NULL"
     n_events: 15
     sources: [hand_curated_wikipedia]
-    cards: []
-    last_studied: null
-    notes: "thai-protest-events catalog (2006-2025). Event-study card filed, not yet run."
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      thai-protest-events catalog (2006-2021). Pipeline 2026-12-19:
+      SET-index window returns, all 3 windows NULL vs anchor-shift
+      placebo (best p=0.224). THIN-N=15 — verdict is
+      adequately-powered-NULL only at MONITOR grade; crisis-cluster
+      events leave wide exclusion zones (conservative). Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: political_event
     label: "Thai political alignment events (elections, reforms, coups)"
     market: th
-    status: cataloged
-    verdict: n/a
+    status: verdict
+    verdict: PROMOTE
     n_events: 24
     sources: [hand_curated]
-    cards: [lab-corporate-political-events]
-    last_studied: null
-    notes: "political-alignment catalog — benefit-tagged events for alignment scoring, distinct from protest catalog."
+    cards: [lab-corporate-political-events, lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      political-alignment catalog — benefit-tagged events for
+      alignment scoring. Pipeline 2026-12-19: SET-index CAR
+      [-1,+21] mean +3.71% vs anchor-shift placebo p=0.010,
+      era-stable (e1 +3.5% / e2 +3.9%) -> mechanical PROMOTE.
+      CAVEATS: thin-n=24, crisis-clustered events with overlapping
+      windows (non-independent), likely post-crisis mean-reversion
+      selection rather than tradeable drift; consistent with
+      election-window-study NULL on the pump/reversal hypothesis.
+      Do NOT promote to strategy without a subtype-split +
+      overlap-robustness follow-on. Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
 
   # ---------------- FDI / project announcements ----------------
 
@@ -454,26 +488,46 @@ classes:
   - class: gold_politics
     label: "Central-bank gold buying / official-sector flows (XAUUSD)"
     market: global
-    status: untested
-    verdict: n/a
+    status: verdict
+    verdict: "NULL"
     n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
+    sources: [wgc_fsapi_goldhub_qtd, xau_usd_spliced]
+    cards: [lab-fx-intervention-gold-politics]
+    last_studied: "2026-12-19"
     notes: >-
-      Asset = XAUUSD (series asset, not equity panels). Related gold
-      flow studies exist (gold-flow-backtest) but not this event
-      class. WGC/IMF-IFS announcements are the likely source.
+      Regime study (not event CAR — see prereg gold_politics.yml):
+      WGC goldhub dashboard API fsapi.gold.org is OPEN (xlsx gated)
+      -> quarterly official gold tonnes 2000Q4-2025Q4, 123 countries;
+      CB net demand = QoQ reserves diff (~40-50% of WGC headline
+      demand; proxy documented). XAUUSD n=100 quarters: high-demand
+      tercile mean qret +1.0% vs low +3.7%, vol 14.8% vs 18.2% —
+      INVERTED vs bullish hypothesis; permutation p=0.125 all /
+      0.42 sign-split -> NULL. Pre-2022 tercile gap p=0.033 is
+      era-unstable (2022+ n=16 degenerate) and opposite-signed to a
+      bullish read. CB buying is a defensive/contrarian regime
+      marker, not a tailwind. XAU-THB leg same pattern. Report:
+      docs/reports/fx-intervention-gold-politics-2026-12-19.md.
+      Announcement-level event shard still unharvested.
 
   - class: fx_intervention
     label: "FX intervention / capital-control events (USDTHB, region)"
     market: multi
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
+    status: verdict
+    verdict: MONITOR
+    n_events: 40
+    sources: [dxy_residual_detector, bot_press_confirmed]
+    cards: [lab-fx-intervention-gold-politics]
+    last_studied: "2026-12-19"
     notes: >-
-      Asset = USDTHB series. BOT intervention is rarely pre-announced —
-      detection via price/volume signature may be the harvest path.
+      BOT publishes NO intervention dates/amounts (bot.or.th net-FX
+      page = single semi-annual aggregate; apigw dead; IMF WPFXI
+      key-gated). Harvest = DXY-residual detector (|resid|>=1%,
+      clustered) + 6 press-confirmed windows -> 40 episodes
+      2015-2026. Pipeline PROMOTE on pooled USDTHB m1p21 (mean
+      -0.66%, p=0.047) but it is detection-selection mean reversion
+      on price_signature rows (n=34, -0.76%); stated_confirmed
+      subset n=5 shows +0.20% — underpowered, no reliable
+      intervention drift. SET index NULL all windows. Verdict
+      MONITOR: keep harvesting if BOT ever publishes dates; do not
+      trade on the proxy signal. Report:
+      docs/reports/fx-intervention-gold-politics-2026-12-19.md.

@@ -1179,6 +1179,14 @@ OUTBOX_DIR = Path(os.environ.get(
 OUTBOX_SWEEP_S = float(os.environ.get("BOARD_API_OUTBOX_SWEEP_S", "60"))
 OUTBOX_RESTORE_S = float(
     os.environ.get("BOARD_API_OUTBOX_RESTORE_S", "86400"))
+# Per-file consecutive sweep failures -> quarantine (card
+# board-api-outbox-corrupt-quarantine): a permanently-corrupt entry
+# (e.g. a 0-byte stub that JSONDecodeErrors every pass) used to retry
+# every OUTBOX_SWEEP_S forever. In-memory only — a restart resets the
+# count to 1, which is fine.
+OUTBOX_FAIL_LIMIT = int(os.environ.get("BOARD_API_OUTBOX_FAIL_LIMIT", "5"))
+_outbox_fail_counts: dict = {}   # outbox filename -> consecutive failures
+_outbox_first_err: dict = {}     # outbox filename -> first error text
 _pending_commits: dict = {}      # rel path -> label (insertion ordered)
 _commit_tries: dict = {}         # rel path -> consecutive failed drains
 _commit_mu = threading.Lock()
@@ -1472,6 +1480,109 @@ def _outbox_record(r: str, label: str) -> None:
         sys.stderr.write(f"board-api commit outbox record failed: {e}\n")
 
 
+def _outbox_process_entry(f: Path) -> None:
+    """One outbox entry through the sweep state machine. Raises on any
+    processing failure — the caller counts consecutive failures and
+    quarantines at OUTBOX_FAIL_LIMIT."""
+    ent = json.loads(f.read_text())
+    r = str(ent.get("path") or "")
+    if not r:
+        f.unlink(missing_ok=True)
+        return
+    p = REPO / r
+    try:
+        snap = base64.b64decode(ent.get("content_b64") or "")
+    except Exception:
+        f.unlink(missing_ok=True)
+        return
+    age = time.time() - float(ent.get("at") or 0)
+    try:
+        cur = p.read_bytes() if p.exists() else None
+    except OSError:
+        return
+    label = str(ent.get("label") or "outbox")
+    if cur == snap:
+        # still dirty — requeue while inside the restore window;
+        # past it the kanban-commit sweep owns the dirty file
+        if _rels_dirty([r]) is False:
+            f.unlink(missing_ok=True)      # landed — done
+        elif age > OUTBOX_RESTORE_S:
+            sys.stderr.write(
+                f"board-api outbox: {r} still uncommitted after "
+                f"{OUTBOX_RESTORE_S/3600:.0f}h — sweep owns it, "
+                "entry dropped\n")
+            f.unlink(missing_ok=True)
+        else:
+            with _commit_mu:
+                _pending_commits.setdefault(r, label)
+            commit_async()
+        return
+    base_sha = ent.get("base_sha256")
+    base_hit = (cur is None and base_sha is None) or (
+        cur is not None and base_sha is not None
+        and hashlib.sha256(cur).hexdigest() == base_sha)
+    if not base_hit:
+        sys.stderr.write(
+            f"board-api outbox: {r} changed since give-up — "
+            "newer writer owns it, dropping snapshot\n")
+        f.unlink(missing_ok=True)
+        return
+    if age > OUTBOX_RESTORE_S:
+        sys.stderr.write(
+            f"board-api outbox: {r} reverted to base and outlived "
+            f"the {OUTBOX_RESTORE_S/3600:.0f}h restore window — "
+            "write abandoned (logged, not silent)\n")
+        f.unlink(missing_ok=True)
+        return
+    # reverted exactly to the committed base — nothing else
+    # touched the path, so restoring cannot clobber newer work
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".outbox-tmp")
+        tmp.write_bytes(snap)
+        os.replace(tmp, p)
+    except OSError as e:
+        sys.stderr.write(
+            f"board-api outbox restore failed {r}: {e}\n")
+        return
+    sys.stderr.write(
+        f"board-api outbox: restored reverted write {r} — "
+        "requeued for commit\n")
+    with _commit_mu:
+        _pending_commits.setdefault(r, label)
+    commit_async()
+
+
+def _outbox_quarantine(f: Path) -> None:
+    """Move a permanently-failing entry to <outbox>/dead/ (bytes kept
+    for forensics), log once loudly, and post ONE focus-inbox alert.
+    The file leaves the *.json glob so the journal stays quiet."""
+    first = _outbox_first_err.pop(f.name, "")
+    _outbox_fail_counts.pop(f.name, None)
+    dead = OUTBOX_DIR / "dead"
+    try:
+        dead.mkdir(parents=True, exist_ok=True)
+        dest = dead / f.name
+        if dest.exists():      # earlier quarantined same-name file
+            dest = dead / (f"{f.stem}-{int(time.time())}{f.suffix}")
+        f.rename(dest)
+    except OSError as e:
+        sys.stderr.write(
+            f"board-api outbox quarantine failed for {f.name}: {e}\n")
+        return
+    msg = (f"board-api commit-outbox entry {f.name} failed "
+           f"{OUTBOX_FAIL_LIMIT} consecutive sweeps — quarantined to "
+           f"dead/{dest.name}, bytes preserved. First error: {first}")
+    sys.stderr.write(f"board-api outbox: {msg}\n")
+    try:
+        do_inbox({"text": msg, "label": "board-api outbox quarantine",
+                  "priority": "high",
+                  "tags": ["board-api", "outbox"]}, "board-api")
+    except Exception as e:
+        sys.stderr.write(
+            f"board-api outbox quarantine alert failed: {e}\n")
+
+
 def _outbox_sweep() -> None:
     """One pass over durable gave-up entries (OPS-2066). For each:
     worktree still holds the snapshot -> requeue the commit (the sweep
@@ -1479,83 +1590,27 @@ def _outbox_sweep() -> None:
     EXACTLY to the recorded base -> restore the snapshot and requeue;
     worktree moved to any third state -> a newer writer owns the path,
     drop the stale snapshot loudly. Entries past OUTBOX_RESTORE_S stop
-    auto-restoring — logged expiry, never silent."""
+    auto-restoring — logged expiry, never silent. An entry that keeps
+    raising is quarantined to dead/ after OUTBOX_FAIL_LIMIT consecutive
+    failures instead of retrying forever."""
     try:
         entries = sorted(OUTBOX_DIR.glob("*.json"))
     except OSError:
         return
     for f in entries:
         try:
-            ent = json.loads(f.read_text())
-            r = str(ent.get("path") or "")
-            if not r:
-                f.unlink(missing_ok=True)
-                continue
-            p = REPO / r
-            try:
-                snap = base64.b64decode(ent.get("content_b64") or "")
-            except Exception:
-                f.unlink(missing_ok=True)
-                continue
-            age = time.time() - float(ent.get("at") or 0)
-            try:
-                cur = p.read_bytes() if p.exists() else None
-            except OSError:
-                continue
-            label = str(ent.get("label") or "outbox")
-            if cur == snap:
-                # still dirty — requeue while inside the restore window;
-                # past it the kanban-commit sweep owns the dirty file
-                if _rels_dirty([r]) is False:
-                    f.unlink(missing_ok=True)      # landed — done
-                elif age > OUTBOX_RESTORE_S:
-                    sys.stderr.write(
-                        f"board-api outbox: {r} still uncommitted after "
-                        f"{OUTBOX_RESTORE_S/3600:.0f}h — sweep owns it, "
-                        "entry dropped\n")
-                    f.unlink(missing_ok=True)
-                else:
-                    with _commit_mu:
-                        _pending_commits.setdefault(r, label)
-                    commit_async()
-                continue
-            base_sha = ent.get("base_sha256")
-            base_hit = (cur is None and base_sha is None) or (
-                cur is not None and base_sha is not None
-                and hashlib.sha256(cur).hexdigest() == base_sha)
-            if not base_hit:
-                sys.stderr.write(
-                    f"board-api outbox: {r} changed since give-up — "
-                    "newer writer owns it, dropping snapshot\n")
-                f.unlink(missing_ok=True)
-                continue
-            if age > OUTBOX_RESTORE_S:
-                sys.stderr.write(
-                    f"board-api outbox: {r} reverted to base and outlived "
-                    f"the {OUTBOX_RESTORE_S/3600:.0f}h restore window — "
-                    "write abandoned (logged, not silent)\n")
-                f.unlink(missing_ok=True)
-                continue
-            # reverted exactly to the committed base — nothing else
-            # touched the path, so restoring cannot clobber newer work
-            try:
-                p.parent.mkdir(parents=True, exist_ok=True)
-                tmp = p.with_name(p.name + ".outbox-tmp")
-                tmp.write_bytes(snap)
-                os.replace(tmp, p)
-            except OSError as e:
-                sys.stderr.write(
-                    f"board-api outbox restore failed {r}: {e}\n")
-                continue
-            sys.stderr.write(
-                f"board-api outbox: restored reverted write {r} — "
-                "requeued for commit\n")
-            with _commit_mu:
-                _pending_commits.setdefault(r, label)
-            commit_async()
+            _outbox_process_entry(f)
         except Exception as e:
+            n = _outbox_fail_counts.get(f.name, 0) + 1
+            _outbox_fail_counts[f.name] = n
+            _outbox_first_err.setdefault(f.name, str(e)[:300])
             sys.stderr.write(
                 f"board-api outbox sweep error on {f.name}: {e}\n")
+            if n >= OUTBOX_FAIL_LIMIT:
+                _outbox_quarantine(f)
+        else:
+            _outbox_fail_counts.pop(f.name, None)
+            _outbox_first_err.pop(f.name, None)
 
 
 def _outbox_loop() -> None:
@@ -11775,6 +11830,55 @@ def _selftest() -> None:
             assert any(p[0] == "/wp/v2/media/7" for p in wpd4.posts)
         finally:
             globals()["wp_api_media"] = real_wm
+
+        # commit-outbox quarantine (card
+        # board-api-outbox-corrupt-quarantine): a permanently-corrupt
+        # entry moves to dead/ after OUTBOX_FAIL_LIMIT consecutive
+        # sweep failures and posts exactly one focus-inbox alert.
+        real_ob_dir, real_ob_lim = OUTBOX_DIR, OUTBOX_FAIL_LIMIT
+        ob = tmp / "commit-outbox"
+        ob.mkdir()
+        oid = tmp / "outbox-inbox"
+        oid.mkdir()
+        os.environ["BOARD_API_COMMIT"] = "0"   # alert write, no worker
+        try:
+            globals()["OUTBOX_DIR"] = ob
+            globals()["OUTBOX_FAIL_LIMIT"] = 3
+            globals()["INBOX_DIR"] = oid
+            bad = ob / "badbeef.json"
+            bad.write_bytes(b"")               # 0-byte stub -> JSONDecodeError
+            _outbox_sweep()
+            _outbox_sweep()
+            assert bad.exists()                # under the limit: still retrying
+            assert _outbox_fail_counts.get("badbeef.json") == 2
+            _outbox_sweep()
+            assert not bad.exists()
+            dead = ob / "dead" / "badbeef.json"
+            assert dead.exists() and dead.read_bytes() == b""
+            assert "badbeef.json" not in _outbox_fail_counts
+            alerts = list(oid.glob("*.yml"))
+            assert len(alerts) == 1
+            adoc = yaml.safe_load(alerts[0].read_text())
+            assert "badbeef.json" in adoc["focus"]["text"]
+            assert "Expecting value" in adoc["focus"]["text"]
+            # journal stays quiet — further sweeps alert nothing new
+            _outbox_sweep()
+            assert len(list(oid.glob("*.yml"))) == 1
+            # a file that recovers resets its failure count
+            rec = ob / "recovers.json"
+            rec.write_bytes(b"not json")
+            _outbox_sweep()
+            assert _outbox_fail_counts.get("recovers.json") == 1
+            rec.write_text(json.dumps({"path": ""}))   # handled -> success
+            _outbox_sweep()
+            assert "recovers.json" not in _outbox_fail_counts
+            assert not rec.exists()
+        finally:
+            del os.environ["BOARD_API_COMMIT"]
+            globals()["OUTBOX_DIR"] = real_ob_dir
+            globals()["OUTBOX_FAIL_LIMIT"] = real_ob_lim
+            _outbox_fail_counts.clear()
+            _outbox_first_err.clear()
     finally:
         globals()["wp_api"] = real_wp
         globals()["_gemini_thai"] = real_th

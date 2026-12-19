@@ -235,7 +235,7 @@ def file_alert(breaking: list[str]) -> None:
             "stacks/idc02/litellm/config.yaml --check")
     body = {"text": text,
             "label": "OpenCode model drift",
-            "priority": "normal",
+            "priority": "medium",
             "tags": ["ops", "opencode", "model-drift"],
             "owner": "tony"}
     try:

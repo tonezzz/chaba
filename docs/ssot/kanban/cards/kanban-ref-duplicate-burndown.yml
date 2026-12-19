@@ -1,0 +1,68 @@
+id: kanban-ref-duplicate-burndown
+title: 'Kanban ref duplicates: renumber live cards + scope ref_unique lint to live collisions'
+column: backlog
+updated: 2026-12-19 20:32
+brief: 171 duplicate refs exist across cards+card-archive (allocator fix 67d166a stops NEW ones). Most are done×done
+  historical collisions that can never be renamed without falsifying comms citations — the lint should stop warning
+  on those while still catching live-card ambiguity.
+priority: medium
+program: chaba-ci
+tags:
+- kanban
+- lint
+- tech-debt
+spec: 'Context (verified 2026-12-19): scripts/ssot-validate-all.mjs kanban lint builds ref_map across kanban/cards
+  + kanban/card-archive and warns ''ref X is used by N cards'' for EVERY dup — 171 groups found, nearly all done/archive
+  pairs. Refs are display handles; card id is canonical; comms/reports cite refs historically so renumbering terminal
+  cards rewrites history. ALSO: board-api GET /card/<ref> resolution is ambiguous when a live card shares a ref
+  with any other card. WORK: (1) ENUMERATE — script the dup groups, classify each: all-terminal (both/all users
+  done or in card-archive) vs live-involved (any user in backlog/doing/review/lab). (2) LIVE-INVOLVED FIX — for
+  each live card sharing a ref, assign a fresh unique ref via the proper write path (check whether board-api has
+  a ref-edit door; if not, the served-checkout card-file edit path per AGENTS.md write-path rules — do NOT hand-edit
+  from a dispatch worktree unless the door genuinely lacks it; a tiny /card-set ref admission may be the cleaner
+  fix, mirror the spec_verified precedent from PR #383). Pick the ref from alloc_ref''s sequence, never reuse. Leave
+  terminal cards untouched — their refs are historical fact. (3) LINT RESCOPE — in ssot-validate-all.mjs ref_unique
+  check: only warn when >=2 NON-TERMINAL cards (column not in done, and file not under card-archive/) share a ref,
+  OR when exactly one live card shares a ref with terminal cards (still ambiguous for /card/<ref> lookups — warn
+  at lower severity if severities allow; check config.lint.ref_unique in ssot.programs.yml). Terminal-terminal dups:
+  silent (they are immutable history). (4) VERIFY — rerun the lint, confirm live-collision warnings == 0 after renumbering
+  and terminal dups no longer warn; POST /card/<ref> resolves unambiguously for every live card''s ref. DONE WHEN:
+  lint output shows zero live ref collisions, all live cards have unique refs resolvable via the door, and the lint
+  rule change is documented in ssot.kanban.yml card_schema note + PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797686222
+ref: KNB-2753
+comms:
+- at: 2026-12-19 20:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.25 > 0.7)'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'

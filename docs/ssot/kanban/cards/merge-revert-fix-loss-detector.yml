@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: backlog
-updated: 2026-12-19 19:01
+updated: 2026-12-19 20:18
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -126,20 +126,92 @@ comms:
 - at: 2026-12-19 19:01
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:23
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:24
+  from: chaba
+  text: started devin-task-20261219-192404-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
+    primer injected 8 lesson(s):'
+- at: 2026-12-19 19:24
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-192404-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:24
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-19 19:37
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:39
+  from: chaba
+  text: started devin-task-20261219-193943-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
+    primer injected 8 lesson(s):'
+- at: 2026-12-19 19:40
+  from: devin
+  text: 'VERIFIED LIVE: opencode-models-sync went green 19:39+07 (ok:true, 56 routes, breaking:[]) on the first
+    run after the 3-way driver + manifest re-render + fleet converge. The revert loop is closed at both ends — driver
+    preserves fixes now, and rendered manifests carry them to installed units.'
+- at: 2026-12-19 19:42
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-193943-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 19:43
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:13'
+- at: 2026-12-19 20:13
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:14
+  from: chaba
+  text: started devin-task-20261219-201437-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
+    primer injected 8 lesson(s):'
+- at: 2026-12-19 20:17
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 21:18'
 action:
   type: dispatch
-  status: queued
-  queued_at: 1797679134
+  status: failed
+  queued_at: 1797684169
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
-  result: 'exit=1 evin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
-    | devin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Consumed 3.200s CPU time over 3.512s wall
-    clock time, 189.5M memory peak.'
-  last_failure: 'exit=1 evin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
-    | devin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Consumed 3.200s CPU time over 3.512s wall
-    clock time, 189.5M memory peak.'
+  attempts: 2
+  last_failure: 'exit=1 evin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
+    | devin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Consumed 3.702s CPU time over 4.070s wall
+    clock time, 160.5M memory peak.'
+  result: 'exit=1 evin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
+    | devin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Consumed 3.702s CPU time over 4.070s wall
+    clock time, 160.5M memory peak.'
+  runner: tony-omen
+  task_id: 20261219-201437-detect-when-a-merge-commit-rev
 claim:
-  since: 2026-12-19 18:13
+  since: 2026-12-19 20:13

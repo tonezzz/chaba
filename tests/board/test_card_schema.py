@@ -86,6 +86,14 @@ class ProgramRegistryTest(unittest.TestCase):
              "spec_verified": stale})
         self.assertTrue(any("spec_verified" in w for w in ws), ws)
 
+    def test_spec_freshness_done_column_exempt(self):
+        # done cards are history, not live contracts — 389/510 warnings
+        # on 2026-12-19 were done-column noise
+        ws = self.mod.card_warnings(
+            {"id": "x", "column": "done", "title": "t",
+             "spec": "restart chaba-repo-sync.timer on tony-dell"})
+        self.assertFalse(any("spec_verified" in w for w in ws), ws)
+
     def test_prose_spec_never_nags(self):
         ws = self.mod.card_warnings(
             {"id": "x", "column": "backlog", "title": "t",

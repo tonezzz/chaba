@@ -1,7 +1,7 @@
 id: fix-models-sync-route-truth-idc02
 title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
 column: backlog
-updated: 2026-12-19 19:17
+updated: 2026-12-19 19:41
 spec_verified: '2026-12-19'
 brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
   as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
@@ -64,6 +64,19 @@ comms:
 - at: 2026-12-19 19:17
   from: tony
   text: put on hold
+- at: 2026-12-19 19:40
+  from: devin
+  text: 'RESOLVED end-to-end 2026-12-19 19:39+07: first green run after ~26 consecutive failures. Three-layer root
+    cause: (1) ssot.jobs.yml exec paths fixed but kept getting reverted by dispatch merges — jobs-union driver flat
+    ''theirs wins'' clobbered upstream fixes on same-key entries; fixed with 3-way merge-base arbitration d476292b1f6.
+    (2) fixes never re-rendered into systemd/generated/* manifests — re-rendered + drift check 0 fail (06b6dafa2f1,
+    62d7b1bbb37). (3) converge installed fleet-wide — 481 tim'
+- at: 2026-12-19 19:41
+  from: devin
+  text: 'State check 2026-12-19 ~19:45: route truth already on stacks/idc02/litellm/config.yaml (or-claude-haiku-5.5
+    present at line 119). con01+tony-dell units already ExecStart the idc02 path; manual re-run of opencode-models-sync
+    on BOTH hosts now exits 0 (was failing on stale idc03 path + profile_route_missing). Remaining work may be verification-only
+    — confirm no host still reads stacks/idc03/litellm/config.yaml and close if clean.'
 action:
   type: dispatch
   status: idle

@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-kanban-brief
 title: Timer chaba-kanban-brief on idc03 failing
-column: backlog
-updated: 2026-12-19 19:01
+column: done
+updated: 2026-12-19 20:31
 priority: high
 tags:
 - timer-alert
@@ -11,23 +11,6 @@ note: 'Last run (11-24 02:33) of `chaba-kanban-brief.service` on `idc03` result=
   `journalctl --user -u chaba-kanban-brief.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: KNB-0051
 comms:
-- at: 2026-12-07 02:03
-  from: devin
-  text: '[auto-resolved] last run result=success at 12-07 01:47 — closing (timer-sentinel KNB-0577)'
-- at: 2026-12-07 02:03
-  from: tony
-  text: closed by tony
-- at: 2026-12-07 03:33
-  from: tony
-  text: moved done -> backlog
-- at: 2026-12-07 03:33
-  from: devin
-  text: '[reopened — condition recurred] Last run (12-07 03:14) of `chaba-kanban-brief.service` on `idc03` result=timeout
-    — investigate journal: `journalctl --user -u chaba-kanban-brief.service` on the host. See CMS `timer-timeline-idc03`.'
-- at: 2026-12-07 03:42
-  from: devin
-  text: '[still suspicious] Last run (12-07 03:14) of `chaba-kanban-brief.service` on `idc03` result=timeout — investigate
-    journal: `journalctl --user -u chaba-kanban-brief.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-07 04:02
   from: devin
   text: '[auto-resolved] last run result=success at 12-07 03:47 — closing (timer-sentinel KNB-0577)'
@@ -723,6 +706,25 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-19 18:47) of `chaba-kanban-brief.service` on `idc03` result=exit-code —
     investigate journal: `journalctl --user -u chaba-kanban-brief.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 19:31
+  from: devin
+  text: '[still suspicious] Last run (12-19 19:17) of `chaba-kanban-brief.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u chaba-kanban-brief.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: '[still suspicious] Last run (12-19 19:44) of `chaba-kanban-brief.service` on `idc03` result=exit-code —
+    investigate journal: `journalctl --user -u chaba-kanban-brief.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:31
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-19 20:15 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 20:31
+  from: tony
+  text: closed by tony
 action:
   status: done
 spec: Investigate why the user systemd timer `chaba-kanban-brief.service` failed with an exit-code result on host
@@ -731,3 +733,4 @@ spec: Investigate why the user systemd timer `chaba-kanban-brief.service` failed
   Fix the underlying issue causing the timer to exit with an error. The done-condition is verified when `systemctl
   --user status chaba-kanban-brief.service` on idc03 shows a successful execution run with a zero exit code and
   no recurrence in subsequent automated checks.
+spec_verified: '2026-12-19'

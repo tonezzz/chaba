@@ -85,6 +85,21 @@ for i in $(seq 1 "$ATTEMPTS"); do
     exit 0
   fi
   echo "git-safe-push: push raced upstream, rebasing (attempt $i/$ATTEMPTS)" >&2
+  # Fast path (2026-12-19 push-starvation fix): a clean tracked tree
+  # cannot hit safe-pull's untracked-collision/autostash-resurrection
+  # cases, so bare fetch+rebase (~1-2s race window vs ~6-10s for the
+  # full pull) wins far more often during upstream commit bursts.
+  # Rebase failure — real conflict or untracked overwrite — aborts
+  # and falls through to safe-pull, which keeps its hardened path.
+  REBASE_TGT="${DEST:-$BRANCH}"
+  if git diff --quiet && git diff --cached --quiet; then
+    git fetch -q "$REMOTE" "$REBASE_TGT" 2>/dev/null
+    if git rebase -q "$REMOTE/$REBASE_TGT" >/dev/null 2>&1; then
+      continue
+    fi
+    git rebase --abort >/dev/null 2>&1 \
+      || git rebase --quit >/dev/null 2>&1 || true
+  fi
   "$HERE/git-safe-pull.sh" "$REPO" >/dev/null 2>&1 || {
     echo "git-safe-push: safe-pull failed — manual resolution needed" >&2
     exit 1

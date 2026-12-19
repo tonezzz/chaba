@@ -1,0 +1,52 @@
+# PRE-REGISTRATION — gold_politics regime study
+# (card lab-fx-intervention-gold-politics, Tony-approved chat 2026-12-19)
+#
+# Written BEFORE scoring. gold_politics is REGIME-shaped, not
+# event-shaped: WGC quarterly central-bank gold demand conditions the
+# XAU return/vol distribution. The event_pipeline classes.yml row
+# stays for future announcement-level events; THIS study is the
+# regime split the card spec asks for ("regime-conditioning, not
+# event CAR — quarterly n is tiny so frame as regime split").
+#
+# DATA (probed 2026-12-19):
+#   gold.org xlsx downloads auth-gated (OPS-2670); BUT the goldhub
+#   central-bank dashboard's backing API is OPEN:
+#   GET https://fsapi.gold.org/api/cbd/v11/charts/getPage
+#       ?page=date_range&periodicity=QTD_FULL&startDate=..&endDate=..
+#   -> quarterly official gold reserves (tonnes) per country,
+#      2000-12-31..2026-09-30, 123 countries. Raw JSON archived at
+#      experiments/gold-thb-usd-causality/data/wgc/.
+#   CB net demand (tonnes/quarter) = sum over countries of QoQ diff
+#   in gold_reserves_tns. Approximates WGC published CB demand
+#   (their figure adds other-official-institution adjustments);
+#   cross-checked against reported GDT totals in the report.
+
+class: gold_politics
+registered_at: "2026-12-19"
+card: lab-fx-intervention-gold-politics
+
+spec:
+  hypothesis: >-
+    Quarters of strong central-bank net gold demand are associated
+    with different XAUUSD return/vol regimes than weak-demand
+    quarters (structural bid -> higher mean return and/or lower
+    vol). Direction of any difference is tested two-sided; the
+    2022+ buying surge is also tested as an era split.
+  data: >-
+    WGC fsapi.gold.org QTD_FULL quarterly tonnes (2000Q4..2026Q3)
+    vs XAUUSD daily closes (xau_usd_spliced.csv, 1991+, GCF/Perth
+    splice at 2000-08-30) and XAU-THB leg (xau_usd x usd_thb
+    extended, aligned on common dates).
+  stat: >-
+    per quarter: XAU log return sum, daily-return vol (ann.),
+    up-day share. Regime labels: sign split (net demand >0 vs <=0)
+    and magnitude split (top vs bottom tercile of net demand).
+    Era split: pre-2022 vs 2022+ (the documented buying-regime
+    break). Placebo: label-permutation test (B=10000) on the
+    tercile mean-difference statistic — quarterly labels shuffled,
+    regime stat recomputed.
+  verdict_rule: >-
+    PROMOTE-grade only if regime gap survives permutation p<=0.05
+    in BOTH era halves; MONITOR if significant overall but
+    era-unstable or marginal; NULL otherwise. n_quarters reported
+    plainly (~100).

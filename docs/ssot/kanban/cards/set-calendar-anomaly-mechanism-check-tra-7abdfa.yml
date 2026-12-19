@@ -1,0 +1,34 @@
+id: set-calendar-anomaly-mechanism-check-tra-7abdfa
+title: 'SET calendar anomaly: mechanism check + tradeable construction (OPS-2735 phase 2-3)'
+column: backlog
+updated: 2026-12-19 20:23
+tags:
+- trading
+- research
+- signal-processing
+- set
+spec: 'Phase-1 (done, see OPS-2735 comms): Monday-negative / Tue-Fri-positive / TOM-first effects survive NW+null
+  on SET/SET50/SET100/SETHD but are decaying. PHASE 2 mechanism: need DAILY SET investor-type flow (foreign/institution/individual
+  net buy-sell by weekday) — not in repo (set-foreign-trade.csv monthly only); harvest from SET daily stats or simulate
+  via available proxies; test whether Monday weakness aligns with foreign net selling. PHASE 3 construction (only
+  if mechanism or robustness justifies): entry/exit timing (open-vs-close), costs vs ~10-15bps edge, overlap with
+  existing set-*-paper strategies. Kill criteria per phase documented in docs/reports/chirp-matched-filter-pilot-2026-12-19.md.'
+action:
+  type: manual
+ref: OPS-2748
+comms:
+- at: 2026-12-19 20:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:11
+  from: devin
+  text: 'Phase-2 input from expansion scan: Monday weakness decomposes as mostly INTRADAY (-19.1bps vs -5.6 others,
+    t=-4.07) with weaker overnight (+3.0 vs +11.4). Local-session flow hypothesis strengthened; US-overnight story
+    weakened. See OPS-2735 comms + docs/reports/chirp-matched-filter-pilot-2026-12-19.md addendum 3.'
+- at: 2026-12-19 20:23
+  from: devin
+  text: 'Update from overnight_robust.py: the anomaly is now primarily OVERNIGHT not intraday. 2020+: weekend gap
+    (Fri->Mon open) -3.9bps, Mon->Tue open gap +21bps (max|t|=3.57, p<0.001). Intraday weekday spread no longer
+    significant (p=0.35). Phase-3 construction should target the overnight windows; mechanism question becomes ''who
+    gaps the market up Monday night / sells the weekend gap'' — consistent with foreign-flow settlement or weekend-news
+    timing. Cost check critical: overnight = widest spreads.'

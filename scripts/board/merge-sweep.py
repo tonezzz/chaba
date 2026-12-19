@@ -85,7 +85,16 @@ For each card in doing/review with action.type=dispatch:
      ANY writer (this stamp, close_out, a previous pass) get the
      same drain — the early-skip and the already-merged path both
      route through it, so stragglers verified before this lane
-     existed close too.
+     existed close too. Spec-coverage gate
+     (dispatch-closeout-spec-coverage-gate, OPS-2660): before any
+     verified card closes, close_hold_reason also reads the session's
+     dispatch-outcome-<tid>.md off origin/<base> — a declared
+     spec_coverage block with not-done/partial items holds the card
+     in review naming the remainder (and auto-cards '<cid>-spec-gap'
+     once), and a multi-deliverable spec (PHASE n markers / section
+     headers) with undeclared or missing coverage holds the same
+     way. kanban-act's gate_hold_reason applies the identical check
+     so the t2 auto-close can't bypass it.
   8. worktree GC (card dispatch-worktree-gc): after a successful
      merge+push — and whenever the fetched head proves already inside
      origin/<base> — the runner's session worktree+branch are removed
@@ -2006,6 +2015,261 @@ def stale_apply_answer(card: dict) -> str:
     return ""
 
 
+# ------------------------------------------------- spec coverage gate
+# dispatch-closeout-spec-coverage-gate (OPS-2660 trading-trendline-
+# god-family): verified used to mean "the branch merged" — a phase-0-
+# scoped dispatch silently closed a 5-phase card (funnel/backtest/
+# paper/verdict never ran until OPS-2692 was hand-carded). The outcome
+# doc now declares spec_coverage: per-item done|partial|not-done; this
+# gate reads it off origin/<base> and holds the close while items
+# remain uncovered, auto-carding the gap once. Coverage that was never
+# declared only holds when the spec itself looks multi-deliverable
+# (PHASE n markers or several section headers) — single-shot specs
+# skip the ritual. kanban-act's gate_hold_reason calls the same
+# spec_coverage_hold_reason so EVERY verified->done path applies it.
+
+_COV_CACHE: dict = {}
+
+
+def _spec_needs_coverage(spec: str) -> bool:
+    """Does this spec plausibly enumerate multiple deliverables —
+    'PHASE n' markers or >=3 section-header-ish lines? Single-shot
+    specs skip the coverage ritual entirely."""
+    if re.search(r"\bphases?\s+\d", spec or "", re.I):
+        return True
+    heads = re.findall(
+        r"(?im)^[ \t]*[A-Z][A-Z0-9 /&'()_—-]{3,60}:", spec or "")
+    return len({h.strip().rstrip(":").strip() for h in heads}) >= 3
+
+
+def _spec_section_names(spec: str, limit: int = 6) -> list:
+    """Best-effort spec item names for hold/card text when the outcome
+    doc can't name them — 'PHASE n — title' markers and CAPS headers."""
+    names = []
+    for m in re.finditer(
+            r"(?im)^[ \t]*(?:#+\s*)?(phase\s+\d+[^\n:]{0,70})",
+            spec or ""):
+        names.append(m.group(1).strip())
+    for m in re.finditer(
+            r"(?im)^[ \t]*([A-Z][A-Z0-9 /&'()_—-]{3,60}):", spec or ""):
+        names.append(m.group(1).strip().rstrip(":"))
+    seen, out = set(), []
+    for n in names:
+        k = n.lower()
+        if k not in seen:
+            seen.add(k)
+            out.append(n[:90])
+    return out[:limit] or ["(spec sections unenumerated)"]
+
+
+def _outcome_doc_text(repo: Path, base_ref: str,
+                      tid: str) -> tuple:
+    """(name|None, text|None) — this session's dispatch-outcome doc on
+    base_ref. Root-level exact name first, then any root doc naming the
+    tid, then a recursive tid match (docs/-nested outcomes exist)."""
+    names = (sh(["git", "-C", str(repo), "ls-tree", "--name-only",
+                 base_ref], timeout=60).stdout or "").split()
+    cands = [n for n in names if n.startswith("dispatch-outcome-")
+             and n.endswith(".md")]
+    exact = f"dispatch-outcome-{tid}.md"
+    pick = exact if exact in cands else next(
+        (n for n in sorted(cands) if tid in n), None)
+    if pick is None:
+        r = sh(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
+                base_ref], timeout=60)
+        cands = [n for n in (r.stdout or "").split()
+                 if "dispatch-outcome-" in n and n.endswith(".md")
+                 and tid in n]
+        pick = sorted(cands)[0] if cands else None
+    if not pick:
+        return None, None
+    r = sh(["git", "-C", str(repo), "show", f"{base_ref}:{pick}"],
+           timeout=30)
+    return pick, (r.stdout if r.returncode == 0 else None)
+
+
+def _spec_coverage_gap_uncached(card: dict, repo: Path, base_ref: str,
+                                tid: str, fresh: bool) -> dict | None:
+    spec = str(card.get("spec") or "")
+    needs = _spec_needs_coverage(spec)
+    name, text = _outcome_doc_text(repo, base_ref, tid)
+    if text is None:
+        # no readable outcome doc: only a multi-deliverable spec on a
+        # FRESH base ref is a provable coverage gap — a failed fetch
+        # leaves the ref possibly pre-merge, so don't hold on it
+        if needs and fresh:
+            return {"kind": "missing_doc", "tid": tid, "doc": None,
+                    "uncovered": _spec_section_names(spec)}
+        return None
+    cov = dr.outcome_spec_coverage(text)
+    if cov is None:
+        if needs:
+            return {"kind": "undeclared", "tid": tid, "doc": name,
+                    "uncovered": _spec_section_names(spec)}
+        return None
+    if cov["uncovered"]:
+        return {"kind": "uncovered", "tid": tid, "doc": name,
+                "uncovered": cov["uncovered"], "items": cov["items"]}
+    return None
+
+
+def spec_coverage_gap(card: dict) -> dict | None:
+    """The verified card's spec-coverage verdict — None when coverage
+    is proven or not assessable; else {"kind": "uncovered"|
+    "undeclared"|"missing_doc", "uncovered": [item,...], "doc":
+    name|None, "tid": tid}.
+
+    Reads dispatch-outcome-<tid>.md off origin/<base> in the card's
+    served repo — any verified card's merge already landed it there.
+    Cached per (cid, tid, repo, base tip): outcome docs are immutable
+    post-merge and this runs inside the board flock on the drain path,
+    so the git work must happen at most once per base state."""
+    cid = str(card.get("id") or "")
+    if not cid:
+        return None
+    try:
+        a = _act(card)
+        tid = task_id_for(card, str(a.get("runner") or ""))
+        if not tid:
+            return None
+        repo_name = dr.canon_repo(str(a.get("repo") or "chaba"))
+        repo = served_repo(repo_name)
+        if repo is None:
+            return None
+        base = (dr.repos().get(repo_name) or {}).get(
+            "default_branch") or "master"
+        base_ref = f"origin/{base}"
+
+        def _key(sha: str) -> tuple:
+            return (cid, tid, str(repo), sha)
+
+        sha_pre = dr._rev_parse(repo, base_ref)
+        kpre = _key(sha_pre)
+        if kpre in _COV_CACHE:
+            return _COV_CACHE[kpre]
+        # refresh the base ref (bounded; a stale ref can predate the
+        # merge that carried the outcome doc) — a failed fetch just
+        # means 'fresh' is unknown, which _spec_coverage_gap_uncached
+        # uses to stay conservative about missing-doc holds
+        fr = sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+                timeout=30)
+        sha = dr._rev_parse(repo, base_ref)
+        key = _key(sha)
+        if key in _COV_CACHE:
+            if key != kpre:
+                _COV_CACHE[kpre] = _COV_CACHE[key]
+            return _COV_CACHE[key]
+        gap = _spec_coverage_gap_uncached(
+            card, repo, base_ref, tid, fresh=(fr.returncode == 0))
+        _COV_CACHE[key] = gap
+        if key != kpre:
+            _COV_CACHE[kpre] = gap
+        if len(_COV_CACHE) > 200:
+            for k in list(_COV_CACHE)[:100]:
+                _COV_CACHE.pop(k, None)
+        return gap
+    except Exception:
+        return None
+
+
+def spec_coverage_hold_reason(card: dict) -> str:
+    """'' when the card may close; otherwise the hold reason naming the
+    uncovered/unverified spec items — shared by close_hold_reason
+    (merge-sweep drain) and kanban-act's gate_hold_reason so every
+    verified->done path applies the same spec-coverage gate."""
+    try:
+        gap = spec_coverage_gap(card)
+    except Exception:
+        return ""
+    if not gap:
+        return ""
+    items = gap.get("uncovered") or []
+    names = ", ".join(f'"{u[:60]}"' for u in items[:5])
+    if len(items) > 5:
+        names += f" +{len(items) - 5} more"
+    doc = gap.get("doc") or "no outcome doc"
+    if gap.get("kind") == "uncovered":
+        return (f"spec coverage incomplete — {doc} declares "
+                f"not-done/partial: {names}")
+    if gap.get("kind") == "undeclared":
+        return (f"multi-item spec but {doc} has no spec_coverage "
+                f"declaration — coverage unverified: {names}")
+    return (f"multi-item spec but no dispatch-outcome doc for "
+            f"{gap.get('tid')} on origin — coverage unverifiable: "
+            f"{names}")
+
+
+def _maybe_card_spec_gap(card: dict, gap: dict | None,
+                         dry: bool) -> None:
+    """Auto-card the uncovered remainder (the done-when's 'gap is
+    carded automatically' branch): one '<cid>-spec-gap' card carrying
+    the parent's spec + the declared-uncovered items, deduped by
+    action.sweep.spec_cov_carded. API-down leaves the hold + comms —
+    never blocks the drain."""
+    if not gap or gap.get("kind") != "uncovered" or dry:
+        return
+    cid = str(card.get("id") or "")
+    if not cid:
+        return
+    sw = (_act(card)).get("sweep") or {}
+    if sw.get("spec_cov_carded"):
+        return
+    child = f"{cid}-spec-gap"[:60]
+    repo_name = dr.canon_repo(str(_act(card).get("repo") or "chaba"))
+    uncovered = [str(u) for u in (gap.get("uncovered") or [])][:12]
+    child_spec = (
+        f"REMAINDER of {cid} — spec_coverage gap declared by dispatch "
+        f"{gap.get('tid') or '?'} (outcome doc "
+        f"{gap.get('doc') or '?'}).\n"
+        f"Parent card: docs/ssot/kanban/cards/{cid}.yml — read its spec "
+        "and comms for full context; deliver ONLY the uncovered items "
+        "below (earlier phases already merged — do not redo them).\n\n"
+        "UNCOVERED SPEC ITEMS:\n"
+        + "".join(f"- {u}\n" for u in uncovered)
+        + "\n--- parent spec (context) ---\n"
+        + str(card.get("spec") or "")[:8000])
+    body = {"id": child,
+            "title": (f"{cid}: spec-gap remainder "
+                      f"({len(uncovered)} item(s))")[:160],
+            "column": "backlog",
+            "brief": (f"Auto-carded by merge-sweep: dispatch "
+                      f"{gap.get('tid')} covered only part of {cid}'s "
+                      "spec — these items were declared not-done/"
+                      "partial in its outcome doc."),
+            "spec": child_spec[:12000],
+            "tags": ["process", "dispatch", "spec-gap"],
+            "action": {"type": "dispatch", "repo": repo_name},
+            "queue": True}
+    r = api_post("/card", body)
+    err = str(r.get("error") or "")
+    if err and "already exists" not in err.lower():
+        # API down or refused — leave unstamped so the next pass
+        # retries; the hold + comms still name the gap for a manual card
+        card_note(cid, f"merge-sweep: spec coverage gap on {cid} — "
+                       f"auto-card {child} failed ({err[:120]}); card "
+                       "the remainder by hand", dry)
+        return
+    cid_ = cid
+
+    def mark(c):
+        if terminal(c):
+            return False
+        _ensure_act(c).setdefault("sweep", {})[
+            "spec_cov_carded"] = child
+    locked_edit(cid_, mark, touch=False)
+    card_note(cid_, f"merge-sweep: spec coverage incomplete — held in "
+                    f"review; remainder auto-carded as {child} "
+                    f"({len(uncovered)} item(s): "
+                    f"{'; '.join(uncovered[:4])}"
+                    + ("…" if len(uncovered) > 4 else "") + ")",
+              dry)
+    card_note(child, f"auto-carded from {cid_}'s spec_coverage gap — "
+                     f"dispatch {gap.get('tid')} declared these items "
+                     "uncovered; the parent card's spec + outcome doc "
+                     f"({gap.get('doc') or '?'}) carry the context",
+              dry)
+
+
 # ----------------------------------------------------- verified drain
 def close_hold_reason(card: dict) -> str:
     """Why a verified card stays in review instead of closing itself —
@@ -2038,6 +2302,9 @@ def close_hold_reason(card: dict) -> str:
         # /verify-close. This hold parks it in review in the meantime.
         return ("verify: pending — verify-closeout owns the close "
                 "(post-merge checks)")
+    cov = spec_coverage_hold_reason(card)
+    if cov:
+        return cov
     return ""
 
 
@@ -2065,6 +2332,10 @@ def drain_verified(card: dict, dry: bool) -> bool:
         return True
     out = {}
     stale_apply = stale_apply_answer(card)
+    # spec-coverage assessment runs OUTSIDE the board flock (it does a
+    # bounded git fetch + show) — close_hold_reason inside apply() then
+    # hits _COV_CACHE instead of touching git under the lock
+    cov_gap = spec_coverage_gap(card)
 
     def apply(c):
         # re-check under the lock — the card may have closed or been
@@ -2115,6 +2386,10 @@ def drain_verified(card: dict, dry: bool) -> bool:
             else "close_held",
             f"merge-sweep: verified — held in review ({out['hold']})",
             dry)
+        # declared-uncovered spec items get their own follow-up card —
+        # once per parent (action.sweep.spec_cov_carded), independent of
+        # which hold reason surfaced first
+        _maybe_card_spec_gap(card, cov_gap, dry)
         return bool(changed or flagged)
     if not changed:
         return False
@@ -2318,6 +2593,9 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
 
     def stamp_gate_result(merged_txt: str) -> bool:
         """Apply the gate verdict after a merge/already-merged check."""
+        # warm the spec-coverage cache OUTSIDE the board flock — mark()'s
+        # close_hold_reason runs inside locked_edit and must not git-fetch
+        spec_coverage_gap(card)
         if g.get("verify"):
             # runner-push-cred-gap: verified requires the head to be
             # PROVABLY on origin — ancestor of the just-fetched base ref

@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-cached-videos
 title: Timer chaba-cached-videos on idc03 failing
 column: backlog
-updated: 2026-12-19 19:11
+updated: 2026-12-19 20:21
 priority: high
 tags:
 - timer-alert
@@ -139,5 +139,17 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-19 18:49) of `chaba-cached-videos.service` on `idc03` result=timeout —
     investigate journal: `journalctl --user -u chaba-cached-videos.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 19:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:21
+  from: devin
+  text: '[still suspicious] Last run (12-19 20:08) of `chaba-cached-videos.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-cached-videos.service` on the host. See CMS `timer-timeline-idc03`.'
 action:
   status: done
+spec: Investigate and resolve the timeout failure of the user systemd service `chaba-cached-videos.service` on host
+  `idc03`. The runner must log into `idc03`, inspect the service journal using `journalctl --user -u chaba-cached-videos.service`,
+  identify the root cause of the timeout, and apply a fix or adjustment in the matching `chaba` repository fleet
+  ops configuration. The done-condition is verified when `chaba-cached-videos.service` runs successfully on `idc03`
+  without timing out and the corresponding timer-timeline CMS state is verified.

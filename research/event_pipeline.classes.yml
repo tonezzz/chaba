@@ -156,7 +156,7 @@ classes:
               span_pad_td: 120}
     verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
               min_effect: 0.01, side: two}
-    harvest: "WGC/IMF-IFS official-sector gold announcements (TODO)"
+    harvest: "WGC fsapi.gold.org QTD_FULL quarterly CB gold tonnes (open API; xlsx gated) — regime study in experiments/gold-thb-usd-causality/research/gold_cb_regime.py; event-shard harvest still TODO"
     schema_map: "announcement date->ann_date; asset XAUUSD->entity"
 
   fx_intervention:
@@ -167,10 +167,79 @@ classes:
                  data_dir: gold-thb-usd-causality/data}
     resolver: self_asset
     entity: USDTHB
-    windows: [d0, p5, p20]
+    windows: [m1p1, m1p5, m1p21]   # spec: 1d/5d/21d forward drift
+    # risk-sentiment channel: SET index reaction on intervention days
+    extra_assets:
+      - label: SET
+        asset: series
+        asset_args: {price_csv: SET.csv, price_col: close,
+                     data_dir: gold-thb-usd-causality/data/set_pit_stocks}
+        resolver: self_asset
+        entity: SET
     placebo: {kind: anchor_shift, B: 400, exclusion_td: 10, seed: 7,
               span_pad_td: 120}
     verdict: {min_n: 5, alpha: 0.05, monitor_p: 0.20,
               min_effect: 0.005, side: two}
-    harvest: "BOT intervention detection via price/volume signature (TODO)"
-    schema_map: "intervention date->ann_date; pair->entity"
+    harvest: "research/fx_intervention_harvest.py — DXY-residual detector + stated windows (BOT publishes no dates)"
+    schema_map: "episode anchor->ann_date; pair->entity; resid/dxy->meta"
+
+  # ---- cataloged-not-studied batch (card lab-cataloged-events-batch)
+  rights_issue:
+    store_class: rights_issue
+    anchor: effective_date      # ann_date NULL — XR xdate only (PIT)
+    asset: pit_th               # stock-level tr_close panels vs SET
+    resolver: entity_field
+    entity_field: entity        # ticker
+    windows: [m1p1, m1p5, m1p21] # CAR [-1,+1]/[-1,+5]/[-1,+21]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 30, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 10, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "corporate-actions-v1.jsonl -> import_catalogs.py (OPS-2609)"
+    schema_map: "xdate->effective_date; kind->subtype; symbol->entity"
+
+  shareholder_meeting:
+    store_class: shareholder_meeting
+    anchor: effective_date      # ann_date NULL — meeting/ex date only
+    asset: pit_th
+    resolver: entity_field
+    entity_field: entity
+    windows: [m1p1, m1p5, m1p21]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 30, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "corporate-actions-v1.jsonl -> import_catalogs.py (OPS-2609)"
+    schema_map: "xdate->effective_date; kind=meeting->subtype"
+
+  political_protest:
+    store_class: political_protest
+    anchor: ann_date
+    asset: series               # SET index itself — market-wide class
+    asset_args: {price_csv: SET.csv, price_col: close,
+                 data_dir: gold-thb-usd-causality/data/set_pit_stocks}
+    resolver: self_asset
+    entity: SET
+    windows: [m1p1, m1p5, m1p21]
+    placebo: {kind: anchor_shift, B: 400, exclusion_td: 15, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.01, side: two}
+    harvest: "thai-protest-events hand catalog -> store (n=15, thin)"
+    schema_map: "date->ann_date; type->subtype; sectors->entities"
+
+  political_event:
+    store_class: political_event
+    anchor: ann_date
+    asset: series               # SET index itself — market-wide class
+    asset_args: {price_csv: SET.csv, price_col: close,
+                 data_dir: gold-thb-usd-causality/data/set_pit_stocks}
+    resolver: self_asset
+    entity: SET
+    windows: [m1p1, m1p5, m1p21]
+    placebo: {kind: anchor_shift, B: 400, exclusion_td: 15, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.01, side: two}
+    harvest: "political-alignment catalog/political-events.csv (OPS-2704)"
+    schema_map: "date->ann_date; type->subtype; benefit->direction"
