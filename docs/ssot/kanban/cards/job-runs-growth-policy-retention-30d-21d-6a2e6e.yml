@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
-column: backlog
-updated: 2026-12-20 03:05
+column: doing
+updated: 2026-12-20 03:15
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -402,15 +402,21 @@ comms:
 - at: 2026-12-20 03:05
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 03:15
+  from: mn01
+  text: claimed
+- at: 2026-12-20 03:15
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797708947
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
     | devin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Consumed 3.914s CPU time over 4.759s wall
     clock time, 198.1M memory peak.'
@@ -421,6 +427,7 @@ action:
   result: 'exit=1 evin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
     | devin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Consumed 3.914s CPU time over 4.759s wall
     clock time, 198.1M memory peak.'
+  runner: mn01
 claim:
-  since: 2026-12-20 02:31
+  since: 2026-12-20 03:15
 spec_verified: '2026-12-19'
