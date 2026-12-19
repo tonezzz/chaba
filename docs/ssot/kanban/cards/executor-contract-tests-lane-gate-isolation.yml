@@ -1,7 +1,7 @@
 id: executor-contract-tests-lane-gate-isolation
 title: executor-contract tests leak live fleet lane-gate state — stub it in fixtures
 column: doing
-updated: 2026-12-20 00:17
+updated: 2026-12-20 00:18
 brief: 'Verified 2026-12-19: tests/board/test_executor_contract.py fails whenever the REAL fleet devin rate-limit
   hold is active — the lane gate reads live state instead of a fixture. Suite goes red exactly when fleet is degraded.'
 priority: medium
@@ -30,6 +30,7 @@ action:
   queued_at: 1797683332
   runner: idc02
   attempts: 1
+  task_id: 20261220-001841-reproduced-2026-12-19-on-chaba
 ref: OPS-2739
 comms:
 - at: 2026-12-19 19:28
@@ -91,6 +92,17 @@ comms:
 - at: 2026-12-20 00:17
   from: idc02
   text: claimed
+- at: 2026-12-20 00:18
+  from: chaba
+  text: started devin-task-20261220-001841-reproduced-2026-12-19-on-chaba on idc02 (dispatch executor=devin)
+- at: 2026-12-20 00:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): 3x test_executor_contract.py devin-path tests fail on the base commit too
+    — live; runner-agent claim_pass unit tests must stub FLEET_BRAKE_ENABLED and DEVIN_LANE_; tests/board runner-agent
+    tests hit the LIVE fleet devin-lane semaphore on the ho; [devin-lane-adaptive-cap] primer injected 8 lesson(s):
+    The fleet devin rate-limi; The fleet devin rate-limit hold is live host state that flakes ~19 dispatch-lane;
+    `test_lane_envelope_staging` probes live `lane_gate.admit` — '
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 00:17
+  session: 20261220-001841-reproduced-2026-12-19-on-chaba
