@@ -13,13 +13,24 @@ Kernels v1:
   rolling_feats pandas rolling vs bottleneck vs numpy-cumsum
 
 Usage:  python3 lib_bench.py [--assets DIR] [--out FILE] [--reps N]
+        [--kernels a,b,c] [--stress N]
 Env:    LIB_BENCH_REPS overrides --reps (default 5).
+        LIB_BENCH_STRESS overrides --stress (default 0 = idle timing).
+
+--stress N spawns N CPU burner processes for the whole run — the
+RUN-1b lesson (2026-12-15) is that threaded numeric libs have
+catastrophic tail latency under oversubscription while others degrade
+gracefully, so candidates should be timed both idle and contended
+before a winner is declared. Results record host loadavg + stress
+worker count so contended runs are never mistaken for idle ones.
 """
 import argparse
 import json
 import os
 import platform
 import socket
+import subprocess
+import sys
 import time
 import traceback
 
@@ -27,6 +38,38 @@ import numpy as np
 
 ASSETS = os.path.expanduser("~/lib-bench/assets")
 REPS = int(os.environ.get("LIB_BENCH_REPS", "5"))
+STRESS = int(os.environ.get("LIB_BENCH_STRESS", "0"))
+
+
+_BURN_SRC = "x=0\nwhile True:\n x=(x*2654435761+1)%(2**32)\n"
+
+
+def start_stress(n):
+    """Spawn n CPU burner subprocesses; caller must terminate them."""
+    return [subprocess.Popen(
+        [sys.executable, "-c", _BURN_SRC],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(n)]
+
+
+def host_meta():
+    """Environment record — RUN-1b lesson: bench results MUST carry
+    host load or contended timings get mistaken for idle ones."""
+    try:
+        with open("/proc/cpuinfo") as f:
+            model = next((l.split(":", 1)[1].strip() for l in f
+                          if l.startswith("model name")), "unknown")
+    except Exception:
+        model = platform.processor() or "unknown"
+    try:
+        with open("/proc/meminfo") as f:
+            mem_total = next(int(l.split()[1]) for l in f
+                             if l.startswith("MemTotal"))
+    except Exception:
+        mem_total = None
+    return {"loadavg": [round(x, 2) for x in os.getloadavg()],
+            "cpu_model": model,
+            "mem_total_kb": mem_total}
 
 
 def bench(fn, reps=REPS):
@@ -204,6 +247,15 @@ def bench_load(assets):
         out["impls"]["polars"] = r
     else:
         out["impls"]["polars"] = {"skipped": r["error"][-160:]}
+    try:
+        n_pd, m_pd = pd_load()
+        n_pl, m_pl = pl_load()
+        out["parity"] = {"nrows_equal": bool(n_pd == n_pl),
+                         "mean_rel_diff": round(
+                             float(abs(m_pd - m_pl)
+                                   / max(abs(m_pd), 1e-12)), 12)}
+    except Exception:
+        pass
     return out
 
 
@@ -251,55 +303,147 @@ def bench_rolling(assets):
     return out
 
 
+# Kernel registry — each entry declares the bench fn, its fixture
+# assets, and the parity gate applied to its result. "parity" specs:
+#   spearman_min  all values in <field> must be >= min
+#   maxabs_max    <field> must be <= max
+#   maxdiff_max   <field> must be <= max
+#   relmax_max    <field> (dict of rel diffs) all <= max
+#   none          timing-only kernel, no parity gate
 KERNELS = {
-    "gbdt_fit": bench_gbdt,
-    "knn_predict": bench_knn,
-    "data_load": bench_load,
-    "rolling_feats": bench_rolling,
+    "gbdt_fit": {
+        "fn": bench_gbdt,
+        "title": "GBDT fit+predict (walk-forward matrix)",
+        "assets": ["gbdt_matrix.npz"],
+        "parity": {"type": "spearman_min", "min": 0.6,
+                   "field": "parity_spearman_vs_first"},
+    },
+    "knn_predict": {
+        "fn": bench_knn,
+        "title": "kNN query (8000x6 train, 400 queries)",
+        "assets": ["knn_matrix.npz"],
+        "parity": {"type": "maxabs_max", "max": 1e-4,
+                   "field": "parity_maxabsdist"},
+    },
+    "data_load": {
+        "fn": bench_load,
+        "title": "CSV ingest + frame op",
+        "assets": ["load_matrix.csv"],
+        "parity": {"type": "relmax_max", "max": 1e-9,
+                   "field": "parity"},
+    },
+    "rolling_feats": {
+        "fn": bench_rolling,
+        "title": "rolling mean/std on return series",
+        "assets": ["rolling_matrix.npz"],
+        "parity": {"type": "maxdiff_max", "max": 1e-2,
+                   "field": "parity_maxdiff"},
+    },
 }
 
 
+def gate_parity(spec, kres):
+    """Apply a kernel's parity spec to its bench result -> verdict dict."""
+    t = spec["type"]
+    if t == "none":
+        return {"pass": None, "note": "timing-only kernel"}
+    if t == "spearman_min":
+        vals = (kres.get(spec["field"]) or {}).values()
+        vals = [v for v in vals if v is not None]
+        if not vals:
+            return {"pass": None, "note": "no comparable impls"}
+        worst = min(vals)
+        return {"pass": bool(worst >= spec["min"]), "metric": "spearman",
+                "worst": worst, "min_required": spec["min"]}
+    if t == "maxabs_max":
+        v = kres.get(spec["field"])
+        if v is None:
+            return {"pass": None, "note": "no parity metric"}
+        return {"pass": bool(v <= spec["max"]), "metric": "maxabsdist",
+                "value": v, "max_allowed": spec["max"]}
+    if t == "maxdiff_max":
+        v = kres.get(spec["field"])
+        if v is None:
+            return {"pass": None, "note": "no parity metric"}
+        return {"pass": bool(v <= spec["max"]), "metric": "maxdiff",
+                "value": v, "max_allowed": spec["max"]}
+    if t == "relmax_max":
+        p = kres.get(spec["field"]) or {}
+        rel = p.get("mean_rel_diff")
+        ok_rows = p.get("nrows_equal")
+        if rel is None or ok_rows is None:
+            return {"pass": None, "note": "no parity metric"}
+        return {"pass": bool(bool(ok_rows) and rel <= spec["max"]),
+                "metric": "mean_rel_diff", "value": rel,
+                "nrows_equal": ok_rows, "max_allowed": spec["max"]}
+    return {"pass": None, "note": f"unknown parity type {t}"}
+
+
+def _json_default(o):
+    """Serialize numpy scalars (np.bool_/np.float64 edge cases)."""
+    item = getattr(o, "item", None)
+    if callable(item):
+        return item()
+    return str(o)
+
+
 def main():
-    global REPS
+    global REPS, STRESS
     ap = argparse.ArgumentParser()
     ap.add_argument("--assets", default=ASSETS)
     ap.add_argument("--out", default=None)
     ap.add_argument("--reps", type=int, default=REPS)
+    ap.add_argument("--stress", type=int, default=STRESS,
+                    help="CPU burner processes for contended timing")
     ap.add_argument("--kernels", default=",".join(KERNELS))
     args = ap.parse_args()
 
     REPS = args.reps
-    results = {
-        "host": socket.gethostname(),
-        "platform": platform.platform(),
-        "cpu_count": os.cpu_count(),
-        "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "kernels": {},
-    }
+    STRESS = args.stress
+    burners = start_stress(STRESS) if STRESS > 0 else []
     try:
-        import torch
-        results["torch"] = {"version": torch.__version__,
-                            "cuda": torch.cuda.is_available()}
-    except Exception:
-        pass
-    for k in [k.strip() for k in args.kernels.split(",") if k.strip()]:
-        if k not in KERNELS:
-            results["kernels"][k] = {"error": "unknown kernel"}
-            continue
+        results = {
+            "host": socket.gethostname(),
+            "platform": platform.platform(),
+            "cpu_count": os.cpu_count(),
+            **host_meta(),
+            "stress_workers": STRESS,
+            "reps": REPS,
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "kernels": {},
+        }
         try:
-            results["kernels"][k] = KERNELS[k](args.assets)
+            import torch
+            results["torch"] = {"version": torch.__version__,
+                                "cuda": torch.cuda.is_available()}
         except Exception:
-            results["kernels"][k] = {"error": traceback.format_exc()[-400:]}
-        med = {i: v.get("median_s") for i, v in
-               results["kernels"][k].get("impls", {}).items()}
-        print(f"[{results['host']}] {k}: {med}", flush=True)
+            pass
+        for k in [k.strip() for k in args.kernels.split(",") if k.strip()]:
+            entry = KERNELS.get(k)
+            if entry is None:
+                results["kernels"][k] = {"error": "unknown kernel"}
+                continue
+            try:
+                kres = entry["fn"](args.assets)
+                kres["parity_gate"] = gate_parity(entry["parity"], kres)
+                results["kernels"][k] = kres
+            except Exception:
+                results["kernels"][k] = {"error": traceback.format_exc()[-400:]}
+            med = {i: v.get("median_s") for i, v in
+                   results["kernels"][k].get("impls", {}).items()}
+            pg = results["kernels"][k].get("parity_gate", {})
+            print(f"[{results['host']}] {k}: {med} parity={pg.get('pass')}",
+                  flush=True)
 
-    out = args.out or os.path.expanduser(
-        f"~/lib-bench/results/{results['host']}.json")
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "w") as f:
-        json.dump(results, f, indent=1)
-    print(f"wrote {out}")
+        out = args.out or os.path.expanduser(
+            f"~/lib-bench/results/{results['host']}.json")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "w") as f:
+            json.dump(results, f, indent=1, default=_json_default)
+        print(f"wrote {out}")
+    finally:
+        for p in burners:
+            p.terminate()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,284 @@
+{
+ "generated": "2026-12-19T09:41:42+0700",
+ "runs": [
+  {
+   "host": "tony-dell",
+   "ts": "2026-12-19T09:27:18+0700",
+   "cpu_model": "Intel(R) Core(TM) i7-6700 CPU @ 3.40GHz",
+   "cpu_count": 8,
+   "loadavg": [
+    1.38,
+    1.56,
+    1.76
+   ],
+   "stress_workers": 8,
+   "reps": 5,
+   "source": "tony-dell.json"
+  },
+  {
+   "host": "tony-macbook",
+   "ts": "2026-12-19T09:27:18+0700",
+   "cpu_model": "Intel(R) Core(TM) i7-6700HQ CPU @ 2.60GHz",
+   "cpu_count": 8,
+   "loadavg": [
+    3.46,
+    2.92,
+    2.43
+   ],
+   "stress_workers": 8,
+   "reps": 5,
+   "source": "tony-macbook.json"
+  },
+  {
+   "host": "tony-omen",
+   "ts": "2026-12-19T09:27:19+0700",
+   "cpu_model": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+   "cpu_count": 12,
+   "loadavg": [
+    5.8,
+    7.38,
+    5.66
+   ],
+   "stress_workers": 8,
+   "reps": 5,
+   "source": "tony-omen.json"
+  }
+ ],
+ "kernels": {
+  "data_load": {
+   "impls": [
+    "pandas",
+    "polars"
+   ],
+   "hosts": {
+    "tony-dell": {
+     "medians": {
+      "pandas": 0.0422,
+      "polars": 0.0373
+     },
+     "winner": "polars",
+     "parity": {
+      "pass": true,
+      "metric": "mean_rel_diff",
+      "value": 0.0,
+      "nrows_equal": true,
+      "max_allowed": 1e-09
+     },
+     "note": null
+    },
+    "tony-macbook": {
+     "medians": {
+      "pandas": 0.0468,
+      "polars": 0.0539
+     },
+     "winner": "pandas",
+     "parity": {
+      "pass": true,
+      "metric": "mean_rel_diff",
+      "value": 0.0,
+      "nrows_equal": true,
+      "max_allowed": 1e-09
+     },
+     "note": null
+    },
+    "tony-omen": {
+     "medians": {
+      "pandas": 0.0526,
+      "polars": 0.0296
+     },
+     "winner": "polars",
+     "parity": {
+      "pass": true,
+      "metric": "mean_rel_diff",
+      "value": 0.0,
+      "nrows_equal": true,
+      "max_allowed": 1e-09
+     },
+     "note": null
+    }
+   }
+  },
+  "gbdt_fit": {
+   "impls": [
+    "sklearn-HGB",
+    "xgboost-cpu",
+    "xgboost-cuda"
+   ],
+   "hosts": {
+    "tony-dell": {
+     "medians": {
+      "sklearn-HGB": 5.3423,
+      "xgboost-cpu": 72.1974
+     },
+     "winner": "sklearn-HGB",
+     "parity": {
+      "pass": true,
+      "metric": "spearman",
+      "worst": 0.7513,
+      "min_required": 0.6
+     },
+     "note": null
+    },
+    "tony-macbook": {
+     "medians": {
+      "sklearn-HGB": 5.425,
+      "xgboost-cpu": 110.6696
+     },
+     "winner": "sklearn-HGB",
+     "parity": {
+      "pass": true,
+      "metric": "spearman",
+      "worst": 0.7513,
+      "min_required": 0.6
+     },
+     "note": null
+    },
+    "tony-omen": {
+     "medians": {
+      "sklearn-HGB": 2.2484,
+      "xgboost-cpu": 118.6101,
+      "xgboost-cuda": 0.7508
+     },
+     "winner": "xgboost-cuda",
+     "parity": {
+      "pass": true,
+      "metric": "spearman",
+      "worst": 0.7513,
+      "min_required": 0.6
+     },
+     "note": null
+    }
+   }
+  },
+  "knn_predict": {
+   "impls": [
+    "sklearn-NN",
+    "numpy-brute",
+    "faiss-cpu"
+   ],
+   "hosts": {
+    "tony-dell": {
+     "medians": {
+      "sklearn-NN": 0.0485,
+      "numpy-brute": 0.5922,
+      "faiss-cpu": 0.0245
+     },
+     "winner": "faiss-cpu",
+     "parity": {
+      "pass": true,
+      "metric": "maxabsdist",
+      "value": 0.0,
+      "max_allowed": 0.0001
+     },
+     "note": null
+    },
+    "tony-macbook": {
+     "medians": {
+      "sklearn-NN": 0.0324,
+      "numpy-brute": 0.4893,
+      "faiss-cpu": 0.054
+     },
+     "winner": "sklearn-NN",
+     "parity": {
+      "pass": true,
+      "metric": "maxabsdist",
+      "value": 0.0,
+      "max_allowed": 0.0001
+     },
+     "note": null
+    },
+    "tony-omen": {
+     "medians": {
+      "sklearn-NN": 0.0509,
+      "numpy-brute": 1.3457,
+      "faiss-cpu": 0.047
+     },
+     "winner": "faiss-cpu",
+     "parity": {
+      "pass": true,
+      "metric": "maxabsdist",
+      "value": 0.0,
+      "max_allowed": 0.0001
+     },
+     "note": null
+    }
+   }
+  },
+  "rolling_feats": {
+   "impls": [
+    "pandas",
+    "bottleneck",
+    "numpy-cumsum"
+   ],
+   "hosts": {
+    "tony-dell": {
+     "medians": {
+      "pandas": 0.0008,
+      "bottleneck": 0.0001,
+      "numpy-cumsum": 0.0002
+     },
+     "winner": "bottleneck",
+     "parity": {
+      "pass": true,
+      "metric": "maxdiff",
+      "value": 0.0001363409,
+      "max_allowed": 0.01
+     },
+     "note": null
+    },
+    "tony-macbook": {
+     "medians": {
+      "pandas": 0.0044,
+      "bottleneck": 0.0002,
+      "numpy-cumsum": 0.0005
+     },
+     "winner": "bottleneck",
+     "parity": {
+      "pass": true,
+      "metric": "maxdiff",
+      "value": 0.0001363409,
+      "max_allowed": 0.01
+     },
+     "note": null
+    },
+    "tony-omen": {
+     "medians": {
+      "pandas": 0.0016,
+      "bottleneck": 0.0002,
+      "numpy-cumsum": 0.0005
+     },
+     "winner": "bottleneck",
+     "parity": {
+      "pass": true,
+      "metric": "maxdiff",
+      "value": 0.0001363409,
+      "max_allowed": 0.01
+     },
+     "note": null
+    }
+   }
+  }
+ },
+ "winners": {
+  "data_load": {
+   "tony-dell": "polars",
+   "tony-macbook": "pandas",
+   "tony-omen": "polars"
+  },
+  "gbdt_fit": {
+   "tony-dell": "sklearn-HGB",
+   "tony-macbook": "sklearn-HGB",
+   "tony-omen": "xgboost-cuda"
+  },
+  "knn_predict": {
+   "tony-dell": "faiss-cpu",
+   "tony-macbook": "sklearn-NN",
+   "tony-omen": "faiss-cpu"
+  },
+  "rolling_feats": {
+   "tony-dell": "bottleneck",
+   "tony-macbook": "bottleneck",
+   "tony-omen": "bottleneck"
+  }
+ }
+}
