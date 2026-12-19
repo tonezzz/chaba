@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: backlog
-updated: 2026-12-19 20:18
+updated: 2026-12-19 20:42
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -196,22 +196,20 @@ comms:
 - at: 2026-12-19 20:18
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 21:18'
+- at: 2026-12-19 20:42
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1797684169
+  status: queued
+  queued_at: 1797687775
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
     | devin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Consumed 3.702s CPU time over 4.070s wall
     clock time, 160.5M memory peak.'
-  result: 'exit=1 evin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
-    | devin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Consumed 3.702s CPU time over 4.070s wall
-    clock time, 160.5M memory peak.'
-  runner: tony-omen
-  task_id: 20261219-201437-detect-when-a-merge-commit-rev
 claim:
   since: 2026-12-19 20:13
