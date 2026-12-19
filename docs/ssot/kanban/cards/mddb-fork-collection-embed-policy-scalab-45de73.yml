@@ -1,7 +1,7 @@
 id: mddb-fork-collection-embed-policy-scalab-45de73
 title: 'mddb-fork: collection embed policy + scalable stats walk (cms-scale DBs)'
 column: backlog
-updated: 2026-12-19 20:02
+updated: 2026-12-19 21:37
 tags:
 - mddb
 - idc03
@@ -32,4 +32,11 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 21:37
+  from: devin
+  text: 'new evidence from mddb-embed-throughput-idc03 investigation (2026-12-19 ~21:45 ICT): DB now 39.0GB; /v1/stats
+    shows job-runs = 553,143 docs + 563,623 revisions + 5,201,756 metaIndexCount — the dominant DB mass driving
+    stats-walk cost (~5-6min), bbolt commit latency, and the ~3min/354k-vector rebuild on every restart (only chaba-glossary
+    has quantization=int8 so only it gets .ann checkpoints; flat indexes are not persistable). Host context: idc03
+    4-core/16GB at 0% idle, load ~10-12, mddbd ~165% C'
 spec_verified: '2026-12-19'
