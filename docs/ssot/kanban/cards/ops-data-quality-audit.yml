@@ -1,9 +1,9 @@
 id: ops-data-quality-audit
 title: 'Data-quality actuator: scheduled completeness/accuracy audit over all cataloged datasets (ansible-gated,
   stable verification path)'
-column: backlog
+column: doing
 spec_verified: '2026-12-19'
-updated: 2026-12-19 16:05
+updated: 2026-12-19 16:38
 brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
   the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
 priority: medium
@@ -41,13 +41,13 @@ spec: 'Manual scan 2026-12-19 found: SET100 has a real 60d hole (2005-10-14..200
   catalog); stdlib+pandas.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797671141
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1  devin-task-20261219-160519-manual-scan-2026-12-19-found-s.service: Failed with result ''exit-code''.
     | devin-task-20261219-160519-manual-scan-2026-12-19-found-s.service: Consumed 3.347s CPU time over 3.977s wall
     clock time, 173M memory peak.'
@@ -58,6 +58,7 @@ action:
   result: 'exit=1  devin-task-20261219-160519-manual-scan-2026-12-19-found-s.service: Failed with result ''exit-code''.
     | devin-task-20261219-160519-manual-scan-2026-12-19-found-s.service: Consumed 3.347s CPU time over 3.977s wall
     clock time, 173M memory peak.'
+  runner: tony-omen
 comms:
 - at: 2026-12-19 12:19
   from: chaba
@@ -268,6 +269,9 @@ comms:
 - at: 2026-12-19 16:05
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:35'
+- at: 2026-12-19 16:38
+  from: tony-omen
+  text: claimed
 ref: AUD-2657
 claim:
-  since: 2026-12-19 16:04
+  since: 2026-12-19 16:38
