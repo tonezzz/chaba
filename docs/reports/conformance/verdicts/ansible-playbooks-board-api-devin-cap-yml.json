@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/board-api-devin-cap.yml",
+ "purpose": "Converge the chaba-board-api devin-lane cap drop-in on idc03 (~/.config/systemd/user/chaba-board-api.service.d/devin-cap.conf, BOARD_API_DEVIN_CAP from host_vars) — codifies the live-edited cap=3 trial; never restarts board-api.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Gated-apply shape matches the sibling contract: board_api_devin_cap_apply=false default + assert requires non-empty ansible_limit when applying + inventory_hostname=='idc03' pin",
+  "Correctly does NOT restart chaba-board-api.service — header documents that cap changes take effect on next restart and points at playbooks/unit-lifecycle.yml for a governed restart (matches the procedure's 'oneshot/restart counts, call it out' gate)",
+  "Declared-state ownership is complete: template templates/board-api-devin-cap.conf.j2 + host_vars idc03 board_api_devin_cap=3 own the value; template default(2) is a safe fallback; job SSOT filed at docs/ssot/jobs/ops/2026-12-19-ansible-declare-session-ops.yml with apply evidence and rollback",
+  "DEV-0096 boundary respected: header explicitly keeps the static cap as the ceiling under the planned adaptive effective_cap — no scope creep",
+  "daemon-reload is change-gated on the template copy result; read-only report task shows the effective Environment= value from systemctl --user show",
+  "Rollback path documented (host_var back to 2 or delete drop-in + daemon-reload)"
+ ],
+ "drift_or_risk": [
+  "Apply-stage traceability gap vs ssot.ansible-change-procedure var_contract (gated_apply requires card_id or card_ref): usage comment documents '-e card_id=<card>' but no assert enforces it — an apply can run without a card trail; sibling idc02-ocb-memory-guard.yml does enforce card_id|card_ref",
+  "Not registered in scripts/ops/converge-check.py CONVERGES — the drop-in file has no daily --check drift detection; a hand-edit or deletion on idc03 would go unnoticed until the next manual run",
+  "ansible_limit assert only fires when apply=true — a bare '--limit idc03' report run against the group is still host-pinned, so risk is nil; noted for completeness"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (87 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); template + host_vars/inventory/host_vars/idc03/vars.yml:20 board_api_devin_cap=3 verified; job SSOT docs/ssot/jobs/ops/2026-12-19-ansible-declare-session-ops.yml confirms the codify apply already ran (changed=1, comment-only header delta); converge-check CONVERGES grep confirms absence (informational)",
+ "at": "2026-12-19T22:45:00+07:00",
+ "actor": "devin"
+}
