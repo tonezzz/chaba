@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-19 22:24
+updated: 2026-12-19 23:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,22 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-11 01:27
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on con01 (7 job(s)):
-
-    - audit-edge-upstreams: consecutive-failures:72 (consec=72, failing since 2026-12-06)
-
-    - chaba-system-report: consecutive-failures:6 (consec=6, failing since 2026-12-06)
-
-    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
-
-    - runner-tools-converge: consecutive-failures:20 (consec=20, failing since 2026-12-09)
-
-    - takeout-nest-pack-worker: timer-no-next-elapse (consec=0, failing since 2026-12-11)
-
-    - tool-events-emit'
-  req: jhs-con01-summary-2026-12-11
 - at: 2026-12-11 01:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
@@ -1099,5 +1083,12 @@ comms:
   text: '[job-health-sweep] NEW failure on con01: mddb-cms-vector-reindex (MDDB cms-plane vector reindex — daily
     re-embed sweep for :11027) — units-missing:mddb-cms-vector-reindex.service,mddb-cms-vector-reindex.timer'
   req: jhs-con01-mddb-cms-vector-reindex-new-e0
+- at: 2026-12-19 23:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — consecutive-failures:4
+    — journal: 672 attempt(s), 343 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "ada-flood-news",
+    "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error"'''
+  req: jhs-con01-ada-flood-news-new-e14
 action:
   status: done
