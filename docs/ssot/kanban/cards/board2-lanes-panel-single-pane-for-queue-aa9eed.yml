@@ -1,0 +1,58 @@
+id: board2-lanes-panel-single-pane-for-queue-aa9eed
+title: 'board2: Lanes panel — single pane for queue depth, brakes, caps, host readiness across all dispatch lanes'
+column: backlog
+updated: 2026-12-19 18:41
+priority: medium
+tags:
+- webui
+- board2
+- kanban
+- observability
+- dispatch
+spec: 'Source: Tony chat 2026-12-19 — ''should we have a single control pane for all lanes, so we miss nothing by
+  just looking once.''
+
+
+  Problem: lane/dispatch state is scattered across >=5 board-api endpoints and no UI aggregates it. Today''''s debugging
+  required manual GETs of /queue + /devin-lane + /brake + card comms to learn: devin brake held until 11:41Z, effective_cap
+  decayed 3->2, 15 rate-limit hits, MEM-2679 queued behind the hold, free_lane cards leaking to executor=devin.
+
+
+  Data already exists (all GET, read-only): /queue (queued cards + human_waiting + per-card executor/lane/action),
+  /devin-lane (cap, effective_cap, inflight leases, per-day stats: claims/denied_*/rate_limits/hold_s), /brake (family
+  holds + until), /ready (per-host readiness verdicts), /host-status, /jobs.
+
+
+  Surface: RECOMMENDED = new collapsible dock band in board2 (stacks/web/public/apps/board2/index.html — panel UI
+  just landed via board2-panel-ui, same file, no build step, served /apps/board2/). Alternative = standalone /apps/lanes
+  page; board2 band keeps one-pane goal.
+
+
+  Panel contents (one glance):
+
+  - Per-lane rows: devin / opencode / claude / manual — queued depth, inflight count, executor mix
+
+  - Brake banner: active family holds with countdown + sig + which host armed it
+
+  - Devin-lane block: cap vs effective_cap, inflight leases (host+card+unit), today''''s rate_limits/hold_s/denied
+  stats
+
+  - Leak indicator: queued cards whose lane=free_lane but action.executor=devin (the KNB-2301 leak — would have
+  shown MEM-2679 instantly)
+
+  - human_waiting strip (already partially in Needs-Tony band — link, don''''t duplicate)
+
+  - Refresh ~30-60s; all calls fail-soft per endpoint.
+
+
+  Nice-to-have (phase 2): a board-api /lane-ops aggregate endpoint to collapse the 4-5 GETs into one; claim buttons
+  are OUT of scope (read-only pane — mutations stay on existing surfaces).
+
+
+  Done-condition: opening /apps/board2 shows lane state + brake countdown + queued-per-lane + leak count without
+  any API calls by the user.'
+ref: KNB-2728
+comms:
+- at: 2026-12-19 18:41
+  from: tony
+  text: card captured via board-api
