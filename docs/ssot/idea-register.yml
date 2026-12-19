@@ -216,8 +216,24 @@ ideas:
         confirms: [seasonal hypothesis merits the scheduled deep re-test]
         contradicts: []
         invalidates: []
-    revisit_after: '2027-12'   # one more CNY cycle -> 14 observations (OPS-2408)
-    updated: 2026-12-15
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-sweep-2026-12-19.md
+        summary: >-
+          Anomaly sweep H10 (XAU monthly, 2011+, pre-registered):
+          JANUARY is the effect, not Dec-Jan — Jan mean +3.99%/mo vs
+          +0.17% others (diff +3.81%, p_placebo=0.0025, 11/15y positive,
+          era-consistent +4.3/+3.0%); Dec alone NULL (+0.68%/mo,
+          era-inconsistent); Dec-Jan composite +2.16%/mo p=0.0095.
+          n=15 Januaries is thin — supports the parked 2027-12
+          deep re-test, now January-focused. H8 (SET Apr-May Songkran
+          + Oct fiscal-start): NULL both contrasts (p=0.48/0.60,
+          era-inconsistent) — SET calendar seasonality does not
+          extend to those months.
+        confirms: [XAU has a real January seasonal — narrow the parked hypothesis from Dec-Jan/CNY to January]
+        contradicts: [SET Apr-May/Oct seasonal hypotheses]
+        invalidates: []
+    revisit_after: '2027-12'   # one more CNY cycle -> 14 observations (OPS-2408); now also January-focused per 2026-12-19 sweep
+    updated: 2026-12-19
 
   - id: event-calendar
     idea: Scheduled event classes (central-bank decisions, index reviews, expos) recur on published calendars — pre-compute watch windows and test whether pre-event CAR drift vs placebo is tradeable.
@@ -780,10 +796,85 @@ ideas:
     revisit_after: '2027-03-19 (3 months of forward paper) — evaluate gate (c); kill earlier if forward sign decisively contradicts'
     updated: 2026-12-19
 
+  - id: set-cross-sectional-anomalies
+    idea: Cross-sectional anomalies on the PIT all-listed SET universe — 5d reversal, 21d momentum, 52w-high nearness, MAX/lottery — do any survive placebo + era splits net of costs?
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered batch (lab-anomaly-sweep, research/anomaly_sweep.yml):
+      monthly decile sorts on set_pit_stocks_tr (289 names, delisted
+      included), excess vs SET, permuted-signal placebo B=400. H1a
+      5d-reversal, H1b/H2 21d-momentum + 52w-high, H5 MAX — which
+      (if any) are real and tradeable net of ~0.7% RT?
+    data_needs: [set_pit_stocks_tr panel (have), set_pit_stocks SET bench (have)]
+    cards:
+      - lab-anomaly-sweep   # OPS batch, attempt 2
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening, pre-registered): THREE survivors.
+          (a) 5d REVERSAL — bottom-5d-decile beats top by +0.85%/5d
+          spread vs SET, p=0.0025, era-consistent (+0.91/+0.78%);
+          21d horizon REFUTES reversal and flips to momentum
+          (+0.86%/21d winner-minus-loser). (b) 52W-HIGH nearness —
+          George-Hwang confirmed: near-high decile +1.69%/21d excess,
+          spread +2.83%, era-consistent. (c) MAX/lottery NULL
+          (p=0.51). Caveats: decile EW includes illiquid names,
+          residual beta tilt on long-short legs, gross-vs-cost not
+          yet netted — next step is the microstructure-engine
+          net-of-cost + liquidity-floor backtest before any ledger.
+        confirms: [short-term reversal and 12m-ish momentum both real on TH all-listed]
+        contradicts: [MAX/lottery anomaly on SET]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-index-calendar-timing
+    idea: Index-level calendar timing on SET/SET50 — turn-of-month window and day-of-week asymmetry (Mon-negative/Fri-positive) as execution-timing overlays.
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-anomaly-sweep): TOM 4-day window mean beats
+      random-window placebo; weekday means differ (ANOVA). Tradeable
+      only as index-level timing (futures/ETF/unit trust), not
+      standalone alpha.
+    data_needs: [SET/SET50/MAI/SETHD index daily (have 1975+/2001+/2002+/2011+)]
+    cards:
+      - lab-anomaly-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-sweep-2026-12-19.md
+        summary: >-
+          VERDICT: TOM survives on mean-based placebo — +0.44%/4d
+          window SET (p=0.001), +0.57% SET50 (t=3.4), weak MAI/SETHD;
+          all-stock EW basket also +12bp/day -> broad effect, NOT the
+          mega-cap artifact feared (refines calendar_effects_scan's
+          NULL which used a per-window exceedance test). DOW survives:
+          Mon -13.6bp, Fri +16.4bp, F=17.1 p=0.0005, era-consistent.
+          Caveat: ~12 switches/yr index timing — margin vs costs and
+          vs the existing regime-gated books needs a dedicated study.
+        confirms: [turn-of-month and day-of-week effects are real on SET/SET50]
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
 # the reports' own multiple-testing notes. approx:true = estimate, not exact.
 experiment_counts:
+  anomaly-sweep:
+    tests: 12
+    approx: false
+    basis: "12 pre-registered hypotheses, one batch (lab-anomaly-sweep); per-hypothesis placebo reps B=20-2000"
+    updated: 2026-12-19
   moc-trade-release:
     tests: 448
     approx: true
