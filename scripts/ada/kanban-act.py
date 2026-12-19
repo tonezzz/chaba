@@ -30,6 +30,14 @@ Check kinds are the whole vocabulary — no arbitrary commands ever:
                                   reads action.verified (merge-sweep /
                                   close_out) or top-level verified.
                                   No arg = this card.
+    job_green:<job>@<host>[:N]    the job's last N run envelopes on the
+                                  MDDB job-runs plane are all
+                                  non-failure AND the newest run is
+                                  fresh relative to the job's own
+                                  cadence (alert producers' self-close
+                                  backstop — card
+                                  kanban-review-heap-auto-triage).
+                                  N defaults to 3, capped at 10.
 
 Eligibility gates (safety — spec'd on kanban-act-loop): only
 column:review cards are considered, review_kind:decide cards are never
@@ -59,7 +67,7 @@ import re
 import subprocess
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -192,6 +200,90 @@ def check_verified_true(arg: str, by_id: dict[str, dict],
     return False
 
 
+_JR = None
+_JR_TRIED = False
+
+
+def _jobruns():
+    """Lazy import of scripts/lib/jobruns.py — the MDDB job-runs reader.
+    None when the module can't load; job_green then fails closed."""
+    global _JR, _JR_TRIED
+    if _JR_TRIED:
+        return _JR
+    _JR_TRIED = True
+    cand = REPO / "scripts" / "lib" / "jobruns.py"
+    if not cand.exists():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("jobruns", cand)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _JR = mod
+        return _JR
+    except Exception:
+        return None
+
+
+_JOB_GREEN_DEFAULT_N = 3
+_JOB_GREEN_MAX_N = 10
+_JOB_GREEN_FRESH_FLOOR_S = 2 * 86400     # weekly+ cadences still count
+_JOB_GREEN_FRESH_CAP_S = 30 * 86400      # but a month-silent job isn't green
+_JOB_GREEN_WINDOW_S = 45 * 86400         # fetch horizon for the pair
+
+
+def check_job_green(arg: str, _by_id, _card=None) -> bool:
+    """job_green:<job_id>@<host>[:N] — trailing N run envelopes for the
+    (job_id, host) pair on the MDDB job-runs plane are all non-failure,
+    and the newest run is fresh relative to the job's own cadence:
+    newest_ts - previous_ts gaps give the median interval; the newest
+    run may be at most max(3x median gap, 2d) old, capped at 30d. A job
+    that stopped emitting fails the freshness bound — silence is not
+    green (job-health-sweep owns never-fires detection)."""
+    if not arg:
+        return False
+    head, _, tail = arg.rpartition(":")
+    n = _JOB_GREEN_DEFAULT_N
+    if tail.isdigit():
+        n = min(max(int(tail), 1), _JOB_GREEN_MAX_N)
+        arg = head
+    jid, _, host = arg.partition("@")
+    if not jid or not host:
+        return False
+    jr = _jobruns()
+    if jr is None:
+        return False
+    try:
+        since = datetime.now(timezone.utc) - timedelta(
+            seconds=_JOB_GREEN_WINDOW_S)
+        runs = jr.fetch_runs(since=since, job_id=jid, host=host,
+                             timeout=45, max_pages=8)
+    except Exception:
+        return False
+    if len(runs) < n:
+        return False
+    tail_runs = runs[-n:]
+    if any(jr.is_failure(e) for e in tail_runs):
+        return False
+    stamps = []
+    for e in tail_runs:
+        ts = jr._parse_ts(e.get("ts_end"))
+        if ts is None:
+            return False
+        stamps.append(ts)
+    newest = stamps[-1]
+    if len(stamps) >= 2:
+        gaps = sorted(
+            (stamps[i] - stamps[i - 1]).total_seconds()
+            for i in range(1, len(stamps)))
+        med = gaps[len(gaps) // 2]
+        bound = min(max(3 * med, _JOB_GREEN_FRESH_FLOOR_S),
+                    _JOB_GREEN_FRESH_CAP_S)
+    else:
+        bound = _JOB_GREEN_FRESH_CAP_S
+    age = (datetime.now(timezone.utc) - newest).total_seconds()
+    return age <= bound
+
+
 CHECKS = {
     "card_done": check_card_done,
     "file_exists": check_file_exists,
@@ -199,6 +291,7 @@ CHECKS = {
     "page_exists": check_page_exists,
     "git_merged": check_git_merged,
     "verified_true": check_verified_true,
+    "job_green": check_job_green,
 }
 
 

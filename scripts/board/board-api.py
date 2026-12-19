@@ -4135,11 +4135,38 @@ def do_create(body: dict, frm: str) -> dict:
         card["priority"] = pri
     if report:
         card["report"] = report
-    for key in ("program", "blocked_by", "review_kind",
-                "auto_done_when"):
+    for key in ("program", "blocked_by", "review_kind"):
         v = str(body.get(key) or "").strip()
         if v:
             card[key] = v[:120]
+    # auto_done_when is a LIST of bounded check exprs (kanban-act
+    # vocabulary) — accept a list or a single scalar string (normalized
+    # to a one-element list; a bare string used to land verbatim and
+    # kanban-act would iterate its characters). Same contract
+    # /card-set enforces for updates.
+    adw = body.get("auto_done_when")
+    if adw is not None:
+        if isinstance(adw, str):
+            adw = [adw]
+        if not isinstance(adw, list) or not all(
+                isinstance(x, str) for x in adw):
+            raise ValueError(
+                "auto_done_when must be a string or list of strings")
+        exprs = [x.strip() for x in adw if x.strip()]
+        if len(exprs) > 10 or any(len(x) > 160 for x in exprs):
+            raise ValueError(
+                "auto_done_when: <=10 exprs of <=160 chars each")
+        if exprs:
+            card["auto_done_when"] = exprs
+    # autonomy tier (t1|t2|t3) — the kanban-act auto-close gate reads
+    # it; absent = t1 suggest-only. Producers filing self-closing
+    # alert cards stamp t2 explicitly (card
+    # kanban-review-heap-auto-triage).
+    aut = str(body.get("autonomy") or "").strip().lower()
+    if aut:
+        if aut not in ("t1", "t2", "t3"):
+            raise ValueError("autonomy must be t1|t2|t3")
+        card["autonomy"] = aut
     if body.get("spec_verified") is not None:
         # freshness stamp at create time — same contract /card-set
         # enforces on existing cards (card-schema spec_verified lint)
@@ -4392,20 +4419,28 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, model?, tags?, "
-                         "paid_approved?, spec_verified?}")
-    bad = set(s) - {"lane", "executor", "model", "tags",
-                    "paid_approved", "spec_verified"}
+                         "paid_approved?, spec_verified?, "
+                         "auto_done_when?, autonomy?}")
+    # card-level metadata fields — admitted on ANY card (no dispatch
+    # action required), same class as spec_verified. auto_done_when +
+    # autonomy are the producer close-out contract
+    # (kanban-review-heap-auto-triage): alert producers stamp them on
+    # existing cards without a routing edit.
+    meta_keys = {"spec_verified", "auto_done_when", "autonomy"}
+    bad = set(s) - meta_keys - {"lane", "executor", "model", "tags",
+                                "paid_approved"}
     if bad:
         raise ValueError(
             f"set only admits lane|executor|model|tags|paid_approved|"
-            f"spec_verified (got {sorted(bad)}) — "
+            f"spec_verified|auto_done_when|autonomy "
+            f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
     # — _ensure_act would otherwise fabricate an action block here and
     # make a never-dispatched card dispatchable on the next queue.
     # spec_verified-only edits skip this gate entirely.
-    routing = bool(set(s) - {"spec_verified"})
+    routing = bool(set(s) - meta_keys)
     a = None
     if routing:
         raw_a = card.get("action")
@@ -4423,6 +4458,33 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 + " — routing fields are frozen until the claim finishes")
     if "spec_verified" in s:
         _spec_verified_value(s["spec_verified"])  # validate early
+    new_adw = None
+    if "auto_done_when" in s:
+        v = s["auto_done_when"]
+        if v is None or v == "":
+            new_adw = []
+        else:
+            if isinstance(v, str):
+                v = [v]
+            if not isinstance(v, list) or not all(
+                    isinstance(x, str) for x in v):
+                raise ValueError(
+                    "auto_done_when must be a string, list of "
+                    "strings, or null/empty to clear")
+            new_adw = [x.strip() for x in v if x.strip()]
+            if len(new_adw) > 10 or any(len(x) > 160 for x in new_adw):
+                raise ValueError(
+                    "auto_done_when: <=10 exprs of <=160 chars each")
+    new_aut = None
+    if "autonomy" in s:
+        v = str(s["autonomy"] or "").strip().lower()
+        if v in ("", "none", "null"):
+            new_aut = ""
+        elif v not in ("t1", "t2", "t3"):
+            raise ValueError("autonomy must be t1|t2|t3 (or empty to "
+                             "clear)")
+        else:
+            new_aut = v
 
     # validate everything first — a rejected edit must not half-apply
     ln = ex = None
@@ -4548,6 +4610,20 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             card.pop("spec_verified", None)
             changed.append("spec_verified cleared")
+    if "auto_done_when" in s:
+        if new_adw:
+            card["auto_done_when"] = new_adw
+            changed.append(f"auto_done_when={new_adw}")
+        else:
+            card.pop("auto_done_when", None)
+            changed.append("auto_done_when cleared")
+    if "autonomy" in s:
+        if new_aut:
+            card["autonomy"] = new_aut
+            changed.append(f"autonomy={new_aut}")
+        else:
+            card.pop("autonomy", None)
+            changed.append("autonomy cleared")
     verb = "routing edited" if routing else "card stamped"
     comms_add(card, frm,
               f"{verb}: {', '.join(changed)} "

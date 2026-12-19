@@ -809,11 +809,19 @@ def chronic_pin_card(host: str, key: str, v: dict, ent: dict,
     streak = (f"consec={v.get('consec', 0)}, failing since {since_s}, "
               f"reasons: {'; '.join(v.get('reasons') or [])[:200]}")
     if exists == "missing":
+        # job_green backstop (kanban-review-heap-auto-triage): real job
+        # ids get an auto_done_when kanban-act can evaluate on the
+        # job-runs plane; 'unit:'/'sweep:' pseudo-keys have no run
+        # envelopes — the producer unpin below stays their close path.
+        adw = [] if key.startswith(("unit:", "sweep:")) else [
+            f"job_green:{key}@{host}"]
         body = {
             "id": cid,
             "title": f"Chronic job failure — {key} on {host}",
             "column": "review",
             "review_kind": "triage",
+            "autonomy": "t2",
+            "auto_done_when": adw,
             "program": "chaba-ci",
             "priority": "high",
             "tags": ["ops", "jobs", "chronic", "job-health-sweep",
