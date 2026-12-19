@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-19 16:25
+updated: 2026-12-19 17:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-16 18:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: takeout-nest-pack-worker (Takeout-nest pack worker — idc03) —
-    timer-no-next-elapse — journal: 1924 attempt(s), 1924 success(es), consec-fail=0'
-  req: jhs-idc03-takeout-nest-pack-worker-new-e30
-- at: 2026-12-16 18:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ada-nest-heartbeat-idc03 — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc03-ada-nest-heartbeat-idc03-rec-e6
-- at: 2026-12-16 18:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-host-ready-check — was failing (zero-successes:1 attempt(s),
-    0 success(es) in journal window), now green.'
-  req: jhs-idc03-chaba-host-ready-check-rec-e2
 - at: 2026-12-16 18:28
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: devin-dispatch-tg-watch — was failing (timer-no-next-elapse), now
@@ -1013,5 +998,19 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: kanban-dispatch (Kanban action drain (every 2 min)) — timer-no-next-elapse
     — journal: 1197 attempt(s), 1195 success(es), consec-fail=0'
   req: jhs-idc03-kanban-dispatch-new-e22
+- at: 2026-12-19 17:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 37 attempt(s), 37 success(es),
+    consec-fail=0'
+  req: jhs-idc03-jev-lane-probe-new-e15
+- at: 2026-12-19 17:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e15
+- at: 2026-12-19 17:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-dispatch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-dispatch-rec-e23
 action:
   status: done
