@@ -1,0 +1,43 @@
+id: disk-alert-ownership-tony-dell-sdb-idc02
+title: 'Disk/drive alert ownership: tony-dell sdb degrading (sudo-gated) + idc02 86% needs owner now'
+column: backlog
+updated: 2026-12-19 21:00
+brief: 'Two live disk alerts sitting unreviewed: tony-dell sdb SMART health unreadable without sudo (drive degrading
+  per smart alert), idc02 / at 86%/42G free. Alert->review->forget is the failure pattern; these need owners.'
+priority: high
+tags:
+- disk
+- hardware
+- ops
+spec: 'Context (verified 2026-12-19): (a) tony-dell sdb flagged degrading — ''smartctl -H /dev/sdb'' returns Permission
+  denied for user tony; nobody can read drive health without sudo. This is the one alert class where delay = data
+  loss. (b) idc02 / is 86% (248G/290G, 42G free) — MEM-2709''s :11028 retirement decision would reclaim ~20.6G but
+  the probe report isn''t back yet; jobs keep writing meanwhile. (c) kk-mac /System/Volumes/Data critical + tony-omen
+  /home critical also sit in review unowned. WORK: (1) TONY-DELL SDB — this needs either Tony''s hands or an ansible-sanctioned
+  path: check ssot.host-software.yml / playbooks for a smartd or disk-health role; if none, the card''s requests
+  block asks Tony to run ''sudo smartctl -H -A /dev/sdb'' + ''sudo smartctl -t short /dev/sdb'' OR approve an ansible
+  task that installs/configures smartd with read-only SMART perms (smartmontools, /etc/smartd.conf dev.sdb -H -l
+  error -f -s (S/../.././02|L/../../6/03) -m root -M exec /usr/share/smartmontools/smartd-runner). Report findings
+  as card comms: REALLOC/PENDING/UNC sectors decide replace-vs-watch. (2) IDC02 — identify top consumers NOW (du
+  on likely suspects: mddb data dirs, docker/podman storage, /var/log) and card the reclaim plan; don''t wait for
+  MEM-2709 — 42G is a buffer, not a plan. Cross-link MEM-2709. (3) KK-MAC + OMEN — file requests-block cards asking
+  Tony for physical access cleanup (both are his machines, agents can''t reach disks). (4) ROOT-CAUSE — the alerts
+  filed into review and sat; coordinate with kanban-review-heap-auto-triage (KNB-2760) so disk alerts route to requests-block,
+  not review. DONE WHEN: sdb health verdict known + documented, idc02 reclaim plan carded with numbers, kk-mac/omen
+  requests filed, PR/commits merged where repo changes apply.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797688853
+ref: OPS-2762
+comms:
+- at: 2026-12-19 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
