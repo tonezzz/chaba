@@ -9406,7 +9406,8 @@ class H(BaseHTTPRequestHandler):
         if path.startswith("/card/"):
             cid = unquote(path[len("/card/"):])
             hit = next((c for c in (payload.get("cards") or [])
-                        if c.get("id") == cid), None)
+                        if c.get("id") == cid or c.get("ref") == cid),
+                       None)
             if hit is None:
                 # archived cards leave cards.json — resolve them via the
                 # archive index so lookups keep working (KNB-1178)
