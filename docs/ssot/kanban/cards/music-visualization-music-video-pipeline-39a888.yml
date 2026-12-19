@@ -1,0 +1,47 @@
+id: music-visualization-music-video-pipeline-39a888
+title: 'Music visualization + music video pipeline: chaba-phone compose -> PC screens (macbook/omen)'
+column: backlog
+updated: 2026-12-19 15:53
+priority: medium
+program: chaba-phone
+tags:
+- report-request
+- music
+- vcast
+- display
+spec: "REPORT-REQUEST 2026-12-19 (Tony ask, verbatim): \"assess how can we generate music visualization, music video
+  on chaba-phone and send it to show on other pc screen (tony-macbook, tony-omen efficiently.\"\n\nASSESSMENT (verified
+  live 2026-12-19):\n\nVERIFIED STATE:\n- chaba-phone = Honor NAA-LX2 (Android 15, tailnet 100.92.65.6), Termux
+  sshd :8022, phoneapp :8000, KDE Connect, BT-paired to HK SoundSticks 4 for audio preview (live since OPS-2651).
+  Phone is control+preview surface, NOT a renderer (Helio P35 / 4GB — no video render; Termux ffmpeg exists but
+  pointless).\n- Music gen already working: ACE-Step 1.5 on tony-omen (Apache-2.0, CPU ~231s per 30s loop, proven
+  end-to-end today — card kk-music-composer-ai-icon-on-chaba-phone-c7588b / OPS-2651). Omen back online after 12:44-13:42
+  DNS outage.\n- Display fabric exists: vcast input-bridge relay idc03:3010 (edge https://tony-dell.taila0626a.ts.net/api/input-bridge/)
+  — paired browser screens accept nav/play/audio/image/stop; operator view /apps/vcast/displays.html. Currently
+  only lab headless screens 1,2,4,6,7 paired; physical PC screens need one-time QR pair each.\n- Static web: tony-dell
+  caddy :8080 root=/srv/public (stacks/web/public in served checkout) — new app dirs serve via fallthrough file_server,
+  zero Caddyfile change; rsync deploy instant.\n- tony-macbook is Ubuntu (macOS wiped 2026-10-10) with google-chrome+firefox;
+  tony-omen has cast-browser :8799 + cast-desktop HLS lanes for its :0 display.\n\nRECOMMENDED PIPELINE (efficient
+  = no render on phone, no file-copy to PCs, reuse vcast):\n1. GENERATE: ACE-Step on tony-omen -> mp3/wav (existing
+  lane).\n2. PUBLISH: rsync audio to served web root e.g. /media/kk/<track>.mp3 on tony-dell -> stable tailnet URL
+  for all screens.\n3. VISUALIZE, two tiers:\n   a. LIVE: new /apps/viz/ page — <audio> + WebAudio AnalyserNode
+  -> canvas (bars/waveform/spectral/radial themes, ?src=&theme= params). Runs on any browser incl. phone; ~zero
+  server cost.\n   b. RENDERED music video: ffmpeg showwaves/showspectrum/showsfreqs filtergraph (zero-code, omen
+  CPU) OR headless-Chrome capture of /apps/viz/ for richer frames -> H.264+AAC MP4 -> same /media/ path.\n4. SHOW
+  on PC screens:\n   - zero-setup: open viz URL or MP4 fullscreen in Chrome on each PC (ssh xdg-open / playwright
+  --kiosk).\n   - managed: pair each PC browser as vcast screen-N once (QR claim) -> single POST /api/input-bridge/pub
+  {screen,msg:{type:'nav'|'play',url}} switches content remotely; phone triggers via phoneapp/board-api or Ada cast_to_screen;
+  stop/replay built in.\n5. SYNC: live viz = each screen analyzes its own stream -> per-screen jitter/drift on long
+  plays; rendered MP4 = tight sync (identical file everywhere).\n\nOPEN QUESTIONS (Tony): (a) build live /apps/viz/
+  first or go straight to rendered MP4? (b) pair macbook+omen physical displays as vcast screens (which numbers
+  — convention 1-5 real devices, 3 and 5 currently free)? (c) trigger surface: KK via chaba-phone app icon (ties
+  to OPS-2651) or Tony/Ada only?"
+ref: OPS-2690
+comms:
+- at: 2026-12-19 15:53
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 15:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
