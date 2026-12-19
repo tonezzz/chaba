@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-probe
 title: 'opencode lane pilot 1/3: read-only host health probe on idc02'
-column: doing
-updated: 2026-12-20 01:29
+column: backlog
+updated: 2026-12-20 01:30
 brief: OPS-2747 measurement chore. Trivial read-only probe through executor=opencode pinned to idc02; declared artifact
   under evals/opencode-lane/out/.
 tags:
@@ -51,14 +51,14 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: running
+  status: failed
   queued_at: 1797703153
   attempts: 2
-  result: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797703098.service:
-    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-probe-1797703098.service: Consumed 17.756s
+  result: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797704967.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-probe-1797704967.service: Consumed 17.859s
     CPU time.'
-  last_failure: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797703098.service:
-    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-probe-1797703098.service: Consumed 17.756s
+  last_failure: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797704967.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-probe-1797704967.service: Consumed 17.859s
     CPU time.'
   runner: idc02
   task_id: opencode-pilot-20261220-probe-1797704967
@@ -90,6 +90,12 @@ comms:
 - at: 2026-12-20 01:29
   from: chaba
   text: started devin-task-opencode-pilot-20261220-probe-1797704967 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-20 01:30
+  from: idc02
+  text: 'finished (failed): exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-probe-1797704967.ser
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-20 01:30
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-20 02:30'
 claim:
   since: 2026-12-20 01:29
-  session: opencode-pilot-20261220-probe-1797704967
