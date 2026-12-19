@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: backlog
-updated: 2026-12-19 10:09
+column: doing
+updated: 2026-12-19 10:10
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-04 07:01) of `chaba-bge-education-shadow.service` on `idc03`
   journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-1716
 comms:
-- at: 2026-12-14 15:56
-  from: idc02
-  text: claimed
 - at: 2026-12-14 15:56
   from: chaba
   text: started devin-task-timer-alert-idc03-chaba-bge-education-shadow-17972385 on idc02 (dispatch executor=opencode
@@ -706,12 +703,15 @@ comms:
 - at: 2026-12-19 10:09
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:10
+  from: idc02
+  text: claimed
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -753,7 +753,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-18 12:19
@@ -764,5 +764,6 @@ action:
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 devin-task-timer-alert-idc03-chaba-bge-education-shadow-17975866.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-'
+  runner: idc02
 claim:
-  since: 2026-12-18 16:37
+  since: 2026-12-19 10:10
