@@ -1358,6 +1358,32 @@ jobs:
   note: 'OPS-1015 / card job-health-sweep-consecutive-failure-alerts —
     per-host declared-job sweep; see the con01 entry note for full
     semantics. State ~/.local/state/job-health-sweep.json.'
+- id: host-absence-watch
+  name: Host absence watch — dual-path (tailnet+LAN) ssh probe -> host-down-<id> card
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 5min
+  persistent: true
+  timeout: 3m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/host-absence-watch.py
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+  note: 'Card tony-omen-hard-down-2026-12-19-diagnose-866ee0 /
+    docs/ssot/jobs/monitoring/2026-12-19-host-absence-watch.yml.
+    2026-12-19 tony-omen lost tailnet+LAN together for ~1h and nothing
+    paged: the whole host-down plane is anchored on omen itself
+    (timer-timeline-update, timer-sentinel, ssh-canary,
+    staleness-sentinel, chaba-fleet-status all run there) and
+    job-health-sweep is per-host self-monitoring; fleet-status
+    host-vitals only runs inside the daily 07:35 job. This watcher
+    runs on tony_dell — same LAN as omen, so it can distinguish
+    tailnet-only vs LAN-only vs both-down — and probes ssh on both
+    paths. both-down >=3 ticks (~15min) or any single path >=12
+    ticks (~1h) opens host-down-<id>; recovery auto-closes. State
+    ~/.local/state/host-absence-watch.json. Watch list lives in the
+    script WATCH map (env HOST_ABSENCE_WATCH overrides) — add hosts
+    that lack an independent watcher.'
 - id: timer-timeline-update
   name: Timer timeline sweep (collects all hosts' timer/service states)
   host: tony_omen
