@@ -262,7 +262,8 @@ Endpoints (after prefix strip):
       is re-armed to queued + comms 're-spawned from report page' — a
       second click on a report page's spawn button is safe. Response
       carries id (+ status when the card is armed).
-  POST /card-set {id, set:{lane?, executor?, tags?, spec_verified?},
+  POST /card-set {id, set:{lane?, executor?, tags?, spec_verified?,
+                  auto_done_when?, autonomy?, ref?},
                   from, reason}
       the routing-field door (card board-api-card-lane-executor-edit):
       corrects action.lane / action.executor / tags on an EXISTING card
@@ -797,6 +798,24 @@ def ref_cat(card: dict, body: dict) -> str:
         if kw in slug:
             return c
     return REF_DEFAULT
+
+
+def _ref_users(ref: str) -> list:
+    """(path, id) pairs of every card file carrying `ref` — live cards
+    plus cards/archive/ snapshots (card-archive/*-history logs carry no
+    top-level ref). Text-scan only (see _KEY_RE): a /card-set ref edit
+    runs inside the write flock, so this stays a cheap line scan rather
+    than a per-file YAML parse of ~3.5k cards."""
+    out = []
+    cands = list(CARD_DIR.glob("*.yml"))
+    adir = CARD_DIR / "archive"
+    if adir.is_dir():
+        cands += list(adir.glob("*.yml"))
+    for cand in cands:
+        kv = _cand_id_ref(cand)
+        if str(kv.get("ref") or "") == ref:
+            out.append((cand, str(kv.get("id") or cand.stem)))
+    return out
 
 
 # Lock-hold watchdog (card board-api-wedged-8min-on-hung-outbound-h-
@@ -4414,29 +4433,35 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     runs under the request flock so it can't race a claim.
     Field-ownership rule: workflow fields (column, requests, comms)
     are NOT admitted here — producers must not use this door on
-    them. spec_verified is the exception: it is card-level metadata
-    (not routing), so it is admitted on ANY card — including manual
-    backlog cards with no dispatch action, which are exactly the ones
-    the spec-freshness lint nags — and it may be stamped while a
-    dispatch runs."""
+    them. spec_verified, auto_done_when, autonomy and ref are the
+    exception: card-level metadata (not routing), so they are admitted
+    on ANY card — including manual backlog cards with no dispatch
+    action, which are exactly the ones the spec-freshness lint nags —
+    and they may be stamped while a dispatch runs. `ref` takes a
+    CAT-NNNN literal or 'next' (alloc_ref sequence); it is refused
+    when another card file — live or under cards/archive/ — already
+    carries it, which is what keeps GET /card/<ref> unambiguous
+    (card kanban-ref-duplicate-burndown)."""
     s = body.get("set")
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, model?, tags?, "
                          "paid_approved?, spec_verified?, "
-                         "auto_done_when?, autonomy?}")
+                         "auto_done_when?, autonomy?, ref?}")
     # card-level metadata fields — admitted on ANY card (no dispatch
     # action required), same class as spec_verified. auto_done_when +
     # autonomy are the producer close-out contract
     # (kanban-review-heap-auto-triage): alert producers stamp them on
-    # existing cards without a routing edit.
-    meta_keys = {"spec_verified", "auto_done_when", "autonomy"}
+    # existing cards without a routing edit. ref is the display-handle
+    # renumber door for duplicate-ref burndown — uniqueness is enforced
+    # below against every card file, live and archived.
+    meta_keys = {"spec_verified", "auto_done_when", "autonomy", "ref"}
     bad = set(s) - meta_keys - {"lane", "executor", "model", "tags",
                                 "paid_approved"}
     if bad:
         raise ValueError(
             f"set only admits lane|executor|model|tags|paid_approved|"
-            f"spec_verified|auto_done_when|autonomy "
+            f"spec_verified|auto_done_when|autonomy|ref "
             f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
     # Routing fields live on dispatch actions only. A card with no
@@ -4462,6 +4487,32 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 + " — routing fields are frozen until the claim finishes")
     if "spec_verified" in s:
         _spec_verified_value(s["spec_verified"])  # validate early
+    new_ref = None
+    if "ref" in s:
+        rv = str(s["ref"] or "").strip().upper()
+        if rv in ("NEXT", "AUTO"):
+            # keep the card's current CAT- prefix (ref_cat reads
+            # body['ref'] before tags/id hints)
+            new_ref = alloc_ref(ref_cat(
+                card, {"ref": str(card.get("ref") or "")}))
+        elif REF_RE.match(rv):
+            new_ref = rv
+        else:
+            raise ValueError(
+                "ref must be CAT-NNNN or 'next'/'auto' "
+                f"(got {s['ref']!r}) — clearing a ref is not allowed")
+        # uniqueness across live cards AND cards/archive/ snapshots —
+        # a ref shared with any other card file keeps GET /card/<ref>
+        # ambiguous (first glob match wins silently on the write path,
+        # resolve_card 404s on the read path). The card being edited is
+        # excluded by id so a no-op rename doesn't self-collide.
+        cid = str(card.get("id") or "")
+        clash = [cidd for _p, cidd in _ref_users(new_ref)
+                 if cidd != cid]
+        if clash:
+            raise ValueError(
+                f"ref {new_ref} already used by "
+                f"{', '.join(clash[:5])} — refs must be unique")
     new_adw = None
     if "auto_done_when" in s:
         v = s["auto_done_when"]
@@ -4628,6 +4679,14 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             card.pop("autonomy", None)
             changed.append("autonomy cleared")
+    if "ref" in s:
+        old_ref = str(card.get("ref") or "")
+        card["ref"] = new_ref
+        note_ref(new_ref)  # reserve the number (OPS-1037); 'next' is a
+        # no-op bump — alloc_ref already stored it
+        changed.append(f"ref {old_ref} -> {new_ref}"
+                       if old_ref and old_ref != new_ref
+                       else f"ref={new_ref}")
     verb = "routing edited" if routing else "card stamped"
     comms_add(card, frm,
               f"{verb}: {', '.join(changed)} "

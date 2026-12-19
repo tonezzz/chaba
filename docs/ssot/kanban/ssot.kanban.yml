@@ -140,6 +140,19 @@ card_schema:
            citable evidence line; a 'stale' verdict on a ref the spec
            legitimately names (e.g. a card about a retired host) is a
            judgment call, not an automatic fail."
+  ref: "optional CAT-NNNN display handle — the card id (filename) is
+        canonical; comms/reports cite refs historically so a terminal
+        card's ref is immutable history and is NEVER renumbered. Live
+        refs must be unique across live cards AND cards/archive/
+        snapshots: board-api /card-set admits {ref: 'CAT-NNNN'|'next'}
+        (validated + audited like spec_verified, card
+        kanban-ref-duplicate-burndown) and refuses any ref another
+        card file already carries. ssot-validate-all ref_unique warns
+        only on live collisions — >=2 non-terminal cards sharing a
+        ref, or one live card sharing with terminal cards (ambiguous
+        for /card/<ref>); terminal×terminal dups are silent.
+        config.lint.ref_unique in ssot.programs.yml sets the severity
+        (warn|error — no lower tier exists)."
   # optional — lab cards only (column: lab). Continuous-improvement contract:
   lab:
     hypothesis: "what we expect to learn or prove"
