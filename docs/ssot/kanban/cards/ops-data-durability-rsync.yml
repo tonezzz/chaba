@@ -1,7 +1,7 @@
 id: ops-data-durability-rsync
 title: 'Data durability: nightly rsync of gitignored research datasets + gold-eval criticals to second host'
 column: doing
-updated: 2026-12-19 09:52
+updated: 2026-12-19 09:56
 brief: Price panels (102MB), news pool (16.7k), MOC series, gold_position/watch_state all single-copy gitignored
   per-host. One disk loss = hours of harvest gone. Nightly rsync to second host via ansible.
 priority: medium
@@ -88,6 +88,13 @@ comms:
     data/*.csv — copy needed files from `~/CascadeProjects; news_candidates pool is gitignored and live-only on
     the idc03 served checkout — ; [lab-gdelt-news-backfill] DONE. GDELT artlist backfill complete-as-feasible: +9,;
     A quadlet fix can be DOA on a second missing file: envfile-dr'
+- at: 2026-12-19 09:56
+  from: devin
+  text: 'Actuator-contract addendum (borrow disk-remediate.yml pattern, card ops-dispatch-lane-health sibling discussion):
+    (1) pre-flight gate — skip sync when target host root fs <15% free (df check in playbook, not just assume);
+    (2) support --check/dry-run mode reporting projected transfer volume before apply; (3) additive-only enforcement
+    — rsync WITHOUT --delete for gold-eval/state files (already spec''d, make it a hard playbook assertion); (4)
+    failure isolation — one source failing must not block oth'
 ref: OPS-1737
 claim:
   since: 2026-12-19 09:52
