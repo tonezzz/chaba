@@ -72,6 +72,12 @@ FIXTURES = SHADOW / "fixtures"
 RUNS = SHADOW / "runs"
 # Keep only the newest N run dirs (each run is ~0.5-2G). Env-overridable.
 RUNS_KEEP = int(os.environ.get("SHADOW_RUNS_KEEP", "10"))
+# Refuse to start arms the disk cannot hold: a full disk materializes
+# as missing_artifact deaths that masquerade as model failures and
+# burn qualification epochs (OPS-1747, 2026-12-19: 74G of run dirs
+# filled idc02 to 100% mid-climb). Floor is per-job too — each arm
+# worktree costs ~0.5-2G.
+MIN_FREE_GB = float(os.environ.get("SHADOW_MIN_FREE_GB", "12"))
 REPORTS = SHADOW / "reports"
 STAGED = SHADOW / "staged"
 TASK_SUBDIR = Path("evals") / "shadow" / "task"
@@ -881,6 +887,16 @@ def cmd_run(args):
                                          "(paid/nested run)"})
                 continue
             jobs.append((fid, arm, model, rung))
+    free_gb = shutil.disk_usage(
+        RUNS if RUNS.is_dir() else REPO).free / (1024 ** 3)
+    need_gb = max(MIN_FREE_GB, len(jobs) * 1.5)
+    if free_gb < need_gb:
+        print(json.dumps({
+            "error": f"disk_free_low:{free_gb:.1f}G < {need_gb:.1f}G",
+            "jobs": len(jobs),
+            "hint": "run `shadow_eval.py clean` or raise "
+                    "SHADOW_MIN_FREE_GB / SHADOW_RUNS_KEEP"}, indent=1))
+        return 2
     with cf.ThreadPoolExecutor(max_workers=args.parallel) as ex:
         futs = {ex.submit(run_arm, args.run_id, fid, arm, model, rung,
                           args.timeout, args.retries): (fid, arm)

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[2]
@@ -370,6 +371,72 @@ class FixtureIntegrity(unittest.TestCase):
             meta = mod.fixture_meta(fid)
             self.assertEqual(str(meta.get("class")), "read_only")
             self.assertEqual(str(meta.get("needs_llm")).lower(), "false")
+
+
+class DiskFreeGateTests(unittest.TestCase):
+    """OPS-1747 — cmd_run must refuse before spawning arms when free
+    disk can't hold the worktrees; a full disk otherwise surfaces as
+    missing_artifact deaths that look like model failures."""
+
+    def _args(self, **kw):
+        base = dict(fixture="backup-freshness", arm="opencode",
+                    model="litellm/test-model", allow_devin=False,
+                    parallel=1, timeout=1, retries=0, run_id="r-test",
+                    offline=False)
+        base.update(kw)
+        return SimpleNamespace(**base)
+
+    def test_low_disk_refuses_before_arms(self):
+        with patch.object(mod, "probe", return_value=mkprobe()), \
+                patch.object(mod, "route_fixture",
+                             return_value={"rung": "L2", "model": "m"}), \
+                patch.object(mod.shutil, "disk_usage",
+                             return_value=SimpleNamespace(
+                                 free=1 * 1024 ** 3)), \
+                patch.object(mod, "run_arm") as ra, \
+                patch.object(mod, "prune_runs", return_value=[]):
+            rc = mod.cmd_run(self._args())
+        self.assertEqual(rc, 2)
+        ra.assert_not_called()
+
+    def test_per_job_floor_scales_with_arm_count(self):
+        # 10 jobs x 1.5G need = 15G > MIN_FREE_GB 12G — 13G free must
+        # still refuse even though it clears the flat floor
+        args = self._args(fixture="all", arm="opencode,devin",
+                          allow_devin=True)
+        with patch.object(mod, "probe", return_value=mkprobe()), \
+                patch.object(mod, "route_fixture",
+                             return_value={"rung": "L2", "model": "m"}), \
+                patch.object(mod, "list_fixtures",
+                             return_value=["a", "b", "c", "d", "e"]), \
+                patch.object(mod.shutil, "disk_usage",
+                             return_value=SimpleNamespace(
+                                 free=13 * 1024 ** 3)), \
+                patch.object(mod, "run_arm") as ra, \
+                patch.object(mod, "prune_runs", return_value=[]):
+            rc = mod.cmd_run(args)
+        self.assertEqual(rc, 2)
+        ra.assert_not_called()
+
+    def test_adequate_disk_proceeds(self):
+        seen = []
+
+        def fake_arm(*a, **kw):
+            seen.append(a)
+            return {"fixture": a[1], "arm": a[2], "verdict": "pass"}
+
+        with patch.object(mod, "probe", return_value=mkprobe()), \
+                patch.object(mod, "route_fixture",
+                             return_value={"rung": "L2", "model": "m"}), \
+                patch.object(mod.shutil, "disk_usage",
+                             return_value=SimpleNamespace(
+                                 free=100 * 1024 ** 3)), \
+                patch.object(mod, "run_arm", side_effect=fake_arm), \
+                patch.object(mod, "prune_runs", return_value=[]), \
+                patch("sys.stdout"):
+            rc = mod.cmd_run(self._args())
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(seen), 1)
 
 
 if __name__ == "__main__":
