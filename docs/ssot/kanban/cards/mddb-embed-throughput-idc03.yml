@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03
 title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
 column: doing
-updated: 2026-12-19 21:25
+updated: 2026-12-19 21:26
 brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
   rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
   on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
@@ -87,6 +87,16 @@ comms:
 - at: 2026-12-19 21:25
   from: idc02
   text: claimed
+- at: 2026-12-19 21:26
+  from: chaba
+  text: started devin-task-20261219-212613-goal-make-mddb-cms-embed-path- on idc02 (dispatch)
+- at: 2026-12-19 21:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-embed-throughput-idc03] CORRECTED DIAGNOSIS (20:45 ICT, live log evidence);
+    [ops-mddb-watchdog-write-probe] primer injected 8 lesson(s): mddb-vector-reindex; Manual nohup drains on idc03
+    (~/mddb-ops-drain-out-*) keep running for a day+ an; idc02''s kanban-dispatch.service was a linked unit running
+    a stale scripts/-only ; mddb /health provider circuits describe gemini-ollama-proxy :11435 — since the 2; [ops-ssot-sync-scope-fix]
+    primer injected 8 lesson(s): runboo'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
@@ -97,5 +107,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261219-212613-goal-make-mddb-cms-embed-path-
 claim:
   since: 2026-12-19 21:25
+  session: 20261219-212613-goal-make-mddb-cms-embed-path-
