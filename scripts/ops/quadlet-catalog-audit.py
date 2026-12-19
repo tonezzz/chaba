@@ -186,7 +186,7 @@ def main():
     print(f"quadlet-catalog-audit {__import__('datetime').datetime.now().isoformat(timespec='seconds')}")
     total_u = total_d = 0
     for h, v in report.items():
-        if h == "__repo_mirror__":
+        if h in ("__repo_mirror__", "__repo_collisions__"):
             continue
         if "ERROR" in v:
             print(f"  {h}: SSH ERROR {v['ERROR']}"); continue
