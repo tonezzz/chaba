@@ -1,7 +1,7 @@
 id: ops-shared-data-tier
 title: 'Shared read-only data tier for dispatch worktrees: kill the repeated gitignored-data staging tax'
-column: backlog
-updated: 2026-12-19 12:08
+column: doing
+updated: 2026-12-19 12:14
 brief: Every data-touching dispatch re-stages the same gitignored datasets (primer lessons repeat it). Build ~/CascadeProjects/chaba-data/
   synced nightly via OPS-1737 machinery; worktrees consume via env/symlink instead of re-fetching.
 priority: high
@@ -45,13 +45,13 @@ spec: 'Evidence (chat 2026-12-19): primer lessons injected into nearly every dis
   — or merge scopes if cleaner, state choice in card comms).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797656893
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-19 10:20
     zero_commit: 2026-12-19 11:37
@@ -59,6 +59,7 @@ action:
   last_failure: 'exit=1 evin-task-20261219-110513-evidence-chat-2026-12-19-prime.service: Failed with result ''exit-code''.
     | devin-task-20261219-110513-evidence-chat-2026-12-19-prime.service: Consumed 3.072s CPU time over 3.586s wall
     clock time, 178.5M memory peak.'
+  runner: tony-omen
 comms:
 - at: 2026-12-19 09:58
   from: chaba
@@ -243,6 +244,9 @@ comms:
 - at: 2026-12-19 12:08
   from: tony
   text: retry requested
+- at: 2026-12-19 12:14
+  from: tony-omen
+  text: claimed
 ref: OPS-1742
 claim:
-  since: 2026-12-19 11:36
+  since: 2026-12-19 12:14
