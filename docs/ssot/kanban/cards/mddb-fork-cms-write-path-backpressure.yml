@@ -1,7 +1,7 @@
 id: mddb-fork-cms-write-path-backpressure
 title: 'mddb-fork: cms write-path saturation controls — 429 backpressure, durable embed queue, vector checkpoints'
 column: backlog
-updated: 2026-12-19 21:37
+updated: 2026-12-20 00:38
 tags:
 - mddb
 - idc03
@@ -42,3 +42,9 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 00:38
+  from: devin
+  text: 'SCOPE SHARPENED (spec-gap dispatch 20261220-003212, decision doc docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml
+    on branch dispatch/20261220-003212-remainder-of-mddb-embed-throug). Source review of deployed embed-storm-resilience
+    @7014ae66: (1) PRIMARY — write-admission semaphore before DBUpdateC in guardWrite/addDocumentWith: env MDDB_WRITE_MAX_INFLIGHT
+    (~8-16) + queue timeout, refuse 503+Retry-After via existing writeUnavailable() shape. Tenant limits (MDDB_TENANT_MAX_C'
