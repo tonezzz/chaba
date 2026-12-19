@@ -1,0 +1,73 @@
+id: idc02-reclaim-plan-86-248g-290g-42g-free-14bd39
+title: idc02 / reclaim plan — 86% (248G/290G, 42G free), ~6d to full at 6.9G/day
+column: backlog
+updated: 2026-12-19 22:24
+brief: 'disk-auto-idc02-root sits in review unowned: / is 86% used growing ~6.9 GiB/day -> full in ~6.1d. 42G free
+  is a buffer, not a plan. This card carries the measured top-consumer breakdown + ordered reclaim options so an
+  owner can execute without re-discovering the whales.'
+priority: high
+tags:
+- disk
+- idc02
+- ops
+- reclaim
+spec: 'Measured 2026-12-19 ~22:20 ICT on idc02 (du -x, /home/tony = 201G of 248G used):
+
+
+  TOP CONSUMERS (GiB):
+
+  - ~/.config/containers/mddb-embed/data = 20G — LIVE mddb-embed :11028 bge-m3 bank (active 7d). Retirement decision
+  pending in MEM-2709 (bge-cutover-three-probe-eval, queued dispatch) — retiring frees ~20.6G. CROSS-LINK: do not
+  duplicate that decision here; this card sequences the reclaim around it.
+
+  - ~/mddb-backups-idc03 = 36G — 12 dated/pre-upgrade .db.gz (newest 12-15). Already bounded by mddb-backup-remote-retention.timer
+  (Sun 12:00, KEEP=2/bank, archive->gdrive:chaba-mddb-archive size-verified before delete) + restic-gdrive-mirror
+  leg C. Residual reclaim ≈ one extra generation (~10-15G) only if KEEP drops to 1 — policy call, not urgent. *-pre-*
+  files die via mddb-pre-upgrade-prune soak lifecycle.
+
+  - ~/CascadeProjects/chaba/evals/shadow/runs = 24G — 15 DevNest shadow-eval run dirs × ~1.6G, ALL written today
+  2026-12-19 (09:38-11:18). No retention on runs/; one-day burst but will recur per eval session. Add keep-newest-N
+  retention to shadow_eval.py or a sweeper.
+
+  - ~/CascadeProjects dispatch/chaba worktrees = ~23G across 29 dirs (~800M each) — stale dispatch worktrees; audit-worktrees
+  playbook + dispatch-wt-sweep.py exist for this.
+
+  - ~/web-srv yt-corpus 8.9G + yt-cache 3.8G = 12.7G — corpus is data, cache is rebuildable.
+
+  - ~/dell-moved-20261020 6.7G + ~/wt-salvage 4.9G — migration leftovers from Oct; verify-then-delete candidates.
+
+  - ~/.cache 4.3G (huggingface 2.9G, pip 436M growing ~0.4G/day per disk-auto note) — disk-remediate.yml rebuildable-cache
+  lane covers pip/uv/journal.
+
+  - ~/CascadeProjects/open-jev 9.3G, ~/mddb-backups 3.9G (local retention KEEP=1 already), ~/.local/share/{opencode
+  3.7G, devin 3.3G, containers 6.6G, mddb-ops 2.0G}.
+
+
+  RECLAIM ORDER (est. GiB):
+
+  1. MEM-2709 outcome on mddb-embed :11028 → ~20.6G (decision pending, not this card''s job)
+
+  2. evals/shadow/runs retention → up to ~22G now, prevents recurrence
+
+  3. dispatch worktree sweep (29 dirs) → ~15-20G
+
+  4. mddb-backups-idc03 KEEP=1 policy → ~10-15G (needs Tony OK — reduces hot tier)
+
+  5. yt-cache + caches via disk-remediate → ~5-8G
+
+  6. dell-moved/wt-salvage verify-delete → ~10G (needs Tony confirm — migration leftovers)
+
+  7. open-jev/models audit → ~9G if stale
+
+
+  DONE-WHEN: / above 80% (>=58G free) sustained 7d, OR every item above has an owner card/decision. disk-auto-idc02-root
+  should be closed by whoever executes — it is the symptom card, this is the plan.'
+ref: OPS-2772
+comms:
+- at: 2026-12-19 22:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 22:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
