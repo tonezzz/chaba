@@ -437,26 +437,46 @@ classes:
   - class: gold_politics
     label: "Central-bank gold buying / official-sector flows (XAUUSD)"
     market: global
-    status: untested
-    verdict: n/a
+    status: verdict
+    verdict: "NULL"
     n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
+    sources: [wgc_fsapi_goldhub_qtd, xau_usd_spliced]
+    cards: [lab-fx-intervention-gold-politics]
+    last_studied: "2026-12-19"
     notes: >-
-      Asset = XAUUSD (series asset, not equity panels). Related gold
-      flow studies exist (gold-flow-backtest) but not this event
-      class. WGC/IMF-IFS announcements are the likely source.
+      Regime study (not event CAR — see prereg gold_politics.yml):
+      WGC goldhub dashboard API fsapi.gold.org is OPEN (xlsx gated)
+      -> quarterly official gold tonnes 2000Q4-2025Q4, 123 countries;
+      CB net demand = QoQ reserves diff (~40-50% of WGC headline
+      demand; proxy documented). XAUUSD n=100 quarters: high-demand
+      tercile mean qret +1.0% vs low +3.7%, vol 14.8% vs 18.2% —
+      INVERTED vs bullish hypothesis; permutation p=0.125 all /
+      0.42 sign-split -> NULL. Pre-2022 tercile gap p=0.033 is
+      era-unstable (2022+ n=16 degenerate) and opposite-signed to a
+      bullish read. CB buying is a defensive/contrarian regime
+      marker, not a tailwind. XAU-THB leg same pattern. Report:
+      docs/reports/fx-intervention-gold-politics-2026-12-19.md.
+      Announcement-level event shard still unharvested.
 
   - class: fx_intervention
     label: "FX intervention / capital-control events (USDTHB, region)"
     market: multi
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
+    status: verdict
+    verdict: MONITOR
+    n_events: 40
+    sources: [dxy_residual_detector, bot_press_confirmed]
+    cards: [lab-fx-intervention-gold-politics]
+    last_studied: "2026-12-19"
     notes: >-
-      Asset = USDTHB series. BOT intervention is rarely pre-announced —
-      detection via price/volume signature may be the harvest path.
+      BOT publishes NO intervention dates/amounts (bot.or.th net-FX
+      page = single semi-annual aggregate; apigw dead; IMF WPFXI
+      key-gated). Harvest = DXY-residual detector (|resid|>=1%,
+      clustered) + 6 press-confirmed windows -> 40 episodes
+      2015-2026. Pipeline PROMOTE on pooled USDTHB m1p21 (mean
+      -0.66%, p=0.047) but it is detection-selection mean reversion
+      on price_signature rows (n=34, -0.76%); stated_confirmed
+      subset n=5 shows +0.20% — underpowered, no reliable
+      intervention drift. SET index NULL all windows. Verdict
+      MONITOR: keep harvesting if BOT ever publishes dates; do not
+      trade on the proxy signal. Report:
+      docs/reports/fx-intervention-gold-politics-2026-12-19.md.
