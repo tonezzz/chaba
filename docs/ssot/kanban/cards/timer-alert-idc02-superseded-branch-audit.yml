@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
 column: doing
-updated: 2026-12-19 12:07
+updated: 2026-12-19 12:08
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (12-13 07:02) of `superseded-branch-audit.service` on `idc02` re
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: AUD-2246
 comms:
-- at: 2026-12-14 19:40
-  from: chaba
-  text: started devin-task-timer-alert-idc02-superseded-branch-audit-1797252027 on idc02 (dispatch executor=opencode
-    profile=ops-readonly)
 - at: 2026-12-14 19:41
   from: idc02
   text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
@@ -709,6 +705,10 @@ comms:
     incl 1496 dispatch/*, 456 remote + 128 local non-ancestor of origin/master) — idc02 is the dispatch executor
     so its checkout accumulates branches; peers completed with 532-829 total refs. Per-ref cost ~1-4s (measured
     merge-base 0.77s, merge-tree 0.84s; unmerged refs add per-commit git '
+- at: 2026-12-19 12:08
+  from: devin
+  text: 'done: root cause documented in card comms + docs/ssot/jobs/ops/2026-12-19-superseded-branch-audit-idc02-timeout.yml
+    (2 commits on dispatch branch). Follow-up fix carded as OPS-2653. No system changes made — read-only investigation.'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
