@@ -1,7 +1,7 @@
 id: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff
 title: mddb-cms compaction ops gaps — wedge-watchdog warmup false-positive + lane gate unreachable on skewed banks
-column: doing
-updated: 2026-12-19 10:39
+column: review
+updated: 2026-12-19 10:48
 priority: medium
 spec: 'Two gaps surfaced by the manual mddb-cms compact on 2026-12-18 (card idc03-disk-full-mddb-growth): (1) mddb-cms-wedge-watchdog
   restarted the service 6min after a successful compact+swap — during vector-index warmup the /health endpoint answers
@@ -98,9 +98,16 @@ comms:
     while unit age < MDDB_CMS_WARMUP_GRACE_S=900s (ExecMainStart* fallbacks for systemd 255) OR /v1/vector-stats
     reports index progress (bounded by MDDB_CMS_WARMUP_MAX_S=5400s); failures still count so post-warmup breakage
     restarts immediately. Drill-verified on con01 (stub+transient unit'
+- at: 2026-12-19 10:48
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-103554-two-gaps-surfaced-by-the-manua/transcript.json
+    | devin-t'
+- at: 2026-12-19 10:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797645645
   lane: free_lane
   lane_source: kw
@@ -109,6 +116,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-103554-two-gaps-surfaced-by-the-manua
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-103554-two-gaps-surfaced-by-the-manua/transcript.json
+    | devin-task-20261219-103554-two-gaps-surfaced-by-the-manua.service: Consumed 46.653s CPU time, 373.5M memory
+    peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-19 10:35
-  session: 20261219-103554-two-gaps-surfaced-by-the-manua
+review_kind: verify
