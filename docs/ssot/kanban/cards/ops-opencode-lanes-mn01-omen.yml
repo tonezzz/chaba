@@ -1,7 +1,7 @@
 id: ops-opencode-lanes-mn01-omen
 title: Enable OPENCODE_LANES=1 on mn01 + tony-omen (free-opencode lane capacity)
-column: doing
-updated: 2026-12-20 03:37
+column: review
+updated: 2026-12-20 03:42
 brief: 'free-opencode lane spec: mn01/omen pending OPENCODE_LANES=1 enablement (idc02 proven). Each enabled host
   adds a ~$0 drain slot for chore-class cards. Ansible-managed env/unit change per ssot.devnest-lanes.yml.'
 priority: low
@@ -21,7 +21,7 @@ spec: 'Tony-approved (chat 2026-12-19). Enable the free-opencode lane on mn01 an
   if status changes, host-hygiene rules followed (declared units, secrets via ~/.config/secrets/).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797684090
   lane: free_lane
   lane_source: jevos
@@ -30,6 +30,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261220-032646-tony-approved-chat-2026-12-19-
+  result: 'exit=0 are/devin-dispatch/tasks/20261220-032646-tony-approved-chat-2026-12-19-/transcript.json | devin-task-20261220-032646-tony-approved-chat-2026-12-19-.service:
+    Consumed 1min 19.466s CPU time over 11min 6.681s wall clock time, 898M memory peak.'
+  verified: true
 comms:
 - at: 2026-12-19 19:41
   from: chaba
@@ -157,8 +160,32 @@ comms:
     opencode.json created via models-sync --config-seed curated to idc02 enabled-7, new hourly opencode-models-sync
     job (:53) declared+installed rc=0. omen models-sync already green. Smoke: real opencode run litellm/gemini-3.5-flash-free
     returned ok on BOTH hosts. C'
+- at: 2026-12-20 03:42
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261220-032646-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261220-032'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 03:42
+  from: chaba
+  text: pushed dispatch/20261220-032646-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: auto-merged 263f0c5e (dispatch/20261220-032646-tony-approved-chat-2026-12-19-) → origin/master
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-032646-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261220-032646-tony-approved-chat-2026-12-19-'
 ref: OPS-2741
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 03:26
-  session: 20261220-032646-tony-approved-chat-2026-12-19-
+review_kind: verify
