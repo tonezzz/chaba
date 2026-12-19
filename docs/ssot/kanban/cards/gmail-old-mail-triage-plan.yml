@@ -1,7 +1,7 @@
 id: gmail-old-mail-triage-plan
 title: Old-mail triage plan — tier A/B/C classification, sample-first backfill, digest engine
 column: backlog
-updated: 2026-12-19 15:35
+updated: 2026-12-19 15:58
 brief: '74,800 msgs total; 68,798 >1yr, 66,380 >2yr, 10,746 unread>1yr. Inbox healthy (479). Bulk is marketing/newsletters/notifications.
   Plan: classify every sender into tier A(records)/B(reference)/C(noise) via ssot.apps.mail-triage.yml; tier C gets
   digest-then-trash like the Netdata lane (OPS-1733 = Phase B first slice). DECISION (Tony 2026-12-19): SAMPLE-FIRST
@@ -149,25 +149,24 @@ comms:
 - at: 2026-12-19 15:35
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 16:35'
+- at: 2026-12-19 15:58
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1797667328
+  status: queued
+  queued_at: 1797670720
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1  devin-task-20261219-150132-assessment-measured-2026-12-19.service: Failed with result ''exit-code''.
+  attempts: 0
+  last_failure: 'exit=1  devin-task-20261219-150132-assessment-measured-2026-12-19.service: Failed with result ''exit-code''.
     | devin-task-20261219-150132-assessment-measured-2026-12-19.service: Consumed 4.246s CPU time over 5.670s wall
     clock time, 276M memory peak.'
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  runner: tony-omen
   sweep:
     stale_running: 2026-12-19 15:34
     zero_commit: 2026-12-19 15:34
     zero_commit_streak: 1
-  verified: false
 claim:
   since: 2026-12-19 15:34
