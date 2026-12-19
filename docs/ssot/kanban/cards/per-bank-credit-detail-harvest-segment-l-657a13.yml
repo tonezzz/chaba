@@ -1,7 +1,7 @@
 id: per-bank-credit-detail-harvest-segment-l-657a13
 title: 'Per-bank credit detail harvest: segment loans, NPL, coverage, guidance (BBL+KBANK pilot follow-up)'
-column: backlog
-updated: 2026-12-19 05:22
+column: doing
+updated: 2026-12-19 08:24
 priority: medium
 tags:
 - set
@@ -114,25 +114,28 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
     unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
     legitimately produced nothing; attempt limit reached, needs a human'
+- at: 2026-12-19 08:23
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-19 08:24
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: failed
-  queued_at: 1797630482
+  status: running
+  queued_at: 1797643437
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261219-052052-follow-up-from-bank-report-exp.service: Failed with result ''exit-code''.
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261219-052052-follow-up-from-bank-report-exp.service: Failed with result ''exit-code''.
     | devin-task-20261219-052052-follow-up-from-bank-report-exp.service: Consumed 3.862s CPU time over 4.230s wall
     clock time, 236.9M memory peak.'
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  runner: tony-omen
-  task_id: 20261219-052052-follow-up-from-bank-report-exp
   sweep:
     stale_running: 2026-12-19 05:22
     zero_commit: 2026-12-19 05:22
-  verified: false
+  runner: tony-omen
 claim:
-  since: 2026-12-19 05:19
+  since: 2026-12-19 08:24
