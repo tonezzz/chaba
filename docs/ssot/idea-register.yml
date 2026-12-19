@@ -1202,6 +1202,104 @@ ideas:
     revisit_after: null
     updated: 2026-12-19
 
+  - id: news-event-chatter-car
+    idea: >-
+      Aggregated pre/post-window news chatter around catalog events
+      (volume, lexicon sentiment, burst, first-seen lead) correlates with
+      event CAR magnitude / sign-hit / continuation beyond a matched
+      non-event placebo — crowd anticipates or momentum-follows.
+    domain: macro
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      At least one chatter metric (pre_n, pre_sent, slope, burst, lead)
+      correlates with |CAR_m5_0| or sign_hit, or post-window sentiment
+      drift predicts p5/p20 continuation, with placebo comparison —
+      falsified if all correlations stay non-significant at n>=40 scored
+      events.
+    data_needs: [news_candidates pool (have, 16.7k), catalog+class events (have), SET/US price panels (have), news_sentiment lexicon]
+    cards:
+      - lab-event-news-window-study
+      - lab-gdelt-news-backfill
+      - lab-news-event-stock-study
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-16
+        ref: docs/reports/2026-12-16-event-news-window-study.md
+        summary: >-
+          research/event_news_study.py end-to-end: 7,422 url-deduped
+          candidates x 192 events -> 538 links -> per-window aggregates
+          -> market-model CARs vs 400 placebo rows. 16 events scored
+          (pool-age-limited): all correlations non-significant, event
+          |CAR| vs placebo p=0.81 — underpowered NULL; pre_n placebo
+          "win" flagged tautological (event-term matching clusters
+          near event dates by construction).
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-gdelt-backfill-event-news.md
+        summary: >-
+          GDELT artlist backfill +9,246 candidates (6-host shard, ~10%
+          of plan under brutal throttle); re-run at 46 scored events:
+          verdict stays NULL — no CAR-predictive power from aggregated
+          chatter. One negative pre_n-vs-signhit cell (rho=-0.50,
+          p=0.016, n=23) is multiple-comparison noise; the CAR-side
+          placebo legs (absCAR, car_p20) are the honest tests and both
+          null. Report verdict: "a verdict, not a failure."
+        confirms: []
+        contradicts: [pre/post news chatter volume+sentiment as a CAR predictor at n=46]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-20
+
+  - id: news-event-promoted-car
+    idea: >-
+      Promoted general-news events (feeds -> candidates -> human/agent
+      promote -> catalog/news_events_{th,us}.jsonl) mapped to sector
+      baskets or single tickers produce market-model CARs whose sign
+      agrees with declared direction (dir_map) more often than chance —
+      the assessment lane, not a chatter predictor.
+    domain: macro
+    source: card
+    stage: screening
+    hypothesis: >-
+      sign_hit rate across basket x window cells exceeds 50% once the
+      promoted catalog reaches ~30 events; at n=5 the lane is
+      underpowered and monthly news-event-rescore accumulates n.
+    data_needs: ["catalog/news_events_{th,us}.jsonl (have)", "SET+US price panels (have)", "sector_map.yml (have)"]
+    cards:
+      - lab-news-event-stock-study
+      - lab-news-event-feeds-review
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-20
+        ref: docs/ssot/event-taxonomy.yml
+        summary: >-
+          Lane fully wired and live on idc03: news-event-feeds (daily
+          06:05, 13 theme + per-stock RSS -> candidates + card digest),
+          news-event-study (daily 06:35, price refresh + CAR recompute),
+          news-event-rescore (monthly, window-study history),
+          primary-source-boi (15m). Catalog holds 5 promoted events
+          (Motor Expo 2026 TH, RBA gold sale US, 3 FDI/BOI promotes);
+          taxonomy class news_event verdict NULL — explicitly
+          thin-n/underpowered, needs volume. Seeds + single-ticker
+          baskets (GLD, AUDUSD=X) verified in
+          catalog/news_events_{th,us}.jsonl; xau lexicon sell-side fix
+          landed (commit 2531c48e2ff). Register entry added by
+          dispatch 25691220-033240 — prior evals ran through dedicated
+          event-study machinery (research/event_news_study.py,
+          news_event_study.py), not the screens harness: CAR hypotheses
+          do not fit run_screen.py plugins. No survivors -> nothing
+          feeds set_stock_screen/overlay gates.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-20
+
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
 # the reports' own multiple-testing notes. approx:true = estimate, not exact.
@@ -1276,6 +1374,11 @@ experiment_counts:
     approx: true
     basis: "overlay eval cells across 4 assets x horizons x states"
     updated: 2026-12-14
+  news-event-study:
+    tests: 48
+    approx: true
+    basis: "window study 4 hypotheses x ~10 chatter-metric/CAR correlation+placebo cells (n=16 then n=46 GDELT re-run) + promoted-event sign_hit cells (5 events x baskets x 8 windows, obs-level not independent tests)"
+    updated: 2026-12-20
   etoro:
     tests: 0
     approx: false
