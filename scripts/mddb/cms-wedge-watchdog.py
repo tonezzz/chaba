@@ -64,6 +64,32 @@ Each run:
      and comments the outcome; a later ok probe posts
      RECOVERED and closes the episode.
 
+2026-12-19 warmup-grace follow-up (card
+mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff, ref the manual
+mddb-cms compact on idc03-disk-full-mddb-growth): 6min after the
+compact+swap restart, /health answered 200 while API routes were still
+unregistered — the write canary 404'd, consecutive_failures hit
+RESTART_AFTER, and the watchdog SIGTERM->SIGKILLed a healthy-starting
+instance (~40s extra downtime; vector indexes finished rebuilding ~2min
+later). A run now computes a WARMUP signal and suppresses the alert +
+restart + milestone actions while it holds (probe failures still count,
+so a genuinely broken post-warmup service restarts on the first failing
+run after warmup ends — no added detection latency):
+
+  - unit age < MDDB_CMS_WARMUP_GRACE_S (default 900s): covers the
+    pre-route-registration window where every /v1/* 404s. Age comes
+    from `systemctl --user show` start timestamps (USec / Monotonic /
+    formatted, whichever the host's systemd exposes) — the unit reads
+    'active' long before routes serve, so is-active alone cannot see
+    this phase.
+  - /v1/vector-stats still reporting index progress (indexProgress /
+    vectorIndex.ready==false), bounded by MDDB_CMS_WARMUP_MAX_S
+    (default 5400s): covers long rebuilds past the grace — checkpoint-
+    less banks rebuild 45-60min (docs/ssot/jobs/mddb/
+    2026-12-08-follower-warmup-health-eval.yml). The max bound keeps a
+    stuck loader from suppressing restart forever; stats being
+    unreachable (early warmup) simply falls through to the age grace.
+
 Unlike scripts/litellm/liveliness-watchdog.py (alert-only — auto-
 remediation was gated behind a card decision there), this watchdog DOES
 auto-restart: the card's done-when requires auto-recovery, and restart is
@@ -112,6 +138,8 @@ MAX_RESTARTS_PER_DAY = int(os.environ.get("MDDB_CMS_MAX_RESTARTS_PER_DAY", "6"))
 POST_RESTART_WAIT_S = int(os.environ.get("MDDB_CMS_POST_RESTART_WAIT_S", "120"))
 RESTART_SUBPROC_TIMEOUT_S = int(
     os.environ.get("MDDB_CMS_RESTART_SUBPROC_TIMEOUT_S", "150"))
+WARMUP_GRACE_S = int(os.environ.get("MDDB_CMS_WARMUP_GRACE_S", "900"))
+WARMUP_MAX_S = int(os.environ.get("MDDB_CMS_WARMUP_MAX_S", "5400"))
 ICT = timezone(timedelta(hours=7))
 
 
@@ -210,21 +238,109 @@ def write_probe(url: str, timeout_s: int) -> dict:
             "elapsed_s": elapsed}
 
 
-def queue_stats(url: str, timeout_s: int) -> "dict | None":
-    """GET /v1/vector-stats -> the `queue` block {depth,size,dropped,...};
-    None on any failure. Observational only — never a probe failure
-    (vector-stats legitimately runs >10s under load, per
-    archive/mddb-stats-o1-counts)."""
+def vector_stats(url: str, timeout_s: int) -> "dict | None":
+    """GET /v1/vector-stats -> full JSON dict; None on any failure.
+    Observational only — never a probe failure (vector-stats legitimately
+    runs >10s under load, per archive/mddb-stats-o1-counts). Callers read
+    the `queue` block for embed depth and the index-progress fields for
+    warmup detection."""
     try:
         r = subprocess.run(
             ["curl", "-sS", "--max-time", str(timeout_s), url],
             capture_output=True, text=True, timeout=timeout_s + 5)
         if r.returncode != 0:
             return None
-        q = (json.loads(r.stdout or "{}") or {}).get("queue")
-        return q if isinstance(q, dict) else None
+        j = json.loads(r.stdout or "{}")
+        return j if isinstance(j, dict) else None
     except Exception:
         return None
+
+
+def vector_index_loading(stats: "dict | None") -> bool:
+    """True while /v1/vector-stats reports the vector index still loading.
+    mddb exposes the load as `indexProgress` (collectionsDone/Total,
+    vectorsDone/Total, percent — present only while loading) and/or
+    `vectorIndex.ready == false`; see
+    docs/ssot/jobs/mddb/2026-12-08-follower-warmup-health-eval.yml.
+    Absent fields (older mddb, unreachable stats) -> False."""
+    if not isinstance(stats, dict):
+        return False
+    vi = stats.get("vectorIndex")
+    if isinstance(vi, dict):
+        if vi.get("ready") is False:
+            return True
+        prog = vi.get("progress")
+        if isinstance(prog, dict) and prog:
+            return True
+    prog = stats.get("indexProgress")
+    if isinstance(prog, dict) and prog:
+        return True
+    return False
+
+
+def unit_start_age_s(unit: str) -> "float | None":
+    """Seconds since the unit's main process started (None on error).
+    The unit reads 'active' via is-active long before API routes
+    register, so unit_state() alone cannot see the warmup window
+    (2026-12-19 post-compact restart). systemd exposes the start time
+    three ways across versions — try each:
+      ExecMainStartTimestampUSec       (epoch µs; newer systemd)
+      ExecMainStartTimestampMonotonic  (boot-relative µs + /proc/uptime;
+                                        systemd 255 on con01 lacks USec)
+      ExecMainStartTimestamp           (formatted wall clock, last resort)
+    """
+    try:
+        r = subprocess.run(
+            ["systemctl", "--user", "show", unit, "-p",
+             "ExecMainStartTimestampUSec,ExecMainStartTimestampMonotonic,"
+             "ExecMainStartTimestamp"],
+            capture_output=True, text=True, timeout=15)
+        props = {}
+        for line in (r.stdout or "").splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                props[k.strip()] = v.strip()
+    except Exception:
+        return None
+    try:
+        usec = int(props.get("ExecMainStartTimestampUSec") or 0)
+        if usec > 0:
+            return max(0.0, now_epoch() - usec / 1e6)
+        mono = int(props.get("ExecMainStartTimestampMonotonic") or 0)
+        if mono > 0:
+            with open("/proc/uptime") as f:
+                uptime_s = float(f.read().split()[0])
+            return max(0.0, uptime_s - mono / 1e6)
+        ts = props.get("ExecMainStartTimestamp") or ""
+        if ts:
+            # "Sat 2026-12-19 10:38:15 +07" — strip the weekday, %z eats tz
+            dt = datetime.strptime(" ".join(ts.split()[1:]),
+                                   "%Y-%m-%d %H:%M:%S %z")
+            return max(0.0, now_epoch() - dt.timestamp())
+    except Exception:
+        return None
+    return None
+
+
+def warmup_status(age_s: "float | None", stats: "dict | None"
+                  ) -> "tuple[bool, str]":
+    """(warming, detail) — True while the service is in a known-startup
+    transient where probe failures must not drive alert/restart:
+      1. unit age < WARMUP_GRACE_S — covers bbolt replay + route
+         registration (every /v1/* 404s while /health already 200s).
+      2. vector-index load still reported by /v1/vector-stats, bounded
+         by WARMUP_MAX_S so a stuck loader cannot suppress forever.
+    stats=None (early warmup, routes not yet registered) falls through
+    to the age grace — exactly the gap that caused the 2026-12-19
+    false restart."""
+    if age_s is not None and age_s < WARMUP_GRACE_S:
+        return True, (f"unit up {int(age_s)}s < warmup grace "
+                      f"{WARMUP_GRACE_S}s")
+    if (age_s is None or age_s < WARMUP_MAX_S) \
+            and vector_index_loading(stats):
+        return True, (f"vector index load in progress "
+                      f"(unit age {int(age_s) if age_s is not None else '?'}s)")
+    return False, ""
 
 
 def wait_ready(health_url: str, write_url: str, timeout_s: int,
@@ -435,6 +551,9 @@ def main() -> int:
                           "alerted": bool(state.get("alerted")),
                           "queue_alerted": bool(state.get("queue_alerted")),
                           "last_queue": state.get("last_queue"),
+                          "warming": state.get("warming"),
+                          "warmup_grace_s": WARMUP_GRACE_S,
+                          "warmup_max_s": WARMUP_MAX_S,
                           "episode_restarts": int(
                               state.get("episode_restarts") or 0),
                           "restarts_today": int(
@@ -445,7 +564,10 @@ def main() -> int:
 
     res = probe(a.url, PROBE_TIMEOUT_S)
     wres = write_probe(write_url, WRITE_TIMEOUT_S)
-    q = queue_stats(stats_url, STATS_TIMEOUT_S)
+    stats = vector_stats(stats_url, STATS_TIMEOUT_S)
+    q = stats.get("queue") if isinstance(stats, dict) else None
+    if not isinstance(q, dict):
+        q = None
 
     print(f"{now_iso()} {a.url} -> "
           f"{'ok' if res['ok'] else 'FAIL'} http={res['status']} "
@@ -509,6 +631,19 @@ def main() -> int:
              f"({wres.get('elapsed_s', 0):.1f}s)", not wres["ok"]),
         ) if bad) or "unknown"
 
+    # Warmup grace (2026-12-19 post-compact false restart): while the
+    # unit is inside its startup transient, probe failures still count
+    # toward consecutive_failures but must NOT drive the alert, restart,
+    # or milestone actions — a healthy-starting instance reads as
+    # wedged because /health 200s before API routes register.
+    warming, warm_detail = warmup_status(unit_start_age_s(UNIT), stats)
+    if warming:
+        print(f"{now_iso()} WARMUP — {warm_detail}; "
+              f"alert/restart suppressed this run")
+        state["warming"] = f"{now_iso()} {warm_detail}"
+    else:
+        state.pop("warming", None)
+
     if a.dry_run:
         return 0 if ok else 1
 
@@ -538,7 +673,8 @@ def main() -> int:
         episode_restarts = int(state.get("episode_restarts") or 0)
         restarted_this_run = False
 
-        if fails >= ALERT_AFTER and not state.get("alerted"):
+        if not warming and fails >= ALERT_AFTER \
+                and not state.get("alerted"):
             if not ensure_card():
                 sys.stderr.write("cms-wedge-watchdog: alert card "
                                  "unavailable — will retry next run\n")
@@ -560,7 +696,7 @@ def main() -> int:
                         f"ss -ltn | grep 11027'.")
                 state["alerted"] = True
 
-        if fails >= RESTART_AFTER:
+        if not warming and fails >= RESTART_AFTER:
             # ---- restart gates -------------------------------------
             if backup_active():
                 state["restart_deferred"] = "backup-active"
@@ -641,7 +777,8 @@ def main() -> int:
 
         # milestone pings inside a long open episode (skipped on runs that
         # just fired a restart — those already commented)
-        if fails in (8, 16, 32) and not restarted_this_run:
+        if not warming and fails in (8, 16, 32) \
+                and not restarted_this_run:
             if ensure_card():
                 comment(f"[{now_iso()}] still failing — {fails} "
                         f"consecutive probe runs "

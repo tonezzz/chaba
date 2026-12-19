@@ -722,6 +722,20 @@ jobs:
     MDDB_CMS_VECTOR_STATS_URL, MDDB_CMS_STATS_TIMEOUT_S,
     MDDB_CMS_PROBE_COLLECTION, MDDB_CMS_PROBE_KEY,
     MDDB_CMS_QUEUE_ALERT_DEPTH, MDDB_CMS_QUEUE_OK_DEPTH.
+    2026-12-19 warmup grace (card
+    mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff): 6min after the
+    manual compact+swap restart, /health answered 200 while API routes
+    were still unregistered — the write canary 404'd, failures hit
+    RESTART_AFTER, and the watchdog restarted a healthy-starting
+    instance mid vector-index rebuild. Runs now suppress alert/restart/
+    milestone actions while WARMUP holds: unit age <
+    MDDB_CMS_WARMUP_GRACE_S=900s (ExecMainStartTimestampUSec — is-active
+    reads 'active' before routes serve) OR /v1/vector-stats still
+    reports index progress, bounded by MDDB_CMS_WARMUP_MAX_S=5400s so a
+    stuck loader cannot suppress forever. Probe failures still count,
+    so post-warmup breakage restarts on the first failing run — no
+    added detection latency. Env adds: MDDB_CMS_WARMUP_GRACE_S,
+    MDDB_CMS_WARMUP_MAX_S.
     Install after merge: scripts/ansible-run.sh
     playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact
