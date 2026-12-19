@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03
 title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
 column: doing
-updated: 2026-12-19 21:26
+updated: 2026-12-19 21:35
 brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
   rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
   on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
@@ -97,6 +97,13 @@ comms:
     (~/mddb-ops-drain-out-*) keep running for a day+ an; idc02''s kanban-dispatch.service was a linked unit running
     a stale scripts/-only ; mddb /health provider circuits describe gemini-ollama-proxy :11435 — since the 2; [ops-ssot-sync-scope-fix]
     primer injected 8 lesson(s): runboo'
+- at: 2026-12-19 21:35
+  from: devin
+  text: 'investigation update (~21:40 ICT): embed path itself is healthy — mddb-cms already proxies via embed-pool-shim
+    :11436 (gemini-ollama-proxy), bge-m3 @ ~880ms. Real bottleneck is host CPU saturation on idc03 (0% idle, mddbd
+    ~165%, 39GB DB driven by job-runs 553k docs/5.2M meta entries) + every restart costs ~73s startup + ~3min vector
+    rebuild + 5-6min stats walk + write catch-up storm. Service still wedged (watchdog cap 6/6 exhausted ~18:12).
+    Embedding gaps measured via /v1/stats vs /v1/vector-sta'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
