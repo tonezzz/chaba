@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: doing
-updated: 2026-12-19 18:14
+updated: 2026-12-19 18:17
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -53,6 +53,13 @@ comms:
     on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
     board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; A dispatch
     that edits files OUTSIDE its worktree (live /home/'
+- at: 2026-12-19 18:17
+  from: devin
+  text: 'SECOND instance ~3h later, mechanism now confirmed: dispatch commit ba6731cd9b0 (Devin bot, secrets-catalog
+    work, branched pre-68e83a) explicitly diffs -idc02/+idc03 on all 6 lines — its worktree carried the stale file
+    and its rebase-merge resolution took the branch side. Not a merge-algorithm bug: any branch touching ssot.jobs.yml
+    from a pre-fix base reverts the fix on rebase. Re-applied as 97f98eeee04. Durable options: (a) merge driver
+    for ssot.jobs.yml like card-union (line-level union won''t '
 action:
   type: dispatch
   status: running

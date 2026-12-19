@@ -1,7 +1,7 @@
 id: job-chronic-opencode-models-sync-idc02
 title: Chronic job failure — opencode-models-sync on idc02
 column: review
-updated: 2026-12-19 17:32
+updated: 2026-12-19 18:17
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -41,3 +41,10 @@ comms:
     on current master as 68e83a513bc (verified 6x idc02 paths present). All other files from d7d3a0e survived. idc02
     exec checkout pulled; next hourly run ~18:37 should go green and the pin auto-closes. Process note: merge-reverts
     of landed fixes are a new weakpoint class (same family a'
+- at: 2026-12-19 18:17
+  from: devin
+  text: 'Second revert found+fixed: dispatch ba6731cd9b0 carried stale ssot.jobs.yml (pre-68e83a base) and re-clobbered
+    the paths — that''s why 17:38 still showed idc03 route_source. Re-applied as 97f98eeee04, verified 6x idc02
+    on origin/master. 17:38 breaking findings were all ''profile allows or-claude-haiku-5.5 — no such route'' because
+    the STALE idc03 config lacks that route; idc02 config has it (verified: sync --check ok:true breaking:[]). Next
+    run ~18:37 should finally go green.'
