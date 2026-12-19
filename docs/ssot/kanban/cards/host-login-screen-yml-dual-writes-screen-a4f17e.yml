@@ -1,7 +1,7 @@
 id: host-login-screen-yml-dual-writes-screen-a4f17e
 title: host-login-screen.yml dual-writes screen-blank-seat units vs ssot.jobs.yml rendered units
 column: doing
-updated: 2026-12-19 09:05
+updated: 2026-12-19 09:09
 priority: medium
 tags:
 - conformance
@@ -69,6 +69,13 @@ comms:
     the ground truth for systemd/generated/: run it after ; Duplicate systemd units survive job migrations: ssot.jobs.yml
     said con01 but ome; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; [ansible-fleet-service-drift]
     RE-AUDIT 2026-11-27 ~15:20 (idc'
+- at: 2026-12-19 09:09
+  from: devin
+  text: 'done in worktree dispatch/25691219-090549-conformance-verdict-ansible-pl (commit 8e9df06c476): removed
+    playbook hand-rolled screen-blank-seat.service/.timer copy tasks (render-jobs.py is now sole writer); ssot.jobs.yml
+    screen-blank-seat name/note :1->:0 + re-rendered generated units; added screen-timeout-daemon.service to mn01
+    expected_services; fixed stale :1 note in audit.hosts.yml. Verified: ansible --check --limit tony-dell shows
+    no unit-content task (ok=7 changed=1 skipped=2 failed=0); rend'
 action:
   type: dispatch
   status: running
