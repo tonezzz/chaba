@@ -1,0 +1,76 @@
+title: fleet-status mddb per-store sizes + weekly growth warn
+subtitle: card fleet-vitals-mddb-collection-growth / SYS-0066
+icon: pulse
+
+decision:
+  summary: >
+    Host-vitals tracked disk% but not WHAT fills the disk — mddb-cms
+    grew 11G->74G in ~5 weeks silently before idc03 hit 100%.
+    fleet-status.py now probes idc03's three mddb instances'
+    /v1/stats databaseSize on every render, snapshots the sizes into
+    the existing fleet-vitals.jsonl ('m' key, same 30d retention),
+    and renders a '- mddb:' line under host-vitals with a
+    least-squares weekly rate. A store growing >5G/wk or >20%/wk
+    gets a '!' marker plus a '! mddb growth warn:' finding line.
+  changes:
+    - id: collect
+      detail: >
+        collect_mddb() — parallel ThreadPoolExecutor GET of
+        {MDDB_BASE}:port/v1/stats for MDDB_STORES = mddb:11023,
+        ops:11026, cms:11027 on http://100.102.134.91 (idc03 tailnet
+        addr; ports from the mddb*.container quadlets; MDDB_FLEET_BASE
+        env override, same pattern as mddb-growth-check.py's
+        MDDB_OPS_URL). ~60-110ms per call, MDDB_TIMEOUT=12s,
+        per-store fail-soft err — a wedged instance (mddb-cms wedge
+        watchdog exists for a reason) degrades to a skipped cell,
+        never a crash.
+    - id: granularity
+      detail: >
+        mddbd exposes per-INSTANCE databaseSize only — each container
+        is one bbolt file, so per-collection bytes inside an instance
+        are not measurable from outside. The card's render example
+        ('cms 74G ops 42G mddb 17G') matches instance names, so store
+        granularity is the accurate ceiling. Chose the mddbd-reported
+        size over ssh du of ~/.config/containers/mddb*/data: cheaper
+        (HTTP vs remote stat walk), live, and it excludes stale
+        residue like mddb-ops's 36G mddb.db.precompact-* file (real
+        disk, but not store growth — cleanup is
+        mddb-ops-maintenance's job, flagged in card comms).
+    - id: snapshots-growth
+      detail: >
+        record_vitals_snapshot() gained an mddb param; the 'm' map
+        ({store: bytes}) rides each jsonl line next to 'v'. Old lines
+        without 'm' are skipped by mddb_growth(), which runs the same
+        least-squares bytes/day -> *7 extrapolation as disk_forecast
+        over the FORECAST_DAYS=14d window. Needs >=2 points spanning
+        >=18h — i.e. deltas appear from the SECOND daily render
+        (first run after deploy writes sizes only). week_pct uses the
+        newest snapshot size as base.
+    - id: render
+      detail: >
+        '- mddb: cms 24G ops 7.9G mddb 7.5G' under the host-vitals
+        table, sorted by size desc. '(+/-NG/wk)' annotation when
+        |week|>=0.5G; '!' suffix + '! mddb growth warn: <store>
+        +XG/wk (Y%/wk) exceeds 5G/wk / 20%/wk' line when over either
+        threshold (positive growth only — shrink never trips).
+        All-stores-unreachable renders '- mddb: unreachable (<err>)'.
+        mddb counts as a 'got' source group (fail-soft like the rest).
+    - id: jobs-note
+      detail: >
+        ssot.jobs.yml chaba-fleet-status (tony_dell entry) note updated
+        to declare the third live probe — no unit/render changes
+        needed, exec path unchanged, code lands via chaba-repo-sync.
+  verified:
+    - "python3 scripts/chaba/fleet-status.py --check on mn01: live render shows '- mddb: cms 24G ops 7.9G mddb 7.5G' under host-vitals (sizes match /v1/stats databaseSize exactly)"
+    - "tests/ops/test_fleet_status.py: 19 tests OK — new CollectMddb (fake urlopen, per-store fail-soft), MddbGrowth (rate math, single-point/no-file -> empty), MddbRender (sort order, +/-G/wk annotation, abs+pct threshold trips, shrink-never-trips, unreachable note)"
+    - "synthetic 8-day snapshot: +2G/day cms -> week_gib=14.0, week_pct=58.3 -> 'cms 24G (+14G/wk!)' + warn line"
+    - "record_vitals_snapshot writes 'm' map; empty vitals+mddb still skips the line"
+    - "ssot.jobs.yml safe_load OK after note edit"
+  not_done:
+    - "growth deltas need >=2 daily snapshots — sizes appear in the next 07:35 digest, (+/-NG/wk) rates from the following day's digest; warn can only fire once history exists (inherent to daily-snapshot design)"
+    - "per-collection bytes inside one bbolt file are not measurable — store=instance granularity is the ceiling unless mddbd grows a per-collection size API"
+    - "mddb-ops carries a stale 36G mddb.db.precompact-1797575962 residue file (2026-12-18) — real disk, not store growth; cleanup belongs to mddb-ops-maintenance, noted on the card"
+lessons:
+  - "mddbd /v1/stats databaseSize == the live mddb.db file size and is per-INSTANCE; there is no per-collection byte size anywhere — one bbolt file per container"
+  - "prior dispatch attempts failed as executor crashes (exit=1 in ~4s, zero commits) — check card comms for 'nothing committed' before assuming a code problem"
+  - "growth-rate probes need >=2 snapshots before any delta renders — budget one extra digest day in done-when wording"
