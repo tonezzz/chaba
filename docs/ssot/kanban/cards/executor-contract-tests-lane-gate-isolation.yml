@@ -1,7 +1,7 @@
 id: executor-contract-tests-lane-gate-isolation
 title: executor-contract tests leak live fleet lane-gate state — stub it in fixtures
 column: doing
-updated: 2026-12-20 00:23
+updated: 2026-12-20 00:24
 brief: 'Verified 2026-12-19: tests/board/test_executor_contract.py fails whenever the REAL fleet devin rate-limit
   hold is active — the lane gate reads live state instead of a fixture. Suite goes red exactly when fleet is degraded.'
 priority: medium
@@ -109,6 +109,12 @@ comms:
     across the affected classes; also fixed a latent live-ledger read (_paid_spend_today) in the paid-frontier canary
     test. 144/144 green WHILE the fleet cap+hold is still actively denying (verified via /devin-lane status: would_deny=cap,
     acquire=False).'
+- at: 2026-12-20 00:24
+  from: devin
+  text: 'DONE — committed a3028e5d00b on dispatch/20261220-001841-reproduced-2026-12-19-on-chaba (not pushed). tests.board.test_executor_contract:
+    144/144 OK in 4.0s, verified green WHILE the live fleet gate still denies (status: would_deny=cap inflight 3/3
+    + active RateLimit brake). Deliverables: tests/board/test_executor_contract.py hermeticity stubs + dispatch-outcome-20261220-001841-reproduced-2026-12-19-on-chaba.md
+    with the full live-state audit table.'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 00:17
