@@ -1,0 +1,31 @@
+id: merge-sweep-auto-close-pending-approved-apply
+title: merge-sweep auto-closes cards with approved-but-unexecuted prod applies
+column: backlog
+updated: 2026-12-19 15:47
+brief: 'Observed 2026-12-19 on idc02-aide-scope-exclude-volatile-data-d-7b63e1 (SEC-2279): Tony approved the aide
+  rescope apply 2026-12-13 14:25 (''Apply idc02+mn01, stop stale scan''). Dispatch codified the fix + verified report-mode,
+  merge-sweep auto-closed the card ''verified'' — but the gated ansible apply (audit_aide_apply=true) never ran.
+  Result: card done for 6 days while idc02 aide kept hashing ~194G daily at >100% CPU, contributing to load/core>1.5
+  gating all local runner claims. Apply only executed 2026-12-19 when a human noticed.'
+priority: medium
+tags:
+- kanban
+- pipeline
+spec: 'Goal: merge-sweep''s ''verified -> done'' check must account for approved actions that require a gated/manual
+  apply step, not just code landing. Host/Repo: chaba, scripts/board/ merge-sweep + answer-sweep. Evidence: card
+  idc02-aide-scope-exclude-volatile-data-d-7b63e1 comms — request status:answered at 12-13 14:21/14:25, chaba noted
+  ''answer recorded but no active action — card needs triage'' at 17:02, merge-sweep auto-closed at 17:07 anyway.
+  Fix options: (a) auto-close refuses when card has requests answered <N days ago whose options imply an apply/execute
+  step and no post-answer apply evidence exists; (b) answered apply-type requests spawn an execution task/card instead
+  of relying on triage; (c) minimum: merge-sweep comment flags ''answered request with no observed execution'' instead
+  of silently closing. Related: answer-sweep-consume-gap (done 12-12) covered re-arm; this is the auto-close side
+  of the same hole.'
+ref: KNB-2689
+comms:
+- at: 2026-12-19 15:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 15:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
