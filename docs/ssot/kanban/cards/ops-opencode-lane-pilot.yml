@@ -1,0 +1,60 @@
+id: ops-opencode-lane-pilot
+title: 'Opencode-lane pilot: 3 chore cards through executor=opencode, measure cost-per-passed-gate vs devin baseline'
+column: backlog
+updated: 2026-12-19 19:58
+brief: The free-opencode executor lane is proven once (OPS-0846) but never measured — the Oct-26 savings pilot cards
+  sat in backlog and produced no metrics. Run 3 real single-step chore dispatches pinned executor=opencode, capture
+  cost/tokens/gate-result/human-intervention, compare vs matched devin-lane baseline. Evidence decides whether OPS-2741
+  capacity expansion is justified.
+priority: medium
+tags:
+- ops,devnest,opencode,pilot,measurement
+spec: 'Tony-approved (chat 2026-12-19). Measure the free-opencode lane for real — the Oct-26 pilot (docs/ssot/jobs/devnest/2026-10-26-free-lane-savings-pilot.yml,
+  cards devnest-fl-pilot-*) stalled in backlog and never produced cost-per-gate metrics.
+
+
+  STEPS:
+
+  1. Pick 3 genuinely trivial single-step chores matching the lane''s task_classes (docs/ssot/infrastructure/ssot.devnest-lanes.yml
+  free-opencode): e.g. (a) write a small report/doc file, (b) a read-only probe producing a marker/verdict.json,
+  (c) a tiny pure-function + test. Each must have a DECLARED GATE ARTIFACT (missing artifact = fail, not false-done
+  — lane contract).
+
+  2. Dispatch each with action.executor=opencode (pin explicitly — do not rely on classifier), target_host idc02
+  (the proven OPENCODE_LANES=1 host).
+
+  3. Capture per pilot: LiteLLM spend delta (daily-ledger.py / llm-gateway-spend-ledger), input/output tokens from
+  action.result step-finish JSON, wall time, gate result, merge result, human-intervention minutes.
+
+  4. Baseline: pull matched recent devin-executor chore dispatches from job-runs.jsonl / card action.result for
+  comparison (same task class where possible).
+
+  5. Report docs/reports/opencode-lane-pilot-<date>.md: cost-per-passed-gate table opencode vs devin baseline, thread-loss
+  incidents, verdict RECOMMEND {expand via OPS-2741 | keep gated | retire lane}.
+
+
+  Done-when: 3 pilot dispatches completed (or honestly failed with cause), metrics table published, verdict stated,
+  OPS-2741 annotated with the recommendation.
+
+
+  Constraints: reuse the pilot job doc''s metric checklist; if opencode executor errors (exit=2 seen once on ada-opencode-control-plane-tab),
+  capture the failure as data not a blocker — 3 attempts is the budget; do NOT enable OPENCODE_LANES on new hosts
+  as part of this card (that''s OPS-2741, gated on this verdict).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797685113
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-19 19:58
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2026-12-19 19:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+ref: OPS-2747
