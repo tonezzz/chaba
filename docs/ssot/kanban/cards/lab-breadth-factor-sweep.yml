@@ -1,0 +1,58 @@
+id: lab-breadth-factor-sweep
+title: 'Sweep-2: market-breadth factors (thrust/divergence/extremes) + TOM-overlay interaction on 52w-high'
+column: backlog
+updated: 2026-12-19 17:16
+brief: OPS-2670 built set_breadth_daily.csv (10.5k days from 291 PIT panels) — first breadth dataset ever. Test
+  breadth-thrust, A/D divergence, extremes + cheap TOM-overlay-on-momentum interaction.
+priority: medium
+tags:
+- lab,trading,anomaly,breadth
+spec: 'Tony-approved (chat 2026-12-19). New data just landed: experiments/fdi-sector-impact/data/set_breadth_daily.csv
+  (derived from set_pit_stocks panels, ~10.5k days) + set_market_stats_monthly.csv turnover + bot_interest_rates_monthly.csv.
+
+
+  HYPOTHESES (pre-register in research/breadth_sweep.yml BEFORE scoring; same anomaly_sweep.py + placebo machinery):
+
+  1. BREADTH THRUST: %advancers > threshold (e.g. >80% of universe up on day, or 5d cumulative breadth extreme)
+  -> next 5/21d index excess. Classic breadth-thrust continuation prior.
+
+  2. A/D DIVERGENCE: index near 52w-high BUT breadth deteriorating (advancers<50% over 10d) -> reversal risk next
+  21d; mirror: index flat + breadth improving -> catch-up.
+
+  3. BREADTH EXTREMES: advance-decline cumulative diff z-score extremes -> contrarian next 21d.
+
+  4. TURNOVER-VALUE regime: set_market_stats_monthly.csv value spikes -> forward index returns (liquidity-cycle
+  factor).
+
+  5. TOM-OVERLAY interaction (the cheap add-on): apply turn-of-month timing (+0.44%/4d, MONITOR verdict) to the
+  H2 52w-high monthly rebalance — does entering/exiting inside TOM window improve the paper strategy''s net? Reuse
+  anomaly_survivor_gauntlet.py sim.
+
+  6. BONUS cheap: BOT rate regime interaction — does 52w-high momentum work differently in rising vs falling policy-rate
+  regimes (bot_interest_rates_monthly.csv)?
+
+
+  METHOD: same pre-registration + era-matched placebo + era-split discipline; report ALL hypotheses incl NULLs;
+  survivors -> idea-register + note for next promotion gauntlet.
+
+
+  Done-when: breadth_sweep.yml committed pre-scoring; report docs/reports/breadth-sweep-<date>.md with scorecard;
+  TOM-overlay delta-Sharpe on the 52w-high sim stated explicitly.
+
+
+  Constraints: pandas .venv; breadth derived series — document derivation assumptions (equal-weight universe, up=close>prev
+  close); survivorship caveat applies (PIT panels); no new paid data.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797675385
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 17:16
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 17:16
+  from: tony
+  text: card captured via board-api
+ref: OPS-2703
