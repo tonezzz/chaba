@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-ssot
 title: 'opencode lane pilot 2/3: SSOT research answer with citations on idc02'
-column: doing
-updated: 2026-12-20 01:39
+column: backlog
+updated: 2026-12-20 01:46
 brief: OPS-2747 measurement chore. Read-only SSOT research through executor=opencode pinned to idc02; declared artifact
   under evals/opencode-lane/out/.
 tags:
@@ -54,15 +54,16 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: running
+  status: failed
   queued_at: 1797705566
   attempts: 2
-  result: 'exit=0 Started devin-task-opencode-pilot-20261220-ssot-1797705329.service - runner opencode-pilot-20261220-ssot
-    staged read-only profile. | devin-task-opencode-pilot-20261220-ssot-1797705329.service: Consumed 20.363s CPU
-    time.'
+  result: 'exit=1 status=1/FAILURE | devin-task-opencode-pilot-20261220-ssot-1797705571.service: Failed with result
+    ''exit-code''. | devin-task-opencode-pilot-20261220-ssot-1797705571.service: Consumed 35.562s CPU time, 512.3M
+    memory peak, 0B memory swap peak.'
   verified: false
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'exit=1 status=1/FAILURE | devin-task-opencode-pilot-20261220-ssot-1797705571.service: Failed with
+    result ''exit-code''. | devin-task-opencode-pilot-20261220-ssot-1797705571.service: Consumed 35.562s CPU time,
+    512.3M memory peak, 0B memory swap peak.'
   sweep:
     zero_commit: 2026-12-20 01:39
     zero_commit_streak: 1
@@ -110,8 +111,15 @@ comms:
   from: chaba
   text: started devin-task-opencode-pilot-20261220-ssot-1797705571 on idc02 (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-20 01:46
+  from: idc02
+  text: 'finished (failed): exit=1 status=1/FAILURE | devin-task-opencode-pilot-20261220-ssot-1797705571.service:
+    Failed with result ''exit-code''. |  — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-20 01:46
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-20 02:16'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 01:39
-  session: opencode-pilot-20261220-ssot-1797705571
 review_kind: verify
