@@ -1,0 +1,51 @@
+id: bge-cutover-three-probe-eval
+title: BGE vs Gemini embed — 3 cheap probes before retire/cutover decision on mddb-embed :11028
+column: backlog
+updated: 2026-12-19 17:52
+brief: 'Decide the fate of mddb-embed :11028 (idc02, 20.6GB, bge-m3 shadow bank) with fresh evidence: run 3 cheap
+  probes, then recommend retire / overflow-lane / cutover.'
+priority: medium
+program: chaba-ci
+tags:
+- mddb
+- embed
+- bge
+- eval
+- research
+spec: 'Context (verified 2026-12-19): embed spaces are gemini-embedding-2 768d (PRODUCTION Ada memory_search, AI-Studio
+  free lane primary after mddb-embed-free-first, OR capped fallback) vs bge-m3 1024d local ollama via embed-pool-shim
+  :11436. Numbers on file: BGE dense-only MRR .655-.767 vs Gemini .855 (docs/ssot/jobs/ada/2026-11-05-bge-m3-space-eval.md,
+  2026-11-07-bge-hybrid-judged-union.md); BGE+reranker-v2-m3 top-10 hits MRR .938/r@5 .262 BUT live rerank_ms 1078-1412
+  = ~3x over the ~500ms voice budget (docs/ssot/jobs/ada/2026-11-24-bge-serving-cutover-decision.yml). Leader :11023
+  embeddings OFF since 2026-12-07 (storm); :11027 cms plane embeds bge-m3 in production; :11028''s ONLY consumers
+  are shadow/eval scripts (bge-hybrid-*, bge-lessons-shadow, bge-education-shadow, colab packs). PROBES: (1) DISTILLED-BGE
+  — card bge-m3-distillation-pilot is archived done; locate its checkpoint (fine-tuned BGE-M3 on Gemini teacher
+  vectors, teacher data /tmp/embedeval/vec-gemini.jsonl 8,109 docs on idc03 may be gone — regenerate only if cheap),
+  eval dense-only vs Gemini on the same 48-query judged set (qrels-bge-hybrid.json). This is THE decision-relevant
+  number: if distilled dense MRR >= .85, cutover becomes real without reranker. (2) TEI-RERANK-LATENCY — re-measure
+  bge-reranker-v2-m3 served via TEI (docs/reports/tei-eval-2026-12-07/ has prior partials) on idle GPU vs the 1.4s
+  ollama number; also score lighter rerankers (bge-reranker-base, jina-reranker) and top-5-vs-top-10 depth on the
+  saved GPU ranks from the Nov ablation. (3) FREE-LANE-OVERFLOW — resolve the open design in embed-free-lane-daily-budget:
+  route bulk/index embeds to local bge-m3 pool when Gemini daily quota is spent, query embeds keep Gemini priority.
+  Decide where the budget lives (mddbd job-type distinction vs proxy token-bucket) and write the recommendation
+  into ssot.jobs.yml note or a short decision doc. DELIVERABLE: docs/reports/bge-cutover-probes-YYYY-MM-DD.md with
+  the 3 probe results + a clear recommendation: RETIRE :11028 (stop mddb-embed.service + embed-lane-banks.timer
+  on idc02, keep DB ~7d rollback per host-hygiene) / KEEP-AS-OVERFLOW (re-purpose bank as quota-overflow lane, update
+  SSOT roles) / CUTOVER-CANDIDATE (only if probe 1 passes — then card the serving-architecture work). Do NOT retire
+  or reconfigure anything in this card — recommendation only; execution gets its own card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797677550
+ref: MEM-2709
+comms:
+- at: 2026-12-19 17:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
