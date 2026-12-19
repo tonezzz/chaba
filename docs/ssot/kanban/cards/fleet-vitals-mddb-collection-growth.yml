@@ -1,7 +1,7 @@
 id: fleet-vitals-mddb-collection-growth
 title: 'Fleet vitals: track per-collection mddb sizes; flag >20%/week growth'
-column: backlog
-updated: 2026-12-19 09:00
+column: doing
+updated: 2026-12-19 09:01
 brief: Disk% is the symptom — mddb-cms grew 11G->74G in ~5 weeks silently before idc03 hit 100%. Host-vitals (SYS-0003,
   shipped) probes disk/mem/load but not mddb collection sizes.
 priority: medium
@@ -36,11 +36,18 @@ comms:
 - at: 2026-12-19 09:00
   from: chaba
   text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:01
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797645647
   task_class: report_triage
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-19 09:01
