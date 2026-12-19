@@ -153,10 +153,11 @@ hosts:
       - name: qwen2.5vl:7b
         role: spare
         note: vision-capable spare; no litellm leg
-      - name: qwen2.5:32b
-        role: experiment
-        note: RETIRED from routing 2026-11-30 (69C GPU) — still pulled;
-              removal is KK's call, never auto-removed by converge
+      # qwen2.5:32b REMOVED 2026-12-19 (was role:experiment, retired from
+      # routing 2026-11-30 after the 69C GPU incident): deleted via
+      # DELETE /api/delete during KK's disk-pressure lag report — freed
+      # ~18G, Data volume 96%->91% (20Gi->38Gi free). Re-pull on request:
+      # ssh kk-mac 'ollama pull qwen2.5:32b' (runs as adanest via sudo -u).
       - name: llama3.2:3b
         role: spare
 
