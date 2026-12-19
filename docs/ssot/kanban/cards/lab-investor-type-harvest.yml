@@ -1,12 +1,12 @@
 id: lab-investor-type-harvest
 title: 'Harvest recon: SET daily investor-type flow history (backfill for calendar-mechanism + flow-signal tests)'
 column: backlog
-updated: 2026-12-19 20:18
+updated: 2026-12-19 20:19
 brief: 'Two live questions are blocked on daily investor-type flow data: (1) calendar-anomaly mechanism — Monday
   weakness is intraday/Thai-session, points at foreign/institutional selling; (2) foreign-flow signal retest needs
   daily resolution (OPS-0128 monthly showed cross-sectional signal). Forward collector accrues from ~Nov 2026; recon
   whether history is harvestable now.'
-priority: medium
+priority: high
 tags:
 - lab,data,harvest,set,flow
 spec: 'Tony-approved (chat 2026-12-19). Recon-then-collect, same shape as OPS-2670 data-expansion probe.
@@ -80,4 +80,11 @@ comms:
 - at: 2026-12-19 20:18
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:19
+  from: devin
+  text: 'Priority bumped medium->high (Devin, Tony-directed): this is now the critical path for two live threads
+    — (1) chirp-matched-filter Addendum 3: Monday effect is mostly INTRADAY (-19.1bps, t=-4.07) pointing at Thai-session/foreign
+    selling, needs daily flow to test; (2) OPS-2684 follow-up: SET foreign flow was the flagged higher-value feature
+    but only monthly resolution exists (setflow_* in jump_hazard --thai-macro showed no lift at monthly). If backfill
+    lands, the natural Phase-2 is a small analys'
 ref: OPS-2752
