@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: doing
-updated: 2026-12-19 12:08
+updated: 2026-12-19 12:11
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (12-04 07:01) of `chaba-bge-education-shadow.service` on `idc03`
   journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-1716
 comms:
-- at: 2026-12-15 09:05
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-educatio
-    — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-15 09:05
   from: chaba
   text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
@@ -706,6 +702,13 @@ comms:
     [job-health-sweep] NEW failure on con01: log-shipper (Lo; [timer-alert-idc02-embed-lane-banks] [batch A 18:55
     +07] Root cause identified (; [timer-alert-idc03-prune-old-docs] finished (failed): exit=1 rocess exited, code;
     Timer-alert cards re-queue a stale spec (runner-agent scp) wh'
+- at: 2026-12-19 12:11
+  from: devin
+  text: 'investigated on idc03. Card note (12-04 07:01 exit-code) is stale/already-root-caused: bge-lessons-shadow.py
+    POST /add hit MDDB conn-refused during the 12-04 mddb-embed/LiteLLM outage (SYS-1775/OPS-1808); verified healed
+    12-05 14:02 (246 lessons, 0 errors). BUT the unit still fails daily — now result=timeout (12-07/12/18/19): today
+    07:03->07:33 killed at TimeoutStartSec=1800 with only 3.6s CPU. Root cause: step1 syncs 363 lessons sequentially,
+    each = board-api /lesson get (~8s measured) + MDDB /'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
