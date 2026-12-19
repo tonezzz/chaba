@@ -1,7 +1,7 @@
 id: ops-loop-closure-batch
 title: 'Loop-closure batch: auto-arm follow-up cards + coverage digest line + classifier kw precision'
 column: backlog
-updated: 2026-12-19 23:24
+updated: 2026-12-20 02:24
 brief: 'Three small ''close the loop'' fixes: (1) auto-filed follow-up cards must be armed or flagged needs-queue
   (OPS-2688 sat unarmed in backlog); (2) event-coverage counts into nightly digest so untested classes surface without
   asking; (3) classify_lane ''buy''->manual false-positive on ''gold-buying'' — add context/exemption for lab/research-tagged
@@ -42,13 +42,13 @@ spec: 'Tony-approved batch (chat 2026-12-19). Three related loop-closure fixes, 
   changes; card mutations via board-api not file edits.'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1797685668
+  status: queued
+  queued_at: 1797708275
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1  devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Failed with result ''exit-code''.
     | devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Consumed 3.981s CPU time over 4.118s wall
     clock time, 160M memory peak.'
@@ -56,12 +56,6 @@ action:
     stale_running: 2026-12-19 20:07
     zero_commit: 2026-12-19 20:07
     zero_commit_streak: 1
-  verified: false
-  runner: tony-omen
-  task_id: 20261219-232419-tony-approved-batch-chat-2026-
-  result: 'exit=1  devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Failed with result ''exit-code''.
-    | devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Consumed 3.981s CPU time over 4.118s wall
-    clock time, 160M memory peak.'
 comms:
 - at: 2026-12-19 18:45
   from: chaba
@@ -204,6 +198,13 @@ comms:
 - at: 2026-12-19 23:24
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-20 00:24'
+- at: 2026-12-20 02:24
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-20 02:24
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 ref: OPS-2729
 claim:
   since: 2026-12-19 23:23
