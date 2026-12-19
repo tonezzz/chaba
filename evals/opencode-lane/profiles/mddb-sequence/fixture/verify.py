@@ -240,10 +240,10 @@ def verify(run_dir):
             # rather than false-failed.
             if lc.get("total_documents") is not None:
                 rate = st["churn"].get(f"{n}/{cn}/documents", 0.0)
-                if rate > 0:
-                    # bursty drains defeat a single-window rate sample
-                    # (host-logs: ~250/min measured, ~1900/min needed) —
-                    # floor the effective rate at 0.5%/min of live size
+                if lc["total_documents"] >= 100_000:
+                    # large collections drift in absolute terms even
+                    # when the drain pauses during the sample window —
+                    # floor effective churn at 0.5%/min of live size
                     rate = max(rate, lc["total_documents"] * 0.005)
                 extra = rate * (age_min + 2.0) * 1.5
                 checks[f"{n}/{cn} documents close"] = _close(
@@ -252,7 +252,7 @@ def verify(run_dir):
                     extra=extra)
             if lc.get("embedded_documents") is not None:
                 rate = st["churn"].get(f"{n}/{cn}/embedded", 0.0)
-                if rate > 0:
+                if lc["embedded_documents"] >= 100_000:
                     rate = max(rate, lc["embedded_documents"] * 0.005)
                 extra = rate * (age_min + 2.0) * 1.5
                 checks[f"{n}/{cn} embedded close"] = _close(
