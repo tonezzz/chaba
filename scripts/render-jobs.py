@@ -45,8 +45,8 @@ log-shipper-severe mddb-backup mddb-pre-upgrade-prune
 memory-recall-ablation nest-orphan-reaper nest-worker-gc
 opencode-models-sync opencode-models-verify retry-storm-watch
 runner-tools-converge staleness-sentinel superseded-branch-audit
-takeout-nest-pack-worker tool-events-emit-ada tool-events-emit-ada-ocb
-tool-events-emit-devin tool-events-emit-opencode
+takeout-nest-pack-worker tmp-reaper tool-events-emit-ada
+tool-events-emit-ada-ocb tool-events-emit-devin tool-events-emit-opencode
 """.split())
 
 DUR_RE = re.compile(r"^(\d+)(min|s|m|h|d)?$")

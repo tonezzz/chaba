@@ -16,8 +16,11 @@ cmdlines):
   pattern tier  (JOB_PATTERNS + children of CONTAINER_GLOBS)
       known job-scratch namespaces: dispatch-merge-*, dispatch-wt-*,
       devin-task-*, takeout-x-*, pytest-*, chaba-*, bnb[0-9]*, tmp.*
-      (mktemp -d), and shell-* children of devin-overflows-* —
-      TTL_PATTERN_H (default 24h).
+      (mktemp -d), opencode* (opencode CLI scratch — 1.2G stale dir
+      contributed to the 2026-12-18 idc03 /tmp 100% incident),
+      merge-sweep-* (85 leaked workdirs ~35G same incident), and
+      shell-* children of devin-overflows-* — TTL_PATTERN_H
+      (default 24h).
 
   generic tier  (every other top-level entry not whitelisted)
       one-off scratch files/dirs (pc-tree, *.zip, *.log, installer
@@ -83,8 +86,9 @@ MAX_SCAN = int(os.environ.get("TMP_REAPER_MAX_SCAN", "200000"))
 
 JOB_PATTERNS = (
     "dispatch-merge-*", "dispatch-wt-*", "devin-task-*",
+    "merge-sweep-*",
     "takeout-x-*", "pytest-of-*", "pytest-*",
-    "chaba-*", "bnb[0-9]*", "tmp.*",
+    "chaba-*", "bnb[0-9]*", "tmp.*", "opencode*",
 )
 # Top-level dirs whose CHILDREN are job scratch even when the child
 # name itself doesn't match JOB_PATTERNS (devin CLI overflow dirs hold
