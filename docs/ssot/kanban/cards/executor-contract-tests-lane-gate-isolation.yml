@@ -1,7 +1,7 @@
 id: executor-contract-tests-lane-gate-isolation
 title: executor-contract tests leak live fleet lane-gate state — stub it in fixtures
 column: doing
-updated: 2026-12-20 00:18
+updated: 2026-12-20 00:23
 brief: 'Verified 2026-12-19: tests/board/test_executor_contract.py fails whenever the REAL fleet devin rate-limit
   hold is active — the lane gate reads live state instead of a fixture. Suite goes red exactly when fleet is degraded.'
 priority: medium
@@ -102,6 +102,13 @@ comms:
     tests hit the LIVE fleet devin-lane semaphore on the ho; [devin-lane-adaptive-cap] primer injected 8 lesson(s):
     The fleet devin rate-limi; The fleet devin rate-limit hold is live host state that flakes ~19 dispatch-lane;
     `test_lane_envelope_staging` probes live `lane_gate.admit` — '
+- at: 2026-12-20 00:23
+  from: devin
+  text: 'fix landed in worktree: runner-agent start_task devin path hit the live /devin-lane fleet semaphore (runner-agent
+    API defaults to live idc03 board-api). Stubbed DEVIN_LANE_ON=False + dt_module/task_runtime/api/kk_mac_probe/claude_lane_ready
+    across the affected classes; also fixed a latent live-ledger read (_paid_spend_today) in the paid-frontier canary
+    test. 144/144 green WHILE the fleet cap+hold is still actively denying (verified via /devin-lane status: would_deny=cap,
+    acquire=False).'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 00:17
