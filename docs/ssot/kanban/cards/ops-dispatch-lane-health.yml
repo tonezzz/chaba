@@ -1,7 +1,7 @@
 id: ops-dispatch-lane-health
 title: 'Dispatch lane-health: auto-fallback when staged envelope executor/host unserved >30min (OPS-0138 stall class)'
 column: doing
-updated: 2026-12-19 11:27
+updated: 2026-12-19 11:34
 brief: OPS-0138 queued ~1h on unserved opencode/idc02 envelope; OPS-0133 classified manual skipped queue. Two manual
   unstick interventions in one evening. Add stall detection + executor fallback.
 priority: medium
@@ -41,6 +41,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691219-110218-evidence-chat-2026-12-19-ops-0
+  sweep:
+    stale_running: 2026-12-19 11:34
 comms:
 - at: 2026-12-19 09:16
   from: chaba
@@ -113,6 +115,10 @@ comms:
     (30m) and applies the manual executor=devin fallback once per queued_at epoch — queue-staged classifier contract
     only (dr.lane_envelope_queue_staged), paid-frontier/author envelopes park for a human, second stall parks no-loop.
     OPS-0133: _idle_manual_candidates+auto_queue_fire giv'
+- at: 2026-12-19 11:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-110218-evidence-chat-2026-12-19-ops-0 no longer active on tony-dell but
+    card still says running — sweeping its branch'
 ref: OPS-1736
 claim:
   since: 2026-12-19 11:01
