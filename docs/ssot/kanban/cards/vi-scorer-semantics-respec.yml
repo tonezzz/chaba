@@ -1,7 +1,7 @@
 id: vi-scorer-semantics-respec
 title: 'VI scorer semantics: rank vs v1abs diverge +36.4% vs -0.2% on identical PIT universe'
 column: doing
-updated: 2026-12-19 12:59
+updated: 2026-12-19 13:03
 brief: 'god-vi-quality-value scorecard found scorer-semantics sensitivity dominates: on the same PIT TH universe
   and picks schedule, rank-percentile scorer returned +36.4% total (Sharpe 0.48) vs live v1abs -0.2% (Sharpe 0.09).
   Before touching the live vi-paper.py selector, register the rank scorer as a SHADOW_VARIANT and let it race forward
@@ -143,6 +143,13 @@ comms:
     NOT the metric-level rank semantics pit:rank tested). Plan: (1) quantitative evaluation of whether v1abs approximations
     explain the pit rank-vs-v1abs gap from the sim JSON selections/quarters; (2) register a faithful metric-level
     rank variant (vbt-rank) in SHADOW_VARIANTS so forward ra'
+- at: 2026-12-19 13:03
+  from: devin
+  text: 'DONE (dispatch 91a9c873411, not pushed). EVALUATION: the four v1abs PIT approximations do NOT explain the
+    rank-vs-v1abs gap — same approximations give the OPPOSITE sign on current80 (v1abs +32.2pp vs rank +27.1pp excess),
+    margin-CV makes PIT v1abs strictly richer than live v1, and bounds are only +-3-8 score pts; the gap is scorer
+    GEOMETRY (absolute saturating thresholds + 60-gate + IV/MOS vs metric-level percentile ranks) interacting with
+    the wider PIT universe — pick-set Jaccard decays to 0.07'
 action:
   type: dispatch
   status: running
