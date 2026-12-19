@@ -3743,6 +3743,40 @@ jobs:
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
   env: {NEST_ROLE: jev-decision}
+- id: ada-nest-heartbeat-con01
+  name: Ada Nest heartbeat — con01
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  every: 5m
+  timeout: 30s
+  exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
+  env: {NEST_ROLE: exec-runner}
+  note: 'fleet-heartbeat-coverage-gap — con01 held active dispatch leases
+    while heartbeat_age=12d (last beat 2026-12-06) read board_only;
+    enrolled 2026-12-19.'
+- id: ada-nest-heartbeat-mn01
+  name: Ada Nest heartbeat — mn01
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  every: 5m
+  timeout: 30s
+  exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
+  env: {NEST_ROLE: exec-runner}
+  note: 'fleet-heartbeat-coverage-gap — enrolled 2026-12-19.'
+- id: ada-nest-heartbeat-tony-macbook
+  name: Ada Nest heartbeat — tony-macbook
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  every: 5m
+  timeout: 30s
+  exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
+  env: {NEST_ROLE: devin-runner}
+  note: 'fleet-heartbeat-coverage-gap — host key is macbook but hostname -s
+    is tony-macbook (Ubuntu 26.04, systemd user runtime present — the
+    launchd probe-path caveat did not apply). Enrolled 2026-12-19.'
 - id: nest-queue-health
   name: Nest queue health snapshot — ada-nest + kk-llm + video + KK worker
   host: tony_dell
