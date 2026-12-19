@@ -1,0 +1,63 @@
+title: 'Lab: breadth & interaction sweep — 2 survivors (A/D divergence), TOM-overlay KILL, 4 NULLs'
+subtitle: >-
+  Pre-registered 6-hypothesis sweep over the OPS-2670 datasets
+  (set_breadth_daily / market-stats turnover / BOT rates); breadth
+  thrust/extremes/turnover/BOT-regime all NULL, TOM overlay on the
+  52w-high sim destroys net Sharpe
+icon: flask
+
+decision:
+  summary: >
+    Card lab-breadth-factor-sweep (Tony-approved chat 2026-12-19).
+    Pre-registration research/breadth_sweep.yml committed BEFORE
+    scoring (389a5c190e3); scorer
+    experiments/fdi-sector-impact/research/breadth_sweep.py reuses
+    the anomaly_sweep era-matched anchor-placebo machinery (B=2000,
+    seed=7). Scored 6 hypotheses over set_breadth_daily.csv (291
+    PIT panels, n_stocks>=100 gate -> 6,395 valid days),
+    panel-derived monthly traded value (validated vs official
+    market stats at rank corr 0.997), and BOT monthly policy rates
+    (247 months through 2025-07).
+  verdict: >
+    TWO screening survivors, both index-level timing (B2 A/D
+    divergence): divergence-top (near52w & nb10<0) -> -0.74%/21d
+    fwd excess, p=0.005, era-consistent; catch-up mirror
+    (dist52<-10% & flat & nb10>0) -> +0.93%/21d, p=0.0005,
+    era-consistent. HONESTY CAVEAT: signal days cluster into
+    episodes and episode-start robustness is weaker (p=0.38 / 0.068)
+    — daily-state p-values biased by autocorrelation; needs an
+    episode-level re-test before promotion talk. NULLs: B1 breadth
+    thrust (nominal F5 hits era-flip), B3 contrarian extremes
+    (tail-hi actually shows post-hoc CONTINUATION +1.44%/21d —
+    worth a fresh pre-reg), B4 turnover-value regime (era-flip),
+    B6 BOT rate-regime x momentum (all contrasts p>0.4). HEADLINE:
+    B5 TOM overlay on the H2 52w-high paper sim is a KILL — V0
+    Sharpe reproduced at 1.308; tom3/tom4 variants give delta-Sharpe
+    -1.696/-1.349 net, -0.454/-0.210 even gross. The index-level
+    TOM effect does not transfer to a stock-selection book. Report:
+    docs/reports/breadth-sweep-2026-12-19.md.
+  data_notes: >
+    Breadth = equal-weight over the 291 set_pit_stocks panels, up =
+    close>prev close on own trading days, unchanged in pct_adv denom;
+    SETHD/THAI pseudo-panels counted as stocks (immaterial); lab PIT
+    universe NOT the full ~870-name register; thin pre-1995. TV
+    primary is panel-derived because set_market_stats_monthly.csv
+    history covers only ~15 points (current-year rows + yearly
+    totals). BOT table lags ~4 months (latest 2025-07); published
+    periods treated as effective for slow-moving regime labels.
+  forward_path: >
+    Survivors registered as set-breadth-divergence-timing (stage
+    screening) in idea-register; findings appended to
+    set-index-calendar-timing (B5 KILL) and set-52w-high-momentum
+    (B6 NULL). Suggested follow-up card: episode-level /
+    non-overlapping-days re-test of B2a/B2b + incremental-value
+    check vs index distance-from-high, then possible regime-overlay
+    study on the 52w-high book. B3 tail-hi continuation is a
+    candidate for its own pre-registration if Tony wants it chased.
+  artifacts:
+    scripts:
+      - experiments/fdi-sector-impact/research/breadth_sweep.py
+      - research/breadth_sweep.yml
+    data:
+      - experiments/fdi-sector-impact/data/breadth_sweep_summary.json
+    report: docs/reports/breadth-sweep-2026-12-19.md

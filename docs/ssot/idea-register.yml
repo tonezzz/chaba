@@ -910,6 +910,23 @@ ideas:
         confirms: []
         contradicts: [day-of-week as a timing signal on SET]
         invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/breadth-sweep-2026-12-19.md
+        summary: >-
+          B5 TOM-overlay interaction on the H2 52w-high paper sim
+          (breadth-sweep card): KILL. Compressing the monthly rebalance
+          into the TOM window (tom3/tom4 variants, gauntlet-identical
+          machinery, V0 Sharpe reproduced at 1.308) gives delta-Sharpe
+          -1.696/-1.349 net and -0.454/-0.210 even gross — every
+          variant loses to holding the full month. The index-level
+          TOM effect does NOT transfer to a stock-selection book:
+          the 52w-high edge accrues over the whole month and the
+          extra monthly turnover costs ~0.7%/mo. Refines this entry's
+          'execution-timing overlay' caveat — overlay value is
+          index/ETF-level only, not inside cross-sectional alpha.
+        confirms: []
+        contradicts: [TOM timing as an overlay on the SET 52w-high stock book]
+        invalidates: []
     revisit_after: null
     updated: 2026-12-19
 
@@ -988,6 +1005,64 @@ ideas:
           floored and unfloored variants forward.
         confirms: [52w-high momentum is implementable on SET PIT universe]
         contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/breadth-sweep-2026-12-19.md
+        summary: >-
+          B6 BOT rate-regime interaction (breadth-sweep card): NULL.
+          Rising vs falling policy-rate regimes show no difference in
+          near-52w-high decile fwd-21d excess (interaction +0.16pp,
+          label-permutation p=0.81; spread +0.93pp p=0.49; era
+          interaction flips sign). Rate-regime conditioning of the
+          momentum book is not supported. Same study's B5: TOM
+          execution overlay on this sim is a KILL (delta-Sharpe
+          -1.35 to -1.70 net) — see set-index-calendar-timing.
+        confirms: []
+        contradicts: [BOT policy-rate regime as a conditioning variable for SET momentum]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-breadth-divergence-timing
+    idea: SET index breadth divergence/catch-up signals — index near 52w-high with deteriorating 10d advance-decline breadth warns of reversal; index depressed-but-flat with improving breadth marks catch-up.
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-breadth-factor-sweep, research/
+      breadth_sweep.yml): on breadth-valid days (n_stocks>=100 of the
+      291-name lab PIT universe), STATE-A near52w & nb10<0 ->
+      negative fwd-21d index excess; STATE-B dist52w<-10% & |ret21|
+      <=10% & nb10>0 -> positive fwd-21d excess. Both survived the
+      era-matched anchor placebo (B=2000) + era-split rule — but see
+      the overlap caveat in findings.
+    data_needs: [set_breadth_daily.csv (have, derived), SET index (have)]
+    cards:
+      - lab-breadth-factor-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/breadth-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening): TWO survivors, both index-level
+          timing. B2a divergence-top: -0.74%/21d fwd excess vs SET,
+          t=-5.27, p=0.005, era-consistent (-0.68/-0.79%). B2b
+          catch-up mirror: +0.93%/21d, p=0.0005, era-consistent
+          (+1.46/+0.40%). CAVEAT: signal days cluster into episodes;
+          episode-start robustness is weaker (B2a n=110 p=0.38,
+          B2b n=77 p=0.068, signs still consistent) — daily-state
+          p-values are biased by within-episode autocorrelation.
+          Sibling breadth tests all NULL: thrust continuation
+          (B1a/B1b era-flip), contrarian extremes (B3, and tail-hi
+          actually shows post-hoc CONTINUATION +1.44%/21d worth a
+          fresh pre-reg), turnover-value regime (B4 era-flip).
+          Next step before promotion talk: episode-level /
+          non-overlapping re-test + incremental-value check vs the
+          index's own distance-from-high; possible use as regime
+          overlay on the 52w-high book.
+        confirms: []
+        contradicts: [breadth-thrust continuation prior on SET]
         invalidates: []
     revisit_after: null
     updated: 2026-12-19
@@ -1090,4 +1165,9 @@ experiment_counts:
     tests: 21
     approx: true
     basis: "parent study 9 pit variants (incl 2 liquidity floors, 500-boot placebo each) + implementability pass: 8 fixed-topK concentration cells + 4 cost-sensitivity cells (deterministic re-sims, no new placebo)"
+    updated: 2026-12-19
+  breadth-sweep:
+    tests: 20
+    approx: true
+    basis: "6 pre-registered hypotheses: B1 4 anchor cells, B2 4 (daily+episode), B3 3, B4 4 monthly cells, B5 6 portfolio variants, B6 3 regime contrasts; B=2000 placebo each"
     updated: 2026-12-19
