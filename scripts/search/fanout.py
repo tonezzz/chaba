@@ -531,7 +531,7 @@ try:
     fuzzy = False
     rows = con.execute(
         "SELECT id, bank, posted_date, description, counterparty,"
-        " debit, credit, channel, doc FROM txns WHERE " + where
+        " debit, credit, channel, doc, currency FROM txns WHERE " + where
         + " ORDER BY posted_date DESC LIMIT ?",
         tuple("%" + t + "%" for t in terms) + (lim,)).fetchall()
     if not rows and len(terms) > 1:
@@ -540,7 +540,7 @@ try:
         anyw = " OR ".join("(%s LIKE ?)" % hay for _ in terms)
         rows = con.execute(
             "SELECT id, bank, posted_date, description, counterparty,"
-            " debit, credit, channel, doc, " + cov + " AS _cov"
+            " debit, credit, channel, doc, currency, " + cov + " AS _cov"
             " FROM txns WHERE " + anyw +
             " ORDER BY _cov DESC, posted_date DESC LIMIT ?",
             tuple("%" + t + "%" for t in terms) * 2 + (lim,)).fetchall()
@@ -548,6 +548,8 @@ try:
     con.close()
     for r in rows:
         amt = ("%.2f" % r[5]) if r[5] else ("-%.2f" % r[6] if r[6] else "")
+        if amt and r[9] and r[9] != "THB":
+            amt += " " + r[9]
         desc = (r[3] or "")[:80]
         cpty = r[4] or ""
         h = {
