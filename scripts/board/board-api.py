@@ -262,7 +262,8 @@ Endpoints (after prefix strip):
       is re-armed to queued + comms 're-spawned from report page' — a
       second click on a report page's spawn button is safe. Response
       carries id (+ status when the card is armed).
-  POST /card-set {id, set:{lane?, executor?, tags?}, from, reason}
+  POST /card-set {id, set:{lane?, executor?, tags?, spec_verified?},
+                  from, reason}
       the routing-field door (card board-api-card-lane-executor-edit):
       corrects action.lane / action.executor / tags on an EXISTING card
       without a hand YAML edit. Whitelisted fields only — workflow
@@ -4084,6 +4085,12 @@ def do_create(body: dict, frm: str) -> dict:
         v = str(body.get(key) or "").strip()
         if v:
             card[key] = v[:120]
+    if body.get("spec_verified") is not None:
+        # freshness stamp at create time — same contract /card-set
+        # enforces on existing cards (card-schema spec_verified lint)
+        nsv = _spec_verified_value(body.get("spec_verified"))
+        if nsv:
+            card["spec_verified"] = nsv
     if col == "review" and not card.get("auto_done_when"):
         # close-out contract parity with do_move/do_finish — a review
         # card declaring neither auto_done_when nor review_kind trips
@@ -4294,6 +4301,25 @@ def _drop_stale_lane_envelope(a: dict) -> list:
     return dr.drop_stale_lane_envelope(a)
 
 
+def _spec_verified_value(v) -> str | None:
+    """Normalize a spec_verified stamp: '' clears (None), otherwise a
+    real YYYY-MM-DD date not in the future. Shared by /card create and
+    /card-set so both doors enforce the same contract the
+    card-schema freshness lint reads."""
+    s = str(v or "").strip()
+    if not s:
+        return None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        raise ValueError("spec_verified must be YYYY-MM-DD")
+    try:
+        d = date.fromisoformat(s)
+    except ValueError:
+        raise ValueError("spec_verified must be a real date")
+    if d > date.today():
+        raise ValueError("spec_verified cannot be in the future")
+    return s
+
+
 def do_card_set(card: dict, body: dict, frm: str) -> str:
     """POST /card-set — the routing-field door (card
     board-api-card-lane-executor-edit): corrects action.lane,
@@ -4302,35 +4328,46 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     runs under the request flock so it can't race a claim.
     Field-ownership rule: workflow fields (column, requests, comms)
     are NOT admitted here — producers must not use this door on
-    them."""
+    them. spec_verified is the exception: it is card-level metadata
+    (not routing), so it is admitted on ANY card — including manual
+    backlog cards with no dispatch action, which are exactly the ones
+    the spec-freshness lint nags — and it may be stamped while a
+    dispatch runs."""
+    s = body.get("set")
+    if not isinstance(s, dict) or not s:
+        raise ValueError("set must be a non-empty object "
+                         "{lane?, executor?, model?, tags?, "
+                         "paid_approved?, spec_verified?}")
+    bad = set(s) - {"lane", "executor", "model", "tags",
+                    "paid_approved", "spec_verified"}
+    if bad:
+        raise ValueError(
+            f"set only admits lane|executor|model|tags|paid_approved|"
+            f"spec_verified (got {sorted(bad)}) — "
+            "workflow fields move via /action")
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
     # — _ensure_act would otherwise fabricate an action block here and
     # make a never-dispatched card dispatchable on the next queue.
-    raw_a = card.get("action")
-    if not isinstance(raw_a, dict) or \
-            str(raw_a.get("type") or "").strip() != "dispatch":
-        raise ValueError(
-            "card has no dispatch action — arm it with /card first; "
-            "/card-set only edits routing fields on dispatch cards")
-    a = _ensure_act(card)
-    st = a.get("status", "idle")
-    if st in ("running", "claimed", "starting") or a.get("runner"):
-        raise ValueError(
-            f"card is {st}"
-            + (f" (runner={a['runner']})" if a.get("runner") else "")
-            + " — routing fields are frozen until the claim finishes")
-    s = body.get("set")
-    if not isinstance(s, dict) or not s:
-        raise ValueError("set must be a non-empty object "
-                         "{lane?, executor?, tags?}")
-    bad = set(s) - {"lane", "executor", "model", "tags",
-                    "paid_approved"}
-    if bad:
-        raise ValueError(
-            f"set only admits lane|executor|model|tags|paid_approved "
-            f"(got {sorted(bad)}) — "
-            "workflow fields move via /action")
+    # spec_verified-only edits skip this gate entirely.
+    routing = bool(set(s) - {"spec_verified"})
+    a = None
+    if routing:
+        raw_a = card.get("action")
+        if not isinstance(raw_a, dict) or \
+                str(raw_a.get("type") or "").strip() != "dispatch":
+            raise ValueError(
+                "card has no dispatch action — arm it with /card first; "
+                "/card-set only edits routing fields on dispatch cards")
+        a = _ensure_act(card)
+        st = a.get("status", "idle")
+        if st in ("running", "claimed", "starting") or a.get("runner"):
+            raise ValueError(
+                f"card is {st}"
+                + (f" (runner={a['runner']})" if a.get("runner") else "")
+                + " — routing fields are frozen until the claim finishes")
+    if "spec_verified" in s:
+        _spec_verified_value(s["spec_verified"])  # validate early
 
     # validate everything first — a rejected edit must not half-apply
     ln = ex = None
@@ -4448,8 +4485,17 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     if "tags" in s:
         card["tags"] = new_tags
         changed.append("tags")
+    if "spec_verified" in s:
+        nsv = _spec_verified_value(s["spec_verified"])
+        if nsv:
+            card["spec_verified"] = nsv
+            changed.append(f"spec_verified={nsv}")
+        else:
+            card.pop("spec_verified", None)
+            changed.append("spec_verified cleared")
+    verb = "routing edited" if routing else "card stamped"
     comms_add(card, frm,
-              f"routing edited: {', '.join(changed)} "
+              f"{verb}: {', '.join(changed)} "
               f"by {frm}: {reason}")
     # schema warnings on the resulting card (card-schema-program-
     # registry-validation): /card-set can't set program/column itself,
@@ -4459,7 +4505,7 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     for w in swarns:
         comms_add(card, "chaba", f"schema: {w}")
     suffix = ("; schema: " + "; schema: ".join(swarns)) if swarns else ""
-    return f"routing edited ({', '.join(changed)}){suffix}"
+    return f"{verb} ({', '.join(changed)}){suffix}"
 
 
 # --- request push notifications (card kanban-push-notify) ---------------
@@ -10892,6 +10938,42 @@ def _selftest() -> None:
     assert script_card["action"] == \
         {"type": "script", "status": "queued"} \
         and script_card["comms"] == []
+    # spec_verified — card-level freshness stamp, admitted on ANY card
+    # (manual/backlog cards are the ones the lint nags about) and NOT
+    # frozen while a dispatch runs; must never fabricate an action
+    mcard = {"id": "manual-1", "column": "backlog", "comms": []}
+    do_card_set(mcard, {"set": {"spec_verified": "2026-12-19"},
+                        "reason": "re-checked infra refs"}, "devin")
+    assert mcard["spec_verified"] == "2026-12-19"
+    assert "action" not in mcard
+    assert "card stamped" in mcard["comms"][-1]["text"]
+    # valid while a dispatch is running — it is metadata, not routing
+    rcard = {"id": "run-1", "comms": [],
+             "action": {"type": "dispatch", "status": "running",
+                        "runner": "idc02"}}
+    do_card_set(rcard, {"set": {"spec_verified": "2026-12-19"},
+                        "reason": "verified mid-run"}, "devin")
+    assert rcard["spec_verified"] == "2026-12-19"
+    # bad shapes fail closed
+    rejects(lambda: do_card_set(
+        mcard, {"set": {"spec_verified": "2999-01-01"},
+                "reason": "x"}, "devin"), "future")
+    rejects(lambda: do_card_set(
+        mcard, {"set": {"spec_verified": "12/19/2026"},
+                "reason": "x"}, "devin"), "YYYY-MM-DD")
+    rejects(lambda: do_card_set(
+        mcard, {"set": {"spec_verified": "2026-02-30"},
+                "reason": "x"}, "devin"), "real date")
+    # empty clears the stamp
+    do_card_set(mcard, {"set": {"spec_verified": ""},
+                        "reason": "clear stamp"}, "devin")
+    assert "spec_verified" not in mcard
+    # mixed routing+stamp on a non-dispatch card still hits the gate
+    rejects(lambda: do_card_set(
+        mcard, {"set": {"spec_verified": "2026-12-19",
+                        "lane": "free_lane"}, "reason": "x"}, "devin"),
+        "no dispatch action")
+    assert "spec_verified" not in mcard
     # the classifier still respects an author-set lane on next queue
     scard2 = {"id": "set-2", "comms": [],
               "action": {"type": "dispatch", "status": "queued"}}

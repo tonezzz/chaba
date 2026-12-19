@@ -15,6 +15,7 @@ Usage:
   board-cli.py request CARD_ID "text" [--options a|b|c] [--option id|label|action ...] [--from devin]
   board-cli.py respond CARD_ID REQUEST_ID "answer" [--from devin]
   board-cli.py card-set CARD_ID --reason "why" [--lane L|''] [--executor E|'']
+              [--spec-verified YYYY-MM-DD|'']
              [--tags a,b | --tag-add a,b --tag-remove c]
 
 Transport: BOARD_API env (default http://127.0.0.1:8787) or --ssh HOST
@@ -193,8 +194,8 @@ def main() -> int:
 
     cs = sub.add_parser(
         "card-set",
-        help="edit routing fields (lane/executor/model/tags) on an "
-             "existing card via POST /card-set")
+        help="edit routing fields (lane/executor/model/tags) or stamp "
+             "spec_verified on an existing card via POST /card-set")
     cs.add_argument("id")
     cs.add_argument("--lane", default=None,
                     help="new action.lane; '' clears it")
@@ -208,6 +209,9 @@ def main() -> int:
                     help="comma list — added to existing tags")
     cs.add_argument("--tag-remove", default=None,
                     help="comma list — removed from existing tags")
+    cs.add_argument("--spec-verified", default=None,
+                    help="stamp spec_verified=YYYY-MM-DD (re-verified "
+                         "spec's infra refs); '' clears it")
     cs.add_argument("--reason", required=True,
                     help="why the routing changed (audited in comms)")
     cs.add_argument("--from", dest="frm", default="devin")
@@ -293,10 +297,12 @@ def main() -> int:
                     "remove": [t.strip() for t in
                                (args.tag_remove or "").split(",")
                                if t.strip()]}
+            if args.spec_verified is not None:
+                s["spec_verified"] = args.spec_verified
             if not s:
                 raise ValueError(
                     "nothing to set — pass --lane/--executor/--model/"
-                    "--tags/--tag-add/--tag-remove")
+                    "--tags/--tag-add/--tag-remove/--spec-verified")
             out = call("POST", "/card-set",
                        {"id": args.id, "from": args.frm,
                         "set": s, "reason": args.reason}, ssh)

@@ -164,7 +164,8 @@ def card_warnings(card: dict, today: "date | None" = None) -> list:
             out.append(
                 "spec/brief references live infra identifiers but "
                 f"spec_verified is {why} — re-verify the references "
-                "and stamp spec_verified: YYYY-MM-DD on the card")
+                "and stamp spec_verified: YYYY-MM-DD via "
+                "POST /card-set {set:{spec_verified}}")
     return out
 
 
