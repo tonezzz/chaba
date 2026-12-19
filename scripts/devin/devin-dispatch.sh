@@ -351,12 +351,22 @@ _devin_run() { # unit worktree prompt_file extra-args...
   # swallowed here ("Invalid environment variable name ... PIPESTATUS[0]")
   # so the real pipeline status was lost. Use pipefail + $? instead
   # (probe-verified on idc02 2026-11-21: a failing pipeline yields rc=7).
+  # Shared data tier (card ops-shared-data-tier): when this host's
+  # ~/CascadeProjects/chaba-data exists (populated nightly by
+  # chaba-data-sync), export DATA_DIR so the session consumes the
+  # read-only mirror of gitignored lab datasets instead of re-staging
+  # them. Hosts without the tier export nothing — the DATA_TIER prompt
+  # block (dispatch_task.py) tells sessions to pull live instead.
+  local -a data_dir_env=()
+  local data_dir="${CHABA_DATA_DIR:-$HOME/CascadeProjects/chaba-data}"
+  [ -d "$data_dir" ] && data_dir_env=(--setenv=DATA_DIR="$data_dir")
   # shellcheck disable=SC2086
   systemd-run --user --unit="$unit" --working-directory="$wt" --collect \
     ${DISPATCH_UNIT_PROPS:-} \
     --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
     --setenv=DEVIN_BIN="$DEVIN_BIN" --setenv=PERMISSION_MODE="$PERMISSION_MODE" \
     ${MODEL:+--setenv=DEVIN_MODEL="$MODEL"} \
+    ${data_dir_env[@]+"${data_dir_env[@]}"} \
     --setenv=PROMPT="$prompt" --setenv=TASK_DIR="$(dirname "$prompt")" \
     ${DISPATCH_RETRY_MAX:+--setenv=DISPATCH_RETRY_MAX="$DISPATCH_RETRY_MAX"} \
     ${DISPATCH_RETRY_SLEEP:+--setenv=DISPATCH_RETRY_SLEEP="$DISPATCH_RETRY_SLEEP"} \
