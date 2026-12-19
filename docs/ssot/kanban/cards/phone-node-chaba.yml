@@ -1,7 +1,7 @@
 id: phone-node-chaba
 title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
 column: backlog
-updated: 2026-12-19 17:38
+updated: 2026-12-19 17:48
 priority: medium
 spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
   :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
@@ -159,6 +159,13 @@ comms:
 - at: 2026-12-19 17:38
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 18:08'
+- at: 2026-12-19 17:48
+  from: devin
+  text: 'doze-blackout recovery improved 2026-12-19: root cause was wireless debugging OFF (adb_wifi_enabled=0)
+    + no adb tcpip — watchdog had zero adb candidates for ~1.5h. Fix applied via USB adb: adb tcpip 5555 now active
+    (survives doze, verified connect from idc03 via tailnet 100.92.65.6:5555 AND LAN). Watchdog PHONE_LAN updated
+    .75->.78 (DHCP drift). REMAINING GAP: adb tcpip 5555 does NOT survive reboot — wireless debugging toggle (Developer
+    options, is-wifi-supported=true) survives reboot w/ ephemer'
 action:
   sweep:
     stalled_claim: 2026-12-16 21:03
