@@ -1282,6 +1282,34 @@ def cmd_s0(args):
     return 0 if all(r["verdict"] == "pass" for r in results) else 1
 
 
+def cmd_quota_correct(args) -> int:
+    """Adjust jobs_completed[stage] by delta with an audited history
+    note. For correcting counts polluted by runs that should never have
+    consumed quota (infra deaths predating the _executed gate, render
+    defects). The metrics ledger is untouched — this only fixes the
+    operational counter."""
+    st = load_stage()
+    jc = st.setdefault("jobs_completed", {})
+    cur = jc.get(args.stage, 0)
+    new = cur + args.delta
+    if new < 0:
+        print(json.dumps({"error": f"delta {args.delta} would make "
+                          f"jobs_completed[{args.stage}] negative "
+                          f"({cur})"}))
+        return 1
+    jc[args.stage] = new
+    st.setdefault("history", []).append({
+        "at": now_iso(), "from": st.get("current_stage"),
+        "to": st.get("current_stage"), "by": "lane_gate",
+        "reason": (f"quota correction {args.stage}: {cur} -> {new} "
+                   f"({args.delta:+d}) — {args.reason}")})
+    save_stage(st)
+    print(json.dumps({"jobs_completed": jc,
+                      f"{args.stage}": {"before": cur, "after": new}},
+                     indent=1))
+    return 0
+
+
 # -------------------------------------------------------------------- cli
 
 def main():
@@ -1327,6 +1355,10 @@ def main():
     sp.add_argument("metric_json")
     sp = sub.add_parser("metrics")
     sp.add_argument("--stage", default="")
+    sp = sub.add_parser("quota-correct")
+    sp.add_argument("stage", choices=STAGE_ORDER)
+    sp.add_argument("delta", type=int)
+    sp.add_argument("--reason", required=True)
 
     args = ap.parse_args()
 
@@ -1434,6 +1466,8 @@ def main():
             return 1
         print(json.dumps(result, indent=1))
         return 0
+    if args.cmd == "quota-correct":
+        return cmd_quota_correct(args)
     return 0
 
 
