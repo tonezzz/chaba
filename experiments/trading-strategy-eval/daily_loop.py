@@ -26,6 +26,19 @@ which stays the single writer of signal-transition journal records
              wiki page. NO-OP days are explicit plans ('flat — regime
              gate'), never silence.
 
+             Two-tier brief (V2, card
+             trading-tg-report-trendline-integration): the TG + /publish
+             body is the <=8-line card from brief_card_text — one
+             plain-language regime sentence, only actionable/non-flat
+             plans expanded, flats collapsed to a count + journal
+             link. The full 4-line-per-strategy detail stays in the
+             wiki journal 'Daily plan' table, the reconcile body, and
+             loop_state.briefs[day].full_body. Generic rule plans (V1):
+             any active registry strategy declaring
+             plan:{cadence,gate_inputs,entry_text,exit_text,
+             review_note} gets a mechanical plan_declared record —
+             no bespoke plan_<sid> needed (trendline Gods OPS-2660).
+
   reconcile  ~17:30 ICT — after collect_set_intraday's 17:15 run lands
              today's 1h bars. Mark open journal episodes at today's
              close (set_intraday archive -> EOD fallback -> stored
@@ -132,7 +145,9 @@ WIKI_JOURNAL_URL = sa.WIKI_JOURNAL_URL
 
 # Registry statuses that get a daily plan. dead/retire/reject are
 # excluded — retired strategies keep provenance but no live intent.
-ACTIVE_STATUSES = {"incubate-paper", "candidate"}
+# Shared with shadow_alerts.ALERT_STATUSES (same active set drives the
+# transition-alert roster there).
+ACTIVE_STATUSES = sa.ALERT_STATUSES
 
 # SET session anchors (session_intraday_baseline.py verified calendar,
 # ICT=UTC+7): pre-open 09:30, continuous open ~10:00, lunch 12:30-13:30,
@@ -565,6 +580,49 @@ def plan_session_intraday(defn, strat_state, regime, folded):
         "arbiter",
         {}, _open_positions(folded, sid),
         ["set_intraday archive accumulating 5m/15m/1h forward"])
+
+
+# Cadence -> plain 'when' text for registry-declared rule plans
+# (plan:{cadence,gate_inputs,entry_text,exit_text,review_note}).
+PLAN_CADENCE_WHEN = {
+    "daily-close": "signal evaluated at each close; any transition "
+                   "effective from the next session",
+    "monthly": "evaluated at each month-end rebalance",
+    "quarterly": "evaluated at each quarter-end refresh",
+    "intraday": "evaluated on intraday windows (Phase-2 track lane)",
+}
+
+
+def plan_declared(defn, strat_state, regime, folded):
+    """Generic rule-plan builder (card
+    trading-tg-report-trendline-integration, V1): a registry strategy
+    that declares plan:{cadence,gate_inputs,entry_text,exit_text,
+    review_note} gets a mechanical daily plan with zero new Python —
+    the trendline Gods (OPS-2660 T1-T4) ride this path. Rendered
+    monitor-only by design: the declared rule is the contract, but
+    live flat/armed state still needs a per-strategy signal adapter
+    before the plan can say more than 'monitor'."""
+    sid = defn["id"]
+    spec = defn.get("plan") or {}
+    cadence = str(spec.get("cadence") or "unspecified")
+    gates = [str(g) for g in (spec.get("gate_inputs") or [])]
+    entry = spec.get("entry_text") or "n/a"
+    exit_ = spec.get("exit_text") or "n/a"
+    review = spec.get("review_note") or ""
+    notes = []
+    if gates:
+        notes.append("gate inputs: " + "; ".join(gates))
+    if review:
+        notes.append(review)
+    return _plan(
+        sid, defn,
+        "monitor — declared rule plan (no live signal adapter)",
+        PLAN_CADENCE_WHEN.get(cadence, f"cadence: {cadence}"),
+        f"entry when {entry}",
+        exit_,
+        {"declared_cadence": cadence, "gate_inputs": gates},
+        _open_positions(folded, sid),
+        notes)
 
 
 PLAN_BUILDERS = {
@@ -1473,11 +1531,14 @@ def compute_scoreboard(records: list[dict], data_dir: Path) -> dict:
 
 # --- brief / reconcile text ---------------------------------------------------------
 
-def _plan_sort_key(p):
+def _plan_is_passive(p) -> bool:
     w = p["what"].lower()
-    passive = any(k in w for k in
-                  ("flat", "no daily", "monitor", "no live"))
-    return (1 if passive else 0, p["god"])
+    return any(k in w for k in
+               ("flat", "no daily", "monitor", "no live"))
+
+
+def _plan_sort_key(p):
+    return (1 if _plan_is_passive(p) else 0, p["god"])
 
 
 def brief_text(day: str, plans: list[dict], regime: dict,
@@ -1511,6 +1572,64 @@ def brief_text(day: str, plans: list[dict], regime: dict,
     if errors:
         lines.append("DATA WARNINGS: " + "; ".join(errors))
     lines.append(f"Journal: {WIKI_JOURNAL_URL}")
+    return "\n".join(lines)
+
+
+# --- two-tier brief: slim TG card (V2, card
+# trading-tg-report-trendline-integration) ---------------------------------
+#
+# brief_text stays the FULL detail body (kept in loop_state + the wiki
+# journal plan table carries the same 4 fields per strategy). The
+# TG-facing message is brief_card_text: <=8 lines — one plain-language
+# regime sentence, only actionable/non-flat plans expanded, flats
+# collapsed to a count + journal link. NO-OP days still post (never
+# silence); a quiet day simply renders slim.
+
+BRIEF_CARD_MAX_ACTIONABLE = 5
+
+
+def _regime_sentence(regime: dict) -> str:
+    """One plain-language regime line for the slim TG card."""
+    s = regime.get("set") or {}
+    m = regime.get("mai") or {}
+    parts = []
+    r6 = s.get("regime6m")
+    if r6 is not None:
+        parts.append(f"SET {'uptrend' if r6 > 0 else 'downtrend'} "
+                     f"(6m {_pct(r6)})")
+    m6 = s.get("mom6_126d")
+    if m6 is not None:
+        parts.append(f"126d {_pct(m6)}")
+    mai = m.get("dist_sma200")
+    if mai is not None:
+        parts.append("MAI " + ("above" if mai > 0 else "below")
+                     + f" SMA200 ({_pct(mai)})")
+    thb = m.get("thb_mom6m")
+    if thb is not None:
+        parts.append(f"USDTHB 6m {_pct(thb)}")
+    return "; ".join(parts) if parts else "regime inputs unavailable"
+
+
+def brief_card_text(day: str, plans: list[dict], regime: dict,
+                    n_open: int, errors: list[str]) -> str:
+    """The <=8-line TG card. Worst case: 1 regime + 5 actionable +
+    1 flats/link + 1 data-warning = 8 lines."""
+    actionable = sorted((p for p in plans if not _plan_is_passive(p)),
+                        key=lambda p: p["god"])
+    passive = [p for p in plans if _plan_is_passive(p)]
+    lines = [f"SET brief {day} — {_regime_sentence(regime)}"]
+    shown = actionable[:BRIEF_CARD_MAX_ACTIONABLE]
+    for p in shown:
+        tail = f" | when: {p['when']}" \
+            if p.get("when") not in (None, "", "n/a") else ""
+        lines.append(f"• {p['god']} — {p['what']}{tail}")
+    extra = len(actionable) - len(shown)
+    note = f"{len(passive)} flat/passive plans, {n_open} open positions"
+    if extra:
+        note += f", +{extra} actionable in journal"
+    lines.append(f"{note} — full detail: {WIKI_JOURNAL_URL}")
+    if errors:
+        lines.append("DATA WARNINGS: " + "; ".join(errors))
     return "\n".join(lines)
 
 
@@ -2238,7 +2357,13 @@ def run_brief(a, log) -> int:
         strat_state = (shadow_state.get("strategies") or {}).get(sid) or {}
         builder = PLAN_BUILDERS.get(sid)
         try:
-            if builder is None:
+            if builder is None and defn.get("plan"):
+                # V1 generic rule-plan: registry-declared
+                # plan:{cadence,gate_inputs,entry_text,exit_text,
+                # review_note} rendered mechanically — trendline Gods
+                # need zero new Python.
+                plan = plan_declared(defn, strat_state, regime, folded)
+            elif builder is None:
                 plan = _plan(sid, defn, "monitor — no daily adapter yet",
                              "n/a", "active registry strategy without a "
                              "brief adapter", "n/a",
@@ -2264,8 +2389,14 @@ def run_brief(a, log) -> int:
     trig_lines = [("SET" if k == "_market" else k) + ": " + triggers[k]
                   for k in trigger_order() if triggers.get(k)]
     sh_lines = shadow_book_lines(loop, folded)
-    body = brief_text(day, plans, regime, n_open, regime.get("errors"),
-                      shadow_lines=sh_lines, trigger_lines_=trig_lines)
+    body_full = brief_text(day, plans, regime, n_open,
+                           regime.get("errors"),
+                           shadow_lines=sh_lines, trigger_lines_=trig_lines)
+    # V2 two-tier brief: TG + /publish carry the <=8-line card; the
+    # full detail body is kept in loop_state for audit (the wiki
+    # journal plan table + reconcile body carry it durably).
+    body = brief_card_text(day, plans, regime, n_open,
+                           regime.get("errors"))
     title = f"SET daily brief {day} — pre-open"
     idem = "daily-brief:" + day + ":" + hashlib.sha256(
         body.encode()).hexdigest()[:8]
@@ -2320,9 +2451,11 @@ def run_brief(a, log) -> int:
                 results["wiki_error"] = str(e)
                 log(f"wiki push FAILED: {e}")
         loop["briefs"][day] = {"at": _now_iso(), "plans": len(plans),
+                               "card_lines": len(body.splitlines()),
                                "regime_as_of": regime.get("as_of"),
                                "errors": regime.get("errors"),
                                "triggers": triggers,
+                               "full_body": body_full,
                                "shadow_books": list(
                                    (loop.get("shadow_book") or {}).keys())}
         save_loop_state(state_dir, loop)
