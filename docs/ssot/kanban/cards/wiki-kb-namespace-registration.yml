@@ -1,0 +1,34 @@
+id: wiki-kb-namespace-registration
+title: 'Register KB: namespace on wiki.h3 + open /wiki/page door (unblocks CMS→wiki batch 2)'
+column: backlog
+updated: 2026-12-19 09:54
+brief: 'Batch-2 CMS→wiki migration (MEM-1732) is blocked on a namespace for KB content. Decision recorded: single
+  KB: namespace (id 3008/3009) with subpage hierarchy (KB:Operations/*, KB:Features/*, KB:System/*, KB:Development/*).
+  Fully agent-automatable via the governed wiki-webroot converge path — precedent: Education/Reports namespaces
+  added 2026-11-06 the same way.'
+priority: high
+tags:
+- wiki
+- mediawiki
+- namespace
+- migration
+spec: 'Three parts. (1) ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2: add NS_KB=3008 + NS_KB_TALK=3009
+  — define(), $wgExtraNamespaces, $wgNamespacesWithSubpages[NS_KB]=true, $wgNonincludableNamespaces, and $wgNamespacePermissionLockdown
+  read+edit blocks mirroring the NS_INFRASTRUCTURE pattern (inhouse read, sysop/interface edit — copy the exact
+  group arrays). (2) Apply via governed path on a controller (tony-dell or idc02): scripts/ansible-run.sh playbooks/wiki-webroot.yml
+  --check --diff -e wiki_action=converge FIRST (read-only drift check), then -e wiki_action=converge -e wiki_apply=true
+  -e card_id=wiki-kb-namespace-registration. Post-push byte-verify is built in. Then verify live: api.php?action=query&meta=siteinfo&siprop=namespaces
+  must list KB=3008. (3) Repo updates in same PR: scripts/board/board-api.py WIKI_PAGE_PREFIXES add "KB:"; docs/ssot/infrastructure/ssot.docs-map.yml
+  wiki namespaces block add KB: entry; update the stale note claiming namespace changes are not agent-automatable.
+  Rollback: previous LocalSettings.php backup auto-fetched by wiki-ftp push; reverting = push backup + remove prefix.
+  DONE WHEN: siteinfo shows KB namespace, /wiki/page accepts a KB: test page (write+readback, then delete or keep
+  as KB:Index stub), docs-map updated, PR merged.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: MEM-1732
+comms:
+- at: 2026-12-19 09:54
+  from: devin
+  text: card captured via board-api
