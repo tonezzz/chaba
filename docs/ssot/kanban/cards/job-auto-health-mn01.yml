@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-19 08:26
+updated: 2026-12-19 10:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -655,5 +655,16 @@ comms:
   text: '[job-health-sweep] RECOVERED on mn01: google-calendar-token-watch — was failing (units-missing:google-calendar-token-watch.service,google-calendar-token-watch.timer),
     now green.'
   req: jhs-mn01-google-calendar-token-watch-rec-e1
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: unit:chaba-data-sync (undeclared unit chaba-data-sync) — undeclared-job-unit:
+    installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
+  req: jhs-mn01-unit:chaba-data-sync-new-e0
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: unit:data-durability-sync (undeclared unit data-durability-sync)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-mn01-unit:data-durability-sync-new-e0
 action:
   status: done
