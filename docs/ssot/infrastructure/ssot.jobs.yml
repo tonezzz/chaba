@@ -722,20 +722,6 @@ jobs:
     MDDB_CMS_VECTOR_STATS_URL, MDDB_CMS_STATS_TIMEOUT_S,
     MDDB_CMS_PROBE_COLLECTION, MDDB_CMS_PROBE_KEY,
     MDDB_CMS_QUEUE_ALERT_DEPTH, MDDB_CMS_QUEUE_OK_DEPTH.
-    2026-12-19 warmup grace (card
-    mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff): 6min after the
-    manual compact+swap restart, /health answered 200 while API routes
-    were still unregistered — the write canary 404'd, failures hit
-    RESTART_AFTER, and the watchdog restarted a healthy-starting
-    instance mid vector-index rebuild. Runs now suppress alert/restart/
-    milestone actions while WARMUP holds: unit age <
-    MDDB_CMS_WARMUP_GRACE_S=900s (ExecMainStartTimestampUSec — is-active
-    reads 'active' before routes serve) OR /v1/vector-stats still
-    reports index progress, bounded by MDDB_CMS_WARMUP_MAX_S=5400s so a
-    stuck loader cannot suppress forever. Probe failures still count,
-    so post-warmup breakage restarts on the first failing run — no
-    added detection latency. Env adds: MDDB_CMS_WARMUP_GRACE_S,
-    MDDB_CMS_WARMUP_MAX_S.
     Install after merge: scripts/ansible-run.sh
     playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact
@@ -3434,7 +3420,6 @@ jobs:
     in the unit env at cutover. Runbook:
     docs/ssot/jobs/education/2026-10-27-education-maintenance-report.yml'
 - id: chaba-host-ready-check
-  expected_alert_exit: true  # nonzero exit with alert marker is a completed activation
   name: R7 host software readiness probe
   host: idc03
   dispatch: systemd
@@ -3449,12 +3434,7 @@ jobs:
     ssh-checks every declared capability in ssot.host-software.yml on
     every host (python/venv/python_ml/ollama models/node/podman).
     Nonzero exit on any fail. Follow-up: focus-inbox flagging when the
-    fail-set changes (lesson-drift-check pattern). Added 2026-11-07.
-    expected_alert_exit (2026-12-19, card timer-alert-idc03-chaba-host-
-    ready-check): exit 1 IS the finding signal — the script prints
-    alert filed:/alert muted markers so watchdogs verdict the run as a
-    completed activation instead of re-filing timer-alert cards every
-    week the probe finds drift (first false-positive card 2026-11-15).'
+    fail-set changes (lesson-drift-check pattern). Added 2026-11-07.'
 - id: chaba-bge-education-shadow
   name: BGE education shadow refresh (lesson sync + snapshot + report)
   host: idc03
@@ -8251,7 +8231,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:50:00'
   persistent: true
   timeout: 25m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true; .venv/bin/python ../fdi-sector-impact/research/fetch_set_margin_accounts.py --latest 1 || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true"
   note: 'thai-assets-lab-data-integration — daily upsert of Thai asset
     series into the lab data dir: KAsset mutual-fund NAV (K-FIXED-A,
     K-WPBALANCED — nav/offer/bid + nav_total_thb AUM proxy; mutual
@@ -8265,16 +8245,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     siamchart only. First run on a wiped data dir bootstraps SET
     history from the ~102MB full archive (hence the 25m timeout;
     normal runs are ~1min). Analysis on demand:
-    experiments/gold-thb-usd-causality/analyze_thai.py.
-    2026-12-19 (card lab-book-advisory-overlay): second step accrues
-    SET margin-accounts Table-1 — fetch_set_margin_accounts.py
-    --latest 1 upserts the newest monthly file into
-    experiments/fdi-sector-impact/data/set_margin_{pledged,credit}_
-    monthly.csv (idempotent; monthly file lands within a day of
-    publication). Feeds the My-Portfolio Advisory margin-coverage
-    line. Runs under the gold-lab .venv (openpyxl for .xlsx). Install
-    after merge + repo-sync: render-jobs.py --host tony_dell --ids
-    thai-assets-lab then jobs-units-converge.'
+    experiments/gold-thb-usd-causality/analyze_thai.py.'
 - id: portfolio-morning-advice
   name: Portfolio morning advice — per-asset snapshot -> Education:Portfolio-Morning-Review
   host: tony_dell
@@ -8691,13 +8662,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (position/watch/costbasis) into Education:My-Portfolio via
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
-    x spot FX -> THB approx; cash/untracked assets excluded.
-    2026-12-19 (card lab-book-advisory-overlay): render() now appends
-    an == Advisory == section from live/advisory.py — gold watch_state
-    verbatim + floor distance, SET foreign-flow fz12/fz24 regime label,
-    margin Table-1 coverage trend; per-source stale flags, context not
-    advice, inside the same sha1 change hash. No new timer — rides
-    this job.'
+    x spot FX -> THB approx; cash/untracked assets excluded.'
 - id: settrade-email-sync
   name: TNS settlement-alert sync — Hotmail -> SET live positions
   host: tony_dell
@@ -10222,6 +10187,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     id) — live-proc gating + pressure escalation are host-agnostic.
     JOB_PATTERNS gained opencode* for the opencode CLI scratch dir.
     Reports -> reports/tmp-reaper/latest.json on idc03.'
+
 - id: data-durability-sync
   name: Data durability replica — pull gitignored datasets to mn01 second copy
   host: mn01
@@ -10256,6 +10222,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     rsync pull — runbook docs/ssot/jobs/ops/2026-12-19-data-durability-rsync.yml.
     04:10 +07 sits between ada-standby-sync (03:16)/mn01-canary (03:30)
     and fleet-restic-backup (05:30); ahead of tony-dell restic window.'
+
 - id: set-lowvol-paper
   name: SET lowvol paper ledger — daily mark + monthly rebalance (PIT bottom-quintile Parkinson-vol basket vs SET50)
   host: tony_dell
@@ -10319,6 +10286,113 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     remembering to audit — first audit already showed ZT12_stop era
     decay (2016-25 +1.07%/trade vs <=2005 +7.14%) that full-history
     means hide. Advisory only.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:20:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier (2026-12-19): dispatch worktrees lack
+    the gitignored experiments/*/data panels — every data-touching
+    dispatch paid a 5-20min re-stage tax (primer lessons). This job
+    mirrors the canonical datasets into ~/CascadeProjects/chaba-data/
+    (<- $DATA_DIR for dispatch sessions) so worktrees consume read-only
+    instead of re-fetching. MIRROR semantics (--delete, NOT the
+    additive durability replica — OPS-1737 owns ~/data-durability on
+    mn01 for disaster recovery; this tier is a consumption cache).
+    Legs: fdi-sector-impact/{data,catalog} from idc03 served checkout
+    (~35M, set_stocks+us_prices+news_candidates.jsonl pool), and
+    gold-thb-usd-causality/data from LOCAL tony-dell exec checkout
+    (~390M excl. set50_factsheets 1.1G doc-store). Per-leg df
+    pre-flight skips datasets that don''t fit; status.json at the tier
+    root is the freshness surface. Consumer contract: docs/kb/
+    shared-data-tier.md + DATA_TIER block in dispatch_task.py.
+    condition_path guards until chaba-repo-sync lands the script
+    post-merge. Staggered 04:20-05:10 +07 across the fleet so hosts
+    don''t pull the same sources simultaneously.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:30:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. On idc03 the fdi-sector-impact legs resolve LOCALLY (this
+    host is canonical — served checkout chaba-tony-dell); gold-lab
+    pulls from tony-dell.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:40:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. con01 pulls both legs remotely (idc03 fdi + tony-dell
+    gold-lab).'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:50:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. mn01 also hosts the OPS-1737 durability replica at
+    04:10 — this tier sync at 04:50 deliberately follows it so the two
+    rsync pulls of the same sources don''t overlap.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:00:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. tony_omen pulls both legs remotely.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. idc02 root fs runs ~96% full — the per-leg df pre-flight
+    in chaba-data-sync.sh is the guard that keeps the tier from
+    tipping it over; legs skip cleanly and report in status.json.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

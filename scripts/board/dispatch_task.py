@@ -84,6 +84,42 @@ Rails: you are processing kanban card '{id}' (docs/ssot/kanban/cards/{id}.yml).
   primer harvests them into the next run's KNOWN_PITFALLS block.
 """.strip()
 
+# Shared data tier (card ops-shared-data-tier): appended for chaba-repo
+# cards only. Replaces the recurring 'worktrees lack experiments/*/data'
+# re-stage tax — the nightly chaba-data-sync job mirrors the canonical
+# gitignored datasets to ~/CascadeProjects/chaba-data on every job host
+# and devin-dispatch/claude-dispatch export it as $DATA_DIR. Keep this
+# block tight: it rides EVERY chaba dispatch prompt.
+DATA_TIER = """
+---
+DATA_TIER — shared read-only lab datasets (card ops-shared-data-tier):
+- $DATA_DIR points at this host's tier root (~/CascadeProjects/chaba-data,
+  nightly mirror of canonical gitignored data). If $DATA_DIR is unset the
+  tier isn't populated here — pull live from the canonical paths below.
+- Layout (mirrors experiment-relative paths):
+    $DATA_DIR/fdi-sector-impact/data/      SET archive (set_stocks/ 87
+      panels, us_prices/), news_candidates.jsonl pool, seen-state,
+      study outputs — canonical: idc03 served checkout
+    $DATA_DIR/fdi-sector-impact/catalog/   promoted event catalog
+    $DATA_DIR/gold-thb-usd-causality/data/ xau_usd/usd_thb/mai.csv,
+      set{,50,100}*_stocks*/, set_pit_stocks*, set-foreign-trade.csv,
+      jump_hazard_*, set_intraday/ — canonical: tony-dell exec checkout
+      (set50_factsheets/ ~1.1G doc-store NOT in tier — pull live if a
+      fundamentals study needs it)
+- READ-ONLY: never write into $DATA_DIR — outputs go to your worktree
+  data/ as usual. The nightly --delete mirror will drop stray writes.
+- Wiring: scripts taking --data/--data-dir args get the tier path
+  directly (e.g. --data "$DATA_DIR/gold-thb-usd-causality/data").
+  Scripts with hardcoded DATA=ROOT/"data" need a worktree symlink:
+  ln -sfn "$DATA_DIR/<exp>/data" experiments/<exp>/data  (data/ is
+  gitignored — safe).
+- Freshness: nightly mirror — price panels are safe-stale (<=24h, after
+  close). The news pool is <=24h stale: for TODAY's candidates pull live
+  `GET https://idc03.taila0626a.ts.net:10000/news-candidates?state=all&limit=500&offset=N`
+  into your worktree data/news_candidates.jsonl instead.
+- Runbook: docs/kb/shared-data-tier.md
+""".strip()
+
 # Appended after TASK_RAILS when the card was requeued after a failed
 # attempt (action.attempts > 0 or action.last_failure set) — the next
 # session gets the failure evidence instead of a blind re-run.
@@ -127,6 +163,8 @@ def build_task_text(card: dict, host: str, api: str,
         or f"{card.get('title','')}\n\n{card.get('note','')}"
     task = spec + "\n\n" + TASK_RAILS.format(id=card["id"], api=api)
     repo = (_act(card)).get("repo", "chaba")
+    if repo == "chaba":
+        task += "\n\n" + DATA_TIER
     primer_lines: list = []
     good_lines: list = []
     if os.environ.get("KANBAN_PRIMER", "1") != "0":
