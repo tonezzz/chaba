@@ -1,7 +1,7 @@
 id: edge-exhaust-vi-th-pit-book
 title: 'Edge-exhaustion: VI-TH book-level PIT backtest (gate rule, costs, turnover, survivorship bound)'
 column: done
-updated: 2026-12-15 16:24
+updated: 2026-12-20 02:30
 brief: vi-backtest.py proved score->return IC is PIT-clean but only tested rank-IC, not the tradable book, on a
   survivorship-biased top-80 universe. Simulate the ACTUAL vi-paper.py selector (score>=60 & px<=0.77*IV, top-quintile
   fallback, EW, quarterly, 0.4% RT) on a true PIT TH universe built from set_pit_stocks + set_constituents_pit.csv.
@@ -116,6 +116,13 @@ comms:
   text: 'pub milestone: card verified: edge-exhaust-vi-th-pit-book on idc03 — dispatch/25691215-155007-on-tony-dell-repo-experiments-
     already in origin/master (ancestor re-check after merge failure) — dispatch/25691215-155007-on-tony-dell-repo-experiments-
     already in origin/master (ancestor re-check after merge failure) — verified — auto-closed [evt-d348d068f31ddfa3]'
+- at: 2026-12-20 02:30
+  from: devin
+  text: 'data-refresh flag (from trading-donchian-overlay-book-extensions re-land, 2026-12-20): the pit:v1abs artifact
+    (book -0.2% vs bench -10.6%) was scored on the pre-refresh set_pit_stocks panel. On the refreshed tier panel
+    (files touched 2026-12-19) the same verbatim selections mark control nav-end -9.35% (cumprod -8.98%) — the book
+    looks materially worse under fresh data. If the refresh was a correction, this artifact may warrant a re-score
+    note. Evidence: docs/reports/trading-strategy-eval/donchia'
 claim:
   since: 2026-12-15 15:49
 review_kind: verify
