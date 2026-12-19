@@ -2325,6 +2325,24 @@ jobs:
     2026-12-05 (OPS-1815): --config-seed covers the litellm provider
     block this host lost in the Dec-2 rebuild — next loss self-heals
     on the hourly tick instead of needing a hand restore.'
+- id: opencode-models-sync
+  name: OpenCode models sync — provider map + profile allowlist drift check
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:53:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc02/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --config-seed %h/CascadeProjects/chaba/stacks/services/opencode/opencode.json.seed --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+  note: 'ops-opencode-lanes-mn01-omen 2026-12-20 — mn01 joined the
+    opencode-capable runner set (OPENCODE_LANES=1 drop-in); no
+    opencode-serve on this host so --serve-config is omitted (same
+    shape as the runner-map-only pass). First run created
+    ~/.config/opencode/opencode.json from --config-seed with all 56
+    routes enabled; curated to the idc02 enabled-7 set afterwards —
+    sync --write never re-enables {"disabled": true} entries. Staggered
+    :53.'
 - id: opencode-models-verify
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc02
