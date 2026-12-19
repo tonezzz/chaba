@@ -228,6 +228,7 @@ PRICE_TABLE = {
     "litellm/claude-fable-5.1": (10.0, 50.0),
     "litellm/or-claude-fable-5.1": (10.0, 50.0),
     "litellm/or-gemini-3.1-pro-preview": (2.0, 12.0),
+    "litellm/or-claude-haiku-5.5": (0.10, 0.50),
     "opencode/deepseek-v4.1-flash-free": (0.0, 0.0),
     "ollama/qwen2.5:7b-instruct": (0.0, 0.0),
 }
