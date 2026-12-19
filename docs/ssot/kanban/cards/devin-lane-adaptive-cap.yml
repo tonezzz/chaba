@@ -1,7 +1,7 @@
 id: devin-lane-adaptive-cap
 title: 'Devin lane: adaptive effective cap — decay on rate-limit brake, recover on clean hours'
 column: doing
-updated: 2026-12-19 16:38
+updated: 2026-12-19 16:40
 brief: 'Today (2026-12-18, cap=3 trial): rate-limit handling is binary — /brake arms a fleet hold (effective cap
   0) until expiry, then cap snaps back to the static BOARD_API_DEVIN_CAP. When quota is still tight this causes
   claim->limit->hold->release churn: each cycle burns a half-started dispatch and extends the outage. Desired: persistent
@@ -91,6 +91,11 @@ comms:
   from: devin
   text: 'implemented: effective_cap decays on NEW brake windows (max(1,min(live,prev)-1)), recovers +1/CLEAN_S after
     decay window, exposed in /devin-lane status; 24+305 tests green; job doc docs/ssot/jobs/kanban/2026-12-19-devin-lane-adaptive-cap.yml'
+- at: 2026-12-19 16:40
+  from: devin
+  text: 'DONE: commit 0d437b772f5 on dispatch/25691219-163037-in-scripts-board-board-api-py-. effective_cap decays
+    per NEW brake window (floor 1), +1/clean-hour recovery after BOARD_API_DEVIN_CAP_DECAY_S (5h default), exposed
+    in /devin-lane status. Tests: 24 lane-gate + 305 related board tests green. Outcome doc + job trail committed.'
 claim:
   since: 2026-12-19 16:30
   session: 25691219-163037-in-scripts-board-board-api-py-
