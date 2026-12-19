@@ -675,13 +675,19 @@ def litellm_key() -> str:
         if os.environ.get(var):
             return os.environ[var]
     for name, vars_ in (
-            ("litellm-keys.env", ("LITELLM_KEY_BENCH", "LITELLM_KEY_ADA",
-                                  "LITELLM_KEY_CHABA", "LITELLM_KEY")),
+            # var-major preference, not file order: litellm-keys.env lists
+            # LITELLM_KEY_ADA first and that key is budget-capped upstream —
+            # first-match file order handed every profile run a dead key
+            # (2026-12-19 s2-pilot: five provider.invalid-request 422s).
+            # Prefer BENCH/CHABA; ADA is the last resort (SEC-0081).
+            ("litellm-keys.env", ("LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA",
+                                  "LITELLM_KEY", "LITELLM_KEY_ADA")),
             ("litellm-chaba.env", ("LITELLM_KEY",))):
         f = Path.home() / ".config" / "secrets" / name
         if f.is_file():
-            for line in f.read_text().splitlines():
-                for var in vars_:
+            lines = f.read_text().splitlines()
+            for var in vars_:
+                for line in lines:
                     if line.startswith(var + "="):
                         return line.split("=", 1)[1].strip() \
                             .strip('"').strip("'")
