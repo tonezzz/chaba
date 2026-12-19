@@ -1,7 +1,7 @@
 id: ops-executor-capability-floor
 title: 'Executor-capability routing floor: repo-code specs can''t route to small executors + zero-commit retry re-routes
   up a tier'
-column: backlog
+column: doing
 updated: 2026-12-19 16:15
 brief: 'OPS-2658 was routed to kk_mac_local/qwen3:8b for a repo-coding task -> 1.9k tokens, zero commits. Fix at
   two points: classify-time floor + retry-time re-route.'
@@ -52,11 +52,14 @@ spec: 'Evidence (2026-12-19): lab-database-catalog dispatch executor=kk_mac_loca
   routing decisions.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797671643
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-19 16:14
   from: chaba
@@ -80,4 +83,9 @@ comms:
 - at: 2026-12-19 16:15
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:15
+  from: tony-omen
+  text: claimed
 ref: OPS-2691
+claim:
+  since: 2026-12-19 16:15
