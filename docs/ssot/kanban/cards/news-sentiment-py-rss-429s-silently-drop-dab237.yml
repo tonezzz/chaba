@@ -1,7 +1,7 @@
 id: news-sentiment-py-rss-429s-silently-drop-dab237
 title: 'news_sentiment.py: RSS 429s silently drop whole sentiment days — add retry/backoff + failure alerting'
 column: doing
-updated: 2026-12-19 17:11
+updated: 2026-12-19 17:12
 brief: 'Live evidence 2026-12-19: gold-thb-usd-lab 06:30 run on tony-dell logged HTTP 429 Too Many Requests for
   ALL three assets (xau/thb/set) -> no sentiment rows written, chain continued silently. The three Google News RSS
   feeds are fetched back-to-back with zero retry; a missed day can never be backfilled (RSS snapshot). xau csv already
@@ -117,6 +117,13 @@ comms:
     on idc02 has been failing (connection refused) since ~12; [timer-alert-idc03-chaba-bge-education-shadow] done:
     root cause documented in ca; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs;
     Scorecard reports embed full fundamentals (equity/shares/hist'
+- at: 2026-12-19 17:12
+  from: devin
+  text: 'no-op: spec already satisfied upstream — dispatch 25691219-143933 implemented fetch_headlines_retry (initial+3
+    tries, 5/20/60s backoff+jitter, 429/5xx/transport only), 2-5s asset stagger + 1s feed gap, news_sentiment_fetch_status.json
+    sentinel + ONE chaba-admin warn event on persistent failure; merged as 235460dd (fde7f44a718), card auto-closed
+    verified 14:50. Re-verified this session: retry classifier correct on simulated 429/503/404/403/URLError/Timeout/Reset/parse
+    errors; py_compile clean. CS'
 action:
   type: dispatch
   status: running
