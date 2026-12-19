@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: doing
-updated: 2026-12-19 07:54
+column: review
+updated: 2026-12-19 08:00
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -36,7 +36,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   attempts: 1
   sweep:
     stale_running: 2026-11-27 07:59
@@ -45,34 +45,15 @@ action:
     stalled_claim: 2026-11-28 18:26
     stalled_claim_escalated: 2026-11-28 20:44
     merge_err: 2026-12-07 08:52
-  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-074618-recurring-lesson-polish-pass-q/transcript.json
-    | devin-task-20261213-074618-recurring-lesson-polish-pass-q.service: Consumed 36.023s CPU time, 327.8M memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-074158-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261219-074158-recurring-lesson-polish-pass-q.service: Consumed 1min 35.785s CPU time, 310.8M
+    memory peak, 0B memory swap peak.'
   queued_at: 1797640876
   runner: con01
   task_id: 20261219-074158-recurring-lesson-polish-pass-q
+  verified: true
 ref: OPS-1477
 comms:
-- at: 2026-12-05 07:41
-  from: chaba
-  text: 'lesson-audit 2026-12-05: 10 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
-
-    flagged:
-
-    - `lesson-0eb6ad2333e2` Object Storage — `R1:overdue`
-
-    - `lesson-338a1d77a33d` devin-metering — `R1:overdue`
-
-    - `lesson-39a1e7f3c2bb` ada-ocb staged-dispatch envelope tools — `R1:overdue`
-
-    - `lesson-493d004e1062` Info-Find Skill and DevNest Integration — `R1:overdue`
-
-    - `lesson-722f5d1724d3` kanban-processing-lanes — `R1:overdue`
-
-    - `lesson-8a5dcd4313bd` Efficient Upstream Agent Skill Adoption — `R1:ov'
-- at: 2026-12-05 07:41
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 2.69 > 0.7)'
 - at: 2026-12-05 07:41
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.71 > 1.5)'
@@ -1058,9 +1039,15 @@ comms:
     (trail doc, all 51 slug->next_review mappings) + docs/reports/lesson-audit/lesson-polish-after-2026-12-19.json
     (after-audit, polish_flagged=0 sig='''') + dispatch-outcome-20261219-074158-recurring-lesson-polish-pass-q.md
     in the dispatch worktree. Writes: 51/51 action=updated store=wiki, serial ~6-17s each, 0 retries.'
+- at: 2026-12-19 08:00
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-074158-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 08:00
+  from: chaba
+  text: ran under executor=devin provider=devin
 claim:
   since: 2026-12-19 07:41
-  session: 20261219-074158-recurring-lesson-polish-pass-q
 review_kind: verify
 note: '[verify 2026-11-27] Polish logs had landed in MDDB but audit reports conflicted; re-ran audit (0 R1/R3/R4),
   regenerated reports + lesson-polish-after-2026-11-27.json (edd946f654), posted before/after to both cards.'
