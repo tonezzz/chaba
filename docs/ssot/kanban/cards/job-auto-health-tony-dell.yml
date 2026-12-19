@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-19 16:25
+updated: 2026-12-19 18:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,14 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-16 10:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: chaba-repo-sync — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-chaba-repo-sync-rec-e4
-- at: 2026-12-16 10:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: ylg-email-sync — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-ylg-email-sync-rec-e3
 - at: 2026-12-16 11:26
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: board-statics-sync (Pull rendered board statics from idc03)
@@ -1055,5 +1047,14 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-tony_dell-nest-queue-health-rec-e59
+- at: 2026-12-19 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: data-quality-audit (Data-quality audit — cataloged datasets,
+    weekly (findings -> card comms)) — units-missing:data-quality-audit.service,data-quality-audit.timer'
+  req: jhs-tony_dell-data-quality-audit-new-e0
+- at: 2026-12-19 18:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: job-health-sweep — was failing (timer-no-next-elapse), now green.'
+  req: jhs-tony_dell-job-health-sweep-rec-e1
 action:
   status: done
