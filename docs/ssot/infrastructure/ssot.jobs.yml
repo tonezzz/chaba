@@ -8231,7 +8231,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:50:00'
   persistent: true
   timeout: 25m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true; .venv/bin/python ../fdi-sector-impact/research/fetch_set_margin_accounts.py --latest 1 || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true"
   note: 'thai-assets-lab-data-integration — daily upsert of Thai asset
     series into the lab data dir: KAsset mutual-fund NAV (K-FIXED-A,
     K-WPBALANCED — nav/offer/bid + nav_total_thb AUM proxy; mutual
@@ -8245,16 +8245,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     siamchart only. First run on a wiped data dir bootstraps SET
     history from the ~102MB full archive (hence the 25m timeout;
     normal runs are ~1min). Analysis on demand:
-    experiments/gold-thb-usd-causality/analyze_thai.py.
-    2026-12-19 (card lab-book-advisory-overlay): second step accrues
-    SET margin-accounts Table-1 — fetch_set_margin_accounts.py
-    --latest 1 upserts the newest monthly file into
-    experiments/fdi-sector-impact/data/set_margin_{pledged,credit}_
-    monthly.csv (idempotent; monthly file lands within a day of
-    publication). Feeds the My-Portfolio Advisory margin-coverage
-    line. Runs under the gold-lab .venv (openpyxl for .xlsx). Install
-    after merge + repo-sync: render-jobs.py --host tony_dell --ids
-    thai-assets-lab then jobs-units-converge.'
+    experiments/gold-thb-usd-causality/analyze_thai.py.'
 - id: portfolio-morning-advice
   name: Portfolio morning advice — per-asset snapshot -> Education:Portfolio-Morning-Review
   host: tony_dell
@@ -8671,13 +8662,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (position/watch/costbasis) into Education:My-Portfolio via
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
-    x spot FX -> THB approx; cash/untracked assets excluded.
-    2026-12-19 (card lab-book-advisory-overlay): render() now appends
-    an == Advisory == section from live/advisory.py — gold watch_state
-    verbatim + floor distance, SET foreign-flow fz12/fz24 regime label,
-    margin Table-1 coverage trend; per-source stale flags, context not
-    advice, inside the same sha1 change hash. No new timer — rides
-    this job.'
+    x spot FX -> THB approx; cash/untracked assets excluded.'
 - id: settrade-email-sync
   name: TNS settlement-alert sync — Hotmail -> SET live positions
   host: tony_dell
@@ -10202,6 +10187,41 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     id) — live-proc gating + pressure escalation are host-agnostic.
     JOB_PATTERNS gained opencode* for the opencode CLI scratch dir.
     Reports -> reports/tmp-reaper/latest.json on idc03.'
+
+- id: data-durability-sync
+  name: Data durability replica — pull gitignored datasets to mn01 second copy
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:10:00'
+  persistent: true
+  timeout: 2h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/data-durability-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/data-durability-sync.sh
+  note: 'Card ops-data-durability-rsync (2026-12-19, evidence OPS-1731 /
+    lab-data-asset-catalog): every interesting dataset is gitignored,
+    single-host, single-copy — fleet restic covers only the rebuild set
+    (~/.config, ~/.local, ~/.ssh), NOT ~/gold-eval, ~/bank-harvest,
+    ~/set-eval or experiments/*/data. Pull model ON mn01 (idle: load
+    ~0.6/4core, 115G free vs idc02 30G@90%): rsync -az over ssh tailnet
+    from tony-dell + idc03 served checkout into ~/data-durability/
+    <host>/<path>/. ADDITIVE only — no --delete anywhere (durability
+    copy must survive upstream deletions; no leg is a pure cache).
+    Legs: tony-dell gold-eval/ (YLG book+watch+paper, confidential),
+    bank-harvest/ (kasset+cash ledgers+txns.db, confidential), set-eval/,
+    gold-thb-usd-causality/data/ (~1.4G panels+SET50 factsheets);
+    idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}/ (SET
+    archive, us_prices, news_candidates GDELT pool) + data/ (vi-*,
+    etoro). Global deny-list excludes *.env/*secret*/*credential*/*.pem/
+    *.key/id_* — secrets never leave source. Steady-state ~minutes;
+    first run ~1.6G. status.json at dest root is the freshness surface.
+    condition_path guards until chaba-repo-sync lands the script
+    post-merge (vi-scoreboard-weekly precedent). Restore = reverse
+    rsync pull — runbook docs/ssot/jobs/ops/2026-12-19-data-durability-rsync.yml.
+    04:10 +07 sits between ada-standby-sync (03:16)/mn01-canary (03:30)
+    and fleet-restic-backup (05:30); ahead of tony-dell restic window.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
