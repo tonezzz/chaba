@@ -1,7 +1,7 @@
 id: job-run-wrapper-marks-successful-jobs-fa-98dc01
 title: job-run wrapper marks successful jobs failed when mddb post errors
-column: doing
-updated: 2026-12-19 13:34
+column: done
+updated: 2026-12-19 13:35
 priority: medium
 spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
   but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
@@ -132,7 +132,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797650237
   lane: free_lane
   lane_source: kw
@@ -153,6 +153,10 @@ action:
   task_id: 20261219-132846-2026-12-18-observation-during-
   sweep:
     stale_running: 2026-12-19 13:34
+  verified: true
 claim:
   since: 2026-12-19 13:28
-  session: 20261219-132846-2026-12-18-observation-during-
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 13:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-132846-2026-12-18-observation-during-.md
