@@ -79,6 +79,27 @@ Rails: you are processing kanban card '{id}' (docs/ssot/kanban/cards/{id}.yml).
   those checks, say so in the outcome — kanban-act holds the card in
   review until the timer is actually active, and jobs-render-drift.py
   FAILs daily on declared-but-uninstalled units.
+- Spec coverage is part of done (card dispatch-closeout-spec-coverage-
+  gate): merge-sweep/kanban-act hold any verified card whose outcome
+  doc declares spec items not-done/partial, and auto-card the gap.
+  Your dispatch-outcome doc MUST carry a spec_coverage block BEFORE the
+  lessons: list — one entry per spec requirement (phase, bullet,
+  deliverable), each marked done|partial|not-done with a one-line note:
+
+      spec_coverage:
+        - item: "<spec requirement>"
+          status: done|partial|not-done
+          note: "<evidence pointer or why not>"
+
+  Declare honestly — 'not-done' is not a failure, it keeps the card
+  open with the remainder named instead of silently closing it. If this
+  dispatch only covers part of the card's spec, say so per-item; do NOT
+  mark uncovered items done.
+- Multi-phase cards: if the spec enumerates phases/steps and this task
+  only covers some of them, the uncovered phases belong in spec_coverage
+  as not-done — the sweep cards the remainder automatically. (Card
+  creators: prefer splitting multi-phase work into per-phase cards
+  upfront — one card per phase closes cleanly.)
 - End your dispatch-outcome doc with a `lessons:` list — 0-5 short
   gotcha lines (one `- ` item each; `lessons: []` if none). The dispatch
   primer harvests them into the next run's KNOWN_PITFALLS block.

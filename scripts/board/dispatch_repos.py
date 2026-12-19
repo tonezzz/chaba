@@ -3838,6 +3838,101 @@ def _outcome_lesson_lines(text: str) -> list:
     return out
 
 
+# spec_coverage status vocabulary (card dispatch-closeout-spec-coverage-
+# gate): the outcome doc declares each spec item done|partial|not-done.
+# Anything not in the done-set counts as uncovered — an unknown or
+# missing status fails toward holding the card, never toward closing.
+_COV_DONE = {"done", "complete", "completed", "finished", "yes",
+             "true", "ok", "delivered"}
+_COV_PARTIAL = {"partial", "wip", "in-progress", "in_progress",
+                "started"}
+
+
+def _cov_status(raw) -> str:
+    s = str(raw or "").strip().lower().replace("_", "-")
+    if s in _COV_DONE:
+        return "done"
+    if s in _COV_PARTIAL:
+        return "partial"
+    return "not-done"
+
+
+def outcome_spec_coverage(text: str) -> dict | None:
+    """Parse the `spec_coverage:` block of a dispatch-outcome doc.
+
+    Contract (TASK_RAILS): the doc carries a YAML block
+
+        spec_coverage:
+          - item: "<spec requirement>"
+            status: done|partial|not-done
+            note: "<evidence / why not>"
+
+    before the trailing `lessons:` list. Returns
+    {"items": [{item,status,note}], "uncovered": [item,...]} or None
+    when the doc declares no coverage (missing/empty/malformed block —
+    callers decide whether an undeclared spec needs coverage). String
+    list items get a last-':' status split so `- "equity funnel:
+    not-done"` degrades gracefully; items with no recognizable status
+    count as not-done."""
+    if not text:
+        return None
+    lines = text.splitlines()
+    start = -1
+    for i, ln in enumerate(lines):
+        if re.match(r"^\s*spec[_ -]?coverage\s*:\s*(?:#.*)?$",
+                    ln, re.I):
+            start = i
+            break
+    if start < 0:
+        return None
+    block = []
+    for ln in lines[start:]:
+        if block and re.match(r"^\s*```", ln):
+            break
+        # a new top-level key (lessons:) or a markdown heading ends the
+        # block; '- ' items and indented lines continue it
+        if block and re.match(r"^[A-Za-z_][\w.-]*\s*:", ln):
+            break
+        if block and re.match(r"^#{1,6}\s", ln):
+            break
+        block.append(ln)
+    try:
+        import yaml as _yaml
+        data = _yaml.safe_load("\n".join(block)) or {}
+    except Exception:
+        return None
+    raw = data.get("spec_coverage") if isinstance(data, dict) else None
+    if raw is None and isinstance(data, list):
+        # doc fragment started mid-block — treat the list itself as items
+        raw = data
+    if not isinstance(raw, list) or not raw:
+        return None
+    items = []
+    for ent in raw:
+        if isinstance(ent, dict):
+            item = str(ent.get("item") or ent.get("spec")
+                       or ent.get("name") or "").strip()
+            status = _cov_status(ent.get("status"))
+            note = str(ent.get("note") or ent.get("evidence") or "")
+        elif isinstance(ent, str):
+            item, _, st = ent.rpartition(":")
+            item, st = item.strip(), st.strip()
+            if not st or not item:
+                item, st = ent.strip(), ""
+            status = _cov_status(st)
+            note = ""
+        else:
+            continue
+        if item:
+            items.append({"item": item[:300], "status": status,
+                          "note": note[:300]})
+    if not items:
+        return None
+    return {"items": items,
+            "uncovered": [i["item"] for i in items
+                          if i["status"] != "done"]}
+
+
 def _session_outcome_texts(s: dict) -> list:
     """dispatch-outcome*.md content belonging to THIS session only —
     untracked files in a live worktree plus names the session's own

@@ -269,6 +269,16 @@ def gate_hold_reason(c: dict) -> str | None:
         if pend:
             return (f"answered apply request {pend} — approved apply "
                     "has no observed execution (needs triage)")
+        # spec-coverage gate (dispatch-closeout-spec-coverage-gate):
+        # same hold merge-sweep's drain applies — a verified card whose
+        # outcome doc declares uncovered spec items (or can't prove
+        # coverage on a multi-item spec) never auto-closes here either
+        try:
+            cov = ms.spec_coverage_hold_reason(c)
+        except Exception:
+            cov = ""
+        if cov:
+            return cov
     return None
 
 
