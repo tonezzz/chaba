@@ -1,7 +1,7 @@
 id: board-api-outbox-corrupt-quarantine
 title: 'board-api commit-outbox: quarantine permanently-failing files instead of retrying forever'
 column: doing
-updated: 2026-12-19 20:35
+updated: 2026-12-19 20:37
 brief: 'Live bug verified 2026-12-19 ~18:53 ICT on idc03: 4 corrupt files in the board-api commit outbox throw ''Expecting
   value: line 1 column 1 (char 0)'' every sweep — ~120 stderr lines/30min, forever. The writes they carried are
   silently stuck.'
@@ -96,6 +96,13 @@ comms:
     quarantine to <outbox>/dead/ preserving bytes, one loud stderr line + one /inbox alert per file; selftest covers
     quarantine+reset paths and passes. Live: all 4 idc03 files were 0-byte stubs (junk, no pending writes) — manually
     moved to dead/ at 20:35 ICT, journal quieting now.'
+- at: 2026-12-19 20:37
+  from: devin
+  text: 'DONE: commit f8e3b4cd47e on dispatch branch — per-file failure counter (BOARD_API_OUTBOX_FAIL_LIMIT=5)
+    -> quarantine to <outbox>/dead/ preserving bytes + one stderr line + one /inbox alert per file; success resets
+    counter; selftest covers quarantine/alert/reset and passes. Live: all 4 idc03 files were 0-byte stubs (junk,
+    nothing to recover) — moved to dead/ at 20:35 ICT; journal verified quiet (0 sweep errors post-move). Outcome
+    doc: dispatch-outcome-25691219-203033-in-scripts-board-board-api-py'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 20:29
