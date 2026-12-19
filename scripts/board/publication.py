@@ -1303,6 +1303,13 @@ class Outbox:
     def pending_count(self) -> int:
         return len(self._pending())
 
+    def due_count(self) -> int:
+        """Pending entries whose next_at backoff has elapsed — the real
+        wedge signal (not-yet-due retries are normal)."""
+        now_e = time.time()
+        return sum(1 for e in self._pending()
+                   if float(e.get("next_at") or 0) <= now_e)
+
 
 # --- orchestration ----------------------------------------------------------
 
