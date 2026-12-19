@@ -1,0 +1,23 @@
+id: ops-idc02-litellm-config-divergence
+title: idc02 litellm gateway reads untracked live config diverged from repo
+column: backlog
+updated: 2026-12-19 10:08
+priority: medium
+tags:
+- infra
+- idc02
+- config-drift
+spec: 'The litellm.service quadlet on idc02 mounts ~/.config/litellm/config.yaml, NOT stacks/idc02/litellm/config.yaml
+  from the repo. The live file has accumulated uncommitted drift (consult-lane OpenRouter repoints, _05-only flash-free
+  group, or-claude-haiku-5.5 leg, GEMINI_FREE_KEYS_06 leg) while repo commits (dbc934961dc, 6ba24e8cb13) recorded
+  intent only. Consequence: repo commits are not deployable records; every model/key change is a manual live edit
+  + systemctl --user restart litellm + probe, and repo-vs-live diffs are invisible until something breaks. Fix:
+  pick one source of truth — either ansible-deploy ~/.config/litellm/config.yaml from the repo file (stacks/idc02/litellm/),
+  or commit the live file back and add a periodic diff-check job alerting on divergence. Host-hygiene rules (docs/kb/host-hygiene-rules.md)
+  require repo+restart changes to be declared; current state violates the spirit. Done when a config change can
+  be made once and verified deployed, with drift detectable.'
+ref: SYS-1746
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api

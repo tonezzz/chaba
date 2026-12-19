@@ -1,0 +1,21 @@
+id: ops-shadow-runs-disk-cap
+title: evals/shadow/runs grew to 74GB, filled idc02 disk, killed lane runs
+column: backlog
+updated: 2026-12-19 10:08
+priority: medium
+tags:
+- dispatch
+- opencode-lane
+- infra
+spec: '2026-12-19: idc02 root disk hit 100% because evals/shadow/runs accumulated 83 worktrees ~1.6GB each (74GB
+  total). shadow_eval clean reclaimed 72G but nothing prevents regrowth; recent S0 fixture deaths with failure=missing_artifact
+  were partly caused by worktrees unable to materialize, masquerading as model failures and burning qualification
+  epochs. Done: (a) scheduled cleanup (systemd timer or shadow_eval clean in a daily job) keeping last N runs or
+  X GB, (b) optionally a pre-flight disk-free check in lane_gate s0-run / shadow_eval run that refuses below a threshold
+  with a clear error, (c) consider pruning wt/ subdirs post-verify while keeping artifacts+verdicts (the 1.6GB is
+  mostly the worktree, not the evidence).'
+ref: OPS-1747
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api
