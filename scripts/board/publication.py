@@ -925,6 +925,13 @@ class WikiLessonSink(MediaWikiSink):
             f"|updated={meta.get('updated', ev['occurred_at'][:10])}",
             f"|no_th={'1' if meta.get('no_th') else ''}",
             f"|event_id={ev['event_id']}",
+            # Optional rich-docs slots (card
+            # wiki-rich-docs-standard-charts-media): meta.diagram /
+            # meta.chart carry wikitext (e.g. {{#mermaid:…}},
+            # [[File:Chart-….svg]]) rendered by Template:Education when
+            # present. Empty params emit nothing — old events unchanged.
+            f"|diagram={meta.get('diagram') or ''}",
+            f"|chart={meta.get('chart') or ''}",
             "}}", "",
             body, "",
         ]

@@ -1050,11 +1050,13 @@ class BoardApiWiringTest(PubTestBase):
         self._saved = {k: getattr(m, k) for k in
                        ("wp_api", "PUB_STATE_DIR", "PUB_TG_URL",
                         "WIKI_ENV_FILE", "WIKI_API_CALL",
+                        "WIKI_UPLOAD_CALL",
                         "_wiki_login", "_wiki_api_call")}
         m.PUB_STATE_DIR = self.tmp / "pub-state"
         m.PUB_TG_URL = "http://127.0.0.1:1/send"   # closed port
         m.WIKI_ENV_FILE = self.tmp / "no-wiki.env"  # absent by default
         m.WIKI_API_CALL = None
+        m.WIKI_UPLOAD_CALL = None
 
     def tearDown(self):
         for k, v in self._saved.items():
@@ -1634,6 +1636,133 @@ class BoardApiWiringTest(PubTestBase):
             self.assertIn("markers", str(e))
         else:
             raise AssertionError("expected markers ValueError")
+
+    def test_wiki_page_panel_templates_allowed(self):
+        # card wiki-rich-docs-standard-charts-media: the Panel UI
+        # templates from wiki-panel-ui-standard.md §3 are writable via
+        # the door — pinned names, not a generic Template: backdoor.
+        self._wiki_env()
+        calls = []
+        self._fake_wiki_api(calls)
+        for t in ("Template:Panel", "Template:PanelChart",
+                  "แม่แบบ:Panel"):
+            r = self.ba.do_wiki_page(
+                {"title": t, "wikitext": "<div>{{{body|}}}</div>"},
+                "devin")
+            self.assertEqual(r["action"], "success")
+        # an unlisted Template: name is still refused
+        try:
+            self.ba.do_wiki_page(
+                {"title": "Template:Vandal", "wikitext": "x"}, "devin")
+        except ValueError as e:
+            self.assertIn("not allowed", str(e))
+        else:
+            raise AssertionError("expected template refusal")
+
+    def _fake_wiki_upload_api(self, calls, state=None):
+        """_wiki_api_call fake covering login + the imageinfo readback
+        do_wiki_upload runs after action=upload."""
+        if state is None:
+            state = {}
+
+        def fake(params, post=False):
+            calls.append((dict(params), post))
+            if params.get("type") == "login":
+                return {"query": {"tokens": {"logintoken": "lt"}}}
+            if params.get("action") == "login":
+                return {"login": {"result": "Success"}}
+            if params.get("meta") == "tokens":
+                return {"query": {"tokens": {"csrftoken": "ct"}}}
+            if params.get("prop") == "imageinfo":
+                size = state.get("size", 0)
+                return {"query": {"pages": {"50": {
+                    "pageid": 50, "title": "File:X.svg",
+                    "imageinfo": [{"size": size,
+                                   "mime": "image/svg+xml",
+                                   "url": "https://wiki.example/x.svg"}]}}}}
+            return {}
+        self.ba.WIKI_API_CALL = fake
+
+    def test_wiki_upload_success(self):
+        self._wiki_env()
+        calls = []
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+        state = {"size": len(svg)}
+        self._fake_wiki_upload_api(calls, state=state)
+        ups = []
+        self.ba.WIKI_UPLOAD_CALL = lambda params, fn, data: (
+            ups.append((params, fn, data))
+            or {"upload": {"result": "Success"}})
+        r = self.ba.do_wiki_upload(
+            {"filename": "Chart-Test.svg", "text": svg.decode(),
+             "description": "test chart"}, "devin")
+        self.assertEqual(r["file_title"], "File:Chart-Test.svg")
+        self.assertEqual(r["size"], len(svg))
+        params, fn, data = ups[0]
+        self.assertEqual(params["action"], "upload")
+        self.assertEqual(params["filename"], "Chart-Test.svg")
+        self.assertEqual(params["token"], "ct")
+        self.assertEqual(data, svg)
+        # File: prefix in the request is normalized, not doubled
+        calls.clear()
+        ups.clear()
+        state["size"] = len(svg)
+        r = self.ba.do_wiki_upload(
+            {"title": "File:Chart-Test2.svg", "content_b64":
+             __import__("base64").b64encode(svg).decode()}, "devin")
+        self.assertEqual(r["file_title"], "File:Chart-Test2.svg")
+        # byte-identical re-upload -> result Warning + warnings dict
+        # carrying nochange (real MediaWiki shape, verified live
+        # 2026-12-19) — still verified by the imageinfo readback
+        calls.clear()
+        ups.clear()
+        self.ba.WIKI_UPLOAD_CALL = lambda params, fn, data: {
+            "upload": {"result": "Warning",
+                       "warnings": {"exists": "Chart-Test3.svg",
+                                    "nochange": {"timestamp": "t"}}}}
+        state["size"] = len(svg)
+        r = self.ba.do_wiki_upload(
+            {"filename": "Chart-Test3.svg", "text": svg.decode()},
+            "devin")
+        self.assertEqual(r["file_title"], "File:Chart-Test3.svg")
+
+    def test_wiki_upload_rejects_bad_input(self):
+        self._wiki_env()
+        calls = []
+        self._fake_wiki_upload_api(calls)
+        self.ba.WIKI_UPLOAD_CALL = lambda *a: {"upload": {"result": "Success"}}
+        for body in (
+                {"filename": "Reports:x.png", "text": "x"},
+                {"filename": "evil.php", "text": "x"},
+                {"filename": "noext", "text": "x"},
+                {"filename": "x.svg"},                      # no content
+                {"filename": "x.svg", "content_b64": "!!!"},
+                {"filename": "a\nb.svg", "text": "x"}):
+            try:
+                self.ba.do_wiki_upload(body, "devin")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"{body} should be refused")
+        self.assertFalse(calls)   # nothing reached the wiki
+
+    def test_wiki_upload_readback_mismatch_fails(self):
+        # OPS-2450 analog: upload Success but stored size differs ->
+        # loud upstream failure, not 'success'.
+        self._wiki_env()
+        calls = []
+        state = {"size": 999}
+        self._fake_wiki_upload_api(calls, state=state)
+        self.ba.WIKI_UPLOAD_CALL = lambda *a: {
+            "upload": {"result": "Success"}}
+        try:
+            self.ba.do_wiki_upload(
+                {"filename": "Chart-Bad.svg",
+                 "text": "<svg></svg>"}, "devin")
+        except self.ba.UpstreamError as e:
+            self.assertIn("size mismatch", str(e))
+        else:
+            raise AssertionError("expected UpstreamError")
 
     def test_report_wp_read_modes(self):
         posts = []
