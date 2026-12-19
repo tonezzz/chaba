@@ -1,0 +1,30 @@
+id: news-sentiment-py-rss-429s-silently-drop-dab237
+title: 'news_sentiment.py: RSS 429s silently drop whole sentiment days — add retry/backoff + failure alerting'
+column: backlog
+updated: 2026-12-19 14:35
+brief: 'Live evidence 2026-12-19: gold-thb-usd-lab 06:30 run on tony-dell logged HTTP 429 Too Many Requests for
+  ALL three assets (xau/thb/set) -> no sentiment rows written, chain continued silently. The three Google News RSS
+  feeds are fetched back-to-back with zero retry; a missed day can never be backfilled (RSS snapshot). xau csv already
+  shows gaps (missing 2026-12-15, 12-16). Found during USD/THB sentiment wiring session; full weakpoint list in
+  docs/reports/usd-thb-sentiment-wiring-weakpoints-2026-12-19.md'
+priority: high
+tags:
+- lab
+- news-sentiment
+- data-quality
+- gold
+spec: 'In experiments/gold-thb-usd-causality/news_sentiment.py: (1) wrap fetch_headlines per asset with retry —
+  e.g. 3 attempts, exponential backoff 5s/20s/60s + small jitter, and stagger asset fetches (~2-5s apart) since
+  simultaneous hits likely trigger the 429; (2) on persistent failure, emit a WARN that reaches monitoring — stderr
+  is not enough (job exits 0); consider posting an ops-event/MDDB note or writing a sentinel file the watchdogs
+  check; (3) do NOT change the CSV schema or scorer. Done-when: a simulated/observed 429 day either recovers via
+  retry or produces a visible alert; card comms note the change.'
+ref: OPS-2677
+comms:
+- at: 2026-12-19 14:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
