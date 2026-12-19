@@ -1098,6 +1098,62 @@
     "Plan block added 2026-12-19 by card trading-tg-report-trendline-integration — the generic daily_loop plan_declared builder renders it with zero new Python; no bespoke adapter while the phase-2 gate stays closed.",
     "Phase-1 2026-12-19 (card trading-trendline-god-family-phase1-score): T1/T2 produced NO contract survivor (T1 weak-incubate only, T2 rejected) — phase-2 gate remains CLOSED; 0 variants scored; frozen canonical definition stands for any future re-freeze."
    ]
+  },
+  {
+   "id": "donchian-overlay",
+   "name": "Donchian Trend Flat-Gate Overlay on Incubate-Paper Books (sector-mom12, mai-dual-momentum)",
+   "wave": 2,
+   "status": "incubate-paper",
+   "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-on-incubate-books): 8 cells, verdicts 4 incubate-forward / 4 reject / 0 candidate. Hypothesis PARTIALLY confirmed on the idx-set100 gate only: mark-only + basket-n55 keep 62-81% of return while cutting maxDD 14-17pp and lifting Sharpe +0.05-0.07 (mark-only h2 flips +18.5%/+22.7% vs base -3.7%); n55 dominates n120 throughout. idx-mai gate REJECTED (redundant on self-timing dual-mom, Sharpe down); O3 per-name cohort Donchian reject (degenerate -1.73% incumbent, NW-t insignificant). O3 ran under a broader promise rule than the registered >=90%/10pp trigger — deviation flagged in scorecard JSON o3 block. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-2026-12-19.{md,json}",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equity-overlay",
+   "primary_horizon": "H1-month-to-H2-weeks",
+   "edge_hypothesis": "Phase-1 T1 showed the classic trend signature — no return excess vs buy-hold but systematic ~40-60% maxDD reduction (basket-ew n120-low20 Sharpe 0.31 vs bench 0.18). Reframed as a RISK OVERLAY: gate incumbent incubate-paper books flat when the relevant index's Donchian state is off. The overlay only needs to preserve most incumbent return while cutting drawdown — it is not required to beat buy-hold outright.",
+   "family": "trendline-god-family",
+   "parent_card": "trading-donchian-overlay-on-incubate-books",
+   "parent_program_card": "trading-trendline-god-family",
+   "universe": {
+    "gate_indexes": {
+     "idx-set100": "set100.csv (^SET100) daily OHLC close — price-return index; gates the sector-mom12 book (O1)",
+     "idx-mai": "mai.csv (^MAI) daily OHLC close — price-return index; gates the mai-dual-momentum book (O2); MAI not tradable, signal-quality overlay evidence"
+    },
+    "books": {
+     "sector-mom12-mark-only": "BoP (lag=1 PIT) fine-sector mom12 top-tercile EW + regime6m gate — canonical mark-only book, regime_overlay_eval.sector_panels/sector_book/sector_run machinery; base reproduces +362.7%/Sharpe 0.56 evidence",
+     "sector-mom12-stock-basket": "daily stock-level basket ledger docs/reports/trading-strategy-eval/sector-mom12/ledger_sector_basket_daily.csv (+339.4%/Sharpe 0.59) — the tradeable expression; gate applied to its daily net returns",
+     "mai-dual-momentum": "canonical live dual-mom (mom6m>0 & thb6m<0 entry, exit px<sma200, 0.15%/side) regenerated via score_wave1.load_mai+run_mai to data end"
+    }
+   },
+   "exact_rules": {
+    "source": "experiments/trading-strategy-eval/donchian_overlay_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run — register-before-score rule)",
+    "gate_definition": "gate_t = position series from trendline_eval.donchian_position(close, entry_n, 'donchian-low-20', m=20) on the gate index close — the frozen T1 state machine VERBATIM (entry: close_t > max(close_{t-entry_n..t-1}); exit: close_t < min(close_{t-20..t-1}); re-entry allowed, no cooldown, max one position). entry_n in {120, 55} = the T1 n120-donchian-low-20 and n55-donchian-low-20 cells. Indicators causal (bars <= t only; transition at close t conditions the next period).",
+    "gate_warmup": "state machine runs over FULL index history (start=None) so the gate reflects actual trend state when each incumbent book starts — no artificial flat warmup inside the scored window; still strictly causal",
+    "gate_semantics": "flat-gate only: gated exposure = book exposure AND gate_on; the overlay can force FLAT but can never add exposure beyond the incumbent's own rules",
+    "o1_mark_only": "monthly book: at each month-end decision date d, invest = (top-tercile mom12 nonempty) AND regime_up(SET mom6>0) AND gate_on(d); cost 0.15% x |dw| on group weights exactly like set_sector_paper/ssp.run (full exit = turnover 1.0, re-entry = full buy) — regime_overlay_eval.sector_run accounting",
+    "o1_stock_basket": "daily: gated_net_ret_t = base_net_ret_t x gate_{t-1} - 0.0015 x |gate_t - gate_{t-1}| x invested_t (regime_overlay_eval.apply_daily_w convention; book's own turnover costs stay inside base_net_ret; overlay cost fires only on gate flips while the book is invested)",
+    "o2_mai": "daily: same apply_daily_w convention on the canonical dual-mom ledger; invested_t = book pos LONG for leg t->t+1; gate on mai.csv close",
+    "o3_optional": "basket-ew expression gated by its own cohort Donchian (per-name trend exit inside the monthly cohort) — CONDITIONAL: scored only if O1/O2 show promise (>=1 gated variant preserves >=90% of base total return while cutting maxDD >=10pp); else recorded not-run with reason",
+    "cost_model": "0.15%/side per |dw| — mark-only via group-weight turnover, daily books via apply_daily_w overlay-cost convention; identical to incumbent cost conventions",
+    "point_in_time": "sector book BoP lag=1 membership (set_pit_stocks raw + set_pit_sectors snapshot, bounded caveat carried); MAI index signal-quality only; gate uses only index closes <= decision date",
+    "window": "each incumbent's native scored window, hard-capped 2026-12-18 (last trading day before declared holdout); sector mark-only 2007-01->last month-end <= cap, basket daily 2007-01-03->2026-12-14 (ledger end), MAI 2015-06->2026-12-18 (regenerated to cap)",
+    "split_half": "sign check at 2021-01-01 on gated-vs-base return",
+    "stats": "gated vs ungated incumbent on identical windows: return delta, maxDD delta, Sharpe delta, time-in-market; Newey-West t lag 5 on overlay-minus-base return diff (daily freq for daily books, monthly freq for mark-only); deflated_sharpe.py vs trials.cumulative at each cell's ordinal",
+    "holdout": "insample evidence capped 2026-12-18; forward holdout 2026-12-19 -> 2027-06-30 untouched (accrues by re-score for any survivor)"
+   },
+   "scored_variants_inventory": "6 canonical cells: O1 x4 (n120-low20 + n55-low20 gates x {mark-only, stock-basket}) + O2 x2 (n120-low20 + n55-low20 on mai-dual-momentum). O3 conditional +2 (basket-ew cohort Donchian n120/n55) only if O1/O2 show promise. Each scored parameterization increments cumulative_scored_variants from 1151.",
+   "plan": {
+    "cadence": "daily-close gate state; monthly decisions for mark-only book, daily for basket/MAI books",
+    "gate_inputs": ["set100.csv close", "mai.csv close"],
+    "entry_text": "book invests only when incumbent rules AND Donchian gate state = long",
+    "exit_text": "gate flat when index close < prior-20d closing low while in a position; re-enter on prior-Nd closing-high breakout (N in {120,55})",
+    "review_note": "research-only overlay study; verdicts reject/incubate-forward/candidate per variant; survivors noted on parent card trading-trendline-god-family for the tournament ledger"
+   },
+   "execution_notes": [
+    "Registered 2026-12-19 under card trading-donchian-overlay-on-incubate-books (OPS-2708) at phase-0 freeze — BEFORE first score per register-before-score rule.",
+    "Follow-on to trendline-god-family phase-1 (OPS-2692): T1 Donchian was not falsified but showed no return excess; this card tests the risk-overlay reframing on books that already carry an edge.",
+    "Gate reuses frozen T1 n120-donchian-low-20 / n55-donchian-low-20 cells verbatim — no new signal parameters; the only new degree of freedom is WHERE the gate sits (which is the pre-registered hypothesis).",
+    "Research-only: no live job, no paper ledger changes; overlay verdicts feed the tournament ledger on the parent card.",
+    "Scored 2026-12-19: +8 trials (ordinals 1152-1159; 6 canonical + 2 O3 exploratory under trigger deviation). Survivors for the tournament ledger: idx-set100-gated sector-mom12 mark-only (n120/n55) + stock-basket n55 — risk-overlay candidates, return-cost trade-off deferred to forward holdout."
+   ]
   }
  ],
  "multiple_testing": {
@@ -1112,12 +1168,12 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1151,
+   "cumulative_scored_variants": 1159,
    "last_census": "2026-12-18",
-   "last_increment": "trendline-god-family phase-1 (card trading-trendline-god-family-phase1-score, 2026-12-19): +32 canonical cells scored — trend-donchian 24 (6 grid x 4 expressions) + trend-regression-channel 8 (2 grid x 4); trend-donchian-index +0 dedup (shares T1 index cells); trend-pivot-trendline gated 0; declared sensitivities NOT run (no cell near promotion bar — see docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md); prior: god-session-gap-fade-revival +13",
+   "last_increment": "donchian-overlay (card trading-donchian-overlay-on-incubate-books, 2026-12-19): +8 cells scored — O1 x4 (idx-set100 n120/n55-low20 gates x {sector-mom12 mark-only, stock-basket}) + O2 x2 (idx-mai gates on mai-dual-momentum) + O3 x2 (per-name cohort Donchian on basket-ew, exploratory — registered trigger unmet, deviation flagged); verdicts 4 incubate-forward / 4 reject; prior: trendline-god-family phase-1 +32 canonical cells (trend-donchian 24 + trend-regression-channel 8); prior: god-session-gap-fade-revival +13",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
-    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at phase-1 scoring — trendline-god-family +32 CONSUMED 2026-12-19 (phase-1 scored; sensitivities remain declared-but-unrun)"
+    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at scoring — trendline-god-family +32 CONSUMED 2026-12-19 (phase-1 scored; sensitivities remain declared-but-unrun); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation; no pending pre-registrations remain)"
    }
   },
   "dsr_bar_annualized_sharpe": {
