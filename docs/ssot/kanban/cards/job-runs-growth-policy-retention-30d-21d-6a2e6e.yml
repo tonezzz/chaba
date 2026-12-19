@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
-column: backlog
-updated: 2026-12-19 16:37
+column: doing
+updated: 2026-12-19 16:52
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -143,15 +143,18 @@ comms:
 - at: 2026-12-19 16:37
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 16:52
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797672105
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261219-162122-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
     | devin-task-20261219-162122-context-2026-12-18-idc03-disk-.service: Consumed 3.317s CPU time over 3.932s wall
     clock time, 161.3M memory peak.'
@@ -162,5 +165,6 @@ action:
   result: 'exit=1 evin-task-20261219-162122-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
     | devin-task-20261219-162122-context-2026-12-18-idc03-disk-.service: Consumed 3.317s CPU time over 3.932s wall
     clock time, 161.3M memory peak.'
+  runner: tony-omen
 claim:
-  since: 2026-12-19 16:20
+  since: 2026-12-19 16:52
