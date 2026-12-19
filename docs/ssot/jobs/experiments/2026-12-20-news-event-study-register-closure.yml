@@ -1,0 +1,58 @@
+title: News-event study lane — register closure + spec verification (lab-news-event-stock-study)
+subtitle: Card lab-news-event-stock-study dispatch 25691220-033240 — lane was already built by OPS-2596/OPS-2607 increments; this run verified state and registered the hypotheses
+icon: check
+
+report:
+  status: completed
+  completed_at: "2026-12-20"
+  card: lab-news-event-stock-study
+  summary: |
+    Dispatch attempts on 2026-12-19/20 all died in ~4s on tony-omen
+    (executor=claude route, exit=1 before work) — zero-commit retries,
+    not work failures. This run on tony-dell verified the lane is
+    already fully landed on master and closed the one real spec gap:
+    idea-register entries.
+
+    Verified on master (no new code needed):
+    - Step 1 corpus+seeds: catalog/news_events_{th,us}.jsonl carries
+      Motor Expo 2026 (th-news-20261214-motor-expo-2026, bullish,
+      auto_assembly tags) + RBA gold sale (us-news-20261215-rba-gold-
+      sale, bearish, GLD/AUDUSD=X single-ticker baskets) + 3 promoted
+      FDI/BOI events.
+    - Step 2 engine: fdi-sector-impact/news_event_study.py consumes the
+      general-news catalog, augments single-ticker panels on demand,
+      emits news_event_study_{th,us}.csv + es summaries; job
+      news-event-study refreshes prices+CARs daily 06:35 on idc03.
+    - Step 3 feeds: news_event_feeds.py (13 theme + per-stock RSS ->
+      data/news_candidates.jsonl) + news_event_promote.py /
+      news_event_store.py; jobs news-event-feeds (daily 06:05),
+      news-event-rescore (monthly window-study rescore),
+      primary-source-boi (15m). Timer-alert cards auto-resolved —
+      units running clean.
+    - xau lexicon sell-side fix ALREADY on master (spec note was
+      stale): commit content landed via merge 20c441e5f47;
+      news_sentiment.py BEAR_XAU/BEAR_XAU_TH carry sell/sale/offload/
+      divest/central-bank-sell terms.
+
+    Step 4 (the actual gap): hypotheses were evaluated by dedicated
+    event-study machinery — research/event_news_study.py window study
+    (docs/reports/2026-12-16-event-news-window-study.md, NULL
+    underpowered at n=16) then GDELT backfill re-run
+    (docs/reports/2026-12-18-gdelt-backfill-event-news.md, NULL at
+    n=46 — "a verdict, not a failure") — but never registered in
+    docs/ssot/idea-register.yml. Added two entries:
+    - news-event-chatter-car (verdict-dead): chatter metrics do not
+      predict event CARs at n=46; the one p=0.016 cell is
+      multiple-comparison noise.
+    - news-event-promoted-car (screening): promoted-event sign_hit
+      lane, thin-n=5, monthly rescore accumulates; falsifiable at
+      ~30 promoted events.
+    Plus experiment_counts family news-event-study (48~ tests).
+    CAR hypotheses do not fit screens/run_screen.py plugins (pair_corr
+    etc.) — eval correctly ran through the event-study scripts, so no
+    hypotheses/*.yml config was added. Verdict NULL -> no survivors ->
+    nothing wired into set_stock_screen/overlay gates.
+
+    Gotchas:
+    - idea-register.yml flow sequences break on unquoted {th,us}
+      brace globs — quote data_needs strings containing them.
