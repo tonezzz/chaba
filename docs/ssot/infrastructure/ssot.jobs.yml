@@ -10286,7 +10286,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: Sun *-*-* 09:30:00
   persistent: true
   timeout: 20m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast/backtests/qc && D=%h/gold-eval/forecast/backtests/qc/$(date +%F).md && touch "$D" && find %h/gold-eval %h/set-eval -name "*trades*.jsonl" 2>/dev/null | while read f; do .venv/bin/python live/backtest_qc.py --trades "$f" --index data/set50.csv --live-since 2026-12-15 >> "$D" 2>>%h/gold-eval/forecast/cron.log || true; done'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast/backtests/qc && D=%h/gold-eval/forecast/backtests/qc/$(date -I).md && touch "$D" && find %h/gold-eval %h/set-eval -name "*trades*.jsonl" 2>/dev/null | while read f; do .venv/bin/python live/backtest_qc.py --trades "$f" --index data/set50.csv --live-since 2026-12-15 >> "$D" 2>>%h/gold-eval/forecast/cron.log || true; done'
   note: 'BEN-2588 / lesson-d938ec42649b institutionalized — weekly
     QC battery over every *trades*.jsonl ledger under ~/gold-eval and
     ~/set-eval via live/backtest_qc.py (added 2026-12-19 after the
