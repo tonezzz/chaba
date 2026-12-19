@@ -1,0 +1,28 @@
+id: board-api-spec-verified-field
+title: 'board-api: accept spec_verified on /card create + /card-set'
+column: backlog
+updated: 2026-12-19 18:15
+brief: 'Recurring friction (hit 3x on 2026-12-19): card_schema.py warns when spec/brief cites live infra without
+  spec_verified: YYYY-MM-DD, but neither POST /card nor POST /card-set accepts the field — every compliant card
+  needs a manual edit on the idc03 served checkout via ssh. Add spec_verified to the accepted field sets.'
+priority: medium
+tags:
+- board-api
+- ux
+spec: 'In scripts/board/board-api.py: (1) do_create / POST /card — accept optional top-level ''spec_verified'' (validate
+  YYYY-MM-DD via the same _parse_day logic in card_schema.py; reject bad format 400). (2) do_card_set / POST /card-set
+  — allow setting/clearing spec_verified via the set dict. (3) board-cli.py card + card-set subcommands — expose
+  --spec-verified flag. (4) tests: extend the board-api test suite (tests/board/) for create-with-field, bad-date
+  rejection, card-set update. (5) docs: mention in docs/kb/board-api-write-door.md if it lists mutable fields.
+
+  Verify: create a throwaway test card via tailnet API with spec_verified, confirm field lands in YAML and schema
+  warning clears; then retire/delete test card per board rules.'
+ref: KNB-2718
+comms:
+- at: 2026-12-19 18:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
