@@ -1,7 +1,7 @@
 id: tony-omen-hard-down-2026-12-19-diagnose-866ee0
 title: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
 column: backlog
-updated: 2026-12-19 13:38
+updated: 2026-12-19 13:45
 priority: high
 tags:
 - fleet
@@ -45,3 +45,10 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 13:45
+  from: devin
+  text: 'DIAGNOSIS 2026-12-19 (host never went down - uptime 12d22h, network-only event): (1) 12:44-13:42 DNS/internet
+    died while LAN+wifi stayed up - NM dropped to CONNECTED_SITE, HF download died on ''Temporary failure in name
+    resolution'', tailscale control dropped (offline ~58min). Single upstream DNS = router 192.168.2.1 + ISP v6
+    - no fallback = total outage on DNS hiccup. (2) eno1 ethernet PHY is CHRONICALLY FLAPPING: 444 carrier-changed
+    events on 12-18, 671+ today, 16.7k PCIe AER correctable RxErr s'
