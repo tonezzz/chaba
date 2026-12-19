@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-19 18:23
+updated: 2026-12-19 19:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,33 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 04:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 50 attempt(s), 50 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e14
-- at: 2026-12-15 04:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 50 attempt(s), 50 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e28
-- at: 2026-12-15 04:25
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on idc02 (7 job(s)):
-
-    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
-    2026-12-08)
-
-    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
-
-    - kk-mac-model-status: timer-no-next-elapse (consec=0, failing since 2026-12-15)
-
-    - log-shipper: timer-no-next-elapse (consec=0, failing since 2026-12-15)
-
-    - opencode-models-verify: timer-no-next-elapse (consec=0, failing since 2026-12-15)
-
-    -'
-  req: jhs-idc02-summary-2026-12-15
 - at: 2026-12-15 04:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
@@ -1033,5 +1006,18 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-kk-mac-model-status-rec-e34
+- at: 2026-12-19 19:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-ocb-eval — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-ada-ocb-eval-rec-e5
+- at: 2026-12-19 19:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e37
+- at: 2026-12-19 19:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-sync — was failing (consecutive-failures:24), now
+    green.'
+  req: jhs-idc02-opencode-models-sync-rec-e3
 action:
   status: done
