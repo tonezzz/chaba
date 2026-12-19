@@ -1,0 +1,59 @@
+id: gmail-old-mail-triage-plan
+title: Old-mail triage plan — tier A/B/C classification, sample-first backfill, digest engine
+column: backlog
+updated: 2026-12-19 14:59
+brief: '74,800 msgs total; 68,798 >1yr, 66,380 >2yr, 10,746 unread>1yr. Inbox healthy (479). Bulk is marketing/newsletters/notifications.
+  Plan: classify every sender into tier A(records)/B(reference)/C(noise) via ssot.apps.mail-triage.yml; tier C gets
+  digest-then-trash like the Netdata lane (OPS-1733 = Phase B first slice). DECISION (Tony 2026-12-19): SAMPLE-FIRST
+  backfill — produce per-sender/per-domain report for approval before any bulk trash.'
+priority: medium
+tags:
+- gmail
+- mail
+- triage
+spec: 'ASSESSMENT (measured 2026-12-19 via gmail-index count pass):
+
+  - 74,800 total; >180d: 69,695; >1yr: 68,798; >2yr: 66,380; unread>1yr: 10,746; inbox: 479.
+
+  - 2yr-boundary sender sample (2000-msg scan, /tmp/gmail-old-sample.jsonl on tony-dell, still running): dominated
+  by digitaltrends, aliexpress, medium, redditmail, quora, microsoft notices, kaggle, youtube, grammarly, aiprm,
+  clickup = tier-C noise.
+
+
+  TIERS:
+
+  - A Records (keep forever): bank statements, receipts/invoices, accounts/security, personal. Existing Archive/Finance|Work|Personal
+  labels.
+
+  - B Reference (keep, optional rollups): research/newsletters worth searching later.
+
+  - C Noise (digest -> trash): marketing digests, social, forums, expired promos, notification storms. Estimated
+  ~55-60k msgs.
+
+
+  PHASES:
+
+  A. ssot.apps.mail-triage.yml — sender-domain -> {tier, topic} rules as data (supersedes hardcoded RULES in gmail-mail-archive.py
+  over time). ~2h.
+
+  B. Generalize gmail-netdata-digest.py -> gmail-mail-digest.py: per-topic x per-cadence rollups, email+TG delivery,
+  marker labels, trash-after-digest. OPS-1733 is the first slice. ~1d.
+
+  C. BACKFILL — SAMPLE-FIRST per Tony: run per-sender/per-domain census over older_than:730d (and optionally older_than:365d),
+  produce approval report (counts, tier suggestion, sample subjects) BEFORE any trash. Then execute approved trash
+  list in overnight paced batches.
+
+  D. Steady state: daily digest job + existing archive job.
+
+
+  DONE WHEN: triage SSOT exists; sample report delivered and approved; approved tier-C mail digested+trashed; no
+  tier-A/B losses (spot-check receipts/statements survive).'
+ref: OPS-2680
+comms:
+- at: 2026-12-19 14:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
