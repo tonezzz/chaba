@@ -1,0 +1,67 @@
+id: ops-executor-capability-floor
+title: 'Executor-capability routing floor: repo-code specs can''t route to small executors + zero-commit retry re-routes
+  up a tier'
+column: backlog
+updated: 2026-12-19 16:14
+brief: 'OPS-2658 was routed to kk_mac_local/qwen3:8b for a repo-coding task -> 1.9k tokens, zero commits. Fix at
+  two points: classify-time floor + retry-time re-route.'
+priority: high
+tags:
+- ops,dispatch,routing
+spec: 'Evidence (2026-12-19): lab-database-catalog dispatch executor=kk_mac_local provider=ollama model=qwen3:8b
+  finished exit=0 in ~2min/1951 tokens, ZERO commits, merge-sweep failed, worktree GC''d — manual executor=devin
+  pin + retry needed. OPS-1741 (zero-commit auto-retry, done) retries SAME executor — deterministic re-failure for
+  capability mismatches. Field note already posted on OPS-1741 comms.
+
+
+  BUILD (scripts/board/, two points):
+
+
+  POINT 1 — CLASSIFY-TIME FLOOR:
+
+  - In the classifier/routing path (where lane+executor get stamped — find the kw/task_class logic that chose kk_mac_local):
+  add capability floor. If card spec/brief matches repo-work patterns (paths like scripts/, experiments/, docs/ssot/,
+  ansible/, systemd/ OR verbs build|implement|write|create.*\.py|edit.*file) then executors {kk_mac_local} (and
+  any future small-local-model executors — make it a configurable set, e.g. EXECUTOR_FLOOR_EXCLUDE in dispatch_repos.py
+  or registry) are ineligible; fall through to next lane/executor per existing fallback.
+
+  - Mirror-image guard: if spec is explicitly read-only/probe/report-only, kk_mac_local stays ELIGIBLE (don''t over-block
+  its actual lane).
+
+  - Surface the decision: comm ''capability floor: kk_mac_local ineligible (repo-code spec) -> devin''.
+
+
+  POINT 2 — RETRY-TIME RE-ROUTE:
+
+  - In the zero-commit retry path (OPS-1741 machinery): classify cause — capability_mismatch heuristic = {executor
+  in small-executor set} AND {spec repo-touching} AND {session tokens < ~10k OR duration < ~10min}; provider_flake
+  otherwise.
+
+  - On capability_mismatch: re-route executor up one tier (kk_mac_local->devin, opencode-lite->devin; devin->devin
+  with note) BEFORE re-queue; on provider_flake keep same executor.
+
+  - Consecutive-zero-commit escalation (OPS-1741 spec) stays — after tier bump, if still zero-commit x2, park+escalate
+  as systemic.
+
+
+  TESTS (tests/board/): repo-spec card never stamps kk_mac_local; probe-spec card still can; zero-commit+capability-mismatch
+  retries as devin; provider-flake retries same executor; floor set configurable.
+
+
+  Done-when: replay OPS-2658 scenario in test -> routes devin; existing dispatch/lane tests pass; comms explain
+  routing decisions.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797671643
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 16:14
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 16:14
+  from: tony
+  text: card captured via board-api
+ref: OPS-2691
