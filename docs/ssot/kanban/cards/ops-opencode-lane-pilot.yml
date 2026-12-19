@@ -1,7 +1,7 @@
 id: ops-opencode-lane-pilot
 title: 'Opencode-lane pilot: 3 chore cards through executor=opencode, measure cost-per-passed-gate vs devin baseline'
-column: doing
-updated: 2026-12-20 00:53
+column: backlog
+updated: 2026-12-20 01:00
 brief: The free-opencode executor lane is proven once (OPS-0846) but never measured — the Oct-26 savings pilot cards
   sat in backlog and produced no metrics. Run 3 real single-step chore dispatches pinned executor=opencode, capture
   cost/tokens/gate-result/human-intervention, compare vs matched devin-lane baseline. Evidence decides whether OPS-2741
@@ -42,14 +42,18 @@ spec: 'Tony-approved (chat 2026-12-19). Measure the free-opencode lane for real 
   as part of this card (that''s OPS-2741, gated on this verdict).'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797685113
+  status: queued
+  queued_at: 1797703213
   lane: devin
   lane_source: kw
-  runner: idc02
   repo: chaba
   attempts: 1
-  task_id: 20261220-004624-tony-approved-chat-2026-12-19-
+  result: 'exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed with result ''exit-code''.
+    | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Consumed 57.677s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed with result
+    ''exit-code''. | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Consumed 57.677s CPU time,
+    1.0G memory peak, 0B memory swap peak.'
 comms:
 - at: 2026-12-19 19:58
   from: chaba
@@ -126,8 +130,11 @@ comms:
     llm_key_alias=chaba — default ada key is budget-dead 422, root cause of today''s missing_artifact streak). Profiles:
     ops-readonly/agent-local, ssot-research+storage-dryrun/gemini-3.5-flash-lite. Queueing sequentially for clean
     spend attribution.'
+- at: 2026-12-20 01:00
+  from: idc02
+  text: 'finished (failed): exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed
+    with result ''exit-code''. | devin — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: OPS-2747
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 00:45
-  session: 20261220-004624-tony-approved-chat-2026-12-19-
