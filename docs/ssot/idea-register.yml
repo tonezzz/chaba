@@ -1061,7 +1061,7 @@ ideas:
     idea: SET index breadth divergence/catch-up signals — index near 52w-high with deteriorating 10d advance-decline breadth warns of reversal; index depressed-but-flat with improving breadth marks catch-up.
     domain: set
     source: card
-    stage: screening
+    stage: verdict-dead
     hypothesis: >-
       Pre-registered (lab-breadth-factor-sweep, research/
       breadth_sweep.yml): on breadth-valid days (n_stocks>=100 of the
@@ -1073,9 +1073,31 @@ ideas:
     data_needs: [set_breadth_daily.csv (have, derived), SET index (have)]
     cards:
       - lab-breadth-factor-sweep
+      - lab-breadth-divergence-retest
     lessons: []
     screens: []
     findings:
+      - at: 2026-12-19
+        ref: docs/reports/breadth-divergence-retest-2026-12-19.md
+        summary: >-
+          VERDICT (final): KILL both states. Episode-level re-test
+          (pre-registered research/breadth_divergence_retest.yml,
+          gap-21 clustering + matched-spacing placebo + circular-
+          shift robustness, B=2000): B2a gap-21 episodes n=32
+          +0.19%/21d WRONG SIGN p=0.64 (circ 0.63); B2b n=37
+          -0.28%/21d WRONG SIGN p=0.34 (circ 0.53). B2b's attractive
+          contiguous/thinned anchor p (0.017/0.0025) collapse under
+          the clustering-preserving placebo (0.25/0.18) — confirmed
+          daily-state autocorrelation artifact. T2 decomposition:
+          distance-from-high gate ~irrelevant (near52w-alone episodes
+          +2.53% BULLISH p~1.0; flat-alone NULL) — nb10 sign carries
+          the effect in ALL distance regimes, motivating the simpler
+          breadth-momentum hypothesis (separate card
+          lab-breadth-momentum-nb10). T4 overlay gated out — no
+          promote-to-overlay-study.
+        confirms: []
+        contradicts: [breadth divergence/catch-up as index-timing signals on SET]
+        invalidates: [B2a/B2b screening survivors from breadth-sweep-2026-12-19]
       - at: 2026-12-19
         ref: docs/reports/breadth-sweep-2026-12-19.md
         summary: >-
@@ -1097,6 +1119,44 @@ ideas:
           overlay on the 52w-high book.
         confirms: []
         contradicts: [breadth-thrust continuation prior on SET]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-breadth-momentum-nb10
+    idea: >-
+      10-day net advance-decline breadth sign (nb10 = mean of
+      (advancers-decliners)/n_stocks over trailing 10td) predicts
+      next-21d SET index excess return — breadth MOMENTUM, not
+      divergence. nb10<0 -> negative fwd exc, nb10>0 -> positive,
+      in ALL distance-from-52w-high regimes.
+    domain: set
+    source: card
+    stage: captured
+    hypothesis: >-
+      MOTIVATED POST-HOC by the B2 retest 2x2 decomposition
+      (docs/reports/breadth-divergence-retest-2026-12-19.md): the
+      distance gate added ~nothing while nb10 sign separated
+      ~1.3-2.2pp of fwd-21d excess in every dist52 decile. NOT yet a
+      tested hypothesis — daily cell means are autocorrelation-
+      suspect; MUST be pre-registered with the episode-level +
+      circular-shift placebo discipline before any belief.
+    data_needs: [set_breadth_daily.csv (have), SET index (have)]
+    cards:
+      - lab-breadth-momentum-nb10
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/breadth-divergence-retest-2026-12-19.md
+        summary: >-
+          Origin evidence (descriptive only, autocorrelation-
+          suspect): 2x2 cells — nb10<0: -0.74% (near52w) / -0.64%
+          (elsewhere); nb10>=0: +0.59% / +0.21%; nb10>0: +0.93% /
+          +0.82%. near52w-alone episodes +2.53%/21d (bullish);
+          flat-alone NULL. Distance gate ~irrelevant.
+        confirms: []
+        contradicts: []
         invalidates: []
     revisit_after: null
     updated: 2026-12-19
@@ -1204,4 +1264,9 @@ experiment_counts:
     tests: 20
     approx: true
     basis: "6 pre-registered hypotheses: B1 4 anchor cells, B2 4 (daily+episode), B3 3, B4 4 monthly cells, B5 6 portfolio variants, B6 3 regime contrasts; B=2000 placebo each"
+    updated: 2026-12-19
+  breadth-divergence-retest:
+    tests: 8
+    approx: true
+    basis: "2 signals x {T1 episode anchor+circular-shift x2 clusterings, T2 conditional+distance-alone, T3 thinned+circular-shift} + gated T4 (not run); B=2000"
     updated: 2026-12-19
