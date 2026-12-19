@@ -723,6 +723,61 @@ decisions:
       - ansible/playbooks/host-load-guard.yml
       - ansible/playbooks/zram-swap.yml
 
+  - id: wiki-canonical-review-surface
+    date: '2026-12-19'
+    title: Wiki is the canonical human review/reference surface; CMS/MDDB stays the machine store
+    status: accepted
+    context: |
+      Tony wants wiki.h3 as his review/reference surface going forward and
+      asked how to adjust the flow (2026-12-19). Prior state: lesson writes
+      are already wiki-primary (WIKI_EDUCATION_WRITE=wiki cutover
+      2026-11-07, WP lesson CPT frozen archive); Reports: namespace holds
+      migrated report pages; Infrastructure: holds host pages. The
+      2026-11-19 CMS→wiki storage assessment measured only ~41MB movable
+      content and recommended AGAINST bulk migration for storage reasons —
+      but Tony's motive is surface consolidation (one place to read), not
+      byte reclamation, so the assessment's verdict does not apply.
+    options:
+      - label: Keep dual surfaces, migrate selectively by audience
+        pros: [cheap, no new infra, matches the measured reality that most CMS content is machine telemetry]
+        cons: [two places to check, drift risk between stores]
+      - label: Wiki-primary for ALL human-facing content, CMS for machine state
+        pros: [one review surface, wiki has history/diff/watch/categories that MDDB lacks]
+        cons: [requires namespace expansion + producer rule changes + a kb-* migration batch]
+      - label: Full CMS→wiki migration
+        pros: [maximum consolidation]
+        cons: [contradicts the 2026-11-19 measurement; cam-wall/digest/telemetry does not belong on a wiki]
+    chosen: Wiki-primary for human-facing content; CMS/MDDB remains the machine/agent store
+    reasoning: |
+      The boundary is audience, not storage. Content a human reads to
+      review, learn or reference belongs on the wiki (versioned,
+      linkable, category-organized, Lockdown-private where needed).
+      Content machines produce/consume at volume (digests, cam-wall,
+      job-runs, telemetry, SSOT mirrors) stays in MDDB — the wiki would
+      drown in it and gain nothing. Concretely: Education: = lessons,
+      Reports: = authored reports/evidence, Infrastructure: = host/ops
+      reference. Residual human-grade CMS content to migrate in batches:
+      kb-operations/features/system/development (~402 authored docs),
+      documents collection (275 uploads), and the ada-cms-pages
+      research/notes + benchmark subsets — NOT the cam-*/digest/telemetry
+      clusters. Producer rule going forward: human-authored or
+      review-grade output publishes to the wiki at creation (via the
+      board-api doors, readback-verified); machine output stays CMS.
+      Namespace gap: the /wiki/page door allowlist is
+      (Education:, Reports:, Infrastructure:) — kb-* content needs a
+      namespace decision (extend to KB: or fold ops KB under
+      Infrastructure:) before migration dispatch.
+    consequences:
+      - Decision recorded here; ssot.cms.yml boundary note should reference it
+      - Migration batch carded separately (kb-* + documents + cms-pages subsets)
+      - Namespace/door allowlist decision required before that card runs
+      - Every wiki write keeps the OPS-2450 readback-verification rule
+    related:
+      - 2026-11-19-cms-to-wiki-storage-assessment
+      - wiki-education-write-cutover (WIKI_EDUCATION_WRITE=wiki)
+      - OPS-2450 wiki write readback verification
+      - ssot.cms.yml (CMS information architecture)
+
 related_files:
   - docs/ssot/ssot.focus.decisions.yml
   - docs/ssot/ssot.focus.sessions.yml
