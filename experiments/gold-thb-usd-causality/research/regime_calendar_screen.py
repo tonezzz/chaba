@@ -95,8 +95,11 @@ def calendar_screen(key, px):
     idx = px.index
     s = pd.Series(range(len(idx)), index=idx)
     tom = s.groupby([idx.year, idx.month]).rank(method="first")
-    eom = s.iloc[::-1].groupby(
-        [idx[::-1].year, idx[::-1].month]).rank(method="first").iloc[::-1]
+    # rank-from-end: values increase with time, so ascending=False
+    # puts the last trading day of each month at rank 1. (The old
+    # iloc[::-1] reversal produced eom==tom — silently duplicated
+    # first3 stats into last3, found 2026-12-19.)
+    eom = s.groupby([idx.year, idx.month]).rank(ascending=False)
     cal = {
         "dow1": idx.dayofweek == 0, "dow2": idx.dayofweek == 1,
         "dow3": idx.dayofweek == 2, "dow4": idx.dayofweek == 3,
