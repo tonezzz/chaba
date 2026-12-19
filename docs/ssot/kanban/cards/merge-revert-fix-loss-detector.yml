@@ -1,0 +1,25 @@
+id: merge-revert-fix-loss-detector
+title: Merge commits can silently revert landed fixes — detect post-merge
+column: backlog
+updated: 2026-12-19 17:32
+brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
+  (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
+  kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
+  specifically: a fix can land, get reverted by ANY later merge, and nothing notices until a symptom resurfaces.'
+priority: high
+program: chaba-ci
+tags:
+- ops
+- git
+- merge
+spec: 'Detect when a merge commit reverts lines that a recent fix commit added. Options: (a) pre-push hook on master
+  that diffs merge results vs first-parent for hunks matching recently-landed fix signatures — heavy; (b) extend
+  merge-sweep/kanban-commit to warn when a merge resolution drops lines added in the last N commits; (c) minimal:
+  a ''fix-guard'' CI check that for each merge commit M with parents P1,P2 verifies every line added by P1-side
+  fix commits in the last 24h still exists in M''s tree for non-generated files — reports to board. Start with (c)
+  scoped to ssot.jobs.yml + scripts/ + ansible/ since those are the merge-hot paths.'
+ref: OPS-2706
+comms:
+- at: 2026-12-19 17:32
+  from: tony
+  text: card captured via board-api
