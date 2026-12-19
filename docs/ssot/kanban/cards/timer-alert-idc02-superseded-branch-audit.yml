@@ -11,9 +11,6 @@ note: 'Last run (12-13 07:02) of `superseded-branch-audit.service` on `idc02` re
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: AUD-2246
 comms:
-- at: 2026-12-14 19:39
-  from: chaba
-  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
 - at: 2026-12-14 19:40
   from: idc02
   text: claimed
@@ -704,6 +701,10 @@ comms:
     cards are fed by `ansible-audit-board.timer` on idc02 (da; [job-auto-health-con01] [job-health-sweep] NEW failure
     on con01: log-shipper (Lo; [timer-alert-tony-omen-chaba-pytest-suite] primer injected 8 lesson(s): [timer-a;
     Podman quadlet `print`/`list` only resolve quadlets already i'
+- at: 2026-12-19 12:04
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-timer-alert-idc02-superseded-branch-audit-1797649783
+    on con01 — if the work was never pushed it may be gone'
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -720,6 +721,7 @@ action:
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-18 12:19
+    session_gone: 2026-12-19 12:04
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits
     supervised runs only (unattended:false) | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797649783.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-'
