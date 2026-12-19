@@ -24,7 +24,7 @@ import importlib.util
 import os
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 os.environ["BOARD_API_COMMIT"] = "0"  # tmp card dirs aren't repo files
 
@@ -351,9 +351,20 @@ class ClaimConsistencyTest(unittest.TestCase):
         card = _card(executor="opencode", lane="free_lane",
                      agent_profile="ops-readonly",
                      lane_envelope=dict(ENV))
-        # envelope target_host pins idc02 — claimable only there
+        # envelope target_host pins idc02 — claimable on any pool
+        # host whose lane admits it (KNB-2727: idc02 + con01)
         self.runner.HOST = "idc02"
-        self.assertEqual(self.runner.claimable(card), "dispatch")
+        fake = MagicMock()
+        fake.lane_gate.admit.return_value = {"admit": True,
+                                             "reasons": []}
+        with patch.object(self.runner, "oc_profiles_module",
+                          return_value=fake):
+            self.assertEqual(self.runner.claimable(card), "dispatch")
+            self.runner.HOST = "con01"
+            self.assertEqual(self.runner.claimable(card), "dispatch")
+            # a host outside the pool declines
+            self.runner.HOST = "tony-dell"
+            self.assertEqual(self.runner.claimable(card), "")
 
 
 class QueueHostPinTest(unittest.TestCase):

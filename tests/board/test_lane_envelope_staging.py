@@ -89,7 +89,9 @@ class QueueEnvelopeStagingTest(_ApiCase):
         self.assertEqual(a["executor"], "opencode")
         self.assertEqual(a["agent_profile"], "ops-readonly")
         self.assertEqual(a["task_class"], "report")
-        self.assertEqual(a["target_host"], "idc02")
+        # KNB-2727: unpinned pool cards carry NO action.target_host —
+        # any staged-lane pool host may claim; the admit probe gates
+        self.assertNotIn("target_host", a)
         self.assertEqual(a["artifact"],
                          "evals/opencode-lane/out/c1.json")
         env = a.get("lane_envelope")
@@ -181,10 +183,15 @@ class QueueEnvelopeStagingTest(_ApiCase):
             mod.HOST = "idc02"
             self.assertEqual(mod.claimable(card), "dispatch")
             self.assertEqual(mod.executor_defer_reason(card), "")
-            # a non-qualified host declines on the target_host pin —
-            # it can never pass start-time admission anyway
+            # KNB-2727: any pool host claims the same staged card —
+            # con01 joined the pool 2026-12-19
+            mod.HOST = "con01"
+            self.assertEqual(mod.claimable(card), "dispatch")
+            # a host outside the pool declines — it can never pass
+            # start-time admission anyway
             mod.HOST = "tony-dell"
             self.assertEqual(mod.claimable(card), "")
+            self.assertIn("lane pool", mod.executor_defer_reason(card))
         finally:
             for k, v in {**saved, **saved_fn}.items():
                 setattr(mod, k, v)
@@ -349,6 +356,21 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         self.assertEqual(a["target_host"], "tony-dell")
         self.assertNotIn("lane_envelope", a)
         self.assertEqual(a.get("executor"), "devin")
+
+    def test_pool_member_pin_stages_and_narrows(self):
+        """KNB-2727: a pin to a pool member (con01) is NOT foreign —
+        the envelope targets that host and the author's pin survives,
+        so claims narrow to con01."""
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "target_host": "con01"})
+        res = self.queue(card)
+        self.assertTrue(res.startswith("queued"), res)
+        a = card["action"]
+        self.assertEqual(a["target_host"], "con01")
+        env = a.get("lane_envelope")
+        self.assertIsInstance(env, dict)
+        self.assertEqual(env["target_host"], "con01")
+        self.assertEqual(a.get("executor"), "opencode")
 
     def test_declared_artifact_outside_lane_dirs_not_staged(self):
         card = _card(action={"type": "dispatch", "lane": "free_lane",

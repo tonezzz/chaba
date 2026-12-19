@@ -357,6 +357,20 @@ DEVIN_LANE_MODELS = {
     "free_lane": "swe-2-flash-medium",
 }
 OPENCODE_LANES = os.environ.get("OPENCODE_LANES", "0") == "1"
+
+
+def _staged_lane_hosts() -> set:
+    """Canon host keys allowed to serve a staged lane_envelope —
+    mirrors dispatch_repos.staged_lane_hosts (KNB-2727 /
+    opencode-lane-generalize-staged-dispatch): the queue-time staging
+    window is a POOL (idc02 + con01 since 2026-12-19), not a single
+    host. OPENCODE_STAGED_LANE_HOSTS (comma-separated) overrides the
+    compiled pool so rollback to idc02-only is env-only."""
+    raw = os.environ.get("OPENCODE_STAGED_LANE_HOSTS", "")
+    hosts = {_canon_host(h) for h in raw.split(",") if str(h).strip()}
+    return hosts or {"idc02", "con01"}
+
+
 # claude executor gate (claude-dispatch lane, 2026-11-18 eval):
 # CLAUDE_LANES=1 marks a host that can serve executor=claude cards —
 # needs ~/.local/bin/claude-dispatch + an authed claude install.
@@ -2358,6 +2372,16 @@ def _claimable(card: dict) -> tuple:
                 paid_why = _paid_frontier_defer(card)
                 if paid_why:
                     return "", paid_why
+            # Transient lane-admission probe AT CLAIM (KNB-2727):
+            # claimable() used to never probe lane admission, so an
+            # envelope this host's lane can't admit (wrong_stage /
+            # quota_exceeded / kill_switch / supervised_required /
+            # weak_verifier) was claimed and burned an attempt at
+            # /action. Defer here instead — no attempt spent; contract
+            # denials still claim and fail loudly at start.
+            staged = _staged_lane_defer(a.get("lane_envelope"))
+            if staged:
+                return "", staged
         elif ex in ("", "devin", "kk_mac_local"):
             # the devin path launches devin-dispatch, which drives
             # systemd-run itself — outside the launchd seam's reach. On
@@ -2401,12 +2425,18 @@ def _claimable(card: dict) -> tuple:
                     if paid_why:
                         return "", paid_why
                 if lane0 in LANE_MODELS and \
-                        (card_profile(card) or LANE_PROFILES.get(lane0)) \
-                        and not isinstance(a.get("lane_envelope"), dict):
-                    return "", (f"lane {lane0} routes to the opencode "
-                                "executor but action.lane_envelope is "
-                                "not staged — held for staging or an "
-                                "executor=devin pin")
+                        (card_profile(card) or LANE_PROFILES.get(lane0)):
+                    if not isinstance(a.get("lane_envelope"), dict):
+                        return "", (f"lane {lane0} routes to the "
+                                    "opencode executor but "
+                                    "action.lane_envelope is not staged "
+                                    "— held for staging or an "
+                                    "executor=devin pin")
+                    # staged envelope present — same transient-admit
+                    # probe as the declared-executor branch (KNB-2727)
+                    staged = _staged_lane_defer(a["lane_envelope"])
+                    if staged:
+                        return "", staged
         # runner-push-cred-gap: never claim a repo this host can't push
         # — finishing here strands the branch (ADA-0673). Applies to the
         # OpenCode lane too: its close-out pushes the session branch.
@@ -2433,7 +2463,8 @@ def claimable(card: dict) -> str:
 
 def _staged_lane_defer(env: dict) -> str:
     """Board-visible defer (no attempt burned) when THIS host's lane
-    cannot admit the staged envelope's stage right now.
+    cannot admit the staged envelope right now — or when the envelope
+    is pool-routed and this host isn't in the pool.
 
     Queue-time staging pins the approved S3 sampling window, but the
     lane only reaches S3 via promotion and every stage carries a job
@@ -2443,16 +2474,37 @@ def _staged_lane_defer(env: dict) -> str:
     (OPS-1925/MEM-1900/OPS-2054 idc02 fails, 2026-12-08; lane stuck at
     S2 pending promotion). Only transient lane-capacity reasons defer —
     contract denials (class/host/verifier/paths/provider) still fail
-    loudly at claim so real misconfigurations stay visible."""
+    loudly at claim so real misconfigurations stay visible.
+
+    Pool semantics (KNB-2727): envelope.target_host names a member of
+    the staged-lane pool (_staged_lane_hosts), not necessarily this
+    host — any pool host may claim it. The admit probe rebinds
+    target_host to THIS host first, exactly like
+    prepare_profile_dispatch does before writing lane-envelope.json,
+    so per-host stage/quota state decides admission. A foreign or
+    self-pinned envelope target_host is not pool-routed: '' here and
+    the claim/prepare contract checks decide loudly."""
     if not isinstance(env, dict):
         return ""
-    if _canon_host(env.get("target_host")) != _host_key():
+    pool = _staged_lane_hosts()
+    hk = _host_key()
+    eth = _canon_host(env.get("target_host"))
+    if hk not in pool:
+        if eth in pool or eth == hk:
+            return ("lane_envelope dispatch is served only by the "
+                    "opencode lane pool ("
+                    + ", ".join(sorted(pool)) + ") — this host is not "
+                    "a member (no attempt burned)")
         return ""
+    if eth not in pool:
+        return ""
+    env2 = dict(env)
+    env2["target_host"] = HOST
     try:
         lg = getattr(oc_profiles_module(), "lane_gate", None)
         if lg is None:
             return ""
-        dec = lg.admit(dict(env), probe={"net": {}}, inflight=0)
+        dec = lg.admit(env2, probe={"net": {}}, inflight=0, host=HOST)
     except Exception:
         return ""
     transient = [r for r in (dec.get("reasons") or [])
@@ -4138,6 +4190,13 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     errs = ocp.lane_gate.lint_envelope(env)
     if errs:
         raise ValueError("; ".join(errs))
+    # Staged-lane pool (KNB-2727): envelope.target_host names a pool
+    # member, not necessarily THIS host — any pool host may serve the
+    # card. Rebind to the serving host before the expected-fields
+    # check so lane-envelope.json records who actually ran it. A
+    # foreign pin stays put and fails the check loudly.
+    if _canon_host(env.get("target_host")) in _staged_lane_hosts():
+        env["target_host"] = HOST
     expected = {"card": card["id"], "profile": prof["id"], "model": model,
                 "provider": model_provider(model), "executor": "opencode",
                 "target_host": HOST, "task_class": a.get("task_class")}
@@ -4159,14 +4218,21 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     admitted = (S3_STAGED_PROFILES if not remote_read
                 else S3_REMOTE_READ_PROFILES)
     prof_stages = prof.get("stages") or ["S3"]
-    if (HOST != "idc02" or env.get("stage") not in prof_stages
+    if (_host_key() not in _staged_lane_hosts()
+            or env.get("stage") not in prof_stages
             or prof["id"] not in admitted
             or not mcp_ok
             or env.get("task_class") not in classes
-            or _canon_host(a.get("target_host")) != _host_key() \
+            # action.target_host may be absent on pool-staged cards
+            # (any pool host claims); a declared pin must still name
+            # THIS host
+            or (str(a.get("target_host") or "").strip()
+                and _canon_host(a["target_host"]) != _host_key()) \
             or env.get("unattended", True) is not True
             or not subject_ok):
-        raise ValueError("staged dispatch currently admits only unattended idc02 read-only reports "
+        raise ValueError("staged dispatch currently admits only unattended "
+                         + "/".join(sorted(_staged_lane_hosts()))
+                         + " read-only reports "
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
                          " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "

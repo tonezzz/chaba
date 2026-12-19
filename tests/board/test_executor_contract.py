@@ -213,9 +213,12 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
 
     def test_staged_envelope_wrong_stage_defers_without_attempt(self):
         """Lane below the staged window (S2 lane vs S3 envelope) must
-        defer at claim — the 2026-12-08 idc02 burn: every claim launched
-        a unit whose admit() denied wrong_stage until fail 3/3."""
-        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        defer at CLAIM — the 2026-12-08 idc02 burn: every claim launched
+        a unit whose admit() denied wrong_stage until fail 3/3.
+        KNB-2727: the transient-admit probe moved into _claimable, so
+        the card is not claimable at all (no attempt burned)."""
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
         fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
@@ -224,12 +227,13 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
             r = self.mod.executor_defer_reason(c)
-        self.assertIn("wrong_stage", r)
-        self.assertIn("no attempt burned", r)
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+            self.assertIn("wrong_stage", r)
+            self.assertIn("no attempt burned", r)
+            self.assertEqual(self.mod.claimable(c), "")
 
     def test_staged_envelope_quota_defers(self):
-        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
         fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
@@ -238,12 +242,14 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
             r = self.mod.executor_defer_reason(c)
-        self.assertIn("quota_exceeded", r)
+            self.assertIn("quota_exceeded", r)
+            self.assertEqual(self.mod.claimable(c), "")
 
     def test_staged_envelope_contract_denial_still_claims(self):
         """Non-transient admit reasons (denied_class etc.) are real
-        misconfigurations — no defer, the claim fails loudly."""
-        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        misconfigurations — no defer, the claim fails loudly at start."""
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
         fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
@@ -252,17 +258,58 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
             self.assertEqual(self.mod.executor_defer_reason(c), "")
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_staged_envelope_foreign_host_no_defer(self):
-        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        """An envelope pinned OUTSIDE the lane pool is not pool-routed
+        — no admit probe, no defer; the start-time contract check
+        fails it loudly."""
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "tony-dell"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
         with mock.patch.object(self.mod, "oc_profiles_module") as m:
             self.assertEqual(self.mod.executor_defer_reason(c), "")
             m.assert_not_called()
 
+    def test_staged_envelope_non_pool_host_defers(self):
+        """KNB-2727: a pool-routed envelope (target_host inside the
+        pool) is not claimable on a host outside the pool — the card
+        waits for idc02/con01 instead of burning an attempt."""
+        self.mod.HOST = "tony-dell"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        with mock.patch.object(self.mod, "oc_profiles_module") as m:
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane pool", r)
+            self.assertIn("no attempt burned", r)
+            m.assert_not_called()
+
+    def test_staged_envelope_pool_peer_claims(self):
+        """KNB-2727 done-condition: an envelope staged for idc02 is
+        claimed by con01 once con01's lane admits it — the admit
+        probe rebinds target_host to the serving host."""
+        self.mod.HOST = "con01"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        seen = {}
+
+        def admit(env2, **kw):
+            seen["target_host"] = env2.get("target_host")
+            return {"admit": True, "reasons": []}
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=admit))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+        self.assertEqual(seen["target_host"], "con01")
+
     def test_staged_envelope_admitted_no_defer(self):
-        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
         fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(

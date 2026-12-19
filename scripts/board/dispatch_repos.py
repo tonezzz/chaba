@@ -799,13 +799,41 @@ LANE_PROFILES = {
     "paid_frontier": "paid-frontier-report",
 }
 # The admitted staged-dispatch window (runner-agent
-# prepare_profile_dispatch hard-requires HOST == idc02 + an envelope
+# prepare_profile_dispatch hard-requires a pool host + an envelope
 # stage the profile declares + profile in its staged set). Queue-time
-# staging pins the card to that host — honest, not restrictive: no
-# other host can pass the start-time admission anyway, and the pin
-# makes the wait visible instead of attempt-burning on the wrong
-# runner.
-STAGED_LANE_HOST = "idc02"
+# staging no longer pins action.target_host — the card is claimable by
+# ANY pool host and the per-host lane_gate.admit probe at claim gates
+# admission (KNB-2727 / opencode-lane-generalize-staged-dispatch:
+# con01 joined the pool 2026-12-19 via OPENCODE_LANES=1, and the
+# idc02-only pin kept free_lane capacity single-runner). The envelope
+# still records a pool member as target_host — the primary unless the
+# card carries an explicit pool pin — which runner-agent rebinds to
+# the serving host at start.
+STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
+STAGED_LANE_HOSTS = frozenset({"idc02", "con01"})
+# OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
+# the compiled pool — rollback to idc02-only is env-only, no code push.
+# runner-agent carries a lockstep mirror (_staged_lane_hosts).
+STAGED_LANE_HOSTS_ENV = "OPENCODE_STAGED_LANE_HOSTS"
+
+
+def staged_lane_hosts() -> frozenset:
+    """Canon host keys allowed to serve a staged lane_envelope."""
+    raw = os.environ.get(STAGED_LANE_HOSTS_ENV, "")
+    hosts = frozenset(canon_host(h) for h in raw.split(",")
+                      if str(h).strip())
+    return hosts or STAGED_LANE_HOSTS
+
+
+def staged_lane_primary() -> str:
+    """The host id queue staging writes as envelope.target_host when
+    the card carries no explicit pool pin — the pool's primary member
+    (or the lexically first member when the primary left the pool)."""
+    pool = staged_lane_hosts()
+    return STAGED_LANE_HOST if canon_host(STAGED_LANE_HOST) in pool \
+        else sorted(pool)[0]
+
+
 # lane_gate.STAGE_ORDER mirror — envelope stage is a FLOOR (OPS-2626):
 # queue-staging writes the profile's minimum declared stage and
 # lane_gate.admit() accepts any envelope stage <= the lane's current
@@ -815,7 +843,7 @@ STAGED_STAGE_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5"]
 # task classes the standard (non-remote-read) staged window admits —
 # mirror of prepare_profile_dispatch's `classes` for non-remote-read.
 STAGED_LANE_CLASSES = ("read_only", "report")
-# Profiles prepare_profile_dispatch admits under the staged idc02
+# Profiles prepare_profile_dispatch admits under the staged pool
 # window — mirror of runner-agent.S3_STAGED_PROFILES. Anything else
 # (ops-remote-read needs a declared subject_host + mcp_debug
 # allowlist the queue can't derive, supervised/pilot profiles aren't
@@ -987,18 +1015,27 @@ def _lane_envelope_plan(card: dict, lane: str,
         return None, "paid-unapproved"  # OPS-2555: no spend without flag
     if a.get("lane_envelope"):
         return None, "author-envelope"  # author-staged wins
-    # Declared host pins win: a card pinned away from the staged host
-    # can't be served by this envelope — leave it for its own route.
-    for pin in (a.get("target_host"), a.get("host")):
-        pin = canon_host(pin)
-        if pin and pin != canon_host(STAGED_LANE_HOST):
-            return None, "foreign-host-pin"
+    # Declared host pins win: a card pinned outside the staged-lane
+    # pool can't be served by this envelope — leave it for its own
+    # route. A pin to a pool member is honored: it becomes the
+    # envelope's target_host and narrows the claim to that host (the
+    # action pin itself already restricts _claimable).
+    pool = staged_lane_hosts()
+    pins = [canon_host(p) for p in (a.get("target_host"), a.get("host"))
+            if canon_host(p)]
+    if any(p not in pool for p in pins):
+        return None, "foreign-host-pin"
     # subject_host is the remote-read contract's field — for a staged
-    # non-remote profile it must be absent or name the staged host, or
-    # prepare_profile_dispatch's subject_ok check fails at claim.
+    # non-remote profile it must be absent or name a pool host, or
+    # prepare_profile_dispatch's subject_ok check fails at claim. When
+    # it names a pool host the claim narrows to it via action.
+    # target_host (subject_ok requires subject == serving host).
     subj = canon_host(a.get("subject_host"))
-    if subj and subj != canon_host(STAGED_LANE_HOST):
+    if subj and subj not in pool:
         return None, "foreign-subject-host"
+    if subj and pins and subj not in pins:
+        return None, "foreign-subject-host"
+    env_host = pins[0] if pins else (subj or staged_lane_primary())
     # The lane's verifier ref, artifact dirs and allowed roots are all
     # chaba-checkout-relative — resolved inside the card repo's
     # dispatch worktree, so a foreign-repo card can never satisfy them.
@@ -1108,7 +1145,7 @@ def _lane_envelope_plan(card: dict, lane: str,
         "card": cid,
         "task_class": tc,
         "stage": env_stage,
-        "target_host": STAGED_LANE_HOST,
+        "target_host": env_host,
         "executor": "opencode",
         "profile": prof_id,
         "model": model,
@@ -1128,13 +1165,18 @@ def _lane_envelope_plan(card: dict, lane: str,
     }
     if not env["allowed_paths"]:
         return None, "no-allowed-paths"
-    return {"envelope": env,
-            "action": {"executor": "opencode",
-                       "agent_profile": prof_id,
-                       "task_class": tc,
-                       "artifact": art,
-                       "target_host": STAGED_LANE_HOST,
-                       "lane_envelope": env}}, ""
+    act = {"executor": "opencode",
+           "agent_profile": prof_id,
+           "task_class": tc,
+           "artifact": art,
+           "lane_envelope": env}
+    if subj:
+        # subject_ok at start requires action.subject_host == the
+        # serving host — pin claims to it (pool members only, checked
+        # above). Unpinned pool cards carry NO target_host: any pool
+        # host may claim and the admit probe gates admission.
+        act["target_host"] = env_host
+    return {"envelope": env, "action": act}, ""
 
 
 def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
@@ -1209,10 +1251,12 @@ def lane_envelope_queue_staged(card: dict) -> bool:
     own output, distinguishable from an author-staged contract.
 
     Signature — every field _lane_envelope_plan's plan["action"] writes:
-      - action.executor == 'opencode' AND action.target_host canon ==
-        STAGED_LANE_HOST (the queue pinned both);
-      - envelope.executor == 'opencode', envelope.target_host canon ==
-        STAGED_LANE_HOST, unattended is True, mcp_allowlist == [];
+      - action.executor == 'opencode' AND action.target_host absent or
+        canon inside the staged-lane pool (the queue leaves unpinned
+        pool cards open to every pool host; a pool member named here
+        is an explicit narrowing pin — e.g. the subject_host case);
+      - envelope.executor == 'opencode', envelope.target_host canon
+        inside the pool, unattended is True, mcp_allowlist == [];
       - envelope.profile inside STAGED_LANE_PROFILES.
 
     An author envelope deviates on at least one of these; the stall
@@ -1224,11 +1268,13 @@ def lane_envelope_queue_staged(card: dict) -> bool:
         return False
     if str(a.get("executor") or "") != "opencode":
         return False
-    if canon_host(a.get("target_host")) != canon_host(STAGED_LANE_HOST):
+    pool = staged_lane_hosts()
+    th = canon_host(a.get("target_host"))
+    if th and th not in pool:
         return False
     if str(env.get("executor") or "opencode") != "opencode":
         return False
-    if canon_host(env.get("target_host")) != canon_host(STAGED_LANE_HOST):
+    if canon_host(env.get("target_host")) not in pool:
         return False
     if env.get("unattended") is not True:
         return False
@@ -1282,7 +1328,8 @@ def drop_stale_lane_envelope(a: dict) -> list:
 #     board-api stamps action.target_host from it at queue time
 #     (_apply_classify_at_queue) so the claim lands on the host that
 #     holds the data; here it vetoes lanes that can't serve that host
-#     (the staged opencode window is idc02-only).
+#     (the staged opencode window is the lane pool — see
+#     staged_lane_hosts).
 #
 #   spec_data_local — the spec references host-local repo data
 #     surfaces (experiments/, set_pit_*, backtest, PIT panels) or an
@@ -1375,13 +1422,14 @@ def spec_data_local(card: dict) -> bool:
 
 def free_lane_blocked(card: dict) -> str:
     """'' when free_lane may win this card, else the veto reason:
-    'host-pin:<h>' (spec Runs-on pin away from the staged lane host —
-    the opencode window is idc02-only) or 'data-local' (spec needs
-    host-local repo data / repo-code compute the read-only lane can't
-    do). classify_lane skips free_lane on either; queue-time staging
-    independently refuses via lane_envelope_plan's own guards."""
+    'host-pin:<h>' (spec Runs-on pin outside the staged lane pool —
+    pool members like con01 are servable now) or 'data-local' (spec
+    needs host-local repo data / repo-code compute the read-only lane
+    can't do). classify_lane skips free_lane on either; queue-time
+    staging independently refuses via lane_envelope_plan's own
+    guards."""
     pin = spec_host_pin(card)
-    if pin and canon_host(pin) != canon_host(STAGED_LANE_HOST):
+    if pin and canon_host(pin) not in staged_lane_hosts():
         return f"host-pin:{pin}"
     if spec_data_local(card):
         return "data-local"
