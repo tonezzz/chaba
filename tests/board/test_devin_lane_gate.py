@@ -56,7 +56,8 @@ class BoardApiDevinLaneTest(unittest.TestCase):
             "DEVIN_LANE_STAGGER_MIN_S", "DEVIN_LANE_STAGGER_MAX_S",
             "DEVIN_LANE_LEASE_TTL_S", "DEVIN_LANE_LEASE_TTL_MAX_S",
             "DEVIN_LANE_STATS_DAYS", "FLEET_BRAKE_DEFAULT_TTL_S",
-            "FLEET_BRAKE_MAX_TTL_S")}
+            "FLEET_BRAKE_MAX_TTL_S", "DEVIN_LANE_CAP_DECAY_S",
+            "DEVIN_LANE_CLEAN_S")}
         self.api.READY_STATE_DIR = t / "state"
         self.api.DEVIN_LANE_FILE = self.api.READY_STATE_DIR / "devin-lane.json"
         self.api.BRAKE_FILE = self.api.READY_STATE_DIR / "fleet-brake.json"
@@ -69,6 +70,8 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         self.api.DEVIN_LANE_STATS_DAYS = 14
         self.api.FLEET_BRAKE_DEFAULT_TTL_S = 1800
         self.api.FLEET_BRAKE_MAX_TTL_S = 7200
+        self.api.DEVIN_LANE_CAP_DECAY_S = 18000
+        self.api.DEVIN_LANE_CLEAN_S = 3600
 
     def tearDown(self):
         for k, v in self._saved.items():
@@ -303,6 +306,97 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         self.assertEqual(st["inflight"], 1)
         self.assertEqual(st["would_deny"], "cap")
         self.assertEqual(len(st["leases"]), 1)
+
+    def _expire_lane_hold(self):
+        """Lapse the mirrored lane brake so the next /brake arm counts
+        as a NEW hold window (decay), not an extension."""
+        st = self._state()
+        st["brake"]["until"] = time.time() - 1
+        st["brake"]["hold_since"] = 0
+        self._write_state(st)
+
+    def test_adaptive_cap_decays_on_new_holds_recovers_on_clean(self):
+        """card devin-lane-adaptive-cap: a NEW devin hold window drops
+        effective_cap one step below min(inflight, current cap) —
+        floor 1; extensions don't re-decay; once cap_decay_until has
+        passed brake-free, effective_cap climbs back to the static
+        cap one step per clean hour."""
+        self.api.DEVIN_LANE_CAP = 3
+        self.api.DEVIN_LANE_CAP_DECAY_S = 100
+        self.api.DEVIN_LANE_CLEAN_S = 50
+        # fill the lane to the static cap: 3 live leases
+        for i in range(3):
+            r = self._acquire(host="idc02", key=f"card-{i}")
+            self.assertTrue(r["granted"], r)
+        self.assertEqual(r["inflight"], 3)
+        # brake #1 at live=3 -> effective_cap 2
+        self.api.do_brake({"host": "idc02", "family": "devin",
+                           "sig": "429", "ttl_s": 60})
+        st = self._state()
+        self.assertEqual(st["effective_cap"], 2)
+        self.assertAlmostEqual(st["cap_decay_until"],
+                               time.time() + 100, delta=10)
+        # the decayed cap is observable on status (static cap stays 3)
+        st_res = self.api.do_devin_lane({"op": "status", "host": "idc02"})
+        self.assertEqual(st_res["effective_cap"], 2)
+        self.assertEqual(st_res["cap"], 3)
+        # extension of the SAME hold window must not decay again
+        self.api.do_brake({"host": "idc02", "family": "devin",
+                           "sig": "429", "ttl_s": 60})
+        self.assertEqual(self._state()["effective_cap"], 2)
+        # lapse the hold -> brake #2 is a NEW window -> decay to 1
+        self._expire_lane_hold()
+        self.api.do_brake({"host": "idc02", "family": "devin",
+                           "sig": "429", "ttl_s": 60})
+        self.assertEqual(self._state()["effective_cap"], 1)
+        # brake #3 -> floor holds at 1
+        self._expire_lane_hold()
+        self.api.do_brake({"host": "idc02", "family": "devin",
+                           "sig": "429", "ttl_s": 60})
+        self.assertEqual(self._state()["effective_cap"], 1)
+        # recovery: decay window (100s) + clean hours (50s each).
+        # decay_until ~ now+100 from brake#3; push it 160s into the
+        # past -> 160//50 = 3 clean steps -> cap back to 3.
+        self._expire_lane_hold()
+        st = self._state()
+        st["cap_decay_until"] = time.time() - 160
+        st["cap_recover_anchor"] = st["cap_decay_until"]
+        self._write_state(st)
+        res = self.api.do_devin_lane({"op": "status", "host": "idc02"})
+        self.assertEqual(res["effective_cap"], 3)
+        st = self._state()
+        self.assertNotIn("cap_decay_until", st)
+        self.assertNotIn("cap_recover_anchor", st)
+
+    def test_adaptive_cap_partial_recovery_steps(self):
+        """Recovery is gradual: one CLEAN_S of brake-free time past
+        the decay window restores exactly one cap step."""
+        self.api.DEVIN_LANE_CAP = 3
+        self.api.DEVIN_LANE_CAP_DECAY_S = 100
+        self.api.DEVIN_LANE_CLEAN_S = 50
+        for i in range(3):
+            self.assertTrue(self._acquire(
+                host="idc02", key=f"card-{i}")["granted"])
+        self.api.do_brake({"host": "idc02", "family": "devin",
+                           "sig": "429", "ttl_s": 60})
+        self.assertEqual(self._state()["effective_cap"], 2)
+        self._expire_lane_hold()
+        st = self._state()
+        # decay_until just passed (10s ago), no clean hour yet -> no step
+        st["cap_decay_until"] = time.time() - 10
+        st["cap_recover_anchor"] = st["cap_decay_until"]
+        self._write_state(st)
+        res = self.api.do_devin_lane({"op": "status", "host": "idc02"})
+        self.assertEqual(res["effective_cap"], 2)
+        # 60s past decay with anchor pinned at decay_until -> one
+        # clean step (60//50) restores the decayed step -> 3
+        st = self._state()
+        st["cap_decay_until"] = time.time() - 60
+        st["cap_recover_anchor"] = st["cap_decay_until"]
+        st["effective_cap"] = 2
+        self._write_state(st)
+        res = self.api.do_devin_lane({"op": "status", "host": "idc02"})
+        self.assertEqual(res["effective_cap"], 3)
 
     def test_unknown_op_and_bad_host_rejected(self):
         with self.assertRaises(ValueError):
