@@ -1,0 +1,51 @@
+id: merge-revert-fix-loss-detector-spec-gap
+title: 'merge-revert-fix-loss-detector: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-19 22:08
+brief: 'Auto-carded by merge-sweep: dispatch 20261219-214746-detect-when-a-merge-commit-rev covered only part of
+  merge-revert-fix-loss-detector''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of merge-revert-fix-loss-detector — spec_coverage gap declared by dispatch 20261219-214746-detect-when-a-merge-commit-rev
+  (outcome doc dispatch-outcome-20261219-214746-detect-when-a-merge-commit-rev.md).
+
+  Parent card: docs/ssot/kanban/cards/merge-revert-fix-loss-detector.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (a) pre-push hook on master / (b) extend merge-sweep/kanban-commit
+
+
+  --- parent spec (context) ---
+
+  Detect when a merge commit reverts lines that a recent fix commit added. Options: (a) pre-push hook on master
+  that diffs merge results vs first-parent for hunks matching recently-landed fix signatures — heavy; (b) extend
+  merge-sweep/kanban-commit to warn when a merge resolution drops lines added in the last N commits; (c) minimal:
+  a ''fix-guard'' CI check that for each merge commit M with parents P1,P2 verifies every line added by P1-side
+  fix commits in the last 24h still exists in M''s tree for non-generated files — reports to board. Start with (c)
+  scoped to ssot.jobs.yml + scripts/ + ansible/ since those are the merge-hot paths.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797692910
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 22:08
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 22:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 22:08
+  from: chaba
+  text: auto-carded from merge-revert-fix-loss-detector's spec_coverage gap — dispatch 20261219-214746-detect-when-a-merge-commit-rev
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261219-214746-detect-when-a-merge-commit-rev.md)
+    carry the context
+ref: OPS-2771
