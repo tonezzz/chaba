@@ -88,9 +88,12 @@ hypotheses:
     spec: >
       On SET-calendar breadth (n_stocks>=100 gate): x_t =
       (pct_adv - 50)/100 per day; one-sided CUSUM S_t = max(0, S_{t-1} +
-      x_t - k), k=0.005, reset to 0 on alarm; alarm when S_t > h=0.05
-      (chosen so median alarm spacing ~60d; sensitivity h=0.10
-      reported). Scored cell: for each alarm, does the SET index turn
+      x_t - k), k=0.02, reset to 0 on alarm; alarm when S_t > h=0.50
+      (CALIBRATED pre-full-run: k=0.005/h=0.05 gave median alarm
+      spacing ~4d, violating the ~60d intent stated here; k=0.02/h=0.50
+      gives 48 alarms, median spacing 64d on the valid sample —
+      deviation from the originally drafted constants, same intent;
+      sensitivity h=0.60 reported, 26 alarms spacing ~117d). Scored cell: for each alarm, does the SET index turn
       (21d-forward excess return sign flip vs the 21d prior) within the
       NEXT 5 trading days more often than placebo alarms? Stat =
       fraction of alarms with a sign-flip turn within +5d minus
