@@ -1,0 +1,60 @@
+id: ops-shared-data-tier
+title: 'Shared read-only data tier for dispatch worktrees: kill the repeated gitignored-data staging tax'
+column: backlog
+updated: 2026-12-19 09:58
+brief: Every data-touching dispatch re-stages the same gitignored datasets (primer lessons repeat it). Build ~/CascadeProjects/chaba-data/
+  synced nightly via OPS-1737 machinery; worktrees consume via env/symlink instead of re-fetching.
+priority: high
+tags:
+- ops,dispatch,data
+spec: 'Evidence (chat 2026-12-19): primer lessons injected into nearly every dispatch say ''worktrees lack experiments/*/data''
+  — each session ssh-copies or rebuilds price panels, news pool, MOC series from scratch. 5-20min tax per dispatch,
+  recurring.
+
+
+  BUILD (depends on/coordinates with OPS-1737 ops-data-durability-rsync — same rsync machinery, different consumer):
+
+  1. Define tier layout: ~/CascadeProjects/chaba-data/<dataset>/ on EACH job host (tony-dell, idc02, idc03, con01,
+  tony-omen, mn01 as capacity allows) — sources: fdi-sector-impact/data/ (set_stocks panels, set indexes, moc_trade_monthly.csv),
+  gold-thb-usd-causality/data/ (xau_usd, usd_thb, set-foreign-trade), news pool (news_candidates.jsonl + event_news_links.jsonl
+  — bigger, ~tens MB, include if size sane).
+
+  2. Populate: rsync pull from canonical hosts (idc03 served checkout for news; tony-dell for gold/fdi lab data
+  — verify actual locations via OPS-1731 data-assets.yml which now exists!) nightly, off-peak; first run manual.
+
+  3. Consumer contract: dispatch worktree setup exports DATA_DIR=/home/tony/CascadeProjects/chaba-data (or per-dataset
+  symlinks experiments/*/data -> tier) — implement as a small wrapper in runner-agent worktree-prep OR document+env
+  in dispatch prompt template. Prefer env-var over symlink (scripts already take data dirs as args/env in most cases
+  — verify per-script).
+
+  4. Freshness: tier is nightly — dispatches needing TODAY''s data (news pool) must still pull live or accept <=24h
+  staleness; document which datasets are safe-stale (price panels: yes after close; news pool: no — point at live
+  idc03 path).
+
+  5. Size guard: df pre-flight per host (actuator contract from OPS-1737 comment); skip datasets that don''t fit;
+  report per-host coverage.
+
+
+  Done-when: >=3 hosts have populated tier; one real dispatch runs using tier data without re-staging (verify via
+  comm/transcript); docs note added to dispatch primer lessons replacing the ''worktrees lack data'' warnings with
+  tier usage; OPS-1737 and this card cross-linked.
+
+
+  Constraints: read-only consumption (dispatches must NOT write into tier — outputs go to worktree data/ as today);
+  no secrets; coordinate file ownership with OPS-1737 (it owns the sync jobs, this card owns layout+consumer contract
+  — or merge scopes if cleaner, state choice in card comms).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797649086
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 09:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 09:58
+  from: tony
+  text: card captured via board-api
+ref: OPS-1742
