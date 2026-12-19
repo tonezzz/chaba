@@ -126,82 +126,122 @@ classes:
     market: th
     status: verdict
     verdict: MONITOR
-    n_events: 5590
-    sources: [set_api_xd, yahoo_dividends, corporate-actions-v1.jsonl]
-    cards: [ops-scheduled-events-alpha]
-    last_studied: "2026-12-18"
+    n_events: 7342
+    sources: [set_api_xd, yahoo_dividends, corporate-actions-v1.jsonl,
+              set_newswire_ann]
+    cards: [ops-scheduled-events-alpha, lab-corporate-political-events]
+    last_studied: "2026-12-19"
     notes: >-
       REAL anomaly but thin margin: cum-div ~10td pre-ex -> sell before
       ex = +0.86% gross vs ~0.70% RT cost. Second-order value only —
       post-fade re-entry timing + over-dropped continuation signal.
-      5,476 scored events / 238 tickers.
+      5,476 scored events / 238 tickers. 2026-12-19 addendum: a SECOND
+      anchor now exists — 1,537 announcement-date rows (board
+      resolutions/convening notices, ann_date set, 30d filing-chain
+      clustering). Announcement-anchor CAR: m1p1 +0.28% / m1p5 +0.43%
+      both survive both placebos but stay under the 0.5% cost bar ->
+      MONITOR confirmed via independent anchor. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: rights_issue
     label: "Rights issues / warrants / subsidiary rights (SET)"
     market: th
     status: verdict
     verdict: MONITOR
-    n_events: 93
-    sources: [set_api, corporate-actions-v1.jsonl]
-    cards: [lab-cataloged-events-batch]
+    n_events: 185
+    sources: [set_api, corporate-actions-v1.jsonl, set_newswire_ann]
+    cards: [lab-corporate-political-events, lab-cataloged-events-batch]
     last_studied: "2026-12-19"
     notes: >-
-      rights_issue 42 + warrant 36 + subsidiary_rights 15 rows in
-      the store (deduped from 106 source rows; meta.kind preserves
-      subtype). Pipeline 2026-12-19: per-ticker CAR vs SET on
-      effective_date anchor — MONITOR but effectively thin:
-      median 1 event/ticker (max 4), no cell reaches min_n=10;
-      9/168 cells MONITOR-grade underpowered hints, direction-
-      consistent with dilution (BWG/MBK/SCN/SOLAR negative) but
-      n<=4. Pooled cross-sectional test needs pipeline support —
-      candidate follow-on. Report:
+      Two anchors studied 2026-12-19, different lenses. Announcement
+      anchor (79 rows, CAR vs matched+anchor placebos): mechanical
+      KILL at m1p1 (+1.03%, pA=0.018) but FRAGILE — placebo-B
+      p=0.155, median +0.10%~0, yearly signs flip (2022 +3.4 /
+      2023 -2.9) -> NULL-leaning. Effective-date anchor (pipeline,
+      168 cells): MONITOR but effectively thin — median 1
+      event/ticker, no cell reaches min_n=10; 9 MONITOR-grade
+      underpowered hints direction-consistent with dilution
+      (BWG/MBK/SCN/SOLAR negative) n<=4. xdate rows (106) have
+      ann_date=null — declaration date unknown, PIT gap. Pooled
+      cross-sectional test needs pipeline support — candidate
+      follow-on. Reports: docs/reports/event-study-corporate-political-2026-12-19.md,
       docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: buyback
     label: "Share buyback announcements (SET)"
     market: th
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
-    notes: "No buyback feed cataloged yet — SET filings/news pool slice needed."
+    status: verdict
+    verdict: PROMOTE
+    n_events: 106
+    sources: [set_newswire_ann]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      STRONGEST finding of the batch: announcement-anchor CAR
+      m1p1 +2.86% (t=4.7, pA=pB<0.006), m1p5 +3.54%, m1p21 +5.28%;
+      era-stable (e1/e2 both +), winsorized holds, yearly means
+      positive 4/5y (2023 -2.1% small-n exception). n=106 over
+      2022-2026 (~21/yr). Tradeable requires same-day execution on
+      announcement; no cost model applied — MONITOR-grade until a
+      backtest confirms net-of-cost. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: exec_change
     label: "CEO/CFO/senior-executive changes (SET)"
     market: th
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
-    notes: "Untested; candidate source = SET filing catch-all + news pool."
+    status: verdict
+    verdict: "NULL"
+    n_events: 1402
+    sources: [set_newswire_ann]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Powered NULL (n=1365 scored): CAR ~0 at all windows
+      (m1p1 -0.09%, m1p21 -0.37%), both placebos flat. Routine
+      director turnover does not move SET prices on average —
+      governance noise, not signal. Thai-regex classifier
+      precision ~95% (sample-checked). Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: product_launch
     label: "Company product launches (SET)"
     market: th
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
+    status: verdict
+    verdict: "NULL"
+    n_events: 63
+    sources: [set_newswire_ann, google_news_pool]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
     notes: >-
-      Distinct from tech_shock (global tech-category events): this is
-      single-name SET product launches from filings/news.
+      Thin class by construction: SET filings only mandate COD/
+      production-start disclosures (~35 events/5y); true product
+      launches live in media, not filings — news pool adds 28
+      medium-confidence rows (2026-heavy). Powered-NULL on n=60
+      but class UNDER-MEASURES the phenomenon — honest finding:
+      product-launch event study is data-limited on SET, not
+      evidence of no effect. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: ma_announcement
     label: "M&A / takeover announcements (SET+US)"
-    market: multi
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
-    notes: "Untested both markets."
+    market: th
+    status: verdict
+    verdict: PROMOTE
+    n_events: 428
+    sources: [set_newswire_ann]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      TH leg studied (US leg still untested): m1p21 CAR -3.44%
+      (t=-2.5, pA=pB=0.0005) — reliable NEGATIVE month-drift after
+      M&A announcements. CAVEAT: effect is regime-concentrated —
+      yearly m1p21 means 2022 -0.5 / 2023 +0.7 / 2024 -9.8 /
+      2025 -5.0 / 2026 -2.2; era-half e1≈0 vs e2=-6.8. Median
+      -0.88% vs mean -3.44% (left tail). Verdict PROMOTE per
+      pre-registered rules but treat as emerging/regime-conditional
+      — short-side candidate needs borrow feasibility check +
+      forward validation before any promotion. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: set_filing_catchall
     label: "SET filing catch-all (unclassified material events)"
@@ -272,24 +312,35 @@ classes:
   - class: no_confidence
     label: "No-confidence motions / coalition collapses (TH)"
     market: th
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
-    notes: "Rare events (~1-2/decade) — thin-n by construction; MONITOR-grade at best."
+    status: verdict
+    verdict: "NULL"
+    n_events: 6
+    sources: [hand_curated_parliament_news]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Catalog built (6 votes 2020-2026, vote-day anchor, catalog/
+      no_confidence.yml). Study: SET index window returns vs
+      all-days placebo — NULL, underpowered by construction (n=6,
+      all governments survived -> no variance in outcome). m1p21
+      mean -3.2% nominal but p=0.35. Thin-n IS the finding.
+      Report: docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: budget_reading
     label: "Budget reading / fiscal milestones (TH)"
     market: th
-    status: untested
-    verdict: n/a
-    n_events: 0
-    sources: []
-    cards: []
-    last_studied: null
-    notes: "Untested; pairs with macro_cpi_gdp harvest config."
+    status: verdict
+    verdict: "NULL"
+    n_events: 8
+    sources: [hand_curated_parliament_news]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Catalog built (8 House 3rd-reading passages FY2563-FY2570,
+      catalog/budget_reading.yml). Study: SET index window returns
+      vs all-days placebo — NULL (m1p1 +0.34%, p=0.69). n=8 annual
+      events — hypothesis-generating only. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
 
   - class: political_protest
     label: "Political protests / coups (TH)"
