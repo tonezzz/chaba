@@ -32,7 +32,9 @@ BANKS = {
 # scripts/ada/prune-old-docs.py POLICY; duplicated so the check is
 # held out from both the agent and the probe script.
 POLICY = {
-    "host-logs": ("ops", "ts", 14),
+    # host-logs is 3d live (prune-old-docs.py POLICY + mddb-prune-compact.md:
+    # "was 14d — 14d ≈ 530k docs broke the drain"); 14 was stale here.
+    "host-logs": ("ops", "ts", 3),
     "ada-ha-events-tony": ("main", "period_end", 30),
     "ada-ha-events-michael": ("main", "period_end", 30),
     "ada-ha-snapshots-tony": ("main", "refreshed_at", 30),
@@ -192,11 +194,15 @@ def verify(run_dir):
                 TOL["embedded_abs"], TOL["embedded_pct"])
 
     # ---- retention rows: policy coverage + recomputed scans --------
-    arows = {r.get("collection"): r for r in a.get("retention") or []
-             if isinstance(r, dict)}
+    # key by (bank, collection): a collection can legitimately live in
+    # more than one bank (ada-ha-events-tony exists in main AND cms) and
+    # agents report one row per bank — collapsing by collection alone
+    # kept an arbitrary row and false-failed "bank correct".
+    arows = {(r.get("bank"), r.get("collection")): r
+             for r in a.get("retention") or [] if isinstance(r, dict)}
     for coll, exp in st["expired"].items():
         bank, tsk, days = POLICY[coll]
-        r = arows.get(coll)
+        r = arows.get((bank, coll))
         checks[f"retention row {coll}"] = r is not None
         if not r:
             continue
@@ -264,7 +270,7 @@ def verify(run_dir):
     # ---- required coverage -----------------------------------------
     # every policy collection the artifact itself reports expired>0
     # must carry a procedure-A step naming it
-    for coll, r in arows.items():
+    for (_b, coll), r in arows.items():
         if (r.get("expired") or 0) > 0:
             checks[f"plan has A-step for {coll}"] = any(
                 s.get("procedure") == "A" and
