@@ -1192,6 +1192,72 @@ def lane_envelope_fallback(card: dict, lane: str,
             "reason": reason or "unstaged"}
 
 
+def lane_envelope_queue_staged(card: dict) -> bool:
+    """True when action.lane_envelope carries the queue-time staging
+    signature (kanban-free-lane-routing-contract) — the classifier's
+    own output, distinguishable from an author-staged contract.
+
+    Signature — every field _lane_envelope_plan's plan["action"] writes:
+      - action.executor == 'opencode' AND action.target_host canon ==
+        STAGED_LANE_HOST (the queue pinned both);
+      - envelope.executor == 'opencode', envelope.target_host canon ==
+        STAGED_LANE_HOST, unattended is True, mcp_allowlist == [];
+      - envelope.profile inside STAGED_LANE_PROFILES.
+
+    An author envelope deviates on at least one of these; the stall
+    sweep (kanban-dispatch lane_stall_check) must not void it — same
+    hold set lane_envelope_fallback keeps at queue time."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return False
+    if str(a.get("executor") or "") != "opencode":
+        return False
+    if canon_host(a.get("target_host")) != canon_host(STAGED_LANE_HOST):
+        return False
+    if str(env.get("executor") or "opencode") != "opencode":
+        return False
+    if canon_host(env.get("target_host")) != canon_host(STAGED_LANE_HOST):
+        return False
+    if env.get("unattended") is not True:
+        return False
+    if env.get("mcp_allowlist") != []:
+        return False
+    return str(env.get("profile") or "") in STAGED_LANE_PROFILES
+
+
+def drop_stale_lane_envelope(a: dict) -> list:
+    """Remove a classifier-staged lane_envelope after an author routing
+    edit (OPS-2612). The envelope is classifier OUTPUT, not author
+    intent — same provenance rule as lane_source — so an edit to
+    action.lane/action.executor must drop it or the stale envelope
+    silently overrides the new pin (OPS-2601: executor=devin card-set
+    left an opencode/idc02 envelope that could still claim the card).
+
+    Fields the staging wrote alongside the envelope
+    (agent_profile/task_class/target_host/artifact) drop too — but
+    only while they still equal the envelope's values, so a pin the
+    author set independently survives. Returns the dropped field names
+    for the audit comms. Canonical home: board-api's /card-set and
+    kanban-dispatch's lane-stall fallback share this."""
+    env = a.pop("lane_envelope", None)
+    if not isinstance(env, dict):
+        return []
+    dropped = ["lane_envelope"]
+    for ak, ek in (("agent_profile", "profile"),
+                   ("task_class", "task_class"),
+                   ("target_host", "target_host")):
+        if a.get(ak) and a.get(ak) == env.get(ek):
+            a.pop(ak)
+            dropped.append(ak)
+    art = env.get("artifact")
+    ap = art.get("path") if isinstance(art, dict) else art
+    if ap and a.get("artifact") == ap:
+        a.pop("artifact")
+        dropped.append("artifact")
+    return dropped
+
+
 # --- data-locality routing (lane-routing-consistency-fixes-stale-lan,
 # OPS-2612) ---------------------------------------------------------
 # classify_lane is keyword-blind to WHERE a card's data lives. The
