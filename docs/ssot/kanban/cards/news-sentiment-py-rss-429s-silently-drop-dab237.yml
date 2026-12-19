@@ -1,7 +1,7 @@
 id: news-sentiment-py-rss-429s-silently-drop-dab237
 title: 'news_sentiment.py: RSS 429s silently drop whole sentiment days — add retry/backoff + failure alerting'
 column: doing
-updated: 2026-12-19 14:44
+updated: 2026-12-19 14:49
 brief: 'Live evidence 2026-12-19: gold-thb-usd-lab 06:30 run on tony-dell logged HTTP 429 Too Many Requests for
   ALL three assets (xau/thb/set) -> no sentiment rows written, chain continued silently. The three Google News RSS
   feeds are fetched back-to-back with zero retry; a missed day can never be backfilled (RSS snapshot). xau csv already
@@ -63,6 +63,10 @@ comms:
     (404+parse fail fast); (2) stagger 2-5s between assets + 1s between an asset''s feeds; (3) persistent failure
     posts ONE chaba-admin warn event (severity=warn, requires_response) via scripts/ada/chaba_event.py + rewrites
     data/news_sentiment_fetch_status.json sentinel'
+- at: 2026-12-19 14:49
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-143933-in-experiments-gold-thb-usd-ca no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -74,6 +78,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691219-143933-in-experiments-gold-thb-usd-ca
+  sweep:
+    stale_running: 2026-12-19 14:49
 claim:
   since: 2026-12-19 14:38
   session: 25691219-143933-in-experiments-gold-thb-usd-ca
