@@ -1,7 +1,7 @@
 id: executor-contract-tests-lane-gate-isolation
 title: executor-contract tests leak live fleet lane-gate state — stub it in fixtures
-column: doing
-updated: 2026-12-20 00:24
+column: review
+updated: 2026-12-20 00:31
 brief: 'Verified 2026-12-19: tests/board/test_executor_contract.py fails whenever the REAL fleet devin rate-limit
   hold is active — the lane gate reads live state instead of a fixture. Suite goes red exactly when fleet is degraded.'
 priority: medium
@@ -26,11 +26,15 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797683332
   runner: idc02
   attempts: 1
   task_id: 20261220-001841-reproduced-2026-12-19-on-chaba
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261220-001841-reproduced-2026-12-19-on-chaba/transcript.json
+    | devin-task-20261220-001841-reproduced-2026-12-19-on-chaba.service: Consumed 1min 13.081s CPU time, 458.9M
+    memory peak, 0B memory swap peak.'
+  verified: true
 ref: OPS-2739
 comms:
 - at: 2026-12-19 19:28
@@ -115,7 +119,34 @@ comms:
     144/144 OK in 4.0s, verified green WHILE the live fleet gate still denies (status: would_deny=cap inflight 3/3
     + active RateLimit brake). Deliverables: tests/board/test_executor_contract.py hermeticity stubs + dispatch-outcome-20261220-001841-reproduced-2026-12-19-on-chaba.md
     with the full live-state audit table.'
+- at: 2026-12-20 00:31
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261220-001841-reproduced-2026-12-19-on-chaba/transcript.json
+    | devin-task-2'
+- at: 2026-12-20 00:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 00:31
+  from: chaba
+  text: pushed dispatch/20261220-001841-reproduced-2026-12-19-on-chaba to origin
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 00:31
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 00:31
+  from: chaba
+  text: auto-merged 233eba1e (dispatch/20261220-001841-reproduced-2026-12-19-on-chaba) → origin/master
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-001841-reproduced-2026-12-19-on-chaba,
+    branch dispatch/20261220-001841-reproduced-2026-12-19-on-chaba'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 00:17
-  session: 20261220-001841-reproduced-2026-12-19-on-chaba
+review_kind: verify
