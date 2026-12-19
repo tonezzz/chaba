@@ -1,0 +1,35 @@
+{
+ "unit": "ansible/playbooks/idc03-base.yml",
+ "purpose": "Codify remaining hand-managed host config on idc03 (the served/writer host): mn-ha-quarantine.service unit, sudoers fragments (90-tony password-required + zz-chaba-breakglass NOPASSWD allowlist, retired duplicate 'tony' removed), tony-owned ~/.local/bin scripts, .bak/~ junk sweep, codified .bashrc — read-only report by default, gated apply.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Gated-apply contract fully honored: idc03_base_apply=false + inventory_hostname=='idc03' + non-empty ansible_limit assert; registered in converge-check CONVERGES (idc03_base_apply) with a DRIFT-AUDIT emit line converge-check.py parses",
+  "Incident lessons encoded in executable form: visudo -cf validate on every sudoers fragment; apply-side become stat for sudoers.d (dir is root:root 750); explicit NOPASSWD detection via 'sudo -n true' rc folded into the drift verdict; locked-password warning via passwd -S",
+  "Scope discipline is explicit and correct: zram-swap.* deferred to zram-swap-deploy.yml, ~360 user units deferred to converge-ocb-services, /etc/hosts left to cloud-init, systemd-logind never restarted — no ownership stomping",
+  "All referenced payloads verified present: files/idc03/sudoers-{90-tony,zz-chaba-breakglass}, files/idc03/units/mn-ha-quarantine.service, all 7 local-bin scripts (litellm-liveliness-guard.sh, obsidian-vault-backup.sh, or-key-watch.py, rika-hmi-watch.sh, wp-heartbeat.py, yomi-backup.sh, sidecar-collector — ssot.jobs.yml exec targets / declared-unit invocations per header), files/idc03/home-rc/.bashrc",
+  "Shell-rc codify uses controller-side sha256 checksum comparison (declare-verify symmetry for host-config-drift-audit-phase3) and only codifies genuinely-customized files",
+  "Junk sweep excludes *_retired-* patterns; become is per-task only where required (sudoers.d stat/install); report mode is fully unprivileged"
+ ],
+ "drift_or_risk": [
+  "REAL DRIFT — plaintext password committed in the header comment: line ~29 'echo 'tony:Lovewill' | chpasswd' records the actual idc03 sudo password in the repo. Sibling playbooks (idc02-base.yml, con01-base.yml) scrub the same incident note to 'tony:<pw>'; this file was written before that scrub convention and still carries the secret. Needs scrub + rotation assessment (the password also lives in the ansible vault ansible_become_password, so repo exposure is the delta)",
+  "Sudoers verify asymmetry: install loop deploys 90-tony + zz-chaba-breakglass but idc03_sudoers_targets verifies 90-tony + 90-cloud-init-users — the breakglass fragment is installed but never stat-verified apply-side",
+  "Retired-'tony' sudoers removal is hardcoded (/etc/sudoers.d/tony absent task) while the idc03_etc_retired list machinery exists but is empty — the retired-stat report loop is dead code for now; cosmetic inconsistency",
+  "zram-swap.service sits in idc03_etc_targets (drift-counted) but is owned by zram-swap-deploy.yml — a missing file reports drift=yes on a playbook that cannot fix it; acceptable as host-state signal, mildly misleading",
+  "passwd -S locked-password check only warns (debug) rather than hard-blocking like idc02-base.yml — a locked password fails at the first become task before any mutation, so exposure is low, but the warn fires AFTER the sudoers install attempt in task order"
+ ],
+ "verdict": "drift",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-idc03-base-sudoers-password-scrub — scrub 'tony:Lovewill' from idc03-base.yml header + assess whether the idc03 sudo password needs rotation (it is vault-managed; repo copy is the exposure)"
+  }
+ ],
+ "children": [],
+ "evidence": "full read (406 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); all payload files verified on disk (sudoers x2, units/mn-ha-quarantine.service, 7 local-bin scripts, home-rc/.bashrc); grep confirms 'Lovewill' appears ONLY in this file repo-wide while siblings use <pw>; converge-check CONVERGES + DRIFT_RE emit confirmed; vault-become.yml present for ansible_become_password",
+ "at": "2026-12-19T23:05:00+07:00",
+ "actor": "devin"
+}

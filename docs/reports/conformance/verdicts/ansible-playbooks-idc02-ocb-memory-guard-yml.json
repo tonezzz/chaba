@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/idc02-ocb-memory-guard.yml",
+ "purpose": "Bound the openchamber.service (OpenChamber pane) cgroup on idc02 — MemoryHigh=4096M / MemoryMax=8192M / MemorySwapMax=2048M via persistent drop-in + live systemctl --user set-property, no restart; incident fix for the 2026-12-05 memory-pressure event (MEM-1812).",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Full gated-apply contract: idc02_ocb_memory_guard_approved + (card_id or card_ref) asserted when not ansible_check_mode — exactly the procedure's required_vars; usage carries --limit idc02",
+  "Correct disruption model: set-property applies to the live cgroup with no openchamber.service restart; header calls out the immediate-reclaim caveat and gives an exact rollback (delete drop-in, daemon-reload, reset properties to infinity)",
+  "Verify stage is real: post-apply systemctl --user show reads back MemoryHigh/MemoryMax/MemorySwapMax and asserts byte-exact equality with the intended MiB values — producer proof, not just changed=0",
+  "Scope discipline documented and correct: ssot.jobs.yml idc02 ansible jobs are separate systemd units outside the ocb cgroup; systemd-governance.yml owns only CPU/IO weights so the memory-cap drop-in does not collide with another owner",
+  "Bound rationale is evidence-based (observed MemoryPeak=6.0G / swap peak 2.6G since the 2026-12-05 restart; caps set above interactive peak, below host capacity) and the no-OOMScoreAdjust choice is reasoned (kernel picks the largest child = the runaway batch)",
+  "argv-form systemctl calls (no shell), tony:tony 0755/0644 ownership, check-mode safe (all mutations gated on not ansible_check_mode)"
+ ],
+ "drift_or_risk": [
+  "Not registered in converge-check CONVERGES and emits no DRIFT-AUDIT line — if the 60-memory-guard.conf drop-in is deleted or hand-edited on idc02 nothing detects it (the live set-property also does not survive a reboot without the drop-in; drop-in IS the persistence, so this is the only real exposure)",
+  "daemon-reload changed_when:false is safe here (drop-in install already reports changed) but means a daemon-reload failure would not surface as drift",
+  "MemorySwapMax is a cgroup-v2 swap limit; on kernels/hosts where swap accounting differs the verify assert would catch a mismatch — acceptable"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (152 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); gate/assert/verify task flow traced; converge-check CONVERGES grep confirms absence (noted as risk, not blocking — one-shot incident bound); no conflicting owner found in systemd-governance.yml scope per header claim",
+ "at": "2026-12-19T22:55:00+07:00",
+ "actor": "devin"
+}

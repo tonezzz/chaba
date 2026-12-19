@@ -1,0 +1,29 @@
+{
+ "unit": "ansible/playbooks/data-quality-audit.yml",
+ "purpose": "Manual/gated lane over scripts/data-quality-audit.py — per-host data-quality audit (freshness/completeness/integrity/schema) over the OPS-1731 data-assets catalog; report-only by default, -e data_quality_apply=true posts fingerprint-deduped findings to card ops-data-quality-audit + /inbox.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only-by-default contract honored exactly: default run writes only report + state under ~/.local/state/data-quality-audit; --apply (state commit + board posts) is withheld in --check mode via the '--apply' argv guard on ansible_check_mode",
+  "Apply guard requires --limit (same contract as disk-remediate.yml); board writes go through the board-api HTTP door (script --board-card ops-data-quality-audit), never direct card-file edits — write-door compliant",
+  "Target group verified: data_quality_audit inventory group exists (hosts.yml: tony-dell, idc03, idc02, tony-macbook) matching the declared weekly ssot.jobs.yml data-quality-audit jobs; kk-mac correctly excluded",
+  "All script flags used by the playbook verified against scripts/data-quality-audit.py --help: --catalog --spec --host --state --report-dir --apply --board-card all exist; catalog docs/ssot/generated/data-assets.yml, spec docs/ssot/infrastructure/ssot.data-quality.yml, and the script itself all present",
+  "idc03 served-checkout resolution is correct per the single-writer rules (data_quality_repo_idc03 -> chaba-tony-dell, used only when the script exists there); hosts with pre-merge checkouts get a skip-report instead of a failure",
+  "Fingerprint dedupe + known_stale/structural_gaps suppression keeps apply noise bounded; no auto-fix — repair stays with producer jobs, matching field-ownership rules"
+ ],
+ "drift_or_risk": [
+  "Stale comment: header says 'macOS member hosts are excluded — kk-mac holds no cataloged datasets' but tony-macbook (Ubuntu since 2026-10-10, legacy bank-harvest mirror per inventory comment) IS in the group — wording predates the macOS->Linux migration; behavior is correct, comment is misleading",
+  "changed_when string-matches '\"new_findings\": 0' in stdout — brittle to any output-format change in data-quality-audit.py (a reformat would flip every run to changed=1; cosmetic, not blocking)",
+  "Not in converge-check CONVERGES — acceptable by design (it is the manual lane for the declared weekly job, not a converge playbook) but means no automated drift signal if the playbook itself rots",
+  "gather_facts: true on every host just to resolve ansible_facts.user_dir — heavier than needed but harmless"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (100 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); python3 scripts/data-quality-audit.py --help confirms every argv flag the playbook passes; inventory group data_quality_audit verified in ansible/inventory/hosts.yml:138-143; ssot.jobs.yml data-quality-audit job entries (lines ~10638, ~10670) confirmed for tony_dell/idc03; referenced YAML artifacts exist",
+ "at": "2026-12-19T22:50:00+07:00",
+ "actor": "devin"
+}
