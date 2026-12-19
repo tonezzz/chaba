@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
 column: doing
-updated: 2026-12-19 11:54
+updated: 2026-12-19 12:01
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-co
   --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1526
 comms:
-- at: 2026-12-15 16:12
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only
-    profile. | devin-task-timer-aler — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-15 16:12
   from: chaba
   text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
@@ -691,6 +687,9 @@ comms:
     05:40 +07; next run Sun 2026-12-20 05:00 +07. Retarget exists as open unmerged ada-voice PR #29 (idc03 corpus
     -> tony-omen:8780); idc02 checkout still on main. Deliverables: docs/ssot/jobs/infrastructure/2026-12-19-jev-retrain-idc01-target-still-blocking.yml
     + dispatch-outcome-2026'
+- at: 2026-12-19 12:01
+  from: tony
+  text: 'answered jev-retrain-root-cause-is-confirmed-depl-a0f0bf: Fix PR #29 CI, merge, pull idc02'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
@@ -724,7 +723,7 @@ requests:
   ask: 'jev-retrain root cause is confirmed: deployed script still targets retired idc01; retarget exists as open
     ada-voice PR #29 but is unmerged and idc02 checkout still runs old main script. How should we land the fix before
     Sun 2026-12-20 05:00 +07?'
-  status: open
+  status: answered
   at: 2026-12-19 11:53
   from: devin
   options:
@@ -732,3 +731,4 @@ requests:
   - Disable jev-retrain.timer for now
   - Leave enabled; accept weekly failure
   suggested: 'Fix PR #29 CI, merge, pull idc02'
+  answer: 'Fix PR #29 CI, merge, pull idc02'
