@@ -1,7 +1,7 @@
 id: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456
 title: 'ada-ocb-eval flake: ssot cases fail while mddb-cms :11027 wedges (idc03)'
 column: doing
-updated: 2026-12-19 13:12
+updated: 2026-12-19 13:19
 priority: medium
 tags:
 - ada-voice
@@ -131,6 +131,13 @@ comms:
   text: 'attempt 2 running on con01: prior fail was profile admission (opencode lane), not the code. Setting up
     nested ada-voice worktree at ./ada-voice-wt per precedent; will implement retry+degraded (option c) in opencode/ada_mcp.py
     + ocb-eval.'
+- at: 2026-12-19 13:19
+  from: devin
+  text: 'DONE (option c, both layers). ada-voice branch dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr
+    @ 5055f33 PUSHED to origin (merge-sweep reconcile path). Changes: (1) opencode/ada_mcp.py _mddb_post/_memory_mddb_post
+    retry transport errors 3x @2s/5s backoff, HTTP/non-transient raise immediately — all call sites are reads; (2)
+    scripts/ocb-eval.py _infra_error() marks cases DEGRADED on conn/timeout ok:false AND graceful errors[] entries
+    incl :deadline markers; live mode degrades on infra exit'
 action:
   type: dispatch
   status: running
