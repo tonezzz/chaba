@@ -1,7 +1,7 @@
 id: fleet-heartbeat-coverage-gap
 title: 'Fleet heartbeat coverage gap: con01/mn01/tony-macbook show board_only while actively working'
 column: doing
-updated: 2026-12-19 16:44
+updated: 2026-12-19 16:49
 brief: 'Found 2026-12-18 via /host-status: con01 holds active dispatch leases (daily-trading-loop-v2-shadow-book,
   deploy-map-conformance-report) but heartbeat_age=12d, online=False, confidence=board_only. mn01 and tony-macbook
   also board_only. Root cause: ssot.jobs.yml declares ada-nest-heartbeat-{tony-dell,idc02,idc03,tony-omen} only
@@ -23,6 +23,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-164031-add-ada-nest-heartbeat-con01-m
+  sweep:
+    stale_running: 2026-12-19 16:49
 ref: OPS-0116
 comms:
 - at: 2026-12-18 16:05
@@ -96,6 +98,10 @@ comms:
     MDDB ada-nest-heartbeats. Verified: /host-status?host=con01 confidence=live heartbeat_age=74s (was board_only/12d);
     mn01 live 52s; tony-macbook live 35s. Notes: macbook caveat moot — tony-macbook is Ubuntu 26.04 with systemd
     user runtime; host key stays macbook, hostname is tony-mac'
+- at: 2026-12-19 16:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-164031-add-ada-nest-heartbeat-con01-m no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-19 16:39
   session: 20261219-164031-add-ada-nest-heartbeat-con01-m
