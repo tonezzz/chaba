@@ -76,12 +76,16 @@ class ClaimableContractTest(unittest.TestCase):
         self._saved = {k: getattr(m, k) for k in
                        ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
         self._saved_fn = {k: getattr(m, k) for k in
-                          ("opencode_bin", "push_capable", "shutil_which")}
+                          ("opencode_bin", "push_capable", "shutil_which",
+                           "task_runtime")}
         m.DISPATCH = str(SCRIPT)          # dispatch executor present
         m.push_capable = lambda repo: True
         m.shutil_which = lambda name: True
         m.HOST = "testhost"
         m.LABELS = set()
+        # host-runtime probe stays out — a launchd host takes a
+        # different claimable branch and flakes the contract
+        m.task_runtime = lambda: "systemd"
 
     def tearDown(self):
         m = self.mod
@@ -185,7 +189,7 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
                        ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("opencode_bin", "push_capable",
-                           "shutil_which")}
+                           "shutil_which", "task_runtime")}
         m.DISPATCH = str(SCRIPT)
         m.push_capable = lambda repo: True
         m.shutil_which = lambda name: True
@@ -193,6 +197,9 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         m.LABELS = set()
         m.OPENCODE_LANES = True
         m.opencode_bin = lambda: "/x/opencode"
+        # host-runtime probe stays out (same hermeticity guard as
+        # ClaimableContractTest)
+        m.task_runtime = lambda: "systemd"
 
     def tearDown(self):
         m = self.mod
@@ -479,18 +486,29 @@ class StartTaskContractTest(unittest.TestCase):
     def setUp(self):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
-                       ("OPENCODE_LANES", "DISPATCH", "HOST")}
+                       ("OPENCODE_LANES", "DISPATCH", "HOST",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("sh", "classify_lane", "start_opencode_lane",
                            "dr_module", "enforce_task_limits",
-                           "devin_lane_acquire")}
+                           "devin_lane_acquire", "dt_module",
+                           "task_runtime", "api")}
         m.DISPATCH = str(SCRIPT)
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
         # live-API leak guard: the fleet semaphore is a real POST —
         # a live rate-limit hold/cap fails start_task before the
         # routing path under test runs
+        m.DEVIN_LANE_ON = False
         m.devin_lane_acquire = lambda cid: (True, "")
+        # dispatch_task's lesson primer rescans docs/ssot + MDDB —
+        # live/heavy state that has no bearing on the routing contract
+        m.dt_module = lambda: None
+        # host-runtime probe stays out — a launchd host refuses the
+        # devin-dispatch path before the routing under test runs
+        m.task_runtime = lambda: "systemd"
+        # board-api comments are a live POST — keep them off the wire
+        m.api = lambda *a, **k: {}
         self.calls = []
         m.sh = lambda argv, **kw: self.calls.append(argv) or _proc(
             0, "fake-tid-123\n")
@@ -715,7 +733,8 @@ class SelfStaleGateTest(unittest.TestCase):
                        ("DISPATCH", "LABELS", "HOST", "_SELF_STALE",
                         "__file__")}
         self._saved_fn = {k: getattr(m, k) for k in
-                          ("push_capable", "shutil_which", "_self_ref")}
+                          ("push_capable", "shutil_which", "_self_ref",
+                           "task_runtime")}
         self._home_old = os.environ.get("HOME")
         self.addCleanup(self._restore_home)
         m.DISPATCH = str(SCRIPT)
@@ -724,6 +743,8 @@ class SelfStaleGateTest(unittest.TestCase):
         m.HOST = "testhost"
         m.LABELS = set()
         m._SELF_STALE = None
+        # host-runtime probe stays out — claimable() branches on it
+        m.task_runtime = lambda: "systemd"
 
     def _restore_home(self):
         if self._home_old is None:
@@ -861,8 +882,13 @@ class StagedProfileAdmissionTest(unittest.TestCase):
         env["stage"] = "S1"  # author-staged canary: lane is at S1
         card["action"].update(plan["action"])
         card["action"]["lane_envelope"] = env
-        out = mod.prepare_profile_dispatch(card, "actual-task", prof,
-                                           env["model"], ocp)
+        # _paid_spend_today() reads the LIVE lane metrics ledger
+        # (~/.local/state/opencode-lane) — a host that already spent the
+        # daily cap today would flake this admission check
+        with mock.patch.object(mod, "_paid_spend_today",
+                               return_value=0.0):
+            out = mod.prepare_profile_dispatch(
+                card, "actual-task", prof, env["model"], ocp)
         self.assertEqual(out["profile"], "paid-frontier-report")
         self.assertEqual(out["stage"], "S1")
 
@@ -1616,12 +1642,14 @@ class KkMacExecutorContractTest(unittest.TestCase):
     def setUp(self):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
-                       ("KK_MAC_LANES", "DISPATCH", "LABELS", "HOST")}
+                       ("KK_MAC_LANES", "DISPATCH", "LABELS", "HOST",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("push_capable", "shutil_which",
                            "kk_mac_probe", "start_kk_mac_lane", "api",
                            "sh", "classify_lane", "dr_module",
-                           "enforce_task_limits")}
+                           "enforce_task_limits", "dt_module",
+                           "task_runtime")}
         m.DISPATCH = str(SCRIPT)
         m.push_capable = lambda repo: True
         m.shutil_which = lambda name: True
@@ -1629,6 +1657,20 @@ class KkMacExecutorContractTest(unittest.TestCase):
         m.LABELS = set()
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
+        # live-API leak guard: the /devin-lane fleet semaphore is a
+        # real POST — a live rate-limit hold/cap fails start_task's
+        # devin fallback before the kk_mac contract under test runs
+        m.DEVIN_LANE_ON = False
+        # kk_mac_probe() is a live heartbeat/MDDB probe (60s cache) —
+        # default the lane ineligible; tests that need 'live elsewhere'
+        # override per-test
+        m.kk_mac_probe = lambda: {"eligible": False}
+        # dispatch_task's lesson primer rescans docs/ssot + MDDB —
+        # live/heavy state that has no bearing on the contract
+        m.dt_module = lambda: None
+        # host-runtime probe stays out — a launchd host takes a
+        # different claimable/start branch and flakes the contract
+        m.task_runtime = lambda: "systemd"
         self.comments = []
         m.api = lambda path, body=None: (
             self.comments.append((path, body)) or {})
@@ -2187,10 +2229,13 @@ class ClaudeExecutorContractTest(unittest.TestCase):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
                        ("OPENCODE_LANES", "CLAUDE_LANES", "DISPATCH",
-                        "CLAUDE_DISPATCH", "HOST", "LABELS")}
+                        "CLAUDE_DISPATCH", "HOST", "LABELS",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("opencode_bin", "push_capable", "shutil_which",
-                           "sh", "dr_module", "enforce_task_limits")}
+                           "sh", "dr_module", "enforce_task_limits",
+                           "dt_module", "task_runtime", "api",
+                           "claude_lane_ready")}
         m.DISPATCH = str(SCRIPT)
         # distinct existing path so argv[0] proves which wrapper ran
         m.CLAUDE_DISPATCH = str(REPO / "scripts/board/kanban-dispatch.py")
@@ -2200,6 +2245,24 @@ class ClaudeExecutorContractTest(unittest.TestCase):
         m.LABELS = set()
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
+        # live-API leak guard: the /devin-lane fleet semaphore is a
+        # real POST — a live rate-limit hold/cap fails start_task's
+        # devin path (test_devin_path_unchanged) before the routing
+        # under test runs. DEVIN_LANE_ON=False covers every lane op
+        # (acquire/release/presence/status), not just acquire.
+        m.DEVIN_LANE_ON = False
+        # dispatch_task's lesson primer rescans docs/ssot + MDDB —
+        # live/heavy state that has no bearing on the contract
+        m.dt_module = lambda: None
+        # host-runtime probe stays out — a launchd host refuses the
+        # devin-dispatch path before the routing under test runs
+        m.task_runtime = lambda: "systemd"
+        # board-api comments are a live POST — keep them off the wire
+        m.api = lambda *a, **k: {}
+        # claude_lane_ready() shells out to `claude auth status` —
+        # unreachable for declared pins, stubbed so an auto-route
+        # regression can't reach the live probe either
+        m.claude_lane_ready = lambda: False
         self.calls = []
         m.sh = lambda argv, **kw: self.calls.append((argv, kw)) or _proc(
             0, "fake-tid-123\n")
@@ -2296,21 +2359,27 @@ class ClaudeAutoRouteContractTest(unittest.TestCase):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
                        ("OPENCODE_LANES", "CLAUDE_LANES", "DISPATCH",
-                        "CLAUDE_DISPATCH", "HOST", "LABELS")}
+                        "CLAUDE_DISPATCH", "HOST", "LABELS",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("opencode_bin", "push_capable", "shutil_which",
                            "sh", "dr_module", "enforce_task_limits",
                            "api", "dt_module", "claude_lane_ready",
                            "start_opencode_lane", "classify_lane",
-                           "devin_lane_acquire")}
+                           "devin_lane_acquire", "task_runtime")}
         m.DISPATCH = str(SCRIPT)
         m.CLAUDE_DISPATCH = str(REPO / "scripts/board/kanban-dispatch.py")
         m.push_capable = lambda repo: True
         # live-API leak guard (same class as DEVIN_LANE_ON=False in the
         # kanban-dispatch tests): the fleet semaphore is a real POST —
         # a live rate-limit hold/cap fails start_task before the
-        # fallback path under test runs
+        # fallback path under test runs. DEVIN_LANE_ON=False covers
+        # every lane op, not just acquire.
+        m.DEVIN_LANE_ON = False
         m.devin_lane_acquire = lambda cid: (True, "")
+        # host-runtime probe stays out — a launchd host takes a
+        # different claimable/start branch and flakes the contract
+        m.task_runtime = lambda: "systemd"
         m.shutil_which = lambda name: True
         m.HOST = "testhost"
         m.LABELS = set()
