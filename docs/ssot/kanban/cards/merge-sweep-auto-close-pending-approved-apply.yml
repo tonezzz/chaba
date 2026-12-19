@@ -1,7 +1,7 @@
 id: merge-sweep-auto-close-pending-approved-apply
 title: merge-sweep auto-closes cards with approved-but-unexecuted prod applies
-column: doing
-updated: 2026-12-19 18:52
+column: done
+updated: 2026-12-19 18:53
 brief: 'Observed 2026-12-19 on idc02-aide-scope-exclude-volatile-data-d-7b63e1 (SEC-2279): Tony approved the aide
   rescope apply 2026-12-13 14:25 (''Apply idc02+mn01, stop stale scan''). Dispatch codified the fix + verified report-mode,
   merge-sweep auto-closed the card ''verified'' — but the gated ansible apply (audit_aide_apply=true) never ran.
@@ -147,7 +147,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797676233
   lane: free_lane
   lane_source: kw
@@ -158,6 +158,10 @@ action:
   task_id: 20261219-184432-goal-merge-sweep-s-verified-do
   sweep:
     stale_running: 2026-12-19 18:52
+  verified: true
 claim:
   since: 2026-12-19 18:43
-  session: 20261219-184432-goal-merge-sweep-s-verified-do
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 18:53
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-184432-goal-merge-sweep-s-verified-do.md
