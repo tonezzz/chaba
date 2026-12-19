@@ -187,6 +187,30 @@ mis-declare a tool to a model but cannot grant a write the door refuses.
      full decl schemas remain inline in realtime_provider.py. Chaba
      `--check` drift gate is unchanged (it diffs the live manifest
      FILE; the overlay is a runtime merge, not a file sync).
+   - *2026-12-19 (card nesttools-phase-4c-ada-ocb-lane-consumes,
+     ADA-2594):* **ada-ocb lane adopted** — two consumption paths in
+     the ada-voice repo (dispatch branch, pending merge):
+     (a) `opencode/ada_mcp.py` loads
+     `ada-control.tools.json` at startup and exposes only the names it
+     carries (plus the generated `aliases` keys and the three absorbed
+     compat aliases `ada_self_test`/`ada_self_verify`/`ada_bridge_info`,
+     which the registry can no longer represent after the agent.info
+     collapse). Registry rows gate visibility; the `@mcp.tool`
+     implementations stay in the bridge and policy gates
+     (native-menu/two-call, `confirmed`) are unchanged — the artifact
+     is the tool-list baseline only. `ADA_TOOL_SURFACES_OCB` overrides
+     the artifact path (`off` disables); `ADA_CHABA_CHECKOUT` overrides
+     the chaba root; missing/unreadable artifact = unfiltered passthrough.
+     Generated names with no implementation log `declared_not_live`
+     (today: `ada_drive_*`, `ada_gmail_*` — same WARN class as --check).
+     (b) `scripts/sync-ocb-opencode-mcp.py` merges the generated
+     `opencode.mcp.json` `mcp` block into `opencode/opencode.json` —
+     opencode.json is static JSON the binary reads, so consumption is
+     a sync step (`--check` mode reports drift without writing);
+     `ADA_TOOL_SURFACES_OCB`/`ADA_CHABA_CHECKOUT` env same as the
+     bridge. Chaba `--check` drift gate unchanged (it diffs the live
+     FILE; the bridge filter is runtime, the opencode.json sync keeps
+     the file equal to the artifact).
 
 ## Non-goals / boundaries
 
