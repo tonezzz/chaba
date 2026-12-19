@@ -1,7 +1,7 @@
 id: opencode-lane-enable-opencode-lanes-1-on-16be2f
 title: 'opencode lane: enable OPENCODE_LANES=1 on a second runner host (ansible-assisted)'
 column: doing
-updated: 2026-12-19 23:46
+updated: 2026-12-19 23:55
 priority: medium
 tags:
 - kanban
@@ -139,6 +139,13 @@ comms:
     + prepare_profile_dispatch hard-gates HOST==idc02 + con01 lane stage is S0 (per-host promotion ladder). Deploying
     the OPENCODE_LANES=1 drop-in on con01 now via new playbooks/runner-lane.yml; consumer proof needs the staged-window
     pool change + con01 S0->S3 promotion (follow-up cards).'
+- at: 2026-12-19 23:55
+  from: devin
+  text: 'DONE (partial — flag live, claims gated). con01 now carries OPENCODE_LANES=1 + OPENCODE_BIN via new ansible/playbooks/runner-lane.yml
+    (host_vars-driven drop-in manager, idempotent --check verified, unit env confirmed live, Result=success). BUT
+    the card''s premise was incomplete: the staged opencode window is pinned to idc02 at 4 layers — queue-staging
+    target_host=idc02 (dispatch_repos.STAGED_LANE_HOST), claim host-pin, prepare_profile_dispatch HOST!=idc02 hard
+    gate, and con01''s per-host lane stag'
 action:
   type: dispatch
   status: running
