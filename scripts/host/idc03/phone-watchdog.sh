@@ -1,0 +1,363 @@
+#!/usr/bin/env bash
+# phone-watchdog v3 — daemon keepalive for the HONOR phone node (chaba-phone,
+# tailnet 100.92.65.6). Deployed on idc03 at ~/.local/bin/phone-watchdog.sh;
+# this repo copy is the canonical source (installed 2026-12-20, card
+# phone-node-chaba-spec-gap-spec-gap).
+#
+# Why: Honor PowerGenius CachedFreezerManager freezes the whole com.termux
+# UID cgroup whenever the device reaches mWakefulness=Asleep behind the
+# secure keyguard. adb shell (uid 2000) is NOT in the frozen cgroup, so we
+# can always poke the phone — but only if we poke often enough to keep it
+# out of Asleep. The secure keyguard caps the effective screen timeout at
+# ~10s (WindowManager userActivityTimeoutOverride=10000), so KEYCODE_WAKEUP
+# must be re-sent every <10s.
+#
+# v2 (oneshot + 3min timer, poke-hold bursts) recovered each freeze in
+# ~40-70s but left ~25-30% frozen gaps per cycle. v3 runs continuously:
+#
+#   guard  — KEYCODE_WAKEUP every ~5s while the keyguard is locked (or
+#            ssh is failing). Pauses pokes while unlocked: an
+#            unlocked+asleep device does not freeze, and poking then
+#            would hold the screen on. Pokes are harmless while the phone
+#            is in use or charging (stay_on_while_plugged_in).
+#
+# Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
+# file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
+# spawn latency, port scans) were stretching poke-to-poke past the 10s
+# keyguard override and letting the phone sleep+freeze. The poke loop
+# does one adb call + one file check per ~5s and nothing else, so it
+# stays on cadence no matter what the main loop is doing.
+#   test   — every TEST_EVERY s in guard, stop poking for TEST_SECS and
+#            watch. If ssh survives an observed Asleep+locked window, the
+#            freezer is no longer a threat -> probe mode.
+#   probe  — no pokes; ssh check every PROBE_EVERY s. Any failure drops
+#            back to guard. Self-corrects if the fix is ever reverted.
+#
+# ssh probes run ASYNC (background subshell -> result file) so a hung ssh
+# can never stall the poke loop — poke cadence stays ~TICK s even during
+# outages.
+#
+# adb endpoint discovery: cached last endpoint -> :5555 tcpip (tailnet+LAN)
+# -> mDNS _adb-tls-connect -> throttled 30000-50000 scan of the tailnet IP.
+# Wireless-debugging TLS survives reboot; adb tcpip :5555 does not.
+#
+# systemd: phone-watchdog.service Type=simple Restart=always; the existing
+# phone-watchdog.timer (3min) stays as a backstop — `systemctl start` on an
+# active service is a no-op.
+#
+# Env overrides: PHONE_WATCHDOG_TICK(6) SSH_EVERY(60) PROBE_EVERY(20)
+#   TEST_EVERY(1800) TEST_SECS(120) SCAN_EVERY(600)
+# Manual single-shot recovery: phone-watchdog.sh --once
+set -u
+
+PHONE_TS=100.92.65.6
+PHONE_LAN=192.168.2.78
+ADB=$HOME/platform-tools/adb
+KEY=$HOME/.ssh/id_ed25519_phone
+STATE=$HOME/.local/state
+EPFILE=$STATE/phone-watchdog.adb-endpoint
+RESFILE=$STATE/.phone-watchdog-sshres
+LOG=$STATE/phone-watchdog.log
+mkdir -p "$STATE"
+if [ -f "$LOG" ] && [ "$(stat -c%s "$LOG")" -gt 200000 ]; then
+  tail -200 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+
+TICK=${PHONE_WATCHDOG_TICK:-6}
+SSH_EVERY=${PHONE_WATCHDOG_SSH_EVERY:-60}
+PROBE_EVERY=${PHONE_WATCHDOG_PROBE_EVERY:-20}
+TEST_EVERY=${PHONE_WATCHDOG_TEST_EVERY:-1800}
+TEST_SECS=${PHONE_WATCHDOG_TEST_SECS:-120}
+SCAN_EVERY=${PHONE_WATCHDOG_SCAN_EVERY:-600}
+[[ "$TICK" =~ ^[0-9]+$ ]] || TICK=6
+[[ "$SSH_EVERY" =~ ^[0-9]+$ ]] || SSH_EVERY=60
+[[ "$PROBE_EVERY" =~ ^[0-9]+$ ]] || PROBE_EVERY=20
+[[ "$TEST_EVERY" =~ ^[0-9]+$ ]] || TEST_EVERY=1800
+[[ "$TEST_SECS" =~ ^[0-9]+$ ]] || TEST_SECS=120
+[[ "$SCAN_EVERY" =~ ^[0-9]+$ ]] || SCAN_EVERY=600
+SSHOPT="-i $KEY -p 8022 -o BatchMode=yes -o ConnectTimeout=4 -o StrictHostKeyChecking=accept-new"
+
+log(){ echo "$(date -Is) $*" >> "$LOG"; }
+epoch(){ date +%s; }
+
+ssh_ok(){ # full dual-path probe (TS then LAN)
+  timeout 12 ssh $SSHOPT tony@$PHONE_TS true 2>/dev/null && return 0
+  timeout 12 ssh $SSHOPT tony@$PHONE_LAN true 2>/dev/null && return 0
+  return 1
+}
+
+ssh_ok_ts(){ # tailnet-only quick probe (used by immunity test)
+  timeout 10 ssh $SSHOPT tony@$PHONE_TS true 2>/dev/null
+}
+
+adb_state(){ timeout 8 "$ADB" -s "$1" get-state 2>/dev/null; }
+
+try_ep(){ # $1=host:port — sets global EP + caches EPFILE on success
+  [ -z "${1:-}" ] && return 1
+  timeout 8 "$ADB" connect "$1" >/dev/null 2>&1
+  [ "$(adb_state "$1")" = "device" ] || return 1
+  EP=$1
+  echo "$1" > "$EPFILE"
+  return 0
+}
+
+scan_adb_port(){ # full 30000-50000 scan of tailnet IP (throttled by caller)
+  python3 - "$PHONE_TS" <<'PY'
+import asyncio, sys
+async def probe(port, host):
+    try:
+        r,w = await asyncio.wait_for(asyncio.open_connection(host, port), 0.35)
+        w.close()
+        try: await w.wait_closed()
+        except Exception: pass
+        return port
+    except Exception: return None
+async def main():
+    host = sys.argv[1]
+    sem = asyncio.Semaphore(600)
+    async def p(x):
+        async with sem: return await probe(x, host)
+    res = await asyncio.gather(*[p(x) for x in range(30000, 50000)])
+    opens = [r for r in res if r]
+    print(" ".join(map(str, opens[:8])))
+asyncio.run(main())
+PY
+}
+
+LAST_SCAN=0
+discover(){
+  local ep port line
+  for ep in $(cat "$EPFILE" 2>/dev/null) "$PHONE_TS:5555" "$PHONE_LAN:5555"; do
+    [ -n "$ep" ] && try_ep "$ep" && return 0
+  done
+  while read -r line; do
+    ep=$(echo "$line" | awk '{print $NF}' | tr -d '[]')
+    case "$ep" in *:* ) try_ep "$ep" && return 0 ;; esac
+  done < <(timeout 10 "$ADB" mdns services 2>/dev/null | grep _adb-tls-connect)
+  if [ $(( $(epoch) - LAST_SCAN )) -ge "$SCAN_EVERY" ]; then
+    LAST_SCAN=$(epoch)
+    for port in $(scan_adb_port); do
+      try_ep "$PHONE_TS:$port" && return 0
+    done
+  fi
+  return 1
+}
+
+adb_ok(){ timeout 8 "$ADB" -s "$EP" shell true >/dev/null 2>&1; }
+
+wake_seq(){
+  timeout 8 "$ADB" -s "$EP" shell \
+    'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am start -n com.termux/.app.TermuxActivity' \
+    >/dev/null 2>&1 || true
+}
+
+poke(){
+  timeout 8 "$ADB" -s "$EP" shell 'input keyevent KEYCODE_WAKEUP' >/dev/null 2>&1
+}
+
+POKE_FLAG=$STATE/.phone-watchdog-poke-on
+POKE_SLEEP=${PHONE_WATCHDOG_POKE_SLEEP:-5}
+[[ "$POKE_SLEEP" =~ ^[0-9]+$ ]] || POKE_SLEEP=5
+
+poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG, endpoint via $EPFILE
+  local last=0 ep now
+  while :; do
+    if [ -f "$POKE_FLAG" ]; then
+      ep=$(cat "$EPFILE" 2>/dev/null)
+      if [ -n "$ep" ]; then
+        now=$(epoch)
+        if [ $last -gt 0 ] && [ $((now - last)) -gt 9 ] && [ $((now - last)) -lt 90 ]; then
+          log "poke gap $((now - last))s"
+        fi
+        if timeout 6 "$ADB" -s "$ep" shell 'input keyevent KEYCODE_WAKEUP' >/dev/null 2>&1; then
+          last=$now
+        fi
+      fi
+    else
+      last=0
+    fi
+    sleep "$POKE_SLEEP"
+  done
+}
+
+keyguard_locked(){ # rc 0 = keyguard showing (locked), 1 = unlocked or query failed
+  local out
+  out=$(timeout 10 "$ADB" -s "$EP" shell 'dumpsys window | grep -m1 mDreamingLockscreen=' 2>/dev/null)
+  case "$out" in *true*) return 0 ;; *) return 1 ;; esac
+}
+
+LAST_STARTALL=0
+maybe_startall(){ # force=$1 bypass cooldown
+  local now; now=$(epoch)
+  [ "${1:-}" != force ] && [ $((now - LAST_STARTALL)) -lt 120 ] && return 0
+  LAST_STARTALL=$now
+  log "ssh recovered - running start-all.sh on phone"
+  timeout 40 ssh $SSHOPT tony@$PHONE_TS 'bash ~/start-all.sh' >/dev/null 2>&1 || \
+  timeout 40 ssh $SSHOPT tony@$PHONE_LAN 'bash ~/start-all.sh' >/dev/null 2>&1 || true
+}
+
+# ---------- single-shot mode (manual recovery / ops) ----------
+if [ "${1:-}" = "--once" ]; then
+  HOLD=${PHONE_WATCHDOG_ONCE_HOLD:-120}
+  ssh_ok && { log "--once: ssh already ok"; exit 0; }
+  log "--once: ssh unreachable - adb wake"
+  "$ADB" start-server >/dev/null 2>&1
+  discover || { log "--once: no adb endpoint"; exit 1; }
+  log "--once: adb up via $EP - waking"
+  wake_seq
+  end=$(( $(epoch) + HOLD ))
+  while [ $(epoch) -lt $end ]; do
+    ssh_ok && { maybe_startall force; log "--once: recovered"; exit 0; }
+    poke
+    sleep 5
+  done
+  log "--once: no recovery in ${HOLD}s"
+  exit 1
+fi
+
+# ---------- daemon mode ----------
+exec 9>"$STATE/phone-watchdog.lock"
+flock -n 9 || { log "another watchdog instance holds the lock - exiting"; exit 0; }
+
+MODE=guard
+EP=""
+LOCKED=yes            # assume locked until first check says otherwise
+LAST_DISCOVER=0
+LAST_SCAN=0
+LAST_SSH_PROBE=0      # last probe LAUNCH time
+PROBE_PID=""
+PROBE_START=0
+LAST_SSH=fail
+NEXT_TEST=0
+TEST_UNTIL=0
+TEST_SAW_ASLEEP=0
+TEST_SAW_LOCKED=0
+TICKN=0
+POKE_PID=""
+
+cleanup(){
+  [ -n "$PROBE_PID" ] && kill "$PROBE_PID" 2>/dev/null
+  [ -n "$POKE_PID" ] && kill "$POKE_PID" 2>/dev/null
+  log "watchdog stopping (signal)"
+  exit 0
+}
+trap cleanup TERM INT
+
+# async ssh probe -> writes ok|fail to RESFILE when done
+do_probe(){ # $1 = ts|full
+  [ -n "$PROBE_PID" ] && kill -0 "$PROBE_PID" 2>/dev/null && return 0
+  rm -f "$RESFILE"
+  local q=${1:-full}
+  (
+    if [ "$q" = ts ]; then ssh_ok_ts; else ssh_ok; fi
+    if [ $? -eq 0 ]; then echo ok > "$RESFILE"; else echo fail > "$RESFILE"; fi
+  ) &
+  PROBE_PID=$!
+  PROBE_START=$(epoch)
+}
+
+reap_probe(){ # collect finished probe -> sets global RES (ok|fail|"")
+  RES=""
+  if [ -s "$RESFILE" ]; then RES=$(cat "$RESFILE"); rm -f "$RESFILE"; fi
+  if [ -n "$PROBE_PID" ] && ! kill -0 "$PROBE_PID" 2>/dev/null; then PROBE_PID=""; fi
+  # stuck probe (>120s) — kill it, treat as fail
+  if [ -n "$PROBE_PID" ] && [ -z "$RES" ] && [ $(( $(epoch) - PROBE_START )) -gt 120 ]; then
+    kill "$PROBE_PID" 2>/dev/null; PROBE_PID=""; RES=fail
+    log "ssh probe stuck >120s - killed, counted as fail"
+  fi
+}
+
+"$ADB" start-server >/dev/null 2>&1
+rm -f "$RESFILE" "$POKE_FLAG"
+poke_daemon &
+POKE_PID=$!
+NEXT_TEST=$(( $(epoch) + 300 ))
+log "v3 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s)"
+
+while :; do
+  TICKN=$((TICKN+1)); NOW=$(epoch)
+
+  # --- adb endpoint + pokes (fast ops only; never blocked by ssh) ---
+  if [ -z "$EP" ]; then
+    if [ $((NOW - LAST_DISCOVER)) -ge 15 ]; then
+      LAST_DISCOVER=$NOW
+      if discover; then log "adb up via $EP - wake sequence"; wake_seq; fi
+    fi
+  elif [ "$MODE" = guard ]; then
+    if [ -n "$EP" ] && [ $((TICKN % 5)) -eq 0 ]; then
+      if keyguard_locked; then LOCKED=yes; else LOCKED=no; fi
+      adb_ok || { log "adb endpoint $EP dead"; EP=""; }
+    fi
+  elif [ $((TICKN % 5)) -eq 0 ]; then
+    adb_ok || { log "adb endpoint $EP dead"; EP=""; }
+  fi
+
+  # dedicated poke daemon on/off — pokes only in guard mode while locked
+  # (or while ssh is failing); flag file gates the background loop so main
+  # -loop stalls can never stretch poke-to-poke past the 10s override
+  if [ "$MODE" = guard ] && [ -n "$EP" ] && { [ "$LOCKED" != no ] || [ "$LAST_SSH" = fail ]; }; then
+    touch "$POKE_FLAG"
+  else
+    rm -f "$POKE_FLAG"
+  fi
+
+  # heartbeat every ~5min
+  if [ $((TICKN % 50)) -eq 0 ]; then
+    log "heartbeat tick=${TICKN} mode=${MODE} locked=${LOCKED} ssh=${LAST_SSH} ep=${EP:-none}"
+  fi
+
+  # --- wakefulness/lock sampling during immunity test ---
+  if [ "$MODE" = test ] && [ -n "$EP" ] && [ $((TICKN % 2)) -eq 0 ]; then
+    out=$(timeout 12 "$ADB" -s "$EP" shell \
+      'dumpsys power | grep -m1 mWakefulness=; dumpsys window | grep -m1 mDreamingLockscreen=' \
+      2>/dev/null)
+    case "$out" in *mWakefulness=Asleep*) TEST_SAW_ASLEEP=1 ;; esac
+    case "$out" in *mDreamingLockscreen=true*) TEST_SAW_LOCKED=1 ;; esac
+  fi
+
+  # --- async ssh probe: collect result, then maybe launch next ---
+  reap_probe
+  if [ -n "$RES" ]; then
+    S=$RES
+    if [ "$S" != "$LAST_SSH" ]; then
+      log "ssh ${LAST_SSH}->${S} (mode=${MODE})"
+      [ "$S" = ok ] && [ "$LAST_SSH" = fail ] && maybe_startall
+      LAST_SSH=$S
+    fi
+    case "$MODE" in
+      guard)
+        if [ $((NOW - NEXT_TEST)) -ge 0 ]; then
+          MODE=test; TEST_UNTIL=$((NOW+TEST_SECS)); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
+          log "immunity test: pokes paused for ${TEST_SECS}s"
+        fi ;;
+      test)
+        if [ "$S" = fail ]; then
+          MODE=guard; NEXT_TEST=$((NOW+TEST_EVERY)); LOCKED=yes
+          log "immunity test aborted (ssh dropped) - guard resumes"
+        elif [ $((NOW - TEST_UNTIL)) -ge 0 ]; then
+          if [ "$TEST_SAW_ASLEEP" = 1 ] && [ "$TEST_SAW_LOCKED" = 1 ]; then
+            MODE=probe
+            log "IMMUNE: ssh survived Asleep+locked - probe-only mode, pokes stopped"
+          else
+            MODE=guard; NEXT_TEST=$((NOW+600))
+            log "test inconclusive (asleep=${TEST_SAW_ASLEEP} locked=${TEST_SAW_LOCKED}) - guard, retest in 10m"
+          fi
+        fi ;;
+      probe)
+        if [ "$S" = fail ]; then
+          MODE=guard; NEXT_TEST=$((NOW+TEST_EVERY)); LOCKED=yes
+          log "probe-mode ssh failed - guard pokes resume"
+        fi ;;
+    esac
+  fi
+
+  IV=$SSH_EVERY
+  [ "$MODE" = test ] && IV=8
+  [ "$MODE" = probe ] && IV=$PROBE_EVERY
+  if [ -z "$PROBE_PID" ] && [ $((NOW - LAST_SSH_PROBE)) -ge "$IV" ]; then
+    LAST_SSH_PROBE=$NOW
+    if [ "$MODE" = test ]; then do_probe ts; else do_probe full; fi
+  fi
+
+  sleep "$TICK"
+done
