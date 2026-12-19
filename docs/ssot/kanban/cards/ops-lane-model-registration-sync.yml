@@ -1,7 +1,7 @@
 id: ops-lane-model-registration-sync
 title: 'opencode lane: model registration is 3-place manual sync, no preflight check'
 column: doing
-updated: 2026-12-19 14:19
+updated: 2026-12-19 14:24
 priority: high
 tags:
 - dispatch
@@ -82,6 +82,13 @@ comms:
   from: devin
   text: 'picked up: implementing lane_gate doctor (3-hop model route check across jobs/*.yaml) + s0-run pre-check
     + tests'
+- at: 2026-12-19 14:24
+  from: devin
+  text: 'done: lane_gate.py doctor subcommand + s0-run 3-hop pre-check shipped on dispatch branch (3 commits, not
+    pushed). Every litellm/* job model now resolves through opencode_map -> gateway_route -> key_allowlist in call-path
+    order with first_broken_leg; s0-run probe=True denies wall_s=0 before arms burn. Doctor found real drift: p5-branch-code-disabled
+    envelope fixed (claude-fable-5.1 -> or-claude-fable-5.1), or-claude-haiku-5.5 missing from tony-omen opencode
+    map (expected — jobs target idc02), or-'
 action:
   type: dispatch
   status: running
