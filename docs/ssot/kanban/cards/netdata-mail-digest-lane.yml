@@ -1,7 +1,7 @@
 id: netdata-mail-digest-lane
 title: Netdata mail lane — own label + day/week/month/year digest emails + Telegram ping, trash after digest
 column: backlog
-updated: 2026-12-19 15:05
+updated: 2026-12-19 15:08
 brief: Gmail Netdata Cloud alerts (no-reply@netdata.cloud) currently sit in inbox up to 30d before gmail-mail-archive
   files them to Archive/Notifications. Tony wants them auto-filed to their own label quickly, digested into periodic
   summaries, raw mails trashed after processing — inbox stays clean, label remains as log store.
@@ -381,6 +381,13 @@ comms:
   text: 'attempt 2 picked up the merge-conflict answer: prior work (adef0b8) is complete+verified on idc03; only
     ssot.jobs.yml conflicts — jobs-union driver bails on master''s conventions-block edit (outside jobs: region).
     Resolving by hand now: master conventions + unioned job entry, re-render generated files, land on master.'
+- at: 2026-12-19 15:08
+  from: devin
+  text: 'LANDED. Merge-conflict resolved by hand (jobs-union driver bail: master conventions edit is outside jobs:
+    region — not union-mergeable, worked as designed). Merge 0d4415521ff on origin/master = e9a0d80 + adef0b8; ssot.jobs.yml
+    carries BOTH master''s emit_run/emit conventions AND the gmail-netdata-digest job entry. Generated files re-rendered,
+    zero drift, render-jobs --check OK (543 jobs/8 hosts), pre-commit SSOT gates passed. adef0b8 now ancestor of
+    origin/master — merge-sweep next pass stamps ve'
 action:
   type: dispatch
   status: failed

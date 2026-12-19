@@ -1,0 +1,49 @@
+id: trading-tg-report-trendline-integration
+title: TG trading reports — trendline-God integration + human-readable brief iteration
+column: backlog
+updated: 2026-12-19 15:08
+brief: 'Tony ask 2026-12-19: add trendline strategy signals into TG reports/notifications efficiently; assess the
+  whole trading TG surface and make it human-readable; iterate improvements as we progress. Assessment done in chat:
+  pipeline is registry-driven but plans need bespoke PLAN_BUILDERS code per God and shadow_alerts is frozen to wave_1;
+  brief format is dense jargon (~30 lines daily even on NO-OP days).'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- telegram
+- ux
+spec: 'ASSESSED SURFACES (all verified in ssot.jobs.yml + daily_loop.py/shadow_alerts.py):
+
+  - trading-daily-brief 08:45 ICT -> brief_text() -> /publish milestone -> SET stocks TG topic + ChabaGold TG +
+  wiki journal. active_strategies() auto-includes any registry strategy at candidate|incubate-paper.
+
+  - trading-daily-reconcile 17:30 -> closures/deviations/scoreboard/shadow book.
+
+  - shadow_alerts 07:45 -> iterates registry.wave_1 ONLY (frozen) — new Gods get no transition alerts.
+
+  - gold-tg-report 30min edit-in-place; gold-forecast-eval daily; portfolio-pulse NO TG.
+
+  V1 (this card, phase A): generic rule-plan builder — registry strategies may declare plan:{cadence,gate_inputs,entry_text,exit_text,review_note}
+  rendered mechanically by daily_loop instead of a bespoke plan_<sid>; trendline Gods (OPS-2660 T1-T4) use it with
+  zero new Python. ALSO widen shadow_alerts strategy loop from wave_1 to active statuses (candidate|incubate-paper)
+  or document why wave_1-only stays.
+
+  V2 (phase B, same card or child): two-tier brief — TG card <=8 lines: plain-language regime sentence, only actionable/non-flat
+  strategies expanded, flats collapsed to count + journal link; full 4-line detail remains in wiki journal + reconcile
+  body. Keep /publish sinks unchanged.
+
+  V3+ (follow-ups, do NOT build now): plain-language conditioner labels, quiet-day slim mode, portfolio-pulse weekly
+  TG digest decision, SET-topic vs ChabaGold divergence.
+
+  CONSTRAINTS: advisory/paper only — no order path; NO-OP days remain explicit (never silence) but may render slim;
+  idempotency keys unchanged; jobs changes go through ssot.jobs.yml + render-jobs, no hand-edited units; verify
+  on tony-dell before promoting.'
+ref: KNB-2683
+comms:
+- at: 2026-12-19 15:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
