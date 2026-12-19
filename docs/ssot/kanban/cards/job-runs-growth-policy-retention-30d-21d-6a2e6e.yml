@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
 column: doing
-updated: 2026-12-20 03:16
+updated: 2026-12-20 03:21
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -422,6 +422,13 @@ comms:
   from: devin
   text: attempt 3 running on mn01 — prior attempts died at ~5s (launcher/infra, no work produced). Verifying vector-search
     consumers before skipEmbeddings, then retention 30->21d.
+- at: 2026-12-20 03:21
+  from: devin
+  text: DONE (option c — both levers). Commits 7a79d0d + e97a29f on dispatch branch. (a) ssot.mddb-retention.yml
+    job-runs max_age_days 30->21 — applies next daily 09:30 prune after served-checkout sync; first sweep is a ~135k-doc
+    catch-up (chunked, lossless). (b) job-emit.py /v1/add now sends options.skipEmbeddings=true — verified NO consumer
+    vector-searches job-runs (all readers query=""+meta filters); note the cms quadlet already had MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs
+    server-side, so this is pro
 action:
   type: dispatch
   status: running
