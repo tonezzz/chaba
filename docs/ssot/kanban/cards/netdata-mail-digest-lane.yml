@@ -1,0 +1,53 @@
+id: netdata-mail-digest-lane
+title: Netdata mail lane — own label + day/week/month/year digest emails + Telegram ping, trash after digest
+column: backlog
+updated: 2026-12-19 09:07
+brief: Gmail Netdata Cloud alerts (no-reply@netdata.cloud) currently sit in inbox up to 30d before gmail-mail-archive
+  files them to Archive/Notifications. Tony wants them auto-filed to their own label quickly, digested into periodic
+  summaries, raw mails trashed after processing — inbox stays clean, label remains as log store.
+priority: medium
+tags:
+- gmail
+- netdata
+- mail
+spec: 'TWO PARTS.
+
+
+  PART 1 — fast filing (~1-2h):
+
+  - scripts/ops/gmail-mail-archive.py: add RULES entry mapping netdata.cloud -> Archive/Monitoring/Netdata (topic
+  labels support path form ''Archive/<Topic>''). Put netdata.cloud on a short fuse — either add to NOISE_DOMAINS-style
+  fast path (~1 day) or a new SHORT_FUSE list; alerts are log-only so immediate filing is acceptable. Verify with
+  --dry-run before applying.
+
+
+  PART 2 — digest job (~0.5-1d): new scripts/ops/gmail-netdata-digest.py
+
+  - Reads messages under label Archive/Monitoring/Netdata (filed mail keeps all metadata).
+
+  - Cadences: day digest daily; week rollup (Sun); month rollup (1st); year rollup (Jan). Each digest covers its
+  window, marking processed msgs.
+
+  - Summary = deterministic template (counts by host / alert class / state transitions Raised->Recovered), collapse
+  repeat-alert storms (idc02 load warnings fired dozens overnight). LLM prose optional, NOT required.
+
+  - Delivery: BOTH email to self via scripts/gmail.py mail-send (gmail.send scope already consented) AND Telegram
+  via board_notify/ada-tg-relay 127.0.0.1:8911 (idc03 loopback).
+
+  - After a window''s digest is sent: apply Netdata/Digested-<window> marker label, then trash raw messages (batchModify
+  moveToTrash — 30-day Gmail recovery window). State file ~/.local/state/gmail-netdata-digest/state.json tracks
+  last-digested boundary per cadence.
+
+  - Off switch ~/.config/gmail-netdata-digest.off; flock; quota pacing per gmail.py conventions.
+
+  - ssot.jobs.yml entries (daily timer on idc03 alongside gmail-mail-watch; week/month/year can be weekday-gated
+  in the script or separate timers) + ansible jobs-units converge.
+
+
+  DONE WHEN: netdata.cloud mail leaves inbox <24h; a day digest email+TG arrives next morning; processed raw mails
+  land in Trash; state survives restarts.'
+ref: OPS-1733
+comms:
+- at: 2026-12-19 09:07
+  from: tony
+  text: card captured via board-api
