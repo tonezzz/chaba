@@ -1,7 +1,7 @@
 id: ops-dispatch-zero-commit-retry
 title: 'Zero-commit dispatch auto-retry: session exit=0 but no commits -> auto requeue instead of parking in review'
-column: doing
-updated: 2026-12-19 10:16
+column: review
+updated: 2026-12-19 10:29
 brief: 'OPS-1735 advisory dispatch: exit=0, 41s CPU, zero commits — merge-sweep marked ''failed attempt'' but card
   parked in review awaiting manual retry. Auto-retry on this failure class.'
 priority: medium
@@ -37,16 +37,16 @@ spec: 'Evidence (chat 2026-12-19): lab-book-advisory-overlay dispatch on con01 �
   scenario covered.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797649507
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261219-100414-evidence-chat-2026-12-19-lab-b.service: Failed with result ''exit-code''.
-    | devin-task-20261219-100414-evidence-chat-2026-12-19-lab-b.service: Consumed 3.798s CPU time over 4.251s wall
-    clock time, 175.6M memory peak.'
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261219-101617-evidence-chat-2026-12-19-lab-b/transcript.json |
+    devin-task-20261219-101617-evidence-chat-2026-12-19-lab-b.service: Consumed 49.545s CPU time over 4min 877ms
+    wall clock time, 324.8M memory peak.'
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
@@ -136,7 +136,23 @@ comms:
     session produced no commits — the branch head is just an old; [secrets-subdir-env-vault-gap] session produced
     no commits — the branch head is ; Every dead-claim path uses one rule: under the cap -> status=queued + column=bac;
     [conformance-frontier] merge-sweep: verified gate failed — no'
+- at: 2026-12-19 10:29
+  from: mn01
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261219-101617-evidence-chat-2026-12-19-lab-b/transcript.json
+    | devin-task-2026121'
+- at: 2026-12-19 10:29
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 10:29
+  from: chaba
+  text: pushed dispatch/20261219-101617-evidence-chat-2026-12-19-lab-b to origin
+- at: 2026-12-19 10:29
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 10:29
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-1741
 claim:
   since: 2026-12-19 10:15
-  session: 20261219-101617-evidence-chat-2026-12-19-lab-b
+review_kind: verify
