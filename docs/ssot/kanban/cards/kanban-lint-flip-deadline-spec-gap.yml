@@ -1,0 +1,56 @@
+id: kanban-lint-flip-deadline-spec-gap
+title: 'kanban-lint-flip-deadline: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-20 01:38
+brief: 'Auto-carded by merge-sweep: dispatch 20261220-011330-context-card-schema-program-re covered only part of
+  kanban-lint-flip-deadline''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of kanban-lint-flip-deadline — spec_coverage gap declared by dispatch 20261220-011330-context-card-schema-program-re
+  (outcome doc dispatch-outcome-20261220-011330-context-card-schema-program-re.md).
+
+  Parent card: docs/ssot/kanban/cards/kanban-lint-flip-deadline.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: flip_after exists, sev logic honors it, promotion behavior shown in lint output, PR merged
+
+
+  --- parent spec (context) ---
+
+  Context: card-schema-program-registry-validation seeded config.lint in docs/ssot/ssot.programs.yml with warn severities
+  ''during burn-in (~2 weeks)''. No mechanism enforces the flip — warnings normalize and everyone learns to ignore
+  lint output. WORK: (1) Add config.lint.flip_after: YYYY-MM-DD to ssot.programs.yml (suggest ~2026-12-26, one week
+  out — burn-down cards KNB-2753 + program warnings are in flight). (2) In scripts/ssot-validate-all.mjs _kanban_lint_sev:
+  when today > flip_after, treat warn as error for the gated rules (program, ref_unique; column already errors).
+  Emit a distinct message noting the promotion so it''s greppable. (3) Burn-down check: before the flip date, run
+  the lint and card/handle remaining violations — the flip must not land on a red board. If violations remain at
+  flip time, the correct move is extending flip_after WITH a comment explaining why, not letting CI go red. (4.
+  DOCUMENT in ssot.kanban.yml card_schema program/spec_verified notes that burn-in lints have a hard deadline. DONE
+  WHEN: flip_after exists, sev logic honors it, lint output shows promotion behavior (test by temporarily setting
+  flip_after to yesterday in a scratch copy), PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797705480
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-20 01:38
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-20 01:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 01:38
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:38
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: OPS-2797
