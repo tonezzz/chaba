@@ -1,9 +1,13 @@
-# LiteLLM proxy config — single LLM API point on idc03.
+# LiteLLM proxy config — single LLM API point on idc02 (migrated
+# idc03 -> idc02 2026-12-06, card llm-gateway-litellm / OPS-1931).
+# Canonical copy: THIS file deploys to ~/.config/litellm/config.yaml
+# via ansible/playbooks/litellm-idc02-migration.yml — edit here, never
+# hotfix the live file (SYS-1746: live drifted 2026-12-19).
 # Routing table SSOT: docs/ssot/infrastructure/ssot.llm-gateway.yml
-# Env (all via ~/.config/secrets on idc03, never committed):
+# Env (all via ~/.config/secrets on idc02, never committed):
 #   GEMINI_API_KEY_PAID / GEMINI_API_KEY_FREE  (gemini-keys.env)
-#   GEMINI_FREE_KEYS_01..04                    (mddb-gemini.env — free-leg pool)
-#   OPENROUTER_API_KEY                          (mddb-gemini.env)
+#   GEMINI_FREE_KEYS_01..10                    (mddb-gemini.env — free-leg pool)
+#   OPENROUTER_API_KEY                          (litellm.env)
 #   OPENROUTER_BENCH_API_KEY                   (litellm.env — bench/eval or-* chat routes)
 #   LITELLM_MASTER_KEY / DATABASE_URL           (litellm.env)
 
@@ -43,22 +47,27 @@ model_list:
   # plus _09/_10 (added 2026-12-04, Tony-approved): _09 = dev free key
   # (...2K7CmQ), _10 = michael-lane free key (...VPnw). These are other
   # lanes' keys — fleet traffic shares their quota; Tony manages lane
-  # capacity himself. Slots _05.._08 stay empty until keys are minted
-  # in new AI Studio projects (quota is per-project, not per-key);
-  # _05 legs are wired below and go live the moment the env var fills.
+  # capacity himself. _05/_06 (2026-12-19): orphaned-project keys found
+  # via AI Studio audit — _05 = MN-Free project, _06 = michael-paid
+  # project free tier; both deployed nowhere before, fresh quota.
+  # Slots _07/_08 stay empty until keys are minted in new AI Studio
+  # projects (quota is per-project, not per-key).
   # Duplicate model_name entries are LiteLLM deployments of one model —
   # the router load-balances and per-deployment allowed_fails/cooldown
   # parks a 429'd key while siblings serve.
-  # flash-free group is _05-ONLY for now (2026-12-19): _01.._04/_09/_10
+  # flash-free group is _05+_06-ONLY for now (2026-12-19): _01.._04/_09/_10
   # projects exhausted daily free quota and litellm's cooldown does not
-  # park them reliably — 6/7 of requests still 429'd, killing every
-  # multi-call agent run. _05 = orphaned MN-Free project key with fresh
-  # per-project quota. Restore sibling legs after ~07:00Z quota reset
-  # or when _06+ keys land.
+  # park them reliably — most requests still 429'd, killing every
+  # multi-call agent run. Restore sibling legs after the ~07:00Z quota
+  # reset proves them healthy, or when _07+ keys land.
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_FREE_KEYS_05
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_06
   - model_name: or-gemini-3.5-flash
     litellm_params:
       model: openrouter/google/gemini-3.5-flash
@@ -91,6 +100,10 @@ model_list:
   - model_name: gemini-3.5-flash-lite-free
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_06
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
       api_key: os.environ/GEMINI_FREE_KEYS_09
   - model_name: gemini-3.5-flash-lite-free
     litellm_params:
@@ -103,6 +116,11 @@ model_list:
       api_base: https://openrouter.ai/api/v1
 
   # ── supervised strong-model benchmark routes ────────────────────
+  - model_name: or-claude-haiku-5.5
+    litellm_params:
+      model: openrouter/anthropic/claude-haiku-5.5
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
   - model_name: or-claude-fable-5.1
     litellm_params:
       model: openrouter/anthropic/claude-fable-5.1
@@ -139,6 +157,10 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
       api_key: os.environ/GEMINI_FREE_KEYS_05
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_06
   - model_name: gemini-3.1-pro-free
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
@@ -302,14 +324,19 @@ model_list:
       api_key: os.environ/GEMINI_API_KEY_PAID
   # Isolated Ada consult aliases. Each has exactly one provider target and
   # deliberately has no router_settings fallback entry.
+  # consult-flash/pro repointed paid-Gemini -> OpenRouter 2026-12-19:
+  # the paid Gemini project hit its spend cap; OR keeps the consult lane
+  # alive. Revert to GEMINI_API_KEY_PAID legs when the cap resets.
   - model_name: consult-flash
     litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_API_KEY_PAID
+      model: openrouter/google/gemini-3.5-flash
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
   - model_name: consult-pro
     litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_API_KEY_PAID
+      model: openrouter/google/gemini-3.1-pro-preview
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
   - model_name: consult-claude
     litellm_params:
       model: openrouter/anthropic/claude-fable-5.1
