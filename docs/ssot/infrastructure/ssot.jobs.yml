@@ -10707,6 +10707,51 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     after merge + repo-sync: jobs-units-converge picks up the
     generated unit; or render-jobs.py --host tony_dell --ids
     set-market-expansion then jobs-units-converge.'
+- id: set-52whigh-paper
+  name: SET 52w-high paper ledger — daily mark + monthly rebalance (PIT near-52w-high top-decile momentum basket vs SET index)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:30:00'
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_52whigh_paper.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/build_total_return.py --data data --panels set_pit_stocks --breaks ../../docs/reports/trading-strategy-eval/total-return-2026-12-15/series-breaks.json >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_52whigh_paper.py --from 2026-11-30 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_52whigh_paper.py --from 2026-11-30 --tag oos-liq10m --liq-floor 10 >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'card lab-set-52w-high-paper (OPS-2688) — forward OOS
+    evidence for the ONLY PROMOTE-TO-PAPER survivor of the
+    lab-anomaly-survivor-validation gauntlet (H2 near-52w-high
+    momentum, docs/reports/anomaly-survivor-validation-2026-12-19.md):
+    long top-decile of tr_close/rolling252max-1 on the PIT
+    all-listed universe, monthly completed-month-end rebalance,
+    EW, 0.35%/side cost, vs SET index BH. Backtest +12,808pp
+    unfloored / +1,909pp at 10M THB/day floor (gauntlet +12,802 /
+    +1,999 — dispatch-verified 2026-12-19 on the shared tier;
+    residual delta = open-month rebalance convention + data
+    vintage). The paper ledger arbitrates the gauntlet''s honest
+    caveat: the unfloored edge lives in sub-50M names. Step 1
+    rebuilds data/set_pit_stocks_tr via build_total_return.py
+    (same invocation as set-lowvol-paper — _tr must be fresh or
+    the ledger marks stale prices; deterministic, idempotent).
+    Then two whole-history recomputes from --from 2026-11-30: tag
+    oos = unfloored decile (~21-23 names), oos-liq10m = 10M
+    THB/day 63d-median-turnover floored variant (~12-14 names —
+    the capacity-safer expression). Rebalances fire only at
+    COMPLETED month-ends (true_month_ends — the still-open month
+    never triggers; the closing month''s rebalance materializes on
+    the first run after next-month data lands). Daily marks accrue
+    from 2026-12-01; entry pick is PIT-identical to the backtest''s
+    last full rebalance. Ledgers:
+    ~/set-eval/paper/ledger_{oos,oos-liq10m}_near52w.csv +
+    summary_*_near52w.json; log ~/set-eval/paper/cron.log.
+    condition_path gates the unit until live/set_52whigh_paper.py
+    lands via merge -> chaba-repo-sync (pre-merge install pattern —
+    timers active immediately, service skips until the script
+    exists). Paper/advisory only — no promotion, no Telegram, no
+    real-money execution; decision gate lives in
+    docs/ssot/idea-register.yml set-52w-high-momentum. Runs 08:30
+    after set-lowvol-paper (08:10, which also rebuilds _tr — the
+    rebuild here is belt-and-braces for lowvol-failure
+    independence).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
