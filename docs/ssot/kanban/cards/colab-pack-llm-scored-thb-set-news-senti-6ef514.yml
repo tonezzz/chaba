@@ -1,0 +1,35 @@
+id: colab-pack-llm-scored-thb-set-news-senti-6ef514
+title: 'colab pack: LLM-scored THB/SET news sentiment backfill — replace weak lexicon construct'
+column: backlog
+updated: 2026-12-19 19:45
+priority: medium
+tags:
+- colab
+- gold-thb-usd
+- sentiment
+- research
+spec: 'Why: the USD/THB sentiment construct is the weakest link — live lexicon news_sentiment_thb.csv shows ~0 corr
+  with daily USD/THB returns and per-leg attribution failed (report usd-thb-sentiment-wiring-weakpoints-2026-12-19,
+  OPS-2456 verdict context-only). A real LLM scorer could produce a usable sentiment series. Colab lane is idle-but-proven:
+  60+ packs DONE, quota ~0/60 GPU-min used.
+
+
+  Job: build a colab pack (pack.yml + inputs/) that scores a news corpus with an open LLM (Qwen3-8B/14B or Gemma
+  on the T4 runtime — devnest-qwen3-8b-hf-prestage + eval-* packs prove the pattern). Corpus: Thai+English THB/BOT/baht
+  news — reuse news_sentiment.py fetch (Google News RSS en+th) or GDELT backfill headlines; window 2024-01 -> present
+  for leg-attribution overlap. Output per-day sentiment score + volume, schema-compatible with news_sentiment_thb.csv
+  so research/usdthb_sentiment_legs.py + sentiment_overlay_eval.py consume it unchanged.
+
+
+  Steps: (1) someone boots a managed Colab runtime + console cell 1 (manual, Drive mount); (2) author pack + smoke
+  on 1 day; (3) full backfill; (4) validate: corr vs USD/THB returns + per-leg table vs the GDELT/lexicon verdicts;
+  (5) if it beats context-only, propose it as the live scorer (or a third construct) — decision for Tony.
+
+
+  Prereq/none: pack path doesn''t need the colab-qwen3 tunnel (separate card for that 403). Quota: est well under
+  monthly budget; confirm COLAB_QUOTA_ENFORCE state at submit.'
+ref: OPS-2742
+comms:
+- at: 2026-12-19 19:45
+  from: tony
+  text: card captured via board-api
