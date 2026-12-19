@@ -1,7 +1,7 @@
 id: board-api-wedge-watchdog-v2
 title: board-api wedge watchdog — probe /health, comms alert after N failures
 column: doing
-updated: 2026-12-20 01:05
+updated: 2026-12-20 01:08
 brief: board-api is THE write door (cards/lessons/reports/inbox/publish) on idc03 with no health watchdog of its
   own — mddb has wedge-watchdog, board-api doesn't. A silent stall freezes the whole mutation surface. (Re-file
   of AUD-2763 — program slug chaba-ops was unregistered.)
@@ -93,6 +93,13 @@ comms:
     deduped -> card board-api-wedge-alert); rendered units committed under systemd/generated/idc03/; watchdog verified
     live: forced dead-port probe -> exactly 1 alert + card created, recovery -> 1 RESOLVED. Next: commit + jobs-units-converge
     on idc'
+- at: 2026-12-20 01:08
+  from: devin
+  text: 'DONE pending merge: /health extended with uptime_s + outbox pending/due counts + WP write stats; new board-api-watchdog.py
+    probes :8787/health every 5min on idc03 (alert-after-3 deduped -> card board-api-wedge-alert, RESOLVED on recovery,
+    spool fallback for hard-down); job declared in ssot.jobs.yml + rendered units committed; timer ACTIVE on idc03
+    (service skips via ConditionPathExists until merge pulls the script); live forced-failure verified: exactly
+    1 alert + 1 resolve. Deliverables: dispatc'
 claim:
   since: 2026-12-20 00:57
   session: 20261220-005832-context-board-api-service-on-i
