@@ -109,6 +109,22 @@ def git(repo: Path, *args: str, timeout: int = 60) -> subprocess.CompletedProces
 
 # --- repos whitelist --------------------------------------------------------
 
+def _dedupe_repo_paths(rows: list[tuple[str, Path, str]]
+                       ) -> list[tuple[str, Path, str]]:
+    """Drop rows whose path was already listed — legacy aliases (ada-pi ->
+    ada-voice in the bundled fallback) otherwise audit the same checkout
+    twice and double the ref workload on hosts without repos.conf."""
+    seen: set[str] = set()
+    out = []
+    for row in rows:
+        key = os.path.realpath(str(row[1]))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(row)
+    return out
+
+
 def load_repos(conf: Path | None) -> list[tuple[str, Path, str]]:
     """(name, path, default_branch) rows — mirrors devin-dispatch-prune.sh."""
     conf = conf or Path(os.environ.get(
@@ -129,7 +145,7 @@ def load_repos(conf: Path | None) -> list[tuple[str, Path, str]]:
                 branch = ""
             rows.append((name, path, branch or "master"))
         if rows:
-            return rows
+            return _dedupe_repo_paths(rows)
     # Fallback: the repo's own dispatch-repos.conf (5th repo included),
     # then the prune script's built-in 4.
     bundled = Path(__file__).resolve().parents[1] / "devin" / "dispatch-repos.conf"
@@ -147,8 +163,9 @@ def load_repos(conf: Path | None) -> list[tuple[str, Path, str]]:
             rows.append((parts[0], Path(parts[1]).expanduser(),
                          branch or "master"))
         if rows:
-            return rows
-    return [(n, Path(p).expanduser(), b) for n, p, b in FALLBACK_REPOS]
+            return _dedupe_repo_paths(rows)
+    return _dedupe_repo_paths(
+        [(n, Path(p).expanduser(), b) for n, p, b in FALLBACK_REPOS])
 
 
 # --- worktree / protection maps --------------------------------------------
@@ -635,7 +652,8 @@ def audit_repo(name: str, path: Path, default_branch: str,
     prot = protected_worktrees(ids, dispatch_dir)
     ctx = {"upstream_scan": upstream_scan,
            "max_patch_commits": max_patch_commits,
-           "deadline": time.time() + 600,  # per-repo evidence budget
+           "deadline": min(time.time() + 600, run_deadline),
+           # per-repo evidence budget, capped by the global run deadline
            "run_deadline": run_deadline,  # global run budget
            "pid_map": None}
 
