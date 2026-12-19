@@ -1,7 +1,7 @@
 id: job-chronic-opencode-models-sync-tony-dell
 title: Chronic job failure — opencode-models-sync on tony_dell
 column: review
-updated: 2026-12-19 15:25
+updated: 2026-12-19 15:40
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -28,3 +28,9 @@ comms:
   from: chaba
   text: '[job-health-sweep] CHRONIC pin: opencode-models-sync on tony_dell — consec=20, failing since 2026-12-18,
     reasons: consecutive-failures:20'
+- at: 2026-12-19 15:40
+  from: devin
+  text: 'Root cause found + fixed in d7d3a0e2514 (master). Two bugs: (1) all 5 host jobs + verify-opencode-models/free-models-feed/ollama-catalog-check
+    still read stale stacks/idc03/litellm/config.yaml post-migration — now point at canonical stacks/idc02/litellm/config.yaml;
+    ollama-models playbook leg-check gate moved idc03->idc02. (2) Real profile bug the stale path masked: gs-capture-eval/ops-readonly/ssot-research
+    had ''litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free'' as ONE comma-joined allowe'
