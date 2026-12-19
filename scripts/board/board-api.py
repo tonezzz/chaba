@@ -204,6 +204,11 @@ Endpoints (after prefix strip):
                   (data-store catalog, card lab-data-asset-catalog;
                   regenerate via scripts/data-asset-catalog.py —
                   read-only)
+  GET  /data-assets-db[?q=&engine=&host=&status=&canonical=&limit=]
+                -> filtered view of docs/ssot/generated/data-assets-db.yml
+                  (database-tier catalog, card lab-database-catalog;
+                  regenerate via scripts/data-asset-catalog-db.py —
+                  read-only)
   POST /wp-comment {post|post_id, parent?, content|text,
                     as: devin|ada|chaba} — in-thread WP comment reply
                     under a REAL agent identity (card
@@ -8825,6 +8830,63 @@ def data_assets_view(q: dict) -> dict:
             "count": len(stores), "stores": stores[:limit]}
 
 
+DATA_ASSETS_DB_YML = REPO / "docs/ssot/generated/data-assets-db.yml"
+
+
+def data_assets_db_view(q: dict) -> dict:
+    """GET /data-assets-db — read surface over the generated
+    database-tier catalog (card lab-database-catalog). Regenerate
+    with scripts/data-asset-catalog-db.py; this endpoint only
+    filters. 'what DBs exist' = plain list; 'which copy is truth' =
+    ?canonical=canonical; 'what's inside' = collections_or_tables
+    per database."""
+    if not DATA_ASSETS_DB_YML.exists():
+        return {"ok": False, "error": "catalog not generated",
+                "hint": "run scripts/data-asset-catalog-db.py on a "
+                        "repo checkout"}
+    try:
+        cat = yaml.load(DATA_ASSETS_DB_YML.read_text(),
+                        Loader=_YAML_LOAD) or {}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"catalog unreadable: {e}"}
+    dbs = cat.get("databases") or []
+    needle = _q1(q, "q").strip().lower()
+    if needle:
+        def _hit(db):
+            blob = " ".join(str(db.get(k) or "") for k in
+                            ("id", "engine", "notes")).lower()
+            loc = db.get("location") or {}
+            blob += " " + " ".join(str(loc.get(k) or "")
+                                   for k in ("host", "path",
+                                             "endpoint")).lower()
+            blob += " " + " ".join(
+                str(t.get("name") or "")
+                for t in db.get("collections_or_tables") or []).lower()
+            return needle in blob
+        dbs = [d for d in dbs if _hit(d)]
+    for param, key in (("engine", "engine"), ("host", None),
+                       ("status", "status"),
+                       ("canonical", "canonical_flag")):
+        val = _q1(q, param).strip().lower()
+        if not val:
+            continue
+        if key is None:
+            dbs = [d for d in dbs
+                   if str((d.get("location") or {}).get("host", ""))
+                   .lower() == val]
+        else:
+            dbs = [d for d in dbs
+                   if str(d.get(key, "")).lower() == val]
+    try:
+        limit = int(_q1(q, "limit", "200") or 200)
+    except ValueError:
+        limit = 200
+    limit = max(1, min(limit, 1000))
+    return {"ok": True, "generated_at": cat.get("generated_at"),
+            "summary": cat.get("summary"),
+            "count": len(dbs), "databases": dbs[:limit]}
+
+
 CARDS_JSON = REPO / "stacks/web/public/apps/board/cards.json"
 
 # The read-side contract (AUD-1033, card ops-manual-command-api-mcp-
@@ -9436,6 +9498,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, report_ledger_view(parse_qs(url.query)))
         if path == "/data-assets":
             return self._send(200, data_assets_view(parse_qs(url.query)))
+        if path == "/data-assets-db":
+            return self._send(200, data_assets_db_view(parse_qs(url.query)))
         if path == "/brake":
             try:
                 got = acquire_lock(READY_LOCK, 10)
