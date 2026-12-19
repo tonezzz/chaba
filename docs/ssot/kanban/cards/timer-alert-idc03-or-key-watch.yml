@@ -1,6 +1,6 @@
 id: timer-alert-idc03-or-key-watch
 title: Timer or-key-watch on idc03 failing
-column: backlog
+column: doing
 updated: 2026-12-19 15:09
 priority: high
 tags:
@@ -37,6 +37,9 @@ comms:
 - at: 2026-12-19 15:09
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:09
+  from: idc03
+  text: claimed
 spec: 'Goal: Investigate why the last run (12-14 08:00) of `or-key-watch.service` on `idc03` resulted in an exit-code
   failure by checking the journal logs as directed by the card and CMS timeline. Host: idc03. Repo: chaba. Constraints:
   Only use facts provided in the card and check the specified systemd user service journal on the host `idc03`.
@@ -44,8 +47,12 @@ spec: 'Goal: Investigate why the last run (12-14 08:00) of `or-key-watch.service
   via `journalctl --user -u or-key-watch.service` on `idc03` and CMS `timer-timeline-idc03` reference.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797667712
   task_class: summary
   executor: kk_mac_local
-claim: {}
+  runner: idc03
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-19 15:09
