@@ -1,0 +1,38 @@
+id: superseded-branch-audit-deadline-partial-output
+title: 'superseded-branch-audit: add global deadline + partial output (idc02 timeout fix)'
+column: backlog
+updated: 2026-12-19 12:07
+priority: high
+tags:
+- ops
+- job-fix
+spec: 'Root cause of timer-alert-idc02-superseded-branch-audit (see docs/ssot/jobs/ops/2026-12-19-superseded-branch-audit-idc02-timeout.yml):
+  scripts/ops/superseded-branch-audit.py has NO global deadline — only build_upstream_pid_map honors ctx[deadline]=600s;
+  classify_ref loops over ~2.5k refs on idc02 chaba (dispatch executor branch accumulation: 803 local + ~1711 origin
+  heads) and exceeded TimeoutStartSec=1800 with 25m39s CPU. Output latest.{json,md} is written only after ALL repos
+  finish, so the SIGTERM produced zero report.
+
+
+  Fix options (recommended B+A):
+
+  B. Add a per-repo/global deadline in audit_repo/classify_ref: stop classifying at deadline, mark remaining refs
+  skipped:deadline, still write partial latest.json/latest.md.
+
+  A. Interim relief: raise timeout 30m->60m in ssot.jobs.yml for superseded-branch-audit on all hosts and re-render/install
+  units.
+
+  Optional C: bound remote-head scan (skip origin/dispatch/* older than prune window) or dedupe ada-pi alias when
+  repos.conf is absent (idc02 uses bundled fallback -> ada-voice audited twice).
+
+
+  Done-when: unit completes within timeout on idc02 producing latest.json; OR deadline path verified by a --repo
+  chaba run that truncates gracefully.'
+ref: OPS-2653
+comms:
+- at: 2026-12-19 12:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 12:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
