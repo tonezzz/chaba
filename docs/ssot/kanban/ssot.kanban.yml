@@ -126,7 +126,12 @@ card_schema:
            epic tracking) key off this value; unregistered slugs mint
            phantom sections. Lint + write-door warn during burn-in,
            error after the seed stabilizes (~2 weeks — flip
-           config.lint.program in ssot.programs.yml)."
+           config.lint.program in ssot.programs.yml). Burn-in lints
+           have a hard deadline (card kanban-lint-flip-deadline,
+           2026-12-20): config.lint.flip_after auto-promotes the gated
+           warns (program, ref_unique) to errors in ssot-validate-all —
+           if violations remain at flip time, extend flip_after with a
+           comment rather than letting CI go red."
   spec_verified: "optional YYYY-MM-DD — freshness stamp for specs whose
            text references live infra (hostnames, systemd units, HA
            entity ids, tailscale names). ssot-validate-all warns when
@@ -134,6 +139,10 @@ card_schema:
            missing or older than config.spec_freshness_days (90) in
            ssot.programs.yml — re-verify the references still hold,
            then restamp. Prose-only specs never trigger it.
+           Burn-in deadline note (kanban-lint-flip-deadline): this warn
+           is deliberately OUTSIDE the config.lint.flip_after promotion
+           set (program/ref_unique only) — the spec_freshness baseline
+           is large, so it stays warn until its own burn-down lands.
            Evidence tool: scripts/spec-refs-verify.py resolves each
            ref against declared truth (ansible inventory, SSOT unit/
            entity corpora, optional --live tailscale) and prints a

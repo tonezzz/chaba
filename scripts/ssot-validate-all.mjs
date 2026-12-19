@@ -308,6 +308,31 @@ def _kanban_lint_sev(lint_cfg, rule):
     return 'error' if sev == 'error' else 'warn'
 
 
+# Burn-in flip (card kanban-lint-flip-deadline, 2026-12-20): once
+# config.lint.flip_after passes, 'warn' severities on LINT_FLIP_RULES
+# promote to 'error' — warnings normalize and get ignored, so the
+# deadline is enforced in code, not memory. epic/spec_freshness stay
+# warn: spec_freshness carries a large legacy baseline whose burn-down
+# is a separate track. If the board is still red at flip time the fix
+# is extending flip_after with a comment in ssot.programs.yml, never
+# letting CI go red.
+LINT_FLIP_RULES = frozenset({'program', 'ref_unique'})
+
+
+def _kanban_lint_gate(lint_cfg, rule, today):
+    """-> (is_error, promotion_note). promotion_note is non-empty when a
+    configured 'warn' was promoted to 'error' by flip_after; the note
+    text is greppable ('flip_after') so promoted findings stay
+    distinguishable from natively-configured errors."""
+    sev = str((lint_cfg or {}).get(rule) or 'warn').strip().lower()
+    fa = _parse_day((lint_cfg or {}).get('flip_after'))
+    promoted = (rule in LINT_FLIP_RULES and today is not None
+                and fa is not None and today > fa and sev != 'error')
+    note = (f' [burn-in flip_after {fa.isoformat()} passed — warn '
+            'promoted to error]' if promoted else '')
+    return (sev == 'error' or promoted), note
+
+
 LINT_PREFIX = 'Kanban schema:'
 
 
@@ -422,10 +447,12 @@ def kanban_schema_lint(results):
         if prog is not None and str(prog).strip():
             p = str(prog).strip()
             if p not in progs:
+                is_err, note = _kanban_lint_gate(lint_cfg, 'program',
+                                                 today)
                 _lint_add(res, LINT_PREFIX + f" program '{p}' is not in "
                           "ssot.programs.yml — register it or fix the "
-                          "slug",
-                          _kanban_lint_sev(lint_cfg, 'program') == 'error')
+                          "slug" + note,
+                          is_err)
             else:
                 epic_needed.setdefault(p, set()).add(rel)
         r = data.get('ref')
@@ -449,8 +476,8 @@ def kanban_schema_lint(results):
                     return (str(cards[u].get('column') or '') == 'done'
                             or u.startswith('kanban/card-archive/'))
                 live = [u for u in users if not _terminal(u)]
-                is_err = (_kanban_lint_sev(lint_cfg, 'ref_unique')
-                          == 'error')
+                is_err, note = _kanban_lint_gate(lint_cfg, 'ref_unique',
+                                                 today)
                 # the warning belongs on the LIVE card's result only —
                 # terminal cards are immutable history and stay silent
                 if rel not in live:
@@ -460,14 +487,14 @@ def kanban_schema_lint(results):
                     _lint_add(res, LINT_PREFIX + f" ref {r} is used by "
                               f"{len(live)} non-terminal cards (also "
                               f"{', '.join(others[:3])}) — refs must be "
-                              "unique across live cards",
+                              "unique across live cards" + note,
                               is_err)
                 elif live:
                     term = [u for u in users if u != live[0]]
                     _lint_add(res, LINT_PREFIX + f" ref {r} is shared by "
                               f"live card {rel} and {len(term)} terminal "
                               "card(s) — renumber the live card so "
-                              "/card/<ref> resolves unambiguously",
+                              "/card/<ref> resolves unambiguously" + note,
                               is_err)
         text = '\\n'.join(str(data.get(k) or '')
                          for k in ('spec', 'brief'))
