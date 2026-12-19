@@ -1,0 +1,53 @@
+# PRE-REGISTRATION — macro_moc_trade pipeline regression run
+# (card ops-event-research-framework, OPS-2705)
+#
+# Written BEFORE the scoring run. This doubles as (a) the pipeline's
+# prereg-stage artifact and (b) a faithful restatement of the prior
+# study's pre-registered design so the pipeline verdict can be checked
+# against the known result.
+#
+# Prior art (the verdict being reproduced):
+#   docs/reports/moc-trade-release-events-2026-12-16.md
+#   research/macro_release_events.py + research/moc_trade_event_study.py
+#   -> verdict NULL: export surprises do not predict Thai sector or
+#      USDTHB moves.
+
+class: macro_moc_trade
+registered_at: "2026-12-19"
+card: ops-event-research-framework
+regression_target:
+  prior_verdict: NULL
+  prior_report: docs/reports/moc-trade-release-events-2026-12-16.md
+  reproduction_note: >-
+    The prior study tested surprise-SPLIT CARs (sign/flags subsets).
+    The pipeline v1 scores pooled mean CAR per (entity, window) cell
+    with anchor-shift placebo + era split — a coarser but strictly
+    more conservative test. NULL is the expected class verdict: if the
+    pipeline returns PROMOTE/MONITOR on pooled CARs it contradicts the
+    prior null and must be explained, not silently accepted.
+
+spec:
+  hypothesis: >-
+    MOC monthly trade releases carry no predictable sector/FX drift —
+    the market does not systematically move in a tradeable direction
+    after the print.
+  events: >-
+    experiments/event-store/events/macro_moc_trade.jsonl (58 rows,
+    imported from catalog/macro_events_th.jsonl). anchor=ann_date
+    (official press-release date; release lag ~24-28d verified).
+  entities: >-
+    Per-event baskets field: electronics, autos, operations, suppliers,
+    utilities (SMAP th EW baskets) + SET50 + USDTHB single tickers.
+    asset=fdi_th (set_stocks panels vs SET index bench).
+  stat: "market-model CAR per (entity, window); est [-60,-11] min 30"
+  windows: [d0, p5, p20, p63, m5p20, m5p63]
+  era_split: "median event date per cell"
+  placebo: "all_days B=200 (quick=50) pool_cap 400 seed 7 — monthly
+            events leave no clean exclusion pool; event-adjacent
+            contamination biases toward NULL (conservative), same
+            convention as research/event_calendar.py"
+  verdict_rule: >-
+    per cell: PROMOTE iff p_placebo<=0.05 AND era-stable AND
+    |mean|>=0.005; MONITOR iff p<=0.20 or underpowered-with-hint or
+    era-unstable survivor or sub-cost survivor; KILL iff powered
+    opposite-sign; else NULL. class verdict = best cell.
