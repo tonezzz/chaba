@@ -1,7 +1,7 @@
 id: vi-scorecard-coverage-new-listings
 title: 'VI scorecard coverage gap: post-2025 listings invisible to scorer'
 column: doing
-updated: 2026-12-19 08:32
+updated: 2026-12-19 08:43
 priority: medium
 spec: 'Found during verdict flow 2026-12-15: assessment drafts OR.BK and APT.BK came back EMPTY — no scorecard row,
   no forensic flags, no fundamentals. Both are recent listings that post-date the run-2 scorecard universe (2026-12-12-vi-score-phase0-run2.json)
@@ -141,6 +141,13 @@ comms:
   from: devin
   text: 'attempt 2 started on con01: exploring scorecard universe + SET listing source, will diff coverage and wire
     incremental refresh path'
+- at: 2026-12-19 08:43
+  from: devin
+  text: 'DONE (attempt 2, commit 945f8b2 on dispatch/20261219-083217). Root cause was NOT new-listing lag alone:
+    (1) thai_universe regex [A-Z]{3,6} silently dropped ALL 2-letter SET common stocks — OR.BK is ~top-10 turnover;
+    fixed to {2,6}, all vi-* scripts inherit. (2) committed *vi-score*.json were manual-run only — no refresh path.
+    Coverage diff 2026-12-19: 6 missing -> OR/TU/BA/EA/LH scored (72.0/62.2/71.4/41.5/53.0, none gated), THCOM skipped
+    (Yahoo has zero data, known since phase-0). APT.BK does n'
 action:
   type: dispatch
   status: running
