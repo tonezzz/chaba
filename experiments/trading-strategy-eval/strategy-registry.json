@@ -907,6 +907,186 @@
     "evidence": "docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.md",
     "note": "REJECT revival slate (supersedes eval1 watch item, prior decision 2026-12-15 eval1 reject stands): gap-down-long is the confirmed executable form of the lunch-gap-fade effect but remains ~2x below the cost bar; passive-limit cheaper execution is adversely selected and falsified; gapdn-deep's only net-positive cell is high-real-cost-tier microstructure. God NOT retired - survives only on pre-existing incumbent CAND-1 breadth-conditioned pm tilt (INCUBATE forward-paper, baseline 2026-12-14). Revival paths that remain: real SET spread/fee evidence for <=15bp RT, or ~6mo more 15m/5m accumulation for forward persistence - either needs fresh registration."
    }
+  },
+  {
+   "id": "trend-donchian",
+   "name": "Trendline God T1 — Donchian Channel Breakout (indexes + top-liquidity PIT basket)",
+   "wave": 2,
+   "status": "candidate",
+   "status_reason": "phase-0 freeze 2026-12-19 (card trading-trendline-god-family): rules registered BEFORE first score; scoring is a separate phase-1 dispatch",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equity-index+stocks",
+   "primary_horizon": "H2-weeks-to-H3-months",
+   "edge_hypothesis": "Long-only trend-following on close-breakout of the prior N-day closing channel harvests SET trending regimes; index expressions carry the prior (sector-mom12 incumbent is the proof trend works at index/sector level), the top-liquidity PIT basket is the tradeable equity expression. Stock-level trend timing already died once (stock-trend, p-it-artifact) — the basket expression is INDEX-LEVEL timing on a stock basket, not per-stock timing.",
+   "family": "trendline-god-family",
+   "universe": {
+    "expressions": {
+     "idx-set50": "set50.csv (^SET50) daily OHLC — price-return index; no TR index exists (documented caveat, same as all index legs)",
+     "idx-set100": "set100.csv (^SET100) daily OHLC — price-return index",
+     "idx-mai": "mai.csv (^MAI) daily OHLC — price-return index; MAI not directly tradable, signal-quality evidence unless an executable proxy is chosen (same caveat class as mai-dual-momentum)",
+     "basket-ew": "top-liquidity PIT stock basket per equity_selection_funnel below — Donchian signal runs on the basket's own EW total-return index; when long, hold the EW cohort"
+    },
+    "survivorship": "stock legs use set_pit_stocks_tr tr_close (delisted names kept for the days they traded) + 45d liveness — PIT by construction, no membership lookahead possible"
+   },
+   "equity_selection_funnel": {
+    "stage_0_data": "prices = data/set_pit_stocks_tr/<T>.csv tr_close (total-return adjusted); turnover = raw set_pit_stocks close*volume (unadjusted — CA-window distortion caveat carried from god-pit-liquidity-premium); index tickers excluded",
+    "stage_1_pit_universe": "ticker eligible on date d iff it has a raw price row within 45 calendar days (LIVE_DAYS=45, score_wave1_pit convention) and first_raw <= d; no index-membership gate — set_pit_stocks is PIT by construction",
+    "stage_2_liquidity_floor": "at each month-end close m: trailing median daily turnover THB = median(close_raw*volume) over trailing 252 trading days, min 126 valid obs; keep TOP QUINTILE (turnover >= 80th percentile of eligible names) — canonical; top-decile (>=90th pct) is a declared sensitivity, not a second canonical cohort",
+    "stage_3_trend_prefilter": "same month-end: keep names with tr_close > SMA200(tr_close, 200d) AND ATR14(raw OHLC)/raw_close >= 0.005 (dead-name floor so breakouts are not rounding errors); survivors = basket cohort",
+    "stage_4_basket": "cohort EW-weighted, effective next trading day, held to next month-end (weights drift with tr_close); empty cohort -> basket index earns 0; delisted mid-hold names carry last tr_close (ffill <=60 rows) then drop at next rebalance",
+    "basket_index": "B_t = prod(1 + mean_{i in cohort_m}(tr_close_i,t/tr_close_i,t-1 - 1)) — a CLOSE-ONLY cumulative index; Donchian/regression signals run on B's close series uniformly with the index legs",
+    "benchmarks": "each index leg vs its own buy-and-hold; basket leg vs set100.csv buy-and-hold AND daily EW mean return across stage-1-eligible names (gross, no cost)"
+   },
+   "exact_rules": {
+    "source": "experiments/trading-strategy-eval/trendline_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run — register-before-score rule)",
+    "signal_timing": "indicators at close t use bars <= t only; position transitions at close t earn from close t -> t+1 (repo convention, same as score_wave1.run_mai)",
+    "channel": "close-based Donchian on the CLOSE series only — uniform across index OHLC series and the close-only basket index: entry_level_N(t) = max(close_{t-N..t-1}); exit_low_M(t) = min(close_{t-M..t-1}); both exclude bar t",
+    "entry": "flat -> long at close t when close_t > entry_level_N(t)",
+    "exits": {
+     "donchian-low-10": "long -> flat at close t when close_t < exit_low_10(t)",
+     "donchian-low-20": "long -> flat at close t when close_t < exit_low_20(t)",
+     "atr-trail-3": "long -> flat at close t when close_t < max(close_u for u in [entry_date..t]) - 3.0*ATR14_t; ATR14_t = mean TR over last 14 bars incl t (TR = max(h-l, |h-c_prev|, |l-c_prev|) on OHLC series; |close_t - close_{t-1}| on the close-only basket index)"
+    },
+    "reentry": "after any exit the same entry rule may re-fire; no cooldown; max one position",
+    "grid": "entry_n in {55, 120} x exit in {donchian-low-10, donchian-low-20, atr-trail-3} = 6 cells per expression; 4 expressions -> 24 scored variants",
+    "position": "long-only 100% notional or flat cash; no leverage, no shorts",
+    "cost_model": "0.15% per side per unit |dw| — index legs charge on each flip; basket legs charge on signal flips AND monthly cohort-rebalance turnover (COST_BASKET convention); top-quintile cohort makes the flat rate adequate — ADV-participation sensitivity remains available via capacity_analysis.py",
+    "window": "2016-01-04 -> data end for ALL expressions (comparable to the PIT basket evidence base; N=120 needs ~6mo warmup before first eligible signal)",
+    "split_half": "sign check split at 2021-01-01",
+    "holdout": "insample evidence ends at data end; forward paper holdout declared 2026-12-19 -> 2027-06-30 for any survivor (calendar time is the binding constraint per program-ledger-2026-12-18)",
+    "stats": "scorecard-schema metrics + day-level Newey-West t on daily active return (lag 5) + split-half sign check + deflated_sharpe.py vs trials.cumulative at scoring time",
+    "oracle": "basket-position episode Oracle via oracle_replay.py for the basket expression; documented N/A for single-instrument index legs"
+   },
+   "scored_variants_inventory": "24 canonical cells (6 grid x 4 expressions). Declared sensitivities IF run (each +1 trials): top-decile funnel cohort on basket legs (+6), pre-2016 index history on index legs (+18). trend-donchian-index shares the 18 index cells — dedup, +0.",
+   "plan": {
+    "cadence": "daily-close",
+    "gate_inputs": ["set50/set100/mai index closes", "trend funnel cohort (monthly)"],
+    "entry_text": "close > prior N-day closing high (N in {55,120})",
+    "exit_text": "close < prior M-day closing low (M in {10,20}) or 3xATR14 chandelier trail",
+    "review_note": "phase-0 freeze only — no live signal until phase-1 scoring + paper ledger exist"
+   },
+   "execution_notes": [
+    "Registered 2026-12-19 under card trading-trendline-god-family at Tony's approved FULL FAMILY decision (board request two-ambiguities-gate-phase-0, answer 2026-12-19): Donchian + regression channel first-class, pivot-trendline phase-2 gated, index-level variants allowed.",
+    "Phase-0 deliverable = frozen semantics + funnel + contract only; NO scoring has run. cumulative_scored_variants unchanged (1119) until phase-1 scores the 24+8 canonical cells.",
+    "Honesty clause honored: stock-level trend timing died as stock-trend (p-it-artifact); the ONLY stock expression here is index-level timing on a diversified top-liquidity basket — per-stock Donchian signals are explicitly NOT pre-registered (would need their own card).",
+    "Phase-0 report: docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md"
+   ]
+  },
+  {
+   "id": "trend-donchian-index",
+   "name": "Trendline God T4 — Donchian Channel Breakout, index-only variant of T1",
+   "wave": 2,
+   "status": "candidate",
+   "status_reason": "phase-0 freeze 2026-12-19 — cheapest/best-prior lane of the trendline family; index legs only, no basket machinery required",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equity-index",
+   "primary_horizon": "H2-weeks-to-H3-months",
+   "edge_hypothesis": "Same Donchian mechanism as trend-donchian restricted to the three index expressions — the cheapest candidate in the family (no funnel, no basket construction, no stock-panel compute) and the expression class with the best prior (index/sector-level trend is where the program's surviving edge lives).",
+   "family": "trendline-god-family",
+   "universe": {
+    "expressions": {
+     "idx-set50": "set50.csv (^SET50) daily OHLC — price-return index",
+     "idx-set100": "set100.csv (^SET100) daily OHLC — price-return index",
+     "idx-mai": "mai.csv (^MAI) daily OHLC — price-return index; not directly tradable, signal-quality evidence"
+    }
+   },
+   "exact_rules": {
+    "source": "IDENTICAL to trend-donchian.exact_rules — same channel, entry, exits, grid, timing, cost, window, stats; only the expression set differs (3 index legs, basket-ew excluded)",
+    "grid": "entry_n in {55, 120} x exit in {donchian-low-10, donchian-low-20, atr-trail-3} = 6 cells x 3 index expressions",
+    "scored_cells_dedup": "the 18 index cells are THE SAME scored variants as trend-donchian's index legs — trials.cumulative_scored_variants counts each unique (rule, expression, params) once; this entry exists so index evidence can promote independently of the basket legs"
+   },
+   "plan": {
+    "cadence": "daily-close",
+    "gate_inputs": ["set50/set100/mai index closes"],
+    "entry_text": "close > prior N-day closing high (N in {55,120})",
+    "exit_text": "close < prior M-day closing low (M in {10,20}) or 3xATR14 chandelier trail",
+    "review_note": "phase-0 freeze only — shares scored cells with trend-donchian index legs"
+   },
+   "execution_notes": [
+    "Optional T4 per card spec ('index-level only variant of T1 — cheapest, best prior'). Registered as its own candidate so a surviving index cell can go to paper without waiting on basket machinery.",
+    "No separate scoring run needed: phase-1 scores trend-donchian's 4 expressions once; this entry reads the 3 index legs of that same scorecard."
+   ]
+  },
+  {
+   "id": "trend-regression-channel",
+   "name": "Trendline God T2 — OLS Regression Channel Pullback-to-Mean",
+   "wave": 2,
+   "status": "candidate",
+   "status_reason": "phase-0 freeze 2026-12-19 — registered BEFORE first score; scoring is a separate phase-1 dispatch",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equity-index+stocks",
+   "primary_horizon": "H2-weeks-to-H3-months",
+   "edge_hypothesis": "In an established uptrend (positive OLS slope over L bars), pullbacks to the regression mean mark low-risk re-entry points; exits on slope sign flip or lower-channel breakdown cut losers early — a mean-anchored trend variant distinct from T1's breakout trigger.",
+   "family": "trendline-god-family",
+   "universe": {
+    "expressions": "IDENTICAL 4-expression set as trend-donchian: idx-set50, idx-set100, idx-mai (price-return indexes) + basket-ew (top-liquidity PIT funnel basket, same equity_selection_funnel — see trend-donchian entry for the frozen funnel text)",
+    "survivorship": "same as trend-donchian (set_pit_stocks_tr + 45d liveness, PIT by construction)"
+   },
+   "exact_rules": {
+    "source": "experiments/trading-strategy-eval/trendline_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run)",
+    "signal_timing": "identical convention — indicators at close t use bars <= t; transitions at close t earn from close t -> t+1",
+    "regression": "per series at each close t: OLS fit of close on bar index over the trailing L bars (t-L+1..t inclusive); slope b_t in close-per-bar; fitted_t = regression value at bar t; sigma_t = population std (ddof=0) of the L residuals; upper_t = fitted_t + 2*sigma_t; lower_t = fitted_t - 2*sigma_t",
+    "entry": "flat -> long at close t when ALL hold: b_t > 0 (uptrend slope) AND close_{t-1} > fitted_{t-1} (was above the mean — this is a pullback, not a breakdown entry) AND close_t <= fitted_t (pulled back to/below the mean) AND close_t >= lower_t (still inside the channel — same-bar crashes through the lower band do NOT qualify)",
+    "exit": "long -> flat at close t when b_t < 0 (slope sign flipped) OR close_t < lower_t (channel breakdown); upper-band tags do NOT trigger exits (no take-profit rule — trend exit only)",
+    "reentry": "after exit the entry conditions may re-fire; no cooldown; max one position",
+    "grid": "L in {20, 60} trading days = 2 cells per expression; 4 expressions -> 8 scored variants",
+    "position": "long-only 100% notional or flat cash; no leverage, no shorts",
+    "cost_model": "identical to trend-donchian: 0.15%/side per |dw| on flips + monthly cohort turnover on basket legs",
+    "window": "2016-01-04 -> data end for ALL expressions",
+    "split_half": "sign check split at 2021-01-01",
+    "holdout": "insample evidence ends at data end; forward paper holdout declared 2026-12-19 -> 2027-06-30 for any survivor",
+    "stats": "identical pipeline — scorecard-schema metrics + NW t (lag 5) on daily active return + split-half sign + deflated_sharpe vs trials.cumulative",
+    "oracle": "basket-position episode Oracle for the basket expression; N/A documented for index legs"
+   },
+   "scored_variants_inventory": "8 canonical cells (2 grid x 4 expressions). Declared sensitivity IF run (+1 trials each): top-decile funnel cohort on basket legs (+2), pre-2016 index history (+6).",
+   "plan": {
+    "cadence": "daily-close",
+    "gate_inputs": ["set50/set100/mai index closes", "trend funnel cohort (monthly)"],
+    "entry_text": "OLS slope > 0 over L bars AND close pulls back to the regression mean inside the channel",
+    "exit_text": "slope flips negative OR close breaks below lower channel (fitted - 2 sigma)",
+    "review_note": "phase-0 freeze only — no live signal until phase-1 scoring + paper ledger exist"
+   },
+   "execution_notes": [
+    "Registered 2026-12-19 under card trading-trendline-god-family (same FULL FAMILY decision as trend-donchian).",
+    "Phase-0 = frozen semantics only; NO scoring has run. Phase-1 expected trials increment: +24 (T1) +8 (T2) = +32 canonical, +14 more if both declared sensitivities run.",
+    "Distinct mechanism from T1: regression-channel mean-pullback entry vs breakout entry — correlated but not identical signals; both reported, no cherry-picking."
+   ]
+  },
+  {
+   "id": "trend-pivot-trendline",
+   "name": "Trendline God T3 — Pivot-Trendline Break/Retest (PHASE-2 GATED)",
+   "wave": 2,
+   "status": "candidate",
+   "status_reason": "phase-2 gated per Tony's FULL FAMILY decision: scored ONLY if phase-1 T1/T2 produce >=1 contract survivor; hardest family member to define honestly — registered now so semantics exist before any temptation to fit",
+   "registered": "2026-12-19",
+   "asset_class": "thai-equity-index",
+   "primary_horizon": "H2-weeks-to-H3-months",
+   "edge_hypothesis": "Classic chartist pivot-trendline: confirmed fractal pivot lows anchor a rising trendline; breaks above it (or successful retests) mark trend-continuation entries, exits on structure break. Included for completeness per Tony's decision but explicitly deferred — do NOT let it block T1/T2.",
+   "family": "trendline-god-family",
+   "phase_gate": "DO NOT SCORE in phase 1. Eligible only after T1/T2 verdicts; phase-2 dispatch may re-freeze the final parameterization BEFORE its first score (any change = registry update with new freeze note; after first score the frozen definition stands).",
+   "universe": {
+    "expressions": "index legs only for phase 2 (idx-set50, idx-set100, idx-mai); basket expression NOT pre-registered — would need its own funnel justification",
+    "survivorship": "n/a — index series only"
+   },
+   "exact_rules": {
+    "source": "canonical phase-2 definition frozen 2026-12-19; scorer extension of trendline_eval.py if gated in",
+    "fractal_pivots": "pivot low at bar i CONFIRMED at close i+2 when low_i < low_j for all j in [i-2, i+2], j != i; pivot high symmetric on highs; only confirmed pivots usable — no lookahead",
+    "anchor": "long trendline = straight line through the two most recent confirmed pivot lows; valid only when its slope > 0 (rising lows); short side defined symmetrically but NOT traded (long-only family)",
+    "entry_break": "flat -> long at close t when close_t > trendline_value_t (close crosses above the extended anchor line)",
+    "entry_retest": "DECLARED VARIANT, not canonical: after a break, long when close pulls back to within 0.5*ATR14 of the line and closes back above it — if used it is +1 scored variant and must be registered before scoring",
+    "exit": "long -> flat at close t when close_t < most_recent_confirmed_pivot_low (structure break)",
+    "grid": "canonical cell = 5-bar fractal (frac=2) x last-2-pivot anchor x break entry x pivot-low exit; retest entry is the only declared variant",
+    "position": "long-only 100% notional or flat cash",
+    "cost_model": "0.15%/side per flip (index legs)",
+    "window": "2016-01-04 -> data end",
+    "stats": "identical pipeline — scorecard metrics + NW t (lag 5) + split-half + deflated_sharpe"
+   },
+   "scored_variants_inventory": "0 until phase-2 gate opens; canonical = 1 cell x 3 index expressions = 3, +3 if retest variant used",
+   "execution_notes": [
+    "Registered 2026-12-19 under card trading-trendline-god-family per Tony's decision: 'pivot-trendline break/retest included but phase-2 gated on T1/T2 life'.",
+    "Honesty note: pivot-trendline is the easiest family member to overfit (anchor choice, confirmation lag, retest tolerance are all researcher degrees of freedom) — the phase gate exists precisely because its evidentiary bar is higher, not lower.",
+    "No plan block yet — daily_loop plan adapter arrives with the sibling TG-integration card if/when this God activates."
+   ]
   }
  ],
  "multiple_testing": {
@@ -924,7 +1104,11 @@
    "cumulative_scored_variants": 1119,
    "last_census": "2026-12-18",
    "last_increment": "god-session-gap-fade-revival: +13 pre-registered before scoring (4 gap-fade revival rules x 3 tiers on 1h + gapdn-long-15m on liq); prior: god-session-intraday-h0-eval1 +23",
-   "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment"
+   "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
+   "pending_pre_registrations": {
+    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at phase-1 scoring",
+    "trendline-god-family": "2026-12-19 phase-0 freeze (card trading-trendline-god-family): trend-donchian 24 canonical cells (6 grid x 4 expressions) + trend-regression-channel 8 (2 grid x 4) = +32 expected; declared sensitivities if run: +32 (decile cohort +6/+2, pre-2016 index window +18/+6 — see each entry's scored_variants_inventory); trend-donchian-index shares T1's 18 index cells (+0 dedup); trend-pivot-trendline gated, 0 until phase-2"
+   }
   },
   "dsr_bar_annualized_sharpe": {
    "note": "minimum Sharpe to clear DSR>=0.95 at 5%, normal moments (skew=0, kurt=3), T=2800 daily obs; fat-tailed candidates need ~0.05-0.08 more",
