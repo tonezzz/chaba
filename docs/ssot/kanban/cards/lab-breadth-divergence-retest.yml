@@ -1,0 +1,59 @@
+id: lab-breadth-divergence-retest
+title: 'Breadth-divergence survivors: episode-level re-test + incremental value vs distance-from-high'
+priority: high
+column: backlog
+updated: 2026-12-19 20:09
+brief: 'OPS-2703 B2a/B2b survived screening but with an honesty caveat: daily-state p-values are downward-biased
+  by within-episode autocorrelation (episode-level p=0.38/0.068). Re-test at episode level + check whether the signal
+  adds anything over mechanical distance-from-52w-high correlation before any promotion talk.'
+priority: high
+tags:
+- lab,trading,anomaly,breadth,event-study
+spec: 'Tony-approved follow-up (chat 2026-12-19) to docs/reports/breadth-sweep-2026-12-19.md B2 survivors.
+
+
+  CONTEXT: B2a divergence-top (index within 5% of 52w high AND 10d mean net breadth <0) -> fwd-21d excess -0.74%,
+  t=-5.27, p=0.005 daily-state BUT episode-start robustness weak (n=110 episodes: -0.38%, p=0.38). B2b catch-up
+  mirror +0.93%, p=0.0005 daily BUT episodes n=77: +0.53%, p=0.068. Signal days cluster into episodes — the daily
+  placebo pool doesn''t reproduce clustering.
+
+
+  TASKS:
+
+  1. EPISODE-LEVEL re-test: collapse signal days to episode-starts (first day of each cluster, e.g. 21d separation),
+  recompute forward-21d excess vs matched placebo OF EPISODE STARTS. Report n, mean, p, era-split. This is the honest
+  significance test.
+
+  2. INCREMENTAL VALUE: B2a is mechanically correlated with distance-from-high (index near high + breadth poor).
+  Regress/control: does breadth divergence predict fwd returns CONDITIONAL on distance-from-52w-high decile? If
+  the signal is fully explained by the distance variable, verdict downgrades to ''redundant with known factor''.
+
+  3. NON-OVERLAPPING DAYS variant: score only every-21st signal day to kill autocorrelation, compare.
+
+  4. If episode-level survives: test whether divergence-top predicts BAD MONTHS for the 52w-high momentum sim (regime-overlay
+  question the sweep flagged) — cheap add-on, reuse anomaly_survivor_gauntlet.py sim.
+
+
+  Pre-register the episode definition + tests in research/breadth_divergence_retest.yml BEFORE scoring. Report ALL
+  incl NULL — a NULL here correctly closes the thread.
+
+
+  Done-when: docs/reports/breadth-divergence-retest-<date>.md with episode-level verdicts; taxonomy/idea-register
+  updated; explicit PROMOTE-TO-OVERLAY-STUDY / MONITOR / KILL verdict per signal.
+
+
+  Constraints: pandas .venv; reuse breadth_sweep.py machinery + set_breadth_daily.csv; no new data needed.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797685798
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 20:10
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-19 20:10
+  from: tony
+  text: card captured via board-api
+ref: OPS-2750

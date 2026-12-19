@@ -2,7 +2,7 @@ id: lab-cataloged-events-batch
 title: 'Pipeline batch: 4 cataloged-not-studied event classes (rights_issue, shareholder_meeting, political_protest,
   political_event)'
 column: doing
-updated: 2026-12-19 20:01
+updated: 2026-12-19 20:10
 brief: 'OPS-2705 framework landed — these 4 classes are already in the event store but never scored. Pure pipeline-config
   runs: prereg -> CAR -> era-split -> placebo -> verdict. Near-zero harvest cost.'
 priority: high
@@ -139,6 +139,13 @@ comms:
   text: '3/4 done: political_protest=NULL (thin-n15), political_event=PROMOTE mechanical (+3.71% 21d, caveats documented),
     rights_issue=MONITOR (underpowered per-ticker, n<=4). shareholder_meeting (1582 ev/244 tickers) still scoring
     — placebo pass is the slow part'
+- at: 2026-12-19 20:10
+  from: devin
+  text: 'DONE — all 4 classes scored + committed (ae538a5 + outcome 4559935). Verdicts: rights_issue=MONITOR (underpowered
+    per-ticker, dilution-consistent hints), shareholder_meeting=NULL (mechanical PROMOTE discounted: chance-level
+    survivors + 32.6% anchor contamination w/ dividend XD), political_protest=NULL (thin-n15), political_event=PROMOTE
+    mechanical (+3.71% 21d p=0.010, caveats documented). Taxonomy updated, coverage regenerated (cataloged backlog
+    empty), report docs/reports/event-batch-cataloged-'
 ref: OPS-2720
 claim:
   since: 2026-12-19 19:44
