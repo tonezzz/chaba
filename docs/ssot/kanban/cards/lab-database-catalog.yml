@@ -3,7 +3,7 @@ title: 'Database-tier catalog: MDDB collections, postgres schemas, sqlite/JSONL 
   beyond file paths'
 column: doing
 spec_verified: '2026-12-19'
-updated: 2026-12-19 16:46
+updated: 2026-12-19 16:55
 brief: 'Tony: ''catalog our database efficiently.'' OPS-1731 cataloged 80 file/API stores; databases need a deeper
   tier: collections, tables, schemas, row counts, write cadence, consumers.'
 priority: medium
@@ -169,6 +169,13 @@ comms:
   from: devin
   text: 'dispatch attempt 2 running on tony-dell: building data-asset-catalog-db.py -> docs/ssot/generated/data-assets-db.yml
     (schema-level index over mddb/postgres/sqlite/jsonl surfaces)'
+- at: 2026-12-19 16:55
+  from: devin
+  text: 'DONE: scripts/data-asset-catalog-db.py -> docs/ssot/generated/data-assets-db.yml — 32 DB surfaces, 306
+    collections/tables. 5 MDDB planes probed live (:11023/:11025/:11026/:11027/:11028), chaba-postgres via podman-exec
+    psql (chaba/trade DBs, per-table rows+last_write), yomi/bank-harvest/gold-eval/news/sqlite/HA stores local+ssh.
+    Canonical flags set: bank-harvest->tony-dell (macbook stale replica), yomi->idc03 (dell leftover stale), gold-eval->tony-dell,
+    news_candidates+fdi catalog+set_stocks->idc'
 ref: OPS-2658
 claim:
   since: 2026-12-19 16:45
