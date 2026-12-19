@@ -1,7 +1,7 @@
 id: mddb-market-sentiment-doc-is-rolling-1-d-c5888d
 title: MDDB market-sentiment doc is rolling 1-day snapshot — no history survives
 column: doing
-updated: 2026-12-20 03:13
+updated: 2026-12-20 03:18
 brief: 'Verified 2026-12-19: news_sentiment.py publish_sentiment() upserts a single doc ada-cms-automation/market-sentiment
   holding ONLY the latest day per asset (merge preserves other assets for subset runs, not history). If local CSVs
   are lost/reset (repo-sync WIP churn, host loss), sentiment history is unrecoverable server-side. Weakpoint W4
@@ -190,6 +190,13 @@ comms:
     unchanged rolling doc; subset runs mark partial:true and record only scored assets. Unit tests updated+passing
     (12). Live MDDB roundtrip currently blocked: mddb-cms :11027 add+search timing out (embed-wedge incident class,
     watchdog owns recovery).'
+- at: 2026-12-20 03:18
+  from: devin
+  text: 'DONE (dispatch wt-20261220-030428, branch dispatch/20261220-030428-extend-the-publish-path-news-s, commits
+    2d1e76e + 7d5a389). publish_sentiment() now also upserts append-only market-sentiment-YYYY-MM-DD docs (ada-cms-automation,
+    meta history_date/series/kind=sentiment-history) recording only assets scored that run (subset => partial:true);
+    rolling market-sentiment doc + CMS contract unchanged. Tests 12/12 pass. CAVEAT: live MDDB roundtrip unverified
+    — mddb-cms :11027 wedged this session (search'
 action:
   type: dispatch
   status: running
