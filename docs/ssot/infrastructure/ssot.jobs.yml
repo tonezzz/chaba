@@ -58,16 +58,25 @@ conventions:
     '
   emit_run: 'systemd jobs — true wires an ExecStopPost hook
     (scripts/ops/job-emit.py) that appends the run envelope {job_id,
-    host, ts_start/end, duration_s, rc, service_result, metrics} to
-    %h/var/chaba/reports/job-runs.jsonl and mirrors it to the MDDB
-    job-runs collection. Best-effort: emit failure never fails the job.
-    Fleet-wide since 2026-12-07 (job-run-metadata-rollout-distill);
-    every declared job carries it, and render-jobs.py validate()
-    requires the key on every dispatch:systemd job — emit_run: false
-    is the explicit opt-out (jobs-emit-run-coverage-gate). Readers:
-    scripts/lib/jobruns.py, scripts/ops/job-runs.py (query),
-    job-run-distill.py (regressions), fleet-jobs-report.py
-    (collector).
+    host, ts_start/end, duration_s, rc, service_result, metrics,
+    emit} to %h/var/chaba/reports/job-runs.jsonl and mirrors it to
+    the MDDB job-runs collection. Best-effort: emit failure never
+    fails the job — report-plane degradation is warn-only, never a
+    job verdict (card job-run-wrapper-marks-successful-jobs,
+    2026-12-19). The envelope''s emit object separates job_ok
+    (rc/service_result — the job process''s own truth) from
+    report_ok ({jsonl,mddb} sink status): the local JSONL line
+    carries the final mddb status so an mddb outage correlates
+    durably; the MDDB doc carries emit.mddb="self" (a landed doc
+    proves its own sink). The MDDB mirror retries with bounded
+    backoff (JOB_EMIT_MIRROR_RETRY_DELAYS, default 0,5,15s) before
+    degrading to mddb_error. Fleet-wide since 2026-12-07
+    (job-run-metadata-rollout-distill); every declared job carries
+    it, and render-jobs.py validate() requires the key on every
+    dispatch:systemd job — emit_run: false is the explicit opt-out
+    (jobs-emit-run-coverage-gate). Readers: scripts/lib/jobruns.py,
+    scripts/ops/job-runs.py (query), job-run-distill.py
+    (regressions), fleet-jobs-report.py (collector).
 
     '
   emit_metrics: 'list of keys lifted into the run envelope''s metrics

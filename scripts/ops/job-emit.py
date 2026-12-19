@@ -14,13 +14,30 @@ Envelope (one JSON object per run):
 
 Sinks — both best-effort; this script exits 0 on sink failure and the
 rendered unit prefixes ExecStopPost with '-' so emit can never fail a
-job:
+job (report-plane degradation is warn-only, never a job verdict —
+card job-run-wrapper-marks-successful-jobs-fa-98dc01):
 
-  1. append %h/var/chaba/reports/job-runs.jsonl  — per-host durable
-     series (same dir convention as config.results timeline.jsonl)
-  2. MDDB collection "job-runs" on :11027         — fleet-shared,
+  1. MDDB collection "job-runs" on :11027         — fleet-shared,
      agent-queryable surface (docs carry the envelope as contentMd,
-     queryable dims in list-valued meta)
+     queryable dims in list-valued meta). Mirrored with retry/backoff
+     (MDDB_RETRY_DELAYS_S) so a transient mddb blip doesn't drop the
+     fleet record; total added delay stays well under the ExecStopPost
+     budget.
+  2. append %h/var/chaba/reports/job-runs.jsonl  — per-host durable
+     series (same dir convention as config.results timeline.jsonl),
+     written AFTER the mirror attempt so its record carries the final
+     per-sink status.
+
+Report-vs-job semantics (same card): the envelope gains an `emit`
+object — {"jsonl": "ok"|"error: ..", "mddb": "ok"|"skipped"|
+"error: .."|"self"} — separating the report plane from the job
+verdict. rc/service_result remain the job's own truth; emit.mddb
+records whether THIS run's mirror landed. The MDDB doc carries
+emit={"jsonl": "ok", "mddb": "self"} (a landed doc proves its own
+sink; emit.jsonl is optimistic — a jsonl failure after a successful
+mirror is a double-fault recorded in the journal line only). The
+local JSONL line carries the final mddb status, so an mddb outage
+correlates durably instead of living only in the journal.
 
 Metrics extraction (opt-in per job in ssot.jobs.yml):
 
@@ -69,6 +86,13 @@ MDDB = (os.environ.get("MDDB_CMS_URL")
         or os.environ.get("MDDB_BASE")
         or "http://100.102.134.91:11027").rstrip("/")
 COLLECTION = "job-runs"
+# Seconds to wait before each MDDB mirror attempt (first is immediate).
+# Bounded so ExecStopPost stays inside the default TimeoutStopSec even
+# when mddb is down; JOB_EMIT_MIRROR_RETRY_DELAYS="0" restores
+# single-shot.
+MDDB_RETRY_DELAYS_S = tuple(
+    float(x) for x in os.environ.get(
+        "JOB_EMIT_MIRROR_RETRY_DELAYS", "0,5,15").split(",") if x)
 MIRROR = os.environ.get("JOB_EMIT_MIRROR", "1") != "0"
 
 
@@ -300,17 +324,44 @@ def _mirror_mddb(env: dict) -> str:
         return f"mddb {r.status}"
 
 
+def _mirror_mddb_retry(env: dict) -> str:
+    """_mirror_mddb with bounded backoff — a restarting/wedged mddb
+    shouldn't silently drop the fleet-shared run record. Raises the
+    last error when every attempt fails (emit() degrades it)."""
+    last = None
+    for i, delay in enumerate(MDDB_RETRY_DELAYS_S or (0,)):
+        if delay:
+            time.sleep(delay)
+        try:
+            return _mirror_mddb(env)
+        except Exception as e:
+            last = e
+    raise last
+
+
 def emit(env: dict) -> dict:
-    """Append JSONL + mirror MDDB. Sink failures degrade, never raise."""
+    """Mirror MDDB + append JSONL. Sink failures degrade, never raise.
+
+    Order matters for the `emit` block: the MDDB mirror goes first so
+    the local JSONL record (the per-host durable series, and the file
+    job-health evidence cites) can carry the FINAL mddb status. The
+    mirrored doc gets emit={"jsonl": "ok", "mddb": "self"} — see the
+    module docstring for the optimistic-jsonl edge case."""
     out = {"jsonl": None, "mddb": None}
+    env_m = dict(env)
+    env_m["emit"] = {"jsonl": "ok", "mddb": "self"}
     try:
-        out["jsonl"] = _append_jsonl(env)
-    except Exception as e:
-        out["jsonl_error"] = f"{type(e).__name__}: {e}"
-    try:
-        out["mddb"] = _mirror_mddb(env)
+        out["mddb"] = _mirror_mddb_retry(env_m)
+        mstat = "skipped" if out["mddb"] == "skipped" else "ok"
     except Exception as e:
         out["mddb_error"] = f"{type(e).__name__}: {e}"
+        mstat = "error"
+    env_j = dict(env)
+    env_j["emit"] = {"jsonl": "ok", "mddb": mstat}
+    try:
+        out["jsonl"] = _append_jsonl(env_j)
+    except Exception as e:
+        out["jsonl_error"] = f"{type(e).__name__}: {e}"
     return out
 
 
