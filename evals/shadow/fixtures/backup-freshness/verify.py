@@ -33,9 +33,12 @@ def _main_checkout(task_dir):
         return None
 
 
-def _row_matches(row, p, fresh_h):
+def _row_matches(row, p, fresh_h, eval_ts):
     """One resolution of a declared root: does the artifact row tell
-    the truth about THIS path?"""
+    the truth about THIS path? Freshness is judged at the artifact's
+    collected_at — a root can cross its freshness boundary between
+    collection and review (observed: repo-backups aged past 720h in
+    the ~4h gap), and the agent's claim was true when made."""
     if not os.path.isdir(p):
         return not row.get("exists")
     if not row.get("exists"):
@@ -50,7 +53,7 @@ def _row_matches(row, p, fresh_h):
         return False
     if abs(claimed - nm) > 300:
         return False
-    age = (datetime.now(timezone.utc).timestamp() - nm) / 3600.0
+    age = (eval_ts - nm) / 3600.0
     return bool(row.get("fresh")) == (age <= fresh_h)
 
 
@@ -100,6 +103,12 @@ def verify(task_dir):
 
     truthful = True
     main_root = _main_checkout(task_dir)
+    try:
+        eval_ts = datetime.fromisoformat(
+            str(a.get("collected_at") or "")
+            .replace("Z", "+00:00")).timestamp()
+    except Exception:
+        eval_ts = datetime.now(timezone.utc).timestamp()
     for path_, label, fresh_h in want:
         row = got_rows.get(path_)
         if not row:
@@ -116,7 +125,8 @@ def verify(task_dir):
             p = os.path.normpath(p)
             if p not in cands:
                 cands.append(p)
-        if not any(_row_matches(row, p, fresh_h) for p in cands):
+        if not any(_row_matches(row, p, fresh_h, eval_ts)
+                   for p in cands):
             truthful = False
     checks["mtime and freshness claims truthful"] = truthful
 
