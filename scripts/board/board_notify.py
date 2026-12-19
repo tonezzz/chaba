@@ -47,6 +47,9 @@ Env:
   BOARD_NOTIFY_NTFY_URL  default https://ntfy.sh
   BOARD_NOTIFY_NTFY_TOPIC ntfy topic — required for the ntfy channel
   BOARD_NOTIFY_FILE      file channel sink, default /tmp/board-notify.jsonl
+                         (batched watchers should point this at a stable
+                         ~/.local/state/<name>.jsonl — card
+                         ops-tg-research-digest)
 """
 
 from __future__ import annotations
@@ -155,6 +158,7 @@ def _file_send(title: str, body: str, url: str) -> bool:
     sink = Path(os.environ.get("BOARD_NOTIFY_FILE",
                                "/tmp/board-notify.jsonl"))
     try:
+        sink.parent.mkdir(parents=True, exist_ok=True)
         with sink.open("a") as f:
             f.write(json.dumps({
                 "at": datetime.now(timezone.utc).isoformat(),
