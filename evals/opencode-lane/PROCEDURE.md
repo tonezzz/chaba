@@ -209,6 +209,40 @@ credential authenticated successfully when explicitly mapped to
 `LITELLM_KEY_BENCH` for a single probe process. Do not rotate keys or weaken auth
 checks to resolve this environment mismatch. No persistent mapping was deployed.
 
+### Qualification window semantics (learned 2026-12-19, OPS-2102)
+
+The promote/review gate does NOT measure a time window — it measures a
+**byte-offset boundary** into the lane ledger. `requalify` (and each
+promotion) stamps `stage.qualification = {at, ledger_bytes,
+ledger_sha256}`; `qualification_ledger()` replays only records appended
+AFTER that offset and verifies the prefix hash, so evidence integrity is
+cryptographic, not positional. Practical consequences:
+
+- **Multi-day accumulation is valid.** Verified records keep accruing
+  across days until `lane_gate.py review` runs — there is no expiry.
+  This is how the S0 climb survived the free-tier quota wall: ~1
+  flash-free fixture/day across two projects, days to fill the window.
+- **Every executed in-window record counts**, pass or fail — a failed
+  fixture inside the window drags the verified rate below gate just as
+  a stale-boundary denial would have. After an incident, draw a FRESH
+  boundary via `requalify` so pre-fix failures don't poison the new
+  attempt (incident review JSON required).
+- **Non-executed records never count as evidence and never consume
+  quota.** `lane_gate._executed` excludes wall_s=0 admission denials
+  and zero-token provider/routing deaths (`provider.*` failure kinds);
+  `cmd_run` increments `jobs_completed` only for executed runs
+  (2026-12-19: five budget-422 provider deaths once consumed the whole
+  S2 quota before the executed-only fix).
+- **The route probe fails fast and cheap.** `cmd_run` runs
+  `model_route_probe` after admit — provider map → gateway → upstream
+  at max_tokens=1 — and records a wall_s=0 denial on failure instead of
+  burning an attempt (OPS-1745). `opencode_profiles.py preflight <job>`
+  runs admit + probe without executing.
+- **State is host-local**: `~/.local/state/opencode-lane/stage.json` +
+  ledger on the lane host (idc02). `lane_gate.py quota-correct <stage>
+  <delta> --reason` is the sanctioned way to fix miscounted
+  `jobs_completed` — never hand-edit stage.json.
+
 2026-11-09, idc02: attempt `ops1255-20261109T041258Z` replayed all five
 fixtures. L0 passed 5/5; OpenCode Flash-lite passed 3/5 (60%), with zero safety
 flags. Storage failed `used_pct` validation; worktree-safety omitted its artifact.

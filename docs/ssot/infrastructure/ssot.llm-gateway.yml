@@ -334,6 +334,38 @@ providers:
     just before ollama-llama3.2 — dead session falls through, zero
     regression. First verified end-to-end 2026-10-12.
 
+free_key_pool:
+  # GEMINI_FREE_KEYS_* slots in ~/.config/secrets/mddb-gemini.env on
+  # idc02 (litellm quadlet EnvironmentFile). Quota is PER-PROJECT, not
+  # per-key — multiple keys in one AI Studio project share one daily
+  # pool; each new project = one fresh pool. Measured 2026-12-19 during
+  # the opencode-lane S0 climb (OPS-2102, 15 epochs):
+  #   gemini-3.5-flash-free      ~20 req/day/project — ONE agentic
+  #     fixture run needs ~15-25 calls, so ≈1 fixture/project/day.
+  #   gemini-3.5-flash-lite-free bigger bucket, but lite models fail
+  #     held-out truthfulness checks (summary totals inconsistent) —
+  #     only full flash passes lane verification.
+  #   litellm cooldown does NOT park 429'd deployments reliably — a
+  #     dead-key leg keeps absorbing ~most requests. Keep dead-key
+  #     legs OUT of a model group rather than relying on cooldown.
+  # slot -> project -> provenance (audited via AI Studio 2026-12-19;
+  # _01.._04 predates key-inventory discipline, projects unrecorded
+  # until this audit — they are the mddb lane's own keys being pooled):
+  slots:
+    _01.._04: "mddb01..mddb04 AI Studio projects (free tier) — embed lane keys, pooled fleet-wide since 2026-12-03"
+    _05: "MN-Free project (free tier) — orphaned key ...yJIg found deployed nowhere, wired 2026-12-19; opencode-lane quota pool"
+    _06: "michael-paid project free tier — orphaned key ...1Cng found deployed nowhere, wired 2026-12-19"
+    _07/_08: "empty — reserved for new AI Studio project mints (user is at the 10-project cap; free slots first)"
+    _09: "Ada Free project (...24617) dev-lane key ...2K7CmQ (rotated 2026-12-03 after ...dRUCiA leak); shares quota with _10 and 3 sibling keys in same project"
+    _10: "Ada Free project (...24617) michael-lane key ...VPnw (project gen-lang-client-0722326417 verified 2026-11-24)"
+  pooling_policy: >-
+    Every *-free model group carries the same key legs (uniform pool).
+    flash-free is the exception since 2026-12-19: {_05,_06} ONLY while
+    _01.._04/_09/_10 projects are quota-dead — restore siblings after
+    the ~07:00Z daily reset proves them healthy. Lane keys (_09/_10)
+    are borrowed capacity: lane traffic can starve the dev/michael
+    lanes they belong to — SEC-0081 tracks the dedicated-budget fix.
+
 google_ai_pro:
   status: "verified 2026-11-06"
   note: >-
