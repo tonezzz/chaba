@@ -1,0 +1,100 @@
+---
+# data-quality-audit.yml — recurring data-quality audit over the OPS-1731
+# asset catalog (docs/ssot/generated/data-assets.yml), card
+# ops-data-quality-audit.
+#
+# Companion to search-index-audit.yml (index freshness) — this playbook
+# audits the DATASETS themselves: per-series freshness, completeness
+# (holes vs declared structural gaps), integrity (dups/nulls/order) and
+# schema, resolved from the catalog so paths are never hardcoded.
+#
+#   * default run is REPORT ONLY — the audit script writes
+#     data-quality-report.{json,yml} under the host's state dir and
+#     exits; nothing is posted and the dedupe state is untouched;
+#   * `-e data_quality_apply=true` runs the script in apply mode: NEW
+#     findings (fingerprint-deduped per host in
+#     ~/.local/state/data-quality-audit/state.json) are posted as a
+#     comment on the standing audit card plus one /inbox entry for
+#     non-freshness errors. Known issues (spec known_stale, declared
+#     structural_gaps) never post. NO auto-fix — data repairs are the
+#     producer jobs' job;
+#   * datasets are checked ON their host — the script filters catalog
+#     stores by host, so each host audits only its own data;
+#   * always use --limit for apply runs (same contract as
+#     disk-remediate.yml).
+#
+# The same script is declared as the weekly `data-quality-audit` job in
+# docs/ssot/infrastructure/ssot.jobs.yml (tony_dell, idc03, macbook) —
+# this playbook is the manual/gated lane over the same engine.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/data-quality-audit.yml \
+#     --check --diff --limit tony-dell
+#   ansible-playbook -i inventory/hosts.yml playbooks/data-quality-audit.yml \
+#     --limit tony-dell,idc03 -e data_quality_apply=true
+#
+# macOS member hosts are excluded — kk-mac holds no cataloged datasets.
+
+- name: Data-quality audit (host-local datasets)
+  hosts: data_quality_audit:!disabled
+  gather_facts: true
+  become: false
+
+  vars:
+    data_quality_apply: false
+    data_quality_repo: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba"
+    # idc03's cataloged datasets live in the served checkout
+    data_quality_repo_idc03: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba-tony-dell"
+    data_quality_state_dir: "{{ ansible_facts.user_dir }}/.local/state/data-quality-audit"
+    data_quality_board_card: "ops-data-quality-audit"
+
+  tasks:
+    - name: Guard against unscoped apply
+      ansible.builtin.assert:
+        that:
+          - (not (data_quality_apply | bool)) or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          data_quality_apply=true requires --limit. Scope the run to
+          named hosts — a blanket fleet apply posts board comms from
+          every host at once.
+
+    - name: Resolve the checkout holding the audit tooling
+      ansible.builtin.set_fact:
+        dqa_repo: >-
+          {{ data_quality_repo_idc03
+             if (inventory_hostname == 'idc03'
+                 and (data_quality_repo_idc03 ~ '/scripts/data-quality-audit.py') is exists)
+             else data_quality_repo }}
+
+    - name: Verify audit tooling is present on the host
+      ansible.builtin.stat:
+        path: "{{ dqa_repo }}/scripts/data-quality-audit.py"
+      register: dqa_script
+
+    - name: Report hosts without the audit tooling (pre-merge checkouts)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ dqa_repo }} lacks
+          scripts/data-quality-audit.py — checkout predates the merge;
+          skipping (the weekly job's condition_path guard does the same).
+      when: not dqa_script.stat.exists
+
+    - name: Run the data-quality audit
+      ansible.builtin.command: >-
+        /usr/bin/python3 {{ dqa_repo }}/scripts/data-quality-audit.py
+        --catalog {{ dqa_repo }}/docs/ssot/generated/data-assets.yml
+        --spec {{ dqa_repo }}/docs/ssot/infrastructure/ssot.data-quality.yml
+        --host {{ inventory_hostname }}
+        --state {{ data_quality_state_dir }}/state.json
+        --report-dir {{ data_quality_state_dir }}/reports
+        {{ '--apply' if (data_quality_apply | bool and not ansible_check_mode) else '' }}
+        --board-card {{ data_quality_board_card }}
+      # the audit is read-only on data; its only writes are the report
+      # + dedupe state under ~/.local/state — and --apply (state commit
+      # + board posts) is withheld in --check mode entirely, so the
+      # task still runs under ansible --check to produce the report
+      check_mode: false
+      register: dqa_run
+      changed_when: "'\"new_findings\": 0' not in dqa_run.stdout"
+      failed_when: dqa_run.rc != 0
+      when: dqa_script.stat.exists

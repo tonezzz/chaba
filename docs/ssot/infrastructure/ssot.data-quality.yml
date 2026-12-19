@@ -1,0 +1,213 @@
+# Data-quality audit spec — per-store check parameters for
+# scripts/data-quality-audit.py (card ops-data-quality-audit).
+#
+# The store INVENTORY lives in docs/ssot/generated/data-assets.yml
+# (OPS-1731 catalog — generated, do not hand-edit). This file declares
+# only HOW to check each store: which member files are datasets, what
+# columns/timestamps to expect, gap and freshness thresholds, and known
+# structural gaps that must not re-alert every run.
+#
+# Gap taxonomy (Tony addendum 2026-12-19):
+#   structural — declared here under structural_gaps (index launch
+#     windows, constituent-universe changes, known holidays); reported
+#     in the audit output but never filed as a finding.
+#   hole       — missing observations that should exist (producer lag,
+#     harvest gap); filed as a finding.
+#   stale      — producer job behind schedule; filed as a finding.
+#
+# Threshold conventions:
+#   max_gap_days            — consecutive observation gap that counts as
+#                             a hole candidate (daily Thai equity uses 10:
+#                             weekends ~3d and holiday stretches ~6d are
+#                             normal; the SET100 60d hole is ~6x this).
+#   freshness_max_age_days  — last observation older than this = stale.
+#                             Market series get weekend+holiday grace;
+#                             monthly/event-driven series get publish-lag
+#                             grace.
+version: 1
+title: Data-quality audit spec
+defaults:
+  # store-level freshness fallback when neither the spec nor the
+  # catalog's stale_after_hours gives a bound
+  freshness_grace_factor: 4.0
+
+stores:
+
+  # ---- tony_dell: gold/SET lab data dir (canonical exec checkout) ------
+  gold-lab-data:
+    # dir store; members are the named series files inside it. Only
+    # series with a declared date axis are deep-checked — the dir also
+    # holds hundreds of one-off study outputs that are not datasets.
+    members:
+      - match: set.csv
+        format: csv
+        columns: [date, open, high, low, close, volume]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+      - match: set50.csv
+        format: csv
+        columns: [date, open, high, low, close, volume]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+        structural_gaps:
+          # Found by this audit 2026-12-19 (the manual scan missed it):
+          # SET50 and SET100 panels share the same ~2005-10-12 vendor
+          # resumption — pre-2005-10 coverage is sparse source history,
+          # not a harvest hole. Informational: if TH-set50 2004-2005
+          # backfill is ever wanted it is a producer-side fetch project.
+          - start: '2004-06-17'
+            end: '2005-10-12'
+            reason: >-
+              vendor early-history boundary — SET panels resume
+              ~2005-10-12 together; 2004-06..2005-10 is sparse source
+              coverage, not producer-repairable by the harvest jobs
+      - match: set100.csv
+        format: csv
+        columns: [date, open, high, low, close, volume]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+        structural_gaps:
+          # Verified 2026-12-19: SET100 index base date 2005-04-30, first
+          # dissemination 2005-05-03 (set.or.th index profile). Vendor
+          # series opens 2005-10-12 and the 2005-10-14..2005-12-13 hole is
+          # sparse early-history backfill at index launch — not a harvest
+          # gap; no producer job can or should refill 2005.
+          - start: '2005-10-14'
+            end: '2005-12-13'
+            reason: >-
+              SET100 early-history backfill gap at index launch
+              (base 2005-04-30, first print 2005-05-03); vendor series
+              begins 2005-10-12 — historical, not producer-repairable
+      - match: sethd.csv
+        format: csv
+        columns: [date, open, high, low, close, volume]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+      - match: mai.csv
+        format: csv
+        columns: [date, open, high, low, close, volume]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+      - match: tdex-set50.csv
+        format: csv
+        columns: [date, open, high, low, close, adj_close, volume]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+      - match: set-foreign-trade.csv
+        format: csv
+        columns: [date, set_buy_mbath, set_sell_mbath, mai_buy_mbath, mai_sell_mbath]
+        date_field: date
+        max_gap_days: 45
+        # monthly series published with ~6-week lag; last obs 2026-11-01
+        # at scan time was normal, not stale
+        freshness_max_age_days: 75
+      - match: xau_usd.csv
+        format: csv
+        columns: [date, close]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        # gold spot trades ~Sun-Fri; weekend+holiday grace
+        freshness_max_age_days: 4
+      - match: usd_thb.csv
+        format: csv
+        columns: [date, open, high, low, close]
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        max_gap_days: 10
+        freshness_max_age_days: 5
+      - match: news_sentiment_set.csv
+        format: csv
+        columns: [date, score, n_headlines]
+        date_field: date
+        key_fields: [score]
+        max_gap_days: 14
+        freshness_max_age_days: 10
+
+  # ---- tony_dell: market-hours state files -------------------------------
+  gold-watch-state:
+    # gold-watch self-skips when GC=F bars stale >3h (closed market) —
+    # weekends + TH holidays go quiet by design. 120h bound still
+    # catches a dead producer well inside the weekly audit cadence.
+    freshness_max_age_hours: 120
+
+  gold-tg-report-state:
+    # same market-hours contract as gold-watch-state (gold-tg-report
+    # job, same self-skip rule)
+    freshness_max_age_hours: 120
+
+  # ---- tony_dell: bank-harvest sqlite store ---------------------------
+  bank-txns-db:
+    file:
+      format: sqlite
+      # monthly bank-statement harvest + parse lag
+      freshness_max_age_days: 45
+
+  # ---- idc03: news pool + fdi study outputs (served checkout) -----------
+  news-candidates-pool:
+    file:
+      format: jsonl
+      ts_field: fetched_at
+      fallback_ts_fields: [pub]
+      # event-driven appends; catalog contract: 30h silence = feeds broken
+      freshness_max_age_hours: 36
+      dedupe_field: cid
+
+  # news-event-study-csv intentionally has NO deep spec — it is a
+  # study OUTPUT table (event x basket x window; dates legitimately
+  # repeat, car legitimately empty for unfilled windows). Store-level
+  # mtime freshness is the right granularity.
+
+  fdi-set-stocks:
+    # 87 per-ticker daily panels, archives back to the 1980s-90s.
+    # check_gaps: false — suspensions/delistings make per-panel gap
+    # detection noise-dominated (first run: 25k findings, nearly all
+    # legitimate halt windows). Freshness + integrity + schema still
+    # run per panel; market-calendar completeness is covered by the
+    # gold-lab-data index series.
+    members:
+      - match: '*.csv'
+        format: csv
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        check_gaps: false
+        freshness_max_age_days: 7
+
+  fdi-us-prices:
+    members:
+      - match: '*.csv'
+        format: csv
+        date_field: date
+        key_fields: [close]
+        positive_fields: [close]
+        check_gaps: false
+        freshness_max_age_days: 7
+
+  # ---- macbook: legacy bank-harvest mirror ------------------------------
+  macbook-bank-harvest:
+    # LEGACY frozen copy (~2026-12-13) per catalog notes — the live store
+    # is on tony-dell. Staleness here is expected, not a finding.
+    known_stale: >-
+      legacy frozen mirror — live bank-harvest store runs on tony-dell;
+      this copy is kept for reference only

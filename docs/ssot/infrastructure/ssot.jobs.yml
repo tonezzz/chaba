@@ -10503,6 +10503,69 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     contract. idc02 root fs runs ~96% full — the per-leg df pre-flight
     in chaba-data-sync.sh is the guard that keeps the tier from
     tipping it over; legs skip cleanly and report in status.json.'
+- id: data-quality-audit
+  name: Data-quality audit — cataloged datasets, weekly (findings -> card comms)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:20:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/data-quality-audit.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/data-quality-audit.py --host tony_dell --apply --board-card ops-data-quality-audit
+  note: 'Card ops-data-quality-audit (2026-12-19 manual scan made
+    stable): scripts/data-quality-audit.py audits every cataloged
+    dataset ON its host — store inventory comes from
+    docs/ssot/generated/data-assets.yml (OPS-1731, never hardcoded),
+    per-series check params (columns, date fields, gap/freshness
+    thresholds, declared structural_gaps) from
+    docs/ssot/infrastructure/ssot.data-quality.yml. Checks:
+    freshness vs cadence+grace, completeness gaps>threshold (holes vs
+    declared structural windows — SET100 2005-10..12 launch-backfill
+    gap and the SET50 2004-06..2005-10 vendor boundary are declared
+    structural, verified against set.or.th index base dates),
+    integrity (dup dates, null key fields, non-positive prices,
+    monotonic order), schema (expected columns). --apply posts NEW
+    fingerprint-deduped findings as a comment on the standing audit
+    card ops-data-quality-audit + one /inbox entry for non-freshness
+    errors; state ~/.local/state/data-quality-audit/state.json makes
+    repeat runs silent. Report-only is the default (no --apply = the
+    ansible --check path). NO auto-repair — data fixes stay with the
+    producer jobs. First run reproduces the manual scan (SET100 60d
+    structural hole, freshness ages). condition_path guards until
+    chaba-repo-sync lands the script post-merge.'
+- id: data-quality-audit
+  name: Data-quality audit — cataloged datasets, weekly (findings -> card comms)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:25:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/data-quality-audit.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/data-quality-audit.py --host idc03 --apply --board-card ops-data-quality-audit
+  note: 'Card ops-data-quality-audit — see tony_dell entry for the full
+    contract. idc03 owns the news_candidates pool, fdi set_stocks/
+    us_prices panels and study outputs (served-checkout paths in the
+    catalog resolve under ~ on this host). Staggered 06:25 +07.'
+- id: data-quality-audit
+  name: Data-quality audit — cataloged datasets, weekly (findings -> card comms)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:30:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/data-quality-audit.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/data-quality-audit.py --host macbook --apply --board-card ops-data-quality-audit
+  note: 'Card ops-data-quality-audit — see tony_dell entry for the full
+    contract. macbook owns only the LEGACY bank-harvest mirror
+    (catalog host: macbook) — spec known_stale keeps its expected
+    staleness out of the findings feed. Persistent=true catches up
+    after sleep. Staggered 06:30 +07.'
 - id: host-absence-watch
   name: Host absence watch — dual-path (tailnet+LAN) ssh probe -> host-down-<id> card
   host: tony_dell
