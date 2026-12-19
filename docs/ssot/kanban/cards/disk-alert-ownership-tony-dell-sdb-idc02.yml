@@ -1,7 +1,7 @@
 id: disk-alert-ownership-tony-dell-sdb-idc02
 title: 'Disk/drive alert ownership: tony-dell sdb degrading (sudo-gated) + idc02 86% needs owner now'
 column: doing
-updated: 2026-12-19 22:24
+updated: 2026-12-19 22:35
 brief: 'Two live disk alerts sitting unreviewed: tony-dell sdb SMART health unreadable without sudo (drive degrading
   per smart alert), idc02 / at 86%/42G free. Alert->review->forget is the failure pattern; these need owners.'
 priority: high
@@ -100,6 +100,13 @@ comms:
     24G (15 runs ALL today, no retention), mddb-backups-idc03 36G (already retention-bounded Sun job KEEP=2 + gdrive
     archive), 29 dispatch worktrees ~23G, web-srv yt-* 12.7G, dell-moved+wt-salvage 11.6G, caches ~9G. Ordered reclaim
     list in card spec w/ est GiB each.'
+- at: 2026-12-19 22:35
+  from: devin
+  text: 'DONE — all 4 spec items: (1) sdb verdict = WATCH not replace (fresh census probe PASSED, crc=7 flat, smartd
+    already monitoring — sudo-gate was a red herring; verdict in comms above). (2) idc02: measured whales, ran safe
+    worktree GC 86%->79%/62G free, reclaim plan carded OPS-2772 + MEM-2709 cross-linked. (3) kk-mac OPS-2773 + omen
+    OPS-2774 requests filed; omen /home emergency 100%->72%/114G free via T1 cache cleans + ~100G worktree GC (uv
+    cache un-collectable -> OPS-2775). (4) KNB-2760 coordinate'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 22:02
