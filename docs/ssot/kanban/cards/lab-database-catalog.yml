@@ -1,7 +1,7 @@
 id: lab-database-catalog
 title: 'Database-tier catalog: MDDB collections, postgres schemas, sqlite/JSONL stores — schema+freshness index
   beyond file paths'
-column: doing
+column: review
 spec_verified: '2026-12-19'
 updated: 2026-12-19 12:22
 brief: 'Tony: ''catalog our database efficiently.'' OPS-1731 cataloged 80 file/API stores; databases need a deeper
@@ -53,7 +53,7 @@ spec: 'Follow-up to lab-data-asset-catalog (OPS-1731 -> docs/ssot/generated/data
   unreachable engines listed not silent; spot-check 3 collections'' doc counts vs live query.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797657585
   task_class: summary
   executor: kk_mac_local
@@ -63,6 +63,9 @@ action:
   task_id: lab-database-catalog-1797657611
   sweep:
     stale_running: 2026-12-19 12:22
+  result: '{"tokens":{"total":1951,"input":489,"output":1462}} exit=0 : null}], "worst_temp_c": 54.7, "guard": {"resident_before":
+    ["bge-m3"], "loaded_by_task": true, "min_free_pct": 59.0, "abort_reason": null, "unloaded": true}}} | devin-task-lab-database-catalog-1797657611.service:
+    Consumed 1.357s CPU time.'
 comms:
 - at: 2026-12-19 12:19
   from: chaba
@@ -87,7 +90,25 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-lab-database-catalog-1797657611 no longer active on idc03 but card still says running
     — sweeping its branch'
+- at: 2026-12-19 12:22
+  from: idc03
+  text: 'finished (ok): {"tokens":{"total":1951,"input":489,"output":1462}} exit=0 : null}], "worst_temp_c": 54.7,
+    "guard": {"resident_before": '
+- at: 2026-12-19 12:22
+  from: chaba
+  text: kk_mac_local artifact landed evals/kk-mac-lane/out/lab-database-catalog.json — verifier pass (eval_tokens=1462)
+- at: 2026-12-19 12:22
+  from: chaba
+  text: ran under executor=kk_mac_local provider=ollama model=qwen3:8b
+- at: 2026-12-19 12:22
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-19 12:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-lab-database-catalog-1797657611, branch
+    dispatch/lab-database-catalog-1797657611'
 ref: OPS-2658
 claim:
   since: 2026-12-19 12:20
-  session: lab-database-catalog-1797657611
+review_kind: verify
