@@ -6541,6 +6541,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     vi-scoreboard still lists them as last-known state. Job id kept
     for unit/timer continuity. Runs after set-stock-screen (07:20)
     which warms the shared year zip.'
+- id: buyback-watch
+  name: Corporate-action announcement watcher — SET buyback/rights CAR cohort (BEN-2588)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:15:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/event-corporate-actions-th/live/buyback_watch.py
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+    BUYBACK_WATCH_CARD: BEN-2588
+  condition_path: '%h/CascadeProjects/chaba/experiments/event-corporate-actions-th/live/buyback_watch.py'
+  note: 'BEN-2588 event-study program — operationalizes the
+    KEEP-grade buyback-announcement signal (event-corporate-actions-th
+    RESULTS: +4.77% paired-vs-peers m5p20, n=36) as a live paper-test
+    cohort. Daily: GET board-api /news-candidates?market=th&state=all
+    (served checkout pool on idc03, fed every 15m by
+    primary-source-set) -> feed=="set" items only (authoritative SET
+    disclosures, same surface as the study catalog) -> announcement
+    regexes mirrored from harvest_corporate_actions.py (progress
+    reports/mechanical filings excluded, 45d same-ticker cluster
+    dedupe) -> append ~/gold-eval/forecast/buyback_live/events.jsonl.
+    CAR engine recomputes each run vs set.csv index + same-sector
+    PIT peer basket (set_pit_sectors.csv, <=15 peers) at day0/m5p5/
+    m5p20/m5p60; anchor = first trading day >= disclosure, +1 day when
+    pub >= 16:30 ICT (after-close filings — study used date-only, live
+    cohort uses the economically correct day). New events post a
+    /comment to BEN-2588. Stdlib only, no secrets; state dir
+    ~/gold-eval/forecast/buyback_live/{events.jsonl,car_state.json,
+    state.json,latest.md}. Recall verified 2026-12-19: market-wide SET
+    feed returns announcement items (TTB id 107189201 probe). Install:
+    render-jobs.py --host tony_dell --ids buyback-watch --install after
+    merge + repo-sync on tony-dell.'
 - id: set-sector-paper
   name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware + flat-gold OOS)
   host: tony_dell
