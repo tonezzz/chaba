@@ -1,0 +1,33 @@
+id: 2026-12-19-bge-cutover-probe-decision
+date: 2026-12-19
+title: BGE cutover probes — retire :11028; prod already on bge-m3 dense; rerank is the real open decision
+domain: ada
+job: dispatch
+cards: [bge-cutover-three-probe-eval]
+ref: MEM-2709
+report: docs/reports/bge-cutover-probes-2026-12-19.md
+
+verified_live_2026-12-19:
+  - ':11023 leader provider=bge-m3 (v1/stats), indexed, 0 pending/failed embeddings — MDDB_EMBEDDING_* envs commented in mddb.container since 2026-12-07 but provider config persisted; index embeds still attempt and 504-requeue via embed-pool-shim when pool degraded'
+  - 'embed-pool-shim :11436 upstreams are ollama-only (omen primary + defer tier) — gemini proxy not in pool, wrong-space hazard closed'
+  - 'gemini-ollama-proxy :11435 idle: ok_total=2, 0 calls today — no Gemini embed traffic exists'
+  - ':11027 cms + :11028 embed bank = bge-m3 1024d confirmed in container envs'
+  - 'bge-rerank.service on omen is CPU-forced (CUDA_VISIBLE_DEVICES=-1); the 1.1-1.4s rerank_ms soak was CPU'
+  - 'omen GPU near-idle at probe: bge-reranker-v2-m3 fp16 45ms/pair, bge-reranker-base fp16 13ms/pair (short pairs, optimistic)'
+
+probe_results:
+  distilled_bge: 'PASS on recorded evidence — linear map BGE->Gemini 1024d->768d on 8,109 pairs, cosine .9493, MRR .871/r@5 .235 on qrels-bge-hybrid (gate >=.85). Caveats: targeted gemini space (prod is now bge space); map weights + qrels lost with /tmp/embedeval; teacher vecs preserved idc03:~/data/embedeval-distill/ (31MB); re-judge ~4.8k candidates not cheap'
+  tei_rerank_latency: 'TEI cuda image cannot serve XLM-R cross-encoder (candle gap, 12-09) — GPU serving = transformers/bge-rerank-server.py only. Idle-GPU fp16: v2-m3 45ms/pair (~450ms @d10, borderline vs ~500ms voice budget with dense fetch), base 13ms/pair (~130ms @d10, fits if quality holds — unmeasured). jina untested (needs einops). top-5 depth never scored; Nov ablation top10 best, Dec-9 nDCG knee d20'
+  free_lane_overflow: 'MOOT — zero Gemini embed traffic; all planes already on local bge pool. If Gemini tier returns: budget lives proxy-side (FREE_GEMINI_* code merged 11-18, undeployed — reconcile live keyring patch first); cross-space bulk->bge reroute impossible (768d vs 1024d)'
+
+decision: >-
+  RETIRE :11028 — stop mddb-embed.service + embed-lane-banks.timer on
+  idc02, keep DB ~7d rollback (host-hygiene), disable ADA_BGE_SHADOW_*
+  envs in ada-voice (shadow is bge-vs-bge now — obsolete). Execution is
+  a separate card; this card is recommendation-only.
+
+followups:
+  - 'prod rerank adoption card — the real open decision: dense-only bge (~MRR .767 class) is what memory_search serves today; GPU rerank now measured viable. Needs judged-fixture rebuild (pools re-fetchable from live banks; qrels re-judge) before model+depth pick'
+  - 'reconcile stacks/idc03/mddb/mddb.container commented embed envs with persisted provider=bge-m3 reality — next redeploy must not silently change embed behavior'
+  - 'index-embed requeue churn: devin-handoff jobs 504/requeue (maxAttempts=50) against degraded pool — consider queue backpressure tuning'
+  - 'if rerank eval reruns: install einops in omen chaba-ml-gpu-venv for jina-reranker-v2-base-multilingual leg'
