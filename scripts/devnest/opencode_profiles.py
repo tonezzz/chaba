@@ -696,6 +696,22 @@ def litellm_key() -> str:
     return ""
 
 
+def _secrets_key(var: str) -> str:
+    """One named key: env first, then the secrets files. Used by the
+    models-sweep to probe EACH lane virtual key's model allowlist —
+    litellm_key()'s preference order would hide a per-key 403."""
+    if os.environ.get(var):
+        return os.environ[var]
+    for name in ("litellm-keys.env", "litellm-chaba.env"):
+        f = Path.home() / ".config" / "secrets" / name
+        if f.is_file():
+            for line in f.read_text().splitlines():
+                if line.startswith(var + "="):
+                    return line.split("=", 1)[1].strip() \
+                        .strip('"').strip("'")
+    return ""
+
+
 def arm_env(env: dict) -> dict:
     """Runtime env additions for a profile run (provider auth only)."""
     out = {}
@@ -729,7 +745,8 @@ def _opencode_provider_cfg(provider: str) -> dict:
     return {}
 
 
-def model_route_probe(env: dict, timeout: int = 30) -> dict:
+def model_route_probe(env: dict, timeout: int = 30,
+                      key: str = "") -> dict:
     """Cheap live probe that env['model'] resolves end-to-end BEFORE a
     run burns quota or a retry slot: opencode provider map -> litellm
     gateway -> upstream provider. One max_tokens=1 chat completion.
@@ -768,7 +785,7 @@ def model_route_probe(env: dict, timeout: int = 30) -> dict:
                 "detail": f"{mid} absent from providers.litellm.models "
                           f"({len(known)} entries)"}
 
-    key = litellm_key()
+    key = key or litellm_key()
     if not key:
         return {"ok": False, "error": "preflight:no-litellm-key",
                 "detail": "LITELLM_KEY* env and secrets files all empty"}
@@ -799,6 +816,109 @@ def model_route_probe(env: dict, timeout: int = 30) -> dict:
     except (urllib.error.URLError, OSError) as e:
         return {"ok": False, "error": "preflight:unreachable",
                 "detail": f"{base}: {e}"}
+
+
+def gateway_model_names() -> set:
+    """model_name set from the canonical litellm config — since
+    SYS-1746 (2026-12-19) stacks/idc02/litellm/config.yaml IS the deploy
+    source for the live gateway, so the repo copy is the truth hop-2
+    check. Regex not yaml: model_name only appears as a model_list
+    entry key and the file is too comment-heavy for safe_load diffs."""
+    cfg = REPO / "stacks" / "idc02" / "litellm" / "config.yaml"
+    names = set()
+    if cfg.is_file():
+        for line in cfg.read_text().splitlines():
+            m = re.match(r"^\s*-\s*model_name:\s*(\S+)", line)
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def models_sweep(timeout: int = 20) -> dict:
+    """OPS-1745 remainder: resolve every `model:` declared in
+    evals/opencode-lane/jobs/*.yaml through ALL THREE registration hops
+    and report the first broken leg per model:
+
+      hop1  providers.litellm.models in ~/.config/opencode/opencode.json
+            (missing -> provider.no-route inside arm worktrees)
+      hop2  model_name deployments in stacks/idc02/litellm/config.yaml
+            (missing -> gateway 404/invalid model)
+      hop3  live /chat/completions probe per lane virtual key
+            (BENCH + CHABA) — catches key_model_access_denied 403s that
+            /v1/models cannot see
+
+    $0.000001-ish per probe (max_tokens=1). Non-litellm models
+    (agent-local etc.) are reported but only hop1-checked."""
+    jobs_dir = REPO / "evals" / "opencode-lane" / "jobs"
+    models = set()
+    per_job = {}
+    if jobs_dir.is_dir():
+        for jf in sorted(jobs_dir.glob("*.yaml")):
+            try:
+                env = lane_gate.load_envelope(jf)
+            except Exception:
+                continue
+            mid = str(env.get("model") or "")
+            if mid:
+                models.add(mid)
+                per_job.setdefault(mid, []).append(jf.name)
+
+    blk = _opencode_provider_cfg("litellm")
+    oc_models = blk.get("models")
+    oc_known = set(oc_models) if isinstance(oc_models, dict) else \
+        set(oc_models or [])
+    gw_names = gateway_model_names()
+    lane_keys = {k: _secrets_key(v) for k, v in (
+        ("BENCH", "LITELLM_KEY_BENCH"), ("CHABA", "LITELLM_KEY_CHABA"))}
+    lane_keys = {k: v for k, v in lane_keys.items() if v}
+
+    out = {"at": now_iso(), "jobs_dir": str(jobs_dir),
+           "models": {}, "ok": True}
+    for mid in sorted(models):
+        if not mid.startswith("litellm/"):
+            out["models"][mid] = {"ok": True, "skipped": "non-litellm",
+                                  "jobs": per_job[mid]}
+            continue
+        name = mid.split("/", 1)[1]
+        entry = {"ok": True, "jobs": per_job[mid], "hops": {}}
+        # hop1 — opencode provider map
+        if name in ("", "agent-local"):
+            entry["hops"]["opencode_map"] = "skipped:local"
+        elif oc_known and name not in oc_known:
+            entry["ok"] = False
+            entry["hops"]["opencode_map"] = \
+                f"MISSING ({len(oc_known)} entries)"
+            entry["first_broken"] = "opencode_map"
+        else:
+            entry["hops"]["opencode_map"] = "ok"
+        # hop2 — gateway deployments (canonical repo config)
+        if name in ("", "agent-local"):
+            entry["hops"]["gateway_deployment"] = "skipped:local"
+        elif gw_names and name not in gw_names:
+            entry["ok"] = False
+            entry["hops"]["gateway_deployment"] = \
+                f"MISSING ({len(gw_names)} deployments)"
+            entry.setdefault("first_broken", "gateway_deployment")
+        else:
+            entry["hops"]["gateway_deployment"] = "ok"
+        # hop3 — live probe per lane key (only if earlier hops pass;
+        # a broken earlier hop already names the fix)
+        if entry["ok"]:
+            probes = {}
+            for kname, key in lane_keys.items():
+                r = model_route_probe({"model": mid},
+                                      timeout=timeout, key=key)
+                probes[kname] = ("ok" if r.get("ok")
+                                 else r.get("error", "fail"))
+            entry["hops"]["live_probe"] = probes
+            bad = {k: v for k, v in probes.items() if v != "ok"}
+            if bad:
+                entry["ok"] = False
+                entry["first_broken"] = f"live_probe:{bad}"
+        out["models"][mid] = entry
+        if not entry["ok"]:
+            out["ok"] = False
+    return out
 
 
 # ----------------------------------------------------------------- run
@@ -1467,6 +1587,9 @@ def main():
     sp = sub.add_parser("preflight")
     sp.add_argument("job")
 
+    sp = sub.add_parser("models-sweep")
+    sp.add_argument("--timeout", type=int, default=20)
+
     sp = sub.add_parser("finalize-review")
     sp.add_argument("run_dir")
     sp.add_argument("--review", required=True)
@@ -1525,6 +1648,10 @@ def main():
                "model_probe": model_route_probe(env)}
         print(json.dumps(out, indent=1))
         return 0 if out["model_probe"].get("ok") else 1
+    if args.cmd == "models-sweep":
+        out = models_sweep(timeout=args.timeout)
+        print(json.dumps(out, indent=1))
+        return 0 if out["ok"] else 1
     if args.cmd == "run":
         return cmd_run(args)
     if args.cmd == "finalize-review":

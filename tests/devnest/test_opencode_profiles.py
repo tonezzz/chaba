@@ -1327,5 +1327,96 @@ class ModelRouteProbeTests(unittest.TestCase):
                       rec[0]["failure_reason"])
 
 
+class ModelsSweepTests(unittest.TestCase):
+    """OPS-1745 remainder — models-sweep resolves every job model
+    through opencode-map / gateway-deployments / per-key live probe
+    and names the first broken leg."""
+
+    def _run_sweep(self, job_models, oc_models, gw_names, probe_map):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            jdir = root / "evals/opencode-lane/jobs"
+            jdir.mkdir(parents=True)
+            for i, m in enumerate(job_models):
+                (jdir / f"j{i}.yaml").write_text(f"model: {m}\n")
+            oc_cfg = {"models": {m: {} for m in oc_models}}
+
+            def fake_probe(env, timeout=30, key=""):
+                return probe_map.get(env["model"], {"ok": True})
+
+            with mock.patch.object(mod, "REPO", root), \
+                    mock.patch.object(mod, "_opencode_provider_cfg",
+                                      return_value=oc_cfg), \
+                    mock.patch.object(mod, "gateway_model_names",
+                                      return_value=set(gw_names)), \
+                    mock.patch.object(mod, "_secrets_key",
+                                      side_effect=lambda v: f"k-{v}"), \
+                    mock.patch.object(mod, "model_route_probe",
+                                      side_effect=fake_probe):
+                return mod.models_sweep()
+
+    def test_all_hops_clean(self):
+        out = self._run_sweep(
+            ["litellm/good"], oc_models=["good"], gw_names=["good"],
+            probe_map={})
+        self.assertTrue(out["ok"])
+        e = out["models"]["litellm/good"]
+        self.assertEqual(e["hops"]["opencode_map"], "ok")
+        self.assertEqual(e["hops"]["gateway_deployment"], "ok")
+        self.assertEqual(e["hops"]["live_probe"],
+                         {"BENCH": "ok", "CHABA": "ok"})
+
+    def test_missing_from_opencode_map_named_first(self):
+        out = self._run_sweep(
+            ["litellm/ghost"], oc_models=["good"], gw_names=["ghost"],
+            probe_map={})
+        self.assertFalse(out["ok"])
+        e = out["models"]["litellm/ghost"]
+        self.assertEqual(e["first_broken"], "opencode_map")
+        # hop3 must not run — earlier hop already names the fix
+        self.assertNotIn("live_probe", e["hops"])
+
+    def test_missing_gateway_deployment_named(self):
+        out = self._run_sweep(
+            ["litellm/ghost"], oc_models=["ghost"], gw_names=["good"],
+            probe_map={})
+        e = out["models"]["litellm/ghost"]
+        self.assertEqual(e["first_broken"], "gateway_deployment")
+        self.assertNotIn("live_probe", e["hops"])
+
+    def test_per_key_403_caught_at_live_probe(self):
+        out = self._run_sweep(
+            ["litellm/good"], oc_models=["good"], gw_names=["good"],
+            probe_map={"litellm/good": {"ok": False,
+                                        "error": "preflight:gateway-403"}})
+        e = out["models"]["litellm/good"]
+        self.assertFalse(e["ok"])
+        self.assertIn("live_probe", e["first_broken"])
+        self.assertEqual(e["hops"]["live_probe"]["BENCH"],
+                         "preflight:gateway-403")
+
+    def test_non_litellm_model_skipped(self):
+        out = self._run_sweep(
+            ["agent-local/phi"], oc_models=[], gw_names=[], probe_map={})
+        e = out["models"]["agent-local/phi"]
+        self.assertTrue(e["ok"])
+        self.assertEqual(e["skipped"], "non-litellm")
+
+    def test_gateway_model_names_regex(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "stacks/idc02/litellm"
+            target.mkdir(parents=True)
+            (target / "config.yaml").write_text(
+                "model_list:\n"
+                "  - model_name: alpha\n"
+                "    litellm_params: {}\n"
+                "  # comment mentioning model_name: not-a-model\n"
+                "  - model_name: beta\n"
+                "    litellm_params: {}\n")
+            with mock.patch.object(mod, "REPO", Path(td)):
+                names = mod.gateway_model_names()
+        self.assertEqual(names, {"alpha", "beta"})
+
+
 if __name__ == "__main__":
     unittest.main()
