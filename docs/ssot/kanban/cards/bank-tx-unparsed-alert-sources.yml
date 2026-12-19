@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
 column: doing
-updated: 2026-12-19 08:54
+updated: 2026-12-19 08:56
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -157,6 +157,13 @@ comms:
     injected 8 lesson(s): Dispatch worktrees on con01 h; BigQuery rejects `DEFAULT CURRENT_TIMESTAMP()` as a column
     default and `PARTITIO; Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; timer-no-next-elapse
     on a ROTATING subset of jobs with consec'
+- at: 2026-12-19 08:56
+  from: devin
+  text: 'attempt 2 DONE: merged dispatch/25691219-014224 into dispatch/20261219-085422 on current master (afa5c6d).
+    Conflict in tests/ops/test_bank_tx_index.py resolved as union — kept master''s statement-parser tests (bbl/kkp/tns_sec)
+    AND the alert-parser tests (ktc/paypal/kasset/dispatch). bank-tx-index.py auto-merged clean: stmt parsers chained
+    in main(), alert parsers in parse_alerts(), currency column + guarded ALTER + dedupe prefixes intact (Tony-approved
+    schema option). pytest tests/ops/test_bank_t'
 action:
   type: dispatch
   status: running
