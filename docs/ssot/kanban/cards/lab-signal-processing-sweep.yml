@@ -2,7 +2,7 @@ id: lab-signal-processing-sweep
 title: 'Signal-processing sweep: 6 aerospace/telemetry methods vs our price+flow DB (residual-surprise, BOCPD, CUSUM,
   entropy, wavelet, spectral)'
 column: backlog
-updated: 2026-12-19 20:32
+updated: 2026-12-19 20:50
 brief: 'Apply aerospace signal-processing toolkit to our database: (1) AR/ML residual ''surprise index'' -> forward
   returns; (2) Bayesian online changepoint detection -> objective USDTHB/XAU/SET regime-break timestamps vs manual
   zigzag; (3) CUSUM sequential detection on breadth/vol/flow; (4) permutation entropy regime classifier; (5) wavelet
@@ -60,43 +60,7 @@ action:
   queued_at: 1797686385
   lane: free_lane
   lane_source: kw
-  executor: opencode
-  agent_profile: ops-readonly
-  task_class: report
-  artifact: evals/opencode-lane/out/lab-signal-processing-sweep.json
-  target_host: idc02
-  lane_envelope:
-    id: lab-signal-processing-sweep
-    card: lab-signal-processing-sweep
-    task_class: report
-    stage: S1
-    target_host: idc02
-    executor: opencode
-    profile: ops-readonly
-    model: litellm/agent-local
-    provider: litellm
-    unattended: true
-    mcp_allowlist: []
-    allowed_paths:
-    - evals/opencode-lane/out/
-    - reports/
-    artifact:
-      path: evals/opencode-lane/out/lab-signal-processing-sweep.json
-      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
-    verifier:
-      type: held_out_py
-      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
-    escalation:
-      on_fail: manual
-      allowed_on_fail:
-      - manual
-      max_retries: 1
-    rollback:
-      kind: none
-    heartbeat:
-      required: true
-      stale_s: 300
-    timeout_s: 420
+  executor: devin
   repo: chaba
   attempts: 1
   sweep:
@@ -106,6 +70,9 @@ action:
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  lane_stall:
+    qts: 1797686385
+    fb_at: 1797688202
 comms:
 - at: 2026-12-19 20:17
   from: chaba
@@ -140,6 +107,16 @@ comms:
 - at: 2026-12-19 20:32
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'lane stall: envelope lab-signal-processing-sweep unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.79 > 0.7)'
 ref: OPS-2754
 claim:
   since: 2026-12-19 20:18
