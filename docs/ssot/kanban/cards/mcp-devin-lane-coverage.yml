@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: doing
-updated: 2026-12-19 13:09
+updated: 2026-12-19 13:14
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -15,11 +15,6 @@ tags:
 note: fleet finding mcp-devin-lane-coverage sev=warn kind=lane-coverage host=devin servers=mcp.colab_upstream, mcp.ha_mn_ha_dev
 ref: DEV-2114
 comms:
-- at: 2026-12-12 19:18
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
-    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
 - at: 2026-12-12 19:18
   from: chaba
   text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
@@ -693,6 +688,13 @@ comms:
     agent_lane_hosts, so scope=[tony_omen] servers false-report missing whenever omen is offline (live repro: 77.3%/5
     missing with omen down). Fix in worktree: _row_verdict_devin marks those rows unobserved (out of denominator,
     never missing); +4 tests, 24 pass; live re-run now 100%/missing'
+- at: 2026-12-19 13:14
+  from: devin
+  text: 'done: devin lane coverage verified 100% in the 2026-12-18 mcp-fleet rollup (colab-mcp on omen, mn-ha-dev
+    both hosts — finding already cleared). Fixed the recurrence mode instead of the declaration: lane_coverage devin
+    verdict is now scope+reachability aware — surfaces expected only on unreachable agent_lane_hosts report unobserved
+    (out of denominator), never missing. Commit 3a6aba6fe7c: scripts/mcp-inventory.py + 4 tests (24 pass) + trail
+    docs/ssot/jobs/mcp-tools/2026-12-19-devin-lane-coverage-u'
 action:
   type: dispatch
   status: running
