@@ -185,3 +185,15 @@ wifi_profiles:
   ssid: TONY-WIFI_5G
   key_mgmt: psk
   autoconnect_priority: 20
+wake_on_lan:
+  # Captured 2026-12-19 after the hard-down incident (card
+  # tony-omen-hard-down-2026-12-19-diagnose-866ee0). eno1 WoL is armed in
+  # NM (802-3-ethernet.wake-on-lan=magic) and ethtool shows Wake-on: g;
+  # wlo1 wake-on-wlan=magic set on the TONY-WIFI_5G profile (firmware
+  # support unverified). BIOS-level WoL/PxE wake still needs a physical
+  # check — remote recovery otherwise needs the power button.
+  eno1:
+    mac: "b0:22:7a:f0:73:cd"
+    lan_ip: "192.168.2.86"
+  wlo1:
+    mac: "d0:57:7b:ea:6a:3c"
