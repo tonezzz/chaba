@@ -242,6 +242,121 @@ class BoardApiQueueWarnTest(unittest.TestCase):
                              "evals/opencode-lane/out/ops-1039.json")
 
 
+class CreateAutoArmTest(unittest.TestCase):
+    """OPS-2688 loop closure (ops-loop-closure-batch FIX 1, option a):
+    /card create default-arms agent-filed specced backlog cards —
+    lab-set-52w-high-paper sat action.status-less ~2h until a human
+    queued it. queue:false opts out; tony/ada/chaba filings and
+    spec-less cards keep the explicit queue:true contract."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("board-api.py")
+        # queue-time classification is not under test here — keep it
+        # off so no jevos call leaves the process
+        cls._saved_classify = cls.mod.BOARD_CLASSIFY_AT_QUEUE
+        cls.mod.BOARD_CLASSIFY_AT_QUEUE = False
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.mod.BOARD_CLASSIFY_AT_QUEUE = cls._saved_classify
+
+    def _create(self, td: str, body: dict, frm: str = "devin"):
+        import yaml
+        self.mod.CARD_DIR = Path(td)
+        res = self.mod.do_create(body, frm)
+        p = Path(td) / f"{res['id']}.yml"
+        return res, yaml.safe_load(p.read_text())
+
+    def test_devin_spec_backlog_auto_arms(self):
+        """The incident replay: spec+note, no action, from=devin —
+        lands queued with an auto-arm audit comm."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-follow", "title": "follow-up study",
+                "spec": "PROMOTED by parent gauntlet — build the "
+                        "mark-only paper ledger.",
+                "note": "Created by parent dispatch."})
+            self.assertEqual(res["status"], "queued")
+            self.assertEqual(saved["action"]["status"], "queued")
+            self.assertTrue(any("auto-armed at create" in c["text"]
+                                for c in saved["comms"]))
+
+    def test_queue_false_opts_out(self):
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-triage", "title": "triage me",
+                "spec": "look at this", "queue": False})
+            self.assertNotEqual(res.get("status"), "queued")
+            self.assertNotEqual(
+                (saved.get("action") or {}).get("status"), "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_tony_filing_stays_unarmed(self):
+        """Human captures keep the explicit contract — Tony files a
+        card to look at later, not to auto-dispatch."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(
+                td, {"id": "c-tony", "title": "idea", "spec": "do X"},
+                frm="tony")
+            self.assertNotEqual(res.get("status"), "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_chaba_and_ada_stay_unarmed(self):
+        """Job/voice filings keep the explicit queue:true contract —
+        daemons that want arming already pass it (lessons-audit)."""
+        for frm in ("chaba", "ada"):
+            with tempfile.TemporaryDirectory() as td:
+                res, saved = self._create(
+                    td, {"id": f"c-{frm}", "title": "job card",
+                         "spec": "do the thing"}, frm=frm)
+                self.assertNotEqual(res.get("status"), "queued", frm)
+
+    def test_specless_never_auto_arms(self):
+        """The specless-queue contract: no spec: means the dispatch
+        prompt would fall back to title+note — stays unarmed."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-specless", "title": "bare ask",
+                "note": "no spec here"})
+            self.assertNotEqual(res.get("status"), "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_non_backlog_column_stays_unarmed(self):
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-review", "title": "already done-ish",
+                "column": "review", "spec": "verify this"})
+            self.assertNotEqual(res.get("status"), "queued")
+
+    def test_manual_action_flagged_not_armed(self):
+        """A devin-filed card declaring action.type=manual is
+        human-owned — the human_wait_reason guard parks it with
+        awaiting_action instead of arming."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-man", "title": "buy the cams",
+                "spec": "physically install", 
+                "action": {"type": "manual"}})
+            self.assertIn("not queued", res["message"])
+            self.assertEqual(saved["action"]["status"], "idle")
+            self.assertTrue(saved.get("awaiting_action"))
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_explicit_queue_true_unchanged(self):
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-q", "title": "explicit", "queue": True,
+                "spec": "do it"}, frm="tony")
+            self.assertEqual(res["status"], "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+
 class QueueViewHumanWaitingTest(unittest.TestCase):
     """GET /queue separates claimable dispatch work from human-waiting
     cards that still carry a legacy action.status=queued."""

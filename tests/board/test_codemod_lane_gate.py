@@ -235,5 +235,119 @@ class CodemodGateTest(_Base):
                              f"{card.get('title')}")
 
 
+class ManualKwPrecisionTest(_Base):
+    """ops-loop-closure-batch FIX 3 / OPS-2691: bare 'buy' substring-
+    matched 'gold-BUYING' in the lab-fx-intervention-gold-politics
+    spec and routed a read-only event study to manual at conf 1.00.
+    Manual kws are now word-boundary (_manual_kw_hit — the '.*'
+    macbook entries keep regex semantics) and cards tagged
+    lab|research|event-study|anomaly are exempt outright. The same
+    substring sweep hit the other lanes ('gui'->guide, 'install'->
+    'installed', 'plan'->airplane/explanation, 'try'->country) —
+    free_lane/devin now match via _kw_hit with '*' word-prefix stems."""
+
+    def test_gold_buying_card_not_manual(self):
+        """Replay the reported FP: the real card, classifier pins
+        stripped, must not classify manual on either copy."""
+        card = _unpinned(_load_card("lab-fx-intervention-gold-politics"))
+        for mod in (self.dr, self.ra):
+            self.assertNotEqual(mod.classify_lane(card), "manual",
+                                f"{card['id']} still routes manual")
+
+    def test_gold_buying_untagged_not_manual(self):
+        """Word-boundary alone (no research tags) must also save it —
+        'buying' is not the word 'buy'."""
+        card = {"id": "x",
+                "title": "Event study: central-bank gold-buying regime",
+                "spec": "WGC quarterly CB demand data; XAU returns in "
+                        "strong-CB-demand quarters",
+                "action": {}}
+        for mod in (self.dr, self.ra):
+            self.assertNotEqual(mod.classify_lane(card), "manual")
+
+    def test_buyback_sell_pay_order_substrings_not_manual(self):
+        """The other spend-word hazards named in the card: buyback,
+        sell, pay, order must not substring-trip manual either."""
+        for title in ("share buyback announcement scanner",
+                      "sell-side flow dashboard",
+                      "repay the loan schedule tracker",
+                      "reorder the warehouse pick list"):
+            card = {"id": "x", "title": title, "action": {}}
+            for mod in (self.dr, self.ra):
+                self.assertNotEqual(mod.classify_lane(card), "manual",
+                                    f"{title!r} routes manual on {mod}")
+
+    def test_research_tag_exempts_real_spend_word(self):
+        """The exemption is tag-scoped, not keyword-scoped: a lab card
+        titled with a real spend word is still a study."""
+        card = {"id": "x", "title": "buy-the-dip anomaly replication",
+                "tags": ["lab", "anomaly"], "action": {}}
+        for mod in (self.dr, self.ra):
+            self.assertNotEqual(mod.classify_lane(card), "manual")
+
+    def test_genuine_spend_titles_still_manual(self):
+        """Precision must not cost recall — real purchase/hardware
+        titles still route manual."""
+        for title in ("buy a new nvme for omen",
+                      "hardware rotation",
+                      "Approve OR top-up — this costs money",
+                      "order the replacement cams"):
+            card = {"id": "x", "title": title, "action": {}}
+            for mod in (self.dr, self.ra):
+                self.assertEqual(mod.classify_lane(card), "manual",
+                                 f"{title!r} lost manual on {mod}")
+
+    def test_macbook_action_patterns_live(self):
+        """The '.*' entries were authored as regexes but dead under
+        substring matching — word-boundary keeps their pattern
+        semantics so restore/enroll titles route manual again."""
+        for title in ("restore macbook from backup",
+                      "enroll the macbook in fleet"):
+            card = {"id": "x", "title": title, "action": {}}
+            for mod in (self.dr, self.ra):
+                self.assertEqual(mod.classify_lane(card), "manual",
+                                 f"{title!r} not manual on {mod}")
+
+    def test_kw_hit_stems_and_boundaries(self):
+        for mod in (self.dr, self.ra):
+            # '*' = deliberate word-prefix stem
+            self.assertTrue(mod._kw_hit("diagnos*", "run a diagnosis"))
+            self.assertTrue(mod._kw_hit("report*", "weekly reports"))
+            self.assertTrue(mod._kw_hit("plan*", "capacity planning"))
+            # exact words stay exact — the substring hazards are gone
+            self.assertFalse(mod._kw_hit("gui", "the user guide"))
+            self.assertFalse(mod._kw_hit("install", "installed units"))
+            self.assertTrue(mod._kw_hit("install", "install the unit"))
+            self.assertFalse(mod._kw_hit("plan*", "the airplane story"))
+            self.assertFalse(mod._kw_hit("try*", "country report"))
+            self.assertFalse(mod._kw_hit("try*", "poetry digest"))
+            # trailing non-word char keeps its prefix ('docs/')
+            self.assertTrue(mod._kw_hit("docs/", "see docs/kb/x.md"))
+            # manual matcher: word-boundary + live '.*' patterns
+            self.assertFalse(mod._manual_kw_hit("buy", "gold-buying"))
+            self.assertFalse(mod._manual_kw_hit("buy", "share buyback"))
+            self.assertTrue(mod._manual_kw_hit("buy", "buy the dip"))
+            self.assertTrue(mod._manual_kw_hit(
+                "order the", "order the parts"))
+            self.assertFalse(mod._manual_kw_hit(
+                "order the", "reorder the parts"))
+            self.assertTrue(mod._manual_kw_hit(
+                "restore.*macbook", "please restore macbook tonight"))
+
+    def test_free_lane_substring_hazards_gone(self):
+        """'gui'->guide and 'install'->installed used to drag
+        unrelated cards onto free_lane — word-boundary fixes both
+        (a title with no other kw falls through to the devin-safe
+        fallback, same on both classifier copies)."""
+        for title in ("user guide consolidation",
+                      "installed package inventory"):
+            card = {"id": "x", "title": title, "action": {}}
+            lane, src, _ = self.dr.classify_lane(card, with_detail=True)
+            self.assertNotEqual(src, "kw:gui", title)
+            self.assertNotEqual(src, "kw:install", title)
+            self.assertEqual(self.dr.classify_lane(card),
+                             self.ra.classify_lane(card), title)
+
+
 if __name__ == "__main__":
     unittest.main()
