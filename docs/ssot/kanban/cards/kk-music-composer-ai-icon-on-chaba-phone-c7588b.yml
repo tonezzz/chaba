@@ -1,0 +1,68 @@
+id: kk-music-composer-ai-icon-on-chaba-phone-c7588b
+title: KK music composer — AI icon on chaba-phone (copyright-safe pipeline)
+column: backlog
+updated: 2026-12-19 11:58
+priority: medium
+program: chaba-phone
+spec: 'Tony directive 2026-12-19: an AI icon on the chaba-phone app to help KK compose background music for her
+  video projects. Constraints: beware copyright; search inspiration from YouTube/other artists but DO NOT copy.
+  First milestone agreed in chat: connect the Honor phone to Tony''s speaker and explore the sound-generation system
+  before building.
+
+
+  VERIFIED STATE (2026-12-19):
+
+  - Phone: Honor NAA-LX2 on tailnet 100.92.65.6 (tailscale name chaba-phone), Termux sshd :8022 reachable (key id_ed25519_macbook2phone
+  from tony-macbook), phoneapp kanban+status :8000, KDE Connect + YouTube Music installed, on WiFi TONY-WIFI_5G,
+  battery full, ~30G free.
+
+  - Speaker surfaces: only HA media_players are media_player.tony_tv + tony_tv_cast (Living-room TV), both unavailable
+  at check time. No dedicated BT/smart speaker in HA. kk-ipad offline 70d. Existing audio-out lane: vcast/cast-browser
+  input-bridge relay (idc03:3010 tailnet) plays {type:audio,url} to paired screens — phone can push generated audio
+  to a screen without new infra.
+
+  - Sound generation: NO local music-gen infra. tony-omen GPU = GTX 1650 4GB — too small for MusicGen/ACE-Step-class
+  models. Gemini API has a Music Generation (Lyria) surface per .agents/skills/gemini-api-dev. edge-tts exists for
+  speech only.
+
+
+  PROPOSED PIPELINE (idea -> production):
+
+  1. BRIEF: KK describes the video mood/genre/tempo/language in the app (voice or text); icon collects a structured
+  brief (genre, BPM, key, instrumentation, mood, length, reference vibe).
+
+  2. INSPIRATION SEARCH: agent searches YouTube/artist references for KK''s described vibe — outputs a style NOTE
+  (tempo, instrumentation, harmonic feel), never audio to copy. Store as provenance on the project.
+
+  3. GENERATE: call a music-gen backend (candidate: Gemini Lyria API — check licensing terms; alternatives: Stable
+  Audio API, open models only if license permits commercial use). Output WAV/MP3.
+
+  4. REFINE LOOP: KK listens on phone -> marks sections (too busy / wrong mood / keep) -> regenerate or layer (stem-ish:
+  generate layers and mix). Version each take, keep history.
+
+  5. PRODUCE: final mix -> duck under voiceover (existing yt-voice-dub duck-mix precedent), export to the video
+  project; push preview to speaker via vcast audio / cast to TV.
+
+
+  COPYRIGHT GUARDRAILS (hard requirements):
+
+  - Only use generators whose license allows KK''s use (commercial video background). Verify per-model: MusicGen
+  weights are CC-BY-NC (non-commercial — EXCLUDE), ACE-Step Apache-2.0 OK, Stable Audio community license check,
+  Lyria API terms check.
+
+  - Never train on or transcribe copyrighted tracks; inspiration = descriptive style notes only.
+
+  - Generated output keeps provenance record (prompt, model, date) per project for dispute defense.
+
+
+  OPEN QUESTIONS (see requests): which speaker; which generation backend/license; does the icon live in native app
+  or phoneapp PWA first.'
+ref: OPS-2651
+comms:
+- at: 2026-12-19 11:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 11:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
