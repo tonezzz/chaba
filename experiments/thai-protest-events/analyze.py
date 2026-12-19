@@ -159,10 +159,10 @@ def main():
     idx_dates = pd.DatetimeIndex(idx["date"])
     group_xs = {}
     for g, syms in sec_map.items():
-        members = [srets[s] for s in syms if s in srets]
+        members = {s: srets[s] for s in syms if s in srets}
         if not members:
             continue
-        M = pd.DataFrame(members)
+        M = pd.DataFrame(members)             # cols=symbols, index=union of dates
         M.index = pd.DatetimeIndex(M.index)
         M = M.reindex(idx_dates)              # align to index calendar
         ew = M.mean(axis=1, skipna=True)      # EW mean log-ret (NaN-skipped)
@@ -221,11 +221,9 @@ def main():
                 line += f"{w}={s.mean()*100:+6.2f}% "
             print(line)
 
-    # severity split on day0/m5p20
+    # severity split on day0/m5p20 (idf already carries severity)
     print("\n=== severity split (index) ===")
-    sev = idf.merge(pd.DataFrame(anchors)[["id", "severity"]].rename(columns={"id": "event_id"}),
-                    on="event_id")
-    for s_, grp in sev.groupby("severity"):
+    for s_, grp in idf.groupby("severity"):
         for w in ["day0", "m5p20", "m5p60"]:
             v = grp[grp.window == w]["car"].dropna()
             if len(v):
