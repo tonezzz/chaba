@@ -48,6 +48,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -708,6 +710,97 @@ def arm_env(env: dict) -> dict:
     return out
 
 
+def _opencode_provider_cfg(provider: str) -> dict:
+    """Provider block from the user-level opencode.json — the map the
+    CLI actually resolves `provider/model` against at run time. The
+    file carries providers under BOTH `provider` (v1-style entries like
+    omen-llamacpp) and `providers` (the litellm entry)."""
+    cfg_path = Path.home() / ".config" / "opencode" / "opencode.json"
+    if not cfg_path.is_file():
+        return {}
+    try:
+        d = json.loads(cfg_path.read_text())
+    except (OSError, ValueError):
+        return {}
+    for section in ("provider", "providers"):
+        blk = (d.get(section) or {}).get(provider)
+        if isinstance(blk, dict):
+            return blk
+    return {}
+
+
+def model_route_probe(env: dict, timeout: int = 30) -> dict:
+    """Cheap live probe that env['model'] resolves end-to-end BEFORE a
+    run burns quota or a retry slot: opencode provider map -> litellm
+    gateway -> upstream provider. One max_tokens=1 chat completion.
+
+    This is the check that would have caught, at ~1s and ~$0.000001
+    instead of a burned run each (2026-12-19, OPS-1745):
+      - provider.no-route  (model absent from opencode.json providers map)
+      - virtual-key 403    (key not allowlisted for the model at gateway)
+      - dead-key budget-422 (upstream budget exhausted)
+      - gateway unreachable / model_name typo in litellm config
+
+    Non-litellm routes (agent-local sentinel, host-local providers)
+    return ok+skipped — they have no HTTP hop to probe."""
+    model = str(env.get("model") or "")
+    if not model.startswith("litellm/"):
+        return {"ok": True, "skipped": f"non-litellm:{model or 'unset'}"}
+    mid = model.split("/", 1)[1]
+    if mid in ("", "agent-local"):
+        return {"ok": True, "skipped": f"local:{mid or 'empty'}"}
+
+    blk = _opencode_provider_cfg("litellm")
+    if not blk:
+        return {"ok": False, "error": "preflight:no-provider-block",
+                "detail": "providers.litellm missing from "
+                          "~/.config/opencode/opencode.json"}
+    settings = blk.get("settings") or blk.get("options") or {}
+    base = str(settings.get("baseURL") or settings.get("baseUrl") or "")
+    if not base:
+        return {"ok": False, "error": "preflight:no-base-url",
+                "detail": "providers.litellm has no settings.baseURL"}
+    models = blk.get("models")
+    known = set(models) if isinstance(models, dict) else \
+        set(models or [])
+    if known and mid not in known:
+        return {"ok": False, "error": "preflight:provider.no-route",
+                "detail": f"{mid} absent from providers.litellm.models "
+                          f"({len(known)} entries)"}
+
+    key = litellm_key()
+    if not key:
+        return {"ok": False, "error": "preflight:no-litellm-key",
+                "detail": "LITELLM_KEY* env and secrets files all empty"}
+    body = json.dumps({
+        "model": mid,
+        "messages": [{"role": "user", "content": "ping"}],
+        "max_tokens": 1,
+        "stream": False,
+    }).encode()
+    req = urllib.request.Request(
+        base.rstrip("/") + "/chat/completions", data=body,
+        headers={"Authorization": f"Bearer {key}",
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            r.read(4096)
+            return {"ok": True, "via": base, "model": mid}
+    except urllib.error.HTTPError as e:
+        snippet = ""
+        try:
+            snippet = e.read(512).decode("utf-8", "replace")[:300]
+        except Exception:
+            pass
+        return {"ok": False,
+                "error": f"preflight:gateway-{e.code}",
+                "detail": f"{base} chat/completions -> {e.code} "
+                          f"{snippet}".strip()}
+    except (urllib.error.URLError, OSError) as e:
+        return {"ok": False, "error": "preflight:unreachable",
+                "detail": f"{base}: {e}"}
+
+
 # ----------------------------------------------------------------- run
 
 def run_preflight(env: dict) -> dict:
@@ -1267,6 +1360,17 @@ def cmd_run(args):
                           "metric": m["job_id"]}, indent=1))
         return 2
     prof = pre["profile"]
+    # OPS-1745: prove the model route resolves before spending a run.
+    # A dead route recorded here is a wall_s=0 denial — routing
+    # evidence, never stage evidence — instead of a burned attempt.
+    probe = model_route_probe(env)
+    if not probe.get("ok"):
+        m = _record_denial_metric(
+            env, [str(probe.get("error") or "preflight:fail")],
+            lane_stage=(pre.get("lane") or {}).get("stage"))
+        print(json.dumps({"admit": True, "preflight": probe,
+                          "metric": m["job_id"]}, indent=1))
+        return 2
     if observer:
         try:
             ready = input(f"Observer {observer}: type 'start {env['id']}' when ready to watch: ")
@@ -1360,6 +1464,9 @@ def main():
     sp.add_argument("--skip-scope", action="store_true",
                     help="skip before/after git-status scope diff")
 
+    sp = sub.add_parser("preflight")
+    sp.add_argument("job")
+
     sp = sub.add_parser("finalize-review")
     sp.add_argument("run_dir")
     sp.add_argument("--review", required=True)
@@ -1411,6 +1518,13 @@ def main():
         man = render_bundle(env, prof, Path(args.out))
         print(json.dumps(man, indent=1))
         return 0
+    if args.cmd == "preflight":
+        env = lane_gate.load_envelope(Path(args.job))
+        pre = run_preflight(env)
+        out = {"admit": pre["admit"], "admit_reasons": pre["reasons"],
+               "model_probe": model_route_probe(env)}
+        print(json.dumps(out, indent=1))
+        return 0 if out["model_probe"].get("ok") else 1
     if args.cmd == "run":
         return cmd_run(args)
     if args.cmd == "finalize-review":

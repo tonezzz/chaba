@@ -249,6 +249,8 @@ class IndependentReview(unittest.TestCase):
         with mock.patch.object(mod, "RUNS", self.root / "runs"), \
                 mock.patch.object(mod.lane_gate, "load_envelope", return_value=self.env), \
                 mock.patch.object(mod, "run_preflight", side_effect=preflight), \
+                mock.patch.object(mod, "model_route_probe",
+                                  return_value={"ok": True}), \
                 mock.patch.object(mod, "render_bundle", side_effect=render), \
                 mock.patch.object(mod, "run_profile_process", side_effect=execute), \
                 mock.patch.object(mod, "arm_env", return_value={}), \
@@ -357,6 +359,8 @@ class HumanWatch(unittest.TestCase):
                     mock.patch.object(mod, "RUNS", Path(td)), \
                     mock.patch.object(mod.lane_gate, "load_envelope", return_value=mk_env()), \
                     mock.patch.object(mod, "run_preflight", return_value={"admit": True, "profile": {}}) as preflight, \
+                    mock.patch.object(mod, "model_route_probe",
+                                      return_value={"ok": True}), \
                     mock.patch.object(mod, "render_bundle", side_effect=render), \
                     mock.patch("builtins.input", return_value=""), \
                     mock.patch.object(mod, "run_profile_process") as process, \
@@ -456,6 +460,8 @@ class RetryAttempts(unittest.TestCase):
                                   return_value={"admit": True,
                                                 "profile": self.prof,
                                                 "lane": {"admit": True}}), \
+                mock.patch.object(mod, "model_route_probe",
+                                  return_value={"ok": True}), \
                 mock.patch.object(mod, "run_profile_process",
                                   side_effect=execute), \
                 mock.patch.object(mod, "arm_env", return_value={}), \
@@ -1195,6 +1201,130 @@ class JobLibrary(unittest.TestCase):
         d = mod.check_envelope(env, prof)
         self.assertIn("profile_disabled:branch-code", d)
         self.assertIn("profile_not_unattended:branch-code", d)
+
+
+class ModelRouteProbeTests(unittest.TestCase):
+    """OPS-1745 — model_route_probe must catch dead routes before a
+    run burns quota: provider.no-route, gateway non-200, unreachable.
+    """
+
+    CFG = {"settings": {"baseURL": "http://gw.test/v1"},
+           "models": {"good-model": {}, "other-model": {}}}
+
+    def _probe(self, model, cfg=None, urlopen=None, key="k"):
+        env = {"model": model}
+        with mock.patch.object(mod, "_opencode_provider_cfg",
+                               return_value=self.CFG if cfg is None
+                               else cfg), \
+                mock.patch.object(mod, "litellm_key",
+                                  return_value=key), \
+                mock.patch.object(mod.urllib.request, "urlopen",
+                                  urlopen or mock.Mock(
+                                      side_effect=AssertionError(
+                                          "urlopen must not be called"))):
+            return mod.model_route_probe(env)
+
+    def test_non_litellm_skipped(self):
+        r = self._probe("agent-local/phi")
+        self.assertTrue(r["ok"])
+        self.assertIn("skipped", r)
+
+    def test_agent_local_sentinel_skipped(self):
+        r = self._probe("litellm/agent-local")
+        self.assertTrue(r["ok"])
+        self.assertIn("skipped", r)
+
+    def test_missing_provider_block_fails(self):
+        r = self._probe("litellm/good-model", cfg={})
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "preflight:no-provider-block")
+
+    def test_no_base_url_fails(self):
+        r = self._probe("litellm/good-model",
+                        cfg={"models": {"good-model": {}}})
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "preflight:no-base-url")
+
+    def test_model_absent_from_map_is_no_route(self):
+        r = self._probe("litellm/not-listed")
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "preflight:provider.no-route")
+
+    @staticmethod
+    def _resp(body=b"{}"):
+        r = mock.MagicMock()
+        r.read.return_value = body
+        r.__enter__.return_value = r
+        return r
+
+    def test_empty_models_map_does_not_block(self):
+        # a provider block with no models key can't prove no-route —
+        # let the gateway answer instead of false-denying
+        r = self._probe("litellm/anything",
+                        cfg={"settings": {"baseURL": "http://gw.test/v1"},
+                             "models": {}},
+                        urlopen=mock.Mock(
+                            return_value=self._resp()))
+        self.assertTrue(r["ok"])
+
+    def test_gateway_200_passes(self):
+        r = self._probe("litellm/good-model",
+                        urlopen=mock.Mock(
+                            return_value=self._resp(b'{"choices":[]}')))
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["model"], "good-model")
+
+    def test_gateway_403_surfaces_status(self):
+        import urllib.error
+        err = urllib.error.HTTPError(
+            "http://gw.test/v1/chat/completions", 403, "Forbidden",
+            {}, None)
+        err.read = lambda n=-1: b'{"error":"key not allowed"}'
+        r = self._probe("litellm/good-model",
+                        urlopen=mock.Mock(side_effect=err))
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "preflight:gateway-403")
+        self.assertIn("key not allowed", r["detail"])
+
+    def test_unreachable_surfaces_error(self):
+        import urllib.error
+        r = self._probe(
+            "litellm/good-model",
+            urlopen=mock.Mock(side_effect=urllib.error.URLError(
+                "connection refused")))
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "preflight:unreachable")
+
+    def test_missing_key_fails_before_network(self):
+        r = self._probe("litellm/good-model", key="")
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "preflight:no-litellm-key")
+
+    def test_probe_failure_recorded_as_denial_metric(self):
+        # cmd_run must record wall_s=0 denial evidence, not a run
+        args = SimpleNamespace(human_observer="", unattended=True,
+                               controller_heartbeat=False, job="j-test",
+                               skip_scope=False)
+        env = mk_env(model="litellm/not-listed")
+        rec = []
+        with mock.patch.object(mod.lane_gate, "load_envelope",
+                               return_value=env), \
+                mock.patch.object(mod, "run_preflight",
+                                  return_value={"admit": True,
+                                                "profile": {},
+                                                "lane": {"stage": "S1"},
+                                                "reasons": []}), \
+                mock.patch.object(mod, "model_route_probe",
+                                  return_value={"ok": False,
+                                                "error":
+                                                "preflight:provider.no-route"}), \
+                mock.patch.object(mod.lane_gate, "record_metric",
+                                  side_effect=lambda m: rec.append(m)):
+            self.assertEqual(mod.cmd_run(args), 2)
+        self.assertEqual(len(rec), 1)
+        self.assertEqual(rec[0]["wall_s"], 0)
+        self.assertIn("preflight:provider.no-route",
+                      rec[0]["failure_reason"])
 
 
 if __name__ == "__main__":
