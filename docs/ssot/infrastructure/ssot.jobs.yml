@@ -10187,6 +10187,41 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     id) — live-proc gating + pressure escalation are host-agnostic.
     JOB_PATTERNS gained opencode* for the opencode CLI scratch dir.
     Reports -> reports/tmp-reaper/latest.json on idc03.'
+
+- id: data-durability-sync
+  name: Data durability replica — pull gitignored datasets to mn01 second copy
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:10:00'
+  persistent: true
+  timeout: 2h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/data-durability-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/data-durability-sync.sh
+  note: 'Card ops-data-durability-rsync (2026-12-19, evidence OPS-1731 /
+    lab-data-asset-catalog): every interesting dataset is gitignored,
+    single-host, single-copy — fleet restic covers only the rebuild set
+    (~/.config, ~/.local, ~/.ssh), NOT ~/gold-eval, ~/bank-harvest,
+    ~/set-eval or experiments/*/data. Pull model ON mn01 (idle: load
+    ~0.6/4core, 115G free vs idc02 30G@90%): rsync -az over ssh tailnet
+    from tony-dell + idc03 served checkout into ~/data-durability/
+    <host>/<path>/. ADDITIVE only — no --delete anywhere (durability
+    copy must survive upstream deletions; no leg is a pure cache).
+    Legs: tony-dell gold-eval/ (YLG book+watch+paper, confidential),
+    bank-harvest/ (kasset+cash ledgers+txns.db, confidential), set-eval/,
+    gold-thb-usd-causality/data/ (~1.4G panels+SET50 factsheets);
+    idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}/ (SET
+    archive, us_prices, news_candidates GDELT pool) + data/ (vi-*,
+    etoro). Global deny-list excludes *.env/*secret*/*credential*/*.pem/
+    *.key/id_* — secrets never leave source. Steady-state ~minutes;
+    first run ~1.6G. status.json at dest root is the freshness surface.
+    condition_path guards until chaba-repo-sync lands the script
+    post-merge (vi-scoreboard-weekly precedent). Restore = reverse
+    rsync pull — runbook docs/ssot/jobs/ops/2026-12-19-data-durability-rsync.yml.
+    04:10 +07 sits between ada-standby-sync (03:16)/mn01-canary (03:30)
+    and fleet-restic-backup (05:30); ahead of tony-dell restic window.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
