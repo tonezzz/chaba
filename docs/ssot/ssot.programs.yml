@@ -36,7 +36,10 @@ config:
     column: error          # card column must be in the ssot.kanban.yml enum
     program: warn          # program must be absent or registered here
     epic: warn             # registered program needs epic: or epic_exempt:
-    ref_unique: warn       # ref CAT-NNNN must be unique across cards+archive
+    ref_unique: warn       # ref CAT-NNNN unique across LIVE cards (and
+                           # live-vs-terminal pairs); terminal×terminal
+                           # dups are immutable history — silent
+                           # (card kanban-ref-duplicate-burndown)
     spec_freshness: warn   # spec/brief citing live infra needs fresh spec_verified
   spec_freshness_days: 90  # spec_verified older than this + infra refs -> warn
 

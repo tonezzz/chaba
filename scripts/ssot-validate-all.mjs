@@ -432,13 +432,43 @@ def kanban_schema_lint(results):
         if r:
             users = ref_map.get(str(r), [])
             if len(users) > 1:
-                others = [u for u in users if u != rel]
-                _lint_add(res, LINT_PREFIX + f" ref {r} is used by "
-                          f"{len(users)} cards (also "
-                          f"{', '.join(others[:3])}) — refs must be "
-                          "unique",
-                          _kanban_lint_sev(lint_cfg, 'ref_unique')
+                # ref_unique rescope (card kanban-ref-duplicate-burndown,
+                # 2026-12-20): refs are display handles — card id is
+                # canonical and comms cite refs historically, so
+                # terminal cards (column done, or files under
+                # card-archive/) are immutable history and terminal×terminal
+                # dups stay silent. Warn only when the collision touches
+                # a live card: >=2 non-terminal cards sharing a ref, or
+                # exactly one live card sharing with terminal cards
+                # (still ambiguous for /card/<ref> lookups — card_path
+                # first-match and resolve_card both see the live card
+                # plus archive history). Severities: config.lint.
+                # ref_unique has only warn|error — the live+terminal
+                # case warns at the same floor.
+                def _terminal(u):
+                    return (str(cards[u].get('column') or '') == 'done'
+                            or u.startswith('kanban/card-archive/'))
+                live = [u for u in users if not _terminal(u)]
+                is_err = (_kanban_lint_sev(lint_cfg, 'ref_unique')
                           == 'error')
+                # the warning belongs on the LIVE card's result only —
+                # terminal cards are immutable history and stay silent
+                if rel not in live:
+                    live = []
+                if len(live) >= 2:
+                    others = [u for u in live if u != rel]
+                    _lint_add(res, LINT_PREFIX + f" ref {r} is used by "
+                              f"{len(live)} non-terminal cards (also "
+                              f"{', '.join(others[:3])}) — refs must be "
+                              "unique across live cards",
+                              is_err)
+                elif live:
+                    term = [u for u in users if u != live[0]]
+                    _lint_add(res, LINT_PREFIX + f" ref {r} is shared by "
+                              f"live card {rel} and {len(term)} terminal "
+                              "card(s) — renumber the live card so "
+                              "/card/<ref> resolves unambiguously",
+                              is_err)
         text = '\\n'.join(str(data.get(k) or '')
                          for k in ('spec', 'brief'))
         if INFRA_RE.search(text):

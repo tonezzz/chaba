@@ -212,6 +212,10 @@ def main() -> int:
     cs.add_argument("--spec-verified", default=None,
                     help="stamp spec_verified=YYYY-MM-DD (re-verified "
                          "spec's infra refs); '' clears it")
+    cs.add_argument("--ref", default=None,
+                    help="renumber the card's ref — CAT-NNNN literal or "
+                         "'next' (alloc_ref sequence); refused when "
+                         "another card already carries it")
     cs.add_argument("--reason", required=True,
                     help="why the routing changed (audited in comms)")
     cs.add_argument("--from", dest="frm", default="devin")
@@ -299,10 +303,12 @@ def main() -> int:
                                if t.strip()]}
             if args.spec_verified is not None:
                 s["spec_verified"] = args.spec_verified
+            if args.ref is not None:
+                s["ref"] = args.ref
             if not s:
                 raise ValueError(
                     "nothing to set — pass --lane/--executor/--model/"
-                    "--tags/--tag-add/--tag-remove/--spec-verified")
+                    "--tags/--tag-add/--tag-remove/--spec-verified/--ref")
             out = call("POST", "/card-set",
                        {"id": args.id, "from": args.frm,
                         "set": s, "reason": args.reason}, ssh)
