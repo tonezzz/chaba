@@ -20,7 +20,9 @@ that serializes all card mutations stacked into 40-118s holds and a
 503 storm, 2026-11-19).
 
 Endpoints (after prefix strip):
-  GET  /health                       -> {"ok": true}
+  GET  /health                       -> {ok, uptime_s, outbox pending
+                                         counts, last WP write ts} — the
+                                         board-api-watchdog probe surface
   GET  /cards                        -> cards.json payload (legacy full dump)
   GET  /cards?<query>                -> projected/filtered card read
       (AUD-1033) so callers stop paying the multi-MB full dump for one
@@ -419,6 +421,7 @@ LOCK_SLOW_S = float(os.environ.get("BOARD_API_LOCK_SLOW_S", "5"))
 # back-to-back queued writers for minutes).
 LOCK_REPO_SENTINEL = Path(str(LOCK) + ".repo")
 PORT = int(os.environ.get("BOARD_API_PORT", "8787"))
+_PROC_STARTED = time.time()
 ACTORS = {"devin", "ada", "chaba", "tony"}
 TRANSITIONS = {"queue", "close", "hold", "retry", "claim", "move",
                "finish", "session", "archive", "retire", "unarchive"}
@@ -5660,6 +5663,26 @@ def _wp_creds(agent: str | None = None) -> tuple[str, str]:
     return base, tok
 
 
+# Write-path stats surfaced on /health (card board-api-wedge-watchdog-v2):
+# a wedged WP upstream still answers HTTP 200 on /health, so the payload
+# carries the last successful WP write timestamp and the consecutive
+# write-failure streak — the watchdog alerts on those even when the
+# probe itself is green. In-memory only: a restart resets the streak,
+# which is correct (the new process hasn't proven writes yet).
+_wp_write_stats = {"last_ok": None, "last_fail": None, "fail_streak": 0}
+
+
+def _wp_note_write(ok: bool) -> None:
+    now = time.time()
+    if ok:
+        _wp_write_stats["last_ok"] = now
+        _wp_write_stats["fail_streak"] = 0
+    else:
+        _wp_write_stats["last_fail"] = now
+        _wp_write_stats["fail_streak"] = (
+            int(_wp_write_stats["fail_streak"]) + 1)
+
+
 def wp_api(route: str, data=None, method: str | None = None,
            agent: str | None = None):
     """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
@@ -5677,13 +5700,22 @@ def wp_api(route: str, data=None, method: str | None = None,
         headers={"Authorization": f"Basic {tok}",
                  "Content-Type": "application/json",
                  "User-Agent": "chaba-board-api/1.0"})
+    is_write = ((method or ("POST" if data is not None else "GET"))
+                .upper() != "GET")
     try:
-        return json.loads(urllib.request.urlopen(req, timeout=45).read())
+        res = json.loads(urllib.request.urlopen(req, timeout=45).read())
     except urllib.error.HTTPError as e:
+        if is_write:
+            _wp_note_write(False)
         detail = e.read()[:300].decode("utf-8", "replace")
         raise UpstreamError(f"wp {route} -> {e.code}: {detail}")
     except OSError as e:
+        if is_write:
+            _wp_note_write(False)
         raise UpstreamError(f"wp {route} -> {e}")
+    if is_write:
+        _wp_note_write(True)
+    return res
 
 
 def _mddb_post(path: str, payload: dict, timeout: int = 30):
@@ -8033,12 +8065,16 @@ def wp_api_media(filename: str, data: bytes,
                      f'attachment; filename="{filename}"',
                  "User-Agent": "chaba-board-api/1.0"})
     try:
-        return json.loads(urllib.request.urlopen(req, timeout=120).read())
+        res = json.loads(urllib.request.urlopen(req, timeout=120).read())
     except urllib.error.HTTPError as e:
+        _wp_note_write(False)
         detail = e.read()[:300].decode("utf-8", "replace")
         raise UpstreamError(f"wp media -> {e.code}: {detail}")
     except OSError as e:
+        _wp_note_write(False)
         raise UpstreamError(f"wp media -> {e}")
+    _wp_note_write(True)
+    return res
 
 
 def _wp_upload_media(body: dict, frm: str) -> dict:
@@ -9589,6 +9625,42 @@ def queue_view() -> dict:
             "claimed": claimed}
 
 
+def _commit_outbox_pending() -> int | None:
+    """Pending durable commit-outbox entries (gave-up writes awaiting
+    the sweep). None when the dir can't be listed — never raises: this
+    runs on the liveness path."""
+    try:
+        return sum(1 for _ in OUTBOX_DIR.glob("*.json"))
+    except OSError:
+        return None
+
+
+def _health_payload() -> dict:
+    """Liveness + degradation surface for board-api-watchdog (card
+    board-api-wedge-watchdog-v2). HTTP 200 alone must not hide a wedged
+    outbox or a dead WP upstream, so the payload carries the pending
+    outbox depths and the WP write stats. Every probe stays cheap: one
+    small dir glob + one small JSONL read, no locks, no upstream calls."""
+    payload = {
+        "ok": True,
+        "uptime_s": int(time.time() - _PROC_STARTED),
+        "commit_outbox_pending": _commit_outbox_pending(),
+        "pub_outbox_pending": None,
+        "pub_outbox_due": None,
+        "last_wp_write_ts": _wp_write_stats.get("last_ok"),
+        "last_wp_write_fail_ts": _wp_write_stats.get("last_fail"),
+        "wp_write_fail_streak": int(
+            _wp_write_stats.get("fail_streak") or 0),
+    }
+    try:
+        box = pub.Outbox(PUB_STATE_DIR)
+        payload["pub_outbox_pending"] = box.pending_count()
+        payload["pub_outbox_due"] = box.due_count()
+    except Exception:
+        pass
+    return payload
+
+
 class H(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -9626,7 +9698,7 @@ class H(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         path = url.path
         if path == "/health":
-            return self._send(200, {"ok": True})
+            return self._send(200, _health_payload())
         if path == "/cards" or path.startswith("/card/"):
             try:
                 payload = load_cards()

@@ -2614,6 +2614,40 @@ jobs:
     BOARD_API. Install after merge:
     scripts/render-jobs.py --host idc03 --ids litellm-liveliness-watchdog
     --install.'
+- id: board-api-watchdog
+  name: board-api wedge watchdog (:8787 /health + degrade probes -> deduped board card)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 5min
+  timeout: 2m
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/scripts/board/board-api-watchdog.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/board-api-watchdog.py
+  note: 'card board-api-wedge-watchdog-v2 (re-file of AUD-2763; the
+    unified mutation door had no external probe — mddb-cms and litellm
+    each have one). Probes http://127.0.0.1:8787/health (the service
+    binds localhost; :10000 is the edge front) every 5min. A run is
+    unhealthy on probe failure OR degraded-but-alive payload signals:
+    commit_outbox_pending>0, pub_outbox_due>0, wp_write_fail_streak>=3
+    (fields added to /health by the same card — absent fields on an
+    older build read healthy). After 3 consecutive unhealthy runs
+    (~15min) posts ONE deduped alert to board-api card
+    board-api-wedge-alert; recovery posts RESOLVED. Does NOT restart
+    chaba-board-api.service — the in-process accept-loop watchdog owns
+    auto-restart; this covers alive-but-degraded. Hard-down nuance: an
+    unreachable board-api cannot be commented on, so failing runs also
+    append to ~/.local/state/board-api-watchdog/alerts.jsonl (the
+    in-process spool board-api drains to a card comms/inbox entry on
+    restart) and the first healthy run after an undelivered episode
+    posts a WAS DOWN note. Exits 1 on unhealthy so the unit failure is
+    visible to timer-sentinel/job-health-sweep. Env overrides:
+    BOARD_API_HEALTH_URL, BOARD_API_PROBE_TIMEOUT_S,
+    BOARD_API_ALERT_AFTER, BOARD_API_WP_FAIL_ALERT,
+    BOARD_API_WATCHDOG_STATE, BOARD_API_WATCHDOG_SPOOL, BOARD_API.
+    condition_path skips cleanly until the served checkout pulls the
+    script post-merge. Install after merge:
+    scripts/render-jobs.py --host idc03 --ids board-api-watchdog
+    --install.'
 - id: merge-sweep
   name: Kanban merge-sweep (every ~15min — fetch dispatch branches off runners that cannot reach GitHub)
   host: idc03
