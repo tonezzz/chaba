@@ -232,6 +232,21 @@ ideas:
         confirms: [XAU has a real January seasonal — narrow the parked hypothesis from Dec-Jan/CNY to January]
         contradicts: [SET Apr-May/Oct seasonal hypotheses]
         invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          OPS-1743 gauntlet on H10 with the spliced 1991+ XAU series
+          (n=426mo, ~34 Januaries vs sweep's 15): Jan-vs-rest diff
+          falls to +1.49%/mo (p_placebo=0.035) and is ERA-CONCENTRATED
+          — pre-2011 diff -2.3%/mo (negative), post-2011 +3.5%/mo.
+          XAU-THB n.s. (+1.18%/mo p=0.21). VERDICT MONITOR: the
+          2027-12 deep re-test stands with the era caveat — treat as
+          recent-regime effect, not law. Gold-book note: even at
+          +3.5%/mo it's ~+THB110-120k on the 51BG book — watch-note
+          material for January, not a position change.
+        confirms: []
+        contradicts: [January effect as era-stable XAU law]
+        invalidates: []
     revisit_after: '2027-12'   # one more CNY cycle -> 14 observations (OPS-2408); now also January-focused per 2026-12-19 sweep
     updated: 2026-12-19
 
@@ -432,8 +447,23 @@ ideas:
         confirms: []
         contradicts: []
         invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          OPS-1743 gauntlet on H9 (SPX prior-session -> SET open,
+          intraday capture only): conditioning improves vs
+          always-intraday (+51/+120/+99pp over 12.7y, both eras +)
+          but SET's return is an overnight premium — every variant
+          stays absolute-negative (Sharpe -0.9 to -1.6) and dies at
+          any per-side cost. Non-causal cc-conditioned ref +265%
+          proves the signal is real; the open->close slice is the
+          wrong harvest window. VERDICT KILL as tradable overlay;
+          SPX direction remains valid as a sentiment/risk input.
+        confirms: []
+        contradicts: [US-index lead-lag as a daily-horizon SET timing strategy]
+        invalidates: []
     revisit_after: null
-    updated: 2026-12-14
+    updated: 2026-12-19
 
   - id: dxy-gold
     idea: Add DXY as a feature/correlate for gold (XAU) returns — the USD leg alone misses broad-dollar moves.
@@ -863,6 +893,102 @@ ideas:
         confirms: [turn-of-month and day-of-week effects are real on SET/SET50]
         contradicts: []
         invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          OPS-1743 gauntlet on the two sweep survivors. H3 TOM:
+          tradeable-window replication +0.50%/4d SET (t=3.5), +0.61%
+          SET50 (t=3.4, era-decaying +1.07->+0.15%); net +3-4%/yr at
+          0.25% RT but TOM-only UNDERPERFORMS SET50 buy-and-hold
+          (~9.2%/yr) — value is execution-timing overlay only.
+          VERDICT MONITOR. H4 DOW: standalone rotations die at any
+          nonzero cost; as month-end-entry overlay it is WRONG-SIGNED
+          (post-month-end Mondays earn +16bp — TOM dominates the
+          unconditional -13.6bp Monday) worth -0.73%/yr. VERDICT
+          KILL as strategy/overlay; raw weekday asymmetry remains a
+          microstructure fact for cost models only.
+        confirms: []
+        contradicts: [day-of-week as a timing signal on SET]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-5d-reversal
+    idea: 5-day short-term reversal on SET — buy the loser decile, short/avoid the winner decile, weekly rebalance.
+    domain: set
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Pre-registered (anomaly-survivor-validation): the sweep's
+      +0.85%/5d loser-decile spread survives beta-neutralization AND
+      a share-count portfolio sim at >=10M THB/day liquidity floors
+      net of costs in >=2/3 eras. Falsified if net excess <=0 at the
+      base cost level or fails both liquidity floors.
+    data_needs: [SET PIT stock panels, TR prices, turnover — all present]
+    cards:
+      - lab-anomaly-sweep            # discovery (H1a)
+      - lab-anomaly-survivor-validation  # OPS-1743 gauntlet
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          VERDICT KILL. G1 PASS — residual retains 98% of the spread
+          (+0.83%/5d, t=3.44, both eras): the reversal is real, NOT a
+          beta artifact. But the portfolio sim is catastrophic:
+          -370.8pp excess over 24.6y, all 3 eras negative; turnover
+          1.77/rebalance (~31%/yr cost at base, ~66%/yr at 1.5% RT)
+          vs ~19%/yr gross. FAILS both 10M and 50M liquidity floors,
+          negative at every cost level, capacity binds >1M THB NAV.
+          Lesson: weekly full-decile turnover cannot be monetized at
+          SET retail costs; only an institutional-grade execution
+          stack could harvest it.
+        confirms: []
+        contradicts: [5d reversal as a harvestable SET anomaly]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-52w-high-momentum
+    idea: 52-week-high momentum on SET — long the top decile of names nearest their 52w high, monthly rebalance (George-Hwang). 21d-momentum sibling monitored alongside.
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: >-
+      Pre-registered (anomaly-survivor-validation): the near-52w-high
+      decile retains its spread after beta-neutralization, survives
+      share-count sim at liquidity floors net of costs, retains
+      premium at top-20 concentration, and stays positive in >=2/3
+      eras. Promoted to mark-only paper ledger; real allocation still
+      needs the paper evidence.
+    data_needs: [SET PIT stock panels, TR prices, turnover — all present]
+    cards:
+      - lab-anomaly-sweep            # discovery (H1b/H2)
+      - lab-anomaly-survivor-validation  # OPS-1743 gauntlet
+      - lab-set-52w-high-paper       # forward mark-only paper ledger
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          VERDICT PROMOTE-TO-PAPER (H2). All gates pass: residual
+          retains 97% of +2.83%/21d spread (t=5.72) and the premium
+          sits in LOW-beta winners (decile beta 0.73 vs 1.20); month-
+          end top-decile sim +12,802pp excess (CAGR 22.9% vs ~5.5%,
+          Sharpe 1.31), eras +1196/+302/+105pp all positive;
+          survives 0.75%/side cost (+3,340pp); top-20 retains 97%.
+          CAVEATS: unfloored basket depends on sub-50M names — the
+          10M-floored variant earns +1,999pp (~14 names), 50M floor
+          ~+24pp; era decay real (E3 ~+4pp/yr). H1b 21d-momentum
+          sibling VERDICT MONITOR (fails 50M floor, dies at 1.5% RT,
+          era decay) — H2 is the better expression of the same
+          phenomenon. Paper card lab-set-52w-high-paper tracks both
+          floored and unfloored variants forward.
+        confirms: [52w-high momentum is implementable on SET PIT universe]
+        contradicts: []
+        invalidates: []
     revisit_after: null
     updated: 2026-12-19
 
@@ -874,6 +1000,11 @@ experiment_counts:
     tests: 12
     approx: false
     basis: "12 pre-registered hypotheses, one batch (lab-anomaly-sweep); per-hypothesis placebo reps B=20-2000"
+    updated: 2026-12-19
+  anomaly-survivor-validation:
+    tests: 7
+    approx: false
+    basis: "6 survivors x <=6 pre-registered gauntlet gates (beta/liq/cost/capacity/concentration/era) + 3 H9 overlay variants + 4 H10 series variants; gates are robustness checks, selection risk lived in anomaly-sweep"
     updated: 2026-12-19
   moc-trade-release:
     tests: 448
