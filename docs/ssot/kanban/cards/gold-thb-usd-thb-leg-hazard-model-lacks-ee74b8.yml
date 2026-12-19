@@ -1,7 +1,7 @@
 id: gold-thb-usd-thb-leg-hazard-model-lacks-ee74b8
 title: 'gold-thb-usd: thb-leg hazard model lacks Thai rates/flow features — add BOT policy rate + US-TH gap'
 column: doing
-updated: 2026-12-19 18:12
+updated: 2026-12-19 19:04
 priority: medium
 tags:
 - gold-thb-usd
@@ -81,6 +81,13 @@ comms:
     actually the analysis agent''s own second-pass finding (§5b of usd-thb-deep-legs-2026-12-19), not a Tony chat
     decision. Substance stands on its own merits (rate-gap = regime context per the corr~0 test; SET flow = primary)
     — no action change needed, just fixing attribution so the card history stays accurate.'
+- at: 2026-12-19 19:04
+  from: devin
+  text: 'DONE (commit cb537d1e53a on dispatch branch). Delivered: (1) fetch_bot_macro.py `policy` leg — scrapes
+    hash-suffixed XLSX off bot.or.th, stdlib-parses MPC table -> bot_policy_rate.csv (205 decisions 2000-05-23->2026-10-28,
+    verified vs reference); runs daily inside set-market-expansion, ssot.jobs.yml updated. (2) jump_hazard.py --thai-macro:
+    variant sets AB_thb_combined_thaim{,_rate} = bot_rate step, EFFR-BOT us_th_diff, Thai 10y (BTWS rid223, +4mo
+    lag — table stale at 2025-07, disclosed), SET fl'
 action:
   type: dispatch
   status: running
