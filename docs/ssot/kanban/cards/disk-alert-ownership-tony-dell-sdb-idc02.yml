@@ -1,7 +1,7 @@
 id: disk-alert-ownership-tony-dell-sdb-idc02
 title: 'Disk/drive alert ownership: tony-dell sdb degrading (sudo-gated) + idc02 86% needs owner now'
 column: doing
-updated: 2026-12-19 22:03
+updated: 2026-12-19 22:07
 brief: 'Two live disk alerts sitting unreviewed: tony-dell sdb SMART health unreadable without sudo (drive degrading
   per smart alert), idc02 / at 86%/42G free. Alert->review->forget is the failure pattern; these need owners.'
 priority: high
@@ -86,6 +86,13 @@ comms:
   from: devin
   text: 'dispatch started on mn01: checking smartd/disk-health role in ssot+playbooks, probing idc02 du, then filing
     kk-mac/omen requests and KNB-2760 routing coordination'
+- at: 2026-12-19 22:07
+  from: devin
+  text: 'SDB VERDICT (fresh probe 2026-12-19 22:05 via ansible hardware-census.yml --limit tony-dell, become path
+    — no sudo needed): HGST HTS721010A9E630 /dev/sdb overall=PASSED. Reallocated_Sector_Ct=0, Reallocated_Event_Count=0,
+    Current_Pending_Sector=0, Offline_Uncorrectable=0, UDMA_CRC_Error_Count=7 (FLAT vs 12-08 census), POH 23744
+    (+270h/11d). smartd is installed+enabled+active (smartmontools 7.5-2, DEVICESCAN -m root) and journal shows
+    75 sdb lines since Dec-1 ALL routine attr changes — zero SMART'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 22:02
