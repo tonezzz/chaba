@@ -38,42 +38,30 @@ shipped: |
 
   - vars: disk_chrome_sw_cap_gib=5, disk_chrome_cache_age_days=7,
     disk_devin_db_rel, disk_devin_vacuum_headroom_gib=2,
-    disk_escalate_card/board_api_base/board_from (escalation is opt-in
-    via -e, empty default = inert).
-  - probes (report-only, every assessment): Chrome SW CacheStorage du
-    total (google-chrome + chromium profiles), sessions.db db+wal+shm
-    bytes, fuser idle probe, root-owned file count in $HOME.
-  - fuser added to the tool-detect loop (index 7; existing indexes
-    unchanged).
-  - T1 fix "Sweep stale Chrome SW cache entries (T1, cap-gated)": find
-    -mtime +7d -delete under both browser config roots, only when
-    needs_fix + apply + total > 5 GiB cap. The cap gate is deliberate —
-    it is the documented bound shared with chrome-sw-cache-gc.py's
-    CHROME_SW_CAP_GIB; changed_when keys on -print output (the original
-    unconditional echo would have made every run report changed).
-  - sessions.db VACUUM double-gate, placed AFTER the post-cleanup df
-    re-probe: wal_checkpoint(TRUNCATE)+VACUUM via timeout 900 python3
-    sqlite3, gated on needs_fix + apply + db_bytes>0 + idle +
-    avail_after > db_gib + 2 GiB headroom. Then a second df re-probe;
-    new disk_df_final fact feeds post-remediation level/report/JSON so
-    the recorded level reflects the vacuum gain.
-  - idle gate hardened vs original: disk_devin_db_idle requires the
-    fuser binary AND a clean rc==1 (util-linux fuser: 0=holders,
-    1=idle, >1=error — verified live). Absent fuser or probe error
-    fails CLOSED (no VACUUM); original treated missing-fuser as idle.
-  - root-owned escalation restored verbatim: -e disk_escalate_card=<id>
-    posts a board-api /comment naming host + count; runs in dry-run too
-    (report, not host mutation); never auto-deletes.
-  - NEW (found during verification, not part of the restore):
-    "Ensure disk benchmark report dir exists" file task before the
-    status-JSON writes — copy: does not mkdir -p and a fresh checkout
-    has no reports/ansible-benchmark tree (disk-headroom.yml creates
-    the same dir the same way). Without it the assessment JSON write
-    fails on any clean worktree.
-  - header comment + assessment msg + post-remediation msg updated:
-    restored classes listed as T1; the stale "Chrome SW cache, Devin
-    sessions.db stay human-escalated" line corrected.
-
+    disk_escalate_* (escalation opt-in via -e, empty default = inert).
+  - probes (report-only): Chrome SW CacheStorage du, sessions.db
+    db+wal+shm bytes, fuser idle probe, root-owned file count.
+  - fuser added to tool-detect loop (index 7; existing indexes kept).
+  - T1 "Sweep stale Chrome SW cache": find -mtime +7d -delete under both
+    browser config roots, only when needs_fix + apply + total > 5 GiB
+    cap (shared bound with chrome-sw-cache-gc.py); changed_when keys on
+    -print output so clean runs stay unchanged.
+  - sessions.db VACUUM double-gate AFTER the post-cleanup df re-probe:
+    wal_checkpoint(TRUNCATE)+VACUUM via timeout 900 sqlite3, gated on
+    needs_fix + apply + db_bytes>0 + idle + avail_after > db_gib + 2 GiB;
+    second df re-probe feeds disk_df_final -> post-remediation level.
+  - idle gate hardened: disk_devin_db_idle requires fuser binary AND
+    clean rc==1 (0=holders, 1=idle, >1=error — verified live); absent
+    fuser or probe error fails CLOSED (original treated missing-fuser
+    as idle).
+  - root-owned escalation verbatim: -e disk_escalate_card=<id> posts a
+    board-api /comment naming host + count; runs in dry-run too;
+    never auto-deletes.
+  - NEW (found in verification): "Ensure disk benchmark report dir
+    exists" file task before status-JSON writes — copy: does not mkdir
+    -p and fresh checkouts lack reports/ansible-benchmark.
+  - header/assessment/post-remediation msgs updated: restored classes
+    listed as T1; stale "human-escalated" line corrected.
 # ------------------------------------------------------------- safety
 safety: |
   All restored fix tasks keep the #342 gates: disk_needs_fix +
