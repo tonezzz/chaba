@@ -1,0 +1,37 @@
+id: bonus-dividend-season-deep-dive-full-div-ff131c
+title: 'Bonus/dividend season deep-dive: full dividend harvest + ex-date event study at scale'
+column: backlog
+updated: 2026-12-19 16:41
+priority: low
+tags:
+- research
+- trading
+- seasonality
+- thailand
+- dividend
+spec: 'Follow-on to 2026-12-19 bonus exploration (BEN-2588). Pass-1 findings: employee-bonus timing is NOT observable
+  in our data (dividends/*.json = shareholder dividends, not staff bonuses); bonus-month sector test weak (CONSUMER
+  +0.18% diff both halves, FINSEC/DEFENS inconsistent); dividend ex-date pilot n=20 showed CAR[-5,+10] -0.92%/median
+  -1.72% (post-ex drop hint, anecdote-grade).
+
+
+  WORK:
+
+  1. Expand dividends harvest — only ~10/56 UNIVERSE tickers have data/set50_factsheets/dividends/*.json; fetch
+  remaining ~46 via the yahoo chart events=div path used by existing files (fetcher exists? check live/ or write
+  thin fetcher).
+
+  2. Ex-date event study at scale (~2000 events): abnormal return vs ^SET.BK in [-10,+10] window; split cum-div
+  run-up vs post-ex drop vs yield-capture buying; per-year consistency; sector split (high-yield banks vs growth).
+
+  3. Bonus-season month test already done — record verdict, don''t redo. Employee-bonus direct test is NOT possible
+  with current data; document the proxy limitation honestly.
+
+
+  DONE: ex-date event study report (n, CAR by window, hit, per-year) on card + BEN-2588; dividend JSONs committed
+  under data/.'
+ref: OPS-2700
+comms:
+- at: 2026-12-19 16:41
+  from: devin
+  text: card captured via board-api
