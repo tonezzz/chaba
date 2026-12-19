@@ -8174,6 +8174,15 @@ DEVIN_LANE_LEASE_TTL_MAX_S = int(os.environ.get(
     "BOARD_API_DEVIN_LEASE_TTL_MAX_S", "21600"))
 DEVIN_LANE_STATS_DAYS = int(os.environ.get(
     "BOARD_API_DEVIN_STATS_DAYS", "14"))
+# Adaptive effective cap (card devin-lane-adaptive-cap): a NEW
+# rate-limit hold window decays effective_cap one step below the
+# tighter of inflight and the current cap (floor 1), then it climbs
+# back toward DEVIN_LANE_CAP one step per CLEAN_S of brake-free time
+# once the decay window has passed. The static cap stays the ceiling.
+DEVIN_LANE_CAP_DECAY_S = int(os.environ.get(
+    "BOARD_API_DEVIN_CAP_DECAY_S", "18000"))
+DEVIN_LANE_CLEAN_S = int(os.environ.get(
+    "BOARD_API_DEVIN_CLEAN_S", "3600"))
 DEVIN_LANE_MAX_LEASES = 500
 _DEVIN_FAM = "devin"
 
@@ -8267,6 +8276,8 @@ def _devin_lane_reconcile(state: dict, now_ts: float) -> int:
             day["hold_s"] = float(day.get("hold_s") or 0) + max(
                 0.0, until - hold_since)
             brake["hold_since"] = 0
+    state.setdefault("effective_cap", DEVIN_LANE_CAP)
+    _devin_lane_cap_recover(state, now_ts)
     _devin_lane_prune_stats(state)
     return live
 
@@ -8295,6 +8306,57 @@ def _devin_lane_stagger_offset(host: str) -> int:
     return lo + (h % (hi - lo))
 
 
+def _devin_lane_effective_cap(state: dict) -> int:
+    """The adaptive cap persisted in lane state — DEVIN_LANE_CAP
+    until a brake decays it. Missing/corrupt values fall back to the
+    static cap (fail-open toward today's behavior)."""
+    try:
+        return int(state.get("effective_cap"))
+    except (TypeError, ValueError):
+        return DEVIN_LANE_CAP
+
+
+def _devin_lane_cap(state: dict) -> int:
+    """Cap actually enforced by the gate: the static DEVIN_LANE_CAP
+    ceiling layered over the adaptive effective_cap."""
+    return min(DEVIN_LANE_CAP, _devin_lane_effective_cap(state))
+
+
+def _devin_lane_cap_recover(state: dict, now_ts: float) -> None:
+    """Clean-hours recovery for the adaptive cap: once the post-brake
+    decay window (cap_decay_until) has passed with no active brake,
+    effective_cap climbs back toward DEVIN_LANE_CAP one step per
+    DEVIN_LANE_CLEAN_S. Runs inside reconcile so every lane op and
+    the status GET advance it."""
+    if DEVIN_LANE_CAP <= 0 or _devin_lane_brake_active(state, now_ts):
+        return
+    eff = _devin_lane_effective_cap(state)
+    try:
+        decay_until = float(state.get("cap_decay_until") or 0)
+    except (TypeError, ValueError):
+        decay_until = 0.0
+    if eff >= DEVIN_LANE_CAP or decay_until <= 0 or now_ts <= decay_until:
+        if eff >= DEVIN_LANE_CAP and decay_until:
+            state.pop("cap_decay_until", None)
+            state.pop("cap_recover_anchor", None)
+        return
+    try:
+        anchor = float(state.get("cap_recover_anchor") or decay_until)
+    except (TypeError, ValueError):
+        anchor = decay_until
+    anchor = max(anchor, decay_until)
+    clean = max(1, DEVIN_LANE_CLEAN_S)
+    steps = int((now_ts - anchor) // clean)
+    if steps <= 0:
+        return
+    eff = min(DEVIN_LANE_CAP, eff + steps)
+    state["effective_cap"] = eff
+    state["cap_recover_anchor"] = anchor + steps * clean
+    if eff >= DEVIN_LANE_CAP:
+        state.pop("cap_decay_until", None)
+        state.pop("cap_recover_anchor", None)
+
+
 def _devin_lane_gate(state: dict, host: str, now_ts: float,
                      live: int) -> tuple:
     """('', retry_after) when a NEW devin claim may be issued on `host`,
@@ -8312,7 +8374,8 @@ def _devin_lane_gate(state: dict, host: str, now_ts: float,
         eligible = until + _devin_lane_stagger_offset(host)
         if now_ts < eligible:
             return ("stagger", max(1, int(eligible - now_ts)))
-    if DEVIN_LANE_CAP > 0 and live >= DEVIN_LANE_CAP:
+    cap = _devin_lane_cap(state)
+    if cap > 0 and live >= cap:
         return ("cap", 0)
     return ("", 0)
 
@@ -8355,7 +8418,24 @@ def _devin_lane_brake_sync(family: str, ent: dict | None,
         except (TypeError, ValueError):
             until = now_ts + 1800
         if not (old_until > now_ts) or not old_since:
-            # new hold window (first arm, or arm after a lapse)
+            # new hold window (first arm, or arm after a lapse).
+            # Reconcile FIRST: it banks the lapsed window's hold_s and
+            # counts live leases — running it after stamping
+            # hold_since would see hold_since set against the OLD
+            # (lapsed) until and wipe it as already-banked.
+            live = _devin_lane_reconcile(state, now_ts)
+            # adaptive cap decay: a fresh rate-limit hold means the
+            # static cap is still too hot — drop effective_cap one
+            # step below the tighter of inflight and the current cap
+            # (floor 1; repeated brakes keep stepping down) and arm
+            # the clean-hours recovery clock. Extensions of an
+            # active hold do NOT decay again.
+            prev = _devin_lane_effective_cap(state)
+            state["effective_cap"] = max(
+                1, min(live, prev) - 1)
+            decay = max(0, DEVIN_LANE_CAP_DECAY_S)
+            state["cap_decay_until"] = now_ts + decay
+            state["cap_recover_anchor"] = now_ts + decay
             brake["hold_since"] = now_ts
         brake.update({"until": until,
                       "sig": str(ent.get("sig") or "")[:120],
@@ -8427,7 +8507,10 @@ def do_devin_lane(body: dict) -> dict:
     if op == "status":
         _devin_lane_save(state)
         return {"op": "status", "gate": DEVIN_LANE_GATE,
-                "cap": DEVIN_LANE_CAP, "inflight": live,
+                "cap": DEVIN_LANE_CAP,
+                "effective_cap": _devin_lane_cap(state),
+                "cap_decay_until": state.get("cap_decay_until") or 0,
+                "inflight": live,
                 "would_deny": reason, "retry_after_s": retry,
                 "brake": state.get("brake") or {},
                 "stats": {"today": _ict_day(),
@@ -8444,7 +8527,8 @@ def do_devin_lane(body: dict) -> dict:
         _devin_lane_save(state)
         return {"op": "check", "granted": not reason,
                 "reason": reason, "retry_after_s": retry,
-                "inflight": live, "cap": DEVIN_LANE_CAP}
+                "inflight": live, "cap": DEVIN_LANE_CAP,
+                "effective_cap": _devin_lane_cap(state)}
 
     if op == "acquire":
         key = str(body.get("key") or "").strip()[:160]
@@ -8469,7 +8553,8 @@ def do_devin_lane(body: dict) -> dict:
             _devin_lane_save(state)
             return {"op": "acquire", "granted": True,
                     "reason": "refresh", "lease_until": ent["until"],
-                    "inflight": live, "cap": DEVIN_LANE_CAP}
+                    "inflight": live, "cap": DEVIN_LANE_CAP,
+                    "effective_cap": _devin_lane_cap(state)}
         if reason:
             stat = {"rate_limit_hold": "denied_hold",
                     "stagger": "denied_stagger",
@@ -8478,7 +8563,8 @@ def do_devin_lane(body: dict) -> dict:
             _devin_lane_save(state)
             return {"op": "acquire", "granted": False,
                     "reason": reason, "retry_after_s": retry,
-                    "inflight": live, "cap": DEVIN_LANE_CAP}
+                    "inflight": live, "cap": DEVIN_LANE_CAP,
+                    "effective_cap": _devin_lane_cap(state)}
         try:
             ttl = int(body.get("ttl_s") or DEVIN_LANE_LEASE_TTL_S)
         except (TypeError, ValueError):
@@ -8499,7 +8585,8 @@ def do_devin_lane(body: dict) -> dict:
         _devin_lane_save(state)
         return {"op": "acquire", "granted": True,
                 "lease_until": now_ts + ttl,
-                "inflight": live + 1, "cap": DEVIN_LANE_CAP}
+                "inflight": live + 1, "cap": DEVIN_LANE_CAP,
+                "effective_cap": _devin_lane_cap(state)}
 
     if op == "release":
         key = str(body.get("key") or "").strip()[:160]
@@ -9385,7 +9472,11 @@ class H(BaseHTTPRequestHandler):
                         state, host or "?", now_ts, live)
                     _devin_lane_save(state)
                     res = {"op": "status", "gate": DEVIN_LANE_GATE,
-                           "cap": DEVIN_LANE_CAP, "inflight": live,
+                           "cap": DEVIN_LANE_CAP,
+                           "effective_cap": _devin_lane_cap(state),
+                           "cap_decay_until":
+                               state.get("cap_decay_until") or 0,
+                           "inflight": live,
                            "would_deny": reason,
                            "retry_after_s": retry,
                            "brake": state.get("brake") or {},
