@@ -1,0 +1,43 @@
+id: lab-cataloged-events-batch
+title: 'Pipeline batch: 4 cataloged-not-studied event classes (rights_issue, shareholder_meeting, political_protest,
+  political_event)'
+column: backlog
+updated: 2026-12-19 18:17
+brief: 'OPS-2705 framework landed — these 4 classes are already in the event store but never scored. Pure pipeline-config
+  runs: prereg -> CAR -> era-split -> placebo -> verdict. Near-zero harvest cost.'
+priority: medium
+tags:
+- lab,trading,event-study,pipeline
+spec: 'Tony-approved (chat 2026-12-19). Run research/event_pipeline.py on the 4 cataloged-not-studied classes from
+  docs/ssot/generated/event-coverage.yml: rights_issue, shareholder_meeting, political_protest, political_event.
+
+
+  Data already in experiments/event-store/ (imported from prior catalogs) — verify slice counts first; if a class
+  has <30 events report thin-n honestly rather than forcing stats.
+
+
+  Per class: prereg yml -> CAR [-1,+1]/[-1,+5]/[-1,+21] vs matched placebo (same-sector same-era) -> era-split ->
+  verdict {NULL,MONITOR,KILL,PROMOTE}. Update docs/ssot/event-taxonomy.yml rows + regenerate coverage matrix (scripts/event-coverage.py)
+  in the same commit.
+
+
+  Classes are independent — if one class''s slice is empty/malformed, skip it and report why; don''t block the other
+  three.
+
+
+  Done-when: per-class verdicts in docs/reports/event-batch-cataloged-<date>.md; taxonomy rows updated; coverage
+  matrix regenerated; all NULLs reported as honestly as survivors.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797679035
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-19 18:17
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-19 18:17
+  from: tony
+  text: card captured via board-api
+ref: OPS-2720
