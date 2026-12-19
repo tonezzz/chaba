@@ -4,6 +4,20 @@ chaba_repo_path: ~/CascadeProjects/chaba-tony-dell
 ssh_push_repo_path: ~/CascadeProjects/chaba-tony-dell
 runner_cap: 1
 runner_max_load_pc: 0.7
+# Netdata streaming chart filter (live since 2026-12-16, card
+# ansible-declare-session-ops-changes): app.*/user.*/usergroup.*/
+# systemdunits_*/prometheus_*/chrony_*/redis_* were ~62% of streamed
+# charts and netdata burned ~78% CPU serializing the firehose to the
+# tony-omen parent. Managed by playbooks/netdata-streaming.yml —
+# do not hand-edit /etc/netdata/stream.conf.
+netdata_send_charts_matching: '!app.* !user.* !usergroup.* !systemdunits_* !prometheus_* !chrony_* !redis_* *'
+# board-api devin-lane static cap — 3 is the cap=3 trial value live
+# since 2026-12-18 (focus session devin-macbook-trading-lifecycle);
+# verdict pending ~2026-12-20 — revert to 2 if rate_limits>5/day or
+# hold_s accumulates. Managed by playbooks/board-api-devin-cap.yml;
+# card devin-lane-adaptive-cap (DEV-0096) layers an effective_cap
+# decay under this static ceiling.
+board_api_devin_cap: 3
 secrets_slots:
 - name: dob.txt
   format: raw

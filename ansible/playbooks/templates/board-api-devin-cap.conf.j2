@@ -1,0 +1,9 @@
+# Managed by chaba/ansible (playbooks/board-api-devin-cap.yml). Do not edit on host.
+# Static devin-lane concurrency ceiling for board-api. Value comes from
+# host_vars/<host>/vars.yml `board_api_devin_cap` (idc03=3 — cap=3 trial
+# live since 2026-12-18, verdict pending ~2026-12-20; revert to 2 on
+# rate_limits>5/day or sustained hold_s). Card devin-lane-adaptive-cap
+# (DEV-0096) layers an effective_cap decay/recovery UNDER this static
+# ceiling — keep this file as the static bound it decays from.
+[Service]
+Environment=BOARD_API_DEVIN_CAP={{ board_api_devin_cap | default(2) }}
