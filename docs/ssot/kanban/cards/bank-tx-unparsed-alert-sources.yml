@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
 column: review
-updated: 2026-12-19 02:04
+updated: 2026-12-19 08:46
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -110,6 +110,13 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691219-014224-three-alert-jsonl-sources-on-t:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-19 08:46
+  from: tony
+  text: 'answered txns-schema-has-no-currency-column-and-t-64b431: Add currency TEXT column (default THB) via guarded
+    ALTER — honest model, consumers filter/group by it'
+- at: 2026-12-19 08:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -131,7 +138,7 @@ requests:
 - id: txns-schema-has-no-currency-column-and-t-64b431
   ask: 'txns schema has no currency column and the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR;
     PayPal: USD/THB/EUR/JPY). How should currency be carried?'
-  status: open
+  status: answered
   at: 2026-12-19 01:48
   from: devin
   options:
@@ -141,6 +148,7 @@ requests:
   - Store native amount, no currency marker — simplest, amounts silently mix
   suggested: Add currency TEXT column (default THB) via guarded ALTER — honest model, consumers filter/group by
     it
+  answer: Add currency TEXT column (default THB) via guarded ALTER — honest model, consumers filter/group by it
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/25691219-014224-three-alert-jsonl-sources-on-t: 2 commit(s) conflict with
     origin/master in chaba — conflicted paths: tests/ops/test_bank_tx_index.py. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691219-014224-three-alert-jsonl-sources-on-t
@@ -160,3 +168,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
+awaiting_action: true
