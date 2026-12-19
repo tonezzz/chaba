@@ -1,0 +1,73 @@
+id: lab-anomaly-sweep
+title: 'Anomaly sweep: ~12 cheap structural hypotheses on existing SET/XAU/THB history, batch pre-registered vs
+  placebo'
+column: backlog
+updated: 2026-12-19 12:19
+brief: 'Probe for luck efficiently: one dispatch tests ~12 untested anomaly classes on data we already have. Survivors
+  get promotion path; all results documented.'
+priority: medium
+tags:
+- lab,trading,anomaly
+spec: 'Tony: ''we have lots of history data, what speculations haven''t we crossed? happy with system, probing for
+  luck.'' Batch design — ONE dispatch, MANY hypotheses, all pre-registered BEFORE scoring, same era-matched placebo
+  machinery (OPS-0077 design), all results reported.
+
+
+  DATA (verified local 2026-12-19): SET index 2000+, SET50 2001+, SET100 2005+ (note: 60d hole Oct-Dec 2005 — exclude
+  or document), XAUUSD 2011+, USDTHB 2014+, foreign-trade monthly 1995+, set_stocks 67 tickers, set_constituents_pit.csv
+  + set_index_reviews/ (index inclusion data EXISTS).
+
+
+  HYPOTHESES (pre-register each, report ALL):
+
+  1. SHORT-TERM REVERSAL: 5d/21d loser decile -> next 5d/21d excess vs SET (retail overreaction prior).
+
+  2. 52-WEEK-HIGH MOMENTUM: distance-to-52wh high -> next 21d returns (George-Hwang prior).
+
+  3. TURN-OF-MONTH: last-1 + first-3 trading days vs rest (institutional flow calendar).
+
+  4. DAY-OF-WEEK: mean return by weekday, TH market.
+
+  5. MAX/LOTTERY: past-21d max daily return -> next 21d (distinct from lowvol factor — event-level lottery).
+
+  6. POST-CRASH DRIFT: after >15% drawdown from 6m high, next 20/60d excess (1973/97/2008/2020 in sample).
+
+  7. INDEX-INCLUSION EFFECT: stocks added to SET50/SET100 -> [−5,+20] CARs vs SET (we have review dates + constituents_pit).
+
+  8. SET-SEASONALITY: Apr-May (Songkran) + Oct (fiscal-year start) monthly dummies vs other months.
+
+  9. US->SET LEAD-LAG: SPX daily ret -> SET next-day open gap / same-day ret (use SPY or ^GSPC from us_prices panel).
+
+  10. XAU SEASONALITY: monthly XAU returns by calendar month (Dec-Jan hypothesis from earlier screen — proper backtest
+  now).
+
+  11. USDTHB BOT-CYCLE: USDTHB returns in 21d pre/post MPC dates vs other days.
+
+  12. VOLUME-ANOMALY: |ret|/volume spike days -> next-day reversal (informed vs noise split by sign).
+
+
+  METHOD: reuse experiments/fdi-sector-impact/backtest.py + placebo anchors; for cross-sectional ones (1,2,5) basket-sort
+  portfolios; report effect size, n, p vs placebo, era split. Cost model where tradeable.
+
+
+  Done-when: sweep report docs/reports/anomaly-sweep-<date>.md with scorecard table (12 rows x {effect, n, p_placebo,
+  era-stability}); survivors (p<0.05 AND era-consistent) -> idea-register entries + optional promotion card; explicit
+  NULL list so nothing re-treads.
+
+
+  Constraints: pandas .venv; pre-register in research/anomaly_sweep.yml committed BEFORE scoring run; handle SET100
+  2005 hole; survivorship caveat on set_stocks universe.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797657559
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 12:19
+  from: chaba
+  text: classified as devin (fallback conf 0.44)
+- at: 2026-12-19 12:19
+  from: tony
+  text: card captured via board-api
+ref: OPS-2656
