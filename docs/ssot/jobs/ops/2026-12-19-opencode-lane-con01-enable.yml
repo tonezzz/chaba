@@ -1,0 +1,114 @@
+title: "opencode-lane-enable-opencode-lanes-1-on-16be2f — OPENCODE_LANES=1 on con01 (partial: flag live, claims still gated)"
+date: 2026-12-19
+dispatch: 25691219-232742-why-idc02-is-the-only-host-wit
+card: opencode-lane-enable-opencode-lanes-1-on-16be2f
+ref: KNB-2727
+
+problem: |
+  idc02 was the only fleet host with OPENCODE_LANES=1, so every
+  executor=opencode (free_lane/paid_frontier staged) card serialized
+  through one runner while the devin lane rate-limited. Card asked to
+  enable the flag on a second host, con01 first (Tony decision
+  2026-12-19 18:55 — con01 already had opencode bin + opencode.json +
+  JEV_LANE=1).
+
+finding: |
+  The flag alone does NOT create free-lane capacity — the staged
+  opencode window is pinned to idc02 at four independent layers, and
+  con01's lane stage is S0:
+
+  1. Queue staging (scripts/board/dispatch_repos.py):
+     STAGED_LANE_HOST="idc02" — _lane_envelope_plan writes
+     action.target_host=idc02 AND lane_envelope.target_host=idc02;
+     lane_envelope_queue_staged's signature requires both pins;
+     foreign host pins refuse staging ("foreign-host-pin").
+  2. Claim gate (scripts/board/runner-agent.py _claimable):
+     action.target_host canon must equal _host_key() — con01 declines
+     every queue-staged card before executor checks.
+  3. Start gate (prepare_profile_dispatch): hard
+     `HOST != "idc02"` -> ValueError "staged dispatch currently admits
+     only unattended idc02 read-only reports"; expected.target_host
+     must equal HOST.
+  4. Per-host lane stage (scripts/devnest/lane_gate.py): stage.json
+     lives at ~/.local/state/opencode-lane/ PER HOST. idc02 sits at
+     S3; con01 has no stage.json -> defaults S0 (shadow_replay only).
+     Staged envelopes floor at S1 but effectively need S3 (S1 demands
+     supervised runs, S2 demands independent_devin verifiers — both
+     deny unattended lane envelopes; _staged_lane_defer's transient
+     list names exactly these).
+  5. Profile layer: paid-frontier-report profile.yml carries
+     target_host.allowed: [idc02] ("the one qualified
+     staged-dispatch host"); ops-readonly/ssot-research/
+     storage-dryrun have allowed: [] (host-agnostic).
+
+  Latent bug found while tracing: _staged_lane_defer (the OPS-1925
+  "no attempt burned" probe) is only consulted inside
+  executor_defer_reason — the board-note path that runs ONLY when
+  claimable() already returned "". claimable() itself never probes
+  lane admission, so a staged envelope whose lane can't admit IS
+  claimed and burns an attempt at admit() inside the unit (attempts
+  increments at /action claim, board-api.py:2856). The 2026-12-08
+  wrong_stage burn class is still reachable on idc02 today.
+
+change: |
+  Deployed (the card's explicit mechanism — safe, reversible, and
+  required groundwork for con01's lane promotion which needs
+  OPENCODE_LANES=1 at S1+):
+  - ansible/playbooks/runner-lane.yml — NEW generic lane drop-in
+    manager modeled on runner-cap.yml: host_vars
+    runner_lane_dropins {file.conf: [ENV=val,...]} ->
+    ~/.config/systemd/user/runner-agent.service.d/<file>.conf,
+    OPENCODE_LANES=1 preflight asserts an opencode binary resolves,
+    handler daemon-reloads AND restarts (Environment= needs restart).
+    NOTE: play vars beat host_vars — no play-level default for
+    runner_lane_dropins or the host declaration is clobbered.
+  - ansible/inventory/host_vars/con01/vars.yml — declares
+    runner_lane_dropins.opencode-lane.conf =
+    [OPENCODE_LANES=1, OPENCODE_BIN=%h/.opencode/bin/opencode].
+  - con01 LIVE (verified): drop-in written, `systemctl --user show
+    runner-agent.service -p Environment` carries OPENCODE_LANES=1 +
+    OPENCODE_BIN=/home/tony/.opencode/bin/opencode; unit
+    Result=success, timer ~60s cadence; ansible --check re-run
+    idempotent (changed=0).
+  - kanban-dispatch.service needs NO mirrored env — it explicitly
+    skips staged lane_envelopes as opencode-bound
+    (kanban-dispatch.py:1930-1935).
+  - docs/ssot/infrastructure/ssot.audit.hosts.yml — con01
+    runner-agent.service note updated (OPENCODE_LANES=1 live, INERT
+    pending pool change + promotion).
+  - ansible/playbooks/vars/nesttools-surfaces.yml — comment records
+    con01 opencode.json mcp:[] stays undeclared (lane renders
+    worktree-local configs; the global mcp section is only for
+    opencode-serve/interactive use — join hosts list only if that
+    surface is wanted).
+
+  Follow-up cards filed (see card comms):
+  - staged-window host pool: make STAGED_LANE_HOST a pool
+    ({idc02, con01, ...}), drop/relax the action.target_host queue
+    pin, rebind lane_envelope.target_host=HOST at claim/start,
+    generalize prepare_profile_dispatch's HOST gate, pool-aware
+    _staged_lane_defer + MOVE the probe into _claimable (fixes the
+    latent burn), update paid-frontier-report target_host.allowed,
+    test updates across tests/board + tests/devnest.
+  - con01 opencode-lane promotion S0->S3: the qualification program
+    (S0 shadow_replay -> S1 supervised canary -> S2 pilot -> S3
+    sampled production) per evals/opencode-lane/PROCEDURE.md —
+    operator-gated, cannot be shortcut by copying idc02's stage.json
+    (falsifies the promotion ledger).
+
+verification: |
+  - ansible-playbook playbooks/runner-lane.yml --check --diff
+    --limit con01  -> clean diff, only opencode-lane.conf
+  - ansible-playbook playbooks/runner-lane.yml --limit con01 -> ok=6
+    changed=2 (file + handler restart)
+  - ssh con01: systemctl --user show runner-agent.service
+    -p Environment -> OPENCODE_LANES=1, OPENCODE_BIN=/home/tony/.opencode/bin/opencode
+  - re-run --check -> changed=0 (idempotent)
+  - Consumer proof (queued free_lane card claims on con01): NOT
+    possible — see finding; spec_coverage marks it not-done.
+
+rollback: |
+  Remove the host_vars runner_lane_dropins block (or the file) and
+  delete ~/.config/systemd/user/runner-agent.service.d/opencode-lane.conf
+  on con01 + `systemctl --user daemon-reload`. The flag is inert
+  today, so rollback is cosmetic — no claims depend on it.
