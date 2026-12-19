@@ -1,0 +1,87 @@
+id: lab-gold-book-recovery-study
+title: 'Gold book recovery analysis: 51BG at -18% — floor-trigger map, THB-vs-USD basis, lot-level treatment, regime
+  hold/wait'
+column: backlog
+updated: 2026-12-19 12:03
+brief: 'The real book is the biggest unexplored surface: 51 BG, cost ,116.51/BG, USD/BG ,738, below floor, sell_window
+  off. Study the recovery path — not anomaly hunting, actual money.'
+priority: high
+tags:
+- lab,trading,gold,book
+spec: 'Tony-approved (chat 2026-12-19): ''the book is the biggest unexplored surface — 51BG at -18%, below floor.''
+  Deliverable is ANALYSIS+ADVISORY, not trades.
+
+
+  POSITION FACTS (verified 2026-12-19 via tony-dell ~/gold-eval/gold_position.json):
+
+  - 51.00 BG held, 23 lots, avg cost ,116.51/BG (~07.9k cost)
+
+  - Current USD/BG ,738 -> ~8.6k / ~3.03M THB at USD/THB 34.19 -> -18%
+
+  - floor_thb_bg = 60,750 THB/BG; current XAU-THB ฿59,421/BG -> BELOW floor
+
+  - sell_window: off, regime: neutral, armed: true (watch_state.json, watch.py 30min on tony-dell)
+
+  - Proceeds history: Dec sells +2.9% vs recent cost, converted THB ~33.97; usd_lots EMPTY (THB-direct settlement)
+
+  - Old 46 BG carry ~,902-2,116 cost; recent 5BG @1837.74 still held
+
+
+  DATA/SCRIPTS (tony-dell ~/gold-eval + repo experiments/gold-thb-usd-causality/live/):
+
+  - gold_position.json (lots w/ per-lot cost evidence), watch_state.json, trades.jsonl, ylg_email_events.jsonl,
+  ylg_ledger.jsonl
+
+  - live/: watch.py (sell_window/floor/zone/regime mechanics — READ to understand trigger logic), costbasis.py,
+  paper_trade.py (SPIKE threshold), forecast_ledger.py, my_gold.py
+
+  - price data: data/xau_usd.csv, usd_thb.csv, xau_thb derivable; regime_map.py, eval_*.py history
+
+
+  QUESTIONS (pre-register answers, advisory framing only):
+
+  1. FLOOR MAP: at what XAU/USD-BG/THB combos does floor trigger fire? Grid the (XAU, USDTHB) plane -> floor_thb
+  line; mark current position, distance to trigger in % terms per leg. Which leg moves the needle — gold USD or
+  THB?
+
+  2. BASIS SPLIT: THB-basis P&L vs USD-basis P&L diverge (cost was USD/BG, proceeds settled THB). Quantify: at what
+  USDTHB does THB-basis break even vs USD-basis? Does baht weakness hurt or help recovery?
+
+  3. LOT-LEVEL: 23 lots at different costs/dates — which are deepest underwater, which near breakeven; does lot-level
+  treatment (e.g., sell-high-cost-basis-first vs LIFO) change recovery math? NOTE: this is ANALYSIS of options,
+  not sell instructions — floor/sell_window mechanics stay Tony''s call.
+
+  4. REGIME HOLD/WAIT: given regime=neutral + sell_window=off + below floor — what does the existing machinery say
+  should happen at various XAU paths (re-run eval_mtf/regime_map scenarios or use watch.py logic directly)? Is ''do
+  nothing'' the mechanically-correct state?
+
+  5. SCENARIOS: table of XAU {3600,3700,3800,4000,4140} x USDTHB {33.5,34.19,35.0} -> position value, P&L vs cost,
+  floor distance. Include the RBA-sale context (,140 avg sale — would we want to sell INTO that level if it returns?).
+
+
+  DELIVERABLE: docs/reports/gold-book-recovery-2026-12-19.md + advisory section proposal for My-Gold-Portfolio page
+  (do NOT auto-post — draft text in report for review). Update gold_position.json note ONLY if asked — position
+  file is sync-owned, do not edit.
+
+
+  Constraints: READ-ONLY on position/state files; no trades, no orders, no auto-posts; pandas .venv for any series
+  work; cite watch.py trigger logic verbatim where it decides an answer.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797656624
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 12:03
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 12:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+ref: OPS-2652
