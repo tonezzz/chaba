@@ -1,0 +1,65 @@
+id: board2-panel-ui
+title: 'Board2 webui: adopt panel-UI layout (side panel detail, dockable bands)'
+column: backlog
+updated: 2026-12-19 09:28
+brief: 'Rework stacks/web/public/apps/board2/index.html from stacked full-width bands + centered modal into a panel-based
+  UI: card detail becomes a resizable right-side panel (board stays visible), Needs-Tony and Cycle-control become
+  collapsible dock panels, ticker becomes a collapsible bottom drawer.'
+priority: medium
+program: chaba-ci
+tags:
+- webui
+- board2
+spec: 'Source: Tony chat 2026-12-19 — "suggest how we improve our webui using panel ui" → approved carding.
+
+
+  File: stacks/web/public/apps/board2/index.html (single-file vanilla JS + Tailwind CDN; no build step; served as
+  /apps/board2/).
+
+
+  Current layout (all stacked, vertical space consumed):
+
+  - nav bar → #needs-you band → #control (cycle pane, red) → #board columns → #overlay centered modal → #ticker
+  fixed bottom 26px.
+
+
+  Panel-UI target, in recommended order:
+
+
+  1. Side panel for card detail (biggest win): replace #overlay modal with right-docked resizable panel. Board stays
+  visible; keep #card= hash deep-link, Esc + backdrop close, scroll/comment preservation across 10s poll re-renders
+  (renderModal already preserves .mv/.cm state — port to panel).
+
+  2. Dockable inspector: #needs-you and #control become collapsible dock panels (right rail / bottom drawer) instead
+  of stacked full-width bands. Reuse existing collapse persistence pattern (b2-ny-collapsed, b2-cp-open → add b2-panel-*
+  keys).
+
+  3. Resizable split: drag-divider between board and side panel; persist width in localStorage like b2-density/b2-cols.
+  @media (max-width:860px) fallback to full-width overlay (existing modal CSS is the fallback).
+
+  4. Panel chrome consistency: every panel gets col-head-style header (title + count + ▾/▸ caret); reuse .col/.col-head/.collapsed
+  patterns — no new UI language.
+
+  5. Ticker → collapsible bottom drawer tab.
+
+  6. Keyboard nav: j/k between cards, Enter opens panel, Esc closes.
+
+
+  Constraints:
+
+  - Vanilla JS only, no framework; match existing style (delegated document click listener survives innerHTML re-renders
+  — keep that pattern, do NOT reintroduce per-element onclick).
+
+  - board-api endpoints unchanged (/action, /respond, /comment, /cards GET).
+
+  - Verify on mn-ha-dev before promoting (AGENTS.md); dashboard config = live websocket mutation + sync-ssot-from-live.sh
+  after any live change.
+
+
+  Done when: card detail opens as side panel on desktop, bands dock/collapse, widths persist across reload, mobile
+  fallback intact, board functions (drag-move, needs-you answers, cycle control) verified on mn-ha-dev.'
+ref: KNB-1738
+comms:
+- at: 2026-12-19 09:28
+  from: tony
+  text: card captured via board-api
