@@ -6575,6 +6575,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     feed returns announcement items (TTB id 107189201 probe). Install:
     render-jobs.py --host tony_dell --ids buyback-watch --install after
     merge + repo-sync on tony-dell.'
+- id: set50-review-watch
+  name: SET50/SET100 index-review watcher — roster diff + runup CAR cohort (BEN-2588)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 09:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/xvfb-run -a %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python %h/CascadeProjects/chaba/experiments/event-set50-review-th/live/set50_review_watch.py
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+    SET50_WATCH_CARD: BEN-2588
+  condition_path: '%h/CascadeProjects/chaba/experiments/event-set50-review-th/live/set50_review_watch.py'
+  note: 'BEN-2588 event-study program — operationalizes the
+    KEEP-grade SET50-review runup signal (event-set50-review-th
+    analyze_ann: paired added-minus-dropped +5.05% announcement->
+    effective, 79% hit, n=24) as a live paper-test cohort. Daily
+    09:00; page poll gated to publication windows (Dec/Jun ICT —
+    rosters publish ~2wk before Jan/Jul effective dates), CAR
+    tracking runs daily while events are open. Detection: warmed
+    Chrome via primary_source_feeds (www.set.or.th is
+    Incapsula-walled; media.set.or.th file host is open) -> diff
+    doc links on constituents-list-set50-set100 page vs seen set ->
+    download PDF/XLS -> parse_set_index_reviews -> append
+    rosters.jsonl -> diff vs prior roster -> ~/gold-eval/forecast/
+    set50_review_live/events.jsonl. CARs vs set.csv index at
+    study windows (pre10/day0/m5p5/m5p10/m5p20/m5p60) + runup
+    (announcement->effective-1) + posteff_cum; new events post
+    /comment to BEN-2588. First event seeded manually:
+    SETREV-2027H1 published 2026-12-15 effective 2027-01-01
+    (SET50 +CBG/CENTEL/IRPC/KCE/SPRC -LH/MRDIYT/OSP/TIDLOR/TLI).
+    Install: render-jobs.py --host tony_dell --ids
+    set50-review-watch --install after merge + repo-sync on
+    tony-dell.'
 - id: set-sector-paper
   name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware + flat-gold OOS)
   host: tony_dell
