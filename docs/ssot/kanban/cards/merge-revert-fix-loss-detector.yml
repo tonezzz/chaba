@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
-column: doing
-updated: 2026-12-19 18:17
+column: backlog
+updated: 2026-12-19 18:18
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -60,17 +60,24 @@ comms:
     and its rebase-merge resolution took the branch side. Not a merge-algorithm bug: any branch touching ssot.jobs.yml
     from a pre-fix base reverts the fix on rebase. Re-applied as 97f98eeee04. Durable options: (a) merge driver
     for ssot.jobs.yml like card-union (line-level union won''t '
+- at: 2026-12-19 18:18
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797678767
+  status: queued
+  queued_at: 1797679134
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-omen
   repo: chaba
   attempts: 1
-  task_id: 20261219-181446-detect-when-a-merge-commit-rev
+  result: 'exit=1 evin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
+    | devin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Consumed 3.200s CPU time over 3.512s wall
+    clock time, 189.5M memory peak.'
+  last_failure: 'exit=1 evin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Failed with result ''exit-code''.
+    | devin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Consumed 3.200s CPU time over 3.512s wall
+    clock time, 189.5M memory peak.'
 claim:
   since: 2026-12-19 18:13
-  session: 20261219-181446-detect-when-a-merge-commit-rev
