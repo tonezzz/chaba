@@ -1,9 +1,9 @@
 id: lab-database-catalog
 title: 'Database-tier catalog: MDDB collections, postgres schemas, sqlite/JSONL stores — schema+freshness index
   beyond file paths'
-column: doing
+column: review
 spec_verified: '2026-12-19'
-updated: 2026-12-19 16:55
+updated: 2026-12-19 17:01
 brief: 'Tony: ''catalog our database efficiently.'' OPS-1731 cataloged 80 file/API stores; databases need a deeper
   tier: collections, tables, schemas, row counts, write cadence, consumers.'
 priority: medium
@@ -53,7 +53,7 @@ spec: 'Follow-up to lab-data-asset-catalog (OPS-1731 -> docs/ssot/generated/data
   unreachable engines listed not silent; spot-check 3 collections'' doc counts vs live query.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797667594
   task_class: summary
   executor: devin
@@ -65,6 +65,9 @@ action:
   lane: free_lane
   runner: tony-dell
   task_id: 25691219-164621-follow-up-to-lab-data-asset-ca
+  result: 'exit=0 hub/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691219-164621-follow-up-to-lab-data-asset-ca.service:
+    Consumed 2min 31.831s CPU time over 9min 12.996s wall clock time, 1.4G memory peak, 53.2M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-19 12:19
   from: chaba
@@ -176,8 +179,33 @@ comms:
     psql (chaba/trade DBs, per-table rows+last_write), yomi/bank-harvest/gold-eval/news/sqlite/HA stores local+ssh.
     Canonical flags set: bank-harvest->tony-dell (macbook stale replica), yomi->idc03 (dell leftover stale), gold-eval->tony-dell,
     news_candidates+fdi catalog+set_stocks->idc'
+- at: 2026-12-19 17:01
+  from: tony-dell
+  text: 'finished (ok): exit=0 hub/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691219-164621-follow-up-to-lab-dat'
+- at: 2026-12-19 17:01
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 17:01
+  from: chaba
+  text: pushed dispatch/25691219-164621-follow-up-to-lab-data-asset-ca to origin
+- at: 2026-12-19 17:01
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 17:01
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 17:01
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 17:01
+  from: chaba
+  text: auto-merged 6ff5d457 (dispatch/25691219-164621-follow-up-to-lab-data-asset-ca) → origin/master
+- at: 2026-12-19 17:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-164621-follow-up-to-lab-data-asset-ca,
+    branch dispatch/25691219-164621-follow-up-to-lab-data-asset-ca'
 ref: OPS-2658
 claim:
   since: 2026-12-19 16:45
-  session: 25691219-164621-follow-up-to-lab-data-asset-ca
 review_kind: verify
