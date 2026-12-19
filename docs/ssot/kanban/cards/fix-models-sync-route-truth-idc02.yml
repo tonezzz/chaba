@@ -1,0 +1,36 @@
+id: fix-models-sync-route-truth-idc02
+title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
+column: backlog
+updated: 2026-12-19 17:53
+brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
+  as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
+  MEM-1879 migration; no litellm.service on idc03). Today''s S2 pilot commit 7c603dcd505 added or-claude-haiku-5.5
+  to 5 profile allowlists — the route exists in stacks/idc02/litellm/config.yaml (live) but NOT idc03''s stale copy
+  -> profile_route_missing x5 -> breaking -> chronic pins on idc03/idc02/tony-dell/con01 since 2026-12-18.'
+priority: high
+tags:
+- ops
+- litellm
+spec: 'FIX: in docs/ssot/infrastructure/ssot.jobs.yml, the 5 opencode-models-sync entries (hosts idc02, tony_dell,
+  idc03, con01, tony_omen — ~lines 2192-2270) change --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml
+  -> stacks/idc02/litellm/config.yaml, and update each note''s ''Route truth'' wording (truth = the host that actually
+  serves litellm = idc02 post MEM-1879). THEN: audit ALL other ssot.jobs.yml exec lines still referencing stacks/idc03/litellm/config.yaml
+  — the 15:40 fix d7d3a0e2514 covered some jobs; grep for remaining stale refs (verify-opencode-models, free-models-feed,
+  ollama-catalog-check were named in that fix — confirm they now read idc02 or are otherwise correct). If any job
+  legitimately needs idc03-specific config, leave it and comment why.
+
+  DEPLOY: render-jobs.py --host <each of 5 hosts> --ids opencode-models-sync --install (or jobs-units-converge per
+  host-hygiene rules); verify next tick rc=0 on at least idc03 + idc02 (journalctl --user -u opencode-models-sync.service).
+  The job-chronic-opencode-models-sync-* pins auto-close on recovery — confirm.
+
+  DONE-WHEN: sync green on all 5 hosts, no profile_route_missing for or-claude-haiku-5.5, zero remaining stale idc03-litellm-config
+  refs unless justified, pins recovering.'
+ref: OPS-2710
+comms:
+- at: 2026-12-19 17:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
