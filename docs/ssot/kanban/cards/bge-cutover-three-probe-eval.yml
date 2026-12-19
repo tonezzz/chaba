@@ -1,7 +1,7 @@
 id: bge-cutover-three-probe-eval
 title: BGE vs Gemini embed — 3 cheap probes before retire/cutover decision on mddb-embed :11028
-column: doing
-updated: 2026-12-19 23:22
+column: review
+updated: 2026-12-19 23:27
 brief: 'Decide the fate of mddb-embed :11028 (idc02, 20.6GB, bge-m3 shadow bank) with fresh evidence: run 3 cheap
   probes, then recommend retire / overflow-lane / cutover.'
 priority: medium
@@ -38,11 +38,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797677550
   runner: tony-dell
   attempts: 1
   task_id: 25691219-231006-context-verified-2026-12-19-em
+  result: 'exit=0 5691219-231006-context-verified-2026-12-19-em/transcript.json | devin-task-25691219-231006-context-verified-2026-12-19-em.service:
+    Consumed 2min 11.433s CPU time over 12min 10.198s wall clock time, 1.7G memory peak, 507.1M memory swap peak.'
+  verified: true
 ref: MEM-2709
 comms:
 - at: 2026-12-19 17:52
@@ -196,7 +199,30 @@ comms:
     :11023 already serves bge-m3 via embed-pool-shim (provider=bge-m3 in /v1/stats; gemini proxy ok_total=2, zero
     embed traffic). Probe1: distilled map recorded MRR .871 passes >=.85 gate but targeted gemini space + artifacts
     lost. Probe2: TEI-GPU impossib'
+- at: 2026-12-19 23:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691219-231006-context-verified-2026-12-19-em/transcript.json | devin-task-25691219-231006-context-verified-2026-'
+- at: 2026-12-19 23:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 23:27
+  from: chaba
+  text: pushed dispatch/25691219-231006-context-verified-2026-12-19-em to origin
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 23:27
+  from: chaba
+  text: auto-merged 159f82c9 (dispatch/25691219-231006-context-verified-2026-12-19-em) → origin/master
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-231006-context-verified-2026-12-19-em,
+    branch dispatch/25691219-231006-context-verified-2026-12-19-em'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 23:09
-  session: 25691219-231006-context-verified-2026-12-19-em
+review_kind: verify
