@@ -150,9 +150,13 @@ def card_warnings(card: dict, today: "date | None" = None) -> list:
     # specs never nag. spec_verified: YYYY-MM-DD stamps the last time a
     # human/agent re-checked the infra references still hold. The door
     # always warns (severity in the registry governs CI, not this path).
+    # Done cards are exempt: a finished card's spec is history, not a
+    # live contract — 389/510 warnings on 2026-12-19 were done-column
+    # noise. A reopened card returns to a live column and re-earns the
+    # check.
     text = "\n".join(str(card.get(k) or "")
                      for k in ("spec", "brief"))
-    if INFRA_RE.search(text):
+    if INFRA_RE.search(text) and str(col) != "done":
         verified = _parse_day(card.get("spec_verified"))
         today = today or date.today()
         stale = verified is None or \
