@@ -1,7 +1,7 @@
 id: ops-jev-lane-con01
 title: Enable JEV_LANE=1 on con01 runner-agent (last host missing lane classification)
 column: doing
-updated: 2026-12-19 11:07
+updated: 2026-12-19 11:08
 priority: medium
 spec: 'Fleet check 2026-12-15: JEV_LANE=1 already set on tony-dell, idc02, idc03, tony-omen, mn01 runner/dispatch
   units. con01 runner-agent.service lacks it — only host gap. Add drop-in ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf
@@ -112,9 +112,14 @@ comms:
     under JEV_LANE=1. No host change needed. Deliverables on dispatch branch: ssot.audit.hosts.yml con01 runner-agent.service
     declaration (declare-verify), job trail docs/ssot/jobs/ops/2026-12-19-jev-lane-con01-verify.yml, dispatch-outcome
     md.'
+- at: 2026-12-19 11:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-110530-fleet-check-2026-12-15-jev-lan no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   sweep:
     stalled_claim: 2026-12-18 08:34
+    stale_running: 2026-12-19 11:08
   type: dispatch
   status: running
   queued_at: 1797645624
