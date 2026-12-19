@@ -1,7 +1,7 @@
 id: ops-lane-model-registration-sync
 title: 'opencode lane: model registration is 3-place manual sync, no preflight check'
 column: backlog
-updated: 2026-12-19 13:56
+updated: 2026-12-19 14:03
 priority: high
 tags:
 - dispatch
@@ -55,6 +55,13 @@ comms:
 - at: 2026-12-19 13:56
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:03
+  from: devin
+  text: 'preflight gap CLOSED in 8f9a447d5f7 (2026-12-19): opencode_profiles.py gained model_route_probe — after
+    admit, before observer prompt, cmd_run probes providers.litellm.models map -> litellm gateway /chat/completions
+    (max_tokens=1) -> upstream. Failures record a wall_s=0 denial metric (routing evidence, never stage evidence)
+    and refuse the run. Catches all three observed dead-ends: provider.no-route, virtual-key 403, dead-key 422.
+    New preflight subcommand for manual checks; verified live on idc02'
 action:
   type: dispatch
   status: queued
