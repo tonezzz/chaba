@@ -8284,6 +8284,49 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     line. Runs under the gold-lab .venv (openpyxl for .xlsx). Install
     after merge + repo-sync: render-jobs.py --host tony_dell --ids
     thai-assets-lab then jobs-units-converge.'
+- id: set-market-expansion
+  name: SET market expansion — mktstat xls + BOT macro + breadth + live API accrual
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:20:00'
+  persistent: true
+  timeout: 20m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_set_market_stats.py || true; python3 live/fetch_bot_macro.py || true; python3 live/derive_set_breadth.py || true; xvfb-run -a .venv/bin/python live/fetch_set_market_live.py || true"
+  note: 'lab-data-expansion-probe (card lab-data-expansion-probe,
+    report docs/reports/data-expansion-probe-2026-12-19.md) — four
+    collectors, all idempotent upserts into experiments/
+    gold-thb-usd-causality/data/ (gitignored):
+    1. fetch_set_market_stats.py — no-auth mktstat xls via
+       weblink.set.or.th -> set_market_stats_monthly.csv (turnover
+       value, market cap, PE/PBV/DY, TRI; SET+mai, monthly+yearly).
+    2. fetch_bot_macro.py — BTWS_STAT rid=223 interest-rate complex
+       (policy rate etc., monthly 2005->, ~4mo publication lag) ->
+       bot_interest_rates_monthly.csv; TPSO CPI OpenAPI (keyless,
+       BE 2546+) -> th_cpi_monthly.csv. GDP not collected (NESDC
+       Akamai-gated, World Bank WAF-blocks fleet egress).
+    3. derive_set_breadth.py — advancers/decliners/unchanged,
+       up/down volume, 252d new highs/lows over the 291 set_pit_stocks
+       panels -> set_breadth_daily.csv (lab-universe breadth; set.or.th
+       has NO historical breadth — API is trailing-only).
+    4. fetch_set_market_live.py — playwright+xvfb warmed-Chrome
+       harvest of the Incapsula-walled /api/set/* surface (same
+       pattern as fetch_set_investor_type.py): five-day index levels
+       + market stats, market info (gainer/loser counts+volumes),
+       index performance (PE/PBV/DY/mcap/EPS), NVDR overview/
+       comparative/method/sector/stock/outstanding, short sales.
+       All snapshot/trailing-only -> forward accrual; shortsales
+       per-day backfill possible within ~6mo window via
+       --backfill-short, nvdr stock/outstanding ~1mo via
+       --backfill-nvdr. NOTE: five-day''s last record can be a
+       non-midnight as-of quote — script filters to T00:00:00
+       trading-day records.
+    Runs 07:20 after thai-assets-lab (06:50, set.csv refresh) and
+    portfolio-morning-advice (07:00). Stdlib for legs 1-3 (system
+    python3), gold-lab .venv for leg 4 (playwright+chrome). Install
+    after merge + repo-sync: jobs-units-converge picks up the
+    generated unit; or render-jobs.py --host tony_dell --ids
+    set-market-expansion then jobs-units-converge.'
 - id: portfolio-morning-advice
   name: Portfolio morning advice — per-asset snapshot -> Education:Portfolio-Morning-Review
   host: tony_dell
