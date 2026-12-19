@@ -1,7 +1,7 @@
 id: ops-data-durability-rsync
 title: 'Data durability: nightly rsync of gitignored research datasets + gold-eval criticals to second host'
 column: doing
-updated: 2026-12-19 09:57
+updated: 2026-12-19 10:04
 brief: Price panels (102MB), news pool (16.7k), MOC series, gold_position/watch_state all single-copy gitignored
   per-host. One disk loss = hours of harvest gone. Nightly rsync to second host via ansible.
 priority: medium
@@ -101,6 +101,13 @@ comms:
     (~1.5G), idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}+data (~58M). Replica target: mn01 (idle: load
     0.6, 115G free vs idc02 30G@90%). Pull-model script scripts/data-durability-sync.sh written, additive-only,
     secrets deny-list; job declared in ssot.jobs.yml, units rendered. Starting dry-run on mn01.'
+- at: 2026-12-19 10:04
+  from: devin
+  text: 'DONE (dispatch worktree, commits 7cc7165+a1107e0, not pushed). scripts/data-durability-sync.sh: pull-model
+    rsync ON mn01 -> ~/data-durability/<host>/<path>/, 7 legs covering tony-dell gold-eval+bank-harvest+set-eval+gold-thb-usd-causality/data
+    (~1.6G) and idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}+data (~60M). Additive only, secrets deny-list,
+    status.json+inbox alert. VERIFIED: dry-run 7/7 clean, full run 7/7 rc=0 (1580MiB/4min), 2nd run 5s incremental,
+    sha256 spot-checks match on bo'
 ref: OPS-1737
 claim:
   since: 2026-12-19 09:52
