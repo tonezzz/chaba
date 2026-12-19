@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-19 10:26
+updated: 2026-12-19 11:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,28 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-16 12:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:4
-    — journal: 130 attempt(s), 25 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "ops-health-report",
-    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mddb_er'''
-  req: jhs-idc03-ops-health-report-new-e5
-- at: 2026-12-16 13:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
-    spec | owner ask)) — timer-no-next-elapse — journal: 5 attempt(s), 4 success(es), consec-fail=0'
-  req: jhs-idc03-backlog-spec-enrich-new-e10
-- at: 2026-12-16 13:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
-    not made via the API)) — timer-no-next-elapse — journal: 1982 attempt(s), 1981 success(es), consec-fail=0'
-  req: jhs-idc03-chaba-board-render-new-e30
-- at: 2026-12-16 13:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-pub-outbox-drain (Board publication outbox drain (board-api
-    owned sinks)) — timer-no-next-elapse — journal: 402 attempt(s), 398 success(es), consec-fail=0'
-  req: jhs-idc03-chaba-pub-outbox-drain-new-e3
 - at: 2026-12-16 13:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
@@ -1020,5 +998,26 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-media-inbox-update-kk-rec-e10
+- at: 2026-12-19 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-nag (Chaba nag — repeat pending-decision pushes) — consecutive-failures:3
+    — journal: 71 attempt(s), 58 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "chaba-nag", "service_result":
+    "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 200"}'''
+  req: jhs-idc03-chaba-nag-new-e11
+- at: 2026-12-19 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-cms-wedge-watchdog (mddb-cms wedge watchdog (:11027 health
+    + write-canary probes -> alert + gated auto-restart)) — timer-no-next-elapse — journal: 1050 attempt(s), 1003
+    success(es), consec-fail=2 — last error: ''{"ok": true, "job": "mddb-cms-wedge-watchdog", "service_result":
+    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "md'''
+  req: jhs-idc03-mddb-cms-wedge-watchdog-new-e7
+- at: 2026-12-19 11:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-sync-rec-e21
+- at: 2026-12-19 11:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: merge-sweep — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-merge-sweep-rec-e12
 action:
   status: done
