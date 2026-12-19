@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: doing
-updated: 2026-12-19 21:47
+updated: 2026-12-19 21:52
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -240,6 +240,13 @@ comms:
     on a fast-moving shared file: ssot.jobs.yml ; [merge-revert-fix-loss-detector] primer injected 8 lesson(s):
     [job-chronic-openc; A dispatch that edits files OUTSIDE its worktree (live /home/tony/ansible on idc; Dispatch
     branches go stale fast (kanban-commit every ~15min +'
+- at: 2026-12-19 21:52
+  from: devin
+  text: 'attempt 3 (idc02): prior runs already fixed the underlying reverter (3-way jobs-union driver d476292b1f6
+    + manifest re-render, verified live 19:40). This run builds the spec deliverable — option (c) fix-guard CI check:
+    scripts/ops/fix-guard.py scanning first-parent merges on origin/master for lines added by recent fix commits
+    (ssot.jobs.yml + scripts/ + ansible/, non-generated) that the merge dropped; board reporting via digest card.
+    Verified algorithm against the real incident: merge 9172b0a0ed'
 action:
   type: dispatch
   status: running
