@@ -129,6 +129,77 @@ def test_row_expected_exempts_disabled_status():
     assert not mcp._row_expected({"name": "a", "status": "disabled"})
 
 
+def _devin_ssot():
+    return {
+        "fleet_observation": {"scope_model": {
+            "default": "agent-lanes",
+            "agent_lane_hosts": ["tony_omen", "tony_dell"]}},
+        "servers": {
+            "omen-only": {"scope": ["tony_omen"]},
+            "mn01-omen": {"scope": ["mn01", "tony_omen"]},
+            "both": {"scope": "agent-lanes"},
+            "no-scope": {},
+        },
+    }
+
+
+def _devin_row(surface):
+    return {"name": "x", "agents": ["devin"], "surfaces": {"devin": surface}}
+
+
+def test_row_verdict_devin_unobserved_when_scope_host_down():
+    gmc = mcp._load_gen_mcp_config()
+    ssot = _devin_ssot()
+    row = _devin_row("omen-only")
+    # only tony_dell answered; omen-only is scoped to the dead host
+    assert mcp._row_verdict_devin(
+        row, "devin", {"whatever"}, {"tony_dell"}, ssot, gmc)[0] == "unobserved"
+    # both hosts answered -> verifiable again, still missing
+    assert mcp._row_verdict_devin(
+        row, "devin", {"whatever"},
+        {"tony_dell", "tony_omen"}, ssot, gmc)[0] == "missing"
+    # and observed when the name shows up
+    assert mcp._row_verdict_devin(
+        row, "devin", {"omen_only"},
+        {"tony_dell", "tony_omen"}, ssot, gmc)[0] == "observed"
+
+
+def test_row_verdict_devin_agent_lanes_stays_verifiable():
+    gmc = mcp._load_gen_mcp_config()
+    ssot = _devin_ssot()
+    # agent-lanes scope expects the surface on BOTH hosts — one live
+    # host keeps the row verifiable (union semantics preserved)
+    row = _devin_row("both")
+    assert mcp._row_verdict_devin(
+        row, "devin", {"other"}, {"tony_dell"}, ssot, gmc)[0] == "missing"
+    assert mcp._row_verdict_devin(
+        row, "devin", {"both"}, {"tony_dell"}, ssot, gmc)[0] == "observed"
+
+
+def test_row_verdict_devin_mixed_scope_counts_lane_hosts_only():
+    gmc = mcp._load_gen_mcp_config()
+    ssot = _devin_ssot()
+    # mn01-omen scope includes a non-lane host; within the lane only
+    # tony_omen can satisfy it -> dell answering alone is unobserved
+    row = _devin_row("mn01-omen")
+    assert mcp._row_verdict_devin(
+        row, "devin", {"x"}, {"tony_dell"}, ssot, gmc)[0] == "unobserved"
+    assert mcp._row_verdict_devin(
+        row, "devin", {"mn01_omen"},
+        {"tony_dell", "tony_omen"}, ssot, gmc)[0] == "observed"
+
+
+def test_row_verdict_devin_unknown_surface_defaults_to_all_lane_hosts():
+    gmc = mcp._load_gen_mcp_config()
+    ssot = _devin_ssot()
+    row = _devin_row("no-scope")  # servers entry with no scope key
+    assert mcp._row_verdict_devin(
+        row, "devin", {"x"}, {"tony_dell"}, ssot, gmc)[0] == "missing"
+    row2 = {"name": "y", "agents": ["devin"], "surfaces": {"devin": "ghost"}}
+    assert mcp._row_verdict_devin(
+        row2, "devin", {"x"}, {"tony_dell"}, ssot, gmc)[0] == "missing"
+
+
 def test_ada_mcp_tool_names_reads_decorated_defs():
     text = ('@mcp.tool()\ndef ada_plan(x: str) -> str:\n    ...\n'
             'def helper():\n    pass\n'

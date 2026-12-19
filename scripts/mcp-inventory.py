@@ -22,7 +22,8 @@ Part of the layered reporting standard (docs/ssot/infrastructure/ssot.reports.ym
   Also runs the lane-coverage pass (card nesttools-lane-coverage-metric):
   every ``vocab.agent_lanes`` entry in ssot.tools.yml is compared against
   its live observation surface — devin -> per-host mcp_config.json on the
-  agent-lane hosts, ada-voice/ada-dev/ada-voice-guest -> the production
+  agent-lane hosts (a surface scoped only to hosts that did not answer
+  reports 'unobserved', never missing), ada-voice/ada-dev/ada-voice-guest -> the production
   ada-voice checkout (tools.d manifest + realtime_provider declarations +
   CHABA_ALLOW), ada-ocb -> opencode.json ``ada-control`` bridge hosts +
   ada_mcp.py ``@mcp.tool`` defs, antigravity -> ``agy`` probe (absent =
@@ -48,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import os
 import re
@@ -948,6 +950,73 @@ def _row_verdict(row: dict, lane: str, observed_names) -> tuple[str, list]:
 EXPECTED_ROW_STATUSES = {"active", "operational"}
 
 
+def _load_gen_mcp_config():
+    """generate-mcp-config.py as a module — owns scope_includes_host."""
+    path = REPO / "scripts" / "generate-mcp-config.py"
+    spec = importlib.util.spec_from_file_location("gen_mcp_config", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+def _devin_expected_hosts(value: str, lane_hosts: list, ssot: dict,
+                          gmc) -> set:
+    """agent_lane_hosts where devin surface `value` is expected to exist.
+
+    Scope is declared per server key in ssot.mcp.yml `servers:` — the
+    same resolution generate-mcp-config.py applies when it renders
+    mcp_config.json. A surface with no servers entry (or no scope)
+    defaults to every agent-lane host, preserving the union semantics
+    the metric had before per-host reachability was considered.
+    """
+    cfg = (ssot.get("servers") or {}).get(value)
+    scope = (cfg or {}).get("scope")
+    if scope is None:
+        return set(lane_hosts)
+    return {h for h in lane_hosts
+            if gmc.scope_includes_host(scope, h, ssot)}
+
+
+def _row_verdict_devin(row: dict, lane: str, observed_names,
+                       reachable_hosts: set, ssot: dict,
+                       gmc) -> tuple[str, list]:
+    """_row_verdict for the devin lane, reachability-aware.
+
+    A name candidate whose declared scope expects it ONLY on agent-lane
+    hosts that did not answer this run is unverifiable — it is neither
+    missing nor observed (an offline workstation must not turn its
+    scoped servers into false 'missing' rows; card
+    mcp-devin-lane-coverage, 2026-12-19). When every candidate is
+    unverifiable the row reports 'unobserved' and leaves the coverage
+    denominator.
+    """
+    spec = (row.get("surfaces") or {}).get(lane)
+    cands = surface_candidates(spec)
+    if not cands:
+        return "no-surface", [f"unparseable surface {spec!r}"]
+    observed_n = {norm_tool_name(n) for n in observed_names}
+    lane_hosts = ((observation_config(ssot).get("scope_model") or {})
+                  .get("agent_lane_hosts") or [])
+    missing, verifiable = [], False
+    for kind, value in cands:
+        if kind == "name":
+            expected = _devin_expected_hosts(value, lane_hosts, ssot, gmc)
+            if not (expected & reachable_hosts):
+                continue
+        verifiable = True
+        if kind == "path":
+            ok = _repo_file_exists(value)
+        elif kind == "name":
+            ok = norm_tool_name(value) in observed_n
+        else:
+            ok = False
+        if not ok:
+            missing.append(value)
+    if not verifiable:
+        return "unobserved", []
+    return ("missing" if missing else "observed"), missing
+
+
 def _row_expected(row: dict) -> bool:
     return str(row.get("status") or "active") in EXPECTED_ROW_STATUSES
 
@@ -997,6 +1066,7 @@ def lane_coverage(ssot: dict) -> tuple[dict, list]:
         expected_rows = [r for r in rs if _row_expected(r)]
         entry = {"declared": len(rs), "exempt": exempt, "observed": 0,
                  "coverage_pct": None, "missing": [], "no_surface": [],
+                 "unobserved": [],
                  "status": "no-rows", "hosts": [], "note": ""}
         if not rs:
             entry["note"] = ("no registry rows — router/reserved plane "
@@ -1046,10 +1116,24 @@ def lane_coverage(ssot: dict) -> tuple[dict, list]:
         if isinstance(lane_obs, dict):
             lane_obs = lane_obs.get(lane) or set()
         missing, no_surface, covered = [], [], 0
+        unobserved = []
+        devin_gmc = None
+        reachable_hosts = set()
+        if lane == "devin":
+            reachable_hosts = {
+                h for h, d in (obs.get("per_host") or {}).items()
+                if (d or {}).get("present")}
+            devin_gmc = _load_gen_mcp_config()
         for row in expected_rows:
-            verdict, _evidence = _row_verdict(row, lane, lane_obs)
+            if lane == "devin":
+                verdict, _evidence = _row_verdict_devin(
+                    row, lane, lane_obs, reachable_hosts, ssot, devin_gmc)
+            else:
+                verdict, _evidence = _row_verdict(row, lane, lane_obs)
             if verdict == "observed":
                 covered += 1
+            elif verdict == "unobserved":
+                unobserved.append(row.get("name"))
             elif verdict == "no-surface":
                 no_surface.append(row.get("name"))
                 missing.append(row.get("name"))
@@ -1058,7 +1142,8 @@ def lane_coverage(ssot: dict) -> tuple[dict, list]:
         entry["observed"] = covered
         entry["missing"] = sorted(m for m in missing if m)
         entry["no_surface"] = sorted(n for n in no_surface if n)
-        denom = len(expected_rows)
+        entry["unobserved"] = sorted(n for n in unobserved if n)
+        denom = len(expected_rows) - len(unobserved)
         entry["coverage_pct"] = round(100.0 * covered / denom, 1) \
             if denom else None
         result[lane] = entry
@@ -1072,7 +1157,11 @@ def lane_coverage(ssot: dict) -> tuple[dict, list]:
                 f"({covered}/{denom} expected rows), floor {floor:g}%"
                 + (f"; missing: {', '.join(entry['missing'][:12])}"
                    + (" ..." if len(entry["missing"]) > 12 else "")
-                   if entry["missing"] else ""),
+                   if entry["missing"] else "")
+                + (f"; unobserved (expected hosts unreachable): "
+                   f"{', '.join(entry['unobserved'][:12])}"
+                   + (" ..." if len(entry["unobserved"]) > 12 else "")
+                   if entry.get("unobserved") else ""),
                 entry["missing"], today))
     return result, findings
 
@@ -1200,14 +1289,20 @@ def consolidate(ssot: dict) -> dict:
            f"surface; floor {lane_floor:g}%. Lanes reported "
            "'not-installed'/'no-rows' are excluded from the floor. "
            "Lane coverage is union-across-hosts for multi-host lanes — "
-           "per-host gaps stay visible in the L1 findings above.", "",
+           "per-host gaps stay visible in the L1 findings above. A row "
+           "whose devin surface is scoped only to unreachable agent-lane "
+           "hosts reports 'unobserved' — excluded from the denominator, "
+           "never counted missing.", "",
            "| Lane | Status | Declared | Observed | Coverage | Missing |",
            "|---|---|---:|---:|---:|---|"]
     wiki += ["", "== Lane coverage ==", "",
              "Declared <code>ssot.tools.yml</code> rows vs each agent "
              f"lane's live surface; floor {lane_floor:g}%. Lanes reported "
              "'not-installed'/'no-rows' are excluded from the floor. "
-             "Lane coverage is union-across-hosts for multi-host lanes.", "",
+             "Lane coverage is union-across-hosts for multi-host lanes. "
+             "A devin row scoped only to unreachable agent-lane hosts "
+             "reports 'unobserved' — excluded from the denominator, "
+             "never counted missing.", "",
              '{| class="wikitable"',
              "! Lane !! Status !! Declared !! Observed !! Coverage !! Missing"]
     for lane, e in lanes.items():
@@ -1217,6 +1312,13 @@ def consolidate(ssot: dict) -> dict:
         missing = (", ".join(miss[:10])
                    + (f" +{len(miss) - 10} more" if len(miss) > 10 else "")
                    ) if miss else "—"
+        unobs = e.get("unobserved") or []
+        if unobs:
+            missing += (" (+unobserved: "
+                        + ", ".join(unobs[:6])
+                        + (f" +{len(unobs) - 6} more"
+                           if len(unobs) > 6 else "")
+                        + ")")
         note = f" ({e['note']})" if e.get("note") and \
             e.get("status") in ("not-installed", "no-rows", "unreachable") else ""
         declared = (f"{e['declared']} ({len(e.get('exempt') or [])} exempt)"
