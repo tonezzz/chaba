@@ -1,0 +1,81 @@
+title: job-emit report-plane semantics — emit{jsonl,mddb} + mirror retry
+subtitle: Card job-run-wrapper-marks-successful-jobs-fa-98dc01 — job_ok vs report_ok in the run envelope
+date: 2026-12-19
+card: job-run-wrapper-marks-successful-jobs-fa-98dc01
+
+summary: |
+  2026-12-18 observation (card spec): during the mddb-ops outage,
+  job-runs.jsonl envelopes showed rc=1 / service_result=exit-code with
+  mddb_error set, and job-health sweeps + job-auto-health cards reported
+  failures for jobs whose work had completed. Root cause verified in
+  code: the rc is the JOB PROCESS's own exit — job scripts whose MDDB
+  publish leg fails exit nonzero (e.g. free-models-feed.py returns 1
+  when the board-api /inbox post fails, news-flood-fetch.py tracebacks
+  on a refused /add). job-emit.py itself already never fails a job
+  (exit 0 always, ExecStopPost '-' prefixed), so option (a) "warn-only
+  mddb post in wrapper exit code" was already satisfied — the noise
+  came from per-script exit codes plus the emit sink status living
+  only in the journal line, never in the durable record.
+
+  Implemented options (b) + (c): the envelope now carries an `emit`
+  object separating the job verdict (rc/service_result — unchanged,
+  still the job's own truth) from report-plane status, and the MDDB
+  mirror retries with bounded backoff before degrading.
+
+what_changed:
+  job_emit: |
+    scripts/ops/job-emit.py
+    - emit() reordered: MDDB mirror first (with retry), JSONL append
+      second, so the local per-host record carries the FINAL mddb
+      status — the file the outage evidence cited.
+    - envelope gains `emit`: {"jsonl": "ok"|"error: ..",
+      "mddb": "ok"|"skipped"|"error"|"self"}. The MDDB doc carries
+      emit={"jsonl": "ok", "mddb": "self"} (a landed doc proves its
+      own sink; emit.jsonl is optimistic-at-mirror-time — a jsonl
+      failure after a successful mirror is a double-fault recorded
+      only in the journal line). The JSONL line carries the real
+      final mddb status.
+    - _mirror_mddb_retry(): MDDB_RETRY_DELAYS_S = 0,5,15s default
+      (JOB_EMIT_MIRROR_RETRY_DELAYS env; "0" = single-shot). Total
+      added delay <=20s + 3x15s urlopen timeouts, inside the
+      ExecStopPost budget.
+    - Sinks dict / printed journal line unchanged — "ok" still means
+      emit succeeded; service_result+rc still surface the run verdict
+      (OPS-2231 contract preserved).
+  manifest_doc: |
+    docs/ssot/infrastructure/ssot.jobs.yml — emit_run: description now
+    records the report-plane semantics (warn-only guarantee, emit{}
+    job_ok/report_ok split, retry env knob).
+  tests: |
+    tests/ops/test_job_emit.py — emit-sink degradation test now pins
+    the emit block in the JSONL record; new tests cover mirror retry
+    (flaky _mirror_mddb succeeds on 3rd attempt) and the MDDB doc's
+    emit.mddb="self" marker.
+
+semantics_decision: |
+  Chose (b)+(c) over (a):
+  - (a) was already true for the emit wrapper — the rc=1 noise came
+    from job scripts' own exits when their publish leg failed, which
+    no wrapper-level change can mask without lying about real
+    delivery failures (the MDDB write IS those jobs' deliverable).
+  - (b) gives consumers the durable correlation the outage lacked:
+    emit.mddb=error next to rc!=0 marks infra-correlated failures;
+    emit.mddb=ok next to rc!=0 is a real job failure.
+  - (c) shrinks the transient-failure window so brief mddb restarts
+    don't drop fleet records or degrade envelopes.
+  NOT done (deliberate): suppressing rc!=0 in job-health-sweep /
+  job-run-distill for mddb-correlated failures. The unit failure is
+  real (deliverable not written); the fix is making the correlation
+  visible (emit.mddb), not hiding the verdict. If sweep noise during
+  infra outages still hurts, a follow-up could teach job-run-distill
+  to downgrade emit.mddb=error streaks to a single infra card — left
+  as a possible card, not implemented here.
+
+verify: |
+  python3 -m pytest tests/ops/test_job_emit.py -x -q  # 11 passed
+  Manual: JOB_RUNS_JSONL=/tmp/r.jsonl JOB_EMIT_MIRROR_RETRY_DELAYS=0
+  python3 scripts/ops/job-emit.py --job test --host con01 --kind
+  ansible-run --rc 0 --result run --dry-run   # envelope shape
+  Live check post-merge: next timer fire's job-runs.jsonl line should
+  carry "emit": {"jsonl": "ok", "mddb": "ok"} and the MDDB job-runs
+  doc should carry emit.mddb="self".

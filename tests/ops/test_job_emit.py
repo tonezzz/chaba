@@ -69,6 +69,7 @@ def test_systemctl_not_found_returns_empty(monkeypatch):
 
 def test_emit_sinks_never_raise(monkeypatch, tmp_path):
     monkeypatch.setenv("JOB_RUNS_JSONL", str(tmp_path / "runs.jsonl"))
+    monkeypatch.setattr(je, "MDDB_RETRY_DELAYS_S", (0,))
     monkeypatch.setattr(je, "_mirror_mddb",
                         lambda env: (_ for _ in ()).throw(OSError("down")))
     env = je._envelope_manual("j", "h", {"rc": 0})
@@ -76,6 +77,61 @@ def test_emit_sinks_never_raise(monkeypatch, tmp_path):
     assert out["jsonl"].endswith("runs.jsonl")
     assert "mddb_error" in out  # degraded, not raised
     assert (tmp_path / "runs.jsonl").exists()
+    # the durable record carries the report-plane verdict next to the
+    # job verdict — emit.mddb=error is what correlates rc!=0 runs with
+    # an mddb outage (job-run-wrapper-marks-successful-jobs card)
+    line = json.loads((tmp_path / "runs.jsonl").read_text().splitlines()[-1])
+    assert line["emit"] == {"jsonl": "ok", "mddb": "error"}
+
+
+def test_emit_mddb_ok_and_retry(monkeypatch, tmp_path):
+    monkeypatch.setenv("JOB_RUNS_JSONL", str(tmp_path / "runs.jsonl"))
+    calls = []
+
+    def flaky(env):
+        calls.append(1)
+        if len(calls) < 3:
+            raise OSError("conn refused")
+        return "mddb 200"
+
+    monkeypatch.setattr(je, "MDDB_RETRY_DELAYS_S", (0, 0, 0))
+    monkeypatch.setattr(je.time, "sleep", lambda s: None)
+    monkeypatch.setattr(je, "_mirror_mddb", flaky)
+    env = je._envelope_manual("j", "h", {"rc": 0})
+    out = je.emit(env)
+    assert out["mddb"] == "mddb 200" and len(calls) == 3
+    line = json.loads((tmp_path / "runs.jsonl").read_text().splitlines()[-1])
+    assert line["emit"] == {"jsonl": "ok", "mddb": "ok"}
+
+
+def test_mirror_mddb_doc_carries_emit_self(monkeypatch, tmp_path):
+    """The MDDB doc's envelope marks emit.mddb='self' — a landed doc
+    proves its own sink; emit.jsonl is the optimistic-at-mirror-time
+    status (documented edge)."""
+    captured = {}
+
+    class R:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        captured["body"] = json.loads(req.data)
+        return R()
+
+    monkeypatch.setattr(je.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(je, "MDDB_RETRY_DELAYS_S", (0,))
+    monkeypatch.setenv("JOB_RUNS_JSONL", str(tmp_path / "runs.jsonl"))
+    env = je._envelope_manual("j", "h", {"rc": 0})
+    je.emit(env)
+    doc_env = json.loads(
+        captured["body"]["contentMd"].split("```json\n", 1)[1]
+        .rsplit("```", 1)[0])
+    assert doc_env["emit"] == {"jsonl": "ok", "mddb": "self"}
 
 
 def test_manifest_pilot_jobs_emit_run():
