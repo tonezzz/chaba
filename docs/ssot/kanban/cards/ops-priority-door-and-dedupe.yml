@@ -1,8 +1,8 @@
 id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
-column: doing
-updated: 2026-12-19 21:54
+column: review
+updated: 2026-12-19 22:02
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -41,7 +41,7 @@ spec: 'Tony-approved (chat 2026-12-19). Two related board-api efficiency fixes:
   card YAML.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797681438
   lane: devin
   lane_source: fallback
@@ -49,6 +49,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-212746-tony-approved-chat-2026-12-19-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212746-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261219-212746-tony-approved-chat-2026-12-19-.service: Consumed 8min 37.743s CPU time, 697.2M
+    memory peak, 0B memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-19 18:57
   from: chaba
@@ -138,7 +142,14 @@ comms:
     (queue/retry verbs + --priority), docs/kb/board-api-write-door.md, docs/ssot/jobs/board/2026-12-19-priority-door-and-dedupe.yml,
     dispatch-outcome-20261219-212746-tony-approved-chat-2026-12-19-.md (spec_coverage all done). Verified: --selftest
     ok, 332 pytest tests green across 2'
+- at: 2026-12-19 22:02
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212746-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 22:02
+  from: chaba
+  text: ran under executor=devin provider=devin
 ref: OPS-2730
 claim:
   since: 2026-12-19 21:27
-  session: 20261219-212746-tony-approved-chat-2026-12-19-
+review_kind: verify
