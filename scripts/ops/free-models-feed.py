@@ -6,7 +6,7 @@ Fetches https://raw.githubusercontent.com/ClawLabsAI/free-ai-models/main/data/mo
 (daily-regenerated ranking of free LLM APIs with quality score,
 provider data-use policy, retention, and provider-published shutdown
 dates) and diffs it against the openrouter/* model ids declared in
-stacks/idc03/litellm/config.yaml.
+stacks/idc02/litellm/config.yaml.
 
 Reports (board-api /inbox, deduped by signature):
   - NEW: top-ranked tool-capable free chat models we do NOT route yet
@@ -60,7 +60,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config",
                     default=str(Path.home() / "CascadeProjects/chaba/"
-                                "stacks/idc03/litellm/config.yaml"))
+                                "stacks/idc02/litellm/config.yaml"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 

@@ -14,10 +14,10 @@
 #     are NEVER auto-removed. Emits DRIFT-AUDIT per host for
 #     scripts/ops/converge-check.py (pairs added 2026-12-04).
 #   - scripts/ops/ollama-catalog-check.py — validates every ollama leg in
-#     stacks/idc03/litellm/config.yaml resolves (api_base -> host ->
+#     stacks/idc02/litellm/config.yaml resolves (api_base -> host ->
 #     declared model) and diffs live /api/tags fleet-wide. The playbook
-#     runs it on idc03 (gateway host) and folds dangling legs into the
-#     idc03 DRIFT-AUDIT verdict.
+#     runs it on idc02 (gateway host) and folds dangling legs into the
+#     idc02 DRIFT-AUDIT verdict.
 #
 # Model fields:
 #   name:       ollama tag as /api/tags reports it (':latest' explicit).
@@ -50,7 +50,7 @@
 #   enabled: false   -> host declared but not managed (audit note only)
 #
 # litellm_endpoints maps each api_base used by ollama legs in
-# stacks/idc03/litellm/config.yaml to the catalog host it lands on.
+# stacks/idc02/litellm/config.yaml to the catalog host it lands on.
 # `colab` is the ephemeral Colab T4 worker (reverse-ssh onto idc03
 # loopback :11434) — excluded from drift; when the session dies the leg
 # falls through by design.

@@ -5,7 +5,7 @@ model catalog (docs/ssot/infrastructure/ssot.ollama-models.yml).
 Two checks:
 
 1. STATIC (always): every `model: ollama_chat/<m>` / `ollama/<m>` leg in
-   stacks/idc03/litellm/config.yaml must resolve through its api_base to a
+   stacks/idc02/litellm/config.yaml must resolve through its api_base to a
    catalog host (ssot litellm_endpoints) that declares <m>. Catches
    dangling references — a fallback leg pointing at a model nobody
    declared/pulled is a silent 3am failure (the ADA-1697 gap).
@@ -37,7 +37,7 @@ REPO = Path(os.environ.get(
     "CHABA_REPO",
     Path(__file__).resolve().parents[2])).expanduser()
 SSOT = REPO / "docs/ssot/infrastructure/ssot.ollama-models.yml"
-LITELLM_CFG = REPO / "stacks/idc03/litellm/config.yaml"
+LITELLM_CFG = REPO / "stacks/idc02/litellm/config.yaml"
 
 MODEL_NAME_RE = re.compile(r"model_name:\s*(\S+)")
 

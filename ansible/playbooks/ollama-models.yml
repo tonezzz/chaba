@@ -9,10 +9,10 @@
 # catalog, pulls missing declared models via POST /api/pull (apply only),
 # and reports undeclared extras — extras are NEVER auto-removed.
 #
-# On idc03 (the LiteLLM gateway host) it additionally runs
+# On idc02 (the LiteLLM gateway host) it additionally runs
 # scripts/ops/ollama-catalog-check.py, which validates every ollama leg
-# in stacks/idc03/litellm/config.yaml resolves api_base -> host ->
-# declared model; dangling legs fold into idc03's DRIFT-AUDIT verdict.
+# in stacks/idc02/litellm/config.yaml resolves api_base -> host ->
+# declared model; dangling legs fold into idc02's DRIFT-AUDIT verdict.
 #
 # Drift is emitted as DRIFT-AUDIT lines for scripts/ops/converge-check.py
 # (pairs registered there 2026-12-04). Pull tasks are command-class —
@@ -46,7 +46,7 @@
       changed_when: false
       failed_when: false
       delegate_to: localhost
-      when: inventory_hostname == 'idc03'
+      when: inventory_hostname == 'idc02'
 
     - name: Fold litellm leg check into facts
       ansible.builtin.set_fact:
@@ -57,7 +57,7 @@
               | select('match', 'OLLAMA-CATALOG DRIFT')
               | map('regex_replace', '^OLLAMA-CATALOG DRIFT ', '')
               | join('; '))[:400] }}
-      when: inventory_hostname == 'idc03'
+      when: inventory_hostname == 'idc02'
 
     - name: Converge this host's ollama catalog
       ansible.builtin.include_tasks: tasks/ollama-models-converge.yml

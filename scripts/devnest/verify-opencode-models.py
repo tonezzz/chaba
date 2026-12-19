@@ -358,7 +358,7 @@ def unregistered_routes(models: list, base: str,
                         key: str) -> list[dict]:
     """LiteLLM routes in repo config.yaml absent from every local map —
     report-only probe descriptors (path='')."""
-    conf = Path.home() / "CascadeProjects/chaba/stacks/idc03/litellm/config.yaml"
+    conf = Path.home() / "CascadeProjects/chaba/stacks/idc02/litellm/config.yaml"
     have = {m["mid"] for m in models if m["pid"] == "litellm"}
     out = []
     try:

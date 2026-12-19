@@ -54,7 +54,7 @@ Only refs under --provider (default litellm) are checked against the
 route list; bare refs count as the synced provider.
 
 Usage:
-  sync-opencode-models.py --from-config stacks/idc03/litellm/config.yaml \
+  sync-opencode-models.py --from-config stacks/idc02/litellm/config.yaml \
       --opencode ~/.config/opencode/opencode.json --check
   sync-opencode-models.py --from-api http://HOST:4000/v1 \
       --key-env LITELLM_MASTER_KEY --write --prune
@@ -232,7 +232,7 @@ def file_alert(breaking: list[str]) -> None:
             "fix evals/opencode-lane/profiles/*/profile.yml or the "
             "LiteLLM config. Check: scripts/devnest/"
             "sync-opencode-models.py --from-config "
-            "stacks/idc03/litellm/config.yaml --check")
+            "stacks/idc02/litellm/config.yaml --check")
     body = {"text": text,
             "label": "OpenCode model drift",
             "priority": "normal",
