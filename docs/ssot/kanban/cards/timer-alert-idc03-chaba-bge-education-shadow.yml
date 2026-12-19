@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: backlog
-updated: 2026-12-19 11:52
+column: doing
+updated: 2026-12-19 12:07
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-04 07:01) of `chaba-bge-education-shadow.service` on `idc03`
   journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-1716
 comms:
-- at: 2026-12-15 09:04
-  from: tony
-  text: retry requested
 - at: 2026-12-15 09:05
   from: idc02
   text: claimed
@@ -703,18 +700,21 @@ comms:
 - at: 2026-12-19 11:52
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:07
+  from: con01
+  text: claimed
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-13 17:33
     zero_commit: 2026-12-18 12:19
@@ -725,5 +725,6 @@ action:
   lane_stall:
     qts: 1797653029
     fb_at: 1797655760
+  runner: con01
 claim:
-  since: 2026-12-19 10:10
+  since: 2026-12-19 12:07
