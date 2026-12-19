@@ -62,6 +62,16 @@ For each card in doing/review with action.type=dispatch:
      deliverable, or a nonzero unit exit on unmerged work — marks the
      attempt failed and requeues on kanban-dispatch's retry path.
      Undecidable states hold in review with a comms flag.
+     Zero-commit deliveries (exit=0, branch head is an old base
+     commit, no outcome doc, no 'no-op:' declaration) are classified
+     ZERO_COMMIT separately from real failures
+     (ops-dispatch-zero-commit-retry): they auto-retry under the
+     attempt cap with a 'zero-commit retry n/N' comm, count a
+     consecutive streak in action.sweep.zero_commit_streak, and park
+     failed with an investigation comm + fleet-vitals cross-check at
+     the streak cap or attempt cap — and never auto-retry when the
+     probe leaves uncommitted-salvage doubt (dirty worktree whose
+     status was unreadable).
   7. verified cards drain themselves (card kanban-review-auto-close —
      Tony: "if it passes the standard, close it automatically"): the
      verified stamp also flips action.status->done and, unless the
@@ -1145,13 +1155,64 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
             "why": f"{why_a}; {why_b}" + (f"; {why_c}" if why_c else "")}
 
 
+# ops-dispatch-zero-commit-retry (the 2026-12-19 lab-book-advisory-
+# overlay burn): an exit=0 session that commits nothing is a mechanical
+# provider/session failure, not card work — but N consecutive empty
+# dispatches on ONE card means the session layer itself is suspect.
+# Auto-retry still fires per attempt, but the streak parks the card
+# with an investigation comm instead of silently burning the budget.
+ZERO_COMMIT_STREAK_CAP = 2
+
+
+def _zero_commit_streak_cap() -> int:
+    try:
+        return max(1, int(os.environ.get(
+            "MERGE_SWEEP_ZERO_COMMIT_STREAK", str(ZERO_COMMIT_STREAK_CAP))))
+    except (TypeError, ValueError):
+        return ZERO_COMMIT_STREAK_CAP
+
+
+def _fleet_vitals_note() -> str:
+    """One-line fleet-vitals cross-check for a zero-commit escalation —
+    the newest fleet-status snapshot (scripts/chaba/fleet-status.py
+    appends ~/.local/state/fleet-vitals.jsonl), never a live probe: the
+    sweep must stay cheap. '' when no snapshot exists."""
+    try:
+        p = Path.home() / ".local/state/fleet-vitals.jsonl"
+        lines = [ln for ln in p.read_text().splitlines() if ln.strip()]
+        if not lines:
+            return ""
+        snap = json.loads(lines[-1])
+        vit = snap.get("v") or {}
+        at = str(snap.get("at") or "")[:16]
+        stressed = sorted(
+            h for h, v in vit.items()
+            if (v.get("d") or 0) >= 95
+            or (v.get("m") is not None and v.get("m") <= 5)
+            or (v.get("f") or 0) > 0)
+        tail = (f"; fleet vitals @{at}: {len(vit)} host(s) reported"
+                + (f", stressed: {', '.join(stressed[:6])}"
+                   if stressed else ", no host crit"))
+        return tail
+    except Exception:
+        return ""
+
+
 def fail_attempt(card: dict, why: str, dry: bool,
-                 zero_commit: bool = False) -> bool:
+                 zero_commit: bool = False,
+                 salvage: bool = False) -> bool:
     """verified-gate failure: verified=False + requeue on the same
     path kanban-dispatch's merge step uses (attempts/max_attempts cap,
     last_failure carries the evidence into the next run's RETRY_RAILS).
     zero_commit stamps action.sweep.zero_commit — the QC scoreboard's
-    empty-dispatch counter reads it."""
+    empty-dispatch counter reads it — and counts the consecutive streak
+    in action.sweep.zero_commit_streak: at ZERO_COMMIT_STREAK_CAP the
+    card parks failed with an investigation comm instead of retrying
+    (a systemic provider/session fault, not card work). salvage=True
+    means verify-pending partial-work evidence exists (uncommitted
+    worktree files whose status probe was unreadable) — a zero-commit
+    verdict then parks for a human rather than auto-retrying over
+    possibly-real work."""
     cid = card.get("id") or "?"
     if dry:
         print(f"  [dry] {cid}: verified gate failed — {why[:110]}")
@@ -1164,8 +1225,15 @@ def fail_attempt(card: dict, why: str, dry: bool,
         a["verified"] = False  # checked, and NOT verified
         a["last_failure"] = why[:280]
         a.pop("merge_pending", None)  # requeue/failed owns the card now
+        sw = a.setdefault("sweep", {})
+        streak = 0
         if zero_commit:
-            a.setdefault("sweep", {})["zero_commit"] = now()
+            sw["zero_commit"] = now()
+            streak = int(sw.get("zero_commit_streak") or 0) + 1
+            sw["zero_commit_streak"] = streak
+        else:
+            # a real (non-empty) failure breaks the zero-commit streak
+            sw["zero_commit_streak"] = 0
         _ensure_claim(c).pop("session", None)
         # attempts is counted at claim time (mark_start) — a gate failure
         # requeues while attempts_used < max_attempts (max_attempts =
@@ -1174,8 +1242,37 @@ def fail_attempt(card: dict, why: str, dry: bool,
         # card kanban-autoretry-off-by-one)
         att = int(a.get("attempts") or 0)
         max_att = dr.dispatch_attempt_cap(c)
-        if os.environ.get("KANBAN_AUTORETRY", "1") != "0" \
-                and att < max_att:
+        retry_ok = (os.environ.get("KANBAN_AUTORETRY", "1") != "0"
+                    and att < max_att)
+        if zero_commit and retry_ok and not salvage \
+                and streak < _zero_commit_streak_cap():
+            a["status"] = "queued"
+            dr.stamp_queued(a)
+            a.pop("runner", None)
+            a.pop("task_id", None)
+            text = (f"merge-sweep: zero-commit retry {att + 1}/"
+                    f"{max_att} — verified gate failed — {why[:200]}")
+        elif zero_commit:
+            # empty dispatch that must NOT auto-retry: attempt cap, the
+            # consecutive-streak escalation, or salvage evidence — all
+            # park failed with a loud comm, never a silent review.
+            a["status"] = "failed"
+            if salvage:
+                text = (f"merge-sweep: zero-commit x{streak} but the "
+                        f"runner worktree may hold uncommitted salvage "
+                        f"— {why[:160]}; needs investigation, not a "
+                        "blind retry")
+            elif streak >= _zero_commit_streak_cap():
+                text = (f"merge-sweep: zero-commit x{streak} "
+                        f"consecutive — {why[:160]}; likely "
+                        "provider/session error, needs investigation "
+                        f"— auto-retry stopped{_fleet_vitals_note()}")
+            else:
+                text = (f"merge-sweep: zero-commit x{streak} at "
+                        f"attempt cap {att}/{max_att} — {why[:160]}; "
+                        "likely provider/session error, needs "
+                        f"investigation{_fleet_vitals_note()}")
+        elif retry_ok:
             a["status"] = "queued"
             dr.stamp_queued(a)
             a.pop("runner", None)
@@ -1938,8 +2035,17 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
     g = verify_gate(card, probe, repo, head, base_tip, m, tid,
                     by_id or {cid: card})
     if g.get("fail"):
+        # salvage guard (ops-dispatch-zero-commit-retry): a zero-commit
+        # verdict must not auto-retry over verify-pending partial work.
+        # dirty>0 never reaches here (sweep_card flags+returns earlier),
+        # but dirty=None with a live worktree means `git status` was
+        # unreadable — uncommitted salvage may exist, so the gate's
+        # empty-branch verdict can't rule it out.
+        salvage = bool(probe.get("dirty")) or (
+            bool(probe.get("wt_exists"))
+            and probe.get("dirty") is None)
         return fail_attempt(card, g["why"], dry,
-                            bool(g.get("zero_commit")))
+                            bool(g.get("zero_commit")), salvage=salvage)
 
     def stamp_gate_result(merged_txt: str) -> bool:
         """Apply the gate verdict after a merge/already-merged check."""
@@ -1974,6 +2080,10 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
                 a["verified"] = True
                 a["status"] = "done"
                 a.pop("merge_pending", None)  # merge confirmed
+                if isinstance(a.get("sweep"), dict):
+                    # delivered work breaks any zero-commit streak —
+                    # a later reopen+empty run starts counting fresh
+                    a["sweep"].pop("zero_commit_streak", None)
                 _ensure_claim(c).pop("session", None)
                 hold = close_hold_reason(c)
                 if hold:
