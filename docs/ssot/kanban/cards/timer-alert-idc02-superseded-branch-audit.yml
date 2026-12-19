@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
-column: backlog
-updated: 2026-12-18 23:04
+column: doing
+updated: 2026-12-19 10:09
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-13 07:02) of `superseded-branch-audit.service` on `idc02` re
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: AUD-2246
 comms:
-- at: 2026-12-14 14:52
-  from: chaba
-  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 15:22'
 - at: 2026-12-14 15:22
   from: idc02
   text: claimed
@@ -707,6 +704,9 @@ comms:
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-19 10:09
+  from: idc02
+  text: claimed
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -714,7 +714,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -755,7 +755,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-18 12:19
@@ -766,5 +766,6 @@ action:
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
     runs only (unattended:false) | exit=2 | devin-task-timer-alert-idc02-superseded-branch-audit-1797585869.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-'
+  runner: idc02
 claim:
-  since: 2026-12-18 16:24
+  since: 2026-12-19 10:09
