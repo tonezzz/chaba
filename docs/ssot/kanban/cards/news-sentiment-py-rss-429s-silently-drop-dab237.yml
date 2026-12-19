@@ -1,7 +1,7 @@
 id: news-sentiment-py-rss-429s-silently-drop-dab237
 title: 'news_sentiment.py: RSS 429s silently drop whole sentiment days — add retry/backoff + failure alerting'
-column: backlog
-updated: 2026-12-19 17:07
+column: doing
+updated: 2026-12-19 17:10
 brief: 'Live evidence 2026-12-19: gold-thb-usd-lab 06:30 run on tony-dell logged HTTP 429 Too Many Requests for
   ALL three assets (xau/thb/set) -> no sentiment rows written, chain continued silently. The three Google News RSS
   feeds are fetched back-to-back with zero retry; a missed day can never be backfilled (RSS snapshot). xau csv already
@@ -104,19 +104,23 @@ comms:
 - at: 2026-12-19 17:07
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:10
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797674800
   target_host: tony-dell
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-19 14:49
+  runner: tony-dell
 claim:
-  since: 2026-12-19 14:38
+  since: 2026-12-19 17:10
 auto_close:
   by: merge-sweep
   at: 2026-12-19 14:50
