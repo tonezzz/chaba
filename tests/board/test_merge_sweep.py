@@ -536,6 +536,99 @@ class Case(unittest.TestCase):
         self.assertTrue(any("salvage" in t and "investigation" in t
                             for t in texts), texts)
 
+    # -------------------- capability-mismatch re-route
+    # ops-executor-capability-floor POINT 2 (the 2026-12-19
+    # lab-database-catalog burn): OPS-1741 retries a zero-commit
+    # dispatch on the SAME executor — right for a provider flake, a
+    # deterministic re-failure for a capability mismatch. A floored
+    # small executor + repo-code spec + trivially-small session bumps
+    # one tier (EXECUTOR_TIER_UP) before re-queue; anything else keeps
+    # the executor.
+
+    _REPO_SPEC = ("Database-tier catalog — Extend "
+                  "scripts/data-asset-catalog.py -> "
+                  "docs/ssot/generated/data-assets-db.yml; "
+                  "cash_summary.json is one surface")
+
+    def _meta_executor(self, executor: str, started: str = "") -> None:
+        meta = json.loads((self.task_dir / "meta.json").read_text())
+        meta["executor"] = executor
+        if started:
+            meta["started_at"] = started
+        (self.task_dir / "meta.json").write_text(json.dumps(meta))
+
+    def test_zero_commit_capability_mismatch_reroutes_devin(self):
+        # OPS-2658 replay: kk_mac_local + repo-code spec + ~2k tokens /
+        # ~2min session -> the retry stamps executor=devin and drops
+        # the old executor's contract fields.
+        self._meta_executor("kk_mac_local",
+                            started="2026-12-19T05:16:00+00:00")
+        (self.task_dir / "usage.json").write_text(json.dumps(
+            {"usage": {"prompt_eval_count": 1800,
+                       "eval_count": 151}}))
+        card = self.write_card(
+            title="Database-tier catalog",
+            spec=self._REPO_SPEC,
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba",
+                    "executor": "kk_mac_local", "task_class": "summary",
+                    "lane_envelope": {"executor": "opencode",
+                                      "profile": "free_lane"}})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "queued")
+        self.assertEqual(a.get("executor"), "devin")
+        self.assertNotIn("task_class", a)
+        self.assertNotIn("lane_envelope", a)
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertTrue(any("capability floor" in t
+                            and "kk_mac_local -> devin" in t
+                            for t in texts), texts)
+
+    def test_zero_commit_big_session_keeps_executor(self):
+        # same executor + repo spec but a LARGE session — provider
+        # flake, not capability mismatch: the retry keeps
+        # kk_mac_local and posts no floor comm. No started_at: the
+        # token count alone must decide (a wall-clock duration would
+        # make the test time-dependent).
+        self._meta_executor("kk_mac_local")
+        (self.task_dir / "usage.json").write_text(json.dumps(
+            {"usage": {"prompt_eval_count": 40000,
+                       "eval_count": 9000}}))
+        card = self.write_card(
+            title="Database-tier catalog",
+            spec=self._REPO_SPEC,
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba",
+                    "executor": "kk_mac_local", "task_class": "summary"})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "queued")
+        self.assertEqual(a.get("executor"), "kk_mac_local")
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertFalse(any("capability floor" in t
+                             for t in texts), texts)
+
+    def test_zero_commit_devin_stays_devin(self):
+        # devin is top tier — a tiny zero-commit run on a repo spec is
+        # provider_flake: same executor, no floor comm.
+        self._meta_executor("devin")
+        card = self.write_card(
+            title="Fix scripts/x.py", spec=self._REPO_SPEC,
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba",
+                    "executor": "devin"})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(a.get("status"), "queued")
+        self.assertEqual(a.get("executor"), "devin")
+        texts = [m.get("text", "") for m in c.get("comms") or []]
+        self.assertFalse(any("capability floor" in t
+                             for t in texts), texts)
+
     def test_no_exit_record_with_work_holds(self):
         # produced work, mergeable, but no usable exit record anywhere
         # (pre-exit_code era) -> merge lands, verified is withheld and

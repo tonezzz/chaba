@@ -2058,6 +2058,16 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       f"auto-routed to executor=kk_mac_local "
                       f"(task_class={tc})")
             return None
+        # capability floor (ops-executor-capability-floor): kk_mac_route
+        # returns '' for BOTH a class miss and a floor veto — surface
+        # the veto so the board explains why a bounded-looking card
+        # fell through to the normal lanes (the resolved executor lands
+        # in the classify/envelope comms that follow).
+        floor_why = dr.executor_floor_reason(card, "kk_mac_local")
+        if floor_why:
+            comms_add(card, "chaba",
+                      f"capability floor: kk_mac_local ineligible "
+                      f"({floor_why}) — falls through to lane routing")
         # bounded classes also self-route to the claude lane
         # (auto-route-bounded-card-classes-to-execu, PR #187
         # follow-up) — same try-first contract: executor_source marks
