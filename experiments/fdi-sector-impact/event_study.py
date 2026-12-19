@@ -39,6 +39,8 @@ WINDOWS = {
     "m5_0": (-5, 0), "d0": (0, 0), "p5": (0, 5), "p20": (0, 20),
     "p63": (0, 63), "m5p20": (-5, 20), "m5p63": (-5, 63),
     "m5p126": (-5, 126),
+    # event-study standard [-1,+k] windows (card lab-cataloged-events-batch)
+    "m1p1": (-1, 1), "m1p5": (-1, 5), "m1p21": (-1, 21),
 }
 EST_LO, EST_HI, MIN_EST = -60, -11, 30
 

@@ -139,16 +139,23 @@ classes:
   - class: rights_issue
     label: "Rights issues / warrants / subsidiary rights (SET)"
     market: th
-    status: cataloged
-    verdict: n/a
-    n_events: 106
+    status: verdict
+    verdict: MONITOR
+    n_events: 93
     sources: [set_api, corporate-actions-v1.jsonl]
-    cards: []
-    last_studied: null
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
     notes: >-
-      rights_issue 42 + warrant 48 + subsidiary_rights 16 rows in
-      corporate-actions-v1.jsonl (meta.kind preserves subtype).
-      Dilutive-action drift untested.
+      rights_issue 42 + warrant 36 + subsidiary_rights 15 rows in
+      the store (deduped from 106 source rows; meta.kind preserves
+      subtype). Pipeline 2026-12-19: per-ticker CAR vs SET on
+      effective_date anchor — MONITOR but effectively thin:
+      median 1 event/ticker (max 4), no cell reaches min_n=10;
+      9/168 cells MONITOR-grade underpowered hints, direction-
+      consistent with dilution (BWG/MBK/SCN/SOLAR negative) but
+      n<=4. Pooled cross-sectional test needs pipeline support —
+      candidate follow-on. Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: buyback
     label: "Share buyback announcements (SET)"
@@ -213,13 +220,25 @@ classes:
   - class: shareholder_meeting
     label: "SET shareholder meetings (AGM/EGM)"
     market: th
-    status: cataloged
-    verdict: n/a
+    status: verdict
+    verdict: "NULL"
     n_events: 1582
     sources: [set_api, corporate-actions-v1.jsonl]
-    cards: []
-    last_studied: null
-    notes: "kind=meeting rows; governance-calendar events, untested for drift."
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      kind=meeting rows; governance-calendar events. Pipeline
+      2026-12-19: per-ticker CAR vs SET on effective_date anchor,
+      726 cells / 119 powered (n>=8). Mechanical best-cell verdict
+      was PROMOTE (4 cells p<=0.05, all negative drift) but it does
+      NOT survive scrutiny -> recorded NULL: (a) 4 survivors vs
+      ~6 expected by chance at alpha=0.05 across powered cells;
+      (b) 32.6% of all meeting xdates coincide +-7d with a dividend
+      XD — the meeting anchor is contaminated by the already-studied
+      dividend ex-date effect (INTUCH's 5 meeting dates ARE its
+      dividend XD dates); (c) no incremental signal beyond
+      dividend_declaration. Adequately powered, no reliable effect.
+      Report: docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: index_review
     label: "SET index reviews — adds/drops (SET50/SET100)"
@@ -275,24 +294,41 @@ classes:
   - class: political_protest
     label: "Political protests / coups (TH)"
     market: th
-    status: cataloged
-    verdict: n/a
+    status: verdict
+    verdict: "NULL"
     n_events: 15
     sources: [hand_curated_wikipedia]
-    cards: []
-    last_studied: null
-    notes: "thai-protest-events catalog (2006-2025). Event-study card filed, not yet run."
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      thai-protest-events catalog (2006-2021). Pipeline 2026-12-19:
+      SET-index window returns, all 3 windows NULL vs anchor-shift
+      placebo (best p=0.224). THIN-N=15 — verdict is
+      adequately-powered-NULL only at MONITOR grade; crisis-cluster
+      events leave wide exclusion zones (conservative). Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
 
   - class: political_event
     label: "Thai political alignment events (elections, reforms, coups)"
     market: th
-    status: cataloged
-    verdict: n/a
+    status: verdict
+    verdict: PROMOTE
     n_events: 24
     sources: [hand_curated]
-    cards: [lab-corporate-political-events]
-    last_studied: null
-    notes: "political-alignment catalog — benefit-tagged events for alignment scoring, distinct from protest catalog."
+    cards: [lab-corporate-political-events, lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      political-alignment catalog — benefit-tagged events for
+      alignment scoring. Pipeline 2026-12-19: SET-index CAR
+      [-1,+21] mean +3.71% vs anchor-shift placebo p=0.010,
+      era-stable (e1 +3.5% / e2 +3.9%) -> mechanical PROMOTE.
+      CAVEATS: thin-n=24, crisis-clustered events with overlapping
+      windows (non-independent), likely post-crisis mean-reversion
+      selection rather than tradeable drift; consistent with
+      election-window-study NULL on the pump/reversal hypothesis.
+      Do NOT promote to strategy without a subtype-split +
+      overlap-robustness follow-on. Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
 
   # ---------------- FDI / project announcements ----------------
 

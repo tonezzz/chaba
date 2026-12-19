@@ -1,0 +1,44 @@
+# PRE-REGISTRATION — political_event pipeline run
+# (card lab-cataloged-events-batch, OPS-2705 framework)
+#
+# Written BEFORE the scoring run.
+
+class: political_event
+registered_at: "2026-12-19"
+card: lab-cataloged-events-batch
+
+spec:
+  hypothesis: >-
+    Thai political alignment events (elections, coups, court
+    rulings, crises, PM changes — benefit-tagged for the
+    political-alignment study) move the broad SET index.
+    Direction/benefit tags exist in meta but the pooled CAR test is
+    two-sided on the index.
+  events: >-
+    experiments/event-store/events/political_event.jsonl (24 rows,
+    hand-curated political-alignment catalog, OPS-2704,
+    2005-2026). Subtypes: election 7 / coup 2 / court_ruling 6 /
+    crisis 5 / pm_change 4. anchor=ann_date.
+    THIN-N: n=24 < 30 floor — verdicts are MONITOR-grade at best;
+    report honestly rather than forcing stats.
+  entities: >-
+    Market-wide class: entity=TH, entities=[] — benefit tags are
+    alignment-study metadata, not tradeable entities. asset=series
+    on the SET index itself (set_pit_stocks/SET.csv close; price
+    return — no TR variant for index benchmarks; same series for
+    event and placebo). CAR = window log-return vs unconditional
+    mean (h11 convention).
+  stat: "window log-return on SET index; no market model"
+  windows: [m1p1, m1p5, m1p21]   # CAR [-1,+1] / [-1,+5] / [-1,+21]
+  era_split: "median event date per cell"
+  placebo: >-
+    anchor_shift B=400 exclusion_td=15 span_pad_td=120 seed=7 —
+    sparse events across 2005-2026; era-matched random anchors
+    minus +-15td around real events.
+  verdict_rule: >-
+    per cell: PROMOTE iff n>=min_n AND p_placebo<=0.05 AND
+    era-stable AND |mean|>=0.01; MONITOR iff p<=0.20 or
+    underpowered-with-hint; KILL iff powered opposite-sign (expect
+    unset -> unreachable); else NULL. class verdict = best cell.
+  verdict_config: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+                   min_effect: 0.01, side: two}
