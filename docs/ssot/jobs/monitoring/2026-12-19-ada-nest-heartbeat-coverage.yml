@@ -1,0 +1,55 @@
+title: ada-nest-heartbeat enrollment for con01 / mn01 / tony-macbook
+subtitle: card fleet-heartbeat-coverage-gap / 2026-12-19
+icon: heart-pulse
+
+decision:
+  summary: >
+    /host-status showed con01, mn01 and tony-macbook as
+    confidence=board_only while all three were actively running
+    dispatches — the fleet heartbeat plane only enrolled
+    tony-dell/idc02/idc03/tony-omen (+ kk-mac via its own launchd
+    probe), so three working hosts were monitoring-blind. All three
+    now run ada-nest-heartbeat-<host> on the standard 5min cadence.
+  changes:
+    - id: jobs-declared
+      detail: >
+        ssot.jobs.yml gained ada-nest-heartbeat-con01 (host con01,
+        NEST_ROLE=exec-runner), ada-nest-heartbeat-mn01 (host mn01,
+        NEST_ROLE=exec-runner) and ada-nest-heartbeat-tony-macbook
+        (host macbook — the ssot host key — NEST_ROLE=devin-runner),
+        each cloning the existing block: dispatch systemd, emit_run
+        true, every 5m, timeout 30s, exec
+        scripts/ops/ada-nest-heartbeat.sh -> MDDB
+        ada-nest-heartbeats. Rendered manifests committed under
+        systemd/generated/{con01,mn01,macbook}/.
+    - id: installed
+      detail: >
+        Units installed directly (scp of the rendered pair +
+        systemctl --user daemon-reload/enable --now) rather than via
+        jobs-units-converge because the playbook consumes COMMITTED
+        manifests and this change was not yet merged. ExecStart
+        points at each host's live ~/CascadeProjects/chaba checkout,
+        which already carried ada-nest-heartbeat.sh and job-emit.py —
+        repo-sync delivers nothing new to them. First runs rc=0,
+        "beat ok" + job-emit mddb 200 on all three.
+    - id: macbook-runtime
+      detail: >
+        The card's caveat ("macbook may lack the jobs runtime") did
+        not apply: ssh alias tony-macbook lands on an Ubuntu 26.04
+        host (hostname -s = tony-macbook) with a populated
+        ~/.config/systemd/user — the heartbeat key heartbeat/
+        tony-macbook matches host_status.py's slug tokens exactly.
+  verify:
+    - 'GET /host-status?host=con01 -> confidence=live, heartbeat_age ~74s (was board_only, 12d stale)'
+    - 'GET /host-status?host=mn01 -> live, 52s; ?host=tony-macbook -> live, 35s'
+    - 'MDDB ada-nest-heartbeats docs heartbeat/{con01,mn01,tony-macbook} fresh'
+  rollback: >
+    systemctl --user disable --now ada-nest-heartbeat-<id>.timer on
+    the host and delete the two unit files; revert the ssot.jobs.yml
+    hunk. Heartbeat docs age out of the 15min freshness window on
+    their own.
+  notes: >
+    Also rendered the never-rendered host-absence-watch units for
+    tony_dell (declared 2026-12-19, missing from
+    systemd/generated/) — tests/ops/test_render_jobs.py
+    GeneratedTree was failing on that pre-existing drift.
