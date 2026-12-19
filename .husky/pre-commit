@@ -371,6 +371,28 @@ if [ "${CHABA_PRECOMMIT_TOOL_SURFACES:-1}" != "0" ]; then
     fi
 fi
 
+# --- jobs-render freshness gate (OPS-2740, 2026-12-19) ---------------------
+# ssot.jobs.yml is source; systemd/generated/** and docs/ssot/generated/
+# jobs.*.yml are derived. A commit that changes the source without
+# re-rendering leaves installed units stale — bit twice in one day
+# (opencode-models-sync idc03 exec path ~10d; buyback-watch units
+# missing entirely). Block unless the drift check is clean or the
+# escape is set.
+if git diff --cached --name-only --diff-filter=ACM \
+     | grep -q '^docs/ssot/infrastructure/ssot\.jobs\.yml$' \
+   && [ "${CHABA_ALLOW_STALE_RENDER:-0}" != "1" ]; then
+    if ! python3 scripts/ops/jobs-render-drift.py --repo-only \
+            >/dev/null 2>&1; then
+        echo "❌ BLOCKED: ssot.jobs.yml staged but rendered outputs drift." >&2
+        echo "   Re-render and stage the results:" >&2
+        echo "     python3 scripts/render-jobs.py --host <each config.repo host>" >&2
+        echo "     python3 scripts/render-jobs-catalog.py" >&2
+        echo "   Check what drifted: python3 scripts/ops/jobs-render-drift.py --repo-only" >&2
+        echo "   Escape: CHABA_ALLOW_STALE_RENDER=1 git commit ..." >&2
+        exit 1
+    fi
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
