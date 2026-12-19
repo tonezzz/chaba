@@ -1,0 +1,69 @@
+title: Ada inbound lane for ChabaGold TG group
+id: 2026-12-19-chabagold-inbound-lane
+card: ops-ada-chabagold-lane
+date: 2026-12-19
+status: deployed-pending-smoke
+summary: |
+  Tony ask 2026-12-15 (supersedes tg-channels-control-surface open
+  decision 3, which had recommended leaving ChabaGold broadcast-only):
+  the ada persona answers gold/vi-trade questions inside the ChabaGold
+  Telegram group (chat_id -5509945331). Scope expanded same day to the
+  whole trade system incl. development — the lane rides the existing
+  tony persona (user-tonezzzz -> ada-ha-tony, full tool profile), no
+  new infra and no new persona.
+
+  Found already half-done: @ChabaClawBot (the ada-tg-relay bot on
+  idc03, webhook mode :8911) is a member of ChabaGold — getChat on
+  -5509945331 returns ok, 3 members = Tony (8960073266, creator/admin)
+  + @ChabaClawBot + @ChabaGoldBot. TELEGRAM_ALLOWED_CHAT_IDS in
+  idc03 ~/.config/secrets/telegram-bot.env already carried
+  -5509945331 (added by the 2026-12-15 env-key-set run recorded in
+  card comms) and TELEGRAM_USER_CALLERS already maps Tony ->
+  user-tonezzzz, so every human sender in the group (Tony is the only
+  one) resolves to the admin persona.
+
+  Gap closed this dispatch: TG_GROUP_MENTION_ONLY_CHATS was unset, so
+  the lane would have answered EVERY group message the bot can see —
+  including @ChabaGoldBot's 30-min market reports if BotFather privacy
+  mode is off (unmapped sender -> hourly 'Not authorized' refusal
+  spam). Set TG_GROUP_MENTION_ONLY_CHATS=-5509945331 via
+  ansible/playbooks/env-key-set.yml (card_id gate, timestamped backup)
+  and restarted ada-tg-relay.service. The gate makes behaviour
+  deterministic under either privacy setting: replies require an
+  @ChabaClawBot mention, a reply to a bot message, or the 'chaba '
+  trigger prefix (TG_PERSONA_NAME default).
+
+  Codified so secrets-converge cannot revert the live env-key-set
+  delta: ansible/inventory/host_vars/idc03/secrets-config.yml
+  telegram-bot.env now declares the full allowed list + the mention
+  gate. SSOT lane maps updated (ssot.comms-digest.yml lanes.ada,
+  ssot.system-map.yml ada-tg-relay target, docs/kb/msg-lane-standard.md).
+
+verification:
+  - "getChat -5509945331 ok via bot token on idc03 (bot is a member);
+    getChatMemberCount=3, getChatAdministrators=Tony only"
+  - "getWebhookInfo ok — webhook url
+    https://api.surf-thailand.com/webhook/tg healthy,
+    pending_update_count=0, allowed_updates message+edited_message"
+  - "env-key-set apply rc=0 (15 ok / 3 changed), unit restarted,
+    is-active=active, journal shows '@ChabaClawBot id=8602668716' +
+    'webhook listening on 127.0.0.1/webhook/tg'"
+  - "live env re-grep — ALLOWED=8960073266,-5410424865,-5509945331,
+    MENTION_ONLY=-5509945331,
+    USER_CALLERS=8960073266:user-tonezzzz"
+  - "NOT verified end-to-end: no human has addressed the bot in
+    ChabaGold yet — first '@ChabaClawBot ...' or 'chaba ...' message
+    is the smoke (journalctl --user -u ada-tg-relay on idc03 shows
+    'mention-gate skip' for unaddressed mail, sessions keyed
+    (chat_id, sender_id) for addressed turns)"
+
+followups:
+  - "Tony smoke — post '@ChabaClawBot what is the gold forecast today'
+    or 'chaba <question>' in ChabaGold; expect a persona reply
+    threaded under the message."
+  - If privacy mode gets disabled in BotFather later, the mention
+    gate already covers it — no further change needed.
+  - Persona coverage of the trade domain rides the existing tony
+    tool profile (kanban/devin/docs/cms/web_search); a trimmed
+    trading-only persona would be new infra — card separately if
+    wanted.
