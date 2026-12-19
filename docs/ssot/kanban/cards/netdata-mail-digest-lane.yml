@@ -1,7 +1,7 @@
 id: netdata-mail-digest-lane
 title: Netdata mail lane — own label + day/week/month/year digest emails + Telegram ping, trash after digest
 column: doing
-updated: 2026-12-19 13:29
+updated: 2026-12-19 13:44
 brief: Gmail Netdata Cloud alerts (no-reply@netdata.cloud) currently sit in inbox up to 30d before gmail-mail-archive
   files them to Archive/Notifications. Tony wants them auto-filed to their own label quickly, digested into periodic
   summaries, raw mails trashed after processing — inbox stays clean, label remains as log store.
@@ -318,6 +318,13 @@ comms:
     gmail-mail-watch (15m) and repointed hourly gmail-netdata-hygiene label to Archive/Monitoring/Netdata; migrated
     777 Netdata-label msgs into the digest label. PART2: gmail-netdata-digest.py written (day/week/month/year, email+TG,
     markers+trash, state/flock/off); unit rende'
+- at: 2026-12-19 13:44
+  from: devin
+  text: 'DONE (dispatch attempt 1, commit adef0b8de81 on dispatch/20261219-125949-two-parts-part-1-fast-filing-1).
+    PART1: archive RULES netdata.cloud->Archive/Monitoring/Netdata + 1d SHORT_FUSE pass; watch fast-files unread
+    netdata.cloud mail each 15m tick. PART2: new gmail-netdata-digest.py — deterministic day/week/month/year digests
+    (host/class counts, Raised->Recovered transitions, >=5x storms collapsed), email via gmail.py mail-send + TG
+    via board_notify, Netdata/Digested-<cad> markers + batchModify '
 action:
   type: dispatch
   status: running
