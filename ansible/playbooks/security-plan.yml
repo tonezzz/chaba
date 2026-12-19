@@ -195,7 +195,8 @@
     - name: Collect unit references per host (read-only, paths only)
       ansible.builtin.shell: |
         grep -rhoE '%h/[A-Za-z0-9_./@-]+|/home/[A-Za-z0-9_./@-]+' \
-          "$HOME/.config/systemd/user" 2>/dev/null | sort -u
+          "$HOME/.config/systemd/user" "$HOME/.config/containers/systemd" \
+          2>/dev/null | sort -u
       loop: "{{ _target_hosts }}"
       loop_control:
         label: "{{ item }}"
