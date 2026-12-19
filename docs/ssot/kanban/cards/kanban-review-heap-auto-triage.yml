@@ -1,0 +1,43 @@
+id: kanban-review-heap-auto-triage
+title: 'Review-column auto-triage: self-closing job cards, batched digests, disk-alert lane'
+column: backlog
+updated: 2026-12-19 21:00
+brief: Review column hit 85 cards (was 68 in ~30min) — almost all machine-filed job-health/regression/drift/disk
+  alerts nobody reviews. Real items drown. Producers must file cards that close themselves.
+priority: high
+program: chaba-ci
+tags:
+- kanban
+- automation
+- process-debt
+spec: 'Context (verified 2026-12-19): review column composition ~15 job-run regressions, ~10 ansible converge digests
+  (one per host per run), ~8 runner bootstrap alerts, disk alerts (idc02 86%, kk-mac critical, tony-omen critical,
+  tony-dell sdb degrading). Card schema already supports auto_done_when — use it. WORK: (1) JOB-HEALTH CARDS — find
+  the producers that file ''Job health sweep''/''Job-run regression''/''Chronic job failure'' cards (scripts/board
+  or jobs that POST /card); add auto_done_when conditions so a card auto-closes when the underlying job reports
+  green for N consecutive runs (e.g. 24h). Where auto_done_when can''t express it, the producer files a paired recovery-check
+  or the sweep itself closes stale cards. (2) DRIFT DIGESTS — the per-host ansible converge digest cards (OPS-1767..1773
+  pattern) should batch into ONE weekly digest card listing all hosts, not one card per host per run. Find the digest
+  producer and change its filing granularity. (3) DISK/DRIVE ALERTS — route disk-space and drive-health alerts to
+  a dedicated surface: either a requests-block card for Tony (disk alerts need human hands) or a dedicated ''ops-disk''
+  tag/lane the renderer surfaces separately — NOT the generic review pile. (4) BACKFILL — apply the same auto-close
+  retroactively where feasible: job-health cards whose job is currently green get auto_done_when stamped or are
+  closed with a comms note ''auto-triage backfill''. DONE WHEN: review column contains only cards needing human
+  judgment; a fresh job failure still files a card; digests arrive batched; PR merged + producers redeployed via
+  normal sync.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797688826
+ref: KNB-2760
+comms:
+- at: 2026-12-19 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
