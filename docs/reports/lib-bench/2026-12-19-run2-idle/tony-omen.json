@@ -1,0 +1,207 @@
+{
+ "host": "tony-omen",
+ "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+ "cpu_count": 12,
+ "loadavg": [
+  5.26,
+  7.41,
+  5.51
+ ],
+ "cpu_model": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+ "mem_total_kb": 32007572,
+ "stress_workers": 0,
+ "reps": 5,
+ "ts": "2026-12-19T09:26:08+0700",
+ "kernels": {
+  "gbdt_fit": {
+   "shape": [
+    1260,
+    30
+   ],
+   "nan_frac": 0.242,
+   "impls": {
+    "sklearn-HGB": {
+     "median_s": 0.4885,
+     "min_s": 0.4681,
+     "all_s": [
+      0.4885,
+      0.4696,
+      0.5856,
+      0.8099,
+      0.4681
+     ]
+    },
+    "xgboost-cpu": {
+     "median_s": 0.3647,
+     "min_s": 0.2793,
+     "all_s": [
+      3.6861,
+      0.2793,
+      3.4447,
+      0.315,
+      0.3647
+     ]
+    },
+    "xgboost-cuda": {
+     "median_s": 0.2537,
+     "min_s": 0.2175,
+     "all_s": [
+      0.2287,
+      0.2175,
+      0.2537,
+      0.3483,
+      0.3308
+     ]
+    }
+   },
+   "parity_spearman_vs_first": {
+    "xgboost-cpu": 0.7513,
+    "xgboost-cuda": 0.7513
+   },
+   "parity_gate": {
+    "pass": true,
+    "metric": "spearman",
+    "worst": 0.7513,
+    "min_required": 0.6
+   }
+  },
+  "knn_predict": {
+   "shape": [
+    [
+     8000,
+     6
+    ],
+    [
+     400,
+     6
+    ]
+   ],
+   "impls": {
+    "sklearn-NN": {
+     "median_s": 0.0339,
+     "min_s": 0.0289,
+     "all_s": [
+      0.0339,
+      0.037,
+      0.0345,
+      0.0302,
+      0.0289
+     ]
+    },
+    "numpy-brute": {
+     "median_s": 0.6366,
+     "min_s": 0.4657,
+     "all_s": [
+      0.6366,
+      0.7511,
+      1.5928,
+      0.4657,
+      0.625
+     ]
+    },
+    "faiss-cpu": {
+     "median_s": 0.0056,
+     "min_s": 0.0051,
+     "all_s": [
+      0.0077,
+      0.0055,
+      0.0051,
+      0.0056,
+      0.0084
+     ]
+    }
+   },
+   "parity_maxabsdist": 0.0,
+   "parity_gate": {
+    "pass": true,
+    "metric": "maxabsdist",
+    "value": 0.0,
+    "max_allowed": 0.0001
+   }
+  },
+  "data_load": {
+   "file": "load_matrix.csv",
+   "size_mb": 3.93,
+   "impls": {
+    "pandas": {
+     "median_s": 0.0324,
+     "min_s": 0.0278,
+     "all_s": [
+      0.0324,
+      0.0345,
+      0.0278
+     ]
+    },
+    "polars": {
+     "median_s": 0.0151,
+     "min_s": 0.014,
+     "all_s": [
+      0.0179,
+      0.014,
+      0.0151
+     ]
+    }
+   },
+   "parity": {
+    "nrows_equal": true,
+    "mean_rel_diff": 0.0
+   },
+   "parity_gate": {
+    "pass": true,
+    "metric": "mean_rel_diff",
+    "value": 0.0,
+    "nrows_equal": true,
+    "max_allowed": 1e-09
+   }
+  },
+  "rolling_feats": {
+   "n": 10986,
+   "impls": {
+    "pandas": {
+     "median_s": 0.001,
+     "min_s": 0.001,
+     "all_s": [
+      0.0011,
+      0.0011,
+      0.001,
+      0.001,
+      0.001
+     ]
+    },
+    "bottleneck": {
+     "median_s": 0.0001,
+     "min_s": 0.0001,
+     "all_s": [
+      0.0001,
+      0.0001,
+      0.0001,
+      0.0001,
+      0.0001
+     ]
+    },
+    "numpy-cumsum": {
+     "median_s": 0.0004,
+     "min_s": 0.0004,
+     "all_s": [
+      0.0004,
+      0.0004,
+      0.0004,
+      0.0004,
+      0.0004
+     ]
+    }
+   },
+   "pandas_ref": [
+    -0.0024257951086728903,
+    0.016292447627309675
+   ],
+   "parity_maxdiff": 0.0001363409,
+   "parity_gate": {
+    "pass": true,
+    "metric": "maxdiff",
+    "value": 0.0001363409,
+    "max_allowed": 0.01
+   }
+  }
+ }
+}
