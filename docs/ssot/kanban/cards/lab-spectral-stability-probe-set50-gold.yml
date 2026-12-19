@@ -1,7 +1,7 @@
 id: lab-spectral-stability-probe-set50-gold
 title: Spectral stability probe — FFT dominant periods on SET50 + gold-THB (FFT-for-trading feasibility)
-column: doing
-updated: 2026-12-19 10:20
+column: backlog
+updated: 2026-12-19 10:25
 brief: 'Cheap feasibility probe before any FFT-for-trading card: do dominant spectral periods exist AND are they
   stable across sub-periods? If cycles are not stable, the whole idea dies cheaply.'
 priority: medium
@@ -22,11 +22,14 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: running
-  queued_at: 1797648487
-  runner: tony-omen
+  status: queued
+  queued_at: 1797650726
   repo: chaba
   attempts: 1
+  result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
+  last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
 ref: OPS-1739
 comms:
 - at: 2026-12-19 09:43
@@ -74,5 +77,15 @@ comms:
 - at: 2026-12-19 10:20
   from: tony-omen
   text: claimed
+- at: 2026-12-19 10:25
+  from: tony-omen
+  text: 'finished (failed): zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached —
+    another host''s session holds the sl — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:25
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 11:25'
+- at: 2026-12-19 10:25
+  from: chaba
+  text: zombie claim released — task restart failed
 claim:
   since: 2026-12-19 10:20
