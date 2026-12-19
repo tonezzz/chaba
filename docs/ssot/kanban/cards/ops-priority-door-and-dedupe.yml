@@ -2,7 +2,7 @@ id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
 column: doing
-updated: 2026-12-19 21:34
+updated: 2026-12-19 21:48
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -124,6 +124,13 @@ comms:
     card, audited by <from>:<reason>, validated vs PRIORITIES); dedupe = advisory comms at /card create matching
     event-taxonomy classes + live-card rare-token overlap (df-weighted, prototyped: catches the OPS-2704 collision
     shape, ~1.6 advisory hits/card noise). Also picking up the board-cli queue-verb scope-addition.'
+- at: 2026-12-19 21:48
+  from: devin
+  text: 'both fixes landed on dispatch branch (ca0ae412168): /card-set admits priority (validated high|medium|low,
+    case-normalized, "" clears, audited by <from> in comms, works on any card incl. running); /card create appends
+    advisory possible-duplicate/overlap comms from taxonomy classes + rare-token live-card scan (OPS-2704 collision
+    shape reproduces in sanity check). board-cli gained queue/retry verbs + --priority. selftest ok, board pytest
+    subset green, KB + job doc written.'
 ref: OPS-2730
 claim:
   since: 2026-12-19 21:27
