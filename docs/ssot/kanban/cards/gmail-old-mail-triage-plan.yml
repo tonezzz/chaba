@@ -1,7 +1,7 @@
 id: gmail-old-mail-triage-plan
 title: Old-mail triage plan — tier A/B/C classification, sample-first backfill, digest engine
 column: doing
-updated: 2026-12-20 00:40
+updated: 2026-12-20 00:49
 brief: '74,800 msgs total; 68,798 >1yr, 66,380 >2yr, 10,746 unread>1yr. Inbox healthy (479). Bulk is marketing/newsletters/notifications.
   Plan: classify every sender into tier A(records)/B(reference)/C(noise) via ssot.apps.mail-triage.yml; tier C gets
   digest-then-trash like the Netdata lane (OPS-1733 = Phase B first slice). DECISION (Tony 2026-12-19): SAMPLE-FIRST
@@ -435,6 +435,13 @@ comms:
   from: devin
   text: 'raised request census-done-docs-reports-2026-12-20-gmai-efdd73: Census done (docs/reports/2026-12-20-gmail-old-mail-census.md):
     tier-C received mail >1yr is only ~6,100 live msgs acros'
+- at: 2026-12-20 00:49
+  from: devin
+  text: 'DONE (attempt 1, idc02/devin) — commits b01f108 + a9be235 on dispatch branch. Phase A: ssot.apps.mail-triage.yml
+    + gmail-mail-triage.py classifier (21/21 fixtures). Phase C: full census older_than:365d = 68,799 ids, stride-12
+    sample 5,734 rows on tony-dell -> approval report docs/reports/2026-12-20-gmail-old-mail-census.md. KEY CORRECTION:
+    tier-C is ~6.1k live msgs not 55-60k — ~65% of >1yr mail is SENT/self archive. Approval request raised (recommended:
+    marker label + paced trash). Phase B (~1d'
 action:
   type: dispatch
   status: running
