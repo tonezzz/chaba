@@ -12,6 +12,7 @@ Usage:
   python3 scripts/ops/declare-secrets-from-catalog.py \
       --report reports/secrets-triage-2026-12-14-v2.json \
       --out /tmp/opencode/declare-block.yml
+  # merge the staged block into ssot.secrets.catalog.yml (generated half)
 """
 import argparse
 import json
@@ -19,6 +20,8 @@ import re
 import yaml
 
 MANIFEST = "/home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/ssot.secrets.yml"
+# Machine-owned generated half of the catalog (merged with MANIFEST at load).
+CATALOG = "/home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/ssot.secrets.catalog.yml"
 
 
 def slug(name):
@@ -27,13 +30,17 @@ def slug(name):
 
 
 def existing_ids_and_paths():
-    m = yaml.safe_load(open(MANIFEST))
+    import os
     ids, paths = set(), set()
-    for c in m.get("credentials", []) or []:
-        ids.add(c.get("id"))
-        for s in c.get("slots", []) or []:
-            if isinstance(s, dict) and s.get("file"):
-                paths.add(s["file"])
+    for f in (MANIFEST, CATALOG):
+        if not os.path.exists(f):
+            continue
+        m = yaml.safe_load(open(f)) or {}
+        for c in m.get("credentials", []) or []:
+            ids.add(c.get("id"))
+            for s in c.get("slots", []) or []:
+                if isinstance(s, dict) and s.get("file"):
+                    paths.add(s["file"])
     return ids, paths
 
 
@@ -104,7 +111,10 @@ def main():
                     + (", ".join(all_keys) if all_keys else "none") ,
             "slots": [s for s, _ in slots],
         }
-        out.append(yaml.safe_dump([entry], sort_keys=False, width=1000).rstrip())
+        # compact flow style: one line per credential keeps the generated
+        # catalog under the SSOT bloat thresholds
+        out.append('- ' + yaml.safe_dump(entry, default_flow_style=True,
+                                        width=10000, allow_unicode=True).strip())
         made += 1
     open(args.out, "w").write("\n".join(out) + "\n")
     print(f"credentials staged: {made}  (group skipped, all slots declared: {skipped}) -> {args.out}")

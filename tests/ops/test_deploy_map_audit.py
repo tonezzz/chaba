@@ -31,10 +31,17 @@ class TestMapParsers(unittest.TestCase):
         self.assertIn("idc03", maps)
         self.assertIn("ada-ai-kraut.service", maps["idc03"]["units"])
         self.assertIn("ada-tg-relay-mn.service", maps["idc03"]["units"])
+        # live-unmapped units declared on idc03 (deploy-map audit
+        # 2026-12-18): ada-relay-fwd / ada-scenario-full / ada-scenario-smoke
+        # / ada-stt are all mapped now
+        for u in ("ada-relay-fwd.service", "ada-scenario-full.service",
+                  "ada-scenario-smoke.service", "ada-stt.service"):
+            self.assertIn(u, maps["idc03"]["units"])
         self.assertIn("mn01", maps)
         self.assertIn("ada-ha-tony.service", maps["mn01"]["units"])
-        self.assertIn("tony-dell", maps)
-        self.assertIn("chaba-guest.service", maps["tony-dell"]["units"])
+        # tony-dell has no deploy-ada units — the bogus chaba-guest.service
+        # entry was removed from the deploy-ada map
+        self.assertNotIn("tony-dell", maps)
         # 'all' is a union selector, never a probe target
         self.assertNotIn("all", maps)
 
@@ -45,6 +52,12 @@ class TestMapParsers(unittest.TestCase):
         self.assertIn("idc03", maps)
         self.assertIn("ada-ai-kraut.service", maps["idc03"]["units"])
         self.assertIn("tony-dell", maps)
+        # tony-dell: bogus mapped-missing units removed, live-unmapped
+        # units declared (deploy-map audit 2026-12-18)
+        for u in ("chaba-postgres-16.service", "chaba-services-regen-fail.service"):
+            self.assertIn(u, maps["tony-dell"]["units"])
+        for u in ("chaba-board-api.service", "chaba-monitoring-dashboard.service"):
+            self.assertNotIn(u, maps["tony-dell"]["units"])
 
     def test_deploy_mn_ha_dev(self):
         unparseable = []

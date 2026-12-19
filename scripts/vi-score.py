@@ -713,6 +713,25 @@ def score(m: dict, region: str, scorer: str = "v1"
         c["owner_alignment"] = 0.5
         c["valuation"] = 0.5
 
+    if scorer == "dividend-owner":
+        # Evidence-backed strategy #1 (vi-eval +16.3% net, DSR 0.90):
+        # owner_alignment (dividend yield + consistency) is the surviving
+        # edge; neutralize all other components. Shadow-only.
+        c["profitability"] = 0.5
+        c["earnings_consistency"] = 0.5
+        c["balance_sheet"] = 0.5
+        c["moat_proxies"] = 0.5
+        # owner_alignment and valuation keep their v1 values
+
+    if scorer == "v1-no-quality":
+        # Evidence-backed strategy #2 (vi-eval +13.3% net, best 2026 excess):
+        # quality pillars (profitability, consistency, moat) are
+        # anti-predictive; neutralize them. Shadow-only.
+        c["profitability"] = 0.5
+        c["earnings_consistency"] = 0.5
+        c["moat_proxies"] = 0.5
+        # balance_sheet, owner_alignment, valuation keep their v1 values
+
     weights = {"profitability": 20, "earnings_consistency": 15,
                "balance_sheet": 20, "moat_proxies": 15,
                "owner_alignment": 10, "valuation": 20}
@@ -833,10 +852,12 @@ def main() -> int:
     ap.add_argument("--us", type=int, default=len(US_TICKERS))
     ap.add_argument("--no-bars", action="store_true")
     ap.add_argument("--refresh", action="store_true")
-    ap.add_argument("--scorer", choices=("v1", "v2"), default="v1",
+    ap.add_argument("--scorer", choices=("v1", "v2", "v3", "dividend-owner", "v1-no-quality"), default="v1",
                     help="v1 = live paper-track scorer (default, unchanged); "
-                         "v2 = parallel-track proposal: cyclical penalty + "
-                         "moat fix + mid-cycle valuation")
+                         "v2 = parallel-track: cyclical penalty + moat fix + mid-cycle valuation; "
+                         "v3 = ablation: owner+valuation neutral 0.5; "
+                         "dividend-owner = owner_alignment only; "
+                         "v1-no-quality = v1 minus quality pillars")
     ap.add_argument("--json", type=Path, default=None)
     ap.add_argument("--md", type=Path, default=None)
     args = ap.parse_args()

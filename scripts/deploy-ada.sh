@@ -39,7 +39,6 @@ host_config() {
   # the first (the ada-ha-michael-never-restarts bug).
   case "$1" in
     mn01)      echo "ada-ha-tony.service,ada-ha-michael.service|8002,8003" ;;
-    tony-dell) echo "chaba-guest.service|8014" ;;
     # idc03 = post-migration Ada home (idc01 retired 2026-10-05). Relays have
     # no HTTP port — their auth/status probe prints 000, which is expected.
     # ada-kk added 2026-10-11 (persona-tool-profiles): it was never in the
@@ -62,7 +61,7 @@ host_config() {
     # (:8008, pwa_server, house/ops-brain LINE persona, same ada-voice
     # checkout) were enabled+active but unmapped — added. Verified read-only
     # on idc03 (systemctl cat/is-enabled/show + ss -ltnp).
-    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-tg-relay-mn.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-chaba.service,ada-ha-tony.service|,,,,8007,8003,8006,8008,8002" ;;
+    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-tg-relay-mn.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-chaba.service,ada-ha-tony.service,ada-relay-fwd.service,ada-scenario-full.service,ada-scenario-smoke.service,ada-stt.service|,,,,8007,8003,8006,8008,8002,,,," ;;
   esac
 }
 
