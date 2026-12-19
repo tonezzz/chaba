@@ -298,8 +298,10 @@
   vars:
     login_screen_apply: false
     screen_blank_seconds: 900
-    seat_service: /home/tony/.config/systemd/user/screen-blank-seat.service
-    seat_timer: /home/tony/.config/systemd/user/screen-blank-seat.timer
+    # screen-blank-seat.{service,timer} unit CONTENT is owned by
+    # ssot.jobs.yml job screen-blank-seat -> render-jobs.py ->
+    # systemd/generated/tony_dell/. This play must not copy unit files;
+    # it only asserts state and (below) ensures the timer is enabled.
 
   tasks:
     - name: Refuse unscoped runs
@@ -360,46 +362,6 @@
           - 'seat units: {{ dell_seat_state.stdout | trim }}'
           - 'screen-blank-seat.timer: {{ dell_timer_state.stdout | trim }}'
       changed_when: dell_drift | bool
-
-    - name: Deploy Dell seat screen-blank oneshot
-      ansible.builtin.copy:
-        dest: '{{ seat_service }}'
-        owner: tony
-        group: tony
-        mode: '0644'
-        backup: yes
-        content: |
-          [Unit]
-          Description=Apply {{ screen_blank_seconds }}s screen blank on physical user session :0
-
-          [Service]
-          Type=oneshot
-          Environment=DISPLAY=:0
-          Environment=XAUTHORITY=/run/user/1000/gdm/Xauthority
-          ExecStart=/bin/sh -c 'xset s {{ screen_blank_seconds }} {{ screen_blank_seconds }} && xset s blank && xset -dpms'
-      when: login_screen_apply | bool
-      tags: [apply]
-
-    - name: Deploy Dell seat screen-blank timer
-      ansible.builtin.copy:
-        dest: '{{ seat_timer }}'
-        owner: tony
-        group: tony
-        mode: '0644'
-        backup: yes
-        content: |
-          [Unit]
-          Description=Reapply {{ screen_blank_seconds }}s screen blank on physical user session :0
-
-          [Timer]
-          OnBootSec=2min
-          OnUnitActiveSec=15min
-          Persistent=true
-
-          [Install]
-          WantedBy=timers.target
-      when: login_screen_apply | bool
-      tags: [apply]
 
     - name: Enable and start Dell screen-blank timer
       ansible.builtin.systemd:
