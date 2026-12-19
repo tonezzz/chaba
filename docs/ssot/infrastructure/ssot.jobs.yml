@@ -2654,6 +2654,35 @@ jobs:
     verify_closeout (auto_close_lanes default free_lane; R3/R4 never).
     Install after merge:
     scripts/render-jobs.py --host idc03 --ids verify-closeout --install.'
+- id: fix-guard
+  name: 'Merge fix-guard (detect merges reverting recent fix lines -> board card merge-fix-guard)'
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 30min
+  persistent: true
+  timeout: 10m
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/scripts/ops/fix-guard.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/fix-guard.py
+  note: 'card merge-revert-fix-loss-detector / OPS-2706 option (c).
+    scripts/ops/fix-guard.py scans first-parent merges on origin/master
+    (24h window, best-effort fetch first) and flags any merge whose
+    tree drops lines that P1-side fix commits (subject matches
+    fix/hotfix/repair/re-apply/revert/patch/restore) added in
+    docs/ssot/infrastructure/ssot.jobs.yml, scripts/ or ansible/
+    (generated/vendored paths excluded). Motivating incident
+    2026-12-19: merge 9172b0a0ed9 silently reverted all litellm path
+    fixes from d7d3a0e2514 ~40min after they landed. Findings post to
+    board-api digest card merge-fix-guard (deduped per dropped line in
+    ~/.local/state/fix-guard.json; auto-closes when the window is clean
+    or every dropped line is back on the tip). Detection only — never
+    rewrites history. Runs in the served checkout like merge-sweep so
+    origin/master is freshest; condition_path skips the unit until
+    chaba-repo-sync/kanban-commit lands the script post-merge.
+    Install after merge:
+    scripts/render-jobs.py --host idc03 --ids fix-guard --install.'
 - id: review-sweep
   name: 'Review-sweep (re-verify mechanical review cards -> close proven, annotate verdict changes)'
   host: idc03
