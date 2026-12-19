@@ -1,7 +1,7 @@
 id: idc03-tmp-has-no-reaper-disk-backed-but-669183
 title: idc03 /tmp has no reaper — disk-backed but hit 100% (merge-sweep leak + takeout-x/opencode stale)
-column: doing
-updated: 2026-12-19 09:08
+column: review
+updated: 2026-12-19 09:18
 priority: medium
 spec: '2026-12-18 incident: idc03 /tmp (on root disk, NOT tmpfs) hit disk 100% — 85 merge-sweep-* dirs ~35G (fixed
   in card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f via in-job trap + aging sweep) plus stale /tmp/takeout-x-hdk5epin
@@ -66,9 +66,13 @@ comms:
     + merge-sweep-*, systemd/generated/idc03/tmp-reaper.{service,timer} rendered, trail doc docs/ssot/jobs/infrastructure/2026-12-19-idc03-tmp-reaper.yml.
     render-jobs --check OK (533 jobs); tmp-reaper + jobs-render-drift tests pass. NOT installed — units need jobs-units-converge
     on idc03'
+- at: 2026-12-19 09:18
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-090636-2026-12-18-incident-idc03-tmp-/transcript.json
+    | devin-t'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797645642
   lane: free_lane
   lane_source: kw
@@ -77,6 +81,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-090636-2026-12-18-incident-idc03-tmp-
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-090636-2026-12-18-incident-idc03-tmp-/transcript.json
+    | devin-task-20261219-090636-2026-12-18-incident-idc03-tmp-.service: Consumed 44.623s CPU time, 203.5M memory
+    peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-19 09:05
-  session: 20261219-090636-2026-12-18-incident-idc03-tmp-
+review_kind: verify
