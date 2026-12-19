@@ -9,10 +9,6 @@ action:
   status: done
 ref: OPS-1397
 comms:
-- at: 2026-11-26 15:50
-  from: tony
-  text: 'answered con01-chaba-exec-checkout-is-stale-dirty-bd709a: stash-u-ff — git stash -u (tracked+untracked)
-    then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
 - at: 2026-11-26 19:31
   from: tony
   text: 'answered idc02-chaba-exec-checkout-is-stale-dirty-89c8ce: stash-u-ff — git stash -u (tracked+untracked)
@@ -811,6 +807,10 @@ comms:
   text: 'ansible audit-stale-checkouts: 7 stale host(s): con01, idc02, idc03, mn01, tony-dell, tony-macbook, tony-omen.
     fp=con01:dirty|idc02:dirty|idc03:dirty|mn01:dirty|tony-dell:dirty|tony-macbook:dirty|tony-omen:dirty. Reasons
     per host in reports/ansible-benchmark/stale-checkouts/. Read-only; no host writes.'
+- at: 2026-12-20 06:34
+  from: devin
+  text: 'raised request con01-chaba-exec-checkout-is-stale-dirty-a7aa6d: con01 chaba exec checkout is stale/dirty
+    (dirty; behind=68, ahead=0, dirty=9). How should it be brought current? No work'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -2490,4 +2490,18 @@ requests:
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
   answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: con01-chaba-exec-checkout-is-stale-dirty-a7aa6d
+  ask: con01 chaba exec checkout is stale/dirty (dirty; behind=68, ahead=0, dirty=9). How should it be brought current?
+    No work will be destroyed.
+  status: open
+  at: 2026-12-20 06:34
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
