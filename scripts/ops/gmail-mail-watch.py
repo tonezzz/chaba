@@ -18,6 +18,13 @@ Flagged buckets (v1 rules, extend FLAG_RULES as needed):
                subject ~ security|sign-in|verify|code|alert
 Everything else unread is counted but never pushed or marked.
 
+Netdata Cloud alert mail (no-reply@netdata.cloud) bypasses the digest
+entirely: it is filed straight to Archive/Monitoring/Netdata (INBOX +
+UNREAD off) for the gmail-netdata-digest job — card
+netdata-mail-digest-lane. Alert mail is log-only; the hourly
+gmail-netdata-hygiene job on idc03 is the all-mail backstop and the
+daily gmail-mail-archive short-fuse is the last resort.
+
 State: ~/.local/state/gmail-mail-watch.json  {"seen": [...], "last_push": ts, "last_run": ts}
 Off switch: touch ~/.config/gmail-mail-watch.off  (each tick exits silently)
 
@@ -65,6 +72,12 @@ EPHEMERAL_SENDERS = [
     "notify.cloudflare.com",
 ]
 
+# Netdata Cloud alert mail — filed to the digest lane's label on sight
+# (card netdata-mail-digest-lane), never counted/digested here.
+NETDATA_DOMAIN = "netdata.cloud"
+NETDATA_LABEL = "Archive/Monitoring/Netdata"
+_netdata_label_id = None
+
 # (bucket label, sender regex, subject regex, re flags) — first match wins.
 FLAG_RULES = [
     ("CI failures", r"github\.com$", r"fail|error|❌", re.I),
@@ -89,6 +102,55 @@ def is_ephemeral(sender):
     domain = sender.rsplit("@", 1)[-1]
     return any(domain == d or domain.endswith("." + d)
                for d in EPHEMERAL_SENDERS)
+
+
+def is_netdata(sender):
+    domain = sender.rsplit("@", 1)[-1]
+    return domain == NETDATA_DOMAIN or domain.endswith("." + NETDATA_DOMAIN)
+
+
+def netdata_label_id():
+    """id of Archive/Monitoring/Netdata, creating the label tree if
+    needed (Gmail auto-creates parents on label create)."""
+    global _netdata_label_id
+    if _netdata_label_id:
+        return _netdata_label_id
+    for l in gmail.api("GET", "labels").get("labels", []):
+        if l.get("name") == NETDATA_LABEL:
+            _netdata_label_id = l["id"]
+            return _netdata_label_id
+    r = gmail.api("POST", "labels", body={
+        "name": NETDATA_LABEL,
+        "labelListVisibility": "labelShow",
+        "messageListVisibility": "show"})
+    _netdata_label_id = r["id"]
+    return _netdata_label_id
+
+
+def file_netdata(ids):
+    """INBOX+UNREAD off + digest label on — alert mail is log-only,
+    gmail-netdata-digest owns the lifecycle from the label."""
+    if not ids:
+        return 0
+    try:
+        lid = netdata_label_id()
+    except SystemExit as e:
+        print(f"gmail-mail-watch: netdata label ensure failed: {e}",
+              file=sys.stderr)
+        return 0
+    done = 0
+    for i in range(0, len(ids), 500):
+        chunk = ids[i:i + 500]
+        try:
+            gmail.api("POST", "messages/batchModify", body={
+                "ids": chunk, "addLabelIds": [lid],
+                "removeLabelIds": ["INBOX", "UNREAD"]})
+            done += len(chunk)
+        except SystemExit as e:
+            print(f"gmail-mail-watch: netdata file failed: {e}",
+                  file=sys.stderr)
+        time.sleep(0.4)
+    return done
 
 
 def classify(msg):
@@ -221,9 +283,15 @@ def main():
     last_push = float(state.get("last_push") or 0)
 
     ephemeral_ids, flagged, flagged_new = [], [], []
+    netdata_ids = []
     for m in msgs:
         mid = m.get("id")
-        if is_ephemeral(sender_of(m)):
+        sender = sender_of(m)
+        if is_netdata(sender):
+            if mid:
+                netdata_ids.append(mid)
+            continue
+        if is_ephemeral(sender):
             if mid:
                 ephemeral_ids.append(mid)
             continue
@@ -238,6 +306,8 @@ def main():
     if ephemeral_ids:
         if archive_ephemeral(ephemeral_ids):
             n_ephemeral = len(ephemeral_ids)
+
+    n_netdata = file_netdata(netdata_ids)
 
     pushed = False
     if flagged_new:
@@ -273,8 +343,8 @@ def main():
 
     print(f"gmail-mail-watch: {'pushed' if pushed else 'no-push'} "
           f"({len(flagged_new)} new flagged of {len(flagged)} flagged, "
-          f"{n_ephemeral} ephemeral archived, {len(msgs)} unread, "
-          f"{len(to_mark)} marked read)")
+          f"{n_ephemeral} ephemeral archived, {n_netdata} netdata filed, "
+          f"{len(msgs)} unread, {len(to_mark)} marked read)")
     return 0
 
 

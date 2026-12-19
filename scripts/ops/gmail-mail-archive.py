@@ -10,6 +10,10 @@ Passes per run:
   1. read mail older than AFTER_DAYS  -> remove INBOX, add topic label
   2. stale UNREAD older than STALE_UNREAD_DAYS (default 30, 0 disables)
      -> remove UNREAD+INBOX, add topic label (filed, never deleted)
+  3. SHORT_FUSE senders older than SHORT_FUSE_DAYS (default 1) but
+     younger than AFTER_DAYS -> same filing, short fuse (card
+     netdata-mail-digest-lane — netdata.cloud alert mail is log-only,
+     the digest job owns the label lifecycle)
 
 Topic labels (first sender-substring match wins; flat, no year suffix —
 years were collapsed 2026-12-07; search covers date filtering):
@@ -23,7 +27,8 @@ years were collapsed 2026-12-07; search covers date filtering):
   readyidc.com|cloudflare.com|airinside          -> Archive/Work/Infrastructure
   nspsurfboards|star-board|ctlcomposite|arc-thailand|cobrainter
                                              -> Archive/Work/Clients
-  github.com|netdata.cloud|accounts.google.com|account-security-noreply.microsoft.com|youtube.com|kaggle.com|quora.com|aliexpress.com|tradingview.com|meshy.ai|n8n.io|openrouter.ai|googlecommunityteam-noreply@google.com
+  netdata.cloud                               -> Archive/Monitoring/Netdata
+  github.com|accounts.google.com|account-security-noreply.microsoft.com|youtube.com|kaggle.com|quora.com|aliexpress.com|tradingview.com|meshy.ai|n8n.io|openrouter.ai|googlecommunityteam-noreply@google.com
                                              -> Archive/Notifications
   (unmatched)                                  -> Archive/General
 
@@ -40,7 +45,7 @@ Usage:
 
 Env: CHABA_REPO, GMAIL_PY, GMAIL_ARCHIVE_AFTER_DAYS (30),
      GMAIL_ARCHIVE_STALE_UNREAD_DAYS (30), GMAIL_ARCHIVE_MAX_MOVES (800),
-     GMAIL_ARCHIVE_FETCH_N (5000).
+     GMAIL_ARCHIVE_FETCH_N (5000), GMAIL_ARCHIVE_SHORT_FUSE_DAYS (1).
 """
 from __future__ import annotations
 
@@ -62,6 +67,8 @@ STALE_UNREAD_DAYS = int(os.environ.get(
 MAX_MOVES = int(os.environ.get("GMAIL_ARCHIVE_MAX_MOVES", "800"))
 FETCH_N = int(os.environ.get("GMAIL_ARCHIVE_FETCH_N", "5000"))
 NOISE_DAYS = int(os.environ.get("GMAIL_ARCHIVE_NOISE_DAYS", "7"))
+SHORT_FUSE_DAYS = int(os.environ.get(
+    "GMAIL_ARCHIVE_SHORT_FUSE_DAYS", "1"))
 OFF_FILE = HOME / ".config" / "gmail-mail-archive.off"
 LOCK_FILE = "/tmp/gmail-mail-archive.lock"
 CHUNK = 500
@@ -93,7 +100,11 @@ RULES = [
       "cobrainter", "hontecgroup"], "Work/Clients"),
     (["readyidc.com", "cloudflare.com", "airinside"],
      "Work/Infrastructure"),
-    (["github.com", "netdata.cloud", "accounts.google.com",
+    # netdata.cloud alert mail -> own digest lane (card
+    # netdata-mail-digest-lane). Must precede the Notifications
+    # catch-all; gmail-netdata-digest.py reads this label.
+    (["netdata.cloud"], "Monitoring/Netdata"),
+    (["github.com", "accounts.google.com",
       "account-security-noreply.microsoft.com", "youtube.com",
       "kaggle.com", "quora.com", "aliexpress.com", "tradingview.com",
       "meshy.ai", "n8n.io", "openrouter.ai", "discord.com",
@@ -124,6 +135,15 @@ NOISE_SENDERS = [
     "thanachartsec_research",       # Thanachart Research P.M. Strategy
     "research@thanachartsec",       # Thanachart research alias
     "ka.enews@kasikornasset",       # KAsset weekly market report (dead since 2024-08)
+]
+
+# Short-fuse senders — filed after SHORT_FUSE_DAYS instead of
+# NOISE_DAYS/AFTER_DAYS. Card netdata-mail-digest-lane: netdata.cloud
+# alert mail is log-only (the gmail-netdata-digest job digests the
+# Archive/Monitoring/Netdata label), so a ~1d fuse is safe and keeps
+# the inbox clean ahead of the daily digest.
+SHORT_FUSE_SENDERS = [
+    "netdata.cloud",
 ]
 
 
@@ -262,12 +282,22 @@ def main():
             f"in:inbox newer_than:{AFTER_DAYS}d "
             f"older_than:{NOISE_DAYS}d {{{ors}}}", FETCH_N)
 
+    # short-fuse fast-track: SHORT_FUSE_DAYS..AFTER_DAYS window for
+    # SHORT_FUSE_SENDERS — same filing semantics as noise, tighter fuse.
+    short_ids = []
+    if 0 < SHORT_FUSE_DAYS < AFTER_DAYS:
+        ors = " ".join(f"from:{s}" for s in SHORT_FUSE_SENDERS)
+        short_ids = collect_ids(
+            f"in:inbox newer_than:{AFTER_DAYS}d "
+            f"older_than:{SHORT_FUSE_DAYS}d {{{ors}}}", FETCH_N)
+
     all_ids = list(dict.fromkeys(
-        read_ids + stale_ids + noise_ids))
+        read_ids + stale_ids + noise_ids + short_ids))
     if not all_ids:
         print(f"no archive candidates (read>{AFTER_DAYS}d, "
               f"stale-unread>{STALE_UNREAD_DAYS}d, "
-              f"noise {NOISE_DAYS}-{AFTER_DAYS}d)")
+              f"noise {NOISE_DAYS}-{AFTER_DAYS}d, "
+              f"short-fuse {SHORT_FUSE_DAYS}-{AFTER_DAYS}d)")
         return 0
 
     # metadata fetch is the expensive step (1 GET/msg) — bound it to
@@ -280,11 +310,12 @@ def main():
               "to next run")
 
     metas = fetch_meta(fetch_ids)
-    noise_set = set(noise_ids)
+    # noise- and short-fuse-window unread get UNREAD removed too —
+    # filed, not deleted
+    fast_set = set(noise_ids) | set(short_ids)
     stale_set = set(stale_ids)
-    # noise-window unread gets UNREAD removed too — filed, not deleted
     for m in metas:
-        if (m.get("id") in noise_set
+        if (m.get("id") in fast_set
                 and "UNREAD" in (m.get("labelIds") or [])):
             stale_set.add(m["id"])
     by_label = {}
@@ -299,7 +330,9 @@ def main():
           f"(ids collected: {len(all_ids)}, meta fetched: {len(metas)}, "
           f"read>{AFTER_DAYS}d: {len(read_ids)}, "
           f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale_ids)}, "
-          f"noise {NOISE_DAYS}-{AFTER_DAYS}d: {len(noise_ids)})")
+          f"noise {NOISE_DAYS}-{AFTER_DAYS}d: {len(noise_ids)}, "
+          f"short-fuse {SHORT_FUSE_DAYS}-{AFTER_DAYS}d: "
+          f"{len(short_ids)})")
     for path in sorted(by_label):
         print(f"  {path}: {len(by_label[path])}")
 
