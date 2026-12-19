@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
-"""devin-dispatch-tg-watch — TG notify on Devin dispatch ledger events.
+"""devin-dispatch-tg-watch — notify on Devin dispatch ledger events.
 
 Reads the shared dispatch job ledger — job/<id> and answer/<id> docs in
 the MDDB ada-ha-bank-devin-handoff collection, written by
 devin-dispatch / devin-dispatch-watch / job-run on every runner host —
-and pushes one TG message per new job state (started / done / FAILED /
-needs input / answered) through board_notify's tg channel (ada-ha
-group — same wiring as nest-queue-watch and kanban-notify).
+and records one message per new job state (started / done / FAILED /
+needs input / answered) through board_notify.
+
+Since 2026-12-19 (card ops-tg-research-digest, tg-channels-control-
+surface decision 2) the job runs BOARD_NOTIFY_CHANNEL=file with a
+stable sink (BOARD_NOTIFY_FILE=
+~/.local/state/devin-dispatch-tg-watch.jsonl) — events batch into the
+comms-digest "Ops event watch"
+section instead of live-posting every state change to the ada-ha TG
+group. Set the env back to tg + BOARD_NOTIFY_TG_CHAT_ID=-5410424865
+for live posting. (Dispatch FAILED alerts still reach Tony live via
+devin-dispatch-watch's HA iPhone push — that path is unchanged.)
 
 Why a poller instead of a hook inside devin-dispatch-watch: the TG
 relay /send is loopback on idc03 (:8911), so only an idc03-side reader
@@ -41,8 +50,11 @@ Env:
   DEVIN_TG_WATCH_STATUSES    comma list of job statuses to report
                              (default all: running,done,failed,
                              awaiting-user,...)
-  BOARD_NOTIFY_CHANNEL       board_notify channel (job sets tg)
-  BOARD_NOTIFY_TG_CHAT_ID    ada-ha group when set (else Tony DM)
+  BOARD_NOTIFY_CHANNEL       board_notify channel — job sets 'file'
+                             (batched; was 'tg' before 2026-12-19)
+  BOARD_NOTIFY_FILE          file sink, job sets
+                             ~/.local/state/devin-dispatch-tg-watch.jsonl
+  BOARD_NOTIFY_TG_CHAT_ID    ada-ha group when channel=tg (else Tony DM)
 """
 from __future__ import annotations
 

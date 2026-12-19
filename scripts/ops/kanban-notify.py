@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""kanban-notify — TG notify on kanban card state changes.
+"""kanban-notify — notify on kanban card state changes.
 
 Watches the served checkout's cards dir via git: each tick, diffs the
 commits since the last-processed SHA, extracts per-card state changes
 (column moves, new cards, requests added/answered, comms) and pushes
-one TG message per card through board_notify (default: tg channel,
-ada-ha group — same wiring as nest-queue-watch).
+one message per card through board_notify.
+
+Since 2026-12-19 (card ops-tg-research-digest, tg-channels-control-
+surface decision 2) the job runs BOARD_NOTIFY_CHANNEL=file with a
+stable sink (BOARD_NOTIFY_FILE=~/.local/state/kanban-notify.jsonl) —
+events batch into the comms-digest "Ops event watch" section instead
+of live-posting every change to the ada-ha TG group. Set the env back
+to tg + BOARD_NOTIFY_TG_CHAT_ID=-5410424865 for live posting.
 
 Intended as a dispatcher job (every: 5m) on idc03 — the writer host,
 whose git log carries every card mutation (board-api writes AND
@@ -24,8 +30,11 @@ Env:
                           ~/CascadeProjects/chaba-tony-dell
   KANBAN_NOTIFY_CARDS     cards dir rel to repo, default
                           docs/ssot/kanban/cards
-  BOARD_NOTIFY_CHANNEL    board_notify channel (default tg)
-  BOARD_NOTIFY_TG_CHAT_ID ada-ha group when set (else Tony DM)
+  BOARD_NOTIFY_CHANNEL    board_notify channel — job sets 'file'
+                          (batched; was 'tg' before 2026-12-19)
+  BOARD_NOTIFY_FILE       file sink, job sets
+                          ~/.local/state/kanban-notify.jsonl
+  BOARD_NOTIFY_TG_CHAT_ID ada-ha group when channel=tg (else Tony DM)
 """
 from __future__ import annotations
 

@@ -2,14 +2,20 @@
 """nest-queue-watch — one-shot poller for the ada-nest Colab queue.
 
 Reads the queue state off Drive (via rclone on a proxy host — the
-watcher host needs no rclone/Drive creds itself) and pushes a message
-to Tony's TG relay (ada-ha lane /send, loopback on idc03) each time a
-pack is claimed, finishes, or fails. State lives in a small json file
-so repeat ticks only report new lines.
+watcher host needs no rclone/Drive creds itself) and records each pack
+claim/finish/fail through board_notify. State lives in a small json
+file so repeat ticks only report new lines.
 
-Intended as a dispatcher job (every: 1m) on idc03:
+Since 2026-12-19 (card ops-tg-research-digest, tg-channels-control-
+surface decision 2) the job runs BOARD_NOTIFY_CHANNEL=file with a
+stable sink (BOARD_NOTIFY_FILE=~/.local/state/nest-queue-watch.jsonl)
+— events batch into the comms-digest "Ops event watch" section
+instead of live-posting every change to the ada-ha TG group. Set the
+env back to tg + BOARD_NOTIFY_TG_CHAT_ID=-5410424865 for live posting.
+
+Intended as a dispatcher job (every: 15m) on idc03:
   - Drive read : ssh idc02 rclone cat/lsf gdrive:ada-nest/...
-  - notify     : board_notify tg -> http://127.0.0.1:8911/send
+  - notify     : board_notify -> file sink (was tg -> :8911 /send)
 
 Events reported (from the newest queue/log-*.txt or legacy
 queue/run-*.out.log):
@@ -35,7 +41,10 @@ Env:
   NEST_QUEUE_SSH            rclone proxy host (default idc02)
   NEST_QUEUE_REMOTE         rclone remote root (default gdrive:ada-nest)
   NEST_QUEUE_STALE_S        liveness staleness alert (default 240)
-  BOARD_NOTIFY_CHANNEL      board_notify channel (default tg)
+  BOARD_NOTIFY_CHANNEL      board_notify channel — job sets 'file'
+                            (batched; was 'tg' before 2026-12-19)
+  BOARD_NOTIFY_FILE         file sink, job sets
+                            ~/.local/state/nest-queue-watch.jsonl
 """
 
 from __future__ import annotations
