@@ -152,6 +152,43 @@ Post-run failure reasons recorded on the metric: `missing_artifact`
 (declared artifact absent), `unverified_exit` (exit 0 but held-out
 verifier did not pass), `tool_denial`, `timeout`, `executor_error`.
 
+## Model registration for lane use (card ops-lane-model-registration-sync)
+
+A `litellm/<model>` ref in a job envelope must resolve through **three
+hand-maintained registries** — missing any one produces a different,
+hard-to-diagnose failure class (two multi-epoch debugging sessions on
+2026-12-19 traced to legs 2 and 3):
+
+1. **Gateway `model_list`** — `~/.config/litellm/config.yaml` **on
+   idc02** (the live file; the repo mirror
+   `stacks/idc02/litellm/config.yaml` must be kept byte-identical —
+   `verify-litellm-gateway.yml` gates that).
+2. **Virtual-key allowlist** — per-key `models` on the LiteLLM virtual
+   key, managed via `/key/update`. `/v1/models` returns a
+   per-key-filtered view, so it cannot prove fleet truth; the BENCH key
+   silently 403'd on `gemini-*-free` until its allowlist was updated.
+3. **opencode provider map** — `providers.litellm.models` in
+   `~/.config/opencode/opencode.json` **on the exec host** (idc02 for
+   lane runs). Missing `or-claude-haiku-5.5` caused
+   `provider.no-route` inside arm worktrees. Reconcile with
+   `scripts/devnest/sync-opencode-models.py`.
+
+`s0-run` resolves the envelope's `model:` through all three legs after
+admit and records a `model_route:<leg>:<kind>` wall_s=0 denial on the
+first broken leg — before any fixture arm burns an epoch.
+`scripts/devnest/lane_gate.py doctor [jobs...]` sweeps every
+`evals/opencode-lane/jobs/*.yaml` model ref and prints per-leg status
+(`ok` / `broken` / `unverified` / `skip`) with the first broken leg;
+`--probe` upgrades the key leg to a real 1-token chat call, `--strict`
+fails on unverified. Leg order is call-path order: `opencode_map` →
+`gateway_route` → `key_allowlist`.
+
+To add a lane model: deploy it in the live idc02 `model_list` (and
+mirror it to the repo file), add it to the allowlists of every lane
+virtual key that must reach it (`/key/list` + `/key/update` with the
+master key), and add it to `providers.litellm.models` on each exec
+host — then run `lane_gate.py doctor` and expect `ok` on every leg.
+
 ## Metrics
 
 Per job appended to `<state>/metrics.jsonl`: executor, model, provider,

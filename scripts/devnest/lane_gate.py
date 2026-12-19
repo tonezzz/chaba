@@ -1297,8 +1297,12 @@ def _opencode_provider_models(path: Path, provider: str) -> dict:
                 "detail": f"no providers.{provider} block"}
     models = blk.get("models")
     names = set(models) if isinstance(models, (dict, list)) else set()
+    settings = blk.get("settings") or blk.get("options") or {}
+    base = settings.get("baseURL") or settings.get("baseUrl") \
+        if isinstance(settings, dict) else None
     return {"file": "ok", "provider": "ok", "models": names,
             "has_models_key": "models" in blk, "schema": schema,
+            "base_url": str(base or ""),
             "detail": f"{schema}.{provider} ({len(names)} models)"}
 
 
@@ -1314,6 +1318,10 @@ def _opencode_map_leg(mid: str, opencode_path: str = "") -> dict:
     if p["provider"] == "absent":
         return {"status": "broken", "kind": "provider_block_absent",
                 "detail": p["detail"]}
+    if not p.get("base_url"):
+        return {"status": "broken", "kind": "provider.no-base-url",
+                "detail": "providers.litellm has no "
+                          "settings/options.baseURL"}
     if not p["has_models_key"] or not p["models"]:
         # model_route_probe treats an empty map as pass-through — opencode
         # may still resolve via models.dev, so this is unverifiable
