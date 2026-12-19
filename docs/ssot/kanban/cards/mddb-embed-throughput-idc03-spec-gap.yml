@@ -114,7 +114,25 @@ comms:
     00:23, 75 /v1/add write-timeouts in 13min post-restart, embed queue depth ~1). Source-reviewed deployed fork
     branch embed-storm-resilience: no write-admission knob exists without auth (tenant limits need claims, RATE_LIMIT
     is per-IP request-rate). Decision doc being written; verify item will stay not-done.'
+- at: 2026-12-20 00:38
+  from: devin
+  text: 'raised request verify-bar-p95-5s-queue-100-zero-watchdo-b616cf: Verify bar (p95<5s, queue<100, zero watchdog
+    restarts over 24h) cannot pass while idc03 stays CPU-saturated: still wedgi'
 ref: OPS-2769
 claim:
   since: 2026-12-20 00:31
   session: 20261220-003212-remainder-of-mddb-embed-throug
+requests:
+- id: verify-bar-p95-5s-queue-100-zero-watchdo-b616cf
+  ask: 'Verify bar (p95<5s, queue<100, zero watchdog restarts over 24h) cannot pass while idc03 stays CPU-saturated:
+    still wedging at 00:40 ICT — 2 auto-restarts in <1h, /v1/add handlers at 2-3min vs 120s timeout even 15min post-restart,
+    embed queue depth ~1. MEM-2768 (fork write-backpressure) is carded backlog needing a tony-dell mddb-fork dispatch;
+    idc03 capacity relief (job-runs telemetry mass vs 4-core host) is also undecided. Which unblock path first?'
+  status: open
+  at: 2026-12-20 00:38
+  from: devin
+  options:
+  - Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
+  - MEM-2768 fork backpressure first, re-verify after image rollout
+  - Capacity relief on idc03 first (job-runs retention/offload/host), fork work after
+  suggested: Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
