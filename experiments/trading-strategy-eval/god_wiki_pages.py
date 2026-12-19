@@ -29,7 +29,7 @@ REPO = ROOT.parent.parent
 LEDGER_DIR = REPO / "docs/reports/trading-strategy-eval"
 OUT_DIR = ROOT / "wiki-pages"
 DATA_END = "2026-12-11"
-GENERATED = "2026-12-15"
+GENERATED = "2026-12-19"
 MASTER = "[[Reports:Trading-Strategy-Evaluation-Program]]"
 
 
@@ -48,12 +48,24 @@ for _extra in (REPO / "docs/reports/trading-strategy-eval").glob("*/scorecard.js
             SC_BY_ID[_s["id"]] = _s
     except (OSError, json.JSONDecodeError):
         pass
+# Trendline family phase-1 per-cell scorecards (plural filename, subdir).
+_tl_sc = REPO / "docs/reports/trading-strategy-eval/trendline-phase1/trendline-scorecards.json"
+if _tl_sc.exists():
+    try:
+        for _s in json.loads(_tl_sc.read_text()).get("strategies", []):
+            SC_BY_ID[_s["id"]] = _s
+    except (OSError, json.JSONDecodeError):
+        pass
 REG_BY_ID = {s["id"]: s for s in REGISTRY["strategies"]}
 
 
 def ledger_stats(ledger_name):
     """Yearly returns, year-end equity, exposure, maxDD from a ledger CSV."""
     path = LEDGER_DIR / ledger_name
+    if not path.exists():
+        # per-experiment subdirectories (e.g. trendline-phase1/)
+        matches = sorted(LEDGER_DIR.glob(f"*/{ledger_name}"))
+        path = matches[0] if matches else path
     if not path.exists():
         return None
     rows = list(csv.DictReader(path.open()))
@@ -91,6 +103,7 @@ def ledger_stats(ledger_name):
         "final": (float(rows[-1]["eq"]), float(rows[-1]["bench_eq"])),
         "start": rows[0]["date"],
         "end": rows[-1]["date"],
+        "path": str(path.relative_to(REPO)),
     }
 
 
@@ -267,6 +280,28 @@ ORACLE = {
         "instead: vi-eval-2026-12-14.md rank-IC and the PIT book sim's "
         "+10.4pp excess vs the honest EW candidate bench."
     ),
+    "trend-donchian": (
+        "289 canonical BUY→SELL round-trip episodes across the 8 "
+        "basket-ew cells (trendline-oracle-replay.json, phase-1 "
+        "2026-12-19): median actual episode −0.35%…−1.53% net vs "
+        "hindsight-oracle median +1.7%…+4.4% per window; win rate "
+        "33–47%; index legs N/A per phase-0 freeze (single-instrument "
+        "mark-only expressions). Signal captures little of available "
+        "per-episode timing — consistent with the ≈B&H portfolio read."
+    ),
+    "trend-donchian-index": (
+        "N/A — index-only legs are single-instrument mark-only "
+        "expressions; the basket-position Oracle machinery does not "
+        "apply (phase-0 freeze). Shares trend-donchian's basket-cell "
+        "oracle evidence where relevant."
+    ),
+    "trend-regression-channel": (
+        "289-episode basket oracle shared with the family run "
+        "(trendline-oracle-replay.json): T2 basket cells are the "
+        "worst in the family — L20 82 episodes, net mean −0.43%, "
+        "win 26%, median hindsight capture −77.8%. Index legs N/A "
+        "per freeze."
+    ),
 }
 
 
@@ -300,7 +335,9 @@ def page(title, registry_id, status, horizon, asset,
         parts.append("== 6. Drawdown ==\n\n"
                      f"Max drawdown on the daily ledger: <b>{pct(stats['maxdd_pct'])}</b> "
                      f"({stats['start']} → {stats['end']}, {stats['n_days']} trading days). "
-                     "Daily equity series: <code>docs/reports/trading-strategy-eval/" + ledger + "</code>.")
+                     "Daily equity series: <code>" +
+                     stats.get("path", "docs/reports/trading-strategy-eval/" + ledger) +
+                     "</code>.")
         parts.append("== 7. Rolling Sharpe ==\n\n"
                      "_Not yet computed as a rolling series — queued under the "
                      "benchmark-refresh automation. Baseline full-window Sharpe is in §4._")
@@ -1059,6 +1096,264 @@ def build_pages():
             "* [[Education:Gold-Lab-THB-Causality-How-To-Read]]\n"
             "* [[Education:Systematic-Strategy-Parameterization-Benchmarks]]")],
         source_files=["experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    # ---------- Trendline God family (phase-1 scored 2026-12-19) ----------
+    _TL_REPORT = ("docs/reports/trading-strategy-eval/"
+                  "trendline-god-family-phase1-2026-12-19.md")
+    _TL_DIR = "docs/reports/trading-strategy-eval/trendline-phase1/"
+
+    pages["Trend-Donchian"] = page(
+        "Trendline God T1 — Donchian Channel Breakout", "trend-donchian",
+        "candidate — phase-1 verdict INCUBATE-FORWARD (weak) 2026-12-19",
+        "H2 weeks–H3 months", "thai-equity-index+stocks",
+        definition=("Long-only close-breakout trend follower. Entry: flat → "
+                    "long at close t when close_t > max(close_{t-N..t-1}), "
+                    "N ∈ {55, 120}. Exits (one per cell): close_t < "
+                    "min(close_{t-M..t-1}) for M ∈ {10, 20}, or a "
+                    "3×ATR14 chandelier trail. Re-entry allowed, no "
+                    "cooldown, max one position, 0.15%/side per flip. "
+                    "Four expressions: idx-set50, idx-set100, idx-mai "
+                    "(price-return indexes) + basket-ew (top-quintile "
+                    "turnover PIT stock funnel, monthly EW cohort, signal "
+                    "on the basket's own TR index). 6 grid cells × 4 "
+                    "expressions = 24 canonical scored variants."),
+        hypothesis=("Thai equity indexes trend in regimes; a close-channel "
+                    "breakout harvests trending legs and sits out chop — "
+                    "index/sector-level trend is where the program's "
+                    "surviving edge lives (sector-mom12 incumbent). The "
+                    "basket expression is INDEX-LEVEL timing on a "
+                    "diversified cohort, not per-stock timing (stock-trend "
+                    "already died as p-it-artifact)."),
+        fails=("Choppy sideways markets whipsaw entries/exits; the signal "
+               "chases breakouts after the move (median basket episode "
+               "is negative); in a low-drift decade the foregone B&H "
+               "return can exceed the drawdown saved."),
+        scorecard_id="trend-donchian/basket-ew/n120-donchian-low-20",
+        ledger="ledger_trend-donchian_basket-ew_n120-donchian-low-20.csv",
+        ledger_label="basket-ew n120-low20 (flagship tradeable cell)",
+        signal_timeline=("Daily-close signals on each expression; basket "
+                         "legs gate through the frozen funnel — PIT "
+                         "liveness ≤45d → top-quintile trailing median "
+                         "turnover → tr_close>SMA200 & ATR14/raw≥0.005 → "
+                         "monthly EW cohort (~24 names median, 241/254 "
+                         "nonempty month-ends)."),
+        sensitivity_note=("Canonical grid only: 24 cells scored "
+                          "2026-12-19 (trials ordinals within family run). "
+                          "Declared sensitivities NOT run — decile cohort "
+                          "(+6) and pre-2016 index window (+18) remain "
+                          "registered; no cell was near a promotion bar so "
+                          "sensitivities could not change verdicts. "
+                          "Per-cell table: " + _TL_REPORT),
+        oracle_key="trend-donchian",
+        pros=["Mechanism behaved as designed — every tradeable cell cut "
+              "maxDD ~40-60% vs benchmark",
+              "MAI legs prove bear-regime engagement: +8-51% while MAI "
+              "B&H lost 60% (signal-quality only)",
+              "Frozen rules + verified holdout window; cheap to keep warm"],
+        cons=["All 18 tradeable cells have negative NW-t on daily active "
+              "return vs own benchmark — no detectable timing edge",
+              "Best tradeable Sharpe 0.31 ≈ bench 0.18-0.20; DSR ≤0.013",
+              "Basket episode oracle: median episode −0.35%…−1.53% net, "
+              "win 33-47%"],
+        failure_modes=["Chop whipsaw (atr-trail cells worst)",
+                       "Breakout-chasing: median episode negative even "
+                       "where portfolio totals positive",
+                       "Low-exposure regime dependence — payoff needs "
+                       "crash regimes the 2016-2026 sample under-weights"],
+        verdict=("INCUBATE-FORWARD (weak) — not falsified, no demonstrated "
+                 "excess. Keep candidate; forward holdout 2026-12-19 → "
+                 "2027-06-30 accrues by retrospective re-score. No "
+                 "paper-ledger job justified yet; reassess at holdout end. "
+                 "T3 pivot-trendline gate stays CLOSED (no contract "
+                 "survivor)."),
+        next_exp=("Re-score the same frozen cells on data through "
+                  "2027-06-30 at holdout end; if a crash regime appears "
+                  "in-window the drawdown-avoidance payoff shows. Optional "
+                  "cheap marking via shadow_alerts lane if Tony wants "
+                  "daily visibility."),
+        extra_sections=[(
+            "Phase-1 cell summary (all 24 cells in " + _TL_DIR + ")",
+            "{| class=\"wikitable sortable\"\n! Expression !! Cells !! "
+            "Best cell !! Ret !! Sharpe !! maxDD !! NWt !!\n|-\n"
+            "| idx-set50 || 6 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 |\n|-\n"
+            "| idx-set100 || 6 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 |\n|-\n"
+            "| idx-mai (untradable) || 6 || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 |\n|-\n"
+            "| basket-ew || 6 || n120-low20 || +23.0% || 0.31 || −25.9% || −0.16 |\n|}\n"
+            "<small>''Every tradeable cell NWt<0 vs own benchmark; bench "
+            "ret +18.65% (set100) / +23.44% (set50) / −60.08% (mai). "
+            "Full per-cell table + DSR ordinals: " + _TL_REPORT +
+            "''</small>")],
+        source_files=["experiments/trading-strategy-eval/trendline_eval.py",
+                      "experiments/trading-strategy-eval/trendline_oracle.py",
+                      _TL_REPORT,
+                      "docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.json",
+                      _TL_DIR + "trendline-scorecards.json",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    pages["Trend-Donchian-Index"] = page(
+        "Trendline God T4 — Donchian, Index-Only Variant", "trend-donchian-index",
+        "candidate — phase-1 verdict INCUBATE-FORWARD (inherits T1) 2026-12-19",
+        "H2 weeks–H3 months", "thai-equity-index",
+        definition=("IDENTICAL Donchian rules to trend-donchian "
+                    "(trend-donchian) restricted to the three index "
+                    "expressions idx-set50 / idx-set100 / idx-mai — the "
+                    "cheapest lane of the family (no funnel, no basket "
+                    "machinery). Shares T1's 18 index scored cells "
+                    "(+0 trials dedup) so index evidence can promote "
+                    "independently of the basket legs."),
+        hypothesis=("Same mechanism as T1 — index-level close-channel "
+                    "breakout — on the expression class with the "
+                    "program's best prior (trend works at index/sector "
+                    "level, e.g. sector-mom12 incumbent)."),
+        fails=("Index legs are price-return (no TR index exists — "
+               "conservative caveat); SET indexes are not directly "
+               "tradable instruments in this program; MAI is explicitly "
+               "signal-quality only (no tradable proxy)."),
+        scorecard_id="trend-donchian/idx-set100/n55-donchian-low-20",
+        ledger="ledger_trend-donchian_idx-set100_n55-donchian-low-20.csv",
+        ledger_label="idx-set100 n55-low20 (best tradeable-proxy cell)",
+        signal_timeline=("Daily-close Donchian signals on set50/set100/"
+                         "mai index closes; N ∈ {55,120}, exits "
+                         "low-10/low-20/atr-trail-3."),
+        sensitivity_note=("18 shared cells (6 grid × 3 index "
+                          "expressions) — SAME scored variants as T1's "
+                          "index legs, counted once. Decile/pre-2016 "
+                          "sensitivities declared, not run. Per-cell "
+                          "table: " + _TL_REPORT),
+        oracle_key="trend-donchian-index",
+        pros=["Zero extra trials — pure dedup alias",
+              "Cheapest possible expression (3 CSVs, no stock panel)"],
+        cons=["Not independently tradable — indexes are signal-quality "
+              "unless an executable proxy is chosen",
+              "Same weak excess evidence as T1 index legs"],
+        failure_modes=["Price-return understatement of index trend "
+                       "returns (documented, conservative)",
+                       "MAI leg untradable — its strong numbers cannot "
+                       "be harvested directly"],
+        verdict=("INCUBATE-FORWARD — inherits trend-donchian's phase-1 "
+                 "verdict on the shared index cells. No independent "
+                 "paper path; value is as the cheap signal-quality lane "
+                 "if T1's holdout ever earns promotion."),
+        next_exp="Re-score shared cells at T1 holdout end 2027-06-30.",
+        extra_sections=[(
+            "Index-leg phase-1 summary",
+            "{| class=\"wikitable\"\n! Expression !! Best cell !! Ret !! "
+            "Sharpe !! maxDD !! NWt !! DSR !!\n|-\n"
+            "| idx-set50 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 || 0.002 |\n|-\n"
+            "| idx-set100 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 || 0.011 |\n|-\n"
+            "| idx-mai (untradable) || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 || 0.090 |\n|}\n"
+            "<small>''All 18 cells NWt<0 on set50/set100; only MAI legs "
+            "positive (untradable). Full table: " + _TL_REPORT +
+            "''</small>")],
+        source_files=["experiments/trading-strategy-eval/trendline_eval.py",
+                      _TL_REPORT,
+                      "docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.json",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    pages["Trend-Regression-Channel"] = page(
+        "Trendline God T2 — OLS Regression Channel", "trend-regression-channel",
+        "REJECT 2026-12-19 (phase-1 falsified)", "H2 weeks–H3 months",
+        "thai-equity-index+stocks",
+        definition=("Pullback-to-mean trend entry. Per series at close t: "
+                    "trailing-L-bar OLS of close on bar index (L ∈ {20, "
+                    "60}); enter long when slope b_t>0 AND "
+                    "close_{t-1}>fitted_{t-1} (was above mean) AND "
+                    "close_t≤fitted_t AND close_t≥lower_t "
+                    "(fitted−2σ). Exit when b_t<0 OR close_t<lower_t. "
+                    "Same 4 expressions as T1; 2 grid cells × 4 = 8 "
+                    "canonical scored variants."),
+        hypothesis=("In an established uptrend, pullbacks to the regression "
+                    "mean mark low-risk re-entries; slope-flip/channel-"
+                    "break exits cut losers early — a mean-anchored trend "
+                    "variant distinct from T1's breakout trigger."),
+        fails=("Pullbacks in uptrends keep falling — slope flips before "
+               "the pullback resolves; L20 churns 69-87 round-trips per "
+               "expression in chop."),
+        scorecard_id="trend-regression-channel/basket-ew/L60",
+        ledger="ledger_trend-regression-channel_basket-ew_L60.csv",
+        ledger_label="basket-ew L60 (least-bad tradeable cell)",
+        signal_timeline=("Daily-close OLS channel on each expression; "
+                         "basket legs through the same frozen funnel as "
+                         "T1."),
+        sensitivity_note=("8 canonical cells scored 2026-12-19 (trials "
+                          "ordinals within family run); decile/pre-2016 "
+                          "sensitivities declared, not run. Per-cell "
+                          "table: " + _TL_REPORT),
+        oracle_key="trend-regression-channel",
+        pros=["Distinct mechanism from T1 (mean-pullback vs breakout) — "
+              "worth scoring once under register-before-score"],
+        cons=["Negative net on EVERY tradeable expression: set50 "
+              "−38.7%/−29.2%, set100 −34.6%/−19.4%, basket −31.7%/+4.3%",
+              "NW-t −1.71…−0.49; DSR = 0.0 everywhere",
+              "Worst basket oracle economics in the family (L20: 82 "
+              "episodes, net mean −0.43%, win 26%)"],
+        failure_modes=["Whipsaw churn — pullback entries fire "
+                       "repeatedly in chop",
+                       "Slope-lag exits — give back trend gains before "
+                       "flipping"],
+        verdict=("REJECT — economically falsified on all tradeable "
+                 "expressions (negative gross AND net). Registry "
+                 "status=reject. Do not re-test L{20,60} pullback "
+                 "variants without a new edge hypothesis (new card)."),
+        next_exp=("None — family member retired. If mean-pullback trend "
+                  "is ever revisited it needs a different mechanism "
+                  "(e.g. band-touch + confirmation), registered fresh."),
+        extra_sections=[(
+            "Phase-1 cell summary (all 8 cells in " + _TL_DIR + ")",
+            "{| class=\"wikitable\"\n! Expression !! L20 ret/SR !! "
+            "L60 ret/SR !!\n|-\n"
+            "| idx-set50 || −38.7% / −0.57 || −29.2% / −0.48 |\n|-\n"
+            "| idx-set100 || −34.6% / −0.49 || −19.4% / −0.31 |\n|-\n"
+            "| idx-mai (untradable) || −23.5% / −0.29 || +2.6% / +0.07 |\n|-\n"
+            "| basket-ew || −31.7% / −0.41 || +4.3% / +0.09 |\n|}\n"
+            "<small>''NW-t negative on every tradeable cell; DSR 0.0 on "
+            "all 8. Full table: " + _TL_REPORT + "''</small>")],
+        source_files=["experiments/trading-strategy-eval/trendline_eval.py",
+                      "experiments/trading-strategy-eval/trendline_oracle.py",
+                      _TL_REPORT,
+                      "docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.json",
+                      "experiments/trading-strategy-eval/strategy-registry.json"],
+    )
+
+    pages["Trend-Pivot-Trendline"] = page(
+        "Trendline God T3 — Pivot-Trendline (phase-2 gated)", "trend-pivot-trendline",
+        "candidate — PHASE-2 GATED, 0 cells scored", "H2 weeks–H3 months",
+        "thai-equity-index",
+        definition=("Classic chartist pivot-trendline (canonical "
+                    "definition frozen 2026-12-19, unscored): 5-bar "
+                    "fractal pivots confirmed at i+2; anchor = line "
+                    "through two most recent confirmed pivot lows, "
+                    "valid only when slope>0; break entry = close "
+                    "crosses above extended line; exit = close below "
+                    "most recent confirmed pivot low. Retest entry is a "
+                    "declared variant (+1 scored variant if used), not "
+                    "canonical."),
+        hypothesis=("Rising pivot-low structure marks durable uptrends; "
+                    "breaks/retests of the anchored trendline are "
+                    "continuation entries."),
+        fails=("Easiest family member to overfit — anchor choice, "
+               "confirmation lag and retest tolerance are all researcher "
+               "degrees of freedom; that is why it is gated, not first."),
+        sensitivity_note="0 scored variants — gate never opened.",
+        oracle_key=None,
+        pros=["Semantics frozen before any temptation to fit"],
+        cons=["Phase-2 gated per Tony's FULL FAMILY decision — scores "
+              "only if T1/T2 produce ≥1 contract survivor; phase-1 "
+              "(2026-12-19) produced none (T1 weak-incubate, T2 "
+              "rejected)"],
+        failure_modes=["Overfit risk — highest in family"],
+        verdict=("STAYS GATED — phase-1 verdicts: T1 incubate-forward "
+                 "(weak, no contract survivor), T2 reject. T3 remains "
+                 "eligible only if a sibling ever earns survivor status; "
+                 "phase-2 may re-freeze parameters before its first "
+                 "score."),
+        next_exp=("Revisit only on a T1/T2 contract survivor or a new "
+                  "card with a different edge hypothesis."),
+        source_files=["experiments/trading-strategy-eval/strategy-registry.json",
+                      _TL_REPORT],
     )
 
     return pages

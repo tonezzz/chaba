@@ -561,7 +561,7 @@ def score_expression_single(data_dir, expr, pos, start, end):
     df = load_index(data_dir, csv_name)
     bench = df["close"]
     pos = pos.reindex(df.index).fillna(0).astype(int)
-    led = run_single(df, bench, pos, start, end)
+    led = run_single(df["close"], bench, pos, start, end)
     return led, df
 
 

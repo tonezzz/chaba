@@ -1,0 +1,34 @@
+# Trendline family scorecards (phase 1)
+
+- `trend-donchian/idx-set50/n55-donchian-low-10`: 5.44% CAGR 0.48% Sharpe 0.11 maxDD -23.88% vs bench 23.44% NWt -0.57
+- `trend-donchian/idx-set50/n55-donchian-low-20`: 7.14% CAGR 0.63% Sharpe 0.12 maxDD -28.1% vs bench 23.44% NWt -0.54
+- `trend-donchian/idx-set50/n55-atr-trail-3`: 3.5% CAGR 0.31% Sharpe 0.08 maxDD -29.2% vs bench 23.44% NWt -0.61
+- `trend-donchian/idx-set50/n120-donchian-low-10`: -4.77% CAGR -0.45% Sharpe -0.06 maxDD -22.39% vs bench 23.44% NWt -0.77
+- `trend-donchian/idx-set50/n120-donchian-low-20`: 4.94% CAGR 0.44% Sharpe 0.1 maxDD -21.42% vs bench 23.44% NWt -0.58
+- `trend-donchian/idx-set50/n120-atr-trail-3`: -7.49% CAGR -0.71% Sharpe -0.09 maxDD -24.44% vs bench 23.44% NWt -0.83
+- `trend-regression-channel/idx-set50/L20`: -38.67% CAGR -4.36% Sharpe -0.57 maxDD -46.13% vs bench 23.44% NWt -1.71
+- `trend-regression-channel/idx-set50/L60`: -29.16% CAGR -3.1% Sharpe -0.48 maxDD -38.73% vs bench 23.44% NWt -1.36
+- `trend-donchian/idx-set100/n55-donchian-low-10`: 0.04% CAGR 0.0% Sharpe 0.03 maxDD -23.61% vs bench 18.65% NWt -0.6
+- `trend-donchian/idx-set100/n55-donchian-low-20`: 25.97% CAGR 2.13% Sharpe 0.3 maxDD -20.59% vs bench 18.65% NWt -0.1
+- `trend-donchian/idx-set100/n55-atr-trail-3`: 7.19% CAGR 0.64% Sharpe 0.12 maxDD -28.8% vs bench 18.65% NWt -0.45
+- `trend-donchian/idx-set100/n120-donchian-low-10`: -10.78% CAGR -1.04% Sharpe -0.17 maxDD -25.77% vs bench 18.65% NWt -0.82
+- `trend-donchian/idx-set100/n120-donchian-low-20`: 16.13% CAGR 1.37% Sharpe 0.24 maxDD -17.33% vs bench 18.65% NWt -0.29
+- `trend-donchian/idx-set100/n120-atr-trail-3`: -6.5% CAGR -0.61% Sharpe -0.07 maxDD -25.73% vs bench 18.65% NWt -0.73
+- `trend-regression-channel/idx-set100/L20`: -34.62% CAGR -3.8% Sharpe -0.49 maxDD -45.35% vs bench 18.65% NWt -1.5
+- `trend-regression-channel/idx-set100/L60`: -19.43% CAGR -1.95% Sharpe -0.31 maxDD -30.82% vs bench 18.65% NWt -1.03
+- `trend-donchian/idx-mai/n55-donchian-low-10`: 8.16% CAGR 0.72% Sharpe 0.14 maxDD -24.26% vs bench -60.08% NWt 1.59
+- `trend-donchian/idx-mai/n55-donchian-low-20`: 28.31% CAGR 2.3% Sharpe 0.32 maxDD -31.95% vs bench -60.08% NWt 2.01
+- `trend-donchian/idx-mai/n55-atr-trail-3`: 23.1% CAGR 1.92% Sharpe 0.28 maxDD -27.53% vs bench -60.08% NWt 1.89
+- `trend-donchian/idx-mai/n120-donchian-low-10`: 18.66% CAGR 1.57% Sharpe 0.31 maxDD -15.37% vs bench -60.08% NWt 1.68
+- `trend-donchian/idx-mai/n120-donchian-low-20`: 50.79% CAGR 3.82% Sharpe 0.58 maxDD -18.47% vs bench -60.08% NWt 2.18
+- `trend-donchian/idx-mai/n120-atr-trail-3`: 42.24% CAGR 3.27% Sharpe 0.55 maxDD -13.51% vs bench -60.08% NWt 2.04
+- `trend-regression-channel/idx-mai/L20`: -23.52% CAGR -2.42% Sharpe -0.29 maxDD -29.69% vs bench -60.08% NWt 0.98
+- `trend-regression-channel/idx-mai/L60`: 2.61% CAGR 0.24% Sharpe 0.07 maxDD -33.03% vs bench -60.08% NWt 1.51
+- `trend-donchian/basket-ew/n55-donchian-low-10`: 7.76% CAGR 0.68% Sharpe 0.14 maxDD -24.95% vs bench 18.65% NWt -0.41
+- `trend-donchian/basket-ew/n55-donchian-low-20`: 12.35% CAGR 1.07% Sharpe 0.17 maxDD -23.12% vs bench 18.65% NWt -0.32
+- `trend-donchian/basket-ew/n55-atr-trail-3`: -7.14% CAGR -0.67% Sharpe -0.07 maxDD -27.32% vs bench 18.65% NWt -0.71
+- `trend-donchian/basket-ew/n120-donchian-low-10`: 15.26% CAGR 1.31% Sharpe 0.25 maxDD -20.03% vs bench 18.65% NWt -0.3
+- `trend-donchian/basket-ew/n120-donchian-low-20`: 23.01% CAGR 1.91% Sharpe 0.31 maxDD -25.88% vs bench 18.65% NWt -0.16
+- `trend-donchian/basket-ew/n120-atr-trail-3`: 0.45% CAGR 0.04% Sharpe 0.04 maxDD -21.28% vs bench 18.65% NWt -0.57
+- `trend-regression-channel/basket-ew/L20`: -31.68% CAGR -3.42% Sharpe -0.41 maxDD -47.51% vs bench 18.65% NWt -1.32
+- `trend-regression-channel/basket-ew/L60`: 4.32% CAGR 0.39% Sharpe 0.09 maxDD -27.02% vs bench 18.65% NWt -0.49
