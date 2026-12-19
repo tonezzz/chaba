@@ -1,0 +1,62 @@
+id: lab-investor-type-harvest
+title: 'Harvest recon: SET daily investor-type flow history (backfill for calendar-mechanism + flow-signal tests)'
+column: backlog
+updated: 2026-12-19 20:15
+brief: 'Two live questions are blocked on daily investor-type flow data: (1) calendar-anomaly mechanism — Monday
+  weakness is intraday/Thai-session, points at foreign/institutional selling; (2) foreign-flow signal retest needs
+  daily resolution (OPS-0128 monthly showed cross-sectional signal). Forward collector accrues from ~Nov 2026; recon
+  whether history is harvestable now.'
+priority: medium
+tags:
+- lab,data,harvest,set,flow
+spec: 'Tony-approved (chat 2026-12-19). Recon-then-collect, same shape as OPS-2670 data-expansion probe.
+
+
+  CONTEXT: docs/reports/chirp-matched-filter-pilot-2026-12-19.md Addendum 3 — Monday effect decomposes as mostly
+  INTRADAY (-19.1bps vs -5.6 others, t=-4.07) pointing at local-session/foreign selling, but ''no daily flow data
+  locally to test''. set-investor-type-wayback-net.csv has only 29 rows; set-foreign-trade.csv is monthly. Forward
+  collector research/fetch_set_investor_type.py is armed but only accrues forward.
+
+
+  RECON TARGETS (timebox ~2h, document negatives honestly):
+
+  1. set.or.th investor-type statistics pages — check if historical daily/weekly tables are queryable (the site
+  403s non-browser agents per lessons — try weblib/newsarchive paths, Wayback CDX for set.or.th statistics URLs).
+
+  2. SET daily market statistics files — set.or.th publishes daily market stats (investor type buy/sell/value) as
+  files or API; probe dataapi.moc.go.th-style endpoints and settrade/membership portals.
+
+  3. Wayback Machine CDX for set.or.th ''market statistics'' / ''investor'' pages — estimate coverage depth achievable.
+
+  4. Existing partials: what does the forward collector already have locally (~/set-eval or experiments data dirs)?
+  Count rows/date range.
+
+  5. NVDR/foreign-room daily files if they carry investor-type breakdowns.
+
+
+  DELIVER: if a harvestable source exists -> build collector backfill script + run it (or card the run if it''s
+  long); write docs/reports/investor-type-harvest-<date>.md with source inventory, coverage estimate (dates x fields),
+  and the collector. If nothing exists -> document the negative with what was tried (that IS the finding — the forward
+  collector becomes the only path and its accrual ETA should be stated).
+
+
+  Done-when: report + either a backfilled CSV (date,foreign_net,inst_net,local_net,value) or a documented negative;
+  update data-assets.yml if a new store lands.
+
+
+  Constraints: pandas .venv; respect set.or.th 403s (browser-UA headers, throttling); no paid data; this is recon-first
+  — do not burn >half the budget on one stubborn endpoint.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797686122
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-19 20:15
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-19 20:15
+  from: tony
+  text: card captured via board-api
+ref: OPS-2752
