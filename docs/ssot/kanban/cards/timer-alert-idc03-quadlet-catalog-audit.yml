@@ -1,7 +1,7 @@
 id: timer-alert-idc03-quadlet-catalog-audit
 title: Timer quadlet-catalog-audit on idc03 failing
 column: doing
-updated: 2026-12-19 12:51
+updated: 2026-12-19 12:52
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (12-11 08:34) of `quadlet-catalog-audit.service` on `idc03` resu
   `journalctl --user -u quadlet-catalog-audit.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: AUD-2180
 comms:
-- at: 2026-12-14 17:10
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
-    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-14 17:10
   from: chaba
   text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
@@ -704,6 +700,10 @@ comms:
 - at: 2026-12-19 12:51
   from: tony-dell
   text: claimed
+- at: 2026-12-19 12:52
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-timer-alert-idc03-quadlet-catalog-audit-1797652740
+    on tony-dell — if the work was never pushed it may be gone'
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
@@ -720,6 +720,7 @@ action:
   sweep:
     stale_running: 2026-12-13 17:17
     zero_commit: 2026-12-18 14:34
+    session_gone: 2026-12-19 12:52
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 le. | devin-task-timer-alert-idc03-quadlet-catalog-audit-1797652740.service:
     Main process exited, code=exited, status=2/INVALIDARGUM'
