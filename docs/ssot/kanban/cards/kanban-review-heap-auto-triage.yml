@@ -1,7 +1,7 @@
 id: kanban-review-heap-auto-triage
 title: 'Review-column auto-triage: self-closing job cards, batched digests, disk-alert lane'
 column: doing
-updated: 2026-12-19 22:44
+updated: 2026-12-19 22:52
 brief: Review column hit 85 cards (was 68 in ~30min) — almost all machine-filed job-health/regression/drift/disk
   alerts nobody reviews. Real items drown. Producers must file cards that close themselves.
 priority: high
@@ -110,6 +110,13 @@ comms:
     retires per-host cards; disk/hw alerts tagged ops-disk + render-board/render-board2 surface them in own open-by-default
     group; AUTO_RE widened (hw/job-chronic/jobrun-regress/deploymap/backup/timer-alert). Backfill stamped 27 open
     cards via card YAML. Tests: 24 kanban'
+- at: 2026-12-19 22:52
+  from: devin
+  text: 'DONE pending merge — PR https://github.com/tonezzz/chaba/pull/389 (branch dispatch/25691219-222437-context-verified-2026-12-19-re,
+    3 commits). Delivered: (1) job_green:<job>@<host>[:N] auto_done_when check in kanban-act + board-api /card +
+    /card-set admit auto_done_when/autonomy; job-run-distill + job-health-sweep chronic pins stamp autonomy:t2 (job-auto-health
+    blobs already self-close; unit:/sweep: pseudo-keys stay producer-close). (2) converge-check files ONE converge-digest-fleet
+    card instead'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 22:23
