@@ -80,11 +80,14 @@ Two new verified findings changed the recovery math:
 `phone-watchdog.sh.bak-20261220`) to a poke-hold loop: after adb connect
 it fires KEYCODE_WAKEUP every ~5 s for up to `PHONE_WATCHDOG_HOLD`
 (default 300 s) while a background prober watches ssh; on recovery it
-runs `start-all.sh` and exits. Verified end-to-end 2026-12-20 01:53 —
+runs `start-all.sh`, then linger-pokes `PHONE_WATCHDOG_LINGER`
+(default 120 s) before exiting — the linger covers the 3-min timer gap
+since refreeze takes ~1-3 min once pokes stop. Verified end-to-end
+2026-12-20 01:53 —
 recovered ssh from a frozen state in ~2 min wall (mostly adb endpoint
-discovery). Duty cycle is still bursty (~50-70%: unfrozen during each
-hold + ~1-3 min refreeze lag vs 3-min timer cadence) — the durable fix
-below remains Tony's App-launch setting.
+discovery). Observed duty with the linger is ~50%: ~2.5-3 min unfrozen
+per ~5.5 min cycle — the durable fix below remains Tony's App-launch
+setting.
 
 Also verified 2026-12-20: `adb shell cmd wifi add-network|connect-network|
 list-networks` works on this build (Android 15) **even while the Termux
