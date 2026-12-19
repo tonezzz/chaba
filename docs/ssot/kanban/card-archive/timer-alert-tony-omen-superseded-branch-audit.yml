@@ -12,3 +12,10 @@ comms:
 - at: 2026-12-13 13:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 17:15
+  from: devin
+  text: 'diagnosis (2026-12-13 batch triage): NOT slow — the job hangs on IO. CPU-seconds consumed vs wall timeout
+    show near-zero CPU (e.g. prune-old-docs 9s CPU in 3h wall, fleet-jobs-report 11s in 5min). Pattern: a network/ssh/mddb
+    call without a timeout — likely ssh to an unreachable host (idc01 is offline) or a stalled HTTP endpoint. FIX
+    PATTERN: add timeouts to the network calls (ssh ConnectTimeout, urllib timeout) and/or drop dead hosts from
+    the fan-out.'
