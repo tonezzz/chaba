@@ -2,7 +2,7 @@ id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
 column: backlog
-updated: 2026-12-19 20:18
+updated: 2026-12-19 20:30
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -91,4 +91,11 @@ comms:
 - at: 2026-12-19 20:18
   from: chaba
   text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:30
+  from: devin
+  text: 'Scope addition while you''re in board-api/CLI surface: board-cli.py has NO ''queue'' verb — every manual
+    dispatch-queue requires ssh idc03 + raw curl POST /action {do:queue} (done 3x on 2026-12-19 for lab-set-52w-high-paper,
+    lab-fx-intervention-gold-politics). Cheap add: expose do=queue (and maybe do=retry) through board-cli action
+    verb or a ''queue'' subcommand so agents don''t need the ssh hop. Also note: /card create now admits spec_verified
+    (user edit) — agents can stamp at creation via --set spec'
 ref: OPS-2730
