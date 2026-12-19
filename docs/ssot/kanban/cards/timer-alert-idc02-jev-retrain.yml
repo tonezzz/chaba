@@ -12,10 +12,6 @@ note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-co
 ref: OPS-1526
 comms:
 - at: 2026-12-16 00:24
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1; concurrency_cap:1>=1
-    | exit=2 aged read-only profile. | — auto-retry queued (attempt 2/2) (column -> backlog)'
-- at: 2026-12-16 00:24
   from: chaba
   text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; concurrency_cap:1>=1'
 - at: 2026-12-16 00:24
@@ -705,6 +701,11 @@ comms:
     [batch A 18:55 +07] Root cause identified (; [timer-alert-idc02-jev-retrain] primer injected 8 lesson(s): [timer-alert-idc03-;
     [timer-alert-idc03-prune-old-docs] finished (failed): exit=1 ate-the-failure-of-; [lab-job-output-csvs-vs-repo-sync-recover]
     finished (failed):'
+- at: 2026-12-19 16:08
+  from: devin
+  text: 'no-op: fix already landed — verified live on idc02: script at 435ef40 (CORPUS_HOST=idc03, SERVE_HOST=tony-omen:8780),
+    jev-student health ok, timer armed Sun 2026-12-20 05:00 +07. Cleared stale failed state via systemctl --user
+    reset-failed. Outcome doc committed on dispatch branch.'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
