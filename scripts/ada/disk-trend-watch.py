@@ -501,6 +501,10 @@ def upsert_alert_card(path: Path, host: str, mount: str, state: str,
                   "free space or close the card."),
         "column": "review",
         "review_kind": "triage",
+        # ops-disk lane (kanban-review-heap-auto-triage): disk/drive
+        # alerts need human hands — render-board2 surfaces the tag
+        # separately from the generic automation pile.
+        "tags": ["ops-disk"],
         "generated": "disk-trend-watch",
         "area": "monitoring",
         "priority": "high" if (state == "critical" or age_h >= ESCALATE_H)

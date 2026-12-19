@@ -265,6 +265,8 @@ const POLL = __POLL_SECONDS__ * 1000;
 let DATA = null, sel = null;
 let q = localStorage.getItem('b2-q') || '';
 let autoOpen = JSON.parse(localStorage.getItem('b2-auto') || '{}');
+// ops-disk group toggle — absent/true = open (surfaced), false = closed
+let diskOpen = JSON.parse(localStorage.getItem('b2-disk') || '{}');
 // done-column paging — render first PAGE cards, expand on demand
 const PAGE = 100;
 let moreOpen = new Set(JSON.parse(localStorage.getItem('b2-more') || '[]'));
@@ -305,7 +307,12 @@ const nyFlash = {};
 const movedIn = {};
 // id of the card currently being dragged (null outside a drag)
 let dragId = null;
-const AUTO_RE = /^(cms|logs|gev|vcast|disk|runner|audit|cast|eye|job)-auto-|-auto-health$|^timer-alert-/;
+const AUTO_RE = /^(cms|logs|gev|vcast|disk|hw|runner|audit|cast|eye|job|deploymap|backup)-auto-|-auto-health$|^timer-alert-|^job-chronic-|^jobrun-regress-/;
+// ops-disk lane (kanban-review-heap-auto-triage): disk-space + drive-health
+// alerts need human hands — surfaced as their own group, open by default,
+// instead of drowning in the generic automation pile
+const OPS_DISK_RE = /^(disk|hw)-auto-/;
+const isOpsDisk = c => OPS_DISK_RE.test(c.id || '') || ((c.tags || []).includes('ops-disk'));
 const DENSITIES = ['compact', 'normal', 'full'];
 
 const COLS = [
@@ -453,11 +460,19 @@ function colHtml(col) {
     || '<div class="text-slate-600 text-[11px] italic px-1 py-2">—</div>'
     + moreRow;
   const autoVis = autos.filter(c => matchQ(c, q));
-  if (autoVis.length) {
+  const diskVis = autoVis.filter(isOpsDisk);
+  const autoRest = autoVis.filter(c => !isOpsDisk(c));
+  if (diskVis.length) {
+    const dopen = diskOpen[col.id] !== false || q !== '';
+    inner += `<div class="autobox mt-1">` +
+      `<div class="auto-tog disk-tog" data-col="${col.id}">${dopen?'▾':'▸'} 💾 ops-disk (${diskVis.length})</div>` +
+      (dopen ? `<div class="mt-1">${diskVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + `</div>`;
+  }
+  if (autoRest.length) {
     const open = !!autoOpen[col.id] || q !== '';
     inner += `<div class="autobox mt-1">` +
-      `<div class="auto-tog" data-col="${col.id}">${open?'▾':'▸'} automation (${autoVis.length})</div>` +
-      (open ? `<div class="mt-1">${autoVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>';
+      `<div class="auto-tog" data-col="${col.id}">${open?'▾':'▸'} automation (${autoRest.length})</div>` +
+      (open ? `<div class="mt-1">${autoRest.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>';
   }
   const hot = col.id === 'doing' && all.length > 0;
   const nVis = vis.length + autoVis.length;
@@ -1129,6 +1144,13 @@ document.addEventListener('click', async (e) => {
   }
   el = e.target.closest('.ny-card');
   if (el) { openPanel(el.dataset.id); return; }
+  el = e.target.closest('.disk-tog');
+  if (el) {
+    diskOpen[el.dataset.col] = diskOpen[el.dataset.col] === false;
+    localStorage.setItem('b2-disk', JSON.stringify(diskOpen));
+    renderBoard();
+    return;
+  }
   el = e.target.closest('.auto-tog');
   if (el) {
     autoOpen[el.dataset.col] = !autoOpen[el.dataset.col];

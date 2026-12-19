@@ -916,9 +916,17 @@ function isVerified(c) {{
                     : 'no verification entry in comms'}};
 }}
 // automation-generated card ids — collapsed under per-column groups
-const AUTO_RE = /^(cms|logs|gev|vcast|disk|job)-auto-|-auto-health$/;
+const AUTO_RE = /^(cms|logs|gev|vcast|disk|hw|runner|audit|cast|eye|job|deploymap|backup)-auto-|-auto-health$|^timer-alert-|^job-chronic-|^jobrun-regress-/;
+// ops-disk lane (kanban-review-heap-auto-triage): disk-space + drive-health
+// alerts need human hands — own group, open by default, ahead of the
+// collapsed automation box
+const OPS_DISK_RE = /^(disk|hw)-auto-/;
+const isOpsDisk = c => OPS_DISK_RE.test(c.id || '') || ((c.tags || []).includes('ops-disk'));
 let autoOpen = {{}};
 try {{ autoOpen = JSON.parse(localStorage.getItem('board-auto-open') || '{{}}'); }} catch (e) {{}}
+// ops-disk group toggle — absent/true = open (surfaced), false = closed
+let diskOpen = {{}};
+try {{ diskOpen = JSON.parse(localStorage.getItem('board-disk-open') || '{{}}'); }} catch (e) {{}}
 const REVIEW_RE = /(?:->|→|—|–)\\s*review\\b/i;
 
 function tsOf(s) {{
@@ -1019,6 +1027,8 @@ function render() {{
     const all = DATA.cards.filter(c => (c.column || 'backlog') === col.id);
     const norm = all.filter(c => !AUTO_RE.test(c.id));
     const autos = all.filter(c => AUTO_RE.test(c.id));
+    const diskAutos = autos.filter(isOpsDisk);
+    const restAutos = autos.filter(c => !isOpsDisk(c));
     let body;
     if (col.id === 'review') {{
       // review is three jobs in one column — group by review_kind so
@@ -1032,16 +1042,23 @@ function render() {{
     }} else {{
       body = norm.map(cardHtml).join('');
     }}
-    if (autos.length) {{
-      // an active filter also uncollapses groups with matching cards so
-      // automation hits stay reachable without a manual toggle (view-only —
-      // does not write autoOpen)
-      const fq = filter_q.toLowerCase();
-      const open = !!autoOpen[col.id] ||
-        (fq !== '' && autos.some(c => ((c.title || '') + ' ' + c.id).toLowerCase().includes(fq)));
+    // an active filter also uncollapses groups with matching cards so
+    // automation hits stay reachable without a manual toggle (view-only —
+    // does not write autoOpen/diskOpen)
+    const fq = filter_q.toLowerCase();
+    const fqHit = list => fq !== '' && list.some(c => ((c.title || '') + ' ' + c.id).toLowerCase().includes(fq));
+    if (diskAutos.length) {{
+      const dopen = diskOpen[col.id] !== false || fqHit(diskAutos);
+      body += `<div class="border border-amber-700/50 rounded p-2 mt-1">` +
+        `<div class="auto-tog disk-tog text-xs text-amber-200/80 cursor-pointer select-none" data-col="${{esc(col.id)}}">${{dopen ? '▾' : '▸'}} 💾 ops-disk (${{diskAutos.length}})</div>` +
+        (dopen ? `<div class="mt-1.5">${{diskAutos.map(cardHtml).join('')}}</div>` : '') +
+        '</div>';
+    }}
+    if (restAutos.length) {{
+      const open = !!autoOpen[col.id] || fqHit(restAutos);
       body += `<div class="border border-slate-700/50 rounded p-2 mt-1 opacity-75">` +
-        `<div class="auto-tog text-xs text-slate-500 cursor-pointer select-none" data-col="${{esc(col.id)}}">${{open ? '▾' : '▸'}} automation (${{autos.length}})</div>` +
-        (open ? `<div class="mt-1.5">${{autos.map(cardHtml).join('')}}</div>` : '') +
+        `<div class="auto-tog text-xs text-slate-500 cursor-pointer select-none" data-col="${{esc(col.id)}}">${{open ? '▾' : '▸'}} automation (${{restAutos.length}})</div>` +
+        (open ? `<div class="mt-1.5">${{restAutos.map(cardHtml).join('')}}</div>` : '') +
         '</div>';
     }}
     if (!body) body = '<div class="text-slate-500 text-sm italic">—</div>';
@@ -1189,9 +1206,14 @@ function scrollToCard(id) {{
   const c = DATA && DATA.cards.find(x => x.id === id);
   if (c && AUTO_RE.test(c.id)) {{
     const col = c.column || 'backlog';
-    if (!autoOpen[col]) {{
-      autoOpen[col] = true;
-      try {{ localStorage.setItem('board-auto-open', JSON.stringify(autoOpen)); }} catch (e) {{}}
+    let dirty = false;
+    if (!isOpsDisk(c) && !autoOpen[col]) {{ autoOpen[col] = true; dirty = true; }}
+    if (isOpsDisk(c) && diskOpen[col] === false) {{ diskOpen[col] = true; dirty = true; }}
+    if (dirty) {{
+      try {{
+        localStorage.setItem('board-auto-open', JSON.stringify(autoOpen));
+        localStorage.setItem('board-disk-open', JSON.stringify(diskOpen));
+      }} catch (e) {{}}
       render();
     }}
   }}
@@ -1272,8 +1294,13 @@ function wire() {{
   document.querySelectorAll('.auto-tog').forEach(el =>
     el.onclick = e => {{
       e.stopPropagation();
-      autoOpen[el.dataset.col] = !autoOpen[el.dataset.col];
-      try {{ localStorage.setItem('board-auto-open', JSON.stringify(autoOpen)); }} catch (err) {{}}
+      if (el.classList.contains('disk-tog')) {{
+        diskOpen[el.dataset.col] = diskOpen[el.dataset.col] === false;
+        try {{ localStorage.setItem('board-disk-open', JSON.stringify(diskOpen)); }} catch (err) {{}}
+      }} else {{
+        autoOpen[el.dataset.col] = !autoOpen[el.dataset.col];
+        try {{ localStorage.setItem('board-auto-open', JSON.stringify(autoOpen)); }} catch (err) {{}}
+      }}
       render();
     }});
 }}

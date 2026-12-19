@@ -1627,55 +1627,95 @@ def main() -> int:
             if skipped:
                 print(f"  {host}: all reachable checks clean "
                       f"({len(skipped)} unreachable — portable host)")
-            if card_state(card_id) == "open":
-                close_text = (f"[converge-check {ts}] {host} converged — "
-                              f"all --check --diff runs clean. Closing.")
-                if apply_notes:
-                    close_text = ("[converge-check] auto-apply "
-                                  "results:\n" + "\n".join(apply_notes)
-                                  + "\n\n" + close_text)
-                comment(card_id, close_text)
-                ok, msg = post("/action", {"id": card_id, "do": "close",
-                                           "from": "chaba"})
-                if not ok:
-                    sys.stderr.write(
-                        f"converge-check: close {card_id} failed: {msg}\n")
+            if hs.get("signature"):
+                converged_hosts.append(host)
             hs["signature"] = ""
             hs["last_comment"] = ""
+            # auto-apply audit still belongs on the fleet card when one
+            # stays open for other hosts — flushed post-loop.
+            if apply_notes:
+                outbox.append({"kind": "apply", "host": host,
+                               "text": (f"[converge-check {ts}] "
+                                        f"auto-apply results on {host}:\n"
+                                        + "\n".join(apply_notes))})
             continue
 
+        pending_count += len(actionable)
+        pending_host_count += 1
         sig = "|".join(sorted(
             f"{v['playbook']}:{v['status']}:{v['detail']}:"
             f"{','.join(c['task'] for c in v.get('changes', []))}"
             for v in actionable))
-        card_ok = ensure_card(host, actionable)
-        if not card_ok:
-            continue
         if apply_notes:
-            comment(card_id,
-                    f"[converge-check {ts}] auto-apply results on {host}:\n"
-                    + "\n".join(apply_notes))
+            outbox.append({"kind": "apply", "host": host,
+                           "text": (f"[converge-check {ts}] auto-apply "
+                                    f"results on {host}:\n"
+                                    + "\n".join(apply_notes))})
         if consult_lines:
             head = (f"[converge-check {ts}] consultant verdicts on "
                     f"{host} (advisory — deterministic policy "
                     f"unchanged; totals {cstats['calls']} calls / "
                     f"{cstats['agree']} agree / {cstats['disagree']} "
                     f"disagree / {cstats['errors']} errors):")
-            if comment(card_id, head + "\n" + "\n".join(consult_lines)):
-                for rec in consult_posts:
-                    rec["posted"] = ts
+            outbox.append({"kind": "consult", "host": host,
+                           "posts": consult_posts,
+                           "text": head + "\n"
+                                   + "\n".join(consult_lines)})
         if sig != hs.get("signature", ""):
-            comment(card_id, digest_comment(host, actionable, ts))
-            hs["signature"] = sig
-            hs["last_comment"] = ts
-        else:
-            today = datetime.now(ICT).strftime("%Y-%m-%d")
-            if hs.get("last_comment", "")[:10] != today:
-                comment(card_id,
-                        f"[converge-check {ts}] {host} still has "
-                        f"{len(actionable)} pending converge item(s) — "
-                        f"unchanged.")
-                hs["last_comment"] = ts
+            outbox.append({"kind": "digest", "host": host, "hs": hs,
+                           "sig": sig, "ts": ts,
+                           "text": digest_comment(host, actionable, ts)})
+        # unchanged pending set: no per-host comment — the fleet
+        # heartbeat below covers 'still pending' once a day.
+
+    # ---- flush the fleet card --------------------------------------
+    retire_legacy_cards(sorted(hosts))
+    fleet_open = card_state(FLEET_CARD_ID) == "open"
+    if pending_count:
+        if ensure_fleet_card(preview):
+            posted = False
+            for e in outbox:
+                if comment(FLEET_CARD_ID, e["text"]):
+                    posted = True
+                    if e["kind"] == "digest":
+                        e["hs"]["signature"] = e["sig"]
+                        e["hs"]["last_comment"] = e["ts"]
+                    elif e["kind"] == "consult":
+                        for rec in e.get("posts") or []:
+                            rec["posted"] = ts
+            if posted:
+                st["last_fleet_comment"] = today_ymd
+            # daily heartbeat when the pending set is unchanged and
+            # nothing else was posted this run
+            if (not posted
+                    and str(st.get("last_fleet_comment", ""))[:10]
+                    != today_ymd):
+                comment(FLEET_CARD_ID,
+                        f"[converge-check {ts}] fleet digest — "
+                        f"{pending_count} pending converge item(s) "
+                        f"across {pending_host_count} host(s), "
+                        f"unchanged since last digest.")
+                st["last_fleet_comment"] = today_ymd
+        # ensure failed -> outbox dropped; hs signatures unstamped so
+        # the digests re-post next run (same as the old card_ok gate)
+    elif fleet_open:
+        # fleet converged — deliver queued auto-apply audit comments,
+        # then close
+        for e in outbox:
+            comment(FLEET_CARD_ID, e["text"])
+        close_text = (f"[converge-check {ts}] fleet converged — all "
+                      f"--check --diff runs clean across "
+                      f"{len(hosts)} host(s). Closing.")
+        if converged_hosts:
+            close_text += (" Cleaned this run: "
+                           + ", ".join(converged_hosts) + ".")
+        comment(FLEET_CARD_ID, close_text)
+        ok, msg = post("/action", {"id": FLEET_CARD_ID, "do": "close",
+                                   "from": "chaba"})
+        if not ok:
+            sys.stderr.write(
+                f"converge-check: close {FLEET_CARD_ID} failed: "
+                f"{msg}\n")
 
     if emit_path:
         out = Path(emit_path)
