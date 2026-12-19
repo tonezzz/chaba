@@ -2079,6 +2079,25 @@ PAID_MODELS = frozenset({
     "litellm/or-gemini-3.1-pro-preview"})
 
 
+def _model_is_paid(model: str) -> bool:
+    """Spend-bearing model check. PAID_MODELS covers the named strong
+    tier; the prefix rules cover the long tail — every litellm alias
+    fronting OpenRouter is billable unless it is an explicit or-free-*
+    route, and every direct openrouter/ id is billable unless it carries
+    the :free suffix. Without this, a card pinning e.g.
+    litellm/or-claude-haiku-5.5 (OPS-2102 pilot model) resolved paid
+    spend while _paid_dispatch saw a non-listed id and skipped the
+    approval + daily-cap gate entirely."""
+    m = model or ""
+    if m in PAID_MODELS:
+        return True
+    if m.startswith("litellm/or-"):
+        return not m.startswith("litellm/or-free")
+    if m.startswith("openrouter/"):
+        return ":free" not in m
+    return False
+
+
 def _paid_approved(action: dict) -> bool:
     """OPS-2555 spend gate: action.paid_approved truthy
     (true/yes/1) — the explicit budget-approval flag."""
@@ -2091,7 +2110,7 @@ def _paid_dispatch(card: dict, model: str = "") -> bool:
     paid_frontier, or the resolved model is a paid strong-tier id."""
     a = _act(card)
     return (str(a.get("lane") or "") == "paid_frontier"
-            or (model or str(a.get("model") or "")) in PAID_MODELS)
+            or _model_is_paid(model or str(a.get("model") or "")))
 
 
 def _paid_spend_today(ocp=None) -> float:
