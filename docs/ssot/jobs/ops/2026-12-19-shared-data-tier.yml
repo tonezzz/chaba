@@ -1,0 +1,148 @@
+title: Shared data tier — ~/CascadeProjects/chaba-data nightly mirror for dispatch worktrees
+date: 2026-12-19
+dispatch: 20261219-101430-evidence-chat-2026-12-19-prime
+card: ops-shared-data-tier
+ref: OPS-1737 (ops-data-durability-rsync — sibling, different consumer),
+  OPS-1731 (lab-data-asset-catalog — canonical source map)
+
+problem: |
+  Every data-touching dispatch re-staged the same gitignored datasets:
+  primer lessons injected into nearly every session said 'worktrees
+  lack experiments/*/data' — sessions ssh-copied or rebuilt SET price
+  panels, the GDELT news pool and MOC/SET series from scratch, a
+  recurring 5-20min tax per dispatch.
+
+scope_split: |
+  OPS-1737 (ops-data-durability-rsync) owns disaster recovery: its
+  scripts/data-durability-sync.sh pulls ADDITIVE copies (no --delete)
+  of the same sources to mn01:~/data-durability/ — a second copy that
+  must survive upstream deletions, and it also carries CONFIDENTIAL
+  legs (gold-eval, bank-harvest) that must never reach dispatch hosts.
+  THIS card owns the consumption tier: scripts/chaba-data-sync.sh
+  mirrors ONLY the internal-sensitivity lab datasets into
+  ~/CascadeProjects/chaba-data/ on every job host with --delete mirror
+  semantics (canonical stays authoritative; stray writes self-clean).
+  Different dest, different semantics, different consumer — the two
+  syncs pull the same sources but never write the same place.
+
+change: |
+  - scripts/chaba-data-sync.sh — self-contained pull-model tier sync.
+    Runs on each job host; legs resolve canonically: when the local
+    hostname IS the canonical host the leg rsyncs from the filesystem
+    (idc03 mirrors fdi in place, tony-dell mirrors gold-lab in place),
+    otherwise ssh+rsync pull over tailnet. MIRROR semantics: --delete
+    --delete-delay (NOT --delete-excluded). Per-leg df pre-flight —
+    each leg carries a min-free-MB floor and skips cleanly into
+    status.json when headroom is short (OPS-1737 actuator contract).
+    Global secrets deny-list identical to data-durability-sync.sh.
+    flock-serialized, --dry-run, leg filter, board-api /inbox alert.
+  - docs/ssot/infrastructure/ssot.jobs.yml — job chaba-data-sync
+    declared once per host (fleet-shared id added to
+    scripts/render-jobs.py FLEET_SHARED_IDS): tony_dell 04:20,
+    idc03 04:30, con01 04:40, mn01 04:50 (after the 04:10 durability
+    sync so the two pulls of the same sources don't overlap),
+    tony_omen 05:00, idc02 05:10 — all +07, Persistent, Nice=10,
+    TimeoutStartSec=1h, condition_path guard until chaba-repo-sync
+    lands the script post-merge.
+  - systemd/generated/<host>/chaba-data-sync.{service,timer} rendered
+    for all six hosts.
+  - Consumer contract (env-var, per card preference):
+    scripts/devin/devin-dispatch.sh _devin_run and
+    scripts/devin/claude-dispatch.sh _claude_run export
+    DATA_DIR=~/CascadeProjects/chaba-data via systemd-run --setenv
+    when the dir exists (unset on tier-less hosts). Plus a compact
+    DATA_TIER block in scripts/board/dispatch_task.py appended to
+    every chaba-repo dispatch prompt (both kanban-dispatch and
+    runner-agent lanes share build_task_text): layout, read-only
+    rule, --data vs symlink wiring, per-dataset freshness.
+  - docs/kb/shared-data-tier.md — runbook: layout, canonical-source
+    table, freshness contract, consumer rules, ops, coverage.
+
+coverage: |
+  Tier root ~/CascadeProjects/chaba-data/ per host:
+    fdi-sector-impact/data    <- idc03:~/CascadeProjects/chaba-tony-dell/
+                                experiments/fdi-sector-impact/data (~35M:
+                                set_stocks/ 87 panels, us_prices/ 14,
+                                news_candidates.jsonl 7.5MB pool,
+                                seen-state, study outputs)
+    fdi-sector-impact/catalog <- same checkout catalog/ (~96K)
+    gold-thb-usd-causality/data <- tony-dell:~/CascadeProjects/chaba/
+                                experiments/gold-thb-usd-causality/data
+                                (~390M excl. set50_factsheets/ 1.1G
+                                doc-store: xau_usd, usd_thb, mai.csv,
+                                set{,50,100}*, set_pit_stocks*,
+                                set-foreign-trade.csv, set_intraday,
+                                jump_hazard_*, news_sentiment_*)
+  Deliberately excluded: set50_factsheets/ (pull live for fundamentals
+  studies), event_news_links.jsonl (does not exist on canonical —
+  study outputs lived only in GC'd dispatch worktrees; the whole fdi
+  data dir is mirrored so any future output lands automatically),
+  moc_trade_monthly.csv (verified ABSENT on canonical per
+  data-assets.yml — fetch_moc_trade.py is ad-hoc, never ran there),
+  secrets patterns, vi-* served-checkout data (idc03-local concern,
+  not in card scope).
+
+freshness: |
+  Nightly mirror. Price panels: safe-stale <=24h (market-calendar).
+  news_candidates.jsonl: <=24h stale — dispatches needing TODAY's pool
+  pull live GET /news-candidates on board-api into worktree data/
+  (documented in DATA_TIER block + runbook). status.json at tier root
+  is the freshness/coverage surface.
+
+deployment: |
+  First population run manually 2026-12-19 ~10:20 +07 from the
+  worktree script (pre-merge bootstrap, same pattern OPS-1737 used):
+  tony-dell 419MiB/3 legs ok. Remote hosts populated via staged
+  `ssh <host> bash -s < scripts/chaba-data-sync.sh` runs — see card
+  comms for per-host results. Timers installed to each host's
+  ~/.config/systemd/user + daemon-reload + enable --now; units are
+  inert via ConditionPathExists until chaba-repo-sync delivers
+  scripts/chaba-data-sync.sh post-merge, then the nightly cadence
+  self-activates.
+
+verify: |
+  - dry-run itemized all 3 legs on tony-dell (gold-lab local 405MB/2209
+    files excl. factsheets; fdi-data 35MB/111 files; fdi-catalog 96K)
+  - real run: ~/CascadeProjects/chaba-data populated, status.json ok
+  - consumer: devin-dispatch.sh exports DATA_DIR when the tier dir
+    exists — verified end-to-end by a dedicated tiny dispatch reading
+    $DATA_DIR (see card comms)
+
+consumer_contract: |
+  $DATA_DIR env (devin+claude dispatch lanes) -> tier root.
+  Scripts with --data/--data-dir args take the tier path; scripts with
+  hardcoded DATA=ROOT/"data" (most experiments/*.py) need
+  `ln -sfn "$DATA_DIR/<exp>/data" experiments/<exp>/data` in the
+  worktree — data/ is gitignored so the symlink is safe. Verified
+  per-script 2026-12-19: analyze_thai/sentiment_eval/market_outlook
+  take args; collect*/eval_*/intraday/news_event_store hardcode
+  ROOT/"data" -> symlink path. READ-ONLY: outputs stay in worktree
+  data/; the --delete mirror drops stray tier writes nightly.
+  Opencode lane does NOT get DATA_DIR (separate prompt builder) —
+  sessions there check the path directly.
+
+lessons:
+- 'GOTCHA: DATA_DIR is the tier ROOT, not a dataset dir — pass
+  $DATA_DIR/<exp>/data to --data args; most experiments/*.py hardcode
+  DATA=ROOT/"data" and need a worktree symlink, do not expect the env
+  var alone to reach them.'
+- 'GOTCHA: chaba-data-sync local-leg trick — when the canon host equals
+  `hostname` the leg rsyncs from ~/$src with no ssh hop (idc03 mirrors
+  fdi in place, tony-dell mirrors gold-lab); do not add ssh self-legs.'
+- 'Mirror (--delete) vs durability (additive) are different consumers
+  of the same sources — OPS-1737''s mn01 replica is backup, this tier
+  is consumption; never write dispatch outputs into either.'
+- 'GOTCHA: render-jobs.py rewrites ALL of a host''s units — unrelated
+  generated drift (screen-blank-seat, thai-assets-lab) rode along; do
+  not commit files the task did not produce, checkout the strays.'
+- 'GOTCHA: set50_factsheets/ is 1.1G of the ~1.5G gold-lab data dir —
+  excluded from the tier; fundamentals dispatches must pull it live
+  from tony-dell, do not expect it under $DATA_DIR.'
+gotchas:
+- 'idc02 root fs ~96% full — the per-leg df floors in the leg table are
+  the guard; status.json reports skipped legs (rc=-3), not failures.'
+notes:
+- 'event_news_links.jsonl and moc_trade_monthly.csv named in the card
+  spec do not exist on canonical (verified via data-assets.yml +
+  live ls) — the fdi data-dir mirror covers them automatically if a
+  producer ever writes them.'

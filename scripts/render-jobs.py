@@ -36,7 +36,7 @@ MANIFEST = REPO / "docs/ssot/infrastructure/ssot.jobs.yml"
 # canonical host — merge resurrections of stale copies have now happened
 # twice (OPS-2274, OPS-2367).
 FLEET_SHARED_IDS = frozenset("""
-cam-wall-pull-vps chaba-fleet-status chaba-kb-audit chaba-render-memory
+cam-wall-pull-vps chaba-data-sync chaba-fleet-status chaba-kb-audit chaba-render-memory
 chaba-repo-sync chaba-system-report chrome-sw-cache-gc devin-cleanup
 devin-dispatch-watch devin-session-hide devin-session-prune
 devin-taskdir-prune devin-watchdog dispatch-wt-clean findings-sync

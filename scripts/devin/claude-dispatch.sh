@@ -156,11 +156,18 @@ _claude_run() { # unit worktree prompt_file extra-args...
   # unit when done.
   # DISPATCH_UNIT_PROPS: extra systemd-run properties (runner-agent's
   # task_run_props() splice — Nice/CPUWeight/RuntimeMaxSec etc).
+  # Shared data tier (card ops-shared-data-tier): export DATA_DIR when
+  # this host's ~/CascadeProjects/chaba-data exists — same contract as
+  # devin-dispatch._devin_run.
+  local -a data_dir_env=()
+  local data_dir="${CHABA_DATA_DIR:-$HOME/CascadeProjects/chaba-data}"
+  [ -d "$data_dir" ] && data_dir_env=(--setenv=DATA_DIR="$data_dir")
   # shellcheck disable=SC2086
   systemd-run --user --unit="$unit" --working-directory="$wt" --collect \
     ${DISPATCH_UNIT_PROPS:-} \
     --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
     --setenv=CLAUDE_BIN="$CLAUDE_BIN" \
+    ${data_dir_env[@]+"${data_dir_env[@]}"} \
     --setenv=CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" \
     --setenv=CLAUDE_PERMISSION_MODE="$PERMISSION_MODE" \
     --setenv=CLAUDE_MODEL_EFFECTIVE="$MODEL" \

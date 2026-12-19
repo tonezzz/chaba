@@ -10222,6 +10222,114 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     rsync pull — runbook docs/ssot/jobs/ops/2026-12-19-data-durability-rsync.yml.
     04:10 +07 sits between ada-standby-sync (03:16)/mn01-canary (03:30)
     and fleet-restic-backup (05:30); ahead of tony-dell restic window.'
+
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:20:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier (2026-12-19): dispatch worktrees lack
+    the gitignored experiments/*/data panels — every data-touching
+    dispatch paid a 5-20min re-stage tax (primer lessons). This job
+    mirrors the canonical datasets into ~/CascadeProjects/chaba-data/
+    (<- $DATA_DIR for dispatch sessions) so worktrees consume read-only
+    instead of re-fetching. MIRROR semantics (--delete, NOT the
+    additive durability replica — OPS-1737 owns ~/data-durability on
+    mn01 for disaster recovery; this tier is a consumption cache).
+    Legs: fdi-sector-impact/{data,catalog} from idc03 served checkout
+    (~35M, set_stocks+us_prices+news_candidates.jsonl pool), and
+    gold-thb-usd-causality/data from LOCAL tony-dell exec checkout
+    (~390M excl. set50_factsheets 1.1G doc-store). Per-leg df
+    pre-flight skips datasets that don''t fit; status.json at the tier
+    root is the freshness surface. Consumer contract: docs/kb/
+    shared-data-tier.md + DATA_TIER block in dispatch_task.py.
+    condition_path guards until chaba-repo-sync lands the script
+    post-merge. Staggered 04:20-05:10 +07 across the fleet so hosts
+    don''t pull the same sources simultaneously.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:30:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. On idc03 the fdi-sector-impact legs resolve LOCALLY (this
+    host is canonical — served checkout chaba-tony-dell); gold-lab
+    pulls from tony-dell.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:40:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. con01 pulls both legs remotely (idc03 fdi + tony-dell
+    gold-lab).'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:50:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. mn01 also hosts the OPS-1737 durability replica at
+    04:10 — this tier sync at 04:50 deliberately follows it so the two
+    rsync pulls of the same sources don''t overlap.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:00:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. tony_omen pulls both legs remotely.'
+- id: chaba-data-sync
+  name: Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+  note: 'Card ops-shared-data-tier — see tony_dell entry for the full
+    contract. idc02 root fs runs ~96% full — the per-leg df pre-flight
+    in chaba-data-sync.sh is the guard that keeps the tier from
+    tipping it over; legs skip cleanly and report in status.json.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
