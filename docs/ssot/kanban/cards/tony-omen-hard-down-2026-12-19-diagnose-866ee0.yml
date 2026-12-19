@@ -1,7 +1,7 @@
 id: tony-omen-hard-down-2026-12-19-diagnose-866ee0
 title: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
 column: backlog
-updated: 2026-12-19 13:45
+updated: 2026-12-19 14:03
 priority: high
 tags:
 - fleet
@@ -52,3 +52,10 @@ comms:
     resolution'', tailscale control dropped (offline ~58min). Single upstream DNS = router 192.168.2.1 + ISP v6
     - no fallback = total outage on DNS hiccup. (2) eno1 ethernet PHY is CHRONICALLY FLAPPING: 444 carrier-changed
     events on 12-18, 671+ today, 16.7k PCIe AER correctable RxErr s'
+- at: 2026-12-19 14:03
+  from: devin
+  text: 'RESOLVED-REMOTE 2026-12-19: omen back ~13:41 (Tony logged in physically). Root cause = DNS/internet loss
+    12:44-13:42 (LAN+wifi stayed up; NM CONNECTED_SITE). FIX APPLIED: fallback DNS 1.1.1.1/8.8.8.8 (+v6 2606:4700:4700::1111)
+    added to NM profiles TONY-WIFI_5G + eno1 via ansible become; wlo1 reapplied, resolvectl confirms. eno1 still
+    flapping (link no, AER storm paused but carrier events continue) - physical cable/NIC check still needed; wifi
+    carries traffic meanwhile. Remaining open items on ca'
