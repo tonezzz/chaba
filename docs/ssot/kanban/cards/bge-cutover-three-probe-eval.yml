@@ -1,7 +1,7 @@
 id: bge-cutover-three-probe-eval
 title: BGE vs Gemini embed — 3 cheap probes before retire/cutover decision on mddb-embed :11028
 column: doing
-updated: 2026-12-19 23:18
+updated: 2026-12-19 23:22
 brief: 'Decide the fate of mddb-embed :11028 (idc02, 20.6GB, bge-m3 shadow bank) with fresh evidence: run 3 cheap
   probes, then recommend retire / overflow-lane / cutover.'
 priority: medium
@@ -189,6 +189,13 @@ comms:
     but qrels + map weights lost with /tmp/embedeval. (2) live re-measure on omen GPU now near-idle: bge-reranker-v2-m3
     fp16 = 45ms/pair (vs 96 contended 12-09, ~110-140ms/pair effective in the 1.4s CPU soak); bge-reranker-base
     = 13ms/pair; jina loading. (3) KEY LIVE FINDING: pr'
+- at: 2026-12-19 23:22
+  from: devin
+  text: 'DONE — report docs/reports/bge-cutover-probes-2026-12-19.md + decision record docs/ssot/jobs/ada/2026-12-19-bge-cutover-probe-decision.yml
+    (committed on dispatch branch). RECOMMENDATION: RETIRE :11028. Key finding: the card premise is stale — prod
+    :11023 already serves bge-m3 via embed-pool-shim (provider=bge-m3 in /v1/stats; gemini proxy ok_total=2, zero
+    embed traffic). Probe1: distilled map recorded MRR .871 passes >=.85 gate but targeted gemini space + artifacts
+    lost. Probe2: TEI-GPU impossib'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 23:09
