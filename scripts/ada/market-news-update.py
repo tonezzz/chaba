@@ -77,6 +77,14 @@ SENTIMENT_STALE_DAYS = 2
 SENTIMENT_ASSETS = ("xau", "thb", "set")
 SENTIMENT_LABELS = {"xau": ("gold", "ทอง"), "thb": ("baht", "บาท"),
                     "set": ("SET", "SET")}
+# Append-only per-date docs market-sentiment-YYYY-MM-DD in the same
+# registry collection (news_sentiment.publish_sentiment_history, card
+# mddb-market-sentiment-doc-is-rolling-1-d-c5888d). The rolling
+# market-sentiment doc only ever holds the latest day, so the trend
+# sparkline is rebuilt from these docs — no local files.
+HISTORY_PREFIX = "market-sentiment-"
+HISTORY_SPARK_DAYS = 30
+SPARK_CHARS = "▁▂▃▄▅▆▇█"
 FEEDS_CONFIG = os.environ.get(
     "MARKET_NEWS_FEEDS",
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -308,10 +316,91 @@ def render_sentiment_line(sent, stale, lang):
     return line
 
 
+# ---------- sentiment history sparkline ----------
+
+def sentiment_history(docs):
+    """Registry docs -> {asset: [(date, score), ...]} sorted by date.
+
+    Reads the append-only market-sentiment-YYYY-MM-DD docs. Per-asset
+    presence is the coverage signal — 'partial' docs simply lack the
+    assets that weren't scored that run. Malformed docs/entries are
+    skipped, never fatal (same contract as sentiment_payload)."""
+    series = {a: {} for a in SENTIMENT_ASSETS}
+    for d in docs or []:
+        key = d.get("key") or ""
+        if not key.startswith(HISTORY_PREFIX):
+            continue
+        try:
+            data = json.loads(d.get("contentMd") or "{}")
+        except json.JSONDecodeError:
+            continue
+        date = str(data.get("date") or key[len(HISTORY_PREFIX):])[:10]
+        if not re.match(r"\d{4}-\d{2}-\d{2}$", date):
+            continue
+        for a in SENTIMENT_ASSETS:
+            v = data.get(a)
+            if not isinstance(v, dict):
+                continue
+            try:
+                series[a][date] = float(v.get("score"))
+            except (TypeError, ValueError):
+                continue
+    return {a: sorted(v.items()) for a, v in series.items() if v}
+
+
+def _sparkline(vals):
+    """Unicode block sparkline (8 levels) over vals; None if <2 points."""
+    if len(vals) < 2:
+        return None
+    lo, hi = min(vals), max(vals)
+    if hi == lo:
+        return SPARK_CHARS[3] * len(vals)
+    return "".join(
+        SPARK_CHARS[min(7, max(0, round((v - lo) / (hi - lo) * 7)))]
+        for v in vals)
+
+
+def render_history_line(hist, lang):
+    """One-line trailing-window sparkline per asset, or None when the
+    history store has too little coverage to draw (<3 scored days)."""
+    if not hist:
+        return None
+    th = lang == "th"
+    parts = []
+    for a in SENTIMENT_ASSETS:
+        pts = (hist.get(a) or [])[-HISTORY_SPARK_DAYS:]
+        if len(pts) < 3:
+            continue
+        spark = _sparkline([s for _, s in pts])
+        if not spark:
+            continue
+        vals = [s for _, s in pts]
+        label = SENTIMENT_LABELS[a][1 if th else 0]
+        parts.append(f"{label} {spark} "
+                     f"({min(vals):+.2f}…{max(vals):+.2f})")
+    if not parts:
+        return None
+    head = "แนวโน้มเซนติเมนต์ข่าว" if th else "News-sentiment trend"
+    return f"*{head} — {' · '.join(parts)}*"
+
+
+def sentiment_history_sig(hist):
+    """Digest input for the sparkline — last point + day-count per asset.
+    History docs are immutable per date (only same-day re-runs refresh),
+    so the tail point plus count catches every new daily doc."""
+    parts = []
+    for a in SENTIMENT_ASSETS:
+        pts = hist.get(a) or []
+        if pts:
+            d, s = pts[-1]
+            parts.append(f"{a}={d}:{s:.4f}:{len(pts)}")
+    return "|".join(parts)
+
+
 # ---------- render ----------
 
 def render_block(items, now_ict, since_hours, cfg, lang, digest,
-                 sent=None, sent_stale=False):
+                 sent=None, sent_stale=False, hist=None):
     stamp = now_ict.strftime("%Y-%m-%d %H:%M")
     feed_names = [n for n, _ in (cfg or {}).get("feeds") or []]
     th = lang == "th"
@@ -321,8 +410,12 @@ def render_block(items, now_ict, since_hours, cfg, lang, digest,
               else f"## Market news — fetched {stamp} ICT"),
              ""]
     sent_line = render_sentiment_line(sent, sent_stale, lang)
-    if sent_line:
-        lines += [sent_line, ""]
+    hist_line = render_history_line(hist, lang)
+    for ln in (sent_line, hist_line):
+        if ln:
+            lines.append(ln)
+    if sent_line or hist_line:
+        lines.append("")
     for i in items:
         pub = (i["pub"].astimezone(ICT).strftime("%Y-%m-%d %H:%M") if i["pub"]
                else ("ไม่ทราบเวลา" if th else "unknown time"))
@@ -486,7 +579,7 @@ def _gated(cfg, now, force, page):
 
 
 def update_page(page, cfg, args, now, now_ict, registry_up, require_default,
-                sent=None):
+                sent=None, sent_hist=None):
     registry_key = f"{page}:news"
     why = _gated(cfg, now, args.force, page)
     if why:
@@ -523,7 +616,8 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default,
                         cfg.get("require") or require_default)
         sent_stale = sentiment_is_stale(sent, now_ict)
         digest = hashlib.md5(
-            (items_md5(items) + "|" + sentiment_sig(sent, sent_stale))
+            (items_md5(items) + "|" + sentiment_sig(sent, sent_stale)
+             + "|" + sentiment_history_sig(sent_hist))
             .encode()).hexdigest()[:12]
         print(f"== {page}: {len(items)} finance items within {since}h "
               f"(md5 {digest})" + (" [run_now]" if cfg.get("run_now") else ""))
@@ -555,7 +649,8 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default,
             lang = doc.get("lang") or "en"
             print(f"\n--- {page} [{lang}] ---")
             print(render_block(items, now_ict, since, cfg, lang, digest,
-                               sent=sent, sent_stale=sent_stale))
+                               sent=sent, sent_stale=sent_stale,
+                               hist=sent_hist))
         return 0
 
     try:
@@ -568,7 +663,7 @@ def update_page(page, cfg, args, now, now_ict, registry_up, require_default,
                 continue
             new_body = apply_block(body, render_block(
                 items, now_ict, since, cfg, lang, digest,
-                sent=sent, sent_stale=sent_stale))
+                sent=sent, sent_stale=sent_stale, hist=sent_hist))
             if new_body == body:
                 print(f"  skip {doc.get('id') or doc.get('key')} — body unchanged")
                 continue
@@ -617,6 +712,7 @@ def main():
     sent_doc = next((d for d in reg_docs if d.get("key") == SENTIMENT_KEY),
                     None)
     sent = sentiment_payload(sent_doc)
+    sent_hist = sentiment_history(reg_docs)
 
     now = datetime.now(timezone.utc)
     now_ict = now.astimezone(ICT)
@@ -635,7 +731,8 @@ def main():
             continue
         try:
             rc = update_page(page, cfg, args, now, now_ict, registry_up,
-                             config.get("_require_default"), sent=sent) or rc
+                             config.get("_require_default"), sent=sent,
+                             sent_hist=sent_hist) or rc
         except SystemExit:
             raise
         except Exception as e:

@@ -116,6 +116,94 @@ class SentimentFreshnessTest(unittest.TestCase):
         self.assertEqual(fresh, mnu.sentiment_sig(self.sent, False))
 
 
+def _hist_doc(date, assets, partial=False):
+    body = {"date": date, "published_at": f"{date}T23:00:00+00:00"}
+    if partial:
+        body["partial"] = True
+    for a, s in assets.items():
+        body[a] = {"score": s, "n": 10, "scorer": "lexicon"}
+    return {"key": f"market-sentiment-{date}", "contentMd": json.dumps(body)}
+
+
+HIST_DOCS = [
+    _hist_doc("2026-12-09", {"xau": 0.05}, partial=True),
+    _hist_doc("2026-12-10", {"xau": 0.10, "thb": -0.05, "set": 0.02}),
+    _hist_doc("2026-12-11", {"xau": 0.20, "thb": 0.00, "set": 0.15}),
+    _hist_doc("2026-12-12", {"xau": -0.10, "thb": 0.05, "set": -0.20}),
+    SENT_DOC,  # rolling doc — must NOT be picked up as history
+    {"key": "market-sentiment-bad", "contentMd": "not json"},
+    {"key": "other-doc", "contentMd": json.dumps({"date": "2026-12-12"})},
+]
+
+
+class SentimentHistoryTest(unittest.TestCase):
+    def test_extracts_per_asset_sorted_series(self):
+        hist = mnu.sentiment_history(HIST_DOCS)
+        self.assertEqual(list(hist), ["xau", "thb", "set"])
+        self.assertEqual([d for d, _ in hist["xau"]],
+                         ["2026-12-09", "2026-12-10", "2026-12-11",
+                          "2026-12-12"])
+        self.assertEqual(hist["xau"][-1], ("2026-12-12", -0.10))
+        # partial doc: thb/set absent on 12-09 -> three points each
+        self.assertEqual(len(hist["thb"]), 3)
+        self.assertEqual(len(hist["set"]), 3)
+
+    def test_empty_and_malformed(self):
+        self.assertEqual(mnu.sentiment_history(None), {})
+        self.assertEqual(mnu.sentiment_history([]), {})
+        self.assertEqual(mnu.sentiment_history(
+            [{"key": "market-sentiment-2026-12-12",
+              "contentMd": "{bad"}]), {})
+
+    def test_render_line_en_and_th(self):
+        hist = mnu.sentiment_history(HIST_DOCS)
+        en = mnu.render_history_line(hist, "en")
+        self.assertIn("News-sentiment trend", en)
+        self.assertIn("gold ", en)
+        self.assertIn("baht ", en)
+        self.assertIn("SET ", en)
+        self.assertIn("-0.10…+0.20", en)  # xau min…max
+        th = mnu.render_history_line(hist, "th")
+        self.assertIn("แนวโน้มเซนติเมนต์ข่าว", th)
+        self.assertIn("ทอง ", th)
+
+    def test_render_line_needs_three_days(self):
+        self.assertIsNone(mnu.render_history_line(None, "en"))
+        self.assertIsNone(mnu.render_history_line({}, "en"))
+        # only two scored days -> no line at all
+        self.assertIsNone(mnu.render_history_line(
+            mnu.sentiment_history(HIST_DOCS[:2]), "en"))
+        # an asset under 3 days is dropped while covered assets render
+        hist = {"xau": [("2026-12-10", 0.1), ("2026-12-11", 0.2)],
+                "thb": [("2026-12-10", -0.1), ("2026-12-11", 0.0),
+                        ("2026-12-12", 0.1)]}
+        en = mnu.render_history_line(hist, "en")
+        self.assertIn("baht ", en)
+        self.assertNotIn("gold ", en)
+
+    def test_history_sig_tracks_tail(self):
+        hist = mnu.sentiment_history(HIST_DOCS)
+        sig = mnu.sentiment_history_sig(hist)
+        self.assertIn("xau=2026-12-12:-0.1000:4", sig)
+        grown = hist["xau"] + [("2026-12-13", 0.05)]
+        hist2 = dict(hist, xau=sorted(grown))
+        self.assertNotEqual(sig, mnu.sentiment_history_sig(hist2))
+        self.assertEqual(sig, mnu.sentiment_history_sig(hist))
+
+    def test_render_block_includes_history_line(self):
+        item = {"title": "Gold rallies", "link": "https://example.test/a",
+                "pub": datetime(2026, 12, 14, 1, tzinfo=timezone.utc),
+                "source": "Example", "desc": ""}
+        hist = mnu.sentiment_history(HIST_DOCS)
+        block = mnu.render_block([item], datetime(2026, 12, 14, 1,
+                                                  tzinfo=mnu.ICT),
+                                 48, {"feeds": [("feed", "url")]}, "en",
+                                 "abc123", hist=hist)
+        self.assertIn("News-sentiment trend", block)
+        self.assertLess(block.index("News-sentiment trend"),
+                        block.index("Gold rallies"))
+
+
 class PublishSentimentTest(unittest.TestCase):
     def test_full_run_posts_doc_and_history_without_search(self):
         results = {a: {"score": 0.1, "n": 3, "scorer": "lexicon"}

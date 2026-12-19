@@ -1,0 +1,76 @@
+title: 'Lab: market-sentiment MDDB history consumers — sparkline + eval re-test path'
+subtitle: market-news-update.py renders a 30d sentiment sparkline from the per-date docs; sentiment_overlay_eval.py gains an mddb source
+icon: flask
+
+decision:
+  summary: >
+    Spec-gap remainder of card
+    mddb-market-sentiment-doc-is-rolling-1-d-c5888d (dispatch
+    2026-12-20-032555). Phase 1 (commit 2d1e76ecfb4) made
+    news_sentiment.publish_sentiment() append
+    market-sentiment-YYYY-MM-DD docs to ada-cms-automation with meta
+    history_date/series=market-sentiment. This phase wires the two
+    named consumers to that store — neither needs local files.
+  consumer_market_report: >
+    scripts/ada/market-news-update.py (owns <!-- market:news --> on the
+    market-report page, hourly on idc03): sentiment_history() rebuilds
+    {asset: [(date, score)]} from the history docs already fetched by
+    list_registry() — zero extra MDDB calls, works on any server
+    version. render_history_line() emits one italic line under the
+    existing sentiment line: 'News-sentiment trend — gold <spark>
+    (min…max) · baht … · SET …' (th: แนวโน้มเซนติเมนต์ข่าว), Unicode
+    8-level block sparkline over the trailing 30 scored days per asset,
+    assets with <3 days dropped. sentiment_history_sig() (tail point +
+    day-count per asset) is folded into the block md5 so each new daily
+    doc triggers exactly one page rewrite — same daily-cadence contract
+    as the sentiment line itself.
+  consumer_overlay_eval: >
+    experiments/gold-thb-usd-causality/research/sentiment_overlay_eval.py
+    gains --sentiment-source mddb (default stays hist-csv = the
+    pre-registered GDELT construct). load_sent_mddb() pages
+    /v1/search on ada-cms-automation with
+    filter {"history_date": {"exists": true}} and rebuilds per-asset
+    score Series for xau/thb/set; per-asset presence = coverage
+    (partial docs just lack unscored assets). The series feeds the
+    SAME A/B/C machinery via align_sent (ffill + shift(1) lookahead
+    discipline unchanged). mai_gate_block takes sent_raw with a
+    sentinel default so an explicit None (failed/empty mddb fetch)
+    reports insufficient coverage instead of silently falling back to
+    the GDELT CSV — construct mixing would corrupt the eval;
+    sector_gate_block gained the same <200-day guard it lacked.
+    Honest gate: the live construct needs ~200 scored days, so the
+    mddb re-test reports 'insufficient coverage' until ~mid-2026 —
+    that IS the re-test machinery working, not a failure.
+  done_when: >
+    'After two consecutive daily runs, both days retrievable from MDDB
+    without local files' — mechanism merged (2d1e76ecfb4) and both
+    consumers delivered, but the literal criterion needs two real
+    scheduled runs on tony-dell after chaba-repo-sync lands the publish
+    code there (~06:30 ICT daily). First history doc expected
+    market-sentiment-2026-12-20 or -21 depending on sync timing;
+    second the following day. mddb-cms :11027 was wedged all session
+    (cms-wedge-watchdog owns recovery) so even a manual roundtrip
+    could not be verified from this host.
+  verification: >
+    tests/ada/test_market_news_sentiment.py — 18 pass (6 new:
+    history extraction/sort/partial-skip, en+th sparkline render, <3d
+    drop rule, tail-signature change detection, block placement).
+    sentiment_overlay_eval.py py_compile clean; pandas/scipy absent on
+    the dispatch host so the mddb path is compile+review verified —
+    first real run happens on tony-dell:
+      .venv/bin/python research/sentiment_overlay_eval.py --data data \
+        --sentiment-source mddb --out /tmp/sent_overlay_mddb.json
+    Page-side check once docs exist (any host):
+      curl -X POST http://100.102.134.91:11027/v1/search \
+        -d '{"collection":"ada-cms-automation","query":"",
+             "filter":{"history_date":{"exists":true}},"limit":500}'
+    then market-news-update.py --dry-run shows the sparkline line.
+  notes: >
+    Retrieval contract for consumers: docs live in ada-cms-automation
+    alongside the rolling market-sentiment doc and the automation
+    registry; key prefix market-sentiment-YYYY-MM-DD, meta
+    history_date=[YYYY-MM-DD], kind=sentiment-history,
+    series=market-sentiment. market-news-update reuses the registry
+    doc list it already fetches (no extra call, no version-sensitive
+    filter needed); the eval uses the documented server-side
+    history_date exists filter with client-side key-prefix fallback.
