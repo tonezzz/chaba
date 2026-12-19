@@ -440,10 +440,13 @@ def _timer_recur_sec(tim: Path) -> tuple[bool, float | None]:
 
 def _systemd_ts(s: str) -> float | None:
     """Parse `systemctl show` timestamps like
-    'Sat 2026-12-19 17:09:44 +07' -> epoch, or None."""
+    'Sat 2026-12-19 17:09:44 +07' -> epoch, or None.
+    systemd prints hour-only offsets ('+07') which %z rejects — pad
+    to '+0700' first."""
     s = (s or "").strip()
     if not s:
         return None
+    s = re.sub(r"([+-]\d{2})$", r"\g<1>00", s)
     for fmt in ("%a %Y-%m-%d %H:%M:%S %z", "%Y-%m-%d %H:%M:%S %z"):
         try:
             return datetime.strptime(s, fmt).timestamp()

@@ -265,7 +265,9 @@ class TimerProblems(unittest.TestCase):
             (d / "demo.service").write_text("[Service]\n")
             (d / "demo.timer").write_text(
                 "[Timer]\nOnBootSec=1min\nOnUnitActiveSec=1min\n")
-            recent = datetime.now().astimezone().strftime("%a %Y-%m-%d %H:%M:%S %z")
+            recent = (datetime.now().astimezone().strftime(
+                "%a %Y-%m-%d %H:%M:%S") + " " +
+                datetime.now().astimezone().strftime("%z")[:3])
 
             def fake_ctl(*args):
                 if args[0] == "is-enabled":
@@ -293,8 +295,9 @@ class TimerProblems(unittest.TestCase):
             (d / "demo.service").write_text("[Service]\n")
             (d / "demo.timer").write_text(
                 "[Timer]\nOnBootSec=1min\nOnUnitActiveSec=1min\n")
-            stale = (datetime.now().astimezone() - timedelta(hours=3)
-                     ).strftime("%a %Y-%m-%d %H:%M:%S %z")
+            stale = ((datetime.now().astimezone() - timedelta(hours=3))
+                     .strftime("%a %Y-%m-%d %H:%M:%S") + " " +
+                     datetime.now().astimezone().strftime("%z")[:3])
 
             def fake_ctl(*args):
                 if args[0] == "is-enabled":
