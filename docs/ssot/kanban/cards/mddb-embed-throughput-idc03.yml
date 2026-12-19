@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03
 title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
-column: doing
-updated: 2026-12-19 21:41
+column: review
+updated: 2026-12-19 21:47
 brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
   rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
   on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
@@ -111,10 +111,34 @@ comms:
     idc03 host CPU saturation (0% idle, mddbd ~165%, 39GB DB driven by job-runs 553k docs/5.2M meta) + ~9min /v1/add
     handlers vs 120s write timeout + restart cost (~3min vector rebuild since only chaba-glossary has quantization
     checkpoints + 5-6min stats walk + catch-up storm). Embed'
+- at: 2026-12-19 21:47
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212613-goal-make-mddb-cms-embed-path-/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 21:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 21:47
+  from: chaba
+  text: pushed dispatch/20261219-212613-goal-make-mddb-cms-embed-path- to origin
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 21:47
+  from: chaba
+  text: auto-merged 7e0ab512 (dispatch/20261219-212613-goal-make-mddb-cms-embed-path-) → origin/master
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-212613-goal-make-mddb-cms-embed-path-,
+    branch dispatch/20261219-212613-goal-make-mddb-cms-embed-path-'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797685856
   lane: devin
   lane_source: fallback
@@ -122,6 +146,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-212613-goal-make-mddb-cms-embed-path-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212613-goal-make-mddb-cms-embed-path-/transcript.json
+    | devin-task-20261219-212613-goal-make-mddb-cms-embed-path-.service: Consumed 3min 52.490s CPU time, 340.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-19 21:25
-  session: 20261219-212613-goal-make-mddb-cms-embed-path-
+review_kind: verify
