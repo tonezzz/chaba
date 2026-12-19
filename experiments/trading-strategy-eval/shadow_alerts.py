@@ -13,9 +13,16 @@ SET data refresh):
 1. refreshes data/set100_stocks from the siamchart current-year EOD zip
    (same harvest/upsert convention as live/set_stock_screen.py, which
    owns set50_stocks) so the primary basket universe is never stale;
-2. recomputes each registry wave_1 strategy's signal state from the
+2. recomputes each shadow-alert roster strategy's signal state from the
    gold-lab data dir using the frozen score_wave1.py engines — no
-   re-implemented rules;
+   re-implemented rules. The roster is registry wave_1 UNION every
+   strategy at an active status (candidate|incubate-paper — the same
+   set daily_loop plans); it is no longer frozen to wave_1 (card
+   trading-tg-report-trendline-integration, 2026-12-19). Strategies
+   without a per-sid signal adapter below log 'no shadow-alert
+   adapter' and emit nothing — the adapter dispatch is the real
+   activation gate, so a newly registered God gets transition alerts
+   the moment an adapter exists, with zero roster edits;
 3. diffs against state.json and, on material transitions only
    (month-end basket membership changes, MAI BUY/SELL flips), appends
    opportunity-journal records, POSTs a staged alert card to
@@ -89,6 +96,12 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
 
 BASKET_START = "2016-01-04"        # same window as score_wave1
 MAI_START = "2015-06-01"
+
+# Active registry statuses that join the shadow-alert roster alongside
+# wave_1 — keep in sync with daily_loop.ACTIVE_STATUSES (same set:
+# strategies that get a daily plan also get transition alerts once an
+# adapter exists).
+ALERT_STATUSES = {"candidate", "incubate-paper"}
 
 
 def _now_iso() -> str:
@@ -1124,7 +1137,15 @@ def main() -> int:
     marks: dict = {}
     bootstrap = not state.get("strategies")
 
-    for sid in registry.get("wave_1", []):
+    # Roster = wave_1 (the scored/scoring set) UNION active-status
+    # strategies, deduped, wave_1 first. Per-sid adapter dispatch below
+    # decides what actually computes — roster membership alone emits
+    # nothing.
+    roster = list(dict.fromkeys(
+        list(registry.get("wave_1") or []) +
+        [s.get("id") for s in registry.get("strategies", [])
+         if s.get("status") in ALERT_STATUSES]))
+    for sid in roster:
         defn = sw.strategy_def(registry, sid)
         if defn.get("status") == "dead":
             continue
