@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-20 04:27
+updated: 2026-12-20 05:29
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,31 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-17 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: hotmail-mail-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-hotmail-mail-watch-rec-e6
-- at: 2026-12-18 09:03
-  from: devin
-  text: '2026-12-18 verify: mass failures this morning traced to mddb-ops container down during idc03 disk-full
-    (100%) — crash-looped until ~08:52 restart. /health on :11026 now ok. Affected jobs show ok:true payloads but
-    exit-code because the job-run wrapper fails on mddb_error — wrapper semantics worth noting (job succeeded, report
-    failed). Expect self-heal on next timer cadence; leave open until sweep confirms.'
-- at: 2026-12-18 09:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: embed-lane-news (Embed lane — news title vectors (nomic) refresh)
-    — timer-no-next-elapse — journal: 34 attempt(s), 33 success(es), consec-fail=0'
-  req: jhs-idc03-embed-lane-news-new-e26
-- at: 2026-12-18 09:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: gmail-mail-watch (Gmail unread-mail watch — TG digest on flagged
-    mail + ephemeral archive) — timer-no-next-elapse — journal: 139 attempt(s), 131 success(es), consec-fail=0'
-  req: jhs-idc03-gmail-mail-watch-new-e6
-- at: 2026-12-18 09:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: hotmail-mail-watch (Hotmail unread-mail watch — TG digest on flagged
-    mail) — timer-no-next-elapse — journal: 139 attempt(s), 139 success(es), consec-fail=0'
-  req: jhs-idc03-hotmail-mail-watch-new-e6
 - at: 2026-12-18 09:27
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: primary-source-boi (BOI/OSOS primary-source feed — e-News items
@@ -1057,5 +1032,30 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wp-news-digest-rec-e10
+- at: 2026-12-20 05:29
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 958 attempt(s), 957 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e30
+- at: 2026-12-20 05:29
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-restart (MDDB weekly restart — all banks, bbolt freelist/RSS
+    hygiene) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''{"ok": true, "job": "mddb-restart", "service_result": "exit-code", "rc": 1, "jsonl":
+    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": '''
+  req: jhs-idc03-mddb-restart-new-e0
+- at: 2026-12-20 05:29
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-retention-tony — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-ada-retention-tony-rec-e1
+- at: 2026-12-20 05:29
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-tony — was failing (consecutive-failures:10),
+    now green.'
+  req: jhs-idc03-media-inbox-update-tony-rec-e6
+- at: 2026-12-20 05:29
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: news-flood — was failing (consecutive-failures:7), now green.'
+  req: jhs-idc03-news-flood-rec-e7
 action:
   status: done
