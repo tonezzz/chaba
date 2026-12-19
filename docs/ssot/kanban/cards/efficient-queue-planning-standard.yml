@@ -1,7 +1,7 @@
 id: efficient-queue-planning-standard
 title: 'Standardize efficient queue planning: collision-check + waves + inline triage as a repo norm'
-column: doing
-updated: 2026-12-19 19:50
+column: backlog
+updated: 2026-12-19 19:52
 brief: '2026-12-18 live case: batch-queued 5 improvement cards using collision analysis (SYS-0065/0066 same-file
   fleet-status.py sequenced; 0067+0069 parallel-safe ansible wave; kk-mac investigation kept inline). Worked well
   — codify it.'
@@ -392,22 +392,28 @@ comms:
 - at: 2026-12-19 19:50
   from: tony-omen
   text: claimed
+- at: 2026-12-19 19:52
+  from: chaba
+  text: 'merge-sweep: zero-commit x4 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1797684520
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1 evin-task-20261219-191745-make-the-efficient-queue-appro.service: Failed with result ''exit-code''.
-    | devin-task-20261219-191745-make-the-efficient-queue-appro.service: Consumed 3.531s CPU time over 3.551s wall
-    clock time, 199.3M memory peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-19 16:37
-    zero_commit: 2026-12-19 18:20
-    zero_commit_streak: 3
+    zero_commit: 2026-12-19 19:52
+    zero_commit_streak: 4
   runner: tony-omen
+  verified: false
 claim:
   since: 2026-12-19 19:50
