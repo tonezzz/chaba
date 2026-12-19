@@ -1,7 +1,7 @@
 id: ops-executor-capability-floor
 title: 'Executor-capability routing floor: repo-code specs can''t route to small executors + zero-commit retry re-routes
   up a tier'
-column: backlog
+column: doing
 updated: 2026-12-19 16:16
 brief: 'OPS-2658 was routed to kk_mac_local/qwen3:8b for a repo-coding task -> 1.9k tokens, zero commits. Fix at
   two points: classify-time floor + retry-time re-route.'
@@ -52,19 +52,20 @@ spec: 'Evidence (2026-12-19): lab-database-catalog dispatch executor=kk_mac_loca
   routing decisions.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797671805
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1 evin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Failed with result ''exit-code''.
     | devin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Consumed 3.084s CPU time over 3.684s wall
     clock time, 172.5M memory peak.'
   last_failure: 'exit=1 evin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Failed with result ''exit-code''.
     | devin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Consumed 3.084s CPU time over 3.684s wall
     clock time, 172.5M memory peak.'
+  runner: idc02
 comms:
 - at: 2026-12-19 16:14
   from: chaba
@@ -105,6 +106,12 @@ comms:
   from: tony-omen
   text: 'finished (failed): exit=1 evin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Failed with
     result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 16:16
+  from: idc02
+  text: claimed
+- at: 2026-12-19 16:16
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: OPS-2691
 claim:
-  since: 2026-12-19 16:15
+  since: 2026-12-19 16:16
