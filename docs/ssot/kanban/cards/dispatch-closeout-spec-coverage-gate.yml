@@ -1,0 +1,31 @@
+id: dispatch-closeout-spec-coverage-gate
+title: Dispatch closeout must verify spec coverage, not just merge success
+column: backlog
+updated: 2026-12-19 18:15
+brief: 'Weakpoint found 2026-12-19 (OPS-2660): card spec covered Phases 0-4 but the dispatch task was phase-scoped
+  to Phase 0; card auto-closed done on merge while funnel-screen/backtest/paper phases were unstarted. Saved only
+  because the agent read the outcome doc and carded OPS-2692 manually. Process leak: verified merge != satisfied
+  spec.'
+priority: high
+tags:
+- process
+- dispatch
+spec: "PROBLEM: dispatch close_out (merge-sweep + do_finish verified path) marks a card done when the session branch
+  merges — it never checks whether the card's spec:/done-when was fully covered. Multi-phase cards get silently
+  truncated to whatever the spawned task covered.\nEVIDENCE: OPS-2660 trading-trendline-god-family — spec had Phase
+  0 freeze + equity funnel + backtest + paper + verdict; dispatch task title was 'phase-0-freeze-semantics-befor';
+  card closed done 15:50 with phases 1-4 undone until OPS-2692 was hand-carded.\nFIX OPTIONS (pick simplest that
+  works):\n  A) Spec-coverage declaration: card spec gains optional 'phases:' list; dispatch spawn creates per-phase
+  child tasks or the outcome doc must enumerate phase->done mapping; closeout refuses done until all phases report.\n
+  \ B) Cheap gate: outcome doc template requires a 'spec coverage' section (each spec bullet -> done/partial/not-done);
+  merge-sweep flags cards closed with uncovered bullets -> requeue or comment, never silent done.\n  C) Convention
+  only: dispatch prompts already scope tasks; require card creators to split multi-phase work into per-phase cards
+  upfront (doc + maybe a schema hint when spec contains 'PHASE').\nRecommend B (mechanical, no schema migration)
+  possibly + C as guidance. Check existing machinery first: dispatch-outcome docs, merge-sweep.py, do_finish verified
+  path in scripts/board/board-api.py, card-ops-sweep skill.\nDONE-WHEN: a dispatch that covers only part of a card's
+  spec cannot silently close it done — either it stays open with named remaining phases, or the gap is carded automatically."
+ref: OPS-2717
+comms:
+- at: 2026-12-19 18:15
+  from: tony
+  text: card captured via board-api
