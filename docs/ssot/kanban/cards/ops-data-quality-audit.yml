@@ -1,7 +1,7 @@
 id: ops-data-quality-audit
 title: 'Data-quality actuator: scheduled completeness/accuracy audit over all cataloged datasets (ansible-gated,
   stable verification path)'
-column: backlog
+column: doing
 spec_verified: '2026-12-19'
 updated: 2026-12-19 12:26
 brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
@@ -41,11 +41,14 @@ spec: 'Manual scan 2026-12-19 found: SET100 has a real 60d hole (2005-10-14..200
   catalog); stdlib+pandas.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797657579
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-19 12:19
   from: chaba
@@ -78,4 +81,9 @@ comms:
 - at: 2026-12-19 12:26
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:26
+  from: tony-omen
+  text: claimed
 ref: AUD-2657
+claim:
+  since: 2026-12-19 12:26
