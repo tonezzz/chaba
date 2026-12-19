@@ -1,7 +1,7 @@
 id: timer-alert-idc03-or-key-watch
 title: Timer or-key-watch on idc03 failing
-column: doing
-updated: 2026-12-19 15:10
+column: review
+updated: 2026-12-19 15:11
 priority: high
 tags:
 - timer-alert
@@ -43,6 +43,24 @@ comms:
 - at: 2026-12-19 15:10
   from: chaba
   text: started devin-task-timer-alert-idc03-or-key-watch-1797667749 on idc03 (dispatch executor=kk_mac_local)
+- at: 2026-12-19 15:11
+  from: idc03
+  text: 'finished (ok): {"tokens":{"total":407,"input":165,"output":242}} exit=0 cpu_temp_c": 40.0, "gpu_temp_c":
+    44.1, "at": "2026-12-19T08:10:'
+- at: 2026-12-19 15:11
+  from: chaba
+  text: kk_mac_local artifact landed evals/kk-mac-lane/out/timer-alert-idc03-or-key-watch.json — verifier pass (eval_tokens=242)
+- at: 2026-12-19 15:11
+  from: chaba
+  text: ran under executor=kk_mac_local provider=ollama model=qwen3:8b
+- at: 2026-12-19 15:11
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-19 15:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-timer-alert-idc03-or-key-watch-1797667749,
+    branch dispatch/timer-alert-idc03-or-key-watch-1797667749'
 spec: 'Goal: Investigate why the last run (12-14 08:00) of `or-key-watch.service` on `idc03` resulted in an exit-code
   failure by checking the journal logs as directed by the card and CMS timeline. Host: idc03. Repo: chaba. Constraints:
   Only use facts provided in the card and check the specified systemd user service journal on the host `idc03`.
@@ -50,7 +68,7 @@ spec: 'Goal: Investigate why the last run (12-14 08:00) of `or-key-watch.service
   via `journalctl --user -u or-key-watch.service` on `idc03` and CMS `timer-timeline-idc03` reference.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797667712
   task_class: summary
   executor: kk_mac_local
@@ -58,6 +76,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: timer-alert-idc03-or-key-watch-1797667749
+  result: '{"tokens":{"total":407,"input":165,"output":242}} exit=0 cpu_temp_c": 40.0, "gpu_temp_c": 44.1, "at":
+    "2026-12-19T08:10:26.679459+00:00", "error": null}], "worst_temp_c": 44.1, "guard": {"resident_before": [],
+    "loaded_by_task": true, "min_free_pct": 67.0, "abort_reason": null, "unloaded": true}}}'
 claim:
   since: 2026-12-19 15:09
-  session: timer-alert-idc03-or-key-watch-1797667749
+review_kind: verify
