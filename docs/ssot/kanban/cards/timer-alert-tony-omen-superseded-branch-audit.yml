@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
 column: backlog
-updated: 2026-12-19 11:03
+updated: 2026-12-19 11:49
 priority: high
 tags:
 - timer-alert
@@ -11,15 +11,6 @@ note: 'Last run (12-13 07:01) of `superseded-branch-audit.service` on `tony-omen
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: AUD-2245
 comms:
-- at: 2026-12-13 17:15
-  from: chaba
-  text: classified as free_lane (timer-alert conf 1.00)
-- at: 2026-12-13 17:15
-  from: chaba
-  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
-- at: 2026-12-13 17:15
-  from: tony
-  text: queued for processing
 - at: 2026-12-13 17:16
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
@@ -706,6 +697,18 @@ comms:
 - at: 2026-12-19 11:03
   from: tony
   text: retry requested
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall: envelope timer-alert-tony-omen-superseded-branch-audit unserved — queued >30m targeting idc02
+    executor=opencode'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -716,43 +719,7 @@ action:
   status: queued
   lane: free_lane
   lane_source: timer-alert
-  executor: opencode
-  agent_profile: ops-readonly
-  task_class: report
-  artifact: evals/opencode-lane/out/timer-alert-tony-omen-superseded-branch-audit.json
-  target_host: idc02
-  lane_envelope:
-    id: timer-alert-tony-omen-superseded-branch-audit
-    card: timer-alert-tony-omen-superseded-branch-audit
-    task_class: report
-    stage: S3
-    target_host: idc02
-    executor: opencode
-    profile: ops-readonly
-    model: litellm/agent-local
-    provider: litellm
-    unattended: true
-    mcp_allowlist: []
-    allowed_paths:
-    - evals/opencode-lane/out/
-    - reports/
-    artifact:
-      path: evals/opencode-lane/out/timer-alert-tony-omen-superseded-branch-audit.json
-      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
-    verifier:
-      type: held_out_py
-      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
-    escalation:
-      on_fail: manual
-      allowed_on_fail:
-      - manual
-      max_retries: 1
-    rollback:
-      kind: none
-    heartbeat:
-      required: true
-      stale_s: 300
-    timeout_s: 420
+  executor: devin
   repo: chaba
   attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
@@ -762,5 +729,8 @@ action:
     stale_running: 2026-12-15 14:09
     zero_commit: 2026-12-15 14:09
   queued_at: 1797653036
+  lane_stall:
+    qts: 1797653036
+    fb_at: 1797655760
 claim:
   since: 2026-12-19 10:58
