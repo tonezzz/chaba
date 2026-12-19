@@ -1,7 +1,7 @@
 id: ops-data-quality-audit
 title: 'Data-quality actuator: scheduled completeness/accuracy audit over all cataloged datasets (ansible-gated,
   stable verification path)'
-column: doing
+column: backlog
 spec_verified: '2026-12-19'
 updated: 2026-12-19 12:28
 brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
@@ -41,15 +41,19 @@ spec: 'Manual scan 2026-12-19 found: SET100 has a real 60d hole (2005-10-14..200
   catalog); stdlib+pandas.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797657579
+  status: queued
+  queued_at: 1797658106
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-omen
   repo: chaba
   attempts: 1
-  task_id: 20261219-122758-manual-scan-2026-12-19-found-s
+  result: 'exit=1 evin-task-20261219-122758-manual-scan-2026-12-19-found-s.service: Failed with result ''exit-code''.
+    | devin-task-20261219-122758-manual-scan-2026-12-19-found-s.service: Consumed 3.434s CPU time over 3.772s wall
+    clock time, 199.9M memory peak.'
+  last_failure: 'exit=1 evin-task-20261219-122758-manual-scan-2026-12-19-found-s.service: Failed with result ''exit-code''.
+    | devin-task-20261219-122758-manual-scan-2026-12-19-found-s.service: Consumed 3.434s CPU time over 3.772s wall
+    clock time, 199.9M memory peak.'
 comms:
 - at: 2026-12-19 12:19
   from: chaba
@@ -95,7 +99,10 @@ comms:
     primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
     8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
     was a linked unit running a s'
+- at: 2026-12-19 12:28
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-122758-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: AUD-2657
 claim:
   since: 2026-12-19 12:26
-  session: 20261219-122758-manual-scan-2026-12-19-found-s
