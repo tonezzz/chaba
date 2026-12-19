@@ -1,7 +1,7 @@
 id: ops-dispatch-zero-commit-retry
 title: 'Zero-commit dispatch auto-retry: session exit=0 but no commits -> auto requeue instead of parking in review'
 column: backlog
-updated: 2026-12-19 10:04
+updated: 2026-12-19 10:05
 brief: 'OPS-1735 advisory dispatch: exit=0, 41s CPU, zero commits — merge-sweep marked ''failed attempt'' but card
   parked in review awaiting manual retry. Auto-retry on this failure class.'
 priority: medium
@@ -50,6 +50,8 @@ action:
   last_failure: 'exit=1 evin-task-20261219-100414-evidence-chat-2026-12-19-lab-b.service: Failed with result ''exit-code''.
     | devin-task-20261219-100414-evidence-chat-2026-12-19-lab-b.service: Consumed 3.798s CPU time over 4.251s wall
     clock time, 175.6M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 10:05
 comms:
 - at: 2026-12-19 09:56
   from: chaba
@@ -93,6 +95,10 @@ comms:
   from: tony-omen
   text: 'finished (failed): exit=1 evin-task-20261219-100414-evidence-chat-2026-12-19-lab-b.service: Failed with
     result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-100414-evidence-chat-2026-12-19-lab-b no longer active on tony-omen but
+    card still says running — sweeping its branch'
 ref: OPS-1741
 claim:
   since: 2026-12-19 10:03
