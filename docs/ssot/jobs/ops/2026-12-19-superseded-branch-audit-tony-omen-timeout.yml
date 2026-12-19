@@ -1,0 +1,80 @@
+title: superseded-branch-audit timeout on tony-omen — same throughput-vs-timeout class as idc02; fixed by global run deadline + partial output
+
+date: 2026-12-19
+dispatch: 20261219-125304-investigate-the-timeout-failur
+card: timer-alert-tony-omen-superseded-branch-audit
+
+verified: |
+  - CMS ada-cms-pages/timer-timeline-tony-omen (fetched live via
+    POST /v1/get on idc03:11027, doc updated 2026-12-19T05:28Z) lists
+    `superseded-branch-audit | enabled | 12-13 07:01 | timeout | 15`
+    under "Currently failed services" — exit 15 = SIGTERM from
+    TimeoutStartSec, identical signature to the idc02 failure.
+  - Rendered unit systemd/generated/tony_omen/superseded-branch-audit.service:
+    Type=oneshot, TimeoutStartSec=1800, execs
+    ~/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py —
+    same 30m budget as every other host.
+  - tony-omen itself was unreachable over Tailscale/SSH during this
+    investigation (tailscale ping + ssh :22 both timed out; LAN alias
+    resolves to the same tailnet IP). Host is alive — the
+    timer-timeline collector runs ON tony-omen and its CMS leaf was
+    fresh to 12:28 +07 — so sshd/tailscaled inbound is the broken
+    surface, not the box. Direct journalctl was therefore impossible;
+    the CMS leaf + rendered unit + shared script are the evidence
+    chain.
+  - Root cause is the same structural gap proven on idc02 the same
+    day (docs/ssot/jobs/ops/2026-12-19-superseded-branch-audit-idc02-timeout.yml):
+    the script's only deadline bounded build_upstream_pid_map
+    (ctx['deadline'], 600s/repo); classify_ref and the audit_repo ref
+    loops had NO bound, so runtime scaled linearly with ref count.
+    tony-omen's chaba checkout carries the same dispatch/* branch
+    accumulation as every dispatch host; on 12-13 it burned the full
+    30m and was SIGTERMed. Because latest.{json,md} was written only
+    after ALL repos finished, the kill produced zero output —
+    emit_metrics saw nothing.
+
+diagnosis: |
+  Throughput-vs-timeout, not a hang and not host-specific. Any host
+  whose whitelisted repos accumulate enough non-ancestor refs can
+  exceed TimeoutStartSec=1800; idc02 was just the first to cross it
+  (~2.5k refs). tony-omen hit the same wall on 12-13.
+
+fix: |
+  Applied in this dispatch (supersedes card
+  superseded-branch-audit-deadline-partial-output / OPS-2653, which
+  specified exactly this):
+  - scripts/ops/superseded-branch-audit.py gains a GLOBAL run budget:
+    --max-runtime / BRANCH_AUDIT_MAX_RUNTIME, default 1200s (20m —
+    under TimeoutStartSec=1800 with margin for one in-flight
+    classify_ref's bounded git calls).
+  - audit_repo checks the deadline before each local branch, detached
+    worktree and remote head; unreached refs are appended as
+    class=skipped / method=deadline entries (no git calls spent), and
+    whole repos past the deadline are marked skipped="run deadline
+    exceeded".
+  - patch_equiv_evidence aborts its per-commit patch-id scan at the
+    deadline (returns note "run deadline exceeded") so a single
+    200-commit branch can't overrun the budget.
+  - latest.{json,md} is still written on the normal exit path — the
+    job now degrades to partial output instead of SIGTERM + nothing.
+    render_digest gained a `skipped` row in the class table.
+  - tests/ops/test_superseded_branch_audit.py: +2 tests (deadline
+    aborts patch scan; audit_repo marks all refs skipped at epoch
+    deadline). 9/9 pass.
+  - Verified live on tony-dell: `--repo chaba --local-only --no-fetch
+    --max-runtime 25` classified 23 refs then marked 163 skipped,
+    wrote latest.{json,md}, exit 0 in 25.2s.
+  - TimeoutStartSec left at 30m on all 7 hosts — no longer needed as
+    relief since the script self-limits at 20m; option A (raise to
+    60m) from the idc02 doc is unnecessary.
+
+residual: |
+  - tony-omen ssh/tailscale inbound is broken (host alive, journal
+    fresh via the local timer-timeline collector) — separate infra
+    issue worth a card if not already covered; the 12-13 timeout
+    itself is resolved repo-side and will self-verify on the next
+    Sunday 06:30 run once chaba-repo-sync pulls this commit.
+  - Option C/D from the idc02 doc (bound remote-head scan / prune
+    accumulated dispatch/* refs) remain open hygiene work — ref
+    count still grows, so `skipped` counts in latest.json will show
+    it.
