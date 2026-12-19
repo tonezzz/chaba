@@ -1,7 +1,7 @@
 id: ops-opencode-lane-pilot
 title: 'Opencode-lane pilot: 3 chore cards through executor=opencode, measure cost-per-passed-gate vs devin baseline'
 column: doing
-updated: 2026-12-20 01:27
+updated: 2026-12-20 01:48
 brief: The free-opencode executor lane is proven once (OPS-0846) but never measured — the Oct-26 savings pilot cards
   sat in backlog and produced no metrics. Run 3 real single-step chore dispatches pinned executor=opencode, capture
   cost/tokens/gate-result/human-intervention, compare vs matched devin-lane baseline. Evidence decides whether OPS-2741
@@ -169,6 +169,13 @@ comms:
     which is disabled:true in idc02 ~/.config/opencode/opencode.json -> provider.no-route, 0 tokens, missing_artifact.
     Fix path: repin model to litellm/gemini-3.5-flash-lite (proven Oct-27) via action.model + restage envelope,
     then run pilots 2+3.'
+- at: 2026-12-20 01:48
+  from: devin
+  text: 'pilot data collected: 5 dispatch attempts / 6 session legs on idc02 staged lane — 3 verifier-passed (probe2
+    x2, ssot-a1), 3 honest fails (dryrun2-a1 hallucinated paths, ssot-a2 unverified_exit x2 legs), 1 zero-cost infra
+    fail (agent-local disabled). Spend $0.2405 list-price, 3 passed gates = $0.080/gate; wall 12-352s vs devin 58-66s.
+    Two blockers found+carded: OPS-2798 (free_lane default model dead fleet-wide), OPS-2799 (stage-floor closeout
+    hold + zero-commit merge-sweep churn — every verified '
 ref: OPS-2747
 spec_verified: '2026-12-19'
 claim:
