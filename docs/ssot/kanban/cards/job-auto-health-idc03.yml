@@ -20,33 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-16 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-kanban-sync-rec-e19
-- at: 2026-12-16 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-tony — was failing (consecutive-failures:3),
-    now green.'
-  req: jhs-idc03-media-inbox-update-tony-rec-e2
-- at: 2026-12-16 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:6), now green.'
-  req: jhs-idc03-ops-health-report-rec-e5
-- at: 2026-12-16 12:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse;
-    consecutive-failures:3 — journal: 131 attempt(s), 22 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "kanban-sync", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_error": "'''
-  req: jhs-idc03-kanban-sync-new-e19
-- at: 2026-12-16 12:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-tony (Media inbox page family (tony lane))
-    — consecutive-failures:4 — journal: 131 attempt(s), 20 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "media-inbox-update-tony", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "m'''
-  req: jhs-idc03-media-inbox-update-tony-new-e2
 - at: 2026-12-16 12:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:4
@@ -1023,5 +996,29 @@ comms:
     branches off runners that cannot reach GitHub)) — timer-no-next-elapse — journal: 136 attempt(s), 136 success(es),
     consec-fail=0'
   req: jhs-idc03-merge-sweep-new-e11
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — timer-no-next-elapse
+    — journal: 1 attempt(s), 1 success(es), consec-fail=0'
+  req: jhs-idc03-prune-old-docs-new-e6
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: tmp-reaper (/tmp job-scratch reaper — pattern 24h / generic 7d,
+    pressure-escalated, live-proc gated) — units-missing:tmp-reaper.service,tmp-reaper.timer'
+  req: jhs-idc03-tmp-reaper-new-e0
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: unit:chaba-data-sync (undeclared unit chaba-data-sync) — undeclared-job-unit:
+    installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
+  req: jhs-idc03-unit:chaba-data-sync-new-e0
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: gmail-mail-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-gmail-mail-watch-rec-e9
+- at: 2026-12-19 10:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc03-media-inbox-update-kk-rec-e10
 action:
   status: done
