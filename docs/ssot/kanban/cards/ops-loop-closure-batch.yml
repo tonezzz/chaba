@@ -1,6 +1,6 @@
 id: ops-loop-closure-batch
 title: 'Loop-closure batch: auto-arm follow-up cards + coverage digest line + classifier kw precision'
-column: doing
+column: backlog
 updated: 2026-12-19 23:24
 brief: 'Three small ''close the loop'' fixes: (1) auto-filed follow-up cards must be armed or flagged needs-queue
   (OPS-2688 sat unarmed in backlog); (2) event-coverage counts into nightly digest so untested classes surface without
@@ -42,15 +42,16 @@ spec: 'Tony-approved batch (chat 2026-12-19). Three related loop-closure fixes, 
   changes; card mutations via board-api not file edits.'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1797685668
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'exit=1  devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Failed with result ''exit-code''.
+    | devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Consumed 3.981s CPU time over 4.118s wall
+    clock time, 160M memory peak.'
   sweep:
     stale_running: 2026-12-19 20:07
     zero_commit: 2026-12-19 20:07
@@ -58,6 +59,9 @@ action:
   verified: false
   runner: tony-omen
   task_id: 20261219-232419-tony-approved-batch-chat-2026-
+  result: 'exit=1  devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Failed with result ''exit-code''.
+    | devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Consumed 3.981s CPU time over 4.118s wall
+    clock time, 160M memory peak.'
 comms:
 - at: 2026-12-19 18:45
   from: chaba
@@ -192,7 +196,14 @@ comms:
     primer injected 8 lesson(s): prod lane classifier subst; [ops-loop-closure-batch] primer injected 8 lesson(s):
     prod lane classifier subst; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The;
     [jobrun-regress-ansible-audit-board-idc02] primer injected 8 '
+- at: 2026-12-19 23:24
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-232419-tony-approved-batch-chat-2026-.service: Failed with
+    result ''exit-code''. | devin-task- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 23:24
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-20 00:24'
 ref: OPS-2729
 claim:
   since: 2026-12-19 23:23
-  session: 20261219-232419-tony-approved-batch-chat-2026-
