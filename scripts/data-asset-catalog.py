@@ -456,15 +456,21 @@ STORE_SEEDS = [
     dict(id="gold-lab-data", kind="dir", host="tony_dell",
          path="~/CascadeProjects/chaba/experiments/"
               "gold-thb-usd-causality/data",
-         schema="dir ~357 files: xau_usd*.csv, usd_thb*.csv, mai.csv, "
+         schema="dir ~380 files: xau_usd*.csv, usd_thb*.csv, mai.csv, "
                 "set{,50,100}*.csv, set-foreign-trade.csv, "
-                "set_intraday/, gdelt_raw/, news_sentiment_*.csv",
+                "set_intraday/, gdelt_raw/, news_sentiment_*.csv, "
+                "set_market_stats_monthly.csv, "
+                "bot_interest_rates_monthly.csv, th_cpi_monthly.csv, "
+                "set_breadth_daily.csv, set_*_daily.csv "
+                "(set-market-expansion job outputs)",
          consumers=["live/*.py", "daily_loop.py", "research/*",
                     "paper_trade.py"],
          owner=None,
          match=["collect.py", "collect_set_intraday",
                 "fetch_global_indexes", "fetch_crypto_bars",
-                "news_sentiment.py"],
+                "news_sentiment.py", "fetch_set_market_live",
+                "fetch_set_market_stats", "fetch_bot_macro",
+                "derive_set_breadth"],
          sensitivity="internal", stale_after_h=96.0,
          notes="Market-calendar store — weekends/hols legitimately go "
                "days without writes; 96h threshold covers that."),
