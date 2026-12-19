@@ -1,0 +1,54 @@
+title: 'Lab: THB-leg hazard Thai-macro features — BOT policy rate collector + --thai-macro variant sets (OPS-2684)'
+subtitle: >-
+  jump_hazard --leg thb had no Thai-side macro; the 2026-08-21->12-18
+  USD/THB +4.65% leg (Fed hiking vs BOT pinned + SET outflows) was
+  invisible to the feature set. Added the BOT MPC XLSX collector and
+  four PIT-lagged feature families; pooled-OOS lift verdict: no gain,
+  coverage is the durable win.
+icon: flask
+
+decision:
+  summary: >
+    Card gold-thb-usd-thb-leg-hazard-model-lacks-ee74b8. Two deliverables:
+    (1) live/fetch_bot_macro.py gained a `policy` leg — scrapes the
+    hash-suffixed .xlsx link off bot.or.th's policy-interest-rate page
+    and parses the MPC decision table with stdlib zipfile+regex (the
+    set-market-expansion job runs system python3, no openpyxl) ->
+    data/bot_policy_rate.csv (205 decisions 2000-05-23->2026-10-28,
+    verified identical to the committed reference CSV) + raw _mpc.xlsx.
+    This is the FRESH rate record — BTWS rid223 is ~17 months stale
+    (ends 2025-07). (2) research/jump_hazard.py --thai-macro injects
+    AB_thb_combined_thaim (all) and AB_thb_combined_thaim_rate
+    (ablation) variant sets: bot_rate step, us_th_diff (EFFR-BOT),
+    th10y (rid223 monthly, +4mo lag), setflow fz12/fz24/mom3/net_int
+    (+2mo pub lag, flow_study defs).
+  verdict: >
+    Honest negative on lift, positive on coverage. LR same-run
+    control: AB_thb_combined h1 3.262/h5 3.111 vs_claimed 3.058/2.818;
+    rates-only intermediate 3.313/2.982; Brier worse for both variants.
+    Same shape as the DXY verdict — univariate EVT/EMP (4.76/4.00)
+    dominate every feature set; daily jump labels are vol-saturated.
+    Do NOT promote *_thaim* into production FEATURE_SETS; keep the
+    --tag variant path. Collector infra is the durable asset.
+  data_notes: >
+    PIT conventions: bot_rate needs no lag (MPC announces ~14:00 ICT,
+    knowable at close); fred_effr_raw already carries the +1d FRED
+    lag; th10y uses +4mo availability (rid223 docstring convention —
+    actual staleness is worse, table frozen at 2025-07 so th10y is
+    flat 1.54 post-2025-11, disclosed); setflow uses the +2mo pub-lag
+    convention from set_foreign_flow_index.py. Leg decomposition
+    verified: EFFR 3.63->4.14, BOT 3x Hold @1.00, SET net -66.5B THB
+    Aug-Nov (card said >17B — actual is larger), XAUUSD -21.5%.
+  forward_path: >
+    Fresh Thai 10y still open — ThaiBMA is Cloudflare-gated for the
+    fleet (probed 2026-12-19); FRED IRLTLT01THM (OECD long-term yield,
+    monthly) is the viable candidate via the tony-dell collector path
+    (FRED unreachable from idc02); rid223 may resume updating
+    (collector refetches trailing 4 months each run). MSCI EM has no
+    local series. If a monthly-horizon hazard variant is ever built,
+    these features belong there, not at daily horizon.
+  report: docs/reports/usd-thb-deep-legs-2026-12-19.md
+  scripts:
+    - experiments/gold-thb-usd-causality/live/fetch_bot_macro.py
+    - experiments/gold-thb-usd-causality/research/jump_hazard.py
+  job: set-market-expansion

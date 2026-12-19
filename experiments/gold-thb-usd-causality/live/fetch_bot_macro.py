@@ -26,19 +26,39 @@ Two keyless sources:
        date,be_year,be_month,year_base,type,commodity_code,index,
        change_mom,change_yoy,change_avg   (upsert by date)
 
+3. MPC policy-rate XLSX — the policy-interest-rate page links a
+   hash-suffixed .xlsx under /content/dam/bot/.../policy-interest-rate/
+   (filename changes on each BOT update, so the page HTML must be
+   scraped for the live link). Table = every MPB/MPC decision since
+   2000-05-23 with decision + rate + vote counts; the rate is knowable
+   on decision day (~14:00 ICT). This is the FRESH policy-rate record —
+   BTWS rid223 lags ~17 months as of 2026-12-19 (ends 2025-07).
+   Stdlib-only XLSX parse (zipfile+regex; system python3 has no
+   openpyxl). Outputs:
+     data/bot_policy_rate_mpc.xlsx   raw workbook (provenance)
+     data/bot_policy_rate.csv        date,meeting,decision,
+                                     policy_rate_pct  (full rewrite —
+                                     the workbook is complete history)
+
 GDP: NESDC (nesdc.go.th) is Akamai JS-challenge gated and World Bank
 API WAF-blocks this fleet's egress — quarterly GDP stays uncollected
 (see docs/reports/data-expansion-probe-2026-12-19.md).
 
 Usage:
     .venv/bin/python live/fetch_bot_macro.py [--data-dir DIR]
-        [--backfill] [--only rates|cpi] [--dry-run]
+        [--backfill] [--only rates|cpi|policy] [--dry-run]
 """
 import csv
 import json
+import re
 import sys
 import time
+import urllib.parse
 import urllib.request
+import zipfile
+from datetime import date as _date, timedelta
+from html import unescape
+from io import BytesIO
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -252,6 +272,169 @@ def harvest_cpi(data_dir, backfill=False, dry=False):
     return len(rows)
 
 
+# ---------- MPC policy-rate XLSX ----------
+
+POLICY_PAGE = ("https://www.bot.or.th/en/our-roles/monetary-policy/"
+               "mpc-publication/policy-interest-rate.html")
+XLSX_RE = re.compile(
+    r'href="([^"]*policy-interest-rate/[^"]*\.xlsx)"', re.I)
+POLICY_XLSX = "bot_policy_rate_mpc.xlsx"
+POLICY_CSV = "bot_policy_rate.csv"
+EPOCH = _date(1899, 12, 30)   # Excel serial-day 0 (1900 date system)
+
+
+def fetch_policy_xlsx(data_dir, dry=False):
+    """Scrape the policy-rate page for the live .xlsx link, download it.
+
+    Returns (xlsx_bytes, url) or (None, None) on failure. The workbook
+    is also cached to data/bot_policy_rate_mpc.xlsx for provenance.
+    """
+    req = urllib.request.Request(POLICY_PAGE, headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            html = r.read().decode("utf-8", "replace")
+    except Exception as e:
+        print(f"policy page fetch failed: {e}", file=sys.stderr)
+        return None, None
+    m = XLSX_RE.search(html)
+    if not m:
+        print("policy page: no .xlsx link found", file=sys.stderr)
+        return None, None
+    url = urllib.parse.urljoin(POLICY_PAGE, unescape(m.group(1)))
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=120) as r:
+            blob = r.read()
+        if not blob[:2] == b"PK":
+            raise ValueError("not a zip/xlsx payload")
+    except Exception as e:
+        print(f"policy xlsx fetch failed: {e}", file=sys.stderr)
+        return None, None
+    if not dry:
+        (data_dir / POLICY_XLSX).write_bytes(blob)
+    return blob, url
+
+
+def _xlsx_shared_strings(zf):
+    try:
+        xml = zf.read("xl/sharedStrings.xml").decode("utf-8", "replace")
+    except KeyError:
+        return []
+    out = []
+    for si in re.findall(r"<si>(.*?)</si>", xml, re.S):
+        si = re.sub(r"<rPh>.*?</rPh>", "", si, flags=re.S)
+        out.append("".join(re.findall(r"<t[^>]*>([^<]*)</t>", si)))
+    return out
+
+
+def _xlsx_cell_text(cxml, strings):
+    if 't="inlineStr"' in cxml:
+        return "".join(re.findall(r"<t[^>]*>([^<]*)</t>", cxml))
+    vm = re.search(r"<v>([^<]*)</v>", cxml)
+    if not vm:
+        return ""
+    v = vm.group(1)
+    if 't="s"' in cxml:
+        try:
+            return strings[int(v)]
+        except (ValueError, IndexError):
+            return ""
+    return v
+
+
+MON3 = {m: i + 1 for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun",
+     "jul", "aug", "sep", "oct", "nov", "dec"])}
+
+
+def _to_iso_date(v):
+    """Excel serial / 'YYYY-MM-DD' / '8-Feb-2017' -> ISO str or None."""
+    v = v.strip()
+    if not v:
+        return None
+    try:
+        f = float(v)
+    except ValueError:
+        f = None
+    if f is not None and 20000 < f < 80000:
+        return (EPOCH + timedelta(days=int(f))).isoformat()
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", v)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    m = re.match(r"^(\d{1,2})-([A-Za-z]{3})-(\d{4})$", v)
+    if m and m.group(2).lower() in MON3:
+        return (f"{m.group(3)}-{MON3[m.group(2).lower()]:02d}-"
+                f"{int(m.group(1)):02d}")
+    return None
+
+
+def parse_policy_xlsx(blob):
+    """MPC workbook -> list of {date, meeting, decision, rate} dicts.
+
+    Column map (verified 2026-12-19, table-mpc-*.xlsx):
+      A seq | B date_th | C date | D org | E meeting | F decision_th |
+      G decision | H rate | I..N vote counts
+    Footer/note rows carry no parseable date and are skipped.
+    """
+    zf = zipfile.ZipFile(BytesIO(blob))
+    strings = _xlsx_shared_strings(zf)
+    sheet = zf.read("xl/worksheets/sheet1.xml").decode("utf-8", "replace")
+    rows = []
+    for row_xml in re.findall(r"<row\b[^>]*>(.*?)</row>", sheet, re.S):
+        cells = {}
+        for cm in re.finditer(r"<c\b[^>]*>.*?</c>|<c\b[^>]*/>",
+                              row_xml, re.S):
+            cxml = cm.group(0)
+            rm = re.search(r'r="([A-Z]+)\d+"', cxml)
+            if not rm:
+                continue
+            cells[rm.group(1)] = _xlsx_cell_text(cxml, strings)
+        # col C is the canonical date but 2017-18 rows store it as a
+        # 'D-Mon-YYYY' string; col B is always the Excel serial — try
+        # both so no decision row is dropped.
+        d = (_to_iso_date(cells.get("C") or "")
+             or _to_iso_date(cells.get("B") or ""))
+        if not d:
+            continue
+        rate = cells.get("H", "").strip()
+        try:
+            rate = float(rate)
+        except ValueError:
+            rate = ""
+        rows.append({"date": d,
+                     "meeting": cells.get("E", "").strip(),
+                     "decision": cells.get("G", "").strip(),
+                     "policy_rate_pct": rate})
+    return rows
+
+
+def harvest_policy(data_dir, dry=False):
+    blob, url = fetch_policy_xlsx(data_dir, dry=dry)
+    if blob is None:
+        return 0
+    rows = parse_policy_xlsx(blob)
+    if not rows:
+        print("policy xlsx: no decision rows parsed", file=sys.stderr)
+        return 0
+    # dedupe by date, keep last (workbook is complete history)
+    by_date = {r["date"]: r for r in rows}
+    rows = [by_date[d] for d in sorted(by_date)]
+    n_rate = sum(1 for r in rows if r["policy_rate_pct"] != "")
+    print(f"{POLICY_CSV}: {len(rows)} decision rows "
+          f"({rows[0]['date']}..{rows[-1]['date']}), {n_rate} with rate; "
+          f"xlsx={url.rsplit('/', 1)[-1]}")
+    if not dry:
+        path = data_dir / POLICY_CSV
+        with open(path, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=[
+                "date", "meeting", "decision", "policy_rate_pct"])
+            w.writeheader()
+            for r in rows:
+                w.writerow(r)
+        print(f"wrote {path}")
+    return len(rows)
+
+
 def main():
     global DATA
     args = sys.argv[1:]
@@ -265,6 +448,8 @@ def main():
         harvest_rates(DATA, dry=dry)
     if only in (None, "cpi"):
         harvest_cpi(DATA, backfill=backfill, dry=dry)
+    if only in (None, "policy"):
+        harvest_policy(DATA, dry=dry)
 
 
 if __name__ == "__main__":
