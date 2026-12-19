@@ -35,6 +35,19 @@ BEN-2373.
   `docs/reports/trading-strategy-eval/wave2-replacement-tournament.json`
   (schema `wave2-tournament/v1`) alongside the hand-written `.md`
   report. Stdlib only.
+- `trendline_eval.py` — trendline God family scorer (card
+  trading-trendline-god-family, phase-0 freeze 2026-12-19): reference
+  implementation of the `trend-donchian` (T1), `trend-donchian-index`
+  (T4), and `trend-regression-channel` (T2) registry entries plus the
+  frozen PIT liquidity/trend funnel for the `basket-ew` expression.
+  `trend-pivot-trendline` (T3) is phase-2 gated and intentionally not
+  implemented. `--selftest` validates mechanics only (panels, funnel
+  cohorts, basket index, signal state machines) with NO performance
+  metrics; the scored window is hard-capped at 2026-12-18 so the
+  declared 2026-12-19→2027-06-30 forward holdout stays uncontaminated.
+  Canonical run scores 32 pre-registered cells → scorecards + ledgers;
+  phase-1 dispatch owns the actual scoring run and the
+  `cumulative_scored_variants` += 32 registry increment.
 - `audit_missing_closes.py` — read-only missing-close audit: source-panel
   gap inventory, path-artifact exposure, legacy-vs-policy scorer impact,
   and stale-mark Oracle fill check. Writes a JSON summary (see
@@ -141,6 +154,25 @@ uv run --no-project --with pandas --with numpy \
 Omit `--panel-csv` on the first run to rebuild the day panel from the
 1h bars; pass it afterwards for ~30 s reruns. Requires pandas/numpy
 only — no scipy (Spearman is computed via ranks).
+
+Mechanics-only check for the trendline family (safe any time — no
+performance metrics):
+
+```bash
+uv run --no-project --with pandas --with numpy \
+  python experiments/trading-strategy-eval/trendline_eval.py \
+  --data "$DATA_DIR/gold-thb-usd-causality/data" --selftest
+```
+
+The scored run (phase-1 dispatch only — increments
+`trials.cumulative_scored_variants` by 32):
+
+```bash
+uv run --no-project --with pandas --with numpy \
+  python experiments/trading-strategy-eval/trendline_eval.py \
+  --data "$DATA_DIR/gold-thb-usd-causality/data" \
+  --out docs/reports/trading-strategy-eval/trendline-phase1
+```
 
 Run the Oracle replay after the ledgers exist:
 
