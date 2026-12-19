@@ -1,0 +1,39 @@
+id: trading-trendline-god-family
+title: Trendline God family — pivot/Donchian/regression-channel trend candidates + funnel equity selection
+column: backlog
+updated: 2026-12-19 12:42
+brief: 'Tony ask 2026-12-19: create a few God candidates for trendline trading and paper-trade backtest them against
+  history data; select equities efficiently; outline the project. Builds on the edge-exhaust program machinery (PIT
+  universe, score_wave1_pit, clustered_edge, deflated_sharpe, registry trials=1119, wave-2 tournament contract).
+  Prior art: stock-trend DEAD on PIT (per-stock SMA timing lost to B&H); trend works better at index/sector level
+  (sector-mom12 incumbent).'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: "PHASE 0 — freeze semantics before any scoring (register-before-score rule applies):\nTRENDLINE FAMILY = 3-4
+  candidate Gods, exact rules frozen in strategy-registry.json BEFORE first score:\n  T1 Donchian/breakout: long
+  when close > N-day high (N in {55,120}), exit on M-day low or trail; test on indexes (^SET50/^SET100/^MAI) + top-liquidity
+  stock basket.\n  T2 Regression channel: OLS slope over L bars + channel position (close vs upper/lower band),
+  enter on slope sign + pullback-to-mean.\n  T3 Pivot-trendline (phase 2, only if T1/T2 show life): fractal pivots
+  -> trendline anchor -> break/retest entries. Hardest to define honestly; do not let it block T1/T2.\n  T4 optional:
+  index-level only variant of T1 (cheapest, best prior).\nEQUITY SELECTION FUNNEL (efficient — do NOT score all
+  ~400 SET names):\n  1. PIT universe: set_constituents_pit.csv + set_pit_stocks prices (survivorship-clean).\n
+  \ 2. Liquidity floor: reuse turnover ranking from god-pit-liquidity-premium work — top quintile/decile only.\n
+  \ 3. Trend-eligibility prefilter on daily bars (cheap): e.g. close vs SMA200 regime + min ATR/turnover — survivors
+  only.\n  4. Score survivors under the standard contract: score_wave1_pit.py gates -> clustered_edge.py day-level
+  clustered t -> split-half sign check -> deflated_sharpe.py vs cumulative trials (1119+).\nBACKTEST: scorecard-schema.json
+  scorecards; total-return prices (trading-corporate-action-total-return); cost 0.15%/side + liquidity haircut for
+  thin names; declared holdout windows; Oracle replay for basket candidates.\nPAPER: winners registered status=candidate
+  -> forward ledger job per edge-exhaust-mai-ord100-paper precedent (insample backfill + OOS accumulation, install
+  evidence required).\nVERDICT: wave-2 seven-point tournament contract -> paper/incubate/reject.\nHONESTY: register
+  every variant BEFORE scoring; increment cumulative_scored_variants per scored parameterization; report all variants
+  not just best; stock-level trend already failed once (stock-trend dead) — index/sector-level expressions preferred
+  unless stock-level shows a genuinely different mechanism."
+ref: OPS-2660
+comms:
+- at: 2026-12-19 12:42
+  from: tony
+  text: card captured via board-api
