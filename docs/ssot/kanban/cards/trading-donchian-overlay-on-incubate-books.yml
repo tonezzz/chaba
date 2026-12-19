@@ -1,0 +1,34 @@
+id: trading-donchian-overlay-on-incubate-books
+title: Donchian trend filter as overlay on incubate-paper books (sector-mom12, MAI dual-mom)
+column: backlog
+updated: 2026-12-19 17:48
+brief: 'Follow-on to OPS-2692 phase-1: T1 Donchian showed the classic trend signature — no return excess but maxDD
+  cut 40-60% consistently (basket-ew n120-low20 Sharpe 0.31 vs bench 0.18). Reframe: test it as a RISK OVERLAY/gate
+  on existing incubate-paper books, not a standalone God. Cheap — reuses trendline_eval.py machinery + frozen rules.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: "HYPOTHESIS: Donchian n120-low20 exit signal (or n55 variant) applied as a flat-gate on top of incumbent books
+  preserves most return while cutting drawdown — the overlay captures the risk-reduction T1 showed without needing
+  it to beat buy-hold outright.\nVARIANTS (register ALL in strategy-registry.json BEFORE scoring; each scored parameterization
+  increments cumulative_scored_variants from 1151):\n  O1 sector-mom12 book gated by SET-index Donchian state (flat
+  when idx-set100 close < n120 low-20 exit level; re-enter on n55 breakout) — apply to the mark-only sector book
+  AND note the stock-basket expression.\n  O2 MAI dual-momentum book gated by MAI-index Donchian (idx-mai legs were
+  T1's strongest: +8-50%, NW-t up to +2.18 — the mechanism engages in MAI bear regimes).\n  O3 optional: basket-ew
+  expression gated by its own cohort Donchian (per-name trend exit inside the monthly cohort) — only if O1/O2 show
+  promise.\nCONTRACT: same as phase-1 freeze — PIT universe, 0.15%/side, split-half 2021-01-01, NW-t lag 5, DSR
+  vs trials, scored window capped 2026-12-18 (holdout 2026-12-19->2027-06-30 untouched). Compare gated vs ungated
+  incumbent on identical windows: report return delta, maxDD delta, Sharpe delta, time-in-market.\nDATA: trendline_eval.py
+  + set_pit_stocks_tr panels + index CSVs; run where lab data lives (exec checkout). Reference: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.{md,json}.\nDELIVERABLE:
+  docs/reports/trading-strategy-eval/donchian-overlay-<date>.{md,json} scorecard + registry entries + verdict per
+  variant (reject/incubate-forward/candidate). If an overlay survives, note it in the parent card trading-trendline-god-family
+  comms for the tournament ledger.\nDone-when: all declared variants scored, trials incremented, verdicts recorded.
+  Research-only."
+ref: OPS-2708
+comms:
+- at: 2026-12-19 17:48
+  from: tony
+  text: card captured via board-api
