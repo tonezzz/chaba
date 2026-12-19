@@ -34,6 +34,13 @@ leg the labels/features are computed on:
     jump_hazard_report_thb_{label}.json,
     jump_hazard_preds_thb_{label}_*.csv.
 
+--thai-macro (OPS-2684, thb leg only) adds Thai-side macro features —
+BOT policy rate (MPC decision step series), US-TH policy differential
+(EFFR - BOT), Thai 10y GSB yield (BTWS rid223 monthly), SET foreign
+flow (monthly net_int/mom3/fz12/fz24, pub-lagged) — as variant sets
+AB_thb_combined_thaim (all) and AB_thb_combined_thaim_rate (rates
+only, flow ablation). Same --tag isolation as --macro.
+
 Features (existing collectors only, all point-in-time):
   gold leg : realized vol 5/20/60d + vol-of-vol, rv5/rv60, momentum 5/20d
   thb leg  : USDTHB realized vol 20/60d + 5d momentum (data/usd_thb.csv)
@@ -119,6 +126,11 @@ Usage:
         --sets AB_combined,AB_combined_dxy,AB_combined_dxy_us10y
         # OPS-2426 H-C follow-on: DXY/US10Y feature variant; --tag keeps
         # all outputs/ckpts off the production jump_hazard_* series
+    .venv/bin/python research/jump_hazard.py --leg thb --label up \
+        --thai-macro --tag thaim --sets AB_thb_combined_thaim
+        # OPS-2684: Thai-side macro variant (BOT policy rate, US-TH
+        # policy diff, Thai 10y GSB yield, SET foreign flow); same
+        # --tag isolation discipline
 """
 import argparse
 import json
@@ -233,6 +245,173 @@ MACRO_INDEX_FILES = {
     "dxy": ("dxy.csv", "price"),      # ICE US Dollar Index (DX-Y.NYB)
     "us10y": ("us10y.csv", "yield"),  # US 10Y Treasury yield ^TNX
 }
+
+# ---- phase-4 Thai-side macro features (--thai-macro, thb leg only) ----
+# Card gold-thb-usd-thb-leg-hazard-model-lacks-ee74b8 (OPS-2684): the
+# thb leg had no Thai-side macro — the 2026-08-21->12-18 USD/THB +4.65%
+# leg (Fed hiking vs BOT pinned at 1.00% + >17B THB SET outflows +
+# MSCI EM -14.6%) was invisible to the feature set. Sources:
+#   bot_rate        BOT policy rate, MPC decision-date step series
+#                   (data/bot_policy_rate.csv <- live/fetch_bot_macro.py
+#                   --only policy, bot.or.th policy-interest-rate XLSX;
+#                   complete history 2000-05-23->, knowable on decision
+#                   day ~14:00 ICT -> no availability lag)
+#   us_th_diff      EFFR (fred_effr_raw, +1d FRED lag already applied)
+#                   minus bot_rate — the carry/policy-gap driver
+#   th10y           Thai 10y GSB yield, BTWS rid223 monthly (row_label
+#                   '10 years' in data/bot_interest_rates_monthly.csv;
+#                   table currently ends 2025-07 — ~17mo stale, ffill
+#                   carries last published value; +4mo availability lag
+#                   per the collector's publication-lag convention)
+#   setflow_*       monthly SET foreign buy/sell (data/set-foreign-trade.csv,
+#                   1995-01->), flow_study.py defs: net_int, mom3,
+#                   fz12/fz24 z-scores; month-t flow usable from month
+#                   t+2 (pub-lag convention of set_foreign_flow_index.py)
+THAI_MACRO_FEATURES = [
+    "bot_rate", "bot_rate_d126",
+    "us_th_diff", "us_th_diff_d20",
+    "th10y", "th10y_d63",
+    "setflow_net_int", "setflow_fz12", "setflow_fz24", "setflow_mom3",
+]
+THAI_MACRO_RATE_FEATURES = [
+    "bot_rate", "bot_rate_d126",
+    "us_th_diff", "us_th_diff_d20",
+    "th10y", "th10y_d63",
+]
+BOT_MONTHLY_AVAIL_LAG_M = 4   # BTWS rid223 ~4mo publication lag
+SETFLOW_AVAIL_LAG_M = 2       # monthly flow knowable ~end of t+1
+
+
+def thai_macro_feature_sets(fsets):
+    """Variant feature sets for --thai-macro: AB baseline + Thai macro.
+
+    Adds {base}_thaim (all Thai features) and {base}_thaim_rate
+    (rates/yields only — SET-flow ablation). Returns a new dict; the
+    module-level FEATURE_SETS is never mutated.
+    """
+    base_name = next(k for k in fsets if k.startswith("AB"))
+    base = fsets[base_name]
+    out = dict(fsets)
+    out[f"{base_name}_thaim"] = base + THAI_MACRO_FEATURES
+    out[f"{base_name}_thaim_rate"] = base + THAI_MACRO_RATE_FEATURES
+    return out
+
+
+def load_bot_rate_daily(data, index):
+    """BOT policy rate (%) as a daily step series (PIT, no lag).
+
+    data/bot_policy_rate.csv — decision-date rows from the BOT
+    policy-interest-rate XLSX (harvested by live/fetch_bot_macro.py
+    --only policy). The rate decided on day t is announced ~14:00 ICT
+    and knowable at that day's close -> ffilled directly onto the
+    index. Missing file -> empty frame (features drop out, same
+    convention as the other optional loaders).
+    """
+    p = data / "bot_policy_rate.csv"
+    if not p.exists():
+        return pd.DataFrame(index=index)
+    s = (pd.read_csv(p, parse_dates=["date"])
+         .sort_values("date").drop_duplicates("date")
+         .set_index("date")["policy_rate_pct"].astype(float))
+    return s.reindex(index, method="ffill").to_frame("bot_rate")
+
+
+def load_bot_monthly_yield(data, index, row_label="10 years",
+                           prefix="th10y"):
+    """Thai GSB yield level from BTWS rid223 monthly table.
+
+    data/bot_interest_rates_monthly.csv (period,row_no,row_label,
+    subcol,value) — '10 years' is unique per period inside the
+    'T-Bill & Government Bond Yield' block (row_no 36-58). Month-m
+    value becomes usable at month m+BOT_MONTHLY_AVAIL_LAG_M (the
+    table's documented ~4mo publication lag; it is currently ~17mo
+    stale — ends 2025-07 — so recent dates simply ffill the last
+    published value, never lookahead).
+    """
+    p = data / "bot_interest_rates_monthly.csv"
+    if not p.exists():
+        return pd.DataFrame(index=index)
+    df = pd.read_csv(p)
+    df = df[df["row_label"].str.strip() == row_label]
+    if not len(df):
+        return pd.DataFrame(index=index)
+    df["ts"] = pd.to_datetime(df["period"] + "-01")
+    df["val"] = pd.to_numeric(df["value"], errors="coerce")
+    s = (df.dropna(subset=["val"]).sort_values("ts")
+         .drop_duplicates("ts").set_index("ts")["val"])
+    s.index = s.index + pd.DateOffset(months=BOT_MONTHLY_AVAIL_LAG_M)
+    lvl = s.reindex(index, method="ffill")
+    out = pd.DataFrame(index=index)
+    out[prefix] = lvl
+    out[f"{prefix}_d63"] = lvl - lvl.shift(63)
+    return out
+
+
+def load_set_flow_features(data, index):
+    """Monthly SET foreign-flow features, flow_study.py conventions.
+
+    data/set-foreign-trade.csv — set_buy_mbath/set_sell_mbath (M THB),
+    monthly 1995-01->. net_int = (buy-sell)/(buy+sell); mom3 = 3m sum;
+    fz12/fz24 = z-score of net_int vs trailing 12/24m (min_periods half,
+    std ddof=1) — identical defs to research/flow_study.py and
+    set_foreign_flow_index.py. PIT: month-t flow publishes ~weeks into
+    t+1, usable from month t+2 (pub-lag convention) -> the monthly
+    feature index is shifted +SETFLOW_AVAIL_LAG_M months before ffill.
+    """
+    p = data / "set-foreign-trade.csv"
+    if not p.exists():
+        return pd.DataFrame(index=index)
+    df = (pd.read_csv(p, parse_dates=["date"])
+          .sort_values("date").drop_duplicates("date")
+          .set_index("date"))
+    buy = pd.to_numeric(df["set_buy_mbath"], errors="coerce")
+    sell = pd.to_numeric(df["set_sell_mbath"], errors="coerce")
+    f = pd.DataFrame(index=df.index)
+    f["net_mbath"] = buy - sell
+    f["gross_mbath"] = buy + sell
+    f["net_int"] = f["net_mbath"] / f["gross_mbath"]
+    f["mom3"] = f["net_int"].rolling(3, min_periods=3).sum()
+    for w in (12, 24):
+        mu = f["net_int"].rolling(
+            w, min_periods=max(6, w // 2)).mean()
+        sd = f["net_int"].rolling(
+            w, min_periods=max(6, w // 2)).std(ddof=1)
+        f[f"fz{w}"] = (f["net_int"] - mu) / sd
+    feats = f[["net_int", "mom3", "fz12", "fz24"]].dropna(
+        subset=["net_int"])
+    feats.index = feats.index + pd.DateOffset(
+        months=SETFLOW_AVAIL_LAG_M)
+    out = feats.rename(columns={
+        "net_int": "setflow_net_int", "mom3": "setflow_mom3",
+        "fz12": "setflow_fz12", "fz24": "setflow_fz24"})
+    return out.reindex(index, method="ffill")
+
+
+def load_thai_macro_features(data, index, effr=None):
+    """All --thai-macro feature columns for the thb leg.
+
+    effr = the already-joined fred_effr_raw daily series (EFFR, +1d
+    FRED availability lag applied by load_fred_features); when absent
+    the us_th_diff columns are simply not emitted.
+    """
+    out = pd.DataFrame(index=index)
+    bot = load_bot_rate_daily(data, index)
+    for c in bot.columns:
+        out[c] = bot[c]
+    if "bot_rate" in out.columns:
+        out["bot_rate_d126"] = out["bot_rate"] - out["bot_rate"].shift(126)
+    th = load_bot_monthly_yield(data, index)
+    for c in th.columns:
+        out[c] = th[c]
+    if effr is not None and "bot_rate" in out.columns:
+        e = effr.reindex(index, method="ffill")
+        diff = e - out["bot_rate"]
+        out["us_th_diff"] = diff
+        out["us_th_diff_d20"] = diff - diff.shift(20)
+    flow = load_set_flow_features(data, index)
+    for c in flow.columns:
+        out[c] = flow[c]
+    return out
 
 
 def load_index_features(data, index, prefix, fname, kind="price"):
@@ -1068,6 +1247,10 @@ def main():
     ap.add_argument("--macro", action="store_true",
                     help="load dxy/us10y index features and add "
                          "AB_*_dxy / AB_*_dxy_us10y variant sets")
+    ap.add_argument("--thai-macro", action="store_true",
+                    help="load BOT/SET Thai-side macro features and add "
+                         "AB_*_thaim / AB_*_thaim_rate variant sets "
+                         "(requires --leg thb)")
     ap.add_argument("--tag", default="",
                     help="suffix appended to all output/ckpt/report "
                          "names — isolates research variants from the "
@@ -1084,9 +1267,13 @@ def main():
     RET_COL = "xau_ret" if LEG == "usd" else "xaut_ret"
 
     data = Path(args.data)
+    if args.thai_macro and LEG != "thb":
+        raise SystemExit("--thai-macro requires --leg thb")
     fsets = FEATURE_SETS[LEG]
     if args.macro:
         fsets = macro_feature_sets(fsets)
+    if args.thai_macro:
+        fsets = thai_macro_feature_sets(fsets)
     sets = ([s.strip() for s in args.sets.split(",") if s.strip()]
             if args.sets else list(fsets))
     bad = [s for s in sets if s not in fsets]
@@ -1160,6 +1347,16 @@ def main():
             print(f"  macro {prefix}: {fname} ({kind}) "
                   f"rv20 coverage {cov:.2f}")
 
+    # ---- phase-4 Thai-side macro features (--thai-macro, thb leg) ----
+    if args.thai_macro:
+        effr = df["fred_effr_raw"] if "fred_effr_raw" in df.columns \
+            else None
+        tdf = load_thai_macro_features(data, df.index, effr=effr)
+        df = df.join(tdf)
+        cov = {c: round(float(df[c].notna().mean()), 2)
+               for c in tdf.columns}
+        print(f"  thai-macro features: {cov}")
+
     # ---- kNN anomaly distance (PIT, monthly walk-forward) ----
     print("  computing kNN anomaly distance (monthly walk-forward)...")
     months_all = pd.Series(df.index).dt.to_period("M").unique()
@@ -1178,6 +1375,7 @@ def main():
         "n_days": int(len(df)),
         "params": {"leg": LEG, "label": LABEL, "ret_col": RET_COL,
                    "tag": args.tag, "macro": bool(args.macro),
+                   "thai_macro": bool(args.thai_macro),
                    "train_days": TRAIN_DAYS,
                    "min_train_days": MIN_TRAIN_DAYS,
                    "min_pos": MIN_POS, "up_jump": UP_JUMP,
