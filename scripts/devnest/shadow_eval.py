@@ -70,6 +70,8 @@ REPO = Path(__file__).resolve().parents[2]
 SHADOW = REPO / "evals" / "shadow"
 FIXTURES = SHADOW / "fixtures"
 RUNS = SHADOW / "runs"
+# Keep only the newest N run dirs (each run is ~0.5-2G). Env-overridable.
+RUNS_KEEP = int(os.environ.get("SHADOW_RUNS_KEEP", "10"))
 REPORTS = SHADOW / "reports"
 STAGED = SHADOW / "staged"
 TASK_SUBDIR = Path("evals") / "shadow" / "task"
@@ -460,6 +462,25 @@ def load_arm_env(rung: str, model: str = "") -> dict:
 
 def run_dir(run_id: str, arm: str, fid: str) -> Path:
     return RUNS / run_id / f"{arm}-{fid}"
+
+
+def prune_runs(keep: int = RUNS_KEEP) -> list:
+    """Delete the oldest run dirs beyond `keep` (mtime order).
+
+    Runs are large (0.5-2G each) and regenerate on demand; retaining the
+    newest N keeps recent evidence without letting the disk fill.
+    """
+    if keep <= 0 or not RUNS.is_dir():
+        return []
+    dirs = [d for d in RUNS.iterdir() if d.is_dir()]
+    if len(dirs) <= keep:
+        return []
+    dirs.sort(key=lambda d: d.stat().st_mtime)
+    removed = []
+    for d in dirs[:-keep]:
+        shutil.rmtree(d, ignore_errors=True)
+        removed.append(d.name)
+    return removed
 
 
 def _git(cwd, *args, timeout=60):
@@ -871,6 +892,10 @@ def cmd_run(args):
         {k: r.get(k) for k in ("fixture", "arm", "verdict", "wall_s",
                                "exit_code", "error")}
         for r in results]}, indent=1))
+    pruned = prune_runs()
+    if pruned:
+        print(f"retention: pruned {len(pruned)} old run(s), kept newest "
+              f"{RUNS_KEEP}", file=sys.stderr)
     return 0
 
 
