@@ -343,7 +343,10 @@ def scorecard_rows(cards: list[dict]) -> dict[str, dict]:
             if not sym:
                 continue
             slot = out.setdefault(sym, {})
-            if ci == 0:
+            if "primary" not in slot:
+                # cards are newest-first: first card carrying this sym is
+                # its newest coverage (incremental runs only hold the
+                # delta names — they must not demote run-2 rows).
                 slot["primary"] = r
                 slot["primary_src"] = (card["name"], card["date"])
             else:
@@ -369,13 +372,21 @@ def gate_status(sym: str, srows: dict, cards: list[dict]) -> tuple:
     run-1 computed gate as fallback."""
     slot = srows.get(sym) or {}
     prim = slot.get("primary")
-    if prim is not None and prim.get("gate") is not None:
-        return bool(prim["gate"]), "run-2 scorecard"
+    prim_src = (slot.get("primary_src") or ("?", "?"))[0]
+    if prim is not None:
+        if prim.get("gate") is not None:
+            return bool(prim["gate"]), f"scorecard {prim_src}"
+        g = run1_gate(prim)
+        if g is not None:
+            return g, (f"scorecard {prim_src} "
+                       "(computed: score>=60 & MOS)")
     supp = slot.get("supplement")
     if supp is not None:
         g = run1_gate(supp)
         if g is not None:
-            return g, "run-1 scorecard (computed: score>=60 & MOS)"
+            supp_src = (slot.get("supplement_src") or ("?", "?"))[0]
+            return g, (f"scorecard {supp_src} "
+                       "(computed: score>=60 & MOS)")
     return None, "no scorecard row"
 
 

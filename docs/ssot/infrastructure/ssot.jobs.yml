@@ -3779,55 +3779,45 @@ jobs:
     failed run leaves the last meta in place and report-watch marks the
     node stale/error.'
 - id: nest-queue-watch
-  name: Nest queue watch — batched notify on pack claim/done/fail
+  name: Nest queue watch — TG notify on pack claim/done/fail
   host: idc03
   dispatch: systemd
   emit_run: true
   every: 15m  # slowed from 1m 2026-11-09 (ops-1244a): ada-nest queue dormant 10+d; OFF switch unchanged
   timeout: 60s
   env:
-    BOARD_NOTIFY_CHANNEL: file
-    BOARD_NOTIFY_FILE: '%h/.local/state/nest-queue-watch.jsonl'
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-queue-watch.py
   note: 'Tony ask 2026-10-23 — watch ada-nest Colab queue movement for a
     while. One-shot poller: reads gdrive:ada-nest/queue heartbeat +
     newest `log-*.txt` (current runner) or `run-*.out.log` (legacy)
     via `ssh idc02 rclone` (idc02 holds the gdrive remote; idc03 has
     none), notifies on pack prep/run/DONE/FAIL/drain/lease events
-    through board_notify, plus a >4min mid-job heartbeat-stall
-    alert. BATCHED since 2026-12-19 (card ops-tg-research-digest,
-    tg-channels-control-surface decision 2): BOARD_NOTIFY_CHANNEL=file
-    writes ~/.local/state/nest-queue-watch.jsonl and the comms digest
-    "Ops event watch" section rolls it up twice daily — no more live
-    posts to the ada-ha TG group. Rollback: set env back to
-    BOARD_NOTIFY_CHANNEL=tg + BOARD_NOTIFY_TG_CHAT_ID=''-5410424865''.
+    through the TG relay /send on idc03 loopback :8911
+    (board_notify tg channel), plus a >4min mid-job heartbeat-stall
+    alert. Targets the ada-ha TG group (-5410424865 via
+    BOARD_NOTIFY_TG_CHAT_ID — /send otherwise defaults to Tony''s DM).
     OFF SWITCH: `touch ~/.config/nest-queue-watch.off` on idc03
     (every tick exits silently), rm to resume — or pull this job entry.'
 - id: kanban-notify
-  name: Kanban watch — batched notify on card state changes
+  name: Kanban watch — TG notify on card state changes
   host: idc03
   dispatch: systemd
   emit_run: true
   every: 5m
   timeout: 90s
   env:
-    BOARD_NOTIFY_CHANNEL: file
-    BOARD_NOTIFY_FILE: '%h/.local/state/kanban-notify.jsonl'
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/kanban-notify.py
   note: 'Tony ask 2026-10-24 — same idea as nest-queue-watch but for the
     kanban: git-diff the served checkout''s cards dir since the last
     processed SHA, report per-card state changes (column moves, new
-    cards, +comms, requests added/answered) through board_notify.
-    Runs on idc03 (writer host — its git log carries
+    cards, +comms, requests added/answered) to the ada-ha TG group via
+    board_notify tg. Runs on idc03 (writer host — its git log carries
     all card mutations, board-api and file-write alike). First tick
-    records position without replaying history. BATCHED since
-    2026-12-19 (card ops-tg-research-digest,
-    tg-channels-control-surface decision 2): BOARD_NOTIFY_CHANNEL=file
-    writes ~/.local/state/kanban-notify.jsonl and the comms digest
-    "Ops event watch" section rolls it up twice daily — no more live
-    posts to the ada-ha TG group. Rollback: set env back to
-    BOARD_NOTIFY_CHANNEL=tg + BOARD_NOTIFY_TG_CHAT_ID=''-5410424865''.
-    OFF SWITCH:
+    records position without replaying history. OFF SWITCH:
     `touch ~/.config/kanban-notify.off` (each tick exits silently).'
 - id: mail-ci-cardify
   name: CI-failure mail -> kanban card comms (both mailboxes)
@@ -7700,35 +7690,27 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     are never printed. State at ~/.local/state/telegram-webhook-watch.json;
     repeated identical alerts are throttled to 6h. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — monitors the idc03 ada-tg-relay webhook; a second watcher would double-alert.'
 - id: devin-dispatch-tg-watch
-  name: Devin dispatch watch — batched notify on job-ledger state changes
+  name: Devin dispatch watch — TG notify on job-ledger state changes
   host: idc03
   dispatch: systemd
   emit_run: true
   every: 5m
   timeout: 60s
   env:
-    BOARD_NOTIFY_CHANNEL: file
-    BOARD_NOTIFY_FILE: '%h/.local/state/devin-dispatch-tg-watch.jsonl'
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/devin-dispatch-tg-watch.py
   note: 'Card implement-and-track-devin-telegram-repor-fc0dc7 (DEV-0368)
     — Tony picked the chaba lane 2026-10-26: board_notify tg, nest-queue
     pattern, group targeting. One-shot poller: reads the shared dispatch
     job ledger (job/* + answer/* docs in MDDB ada-ha-bank-devin-handoff,
     written by devin-dispatch/devin-dispatch-watch/job-run on every
-    runner host) and records one message per new state — started /
-    done / FAILED / needs input / answered — through board_notify.
-    Runs on idc03 because the relay is loopback-only and the MDDB leader
-    lives there; one watcher covers the whole fleet. First tick primes
-    silently (no history replay);
+    runner host) and pushes one TG message per new state — started /
+    done / FAILED / needs input / answered — to the ada-ha group via the
+    relay /send on idc03 loopback :8911. Runs on idc03 because the relay
+    is loopback-only and the MDDB leader lives there; one watcher covers
+    the whole fleet. First tick primes silently (no history replay);
     DEVIN_TG_WATCH_CATCHUP_MIN=<n> re-admits recent docs on that tick.
-    BATCHED since 2026-12-19 (card ops-tg-research-digest,
-    tg-channels-control-surface decision 2): BOARD_NOTIFY_CHANNEL=file
-    writes ~/.local/state/devin-dispatch-tg-watch.jsonl and the comms
-    digest "Ops event watch" section rolls it up twice daily — no more
-    live posts to the ada-ha TG group (dispatch FAILED alerts still
-    reach Tony via devin-dispatch-watch''s HA iPhone push). Rollback:
-    set env back to BOARD_NOTIFY_CHANNEL=tg +
-    BOARD_NOTIFY_TG_CHAT_ID=''-5410424865''.
     OFF SWITCH: `touch ~/.config/devin-dispatch-tg-watch.off` (each tick
     exits silently), rm to resume — or pull this job entry. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — local seen-state would double-TG every dispatch event.'
 - id: memory-recall-ablation
@@ -10073,6 +10055,70 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Install via render-jobs --host tony_dell --install after merge +
     repo-sync on tony-dell; runbook docs/ssot/jobs/trading/
     2026-12-18-set-anomaly-scan.yml.'
+- id: vi-score-incremental-weekly
+  name: VI scorecard incremental coverage — missing TH names -> dated scorecard+flags+commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 04:45:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  condition_path:
+  - '%h/CascadeProjects/chaba/scripts/vi-score-incremental.py'
+  - '%h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-score-incremental.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh
+  note: 'card vi-scorecard-coverage-new-listings (2026-12-19). Bounds
+    the listing->scorecard coverage lag that left OR.BK/APT.BK
+    assessments empty: committed docs/reports/*vi-score*.json were only
+    ever produced by manual vi-score.py runs, so anything entering the
+    siamchart turnover universe between runs had no machine baseline.
+    ExecStart[0] vi-score-incremental.py diffs the CURRENT
+    vi-score.thai_universe(80) against the union of committed
+    scorecard symbols and scores ONLY the missing names with the
+    unmodified v1 pipeline -> docs/reports/vi-score-incremental-<date>.
+    {json,md} (vi-assess.py picks it up via its *vi-score*.json glob;
+    vi-assess.scorecard_rows was patched so "primary" = newest card
+    CONTAINING the symbol — incremental files hold only delta names
+    and must not demote run-2 rows). The same names are scored by
+    vi-flags.score_name and MERGED into a fresh
+    docs/reports/vi-flags-<date>.{json,md} — vi-assess reads only the
+    newest vi-flags-2*.json so the merge re-emits the full names map.
+    Unscorable names (no Yahoo price — THCOM.BK is a documented gap
+    since phase-0) land in payload.skipped, never fatal; coverage
+    diff count prints every run. ExecStart[1]
+    vi-score-incremental-commit.sh pathspec-commits
+    docs/reports/vi-score-incremental-* + docs/reports/vi-flags-2*
+    (vi-scoreboard-commit.sh twin, CHABA_ROLE_COMMIT_OK exec escape,
+    git-safe-push) — kanban-commit does not sweep those paths.
+    ExecStart[1] runs only on producer success; a fully-covered week
+    writes nothing and the commit step exits 0. ADDITIVE — does not
+    touch vi-score.py selection, vi-paper.py gate, or live rules.
+    TIMING: Sun 04:45 Asia/Bangkok — after the weekend siamchart EOD
+    zip settles, before vi-paper-monitor (Sun 06:00), vi-us-paper-
+    refresh (Sun 06:30) and vi-scoreboard-weekly (Sun 08:00) so the
+    week''s surfaces see fresh coverage; <=7d listing->row lag meets
+    the card acceptance. Steady-state (no missing names) is seconds —
+    cached zip + JSON reads; a new-listing week is ~1-2min/name
+    (fundamentals + flags windows, flags leg parallel). Persistent=
+    true catches missed weeks. HOST: tony_dell exec checkout — same
+    market-data cluster as every vi-* producer; exec checkout is the
+    only place a job-side commit+push is precedented. condition_path
+    guards both scripts until chaba-repo-sync lands them post-merge
+    (vi-scoreboard-weekly precedent). No secrets — public
+    Yahoo/siamchart endpoints only. KNOWN RESIDUAL GAPS (documented,
+    not fixed here): digit-leading SET tickers (2S, COM7, 3BBIF...)
+    still fail the alpha-only universe regex; APT.BK does not exist —
+    the verdict-flow ticker was wrong, the real company is AP.BK
+    (already scored in run-2); Yahoo has zero coverage for THCOM.BK
+    and any sub-IPO-fresh names until it adds them. Install via
+    render-jobs --host tony_dell --ids vi-score-incremental-weekly
+    --install (or jobs-units-converge post-merge); runbook:
+    docs/ssot/jobs/trading/2026-12-19-vi-score-incremental.yml'
+
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

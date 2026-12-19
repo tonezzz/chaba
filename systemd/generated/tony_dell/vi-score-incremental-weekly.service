@@ -1,0 +1,12 @@
+[Unit]
+Description=VI scorecard incremental coverage — missing TH names -> dated scorecard+flags+commit (job:vi-score-incremental-weekly, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-score-incremental.py
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-score-incremental.py
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job vi-score-incremental-weekly --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

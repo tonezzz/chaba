@@ -210,7 +210,13 @@ def thai_universe(top_n: int, refresh: bool = False) -> list[str]:
             with z.open(name) as fh:
                 for row in csv.DictReader(io.TextIOWrapper(fh)):
                     t = row.get("<TICKER>", "")
-                    if t in TH_EXCLUDE or not re.fullmatch(r"[A-Z]{3,6}", t):
+                    # {2,6}: SET has real 2-letter common stocks (OR, BH,
+                    # TU, CK, BA, EA, LH, AP...) — {3,6} silently dropped
+                    # ~8 of the top-80 by turnover (card
+                    # vi-scorecard-coverage-new-listings). Digit-leading
+                    # tickers (2S, COM7, SET50/100 index rows) stay out;
+                    # warrants/units carry -X suffixes and never match.
+                    if t in TH_EXCLUDE or not re.fullmatch(r"[A-Z]{2,6}", t):
                         continue
                     try:
                         c, v = float(row["<CLOSE>"]), float(row["<VOL>"])
