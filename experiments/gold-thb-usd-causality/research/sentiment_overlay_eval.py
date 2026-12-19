@@ -41,10 +41,25 @@ Usage (on tony-dell, scratch copy of research/+live/):
   .venv/bin/python research/sentiment_overlay_eval.py \
       --data ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data \
       --out /tmp/sent_overlay_results.json
+
+Sentiment source (card mddb-market-sentiment-doc-is-rolling-1-d-c5888d):
+  --sentiment-source hist-csv (default) reads the GDELT backfill
+  news_sentiment_{xau,thb,set}_hist.csv — the construct this eval was
+  pre-registered on. --sentiment-source mddb rebuilds the LIVE
+  lexicon/llm construct from the append-only MDDB docs
+  ada-cms-automation/market-sentiment-YYYY-MM-DD (meta history_date,
+  series=market-sentiment) — the re-test path that needs no local
+  sentiment files. The live series only started accumulating
+  ~2026-12-05/13, so the mddb re-test reports 'insufficient coverage'
+  until ~200 scored days exist (~mid-2026); that is the honest gate,
+  not a bug.
 """
 import argparse
 import json
+import os
+import re
 import sys
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +91,72 @@ def load_sent_hist(data, fn):
     if "n_headlines" in s.columns:
         s = s[s["n_headlines"].fillna(0).astype(float) > 0]
     return s.set_index("date")["score"].astype(float).sort_index()
+
+
+SENTIMENT_COLLECTION = "ada-cms-automation"
+HISTORY_KEY_PREFIX = "market-sentiment-"
+
+
+def load_sent_mddb(base=None, timeout=30):
+    """Live-construct sentiment from the append-only MDDB history docs.
+
+    Returns {asset: score Series indexed by score date} for
+    xau/thb/set, or {asset: None} for assets with no coverage. Docs are
+    'market-sentiment-YYYY-MM-DD' in ada-cms-automation carrying meta
+    history_date + series=market-sentiment; per-asset presence in the
+    body is the coverage signal (partial docs simply lack the assets
+    not scored that run — same semantics as the n_headlines>0 mask in
+    load_sent_hist). Raises on transport/parse failure of the search
+    itself — callers decide whether that is fatal."""
+    base = (base or os.environ.get("MDDB_CMS_URL")
+            or os.environ.get("MDDB_BASE_URL")
+            or "http://100.102.134.91:11027").rstrip("/")
+    url = base if base.endswith("/v1") else base + "/v1"
+    pts = {a: {} for a in ("xau", "thb", "set")}
+    offset = 0
+    while True:
+        payload = {"collection": SENTIMENT_COLLECTION, "query": "",
+                   "limit": 500, "offset": offset,
+                   "filter": {"history_date": {"exists": True}}}
+        req = urllib.request.Request(
+            f"{url}/search", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+        docs = json.load(urllib.request.urlopen(req, timeout=timeout))
+        if isinstance(docs, dict):
+            docs = docs.get("results") or docs.get("documents") or []
+        if not docs:
+            break
+        for d in docs:
+            key = d.get("key") or ""
+            if not key.startswith(HISTORY_KEY_PREFIX):
+                continue
+            try:
+                data = json.loads(d.get("contentMd") or "{}")
+            except json.JSONDecodeError:
+                continue
+            date = str(data.get("date") or "")[:10]
+            if not re.match(r"\d{4}-\d{2}-\d{2}$", date):
+                continue
+            for a in pts:
+                v = data.get(a)
+                if not isinstance(v, dict):
+                    continue
+                try:
+                    pts[a][date] = float(v["score"])
+                except (KeyError, TypeError, ValueError):
+                    pass
+        offset += len(docs)
+        if len(docs) < 500:
+            break
+    out = {}
+    for a, v in pts.items():
+        if not v:
+            out[a] = None
+            continue
+        s = pd.Series(v).sort_index()
+        s.index = pd.to_datetime(s.index)
+        out[a] = s.astype(float)
+    return out
 
 
 def align_sent(sent, index):
@@ -290,17 +371,24 @@ def perf(eq, idx):
     }
 
 
-def mai_gate_block(data):
+_SENT_DEFAULT = object()  # sentinel: load the default hist CSV
+
+
+def mai_gate_block(data, sent_raw=_SENT_DEFAULT):
     """Test C1: sentiment overlays on MAI D_dual_mom, covered window
     (fresh flat start at sentiment coverage, same convention as
-    set_backtest.py 'cov' window)."""
+    set_backtest.py 'cov' window). sent_raw overrides the default
+    news_sentiment_set_hist.csv load (mddb source passes the live
+    construct series; explicit None = no coverage, NOT a CSV fallback —
+    mixing constructs would corrupt the eval)."""
     import set_backtest as sb
     sb.DATA = data  # point the imported module at --data
 
     mai = load_px(data, "mai.csv")
     thb = load_px(data, "usd_thb.csv")
     df = sb.prep(mai, thb)
-    sent_raw = load_sent_hist(data, "news_sentiment_set_hist.csv")
+    if sent_raw is _SENT_DEFAULT:
+        sent_raw = load_sent_hist(data, "news_sentiment_set_hist.csv")
     sent = align_sent(sent_raw, df.index)
     if sent is None or sent.notna().sum() < 200:
         return {"error": "insufficient set sentiment coverage"}
@@ -408,6 +496,8 @@ def sector_gate_block(data, sent_raw):
 
     # sentiment on the SET trading calendar, shifted 1 day (T -> T+1)
     sent_cal = align_sent(sent_raw, cal)
+    if sent_cal is None or sent_cal.notna().sum() < 200:
+        return {"error": "insufficient set sentiment coverage"}
     sent_me = sent_cal.reindex(me, method="ffill")
 
     def run_gated(start, end, regime6m, sent_floor):
@@ -504,26 +594,65 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--sentiment-source", choices=["hist-csv", "mddb"],
+                    default="hist-csv",
+                    help="hist-csv = GDELT _hist.csv backfill (default, "
+                         "the pre-registered construct); mddb = live "
+                         "construct from market-sentiment-YYYY-MM-DD "
+                         "docs (card mddb-market-sentiment-doc-is-"
+                         "rolling-1-d-c5888d)")
+    ap.add_argument("--mddb-url", default=None,
+                    help="MDDB base for --sentiment-source mddb "
+                         "(default: $MDDB_CMS_URL/$MDDB_BASE_URL or "
+                         "idc03 :11027)")
     a = ap.parse_args()
     data = Path(a.data)
+    use_mddb = a.sentiment_source == "mddb"
 
-    res = {"card": "god-news-event-overlay", "construct": "gdelt_timeline",
-           "honesty": "GDELT tone != live lexicon construct; in-sample "
-                      "overlay eval; nominal p-values only"}
+    res = {"card": "god-news-event-overlay",
+           "construct": ("mddb_live_lexicon" if use_mddb
+                         else "gdelt_timeline"),
+           "sentiment_source": a.sentiment_source,
+           "honesty": ("live RSS+lexicon/llm construct persisted to MDDB "
+                       "per-date docs; still accumulating (~200 scored "
+                       "days needed for power); in-sample overlay eval; "
+                       "nominal p-values only" if use_mddb else
+                       "GDELT tone != live lexicon construct; in-sample "
+                       "overlay eval; nominal p-values only")}
+
+    mddb_sent = None
+    mddb_err = None
+    if use_mddb:
+        try:
+            mddb_sent = load_sent_mddb(a.mddb_url)
+        except Exception as e:
+            mddb_err = str(e)
+            print(f"[mddb] sentiment fetch failed: {e}", file=sys.stderr)
+            res["sentiment_source_error"] = mddb_err
+        else:
+            res["mddb_days"] = {
+                k: (int(v.notna().sum()) if v is not None else 0)
+                for k, v in mddb_sent.items()}
 
     # ---- A) vol regime + B) divergence on xau/thb/set/mai ----
     # aligned sign: +1 = the direction sentiment calls bullish
     # (thb sentiment +1 = baht appreciates = 1/usd_thb up)
     assets = {
-        "xau": ("xau_usd.csv", +1, "news_sentiment_xau_hist.csv"),
-        "thb": ("usd_thb.csv", -1, "news_sentiment_thb_hist.csv"),
-        "set": ("set.csv", +1, "news_sentiment_set_hist.csv"),
-        "mai": ("mai.csv", +1, "news_sentiment_set_hist.csv"),
+        "xau": ("xau_usd.csv", +1, "news_sentiment_xau_hist.csv", "xau"),
+        "thb": ("usd_thb.csv", -1, "news_sentiment_thb_hist.csv", "thb"),
+        "set": ("set.csv", +1, "news_sentiment_set_hist.csv", "set"),
+        "mai": ("mai.csv", +1, "news_sentiment_set_hist.csv", "set"),
     }
     testA, testB = {}, {}
-    for name, (fn, sgn, sent_fn) in assets.items():
+    for name, (fn, sgn, sent_fn, sent_asset) in assets.items():
         px = load_px(data, fn)
-        sent_raw = load_sent_hist(data, sent_fn)
+        if use_mddb:
+            sent_raw = (mddb_sent or {}).get(sent_asset)
+            sent_label = (f"mddb:{SENTIMENT_COLLECTION}/{HISTORY_KEY_PREFIX}*"
+                          + (f" ({mddb_err})" if mddb_err else ""))
+        else:
+            sent_raw = load_sent_hist(data, sent_fn)
+            sent_label = sent_fn
         sent = align_sent(sent_raw, px.index)
         if sent is None or sent.notna().sum() < 200:
             testA[name] = {"error": "insufficient sentiment coverage"}
@@ -532,7 +661,7 @@ def main():
         ret = np.log(px).diff()  # log returns, returns.csv convention
         aligned_px = px if sgn > 0 else 1.0 / px
         testA[name] = {
-            "sent_file": sent_fn,
+            "sent_file": sent_label,
             "n_sent_days": int(sent.notna().sum()),
             "sent_mean": round(float(sent.mean()), 4),
             "sent_min": round(float(sent.min()), 4),
@@ -546,8 +675,12 @@ def main():
     res["test_b_divergence"] = testB
 
     # ---- C) gates ----
-    sent_set_raw = load_sent_hist(data, "news_sentiment_set_hist.csv")
-    res["test_c1_mai_dual_mom"] = mai_gate_block(data)
+    if use_mddb:
+        sent_set_raw = (mddb_sent or {}).get("set")
+    else:
+        sent_set_raw = load_sent_hist(data, "news_sentiment_set_hist.csv")
+    res["test_c1_mai_dual_mom"] = mai_gate_block(
+        data, sent_raw=sent_set_raw)
     print("[C1] mai dual-mom done", flush=True)
     res["test_c2_sector_mom12"] = sector_gate_block(data, sent_set_raw)
     print("[C2] sector-mom12 done", flush=True)
