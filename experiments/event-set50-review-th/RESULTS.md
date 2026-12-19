@@ -51,3 +51,64 @@ is earned in the pre-announcement run-up, NOT at effective date.
 dates, the strategy is: fade SET50 additions / accumulate demotions
 around review effective dates. Cheap next step: harvest SET review
 announcement dates (news index covers 2021+; older needs SET archive).
+
+---
+
+# v2 — announcement-date leg (2026-12-19): the runup is REAL
+
+The missing leg is now measured. `build_ann_catalog.py` extracts the
+SET announcement date from each roster PDF's `published` field
+(original files only; revised/methodology-change PDFs excluded;
+1-60d pre-period window guard; H1-2017 recovered via _v2 fallback) →
+**24 announcement events 2015-01 → 2026-07** (`catalog/events_ann.jsonl`).
+`analyze_ann.py` re-anchors the same added/dropped baskets at
+announcement and adds a `runup` window = announcement → day before
+effective.
+
+## The full lifecycle (paired added − dropped, excess vs SET index)
+
+| phase | window | paired diff | hit% |
+|---|---|---|---|
+| pre-announcement | pre10 | **+2.77%** | 67% |
+| **announcement → effective** | **runup** | **+5.05%** | **79%** |
+| announcement → +10d | m5p10 | +5.02% | 71% |
+| announcement → +20d | m5p20 | +2.14% | 62% |
+| post drift | m5p60 | −2.78% | 48% |
+
+Added basket runup +1.93% (75% hit) vs dropped −3.11% (21% hit).
+Effective date itself: nothing (day0 ≈ 0). Post-effective: the v1
+reversal — additions give the runup back over ~3 months.
+
+## Interpretation
+
+The index-inclusion premium is **earned between announcement and
+effective date** — exactly the window v1 hypothesized. Three phases:
+anticipation drift (+2.8% paired pre-announcement — SET's momentum
+criteria are public, some front-running), announcement reaction
+(+5.1% paired over ~10 trading days), post-effective give-back
+(−2.8% paired). Coherent mean-reversion lifecycle around a
+pre-announced, rules-based event.
+
+## Tradeable shape & caveats
+
+- **Long added / short dropped, announcement → effective**: +5% paired
+  over ~2 weeks, 79% hit — the best event-study signal since buybacks.
+- Episodic: ~2 reviews/year → ~2 setups/year; baskets of 3-8 names =
+  high idiosyncratic vol (per-event range huge).
+- Announcement detection: roster PDFs publish ~2wk ahead on
+  media.set.or.th (NOT Incapsula-walled — fetch_set_index_reviews.py
+  already downloads them); a watcher could poll the constituents-list
+  page or the news_index filings leg.
+- Pre-drift (+2.8%) means part of the edge is anticipatable without the
+  announcement — a pure momentum-into-review variant may capture some.
+- n=24, surviving-tickers-only baskets; demoted names that later
+  delisted are underrepresented (if anything, biases dropped-basket
+  CARs UP → true paired diff likely LARGER).
+
+## Verdict
+
+**KEEP-grade descriptive → paper-test candidate.** The lifecycle is
+now fully mapped and internally consistent (premium → plateau →
+give-back). Next step if pursued: announcement-date watcher (SET
+roster PDF publication poll) + live cohort tracking, same pattern as
+buyback-watch.
