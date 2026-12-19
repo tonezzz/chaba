@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-19 20:30) of `set-anomaly-scan.service` on `tony-dell` result=exit-code — investigate journal:
-  `journalctl --user -u set-anomaly-scan.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-19 20:30) of `set-anomaly-scan.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u set-anomaly-scan.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-2758
 comms:
 - at: 2026-12-19 20:51
@@ -20,6 +20,16 @@ comms:
     — investigate journal: `journalctl --user -u set-anomaly-scan.service` on the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-19 21:04
   from: devin
-  text: 'Pre-diagnosis 2026-12-19 ~21:2x: same rc=128 signature as portfolio-pulse (OPS-2636) — likely the same
-    trailing git leg in the exec checkout. Check whether both jobs share a publish/sync step that hits the single-writer
-    commit block on tony-dell.'
+  text: 'Pre-diagnosis 2026-12-19 ~21:2x: same rc=128 signature as portfolio-pulse (OPS-2636) — likely
+    the same trailing git leg in the exec checkout. Check whether both jobs share a publish/sync step
+    that hits the single-writer commit block on tony-dell.'
+- at: 2026-12-20 01:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: Investigate and fix the failing set-anomaly-scan.service timer on host tony-dell, which exited
+  with exit-code (rc=128, matching the trailing git leg signature in portfolio-pulse OPS-2636). Host:
+  tony-dell. Repo: chaba (fleet ops SSOT, ansible, host services, scripts). Constraints: Inspect the journal
+  via `journalctl --user -u set-anomaly-scan.service` on tony-dell, check for shared publish/sync git
+  single-writer commit block issues, and do not invent unlisted paths or hosts. Done-condition: The root
+  cause of the rc=128 error in set-anomaly-scan.service is identified and a fix is applied and verified
+  by a successful manual service run.'
