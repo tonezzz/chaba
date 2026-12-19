@@ -61,7 +61,11 @@ Usage:
 
 Env: DISPATCH_DIR (task registry + repos.conf dir), WT_GLOB (worktree glob
 for detached-tree detection, default ~/CascadeProjects/dispatch-wt-*),
-BRANCH_AUDIT_OUT (output dir override).
+BRANCH_AUDIT_OUT (output dir override), BRANCH_AUDIT_MAX_RUNTIME (global
+run budget in seconds, default 1200 — under the unit's
+TimeoutStartSec=1800; refs not reached in time are marked
+class=skipped/method=deadline and partial latest.{json,md} is still
+written).
 """
 
 from __future__ import annotations
@@ -392,7 +396,11 @@ def patch_equiv_evidence(repo: Path, base: str, ref: str, ahead: int,
             if ln.strip()]
     required: dict[str, str] = {}   # pid -> branch sha
     unmatched_diff = 0
+    _rd = ctx.get("run_deadline")
+    run_deadline = _rd if _rd is not None else float("inf")
     for sha in shas:
+        if time.time() > run_deadline:
+            return False, [], "run deadline exceeded"
         pid, has_diff = commit_patch(repo, sha)
         if not has_diff:
             continue  # empty commit / merge — neutral
@@ -532,7 +540,7 @@ def render_digest(report: dict) -> str:
     lines.append("| class | count |")
     lines.append("|---|---|")
     for k in ("merged", "superseded-by-content", "genuinely-unmerged",
-              "dirty-worktree"):
+              "dirty-worktree", "skipped"):
         lines.append(f"| {k} | {s['classes'].get(k, 0)} |")
     lines.append("")
 
@@ -593,10 +601,20 @@ def render_digest(report: dict) -> str:
     return "\n".join(lines)
 
 
+def skipped_entry(repo_name: str, base: str, ref: str,
+                  scope: str) -> dict:
+    """Placeholder for a ref never reached before the run deadline —
+    keeps the report complete-ish without spending git calls on it."""
+    return {"repo": repo_name, "ref": ref, "scope": scope,
+            "base": base, "class": "skipped", "method": "deadline",
+            "note": "skipped: run deadline exceeded"}
+
+
 def audit_repo(name: str, path: Path, default_branch: str,
                ids: set[str], dispatch_dir: Path,
                local_only: bool, no_fetch: bool,
-               upstream_scan: int, max_patch_commits: int) -> dict:
+               upstream_scan: int, max_patch_commits: int,
+               run_deadline: float) -> dict:
     repo = {"name": name, "path": str(path), "default_branch": default_branch,
             "branches": [], "skipped": None}
     if not path.is_dir():
@@ -618,21 +636,32 @@ def audit_repo(name: str, path: Path, default_branch: str,
     ctx = {"upstream_scan": upstream_scan,
            "max_patch_commits": max_patch_commits,
            "deadline": time.time() + 600,  # per-repo evidence budget
+           "run_deadline": run_deadline,  # global run budget
            "pid_map": None}
 
     # local branches (all refs/heads except the default branch itself)
     r = git(path, "for-each-ref", "--format=%(refname:short)",
             "refs/heads/", timeout=30)
-    for ref in (r.stdout or "").splitlines():
-        ref = ref.strip()
-        if not ref or ref == default_branch:
-            continue
+    local_refs = [ref.strip() for ref in (r.stdout or "").splitlines()]
+    local_refs = [ref for ref in local_refs if ref and ref != default_branch]
+    for i, ref in enumerate(local_refs):
+        if time.time() > run_deadline:
+            repo["branches"].extend(
+                skipped_entry(name, base, ref, "local")
+                for ref in local_refs[i:])
+            break
         wt = wt_of_branch.get(ref)
         repo["branches"].append(classify_ref(
             name, path, base, ref, "local", wt, prot, ctx))
 
     # detached dispatch worktrees (branch already gone)
-    for wt_path, info in detached.items():
+    detached_items = list(detached.items())
+    for di, (wt_path, info) in enumerate(detached_items):
+        if time.time() > run_deadline:
+            repo["branches"].extend(
+                skipped_entry(name, base, f"detached@{p}", "worktree")
+                for p, _ in detached_items[di:])
+            break
         head = info["head"]
         if not head:
             continue
@@ -666,6 +695,7 @@ def audit_repo(name: str, path: Path, default_branch: str,
         r = git(path, "for-each-ref",
                 "--format=%(refname:short) %(symref)",
                 "refs/remotes/origin/", timeout=30)
+        remote_refs = []
         for ln in (r.stdout or "").splitlines():
             parts = ln.split()
             if not parts or len(parts) > 1 and parts[1]:
@@ -674,8 +704,16 @@ def audit_repo(name: str, path: Path, default_branch: str,
             short = ref[len("origin/"):]
             if not short or short == default_branch:
                 continue
+            remote_refs.append(short)
+        for i, short in enumerate(remote_refs):
+            if time.time() > run_deadline:
+                repo["branches"].extend(
+                    skipped_entry(name, base, s, "remote")
+                    for s in remote_refs[i:])
+                break
             repo["branches"].append(classify_ref(
-                name, path, base, ref, "remote", None, prot, ctx))
+                name, path, base, f"origin/{short}", "remote",
+                None, prot, ctx))
             repo["branches"][-1]["ref"] = short
     return repo
 
@@ -696,6 +734,11 @@ def main() -> int:
     ap.add_argument("--max-patch-commits", type=int, default=200,
                     help="skip per-commit patch-id proof for refs with "
                          "more ahead commits than this (default 200)")
+    ap.add_argument("--max-runtime", type=float, default=None,
+                    help="global run budget in seconds (default env "
+                         "BRANCH_AUDIT_MAX_RUNTIME or 1200); refs not "
+                         "reached in time are marked class=skipped and "
+                         "partial output is still written")
     ap.add_argument("--out-dir", type=Path, default=None,
                     help="output dir (default reports/branch-audit under "
                          "the repo root; env BRANCH_AUDIT_OUT)")
@@ -726,18 +769,31 @@ def main() -> int:
                     "classes": {}},
     }
 
+    try:
+        max_runtime = (a.max_runtime if a.max_runtime is not None else
+                       float(os.environ.get(
+                           "BRANCH_AUDIT_MAX_RUNTIME", "1200")))
+    except ValueError:
+        max_runtime = 1200.0
+    run_deadline = time.time() + max_runtime
+
     for name, path, dbranch in repos:
         if a.verbose:
             print(f"audit {name}: {path} (base origin/{dbranch})",
                   file=sys.stderr)
-        try:
-            res = audit_repo(name, path, dbranch, ids, dispatch_dir,
-                             a.local_only, a.no_fetch, a.upstream_scan,
-                             a.max_patch_commits)
-        except Exception as e:  # never let one repo kill the audit
+        if time.time() > run_deadline:
             res = {"name": name, "path": str(path),
                    "default_branch": dbranch, "branches": [],
-                   "skipped": f"error: {e}"}
+                   "skipped": "run deadline exceeded"}
+        else:
+            try:
+                res = audit_repo(name, path, dbranch, ids, dispatch_dir,
+                                 a.local_only, a.no_fetch, a.upstream_scan,
+                                 a.max_patch_commits, run_deadline)
+            except Exception as e:  # never let one repo kill the audit
+                res = {"name": name, "path": str(path),
+                       "default_branch": dbranch, "branches": [],
+                       "skipped": f"error: {e}"}
         if res.get("skipped"):
             if a.verbose:
                 print(f"  skip: {res['skipped']}", file=sys.stderr)

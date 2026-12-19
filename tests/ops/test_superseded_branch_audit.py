@@ -157,6 +157,24 @@ class Fixture(unittest.TestCase):
         self.assertEqual(b["content_class"], "merged")
         self.assertTrue(b["dirty"])
 
+    def test_run_deadline_aborts_patch_scan(self):
+        ctx = self.ctx()
+        ctx["run_deadline"] = 0.0  # epoch — already past
+        matched, ev, note = mod.patch_equiv_evidence(
+            self.repo, self.base, "feat-same-patch", 1, ctx)
+        self.assertFalse(matched)
+        self.assertIn("deadline", note)
+
+    def test_audit_repo_deadline_marks_refs_skipped(self):
+        res = mod.audit_repo("testrepo", self.repo, "master", set(),
+                             Path(self.tmp.name), True, True,
+                             200, 200, 0.0)
+        self.assertIsNone(res["skipped"])
+        self.assertTrue(res["branches"])
+        self.assertTrue(all(b["class"] == "skipped" and
+                            b["method"] == "deadline"
+                            for b in res["branches"]))
+
 
 class Report(unittest.TestCase):
     def test_digest_renders(self):
