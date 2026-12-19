@@ -688,6 +688,97 @@ ideas:
         invalidates: []
     revisit_after: 'only if a same-day (pre-close) execution path or intraday announcement feed makes the d0-d5 window tradeable — current close-of-t0 entry forfeits it'
     updated: 2026-12-18
+  - id: set-lowvol-anomaly
+    idea: Long bottom-quintile 63d Parkinson-vol basket on the PIT all-listed SET universe earns a persistent low-volatility-anomaly premium vs SET50 — the only surviving signal of the microstructure factor sweep.
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: >-
+      Monthly-rebalanced EW basket of the lowest-Parkinson-vol quintile
+      of eligible PIT names beats SET50 buy-and-hold by a positive,
+      placebo-clean, era-consistent margin that survives realistic
+      implementation costs (>=1.5% RT) and tradable-size names
+      (>=50M THB/day liquidity floors). Falsified if the premium lives
+      only in stale-price/frozen names, concentrates below ~30
+      holdings, fails forward paper sign-tracking, or dies under
+      realistic spreads.
+    data_needs: [set_pit_stocks_tr TR panel (have, rebuilt daily), set50.csv bench (have), set_pit_sectors.csv + set_constituents_pit.csv for membership stats (have)]
+    cards:
+      - lab-set-microstructure-study     # OPS-1734 parent verdict (lowvol_quintile survivor)
+      - lab-lowvol-paper-promotion       # OPS-1743 implementability + forward paper
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/set-microstructure-study-2026-12-19.md
+        summary: >-
+          VERDICT (parent): lowvol_quintile = bottom-quintile 63d
+          Parkinson-vol, monthly rebalance, EW, PIT 290-name universe
+          2001-10->2026-12: +702.7pp excess vs SET50 BH (+1154.6% vs
+          +451.9%), positive all 3 eras (+253/+25/+18.5pp),
+          p_beat=0/500 random-basket placebo every era, survives
+          50M (+532pp) and 100M (+293pp) THB/day liquidity floors.
+          Mirror highvol_decile -538.7pp p_beat=1.0. Amihud illiq
+          E1-decayed NULL; margin-pledged NULL both directions;
+          short-interest deferred (API-gated).
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/lowvol-promotion-2026-12-19.md
+        summary: >-
+          IMPLEMENTABILITY (Leg A): basket = ~41 names/rebalance
+          (24-49), 242 distinct names over 288 rebalances; median pick
+          turnover 8.6M THB/day but p10 0.36M and a stale tail
+          (current basket holds TWZ pvol=0.0/~0 turnover — frozen-name
+          picks exist); 28% SET50 / 41% SET100 members, sector-
+          diversified, no market-cap column so size read via turnover
+          only. COST: premium survives 1.5% RT (+253.6pp; 1.0% RT
+          +510.8pp) though E2 era thins to +2.3pp at 1.5%. CONCENTRATION
+          (the kill shot for naive vehicles): top-20 retains only
+          32.1% of quintile excess; needs ~30+ names (top30 66%,
+          top50 146%); extreme tail is TOXIC — top5 = -284.8pp
+          (frozen/stale names). VEHICLE: no SET low-vol ETF exists
+          (verified — SET's own low-vol is a top-40 inverse-vol-weighted
+          research theme, not a listed product); direct basket of
+          ~40-50 positions is the only expression. CAPACITY: no bind
+          at ~1M THB book scale (6.8% participation at p10 pick);
+          thin tail binds ~5-10M THB.
+        confirms: [low-vol premium is real but needs ~30-50 name breadth — it is a basket factor, not a 20-name tilt]
+        contradicts: [top-20 concentrated low-vol vehicle]
+        invalidates: []
+      - at: 2026-12-19
+        ref: ~/set-eval/paper/ledger_{oos,oos-liq50m,oos-liq100m}_lowvolq.csv
+        summary: >-
+          FORWARD PAPER (Leg B, live since 2026-12-19): job
+          set-lowvol-paper (tony_dell, daily 08:10, condition_path
+          gated until merge) marks three whole-history-recomputed
+          ledgers — unfloored quintile + 50M/100M THB/day floored
+          variants — vs SET50 BH. Entry = 2026-11-30 month-end, picks
+          verified PIT-identical to the backtest's last rebalance
+          (46/46 names); marking forward from 2026-12-01. First 12
+          sessions: unfloored +0.21% vs bench -2.39% (+2.6pp).
+        confirms: []
+        contradicts: []
+        invalidates: []
+    promotion_gate: >-
+      PRE-REGISTERED (card lab-lowvol-paper-promotion spec, before any
+      of this evidence): promote to advisory/book-tilt ONLY IF
+      (a) premium survives 1.5% RT costs [PASS — +253.6pp full-window
+      excess], (b) top-20 concentration retains >50% of quintile
+      excess [FAIL — 32.1%; ~30 names needed for >50%], (c) forward
+      paper tracks backtest sign after 3-6 months [PENDING — ledger
+      started 2026-12-19]. VERDICT 2026-12-19: gate NOT met -> stays
+      research finding + this register entry; no advisory, no book
+      tilt, no real trades. Revisit only if (i) forward paper
+      contradicts the backtest sign decisively (kill), or (ii) a
+      liquid expression emerges — NOTE the floored variants are thin:
+      liq50m/liq100m quintiles average only ~15/~10 names (min 2/1),
+      and the unfloored concentration curve says sub-30-name baskets
+      retain a minority of the premium, so the floor-survival result
+      needs its own concentration check before any book-tilt talk.
+    revisit_after: '2027-03-19 (3 months of forward paper) — evaluate gate (c); kill earlier if forward sign decisively contradicts'
+    updated: 2026-12-19
 
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
@@ -773,3 +864,8 @@ experiment_counts:
     approx: true
     basis: "3 surprise variants x 10 CAR windows (cohort-t + perm each) + 2 holds x 4 trade variants + 2 holds x 3 placebo families x 200 boots + after-close split"
     updated: 2026-12-18
+  set-lowvol:
+    tests: 21
+    approx: true
+    basis: "parent study 9 pit variants (incl 2 liquidity floors, 500-boot placebo each) + implementability pass: 8 fixed-topK concentration cells + 4 cost-sensitivity cells (deterministic re-sims, no new placebo)"
+    updated: 2026-12-19
