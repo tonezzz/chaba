@@ -127,6 +127,18 @@ sentiment eval must split each series at the first CSV row written
 after its change reaches tony-dell (merge date of the dispatch
 branch).
 
+Fetch resilience (card news-sentiment-py-rss-429s-silently-drop-dab237,
+2026-12-19): Google News RSS answers bursts with HTTP 429 and the lab
+chain exits 0 regardless, so a throttled day used to vanish silently.
+Each asset's fetch_headlines now retries (initial + 3 tries, 5/20/60s
+backoff + jitter) on 429/5xx/transport errors, asset fetches are
+staggered 2-5s apart with a 1s gap between an asset's feeds, every
+non-dry run rewrites data/news_sentiment_fetch_status.json (per-run
+fetch-health sentinel for watchdogs), and an asset that still fails
+posts ONE chaba-admin warn event (severity=warn, requires_response)
+via scripts/ada/chaba_event.py — the same lane the ops watchdogs use —
+so the miss reaches monitoring instead of only stderr.
+
 Usage:
     python3 news_sentiment.py            # score all assets
     python3 news_sentiment.py --dry-run  # print headlines + scores, no write
@@ -141,10 +153,14 @@ default CMS endpoint.
 """
 import csv
 import email.utils
+import http.client
+import importlib.util
 import json
 import os
+import random
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -176,6 +192,27 @@ LOOKBACK_H = 30  # default: score articles published within this window.
 LLM_TIMEOUT = 120  # summary lane answers in ~6s when healthy; a leg
                    # needing >2min is jammed — fail to lexicon instead
                    # of stalling the daily chain
+
+# Google News RSS throttles bursts with HTTP 429 — the 2026-12-19 lab
+# run lost ALL three assets (xau/thb/set) to back-to-back feed hits and
+# the day silently never existed (RSS snapshots can't be backfilled).
+# Each asset's fetch_headlines gets bounded retry, and the per-asset
+# fetches are staggered so the six daily RSS hits don't land at once.
+FETCH_RETRY_DELAYS = (5, 20, 60)  # base backoff before retry N (+jitter)
+FETCH_STAGGER_S = (2.0, 5.0)      # uniform sleep between asset fetches
+FEED_GAP_S = 1.0                  # pause between an asset's two feeds
+
+# HTTP statuses worth retrying — 429 throttle plus transient 5xx.
+# Other 4xx (404/403) are permanent: fail fast, don't burn the window.
+_RETRYABLE_HTTP = {429, 500, 502, 503, 504}
+# Transport-level failures safe to retry (ConnectionError covers
+# ConnectionReset/Aborted; TimeoutError covers socket.timeout on 3.10+).
+# HTTPError is a URLError subclass — the isinstance order below keeps
+# every non-2xx classified by status code first.
+_RETRYABLE_NET = (
+    urllib.error.URLError, TimeoutError, ConnectionError,
+    http.client.RemoteDisconnected, http.client.IncompleteRead,
+)
 
 
 def load_env():
@@ -702,9 +739,12 @@ def fetch_feed(feed, lookback_h):
 
 def fetch_headlines(cfg):
     # Merge all of the asset's feeds (en + th for thb/set) into one
-    # pool, then dedupe/sort/cap.
+    # pool, then dedupe/sort/cap. A short pause between feeds keeps the
+    # two RSS hits from landing back-to-back (429 trigger).
     items = []
-    for feed in cfg["feeds"]:
+    for i, feed in enumerate(cfg["feeds"]):
+        if i:
+            time.sleep(FEED_GAP_S)
         items.extend(fetch_feed(feed, cfg.get("lookback_h", LOOKBACK_H)))
     # dedupe by normalized title, keep newest — real publish datetime,
     # not the day string, so within-day ordering isn't RSS-order luck
@@ -719,6 +759,89 @@ def fetch_headlines(cfg):
                         timezone.utc).isoformat(),
                     "lang": it.get("lang", "en")})
     return out[:MAX_HEADLINES]
+
+
+def _retryable_fetch_error(e):
+    """True for throttle/transient failures worth a backoff retry."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code in _RETRYABLE_HTTP
+    return isinstance(e, _RETRYABLE_NET)
+
+
+def fetch_headlines_retry(cfg, asset):
+    """fetch_headlines with bounded retry — initial try plus one retry
+    per FETCH_RETRY_DELAYS entry (5/20/60s base + up to ±25% jitter).
+    Non-retryable errors (other 4xx, XML parse, ...) raise immediately.
+    Raises the last error once the schedule is exhausted."""
+    tries = len(FETCH_RETRY_DELAYS) + 1
+    for attempt in range(tries):
+        try:
+            return fetch_headlines(cfg)
+        except Exception as e:
+            if attempt >= len(FETCH_RETRY_DELAYS) \
+                    or not _retryable_fetch_error(e):
+                raise
+            delay = FETCH_RETRY_DELAYS[attempt] \
+                * random.uniform(0.75, 1.25)
+            print(f"[{asset}] fetch attempt {attempt + 1}/{tries} "
+                  f"failed ({e}) — retry in {delay:.1f}s",
+                  file=sys.stderr)
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def write_fetch_status(today, failures):
+    """Sentinel/status file next to the CSVs (data/ is gitignored —
+    job-host local). Rewritten every non-dry run: empty `failures` on a
+    clean day, {asset: error} on a bad one, so the last run's fetch
+    health is inspectable without journal archaeology and watchdogs
+    have a file to check. Never raises."""
+    try:
+        DATA.mkdir(exist_ok=True)
+        status = {"date": today,
+                  "failures": {a: str(e)[:200]
+                               for a, e in failures.items()}}
+        (DATA / "news_sentiment_fetch_status.json").write_text(
+            json.dumps(status, ensure_ascii=False, indent=1) + "\n")
+    except Exception as e:
+        print(f"[status] fetch-status write failed: {e}", file=sys.stderr)
+
+
+def emit_fetch_alert(failures, today):
+    """Post ONE chaba-admin warn event for assets whose RSS fetch
+    failed after every retry. stderr alone never reaches monitoring —
+    the lab chain exits 0 either way, so the event is the alert.
+    Best-effort: emit problems warn on stderr, never raise."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "chaba_event",
+            ROOT.parent.parent / "scripts" / "ada" / "chaba_event.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception as e:
+        print(f"[alert] chaba_event import failed: {e}", file=sys.stderr)
+        return
+    assets = ", ".join(sorted(failures))
+    errs = "; ".join(f"{a}: {str(failures[a])[:120]}"
+                     for a in sorted(failures))
+    payload = json.dumps({
+        "title": f"news_sentiment fetch failed: {assets}",
+        "category": "lab-news-sentiment",
+        "source": "news_sentiment.py",
+        "severity": "warn",
+        "body": (f"{today}: Google News RSS fetch failed for {assets} "
+                 f"after {len(FETCH_RETRY_DELAYS) + 1} tries — no "
+                 f"sentiment rows for those assets today and the RSS "
+                 f"snapshot cannot be backfilled. Last errors: {errs}"),
+        "requires_response": True,
+        "confidence": 0.95,
+    })
+    try:
+        ok, via = mod.send(payload)
+        status = f"ok via {via}" if ok else f"FAILED: {via}"
+        print(f"[alert] chaba-event {status}", file=sys.stderr)
+    except Exception as e:
+        print(f"[alert] chaba-event send failed: {e}", file=sys.stderr)
 
 
 def lexicon_scores(cfg, headlines):
@@ -979,12 +1102,18 @@ def main():
     jsonl_path = DATA / f"news_headlines_{today[:7]}.jsonl"
     ok = 0
     results = {}
-    for asset in wanted:
+    fetch_failures = {}
+    for i, asset in enumerate(wanted):
+        if i:
+            # stagger asset fetches — simultaneous RSS hits are the
+            # likely 429 trigger (card news-sentiment-py-rss-429s)
+            time.sleep(random.uniform(*FETCH_STAGGER_S))
         cfg = ASSETS[asset]
         try:
-            headlines = fetch_headlines(cfg)
+            headlines = fetch_headlines_retry(cfg, asset)
         except Exception as e:
             print(f"[{asset}] fetch failed: {e}", file=sys.stderr)
+            fetch_failures[asset] = e
             continue
         if not headlines:
             print(f"[{asset}] no recent headlines — skipped")
@@ -1026,6 +1155,10 @@ def main():
         except Exception as e:
             print(f"[mddb] sentiment publish failed (non-fatal): {e}",
                   file=sys.stderr)
+    if not dry:
+        write_fetch_status(today, fetch_failures)
+    if fetch_failures:
+        emit_fetch_alert(fetch_failures, today)
     return 0
 
 
