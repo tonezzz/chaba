@@ -47,7 +47,17 @@ params: {...}                  # plugin-specific
 |---|---|---|
 | `builtin.single_series` | generic signal×horizon screen on daily closes — signals: `month_in`, `dow_in`, `tom` (turn-of-month), `close_gt_sma`, `mom_sign`, combinable via `all_of`/`any_of` | just the CSVs named in config |
 | `builtin.pair_corr` | lead-lag screen `corr(x_ret[t], y_ret[t+lag])` + sign hit-rate + up/down spread | two CSVs |
-| `subprocess` | wraps EXISTING research scripts — `research/signal_screen.py`, `research/regime_calendar_screen.py`, `research/factor_test.py` via `command:` + `parser:` | lab venv (pandas) + full data dir — exec hosts only |
+| `subprocess` | wraps EXISTING research scripts — `research/signal_screen.py`, `research/regime_calendar_screen.py`, `research/factor_test.py`, plus the fdi-sector-impact event-study scripts via `command:` + `parser:` | lab venv (pandas) + full data dir — exec hosts only |
+
+`subprocess` parsers: `signal_screen_grid`, `regime_calendar_grid`,
+`factor_test_stdout`, `news_event_es_cells` (news_event_study.py
+sign_hit CSV → basket×window cells), `event_news_study_json`
+(event_news_study.py hypotheses JSON → per-test cells, with
+semantic disqualifiers for the tautological `d_placebo/pre_n` leg and
+the chatter-internal `pre_n_vs_day0_n` cell). The event-study parsers
+resolve their data dir from the config's `output:` (repo-relative) or
+default to `experiments/fdi-sector-impact/data` in the same checkout.
+`command`/`cwd` placeholders: `{data}` `{tmp}` `{repo}` `{lab}`.
 
 `subprocess` example:
 

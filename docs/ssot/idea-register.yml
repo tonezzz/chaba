@@ -1223,7 +1223,8 @@ ideas:
       - lab-gdelt-news-backfill
       - lab-news-event-stock-study
     lessons: []
-    screens: []
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/news-event-chatter-car-window.yml
     findings:
       - at: 2026-12-16
         ref: docs/reports/2026-12-16-event-news-window-study.md
@@ -1251,6 +1252,22 @@ ideas:
         confirms: []
         contradicts: [pre/post news chatter volume+sentiment as a CAR predictor at n=46]
         invalidates: []
+      - at: 2026-12-20
+        ref: experiments/gold-thb-usd-causality/screens/runs/news-event-chatter-car-window-20261219T205809Z.json
+        summary: >-
+          Screens-harness eval (dispatch 25691220-035409; subprocess
+          wrap of research/event_news_study.py via new
+          event_news_study_json parser): 20 cells, 0 survivors on the
+          canonical RSS pool — n_scored=26, NOT the n=46 verdict run:
+          the +9,246 GDELT merge never reached the canonical store
+          (stranded in a cleaned dispatch worktree; follow-up carded).
+          Script verdict string reads "weak-positive" but is driven by
+          a disqualified n=6 post_slope correlation and the
+          tautological d_placebo/pre_n leg — parser suppresses both;
+          every honest CAR-side cell is null. verdict-dead stands.
+        confirms: [chatter adds no measurable predictive power over event CARs]
+        contradicts: []
+        invalidates: []
     revisit_after: null
     updated: 2026-12-20
 
@@ -1273,7 +1290,8 @@ ideas:
       - lab-news-event-stock-study
       - lab-news-event-feeds-review
     lessons: []
-    screens: []
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/news-event-promoted-car-signhit.yml
     findings:
       - at: 2026-12-20
         ref: docs/ssot/event-taxonomy.yml
@@ -1294,6 +1312,22 @@ ideas:
           news_event_study.py), not the screens harness: CAR hypotheses
           do not fit run_screen.py plugins. No survivors -> nothing
           feeds set_stock_screen/overlay gates.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-20
+        ref: experiments/gold-thb-usd-causality/screens/runs/news-event-promoted-car-signhit-20261219T205806Z.json
+        summary: >-
+          Screens-harness eval (dispatch 25691220-035409; subprocess
+          wrap of news_event_study.py via new news_event_es_cells
+          parser — CAR hypotheses now fit the harness as wrapped
+          bespoke scripts, correcting the earlier "does not fit"
+          note): 27 basket x window sign_hit cells, 0 survivors.
+          Pooled hit_rate 0.744 (32/43) but every cell n<10 —
+          underpowered by design at 5 promoted events; hypothesis
+          needs ~30. Stage stays screening; monthly rescore
+          accumulates n. No survivors -> nothing feeds
+          set_stock_screen/overlay gates.
         confirms: []
         contradicts: []
         invalidates: []
@@ -1375,9 +1409,9 @@ experiment_counts:
     basis: "overlay eval cells across 4 assets x horizons x states"
     updated: 2026-12-14
   news-event-study:
-    tests: 48
+    tests: 95
     approx: true
-    basis: "window study 4 hypotheses x ~10 chatter-metric/CAR correlation+placebo cells (n=16 then n=46 GDELT re-run) + promoted-event sign_hit cells (5 events x baskets x 8 windows, obs-level not independent tests)"
+    basis: "window study 4 hypotheses x ~10 chatter-metric/CAR correlation+placebo cells (n=16 then n=46 GDELT re-run) + promoted-event sign_hit cells (5 events x baskets x 8 windows, obs-level not independent tests) + 2 screens-harness configs 2026-12-20 (20 chatter cells on canonical pool n_scored=26 + 27 sign_hit cells, both 0 survivors)"
     updated: 2026-12-20
   etoro:
     tests: 0

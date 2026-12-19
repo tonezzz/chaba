@@ -1,0 +1,76 @@
+title: News-event hypotheses evaluated via screens harness (lab-news-event-stock-study spec-gap)
+subtitle: Card lab-news-event-stock-study-spec-gap dispatch 25691220-035409 — wired the two news-event CAR hypotheses into run_screen.py as subprocess-wrapped configs; 0 survivors, nothing feeds gates
+icon: check
+
+report:
+  status: completed
+  completed_at: "2026-12-20"
+  card: lab-news-event-stock-study-spec-gap
+  summary: |
+    Spec-gap remainder of lab-news-event-stock-study step 4: "register
+    hypotheses in idea-register.yml, eval via screens harness,
+    survivors feed set_stock_screen/overlay gates". Prior dispatch
+    25691220-033240 had registered the hypotheses but evaluated them
+    only through the dedicated event-study scripts, declaring the
+    item partial because CAR hypotheses "do not fit run_screen.py
+    plugins".
+
+    This run closed the gap for real instead of re-asserting the
+    deviation — the harness's subprocess plugin family exists exactly
+    for wrapping bespoke research scripts, so the fix was parsers,
+    not a workaround:
+
+    - plugins.py: two new SUBPROCESS_PARSERS.
+      news_event_es_cells reads news_event_study_{th,us}.csv and emits
+      one cell per market x basket x window (the literal
+      sign_hit-rate unit of news-event-promoted-car).
+      event_news_study_json reads event_news_study.json's hypotheses
+      block and emits one cell per test (corr -> t transform,
+      sign_agree binom, placebo boot_p). A _NEVER_SURVIVE map
+      disqualifies the two cells the 2026-12-18 report already proved
+      non-evidential: c_informed/pre_n_vs_day0_n (chatter-vs-chatter,
+      not an outcome test) and d_placebo/pre_n (tautological for
+      event-targeted fetches).
+      plugin_subprocess command/cwd now expand {repo} and {lab}
+      placeholders (ctx already carried them).
+    - hypotheses/news-event-promoted-car-signhit.yml — wraps
+      news_event_study.py all (recomputes CARs, ~1s on tony-dell).
+    - hypotheses/news-event-chatter-car-window.yml — wraps
+      research/event_news_study.py (full window study + placebo,
+      ~33s).
+    - idea-register.yml: screens: refs on both entries, new
+      2026-12-20 findings citing the run records, experiment_counts
+      news-event-study 48~ -> 95~ tests (+2 harness runs per
+      idea-status.py).
+
+    Results (both status=ok, committed runs/*.json):
+    - promoted-car: 27 basket x window cells, 0 survivors. Pooled
+      sign_hit 0.744 (32/43) but every cell n<10 — underpowered by
+      design at 5 promoted events (hypothesis needs ~30). Stage
+      stays screening.
+    - chatter-car: 20 cells, 0 survivors at n_scored=26 on the
+      canonical RSS pool. Script verdict string reads
+      "weak-positive" but is an artifact: driven by a disqualified
+      n=6 post_slope correlation and the tautological pre_n placebo
+      leg; every honest CAR-side cell is null. verdict-dead stands.
+
+    -> 0 survivors across both evals -> nothing wired into
+    set_stock_screen/overlay gates (there is nothing to feed).
+
+    Side finding (carded as lab-gdelt-pool-merge-stranded / OPS-2807):
+    the +9,246 GDELT-backfilled candidates
+    from lab-gdelt-news-backfill were merged into a dispatch
+    worktree's gitignored pool and never reached the canonical
+    store — idc03 served checkout + board-api /news-candidates show
+    ~10.1k candidates, not ~16.7k. The n=46 verdict run is not
+    reproducible from canonical data until the merge is redone or
+    the raw shards re-harvested.
+
+    Verify:
+    - git show <commit> — plugins.py parsers, 2 hypothesis yml,
+      2 runs/*.json, idea-register entries, this trail.
+    - python3 scripts/idea-status.py — news-event-study: 95~ tests
+      +2 harness runs.
+    - Re-run: cd experiments/gold-thb-usd-causality/screens &&
+      python3 run_screen.py --list (4 configs), then any
+      hypotheses/news-event-*.yml on a host with the fdi data dir.
