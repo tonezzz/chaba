@@ -2182,7 +2182,7 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       f"(profile={plan['envelope'].get('profile')} "
                       f"model={plan['envelope'].get('model')} "
                       f"stage={plan['envelope'].get('stage')} "
-                      f"host={plan['action']['target_host']} "
+                      f"lane_pool={'/'.join(sorted(dr.staged_lane_hosts()))} "
                       "executor=opencode)")
         else:
             fb_fn = getattr(dr, "lane_envelope_fallback", None)
@@ -3898,8 +3898,12 @@ def do_create(body: dict, frm: str) -> dict:
                 and envelope.get("task_class") == tc
                 and envelope.get("profile") == profile
                 and envelope.get("stage") == "S3"
-                and envelope.get("target_host") == "idc02"
-                and th == "idc02"
+                # staged-lane pool (KNB-2727): the executor host may be
+                # any pool member, but envelope + action pin must name
+                # the same one
+                and dr.canon_host(envelope.get("target_host"))
+                    == dr.canon_host(th)
+                and dr.canon_host(th) in dr.staged_lane_hosts()
                 and envelope.get("unattended") is True
                 and bool(sh)
                 and sh != th
