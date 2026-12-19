@@ -1,5 +1,16 @@
 # Dispatch outcome — trading-donchian-overlay-book-extensions
 
+> **Re-land addendum (2026-12-20, attempt 2 on tony-dell):** this
+> branch conflicted on `strategy-registry.json` at merge-sweep
+> (phase-2 had claimed ordinals 1160–1194). Attempt 2 cherry-picked
+> this commit, renumbered ordinals to **1195–1204**, re-ran the
+> scorer, and bumped `trials.cumulative_scored_variants` to **1204**.
+> X1/X3 results bit-identical; X2 shifted on a refreshed
+> `set_pit_stocks` panel (control −9.0% vs −1.3% below; gated −17.6%
+> vs −16.0%) — all 10 verdicts unchanged (reject). See
+> `dispatch-outcome-25691220-022607-variants-register-in-strategy-.md`
+> and the re-land note in `donchian-overlay-ext-2026-12-19.md`.
+
 Card: `trading-donchian-overlay-book-extensions` · Date: 2026-12-19 ·
 Research-only; no commits/pushes/deploys.
 
