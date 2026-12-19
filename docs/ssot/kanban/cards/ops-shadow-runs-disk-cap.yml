@@ -1,7 +1,7 @@
 id: ops-shadow-runs-disk-cap
 title: evals/shadow/runs grew to 74GB, filled idc02 disk, killed lane runs
 column: backlog
-updated: 2026-12-19 11:14
+updated: 2026-12-19 14:05
 priority: medium
 tags:
 - dispatch
@@ -23,3 +23,10 @@ comms:
   from: devin
   text: '2026-12-19: auto-prune landed upstream as 1cb4be1eb7c (SHADOW_RUNS_KEEP newest-10) — verify coverage matches
     the 74GB incident before closing.'
+- at: 2026-12-19 14:05
+  from: devin
+  text: 'VERIFIED + extended 2026-12-19: (a) auto-prune 1cb4be1eb7c confirmed live on idc02 — prune_runs() runs
+    after every shadow_eval run, keeps newest SHADOW_RUNS_KEEP=10; runs dir now 24G/15 dirs, disk 83% (was 100%).
+    (b) disk-free preflight shipped in 457bc925b97: cmd_run refuses before spawning arms when free < max(SHADOW_MIN_FREE_GB=12,
+    1.5G/job) with a clear error — the missing_artifact-masquerading-as-model-failure vector is now blocked at the
+    source. (c) wt/-subdir pruning post-verify NOT done '
