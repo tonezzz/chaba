@@ -1,0 +1,184 @@
+---
+title: "mddb-cms spec item (3) — write-path backpressure decision: 503 admission control in fork, durable embed queue deprioritized"
+subtitle: >
+  2026-12-20 ~00:40+07: source-level review of the deployed fork branch
+  (embed-storm-resilience @7014ae66, image localhost/mddb:2.19.14-embedstorm)
+  plus live idc03 evidence. Spec item (3) asked to "consider persisting
+  embed queue or adding backpressure/429 instead of 39-min blocking
+  handlers". Decision: implement bounded write admission (fast 503 +
+  Retry-After) in mddb-fork — tracked by MEM-2768
+  (mddb-fork-cms-write-path-backpressure); durable embed queue is
+  deprioritized because the new mddb-cms-vector-reindex job is the
+  durability backstop and parked jobs already survive provider outages;
+  vector checkpoint coverage is achievable TODAY via per-collection
+  quantization config (no image rebuild). Live state at decision time:
+  service still wedging — watchdog auto-restarts at 00:02 and 00:23,
+  75 /v1/add write-timeout warnings in the 13min after the second
+  restart, embed queue depth ~1 (embeds are NOT the wedge driver).
+icon: database-check
+date: 2026-12-20
+card: mddb-embed-throughput-idc03-spec-gap
+status: decision-recorded-implementation-carded
+
+problem: >
+  Parent spec item (3): "consider persisting embed queue or adding
+  backpressure/429 instead of 39-min blocking handlers". The previous
+  dispatch assessed the symptom and carded MEM-2768 but did not record
+  an option decision. This doc closes the "consider" with a source-
+  grounded choice and a concrete implementation sketch.
+
+live_evidence_2026-12-20:
+  - "Wedges continue: watchdog comms show AUTO-RESTART #1 00:02 (88
+    consecutive probe failures — ~2.4h wedged since ~21:37) and
+    AUTO-RESTART #2 00:23 (9 failures ~15min after recovery). 2 of the
+    6/day restart budget spent inside one hour."
+  - "Post-restart write timeouts persist: 75 'response not delivered:
+    the handler finished after the HTTP write timeout' warnings for
+    /v1/add between 00:23:15 and ~00:36, elapsed=2m14s-3m05s vs
+    writeTimeout=2m0s. Handlers are NOT killed at the timeout — they
+    run to completion, so in-flight writes pile up unboundedly."
+  - "Embed queue is healthy throughout: /v1/vector-stats queue
+    depth=1-4/4000, dropped=0, index_ready=true, statsAge ~5min
+    (hourly stats walk took=5m39s again). The wedge is bbolt writer
+    starvation, not embed backlog — 'persist embed queue' would not
+    have prevented a single one of these episodes."
+  - "Host still saturated: load ~7-9 on 4 cores, mddbd ~177% CPU,
+    39GB DB (job-runs 553k docs / ~5.2M metaIndex entries)."
+
+source_findings:
+  - "WRITE PATH (services/mddbd): /v1/add -> handleAdd ->
+    addDocumentIf -> addDocumentWith -> s.DBUpdateC(collection, fn) —
+    ONE bbolt write transaction per doc (doc + bykey + metaIndex +
+    revision + FTS all in-tx), then firePostBatchHooks enqueues the
+    embed job OUTSIDE the tx. bbolt has a single writer per DB file:
+    every write on every collection serializes on that one lock. Under
+    CPU starvation each tx stretches to minutes; handlers queue on the
+    lock with no bound — there is no admission control anywhere on the
+    path."
+  - "MDDB_HTTP_WRITE_TIMEOUT=120s only bounds the RESPONSE write —
+    journal remedy text ('raise MDDB_HTTP_WRITE_TIMEOUT, or send
+    smaller requests') confirms handlers finish late regardless.
+    Raising it makes pileup WORSE (clients hold connections longer);
+    lowering it just disconnects sooner while the tx still runs."
+  - "EXISTING REFUSAL POINT: guardWrite -> s.writeBlocked()
+    (storage_background.go) already returns 503 + Retry-After for
+    freelist-rebuild and cluster-not-leader (#333/GO-051). A
+    saturation check belongs HERE — same error shape, same client
+    contract — but it must run BEFORE DBUpdateC, not inside the tx
+    (checkWriteQuota runs inside the tx; a refusal there still waits
+    on the writer lock and does not drain the pileup)."
+  - "NO ENV-ONLY FIX EXISTS on the deployed branch: the GO-054
+    per-tenant limits (MDDB_TENANT_MAX_CONCURRENT_WRITES,
+    MDDB_TENANT_WRITE_RPS, MDDB_KEY_WRITE_RPS) require auth claims —
+    admitRequest() returns early when GetClaimsFromContext fails, and
+    mddb-cms runs MDDB_AUTH_ENABLED=false fleet-wide. MDDB_RATE_LIMIT_*
+    is a per-IP request-RATE limiter (default 100 req/60s window) —
+    it throttles arrival, not in-flight work; all fleet writers share
+    a few tailnet IPs so per-IP limiting cannot distinguish job-emit
+    floods from board-api writes, and ~300 in-flight handlers at 3min
+    each still accumulate under a 100/min cap. Rejected as the fix;
+    noted as a possible emergency damper only."
+  - "EMBED QUEUE (embedding_queue.go, post-#232): per-tenant fairq
+    (size 4000/tenant, wait 2s) then park() into w.parked bounded by
+    MDDB_EMBEDDING_PARK_MAX (default 100000) — provider-outage and
+    full-queue jobs park instead of dropping, retried every 1s. Both
+    queue and parked slice are IN-MEMORY: restart loses pending +
+    parked jobs. Durability gap is real but narrow — docs keep their
+    content, only the vector is lost until re-embed."
+  - "DURABILITY BACKSTOP ALREADY LANDED: mddb-cms-vector-reindex
+    (con01, daily 06:30, declared in the parent dispatch, units
+    rendered) sweeps :11027 embedding gaps with job-runs policy-
+    skipped — the same coverage a durable queue would provide, at
+    daily granularity instead of zero-loss. Vector-reindex.py measures
+    embedded_documents vs documentCount per collection."
+  - "CHECKPOINT COVERAGE IS CONFIG-ONLY: quantization is a per-
+    collection CollectionConfig field settable at runtime via
+    PUT /v1/collection-config {quantization: int8|int4,
+    diskOnlyVectors}. The embedstorm image already persists
+    QuantizedVectorIndex checkpoints (persist-quantized @906cea45 in
+    its base; chaba-glossary shows indexPersistence.source=disk).
+    Rolling int8 out to the 20 flat collections needs NO image
+    rebuild — only a reindex to rebuild quantized vectors + a recall
+    check. Trade-off: int8 recall vs float32 (small, needs eval) and
+    RAM (diskOnlyVectors keeps only quantized vectors in RAM,
+    full-precision on disk — likely a RAM WIN on a 16GB host)."
+  - "ASYNC WRITE PATH EXISTS: POST /v1/bulk-ingest-job accepts bulk
+    doc sets into a single-worker queue (cap=64, persisted job status,
+    payload in-memory) — the fork already has the 'queue writes,
+    respond fast' shape for bulk; /v1/add just never got an equivalent
+    admission gate."
+
+decision:
+  primary: >
+    BOUNDED WRITE ADMISSION in mddb-fork (MEM-2768 item 1, sharpened):
+    a global in-flight write semaphore acquired in guardWrite (or at
+    the top of addDocumentWith for non-HTTP transports) — env e.g.
+    MDDB_WRITE_MAX_INFLIGHT (suggest 8-16 for idc03's 4 cores) +
+    MDDB_WRITE_QUEUE_TIMEOUT_MS; on saturation return 503 +
+    Retry-After via the existing writeUnavailable() shape BEFORE any
+    bbolt lock wait. Clients (job-emit, sync-ssot-to-mddb, board-api,
+    prune-old-docs) already treat 5xx as retryable; fail-fast turns a
+    3-9min handler pileup into bounded retries. Optional second stage:
+    extend the GO-054 tenant limiter with a default "" tenant so
+    auth-disabled deployments get the same slots — bigger change,
+    defer unless the semaphore proves insufficient.
+  secondary: >
+    DURABLE EMBED QUEUE — DEPRIORITIZE to last. Rationale: (a) the
+    observed wedge mechanism is write-path starvation, not embed
+    backlog (queue depth ~1 during wedges); (b) park()-instead-of-drop
+    already prevents silent loss while the process lives; (c) the new
+    daily vector-reindex sweep bounds the loss window to <24h for
+    content collections; (d) fork cost is real (persist pending+parked
+    jobs to a bbolt bucket, reload on Start). Revisit only if reindex
+    gaps recur or restart frequency makes daily granularity too lossy.
+  tertiary: >
+    VECTOR CHECKPOINT COVERAGE — split out of MEM-2768 item 3: the
+    quantization rollout is a RUNTIME config change (PUT
+    /v1/collection-config per collection + vector reindex + recall
+    spot-check), no image rebuild, no fork code. Recommend piloting on
+    ONE mid-size collection first (e.g. chaba-docs or devin-kb) during
+    a quiet window, measure restart vector-build time + recall before
+    fleet rollout. diskOnlyVectors likely reduces RAM pressure too —
+    relevant on the 16GB host at GOMEMLIMIT=1500MiB.
+  rejected: >
+    MDDB_RATE_LIMIT_ENABLED=true as the fix — per-IP request-rate cap,
+    cannot bound in-flight handlers, all fleet writers share tailnet
+    IPs. Kept as documented emergency damper only.
+    Raising/lowering MDDB_HTTP_WRITE_TIMEOUT — bounds only the
+    response write; handlers complete regardless; both directions
+    worsen the pileup.
+    Watchdog cap raise / restart tuning — papers over; each restart
+    costs ~73s bbolt open + ~3min vector rebuild + ~5-6min stats walk
+    + catch-up storm that re-saturates the box (the amplifier, not
+    the fix).
+
+applied:
+  - "No code/config changed — this is the decision record for spec
+    item (3). Implementation lives in MEM-2768 (fork, tony-dell,
+    repo=mddb-fork) and a possible quantization pilot (runtime API,
+    any host with :11027 access)."
+
+verification:
+  - "Source-verified on origin/embed-storm-resilience @7014ae66:
+    routes.go (guardWrite on /v1/add), middleware.go guardWrite ->
+    writeBlocked, document_ops.go addDocumentWith -> DBUpdateC,
+    embedding_queue.go park/fairq, tenant_limits.go auth requirement,
+    ratelimit.go per-IP semantics, collection_config.go quantization
+    field + PUT /v1/collection-config."
+  - "Live-verified on idc03 00:35-00:40+07: 2 watchdog restarts in
+    <1h, 75 post-restart write-timeout warnings, queue depth ~1,
+    load ~8, mddbd 177% CPU — verify bar still failing."
+  - "Fork env inventory: no write-admission knob exists without auth
+    (MDDB_TENANT_* needs claims; MDDB_RATE_LIMIT_* is per-IP rate)."
+
+followups:
+  - "MEM-2768 (mddb-fork-cms-write-path-backpressure) — comment posted
+    with this decision; scope sharpened to: (1) write-admission
+    semaphore -> 503+Retry-After [primary], (2) durable embed queue
+    [deprioritized — reindex job is the backstop], (3) checkpoint
+    coverage via quantization config rollout [no image rebuild]."
+  - "Verify item stays NOT-DONE: needs MEM-2768 deployed + idc03
+    capacity relief; board request raised on the spec-gap card."
+  - "Capacity decision for Tony remains open (trail doc
+    2026-12-19-mddb-cms-embed-path.yml followups): job-runs telemetry
+    mass vs 4-core host."
