@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-19 09:27
+updated: 2026-12-19 10:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,20 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-16 06:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-health-snapshot (Tony-Dell Health Snapshot) — timer-no-next-elapse
-    — journal: 1008 attempt(s), 1008 success(es), consec-fail=0'
-  req: jhs-tony_dell-tony-dell-health-snapshot-new-e6
-- at: 2026-12-16 06:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: board-statics-sync — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-board-statics-sync-rec-e10
-- at: 2026-12-16 06:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-cms-h3-publish-rec-e7
 - at: 2026-12-16 06:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: gmail-statement-index — was failing (zero-successes:1 attempt(s),
@@ -1052,5 +1038,21 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-mcp-health — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-tony_dell-tony-dell-mcp-health-rec-e20
+- at: 2026-12-19 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
+    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2738 attempt(s), 2737 success(es), consec-fail=0'
+  req: jhs-tony_dell-nest-queue-health-new-e56
+- at: 2026-12-19 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: unit:chaba-data-sync (undeclared unit chaba-data-sync) — undeclared-job-unit:
+    installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
+  req: jhs-tony_dell-unit:chaba-data-sync-new-e0
+- at: 2026-12-19 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: unit:set-lowvol-paper (undeclared unit set-lowvol-paper) —
+    undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-tony_dell-unit:set-lowvol-paper-new-e0
 action:
   status: done
