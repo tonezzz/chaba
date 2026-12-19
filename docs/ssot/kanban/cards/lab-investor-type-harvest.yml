@@ -1,7 +1,7 @@
 id: lab-investor-type-harvest
 title: 'Harvest recon: SET daily investor-type flow history (backfill for calendar-mechanism + flow-signal tests)'
-column: doing
-updated: 2026-12-19 20:33
+column: review
+updated: 2026-12-19 20:34
 brief: 'Two live questions are blocked on daily investor-type flow data: (1) calendar-anomaly mechanism — Monday
   weakness is intraday/Thai-session, points at foreign/institutional selling; (2) foreign-flow signal retest needs
   daily resolution (OPS-0128 monthly showed cross-sectional signal). Forward collector accrues from ~Nov 2026; recon
@@ -48,13 +48,15 @@ spec: 'Tony-approved (chat 2026-12-19). Recon-then-collect, same shape as OPS-26
   — do not burn >half the budget on one stubborn endpoint.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797686122
   lane: devin
   lane_source: kw
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: exit=0 in-session recon complete; report on dispatch/session-investor-type-harvest pushed to origin; CSV
+    harvested to data tier
 comms:
 - at: 2026-12-19 20:15
   from: chaba
@@ -100,6 +102,11 @@ comms:
     history confirmed nonexistent free — trailing ~5d only everywhere; (2) NEW free harvest: set.or.th TRS-break
     page -> set-investor-type-monthly-trs.csv, 88 rows Jan-2025..Nov-2026, 4 types x dual classification, verified
     vs independent render; (3) PAID path exists'
+- at: 2026-12-19 20:34
+  from: tony-dell
+  text: 'finished (ok): exit=0 in-session recon complete; report on dispatch/session-investor-type-harvest pushed
+    to origin; CSV harvested to da'
 ref: OPS-2752
 claim:
   since: 2026-12-19 20:31
+review_kind: verify
