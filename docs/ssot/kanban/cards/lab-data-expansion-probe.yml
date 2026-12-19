@@ -1,0 +1,81 @@
+id: lab-data-expansion-probe
+title: 'Data expansion probe: MAI index, market breadth, turnover, BOT macro, DXY/real-yield, WGC CB gold — recon
+  then collect what exists'
+column: backlog
+updated: 2026-12-19 13:52
+brief: Extend the DB with high-value missing series. Timeboxed endpoint recon per source (OPS-0138 pattern), collectors
+  for what exists, negative results documented.
+priority: medium
+tags:
+- lab,data,probe
+spec: 'Tony-approved (chat 2026-12-19). Same shape as lab-set-margin-credit-probe (OPS-0138) which worked well:
+  ~1h recon per source cluster, then build collectors only for confirmed-available data.
+
+
+  TARGETS (priority order):
+
+  1. MAI INDEX daily history — small-cap index, completes SET/SET100/MAI triangle; critical for microcap anomaly
+  work (lowvol finding lives there). Try: siamchart same path as SET100 harvest, set.or.th index APIs, stooq/yahoo
+  equivalents.
+
+  2. MARKET BREADTH — % advancers/decliners, up/down volume or value ratio, new-highs/new-lows if available. set.or.th
+  market-statistics pages + APIs (investor-type-chart pattern worked for flow; look for market-breadth/market-summary
+  endpoints).
+
+  3. SET TURNOVER/VALUE daily — total market trading value series (may already exist inside set.csv volume col —
+  CHECK FIRST, don''t duplicate).
+
+  4. BOT MACRO — policy rate (MTR) history, CPI, GDP: BOT apigw.bot.or.th endpoints; check ssot for existing bot
+  collectors first.
+
+  5. DXY + US10Y REAL YIELD (DFII10) — gold''s drivers; Yahoo DX-Y.NYB + FRED DFII10 (free API key may already exist
+  in secrets — check ~/.config/secrets/ and existing gold-lab collectors before requesting).
+
+  6. WGC CENTRAL-BANK GOLD — quarterly CB net purchases/reserves; gold.org public tables or secondary sources.
+
+  7. BONUS if cheap: SET short-sale history depth re-check (was ~6mo), NVDR per-stock if any historical endpoint
+  surfaced.
+
+
+  METHOD:
+
+  - Phase 1 recon (~1-1.5h total, parallel-ish): probe each source, record {endpoint, granularity, history depth,
+  auth needed, automation feasibility} in a matrix — INCLUDING negatives.
+
+  - Phase 2 build: for each CONFIRMED source, write fetch_<name>.py following existing collector conventions (fetch_set_archive.py
+  / fetch_set_investor_type.py patterns), land CSVs in the right experiments/*/data/ dir, declare jobs in ssot.jobs.yml
+  if recurring.
+
+  - Phase 3 register: add new datasets to docs/ssot/generated/data-assets.yml seed list (or note for OPS-2658 db-catalog
+  card).
+
+
+  Done-when: availability matrix filled for all 7 targets; >=3 new datasets actually collected with verified coverage;
+  collectors declared where recurring; report docs/reports/data-expansion-probe-<date>.md listing what exists vs
+  what''s paywalled/browser-gated/absent.
+
+
+  Constraints: no paid data without flagging; stdlib+pandas .venv; set.or.th needs playwright pattern (see fetch_set_investor_type.py
+  on tony-dell); check existing collectors/SSOT before building duplicates; timebox recon strictly — partial completion
+  with honest matrix beats exhaustive failure.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797663157
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 13:52
+  from: chaba
+  text: classified as devin (fallback conf 0.31)
+- at: 2026-12-19 13:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 13:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 13:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+ref: OPS-2670

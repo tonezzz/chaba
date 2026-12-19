@@ -1,7 +1,7 @@
 id: job-run-wrapper-marks-successful-jobs-fa-98dc01
 title: job-run wrapper marks successful jobs failed when mddb post errors
 column: done
-updated: 2026-12-19 13:38
+updated: 2026-12-19 13:52
 priority: medium
 spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
   but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
@@ -158,6 +158,12 @@ comms:
   from: chaba
   text: dispatch/20261219-132846-2026-12-18-observation-during- already in origin/master (ancestor check after merge
     failure)
+- at: 2026-12-19 13:52
+  from: devin
+  text: 'no-op: attempt 3 — work already landed. Prior con01 dispatch merged cdfb0a8b (job-emit emit{jsonl,mddb}
+    envelope + MDDB mirror retry backoff + ssot.jobs.yml docs + trail doc). Verified in this worktree: changes present
+    as ancestor of HEAD, tests/ops/test_job_emit.py 11 passed (needs pyyaml in env — _manifest_job silently returns
+    {} without it).'
 action:
   type: dispatch
   status: done
