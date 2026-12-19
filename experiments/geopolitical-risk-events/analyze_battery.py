@@ -7,12 +7,13 @@ catalog/events.jsonl, exposure-matrix.yaml.
 
 Produces data/battery_results.json + prints per-hypothesis blocks.
 
-Artifact screen (disclosed, not a hypothesis change): SET/US PIT+Yahoo daily
-files are unadjusted for splits — a 10:1 split prints as a ~-2.3 log return.
-Any (event,ticker) pair whose estimation+event window span contains a
-|daily log return| > 0.6 (~1.8x price ratio — impossible as a real daily move
-for these large caps; COVID-era airline moves top out ~0.5) is dropped from
-the CLEAN run. Raw results are reported alongside.
+Artifact screen (Phase-2.1, card geopolitical-risk-phase21-catalog-repair):
+baked into battery_cars.py/event_study.py permanently — any (event,ticker)
+pair whose estimation+event span contains a |daily log return| > 0.6 is
+dropped before CARs are written (car_artifact_flags.csv lists them).
+fetch_prices.py now writes TR-adjusted adjclose for SET names, so flags
+should be ~0. Legacy car_all_clean.csv/placebo_clean.csv are still honored
+if present.
 
 Battery cells: 6 event types x 7 windows = 42 cells on the exposure-paired
 subset. Deflation: Bonferroni p across 42 cells (bar ~|t|=3.24); placebo
@@ -100,6 +101,9 @@ def run_battery(car_in, plac_in, label):
                                "ci95": [float(x.mean() - 1.96 * se), float(x.mean() + 1.96 * se)]
                                if np.isfinite(se) else None,
                                "n_events": int(gt.event_id.nunique()),
+                               "n_clusters": int(
+                                   gt.assign(cid=gt.cluster_id.replace("", np.nan)
+                                             .fillna(gt.event_id)).cid.nunique()),
                                "n_firms": int(gt.ticker.nunique())}
         return out
 

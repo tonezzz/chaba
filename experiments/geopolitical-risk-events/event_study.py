@@ -41,6 +41,47 @@ WINDOWS = {
 EST_LO, EST_HI = -60, -11
 MIN_EST = 30
 
+# Permanent artifact screen (Phase-2.1 repair, card
+# geopolitical-risk-phase21-catalog-repair): |daily log return| > 0.6 on
+# adjclose (~1.8x price ratio in a day — impossible for these large caps;
+# COVID-era airline moves top out ~0.5) marks a split/bonus print or bad
+# tick, not a real move. fetch_prices.py now writes TR-adjusted adjclose
+# for SET names so artifacts should be ~0 — this screen is the permanent
+# guard for residual cases (Yahoo glitches, non-TR fallbacks, lineage
+# seams). Any (event,ticker) pair whose estimation+event span
+# [t0+EST_LO, t0+60] contains one is dropped.
+ARTIFACT_LOG_RET = 0.6
+ARTIFACT_HI = 60                    # max post-event window offset
+MAX_FFILL_DAYS = 90                 # don't bridge calendar gaps > ~3mo
+                                    # (e.g. CPAXT MAKRO->CPAXT lineage hole)
+
+
+def artifact_hit(ret_values, t0_idx):
+    """True if the estimation+event span around t0 contains an artifact ret."""
+    lo = max(0, t0_idx + EST_LO)
+    hi = min(len(ret_values), t0_idx + ARTIFACT_HI + 1)
+    seg = ret_values[lo:hi]
+    seg = seg[np.isfinite(seg)]
+    return bool((np.abs(seg) > ARTIFACT_LOG_RET).any()) if len(seg) else False
+
+
+def ffill_capped(sub, max_gap_days=MAX_FFILL_DAYS):
+    """ffill adjclose without bridging calendar gaps > max_gap_days.
+
+    `sub` is a DataFrame reindexed on the benchmark calendar (DatetimeIndex).
+    Rows further than max_gap_days from the last valid adjclose stay NaN so
+    returns/windows drop out instead of measuring a frozen price across a
+    data hole (ticker lineage seams, long suspensions).
+    """
+    s = sub["adjclose"]
+    last_valid = pd.Series(sub.index, index=sub.index).where(s.notna()).ffill()
+    gap = (sub.index - last_valid).days          # NaN before first valid obs
+    filled = s.ffill()
+    keep = s.notna() | (gap <= max_gap_days)
+    out = sub.copy()
+    out["adjclose"] = filled.where(keep)
+    return out
+
 # exchange -> (price dir, benchmark ticker, benchmark file)
 EXCHANGE_MODEL = {
     "SET":    (PDIR_SET, "^SET.BK"),
@@ -124,8 +165,14 @@ def paired(companies, event, pairing):
     out = []
     etype = event["type"]
     ev_geo = set(event.get("geography", {}).get("country", []))
+    affected = set(event.get("affected_ticker") or [])
     for c in companies:
         hit = False
+        # accident_disaster: the attributed firm pairs directly via
+        # affected_ticker (announcer leg of the H5 test); sector-vulnerable
+        # names still pair through accident_disaster:* exposure channels.
+        if etype == "accident_disaster" and c["ticker"] in affected:
+            hit = True
         for ch in c.get("exposure_channels", []):
             if ":" not in ch:
                 continue
@@ -195,11 +242,16 @@ def main():
                 lo, hi = max(0, t0_idx - 300), min(len(m["dates"]), t0_idx + 80)
                 if sub["adjclose"].iloc[lo:hi].isna().mean() > 0.5:
                     misses.append((e["id"], t + ":sparse")); continue
-                sub = sub.ffill().reset_index()
+                sub = ffill_capped(sub)
+                sub = sub.reset_index()
                 sub.columns = ["date"] + list(sub.columns[1:])
                 sub["ret"] = np.log(sub["adjclose"] / sub["adjclose"].shift(1))
                 if t0_idx < 70 or t0_idx + 61 >= len(sub):
                     misses.append((e["id"], t + ":window-edge")); continue
+                # permanent artifact screen: drop pairs whose
+                # estimation+event span contains a |log ret|>0.6 print
+                if artifact_hit(sub["ret"].values, t0_idx):
+                    misses.append((e["id"], t + ":artifact")); continue
                 cars = car_for(sub, m["bench"], t0_idx)
                 if cars is None:
                     misses.append((e["id"], t + ":est-fail")); continue
@@ -207,6 +259,7 @@ def main():
                     rows.append({"event_id": e["id"], "date": e["date"], "ticker": t,
                                  "exchange": c["exchange"], "sectors": ",".join(c.get("sectors", [])),
                                  "type": e["type"], "severity": e["severity"],
+                                 "cluster_id": e.get("cluster_id") or "",
                                  "geography": ",".join(e["geography"]["country"]),
                                  "window": w, "car": v})
     res = pd.DataFrame(rows)

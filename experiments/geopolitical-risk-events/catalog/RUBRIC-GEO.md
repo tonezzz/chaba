@@ -33,6 +33,9 @@ must be verifiable to a source URL.
   "title": "one-line what happened",
   "source_url": "https://...",
   "catalog_id": "GEO-NNNN",
+  "affected_firm": ["Name of primarily-affected firm(s)"],
+  "affected_ticker": ["EXCH:SYM or bare matrix ticker"],
+  "cluster_id": "CL-<episode-slug>",
   "note": "optional context / confound flags"
 }
 ```
@@ -47,6 +50,38 @@ must be verifiable to a source URL.
 - `sectors`: controlled vocabulary — `energy, defense, tourism,
   airlines, autos, tech_hardware, semiconductors, retail,
   financials, commodities, agriculture, logistics`.
+- `affected_firm` / `affected_ticker` (added Phase-2.1, card
+  geopolitical-risk-phase21-catalog-repair): **required for
+  `accident_disaster`** — names the firm(s) harmed so the H5
+  announcer-vs-peer test can be formed; optional/empty for other types.
+  `affected_firm` is free text (multiple victims allowed);
+  `affected_ticker` carries machine-readable symbols — bare ticker when
+  the firm is in the exposure matrix (e.g. `"PCG"`), Yahoo-style suffix
+  otherwise (`"7203.T"`, `"2222.SR"`). Events with no dominant listed
+  victim (multi-firm disasters, private firms, heritage assets) carry an
+  explanatory `affected_firm` entry and an empty `affected_ticker` —
+  that is honest coverage, not a schema violation.
+- `cluster_id` (added Phase-2.1): present only on events that are
+  repeated legs/rounds of the SAME underlying shock episode (tariff
+  round series, sanctions package escalations, war+ceasefire pairs,
+  phased policy rollouts). Unclustered events carry no field. Effective
+  n for any test = count of distinct `cluster_id` values plus
+  unclustered events — i.e. `n_events − Σ(len(cluster)−1)`. Do NOT use
+  it to merge or drop events; it exists so dependence is computable.
+
+## exposure_channels vocabulary (matrix side)
+
+Channel entries are `TYPE:SCOPE` where TYPE is an event type and SCOPE
+matches event `sectors`, geography countries, `countries_exposed`, or a
+title token (see `event_study.scope_matches`). `accident_disaster` was
+added to the vocabulary in Phase-2.1 — scopes reuse the catalog sector
+vocabulary only (`tourism`, `airlines`, `energy`, `logistics`, `retail`,
+`tech_hardware`, `commodities`, `financials`, `autos`, `agriculture`,
+`defense`, `semiconductors`); regulated utilities use `energy` because
+that is the catalog sector disaster events assign to grid/power events.
+Accident pairing has two legs: the attributed announcer pairs via
+`affected_ticker`, and sector-vulnerable names pair via
+`accident_disaster:*` channels — H5 separates the two.
 
 ## Inclusion rules
 
@@ -62,9 +97,13 @@ must be verifiable to a source URL.
    company or sector has a documented exposure channel; pure
    pageantry with no plausible channel is excluded.
 4. **Dedup/confound flags** — events within 5 trading days of a larger
-   same-type event get `note: "clustered-with GEO-NNNN"`; overlapping
-   type clusters (sanctions + tariff same week) are kept but flagged —
-   the study reports them separately, never silently merged.
+   same-type event get `note: "clustered-with GEO-NNNN"` AND a shared
+   `cluster_id` when they are legs of the same shock episode (see schema
+   above); overlapping type clusters (sanctions + tariff same week) are
+   kept but flagged — the study reports them separately, never silently
+   merged. Same-day cross-type coincidences that are NOT the same shock
+   (e.g. a Turkey sanction and a China tariff on one date) get the note
+   flag but separate/no `cluster_id`.
 5. **Both directions welcome** — negative AND positive transmission
    events count (sanctions relief, ceasefires, trade deals).
 

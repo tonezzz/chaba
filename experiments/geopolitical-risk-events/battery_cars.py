@@ -13,8 +13,10 @@ same two CAR variants.
 
 Pairing/sector/trade logic lives in analyze_battery.py — this script is the
 measurement layer only. Outputs:
-  data/car_all.csv      event_id,date,ticker,exchange,type,severity,window,car,car_ctl
+  data/car_all.csv      event_id,date,ticker,exchange,type,severity,cluster_id,window,car,car_ctl
   data/placebo.csv      ticker,exchange,window,car,car_ctl,is_placebo=1
+  data/car_artifact_flags.csv  (event,ticker) pairs dropped by the permanent
+                        |log ret|>0.6 artifact screen (Phase-2.1 repair)
 Run: python3 battery_cars.py
 """
 import json, os, sys
@@ -73,7 +75,8 @@ def aligned_stock(df, dates):
     sub = df.set_index("date").reindex(dates)
     if sub["adjclose"].isna().mean() > 0.5:
         return None
-    sub = sub.ffill().reset_index()
+    sub = es.ffill_capped(sub)
+    sub = sub.reset_index()
     sub.columns = ["date"] + list(sub.columns[1:])
     sub["ret"] = np.log(sub["adjclose"] / sub["adjclose"].shift(1))
     return sub
@@ -149,6 +152,7 @@ def main():
                 aligned[(key, c["ticker"])] = sub
 
     rows = []
+    flags = []
     for e in events:
         edate = pd.Timestamp(e["date"])
         for model, m in models.items():
@@ -164,6 +168,17 @@ def main():
                 if key_t not in aligned:
                     continue
                 stock = aligned[key_t]
+                # permanent artifact screen (Phase-2.1): drop pairs whose
+                # estimation+event span prints a |log ret|>0.6 artifact
+                if es.artifact_hit(stock["ret"].values, t0_idx):
+                    seg = stock["ret"].values[max(0, t0_idx + es.EST_LO):
+                                           min(len(stock), t0_idx + es.ARTIFACT_HI + 1)]
+                    seg = seg[np.isfinite(seg)]
+                    flags.append({"event_id": e["id"], "date": e["date"],
+                                  "ticker": c["ticker"], "exchange": c["exchange"],
+                                  "type": e["type"], "kind": "event",
+                                  "max_abs_logret": float(np.abs(seg).max()) if len(seg) else np.nan})
+                    continue
                 cars = cars_pair(stock, pd.Series(m["bench_ret"], index=range(len(m["dates"]))),
                                  m["fac"], "fx_thb" if m["key"]=="SET" else "fx_us", t0_idx)
                 if cars is None:
@@ -171,11 +186,16 @@ def main():
                 for w, (cm, cc) in cars.items():
                     rows.append({"event_id": e["id"], "date": e["date"], "ticker": c["ticker"],
                                  "exchange": c["exchange"], "type": e["type"],
-                                 "severity": e["severity"], "window": w,
+                                 "severity": e["severity"],
+                                 "cluster_id": e.get("cluster_id") or "",
+                                 "window": w,
                                  "car": cm, "car_ctl": cc})
     res = pd.DataFrame(rows)
     res.to_csv(os.path.join(DATA, "car_all.csv"), index=False)
     print(f"car_all: {len(res)} rows, {res.event_id.nunique()} events, {res.ticker.nunique()} tickers")
+    fl = pd.DataFrame(flags)
+    fl.to_csv(os.path.join(DATA, "car_artifact_flags.csv"), index=False)
+    print(f"artifact screen: {len(fl)} (event,ticker) pairs dropped")
 
     # ---------- placebo ----------
     prows = []
@@ -200,6 +220,10 @@ def main():
                 continue
             stock = aligned[kt]
             for i in picks:
+                # same artifact screen as the event run — a contaminated
+                # placebo date would inflate the placebo variance
+                if es.artifact_hit(stock["ret"].values, int(i)):
+                    continue
                 cars = cars_pair(stock, bench_s, m["fac"], "fx_thb" if key=="SET" else "fx_us", int(i))
                 if cars is None:
                     continue
