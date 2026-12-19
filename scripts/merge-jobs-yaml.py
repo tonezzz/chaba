@@ -24,8 +24,18 @@ cards (incident 2026-10-23).
 Merge policy (text-level, formatting preserved):
   - jobs entries unioned by (id, host); ours order kept, theirs-only
     entries appended at the end of the jobs list.
-  - same (id, host) with different content -> theirs wins, noted on
-    stderr (rare; no timestamp field to arbitrate).
+  - same (id, host) with different content -> 3-way arbitrate against
+    %O (merge-base): the side that differs from base wins; if BOTH
+    sides changed the entry differently (or it was added on both
+    sides differently) -> exit 1, real conflict left for the caller.
+    (Flat "theirs wins" was a silent-revert hole: in a rebase %B is
+    the replayed commit carrying stale content for entries it never
+    touched, so upstream fixes were clobbered — observed 2026-12-19
+    when ssot.jobs.yml litellm path fixes were reverted twice by
+    dispatch merges, OPS-2706.)
+  - entry in base, deleted on ours, unchanged on theirs -> deletion
+    honored; deleted on ours but modified on theirs -> theirs kept
+    (union-safe: a jobs manifest errs toward keeping entries).
   - any divergence OUTSIDE the jobs: list -> exit 1 (real conflict;
     config/conventions/related_files edits are not union-mergeable).
   - a block without ``  host:`` (e.g. a quoted note containing a
@@ -89,13 +99,16 @@ def _key(block):
     return (ident, host)
 
 
-def _merge_jobs(ours_p: Path, theirs_p: Path) -> int:
+def _merge_jobs(ours_p: Path, theirs_p: Path,
+                base_p: Path | None = None) -> int:
     ours = ours_p.read_text()
     theirs = theirs_p.read_text()
+    base = base_p.read_text() if base_p else None
 
     o = _split_jobs_region(ours)
     t = _split_jobs_region(theirs)
-    if o is None or t is None:
+    b = _split_jobs_region(base) if base else None
+    if o is None or t is None or (base is not None and b is None):
         print("merge-jobs-yaml: cannot parse jobs: region — leaving "
               "conflict", file=sys.stderr)
         return 1
@@ -108,22 +121,58 @@ def _merge_jobs(ours_p: Path, theirs_p: Path) -> int:
               "leaving conflict", file=sys.stderr)
         return 1
 
+    base_map = {}
+    if b is not None:
+        for blk in b[2]:
+            base_map[_key(blk)] = blk
+
     merged = {}
     order = []
     notes = []
-    for b in o_blocks:
-        k = _key(b)
+    conflicts = []
+    for blk in o_blocks:
+        k = _key(blk)
         if k not in merged:
             order.append(k)
-        merged[k] = b
-    for b in t_blocks:
-        k = _key(b)
+        merged[k] = blk
+    ours_keys = {_key(blk) for blk in o_blocks}
+    for blk in t_blocks:
+        k = _key(blk)
         if k not in merged:
+            # theirs-only — but honor an ours-side deletion of a
+            # base entry when theirs kept it unchanged.
+            if (b is not None and k in base_map
+                    and k not in ours_keys and blk == base_map[k]):
+                notes.append(f"deleted-on-ours {k[0]}@{k[1]}: deletion "
+                             "honored")
+                continue
             order.append(k)
-            merged[k] = b
-        elif merged[k] != b:
-            merged[k] = b  # theirs wins same-key divergence
-            notes.append(f"same-key {k[0]}@{k[1]}: theirs wins")
+            merged[k] = blk
+            continue
+        a_blk = merged[k]
+        if a_blk == blk:
+            continue
+        # same (id, host), different content — arbitrate vs base.
+        ob = base_map.get(k)
+        if ob is None:
+            # added independently on both sides, differently -> conflict
+            conflicts.append(k)
+            continue
+        if blk == ob:
+            continue  # theirs == base: ours changed, keep ours
+        if a_blk == ob:
+            merged[k] = blk  # ours == base: theirs changed, take theirs
+            notes.append(f"same-key {k[0]}@{k[1]}: theirs changed vs "
+                         "base, ours unchanged -> theirs")
+            continue
+        # both sides changed the same entry differently -> real conflict
+        conflicts.append(k)
+
+    if conflicts:
+        print("merge-jobs-yaml: same-key divergent edits vs base: "
+              + ", ".join(f"{i}@{h}" for i, h in conflicts[:6])
+              + " — leaving conflict", file=sys.stderr)
+        return 1
 
     out = (o_head + o_prefix
            + "".join(merged[k] for k in order) + o_tail)
@@ -150,6 +199,7 @@ def _selftest() -> None:
         td = Path(td)
         ours_p = td / "ours.yml"
         theirs_p = td / "theirs.yml"
+        base_p = td / "base.yml"
 
         head = "title: Jobs\njobs:\n"
         tail = "related_files: []\n"
@@ -168,11 +218,47 @@ def _selftest() -> None:
         assert out.index("beta") < out.index("gamma")
         assert "not-a-block" in out  # col-0-ish note text preserved
 
-        # same-key divergence -> theirs wins, still clean
+        # same-key divergence, no base -> conflict (cannot arbitrate)
         ours_p.write_text(head + a.replace("one", "OURS") + tail)
         theirs_p.write_text(head + a.replace("one", "THEIRS") + tail)
-        assert _merge_jobs(ours_p, theirs_p) == 0
+        assert _merge_jobs(ours_p, theirs_p) == 1
+
+        # 3-way: theirs == base (stale replay), ours changed -> ours wins
+        # (the OPS-2706 silent-revert case: rebase replays a stale
+        # branch version over an upstream fix)
+        base_p.write_text(head + a + tail)
+        ours_p.write_text(head + a.replace("one", "FIXED") + tail)
+        theirs_p.write_text(head + a + tail)
+        assert _merge_jobs(ours_p, theirs_p, base_p) == 0
+        assert "FIXED" in ours_p.read_text()
+        assert "exec: one\n" not in ours_p.read_text()
+
+        # 3-way: ours == base, theirs changed -> theirs wins
+        ours_p.write_text(head + a + tail)
+        theirs_p.write_text(head + a.replace("one", "THEIRS") + tail)
+        base_p.write_text(head + a + tail)
+        assert _merge_jobs(ours_p, theirs_p, base_p) == 0
         assert "THEIRS" in ours_p.read_text()
+
+        # 3-way: both changed same entry differently -> conflict
+        ours_p.write_text(head + a.replace("one", "OURS") + tail)
+        theirs_p.write_text(head + a.replace("one", "THEIRS") + tail)
+        base_p.write_text(head + a + tail)
+        assert _merge_jobs(ours_p, theirs_p, base_p) == 1
+
+        # 3-way: entry deleted on ours, unchanged on theirs -> deletion
+        ours_p.write_text(head + b + tail)
+        theirs_p.write_text(head + a + b + tail)
+        base_p.write_text(head + a + b + tail)
+        assert _merge_jobs(ours_p, theirs_p, base_p) == 0
+        out = ours_p.read_text()
+        assert "alpha" not in out and "beta" in out
+
+        # 3-way: entry deleted on ours but modified on theirs -> kept
+        theirs_p.write_text(
+            head + a.replace("one", "THEIRS-EDIT") + b + tail)
+        assert _merge_jobs(ours_p, theirs_p, base_p) == 0
+        assert "THEIRS-EDIT" in ours_p.read_text()
 
         # non-jobs divergence -> conflict preserved
         ours_p.write_text(head + a + tail + "note: ours\n")
@@ -195,7 +281,8 @@ def main() -> int:
         print(__doc__.strip().splitlines()[0], file=sys.stderr)
         print("usage: merge-jobs-yaml.py %O %A %B", file=sys.stderr)
         return 2
-    return _merge_jobs(Path(sys.argv[2]), Path(sys.argv[3]))
+    return _merge_jobs(Path(sys.argv[2]), Path(sys.argv[3]),
+                       Path(sys.argv[1]))
 
 
 if __name__ == "__main__":
