@@ -1,0 +1,92 @@
+id: opencode-lane-generalize-staged-dispatch-91f093-spec-gap
+title: 'opencode-lane-generalize-staged-dispatch-91f093: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-20 00:35
+brief: 'Auto-carded by merge-sweep: dispatch 25691220-000003-why-card-opencode-lane-enable- covered only part of
+  opencode-lane-generalize-staged-dispatch-91f093''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of opencode-lane-generalize-staged-dispatch-91f093 — spec_coverage gap declared by dispatch 25691220-000003-why-card-opencode-lane-enable-
+  (outcome doc dispatch-outcome-25691220-000003-why-card-opencode-lane-enable-.md).
+
+  Parent card: docs/ssot/kanban/cards/opencode-lane-generalize-staged-dispatch-91f093.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Done-condition: pool host with OPENCODE_LANES=1 + opencode + admitting stage claims staged card; non-pool/below-stage
+  defer cleanly
+
+
+  --- parent spec (context) ---
+
+  Why: card opencode-lane-enable-opencode-lanes-1-on-16be2f (KNB-2727) deployed OPENCODE_LANES=1 on con01 (2026-12-19,
+  playbooks/runner-lane.yml) but con01 cannot claim executor=opencode cards — the staged window is hard-pinned to
+  idc02 at four layers. Until this lands, free_lane capacity stays single-runner and the devin-lane rate-limit serialization
+  continues.
+
+
+  Pin map (verified 2026-12-19, job docs/ssot/jobs/ops/2026-12-19-opencode-lane-con01-enable.yml):
+
+  1. scripts/board/dispatch_repos.py — STAGED_LANE_HOST="idc02": _lane_envelope_plan writes action.target_host +
+  lane_envelope.target_host=idc02; lane_envelope_queue_staged signature requires both; foreign pins refuse staging.
+  Make it a pool (e.g. STAGED_LANE_HOSTS={"idc02","con01"} or env-driven); decide whether queue staging drops action.target_host
+  entirely (any capable host claims; per-host admit probe gates) or keeps a pool sentinel. lane_envelope_fallback/unsatisfiable_reasons
+  pin checks must follow.
+
+  2. scripts/board/runner-agent.py _claimable — action.target_host/host/runner canon pins vs _host_key() stay correct
+  once the queue pin is relaxed; _staged_lane_defer must treat env.target_host in the pool as claimable-by-this-host
+  (rebind env2.target_host=_host_key() before lg.admit probe).
+
+  3. prepare_profile_dispatch — replace `HOST != "idc02"` with pool membership + rebind env.target_host=HOST before
+  the expected-fields check so lane-envelope.json records the serving host.
+
+  4. LATENT BUG to fix in the same change: _staged_lane_defer is only consulted inside executor_defer_reason (board-note
+  path that runs only when claimable()==""). claimable() never probes lane admission, so an unadmittable staged
+  envelope IS claimed and burns an attempt (attempts++ at /action claim). Move/wire the transient-admit probe into
+  _claimable''s ex==opencode branch so wrong_stage/quota_exceeded/supervised_required/weak_verifier/kill_switch
+  defer WITHOUT claim; contract denials still fail loudly.
+
+  5. evals/opencode-lane/profiles/paid-frontier-report/profile.yml — target_host.allowed: [idc02] must become the
+  pool (or empty) if paid_frontier should serve con01; ops-readonly/ssot-research/storage-dryrun already allowed:[].
+
+  6. Tests: tests/board/test_lane_envelope_staging.py, test_executor_contract.py, test_queue_starvation.py, test_lane_routing_consistency.py,
+  test_runner_agent_lane.py, tests/devnest/test_lane_gate.py, test_opencode_profiles.py — update pin assertions
+  (a["target_host"]=="idc02" etc.) to the pool semantics.
+
+
+  Done-condition: a host in the pool with OPENCODE_LANES=1 + opencode binary + lane stage admitting the envelope
+  claims a queued staged card without manual routing; hosts outside the pool or below stage still defer cleanly
+  (no attempt burned). Con01 reaches S3 via the sibling promotion card before end-to-end proof is possible there
+  — idc02 remains the live proof host throughout.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797701723
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-20 00:35
+  from: chaba
+  text: classified as devin (fallback conf 0.06)
+- at: 2026-12-20 00:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 00:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 00:35
+  from: chaba
+  text: auto-carded from opencode-lane-generalize-staged-dispatch-91f093's spec_coverage gap — dispatch 25691220-000003-why-card-opencode-lane-enable-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691220-000003-why-card-opencode-lane-enable-.md)
+    carry the context
+- at: 2026-12-20 00:35
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: OPS-2784
