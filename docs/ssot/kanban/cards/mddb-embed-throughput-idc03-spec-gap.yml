@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
-column: doing
-updated: 2026-12-20 00:39
+column: review
+updated: 2026-12-20 00:45
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -36,13 +36,16 @@ spec: 'REMAINDER of mddb-embed-throughput-idc03 — spec_coverage gap declared b
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797691803
   lane: devin
   lane_source: fallback
   runner: mn01
   attempts: 1
   task_id: 20261220-003212-remainder-of-mddb-embed-throug
+  result: 'exit=0 re/devin-dispatch/tasks/20261220-003212-remainder-of-mddb-embed-throug/transcript.json | devin-task-20261220-003212-remainder-of-mddb-embed-throug.service:
+    Consumed 1min 1.473s CPU time over 7min 30.284s wall clock time, 906.2M memory peak.'
+  verified: true
 comms:
 - at: 2026-12-19 21:50
   from: chaba
@@ -125,10 +128,33 @@ comms:
     deployed fork (no auth-free write-admission knob exists; tenant limits need claims, RATE_LIMIT is per-IP rate).
     Decision: bounded write semaphore -> 503+Retry-After is primary (MEM-2768, scope comment posted); durable embed
     queue deprioritized (park-instead-of-drop + new mddb-c'
+- at: 2026-12-20 00:45
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261220-003212-remainder-of-mddb-embed-throug/transcript.json
+    | devin-task-20261220-0032'
+- at: 2026-12-20 00:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 00:45
+  from: chaba
+  text: pushed dispatch/20261220-003212-remainder-of-mddb-embed-throug to origin
+- at: 2026-12-20 00:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 00:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 00:45
+  from: chaba
+  text: auto-merged 82c09999 (dispatch/20261220-003212-remainder-of-mddb-embed-throug) → origin/master
+- at: 2026-12-20 00:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-003212-remainder-of-mddb-embed-throug,
+    branch dispatch/20261220-003212-remainder-of-mddb-embed-throug'
 ref: OPS-2769
 claim:
   since: 2026-12-20 00:31
-  session: 20261220-003212-remainder-of-mddb-embed-throug
 requests:
 - id: verify-bar-p95-5s-queue-100-zero-watchdo-b616cf
   ask: 'Verify bar (p95<5s, queue<100, zero watchdog restarts over 24h) cannot pass while idc03 stays CPU-saturated:
@@ -143,3 +169,4 @@ requests:
   - MEM-2768 fork backpressure first, re-verify after image rollout
   - Capacity relief on idc03 first (job-runs retention/offload/host), fork work after
   suggested: Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
+review_kind: verify
