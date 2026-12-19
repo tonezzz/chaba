@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
-column: backlog
-updated: 2026-12-19 08:52
+column: doing
+updated: 2026-12-19 08:53
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -144,20 +144,24 @@ comms:
 - at: 2026-12-19 08:52
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 08:53
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797645131
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=0 5691219-014224-three-alert-jsonl-sources-on-t/transcript.json | devin-task-25691219-014224-three-alert-jsonl-sources-on-t.service:
     Consumed 2min 19.623s CPU time over 14min 11.293s wall clock time, 1.2G memory peak, 317.3M memory swap peak.'
   sweep:
     conflict_sig: 9140c0f208a7|tests/ops/test_bank_tx_index.py
+  runner: con01
 claim:
-  since: 2026-12-19 01:41
+  since: 2026-12-19 08:53
 requests:
 - id: txns-schema-has-no-currency-column-and-t-64b431
   ask: 'txns schema has no currency column and the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR;
@@ -194,4 +198,3 @@ requests:
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-19 queue
 review_kind: verify
-awaiting_action: true
