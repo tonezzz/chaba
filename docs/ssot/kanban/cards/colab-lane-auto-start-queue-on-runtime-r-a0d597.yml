@@ -1,0 +1,22 @@
+id: colab-lane-auto-start-queue-on-runtime-r-a0d597
+title: 'colab lane: auto-start queue on runtime registration + set monthly GPU budget'
+column: backlog
+updated: 2026-12-19 20:27
+priority: low
+tags:
+- colab
+- efficiency
+- ops
+spec: 'Two small Colab-lane efficiency gaps found 2026-12-19: (1) colab_queue_start is manual — after a runtime
+  registers (console cell 1), someone must remember to start the queue or GPU time idles. Add a watcher (cron/systemd
+  timer on the MCP host or a check inside colab_session_status callers) that auto-requests queue start when a fresh
+  managed runtime appears and the queue is dead — with the same confirm/quota gates, or a COLAB_AUTO_START=1 opt-in.
+  (2) Quota shows ''no budget set'' — COLAB_QUOTA_ENFORCE=1 exists but COLAB_MONTHLY_GPU_MIN is unset, so packs
+  run estimate-only. Set a real monthly GPU-min budget on the mcp-colab server env so over-projection packs get
+  refused instead of silently burning the free tier. Both are config/small-script changes; verify against scripts/colab/queue-runner.py
+  + the MCP server env.'
+ref: OPS-2756
+comms:
+- at: 2026-12-19 20:27
+  from: tony
+  text: card captured via board-api
