@@ -174,6 +174,22 @@ SEARCH_STOP_WORDS = {
 }
 
 
+def _html_word_count(html: str) -> int:
+    return len(re.sub(r"<[^>]+>", " ", html or "").split())
+
+
+MIN_DRAFT_WORDS = 120
+
+
+def _draft_length_error(html: str, action: str) -> str:
+    n = _html_word_count(html)
+    if html and n < MIN_DRAFT_WORDS:
+        return (f"{action} rejected: draft too short ({n} words); "
+                "expand to 200-300 words with a direct answer, "
+                "explanation, and an example, then retry")
+    return ""
+
+
 def _search_terms(s: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]+", norm(s))
             if len(w) > 2 and w not in SEARCH_STOP_WORDS]
@@ -407,6 +423,10 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                 return {"error": "lesson_create rejected: hub-family topics "
                                  "must be hyphenated (ada-nest-<topic>); "
                                  f"retry with hyphenated topic, not {topic!r}"}
+            _len_err = _draft_length_error(
+                str(args.get("content_html", "")), "lesson_create")
+            if _len_err:
+                return {"error": _len_err}
             return store.create(topic,
                                 level=str(args.get("level", "intro")),
                                 source=str(args.get("source", "voice")),
@@ -450,6 +470,11 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                 if proposed_topic and not update_guard(proposed_topic):
                     return {"error": "lesson_update rejected: proposed topic "
                                      f"outside task scope: {proposed_topic}"}
+            if args.get("content_html") is not None:
+                _len_err = _draft_length_error(
+                    str(args.get("content_html") or ""), "lesson_update")
+                if _len_err:
+                    return {"error": _len_err}
             updated = store.update(slug,
                                    content_html=args.get("content_html"),
                                    next_review=args.get("next_review"),
