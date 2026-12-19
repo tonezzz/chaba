@@ -146,10 +146,13 @@ Usage:
 
 After writing the CSVs, a non-dry run also publishes the day's per-asset
 scores to MDDB collection ada-cms-automation, key 'market-sentiment'
-({date, xau/thb/set: {score,n,scorer}}) for the market-report CMS page.
-The publish is best-effort: MDDB failures warn on stderr and never fail
-the lab chain. MDDB_CMS_URL / MDDB_BASE_URL / MDDB_BASE override the
-default CMS endpoint.
+({date, xau/thb/set: {score,n,scorer}}) for the market-report CMS page,
+plus an append-only per-date history doc 'market-sentiment-YYYY-MM-DD'
+(card mddb-market-sentiment-doc-is-rolling-1-d-c5888d) so sentiment
+survives local CSV loss — consumers query /v1/search with a meta filter
+on history_date. The publish is best-effort: MDDB failures warn on
+stderr and never fail the lab chain. MDDB_CMS_URL / MDDB_BASE_URL /
+MDDB_BASE override the default CMS endpoint.
 """
 import csv
 import email.utils
@@ -1007,6 +1010,15 @@ MDDB_BASE = (os.environ.get("MDDB_CMS_URL")
              or "http://100.102.134.91:11027").rstrip("/")
 SENTIMENT_COLLECTION = "ada-cms-automation"
 SENTIMENT_KEY = "market-sentiment"
+# Append-only per-date history (card
+# mddb-market-sentiment-doc-is-rolling-1-d-c5888d): the rolling
+# 'market-sentiment' doc only ever holds the latest day per asset, so
+# once local CSVs are lost the series is unrecoverable. Each run also
+# upserts 'market-sentiment-YYYY-MM-DD' — one immutable doc per date,
+# meta-indexed on history_date so /v1/search filter queries can pull a
+# date range without local files. Same-day re-runs refresh that day's
+# doc; prior days are never touched.
+HISTORY_KEY_PREFIX = "market-sentiment-"
 
 
 def _mddb_url():
@@ -1065,6 +1077,45 @@ def publish_sentiment(results, today):
             "last_verified": [today]}
     _mddb_post("add", {"collection": SENTIMENT_COLLECTION,
                        "key": SENTIMENT_KEY, "lang": "en",
+                       "contentMd": json.dumps(body, ensure_ascii=False),
+                       "meta": meta}, timeout=30)
+    publish_sentiment_history(results, today)
+
+
+def publish_sentiment_history(results, today):
+    """Append-only per-date history doc: 'market-sentiment-YYYY-MM-DD'.
+
+    Records ONLY the assets scored this run — merging in carried-over
+    assets from the rolling doc would fabricate that day's values.
+    A subset run therefore writes a 'partial' doc; the full daily run
+    produces the complete record consumers (sentiment_overlay_eval
+    re-test, market-report sparkline) rebuild the series from.
+    Retrievable via /v1/search filter, e.g.
+      {"collection": "ada-cms-automation", "query": "",
+       "filter": {"history_date": {"gte": "2026-01-01",
+                                   "lte": "2026-12-31"}}}
+    """
+    key = f"{HISTORY_KEY_PREFIX}{today}"
+    body = {"date": today,
+            "published_at": datetime.now(timezone.utc)
+            .isoformat(timespec="seconds")}
+    if set(results) != set(ASSETS):
+        body["partial"] = True
+    for asset, r in results.items():
+        body[asset] = {"score": round(float(r["score"]), 4),
+                       "n": int(r["n"]), "scorer": r["scorer"]}
+    now = datetime.now(timezone.utc)
+    meta = {"kind": ["sentiment-history"], "bank": ["lab"],
+            "scope": ["tony"], "status": ["active"], "source": ["job"],
+            "written_by": ["news_sentiment.py"], "subject": ["market-report"],
+            "attribute": ["sentiment"], "series": [SENTIMENT_KEY],
+            "history_date": [today], "slug": [key],
+            "title": [f"Market news sentiment history — {today}"],
+            "format": ["json"], "lang": ["en"],
+            "updated": [now.isoformat(timespec="seconds")],
+            "last_verified": [today]}
+    _mddb_post("add", {"collection": SENTIMENT_COLLECTION,
+                       "key": key, "lang": "en",
                        "contentMd": json.dumps(body, ensure_ascii=False),
                        "meta": meta}, timeout=30)
 

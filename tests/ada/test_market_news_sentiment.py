@@ -117,7 +117,7 @@ class SentimentFreshnessTest(unittest.TestCase):
 
 
 class PublishSentimentTest(unittest.TestCase):
-    def test_full_run_posts_doc_without_search(self):
+    def test_full_run_posts_doc_and_history_without_search(self):
         results = {a: {"score": 0.1, "n": 3, "scorer": "lexicon"}
                    for a in ns.ASSETS}
         calls = []
@@ -127,7 +127,7 @@ class PublishSentimentTest(unittest.TestCase):
                              calls.append((path, payload)) or {}):
             ns.publish_sentiment(results, "2026-12-14")
         get_prev.assert_not_called()
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 2)
         path, payload = calls[0]
         self.assertEqual(path, "add")
         self.assertEqual(payload["collection"], "ada-cms-automation")
@@ -138,6 +138,19 @@ class PublishSentimentTest(unittest.TestCase):
             self.assertEqual(body[asset]["score"], 0.1)
             self.assertEqual(body[asset]["n"], 3)
             self.assertEqual(body[asset]["scorer"], "lexicon")
+        # second add: append-only per-date history doc
+        hpath, hpayload = calls[1]
+        self.assertEqual(hpath, "add")
+        self.assertEqual(hpayload["collection"], "ada-cms-automation")
+        self.assertEqual(hpayload["key"], "market-sentiment-2026-12-14")
+        hbody = json.loads(hpayload["contentMd"])
+        self.assertEqual(hbody["date"], "2026-12-14")
+        self.assertNotIn("partial", hbody)
+        self.assertEqual(hbody["xau"], {"score": 0.1, "n": 3,
+                                        "scorer": "lexicon"})
+        self.assertEqual(hpayload["meta"]["history_date"], ["2026-12-14"])
+        self.assertEqual(hpayload["meta"]["kind"], ["sentiment-history"])
+        self.assertEqual(hpayload["meta"]["series"], ["market-sentiment"])
 
     def test_subset_run_merges_previous_assets(self):
         prev = {"xau": {"score": 0.2, "n": 9, "scorer": "lexicon"},
@@ -150,12 +163,29 @@ class PublishSentimentTest(unittest.TestCase):
             ns.publish_sentiment({"xau": {"score": 0.3, "n": 10,
                                           "scorer": "llm"}},
                                  "2026-12-14")
-        self.assertEqual(len(posted), 1)
+        self.assertEqual(len(posted), 2)
         body = json.loads(posted[0]["contentMd"])
         self.assertEqual(body["xau"], {"score": 0.3, "n": 10,
                                        "scorer": "llm"})
         self.assertEqual(body["thb"], prev["thb"])
         self.assertNotIn("set", body)
+        # history doc records ONLY what was scored this run — carried-over
+        # assets would fabricate that day's values
+        hbody = json.loads(posted[1]["contentMd"])
+        self.assertTrue(hbody["partial"])
+        self.assertEqual(hbody["xau"], {"score": 0.3, "n": 10,
+                                        "scorer": "llm"})
+        self.assertNotIn("thb", hbody)
+        self.assertNotIn("set", hbody)
+
+    def test_history_doc_key_is_per_date(self):
+        results = {"xau": {"score": 0.05, "n": 2, "scorer": "lexicon"}}
+        keys = []
+        with patch.object(ns, "_mddb_post",
+                          side_effect=lambda path, payload, **kw:
+                          keys.append(payload["key"]) or {}):
+            ns.publish_sentiment_history(results, "2026-12-15")
+        self.assertEqual(keys, ["market-sentiment-2026-12-15"])
 
 
 if __name__ == "__main__":
