@@ -1,0 +1,210 @@
+# Anomaly sweep — PRE-REGISTRATION (card lab-anomaly-sweep)
+#
+# Tony 2026-12-19: "we have lots of history data, what speculations
+# haven't we crossed? happy with system, probing for luck."
+#
+# ALL 12 hypotheses below were fixed BEFORE any scoring run.
+# Committed first; the scoring script
+# (experiments/fdi-sector-impact/research/anomaly_sweep.py) reads this
+# file and may not change specs after results are seen. Any deviation
+# discovered mid-run is documented in the report, not silently patched.
+#
+# Design: same era-matched placebo machinery as OPS-0077
+# (experiments/fdi-sector-impact/backtest.py): real statistic vs a
+# distribution of the SAME statistic on placebo anchors/dates drawn
+# from the same era span, with exclusion windows around real events.
+# p_placebo = share of placebo stats at least as extreme as real
+# (one-sided in the hypothesized direction; two-sided reported too).
+# Survivor rule (pre-registered): p_placebo < 0.05 AND the effect sign
+# is consistent across BOTH era halves (split at the median date of
+# the test's own sample). Multiple-testing context: 12 hypotheses,
+# raw p reported; survivors also get a Bonferroni note (0.05/12).
+
+meta:
+  card: lab-anomaly-sweep
+  registered_at: "2026-12-19"
+  data_verified: "2026-12-19"
+  benchmark_primary: SET            # set_pit_stocks/SET.csv, 1975-04-30+
+  stock_panel: set_pit_stocks_tr    # tr_close total-return, 290 tickers
+  stock_panel_raw: set_pit_stocks   # close+volume for volume anomaly
+  benchmarks_available:
+    SET: "1975-04-30 -> 2026-12-18 (set_pit_stocks/SET.csv)"
+    SET50: "2001-09-14 -> (index published series; pit copy similar)"
+    SET100: "2005-10-12 -> ; HOLE 2005-10-14..2005-12-13 (~60cd) — mask"
+    MAI: "available"
+    SETHD: "available"
+  foreign_series:
+    spx: "spx.csv 2014-01-02 -> 2026-12-18 (daily close)"
+    xau: "xau_usd.csv 2011-06-01 -> "
+    usdthb: "usd_thb.csv 2014-11-07 -> "
+    bot_mpc_dates: "docs/reports/set-flat-regime-defensive-2026-12-18/inputs/bot_policy_rate.csv (206 decision dates 2000-05 -> 2026-10, ~8/yr)"
+    index_reviews: "experiments/gold-thb-usd-causality/data/set_constituents_pit.csv + set_index_reviews/rosters.jsonl (semi-annual, 2005 H1 -> 2026 H2)"
+  caveats_pre_registered:
+    - "CORRECTED 2026-12-19 pre-scoring: set_pit_stocks(_tr) DOES include delisted names (verified: 60 series end before 2026-06 — MTLS, GOLD, KKC, HEMRAJ, LHBANK, PTTAR, DTAC...; same conclusion as set-microstructure-study-2026-12-19). Original caveat claiming survivorship bias was wrong; the fdi set_stocks/ universe (87 current names) IS survivorship-biased and is used only where noted."
+    - "SET index pre-2000s is price-return of a different composition — calendar anomalies on 1975+ SET are real-market but regime-mixed; era split exposes drift."
+    - "Raw close used for index series; tr_close for stocks. Dividends ~1-3%/yr negligible at 5-60d horizons."
+    - "SET100 60d hole Oct-Dec 2005: returns spanning the gap are masked (set NaN); SET100-level tests exclude that window."
+    - "Task text claimed '1973/97/2008/2020 in sample' for post-crash — 1973 is impossible (SET launched 1975-04); 1997 IS in sample via set_pit_stocks/SET.csv."
+    - "bot_policy_rate.csv assumed to be ALL MPC decision dates (~8/yr cadence matches BOT schedule); if it were change-only the n would be smaller — cadence check in report."
+    - "SPX->SET lead-lag limited to 2014+ (spx.csv span)."
+
+conventions:
+  returns: "log returns close-to-close; stock-level uses tr_close"
+  rebalance: "monthly sorts on last trading day of month; signal uses data <= signal day only"
+  min_history: "stock needs >=126 trading days of prices to enter a sort"
+  deciles: "10 buckets by signal, min 5 names per bucket else merge-into-neighbor"
+  era_split: "median date of the test's usable sample; report stat per half"
+  placebo_default: "B=400 replicates, seed=7; p = (1 + #{placebo >= real}) / (B + 1) one-sided"
+  cost_model: "where tradeable: assume 0.30% round-trip cost per unit of one-sided turnover (0.15%/side commission+fee + half-spread); gross edge reported alongside net"
+  survivor_rule: "p_placebo < 0.05 AND same-sign in both era halves"
+
+hypotheses:
+
+  - id: H1_reversal_5d21d
+    name: "Short-term reversal (retail overreaction)"
+    data: "stock panel tr_close + SET bench"
+    spec: >
+      Monthly sorts. Signal A: past-5d TR log return; forward: next-5d.
+      Signal B: past-21d TR log return; forward: next-21d.
+      For each (signal,forward) pair report: loser-decile mean forward
+      excess vs SET over same window, winner-minus-loser decile spread,
+      and each leg's raw mean. Primary stat = loser-decile excess
+      (reversal predicts losers outperform).
+    placebo: "per rebalance date, permute signal across eligible stocks (B=400 pooled over all rebalances); keeps marginal distributions, kills signal->return link"
+    tradeable: true
+
+  - id: H2_52w_high_momentum
+    name: "52-week-high momentum (George-Hwang)"
+    data: "stock panel tr_close + SET bench"
+    spec: >
+      Monthly sorts. Signal: close / rolling-max(close, 252td) - 1
+      (nearness to 52w high, in [-inf,0]; requires >=200td history).
+      Forward next-21d. Report near-high decile (top, closest to 0)
+      excess vs SET, far decile excess, and top-minus-bottom spread.
+      George-Hwang predicts nearness POSITIVELY predicts returns.
+    placebo: "same permutation placebo as H1"
+    tradeable: true
+
+  - id: H5_max_lottery
+    name: "MAX/lottery factor (event-level, distinct from lowvol)"
+    data: "stock panel tr_close + SET bench"
+    spec: >
+      Monthly sorts. Signal: max single-day TR log return over past
+      21td. Forward next-21d. Lottery overpricing predicts HIGH max ->
+      LOW subsequent return. Report high-MAX decile excess vs SET,
+      low-MAX decile excess, spread (expect negative).
+    placebo: "same permutation placebo as H1"
+    tradeable: true
+
+  - id: H3_turn_of_month
+    name: "Turn-of-month institutional flow"
+    data: "SET index daily (1975+)"
+    spec: >
+      Event window per month m: last trading day of m-1 plus first 3
+      trading days of m (4 sessions). Stat = mean daily log ret inside
+      window minus mean daily log ret outside; also per-month 4-day
+      window mean vs 0. n = number of months.
+    placebo: "all-days null: B=2000 draws of the same number of random 4-consecutive-session windows from all valid days (era-matched by construction); plus block sign-flip of monthly window means"
+    tradeable: true   # ETF/index-level, ~monthly switch
+
+  - id: H4_day_of_week
+    name: "Day-of-week seasonality (TH market)"
+    data: "SET index daily (1975+)"
+    spec: >
+      Mean daily log ret by weekday (Mon..Fri). Report all 5 means,
+      one-way ANOVA F across weekdays, and each weekday vs rest.
+      Multiple-testing note: 5 contrasts.
+    placebo: "B=2000 permutations of weekday labels -> F distribution; p = share >= real F"
+    tradeable: false  # not directly tradeable; informs timing only
+
+  - id: H8_set_seasonality
+    name: "SET calendar seasonality (Songkran Apr-May, Oct fiscal start)"
+    data: "SET index daily -> monthly returns (1975+)"
+    spec: >
+      Monthly log returns. Primary contrasts: mean(Apr)+mean(May)
+      combined vs other months; mean(Oct) vs other months. Secondary:
+      full 12-month mean table (context only, multiple-testing).
+    placebo: "B=2000 permutations of calendar-month labels across years; p on the two primary contrasts"
+    tradeable: true   # seasonal index timing
+
+  - id: H6_post_crash_drift
+    name: "Post-crash drift (>15% dd from 6m high)"
+    data: "SET index daily (1975+)"
+    spec: >
+      Trigger: close < 0.85 * rolling-126td-max(close). One event per
+      episode: first trigger day, then re-arm only after dd recovers
+      above -10%. Forward excess = cum 20td and 60td log ret minus
+      unconditional mean of all same-length forward windows.
+      Report n events, mean excess, per-episode list.
+    placebo: "all-days null B=2000 random anchors in event-era span with +-60td exclusion around real events; same forward windows"
+    tradeable: true
+    note: "task claimed 1973/97/2008/2020 — actual in-sample episodes: 1997, 2008, 2011?, 2015-16?, 2018Q4, 2020, 2022 (computed, not assumed)"
+
+  - id: H7_index_inclusion
+    name: "Index-inclusion effect (SET50/SET100 adds/drops)"
+    data: "set_constituents_pit.csv + set_pit_stocks_tr + SET bench"
+    spec: >
+      Events: membership rows in set_constituents_pit.csv. Addition =
+      (index,symbol) present in period P, absent in P-1; deletion =
+      reverse. t0 = first SET trading day >= valid_from (effective
+      date; published date used where present as sensitivity).
+      CAR via scheduled_events_lib market model vs SET, windows
+      m5_0, p20, m5p20; ALSO simple excess ret (stock - SET) same
+      windows. Report separately for SET50 adds, SET100 adds,
+      deletions pooled; n per cell.
+    placebo: "per event, K=20 random anchor dates for the SAME stock within +-120td of real event span, excluding +-30td around any review effective date; pool placebo CARs"
+    tradeable: true   # event-driven, capacity-limited
+
+  - id: H9_us_set_leadlag
+    name: "US->SET lead-lag (SPX daily)"
+    data: "spx.csv + SET index (2014+)"
+    spec: >
+      Align SPX day d with SET day d (SPX session closes ~04:00-05:00
+      ICT, before SET open 10:00 ICT — same-date is the causal order).
+      Tests: (a) corr/SPX slope on SET same-day ret; (b) open-gap
+      log(open_d/close_{d-1}) on SPX_d ret; (c) lag controls:
+      corr(SPX_d, SET_{d+1}) and corr(SET_d, SPX_{d+1}) — lead-lag
+      claims same-day must exceed both.
+    placebo: "B=2000 circular shifts of the SPX series by 5..60 td ->
+      null corr distribution for each pairing"
+    tradeable: true   # overnight gap signal
+
+  - id: H10_xau_seasonality
+    name: "XAUUSD calendar-month seasonality (Dec-Jan prior)"
+    data: "xau_usd.csv monthly returns (2011+)"
+    spec: >
+      Monthly log returns. Primary: mean(Dec) and mean(Jan) vs other
+      months (the earlier-screen hypothesis), plus Dec+Jan combined.
+      Secondary: full 12-month table.
+    placebo: "B=2000 permutations of month labels"
+    tradeable: true
+
+  - id: H11_usdthb_bot_cycle
+    name: "USDTHB around BOT MPC dates"
+    data: "usd_thb.csv + bot_policy_rate.csv dates (2014-11+)"
+    spec: >
+      Events = policy-rate CSV dates within usd_thb span. Windows:
+      pre21 = [t0-21td, t0-1td], post21 = [t0, t0+21td] USDTHB log
+      ret vs unconditional mean of all 21td windows; also d0/p5
+      event-window ret. Report pre and post separately.
+    placebo: "B=400 random anchors era-matched within event span, +-45td exclusion around real events"
+    tradeable: true
+
+  - id: H12_volume_anomaly
+    name: "Volume-spike next-day reversal (informed vs noise)"
+    data: "set_pit_stocks (raw close+volume) + SET bench"
+    spec: >
+      Stock-day level. vol_ratio = volume / median(volume, prior 60td);
+      spike = vol_ratio >= 3.0. Reversal stat = mean over spike days
+      of (-sign(ret_t) * excess_ret_{t+1}) where excess = stock ret -
+      SET ret; positive = reversal. Split by sign(ret_t): up-spike vs
+      down-spike days reported separately. Comparison set: same stat
+      on non-spike days (vol_ratio < 1.5) same dates.
+    placebo: "B=400 date-matched random non-spike day sets (same count, same dates permuted across stocks)"
+    tradeable: true
+
+outputs:
+  script: experiments/fdi-sector-impact/research/anomaly_sweep.py
+  data_out: experiments/fdi-sector-impact/data/anomaly_sweep_*.csv|json (gitignored)
+  report: docs/reports/anomaly-sweep-2026-12-19.md
+  scorecard: "12 rows x {effect, n, p_placebo, era-stability}; survivors -> idea-register; explicit NULL list"
