@@ -1,7 +1,7 @@
 id: ops-loop-closure-batch
 title: 'Loop-closure batch: auto-arm follow-up cards + coverage digest line + classifier kw precision'
-column: backlog
-updated: 2026-12-20 02:26
+column: doing
+updated: 2026-12-20 02:27
 brief: 'Three small ''close the loop'' fixes: (1) auto-filed follow-up cards must be armed or flagged needs-queue
   (OPS-2688 sat unarmed in backlog); (2) event-coverage counts into nightly digest so untested classes surface without
   asking; (3) classify_lane ''buy''->manual false-positive on ''gold-buying'' — add context/exemption for lab/research-tagged
@@ -42,13 +42,13 @@ spec: 'Tony-approved batch (chat 2026-12-19). Three related loop-closure fixes, 
   changes; card mutations via board-api not file edits.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797708399
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261220-022611-tony-approved-batch-chat-2026-.service: Failed with result ''exit-code''.
     | devin-task-20261220-022611-tony-approved-batch-chat-2026-.service: Consumed 4.051s CPU time over 4.383s wall
     clock time, 163.8M memory peak.'
@@ -59,6 +59,7 @@ action:
   result: 'exit=1 evin-task-20261220-022611-tony-approved-batch-chat-2026-.service: Failed with result ''exit-code''.
     | devin-task-20261220-022611-tony-approved-batch-chat-2026-.service: Consumed 4.051s CPU time over 4.383s wall
     clock time, 163.8M memory peak.'
+  runner: mn01
 comms:
 - at: 2026-12-19 18:45
   from: chaba
@@ -231,7 +232,12 @@ comms:
 - at: 2026-12-20 02:26
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-20 02:27
+  from: mn01
+  text: claimed
+- at: 2026-12-20 02:27
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: OPS-2729
 claim:
-  since: 2026-12-20 02:25
-awaiting_action: true
+  since: 2026-12-20 02:27
