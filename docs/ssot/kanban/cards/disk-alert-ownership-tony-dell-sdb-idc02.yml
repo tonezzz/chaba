@@ -1,7 +1,7 @@
 id: disk-alert-ownership-tony-dell-sdb-idc02
 title: 'Disk/drive alert ownership: tony-dell sdb degrading (sudo-gated) + idc02 86% needs owner now'
-column: backlog
-updated: 2026-12-19 21:03
+column: doing
+updated: 2026-12-19 22:02
 brief: 'Two live disk alerts sitting unreviewed: tony-dell sdb SMART health unreadable without sudo (drive degrading
   per smart alert), idc02 / at 86%/42G free. Alert->review->forget is the failure pattern; these need owners.'
 priority: high
@@ -30,8 +30,10 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1797688853
+  runner: mn01
+  attempts: 1
 ref: OPS-2762
 comms:
 - at: 2026-12-19 21:00
@@ -66,4 +68,9 @@ comms:
 - at: 2026-12-19 21:03
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:02
+  from: mn01
+  text: claimed
 spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-19 22:02
