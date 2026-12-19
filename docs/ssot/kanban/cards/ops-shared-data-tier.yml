@@ -1,7 +1,7 @@
 id: ops-shared-data-tier
 title: 'Shared read-only data tier for dispatch worktrees: kill the repeated gitignored-data staging tax'
-column: backlog
-updated: 2026-12-19 12:21
+column: doing
+updated: 2026-12-19 12:36
 brief: Every data-touching dispatch re-stages the same gitignored datasets (primer lessons repeat it). Build ~/CascadeProjects/chaba-data/
   synced nightly via OPS-1737 machinery; worktrees consume via env/symlink instead of re-fetching.
 priority: high
@@ -45,19 +45,20 @@ spec: 'Evidence (chat 2026-12-19): primer lessons injected into nearly every dis
   — or merge scopes if cleaner, state choice in card comms).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797657718
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-19 10:20
     zero_commit: 2026-12-19 12:19
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report exit=1) — unmerged partial work isn't auto-merged
   verified: false
+  runner: tony-dell
 comms:
 - at: 2026-12-19 09:58
   from: chaba
@@ -267,6 +268,12 @@ comms:
   from: chaba
   text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
     isn''t auto-merged; auto-retry queued (attempt 2/2)'
+- at: 2026-12-19 12:36
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 12:36
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: OPS-1742
 claim:
-  since: 2026-12-19 12:14
+  since: 2026-12-19 12:36
