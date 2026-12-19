@@ -1,0 +1,70 @@
+id: lab-database-catalog
+title: 'Database-tier catalog: MDDB collections, postgres schemas, sqlite/JSONL stores — schema+freshness index
+  beyond file paths'
+column: backlog
+updated: 2026-12-19 12:19
+brief: 'Tony: ''catalog our database efficiently.'' OPS-1731 cataloged 80 file/API stores; databases need a deeper
+  tier: collections, tables, schemas, row counts, write cadence, consumers.'
+priority: medium
+tags:
+- lab,process,data
+spec: 'Follow-up to lab-data-asset-catalog (OPS-1731 -> docs/ssot/generated/data-assets.yml, 80 stores). That catalog
+  is path/API-level; databases need schema-level indexing.
+
+
+  KNOWN DATABASE SURFACES (verify + expand):
+
+  - MDDB: collections chaba-lessons, ada-* banks, news, mddb-cms — via mddb MCP/HTTP; list collections, doc counts,
+  last-write
+
+  - postgres MCP server: schemas/tables if reachable (check what it actually serves — may be HA or other DB)
+
+  - bank-harvest: kasset_ledger.jsonl, cash_summary.json (macbook + tony-dell copies — which is canonical?)
+
+  - yomi search-index.db (LINE index, local sqlite)
+
+  - open-notebook/surreal on idc01 (stack exists — check if populated)
+
+  - gold-eval trades.jsonl/ylg_ledger.jsonl/ylg_email_events.jsonl (append-only ledgers on tony-dell)
+
+  - news_candidates.jsonl, event_news_links.jsonl (idc03)
+
+  - set_margin_*.csv series, set_stocks panels (experiments data dirs)
+
+
+  BUILD:
+
+  1. Extend scripts/data-asset-catalog.py (or sibling data-asset-catalog-db.py) -> docs/ssot/generated/data-assets-db.yml:
+  per database {id, engine(mddb|postgres|sqlite|jsonl|parquet), location(host+path/endpoint), collections_or_tables[{name,
+  approx_rows, last_write, schema_hint}], write_job, consumers, canonical_flag}.
+
+  2. Discovery: query each engine''s native listing (mddb collection list, sqlite .tables, postgres \dt via MCP
+  or psql read-only); where unreachable mark honestly.
+
+  3. Canonical-resolution: where duplicates exist (bank-harvest macbook vs tony-dell, gold-eval mirrors), mark THE
+  canonical writer + read replicas — this answers ''which copy is truth''.
+
+  4. Surface: same /report-ledger-style endpoint or extend data-assets page; query ''what DBs exist and what''s
+  fresh''.
+
+
+  Done-when: >=8 database surfaces cataloged with collection/table level detail; canonical flags set for known duplicates;
+  unreachable engines listed not silent; spot-check 3 collections'' doc counts vs live query.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797657585
+  task_class: summary
+  executor: kk_mac_local
+comms:
+- at: 2026-12-19 12:19
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-19 12:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+ref: OPS-2658
