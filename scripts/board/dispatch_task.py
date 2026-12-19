@@ -52,6 +52,10 @@ Rails: you are processing kanban card '{id}' (docs/ssot/kanban/cards/{id}.yml).
     curl -s -X POST {api}/request \\
       -H 'Content-Type: application/json' \\
       -d '{{"id":"{id}","from":"devin","ask":"<question>","options":["<choice A>","<choice B>"],"suggested":"<choice A>"}}'
+- Filing follow-up cards: POST /card with a real spec: — agent-filed
+  specced backlog cards auto-arm to queued at create (OPS-2688 loop
+  closure), so a spec'd follow-up needs no separate queue step. Pass
+  "queue": false only when the card is triage, not work to run.
 - If you raised a request and kept working, the answer may arrive while
   you run: board-api appends it to $TASK_DIR/answers.jsonl (one JSON
   object per line: {{"at","card","from","kind","request_id","answer"}}).

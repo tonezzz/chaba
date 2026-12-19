@@ -168,6 +168,23 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   button. `board-invariants.py` Q1 flags any `status=queued` card that
   can never be claimed — manual executor/lane/type, unknown executor,
   unserved type — after the 24h grace window.
+- **`/card` queue default — agent-filed follow-ups auto-arm** (card
+  `ops-loop-closure-batch` FIX 1 / OPS-2688, 2026-12-20): `queue` absent
+  no longer always means unarmed. A create with `from=devin` (dispatch
+  rails and interactive sessions share the actor), `column` backlog
+  (the default), and a non-empty `spec:` lands
+  `action.status=queued` in the same locked write — the OPS-2688
+  follow-up shape that used to sit invisible until a human queued it
+  (~2h dark on `lab-set-52w-high-paper`). `queue:false` is the explicit
+  opt-out; `from=tony|ada|chaba` filings, spec-less cards, and
+  non-backlog columns keep the old explicit `queue:true` contract.
+  The same guards apply — a manual/human-owned action is refused to
+  `idle`+`awaiting_action`, and an auto-arm the queue-time classifier
+  resolves to `manual` parks identically; the "auto-armed at create"
+  audit comm only lands when the card actually stays queued. Daemons
+  that file triage cards as `from=devin` with a spec
+  (`opencode_session_audit.py`, `ada/session-audit.py`) pass
+  `queue:false` explicitly to keep filing unarmed.
 - **`/action do:queue|retry|close|hold` — verify-or-loud** (card
   `board-api-queue-write-verify-lost-race-f85f2f`, 2026-11-24): the
   response no longer fires on write-and-hope. After the flock releases,

@@ -480,12 +480,15 @@ LANE_KW = {
     # tests/board/test_codemod_lane_gate.py asserts the two dicts are
     # identical. Bare "spend" removed 2026-11-17
     # (dispatch-lane-classifier-spend-false-manual): context-free spend
-    # mentions in spec bodies forced manual.
-    "manual": ["hardware", "buy", "usb cam", "camera", "physical",
-               "spend money", "paid compute", "real spend", "costs money",
-               "order the", "blocked on tony", "rotation", "rekey",
-               "lease teardown", "sudo-gated", "restore.*macbook",
-               "enroll.*macbook", "macbook.*restore", "macbook.*enroll"],
+    # mentions in spec bodies forced manual. Word-boundary matching +
+    # research-tag exemption since ops-loop-closure-batch FIX 3 /
+    # OPS-2691 — see dispatch_repos for the rationale.
+    "manual": ["hardware", "buy", "usb cam", "camera", "cameras",
+               "physical", "spend money", "paid compute", "real spend",
+               "costs money", "order the", "blocked on tony", "rotation",
+               "rekey", "lease teardown", "sudo-gated",
+               "restore.*macbook", "enroll.*macbook",
+               "macbook.*restore", "macbook.*enroll"],
     "paid_frontier": ["test hook", "stagnation gate", "decision layer",
                       "construct", "register_post_type", "rename", "design a",
                       "implement a", "code fix", "op=list", "add /lesson",
@@ -508,15 +511,30 @@ LANE_KW = {
     "codemod_body": ["delete old", "copies task tests", "nest job"],
     # DEV-0045 reroute: lockstep with dispatch_repos.LANE_KW (host
     # keyword removed — see the rationale there).
-    "devin": ["shims", "wiring", "multi-repo", "backfill", "re-embed",
-              "roster", "protocol", "provision", "feature",
-              "automation", "diagnos", "experiment", "pipeline", "end-to-end",
-              "quadlet", "warm standby", "repoint", "failing", "dep fix",
-              "dependency"],
-    "free_lane": ["install", "try", "launch", "write the", "design doc",
-                  "docs-only", "documentation", "docs/", "checklist", "testable", "unit test", "python helper", "small code", "plan",
-                  "evaluate", "gui", "probe", "report", "fixture"],
+    "devin": ["shims", "wiring", "multi-repo", "backfill*", "re-embed*",
+              "roster*", "protocol*", "provision*", "feature*",
+              "automation*", "diagnos*", "experiment*", "pipeline*",
+              "end-to-end", "quadlet*", "warm standby", "repoint*",
+              "failing", "dep fix", "dependency"],
+    # free_lane/devin entries match via _kw_hit (word-boundary) since
+    # ops-loop-closure-batch FIX 3 — bare substrings used to hit inside
+    # unrelated words ('gui'->guide, 'plan'->airplane/explanation,
+    # 'try'->country/poetry, 'install'->installed). A trailing '*'
+    # keeps deliberate word-prefix stems ('diagnos*' -> diagnose/
+    # diagnosis); exact words stay exact so 'install' no longer hits
+    # 'installed' (the same FP class the manual fix closed).
+    "free_lane": ["install", "installs", "installing", "installation",
+                  "try*", "launch*", "write the", "design doc",
+                  "docs-only", "documentation", "docs/", "checklist*",
+                  "testable", "unit test", "unit tests", "python helper",
+                  "small code", "plan*", "evaluat*", "gui", "probe*",
+                  "report*", "fixture*"],
 }
+# Research-tag exemption — lockstep with dispatch_repos
+# (ops-loop-closure-batch FIX 3 / OPS-2691): lab|research|event-study|
+# anomaly cards can't spend; manual keywords are subject matter.
+RESEARCH_LANE_EXEMPT_TAGS = frozenset(
+    {"lab", "research", "event-study", "anomaly"})
 LANE_COMPARE = r"(vs|versus|or)\s+(\w+\s+)?(lane|option|choice|path|approach)"
 
 # Read-only audit-class lead-in — lockstep with dispatch_repos
@@ -542,9 +560,27 @@ AUDIT_RO_MUTATION_RE = re.compile(
 def _kw_hit(kw: str, text: str) -> bool:
     """Word-boundary keyword match — 'lock' hits 'lock' but not
     block/clock/unlock; phrase words may span any whitespace run.
-    Lockstep with dispatch_repos._kw_hit."""
-    pat = r"\b" + r"\s+".join(re.escape(w) for w in kw.split()) + r"\b"
+    A trailing '*' marks a deliberate word-prefix stem; a kw ending in
+    a non-word char drops the trailing boundary. Lockstep with
+    dispatch_repos._kw_hit."""
+    stem = kw.endswith("*")
+    body = kw[:-1] if stem else kw
+    pat = r"\b" + r"\s+".join(re.escape(w) for w in body.split())
+    if stem:
+        pat += r"\w*"
+    elif re.search(r"\w$", kw):
+        pat += r"\b"
     return re.search(pat, text) is not None
+
+
+def _manual_kw_hit(kw: str, title: str) -> bool:
+    """Manual-lane keyword match — word-boundary via _kw_hit so 'buy'
+    can't substring-hit 'buying'/'buyback' (OPS-2691); entries with
+    regex wildcards ('restore.*macbook') keep pattern semantics.
+    Lockstep with dispatch_repos._manual_kw_hit."""
+    if re.search(r"[\\.^$*+?{}\[\]|()]", kw):
+        return re.search(r"\b" + kw + r"\b", title) is not None
+    return _kw_hit(kw, title)
 
 
 def _codemod_hit(title: str, text: str):
@@ -567,11 +603,15 @@ def classify_lane(card: dict) -> str:
     Lockstep with dispatch_repos.classify_lane: an explicit action.lane
     (no lane_source provenance) wins; manual keywords match the TITLE
     only so spec-body spend/hardware discussion can't force Tony's
-    hands (dispatch-lane-classifier-spend-false-manual, 2026-11-17);
+    hands (dispatch-lane-classifier-spend-false-manual, 2026-11-17),
+    word-boundary via _manual_kw_hit plus the lab|research|event-study|
+    anomaly tag exemption (ops-loop-closure-batch FIX 3 / OPS-2691);
     codemod needs a title hit or >=2 distinct hits via _codemod_hit
-    (OPS-0028). Audit-class lead-in titles route to free_lane at the
-    free_lane slot unless the title carries a mutation verb — lockstep
-    with dispatch_repos.classify_lane (classifier-readonly-audit-class-
+    (OPS-0028). free_lane/devin keywords match via _kw_hit
+    word-boundary with '*' stems — same FIX 3 sweep. Audit-class
+    lead-in titles route to free_lane at the free_lane slot unless the
+    title carries a mutation verb — lockstep with
+    dispatch_repos.classify_lane (classifier-readonly-audit-class-
     reroute)."""
     a = card.get("action") or {}
     declared = str(a.get("lane") or "").strip()
@@ -586,7 +626,13 @@ def classify_lane(card: dict) -> str:
     title = card.get("title", "").lower()
     text = (card.get("title", "") + " " +
             (card.get("brief") or card.get("spec") or "")).lower()
-    if any(k in title for k in LANE_KW["manual"]):
+    # research-tag exemption — lockstep with dispatch_repos.classify_lane
+    # (OPS-2691): lab|research|event-study|anomaly cards can't spend;
+    # manual keywords are subject matter, not purchase intent.
+    kw = None if tags & RESEARCH_LANE_EXEMPT_TAGS else next(
+        (k for k in LANE_KW["manual"] if _manual_kw_hit(k, title)),
+        None)
+    if kw:
         return "manual"
     if re.search(LANE_COMPARE, text):
         # OPS-2555 lockstep: compare/versus never auto-routes the
@@ -612,7 +658,7 @@ def classify_lane(card: dict) -> str:
         if lane == "free_lane" and audit_ro:
             return "free_lane"
         kw = codemod_kw if lane == "codemod" else next(
-            (k for k in kws if k in text), None)
+            (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return lane
     return "devin"

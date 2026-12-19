@@ -152,7 +152,7 @@ class QueueClassifyTest(unittest.TestCase):
             "spec": "read-only check of the host's failing report graph",
             "action": {},
         }, with_detail=True)
-        self.assertEqual((lane, src), ("free_lane", "kw:report"))
+        self.assertEqual((lane, src), ("free_lane", "kw:report*"))
 
     def test_timer_sentinel_alert_classifies_free_lane(self):
         """DEV-0045 chosen slice: auto-generated timer-sentinel alerts are

@@ -257,7 +257,10 @@ Endpoints (after prefix strip):
       (dispatch_repos.repos, $DISPATCH_DIR/repos.conf); unknown action
       keys are dropped (a caller cannot pre-seed status/runner). queue:true
       sets action.status=queued in the same locked write — no create+queue
-      race. priority ∈ high|medium|low; tags is a list; brief/program/
+      race; queue:false files unarmed. queue absent defaults to armed for
+      agent-filed specced backlog cards (from=devin, spec: non-empty —
+      the OPS-2688 follow-up loop closure; tony/ada/chaba filings and
+      spec-less cards still need an explicit queue:true). priority ∈ high|medium|low; tags is a list; brief/program/
       blocked_by are pass-throughs. on_exists: 'error' (default — 400 on a
       duplicate id) or 'queue': an existing card that is already
       queued/running returns its status ('already active'), otherwise it
@@ -2095,6 +2098,22 @@ def _refuse_specless_gap(card: dict, frm: str, verb: str) -> str:
     comms_add(card, frm, f"{verb} refused — {gap}")
     comms_add(card, "chaba", gap)
     return f"{verb} refused — {gap}"
+
+
+def _auto_arm_followup(card: dict, frm: str, col: str) -> bool:
+    """OPS-2688 loop closure (ops-loop-closure-batch FIX 1, option a):
+    a dispatch/agent session filing a specced backlog card via /card
+    means 'work to run' — the create used to land with no
+    action.status and sat invisible to kanban-dispatch until a human
+    noticed (lab-set-52w-high-paper, ~2h dark). Default-arm exactly
+    that shape: agent actor (devin — dispatch rails and interactive
+    sessions share it; tony/ada/chaba keep the explicit queue:true
+    contract), backlog column, non-empty spec:. Spec-less cards never
+    auto-arm — an empty spec: leaves the dispatch prompt on
+    title+note, the same contract the specless-queue guard enforces
+    on the /action doors. queue:false remains the caller opt-out."""
+    return (frm == "devin" and col == "backlog"
+            and bool(str(card.get("spec") or "").strip()))
 
 
 def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
@@ -4261,13 +4280,22 @@ def do_create(body: dict, frm: str) -> dict:
         if dnote:
             card["deploy"]["note"] = dnote[:300]
     cmsg = None
-    if body.get("queue"):
+    auto_armed = False
+    want_queue = body.get("queue")
+    if want_queue is None:
+        # OPS-2688 loop closure — absent queue: means 'caller didn't
+        # decide'; agent-filed specced backlog cards default to armed
+        # (_auto_arm_followup). Explicit true/false is honored verbatim.
+        want_queue = _auto_arm_followup(card, frm, col)
+        auto_armed = bool(want_queue)
+    if want_queue:
         a = _ensure_act(card)
         a.setdefault("type", "dispatch")
         human = human_wait_reason(card)
         if human:
             a["status"] = "idle"
             card["awaiting_action"] = True
+            auto_armed = False   # refused, not armed — no auto-arm comm
             comms_add(card, "chaba", human)
             cmsg = f"not queued — {human}"
         else:
@@ -4293,6 +4321,14 @@ def do_create(body: dict, frm: str) -> dict:
         {"at": now(), "from": frm,      # classification notes land
          "text": str(body.get("text") or  # before the first comms entry
                     "card captured via board-api")[:500]})
+    if auto_armed and str(_act(card).get("status") or "") == "queued":
+        # a manual classification inside _apply_classify_at_queue parks
+        # the card idle again — only claim the arm when it survived
+        card["comms"].append(
+            {"at": now(), "from": "chaba",
+             "text": "auto-armed at create — agent-filed specced "
+                     "backlog card defaults to queued (OPS-2688 loop "
+                     "closure); pass queue:false to file unarmed"})
     warn = queue_starve_warn(card)
     uncl = queue_unclaimable_warn(card)
     bbw = blocked_by_warn(card)
@@ -11325,6 +11361,25 @@ def _selftest() -> None:
     assert {k: mkfile("spawn-4")["action"][k]
             for k in ("type", "status")} \
         == {"type": "dispatch", "status": "queued"}
+    # OPS-2688 auto-arm: an agent-filed specced backlog card with no
+    # queue: field defaults to armed; queue:false, non-devin actors,
+    # and specless cards keep the explicit contract
+    do_create({"title": "t", "id": "spawn-arm",
+               "spec": "follow-up ledger work"}, "devin")
+    assert mkfile("spawn-arm")["action"]["status"] == "queued"
+    assert any("auto-armed at create" in m["text"]
+               for m in mkfile("spawn-arm")["comms"])
+    do_create({"title": "t", "id": "spawn-noarm",
+               "spec": "triage only", "queue": False}, "devin")
+    assert mkfile("spawn-noarm").get("action", {}).get("status") \
+        != "queued"
+    do_create({"title": "t", "id": "spawn-tony",
+               "spec": "tony files unarmed"}, "tony")
+    assert mkfile("spawn-tony").get("action", {}).get("status") \
+        != "queued"
+    do_create({"title": "t", "id": "spawn-nospec"}, "devin")
+    assert mkfile("spawn-nospec").get("action", {}).get("status") \
+        != "queued"
     # pass-through fields
     rejects(lambda: do_create({"title": "t", "id": "s5",
                                "priority": "urgent"}, "devin"),

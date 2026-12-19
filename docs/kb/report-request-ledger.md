@@ -76,6 +76,19 @@ nightly timer is a follow-up — if added it must go through
 `docs/kb/host-hygiene-rules.md` (declared unit in ssot.jobs.yml +
 systemd/generated + install evidence on the card).
 
+## Delivery digest + event coverage (added 2026-12-20)
+
+`report-ledger-nightly` (ssot.jobs.yml, idc03 07:45) runs three steps:
+`event-coverage.py` regenerates `docs/ssot/generated/event-coverage.yml`
+nightly (previously on-demand only), `report-ledger.py` regenerates the
+ledger, then `report-delivery-digest.py` diffs ledger state and posts
+ONE `/publish` milestone on new produced/delivered transitions **or**
+an event-coverage count move. Every digest carries a standing
+coverage table — stage split, verdict split, cataloged-not-studied
+backlog — built fresh each run by `event-coverage.py --json` (the
+digest never recomputes counts). State (`coverage_sig`) lives in
+`data/report-ledger-digest-state.json` next to the delivery baseline.
+
 ## Known limits (honest ones)
 
 - Heuristic matches over-count broad analysis asks (any card whose

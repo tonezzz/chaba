@@ -950,6 +950,10 @@ def file_card(sig_row: dict, day: str, cards: list[dict]) -> str:
                      "pattern recurs on a later day."),
             "note": ("Auto-filed by session-audit storm collapse "
                      f"(dedup on card id {cid})."),
+            # audit findings are triage, not auto-work — the /card
+            # door auto-arms agent-filed specced backlog cards
+            # (OPS-2688); this producer keeps filing unarmed
+            "queue": False,
             "from": "devin",
         }
         try:
@@ -984,6 +988,10 @@ def file_card(sig_row: dict, day: str, cards: list[dict]) -> str:
                  "document and close."),
         "note": ("Auto-filed by session-audit (dedup on card id "
                  f"{cid}); refiled only if the pattern persists."),
+        # audit findings are triage, not auto-work — the /card door
+        # auto-arms agent-filed specced backlog cards (OPS-2688);
+        # this producer keeps filing unarmed
+        "queue": False,
         # review-lane contract up front — a card that reaches review
         # without review_kind trips the ssot-optimize gate and stalls
         # kanban-commit repo-wide (2026-10-13 incident).

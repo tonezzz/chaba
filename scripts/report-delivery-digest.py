@@ -5,8 +5,12 @@
 Reads the generated report ledger (docs/ssot/generated/report-ledger.yml,
 written by scripts/report-ledger.py) and diffs it against a small state
 file to find requests that NEWLY transitioned into `produced` or
-`delivered` since the last run. Emits a compact digest (<20 lines) and
-posts it through the existing channels — no new notify path:
+`delivered` since the last run. Emits a compact digest and posts it
+through the existing channels — no new notify path. A standing
+event-coverage table (stage/verdict splits + cataloged-not-studied
+backlog, built fresh each run by scripts/event-coverage.py --json —
+ops-loop-closure-batch FIX 2) rides every digest; a coverage count move
+re-surfaces the post even with no new deliveries.
 
   ONE /publish milestone to board-api (same door as
   scripts/board/unattended-report.py). The fan-out covers both required
@@ -38,6 +42,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import urllib.request
 from datetime import datetime, timezone, timedelta
@@ -48,6 +53,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 LEDGER_YML = REPO / "docs/ssot/generated/report-ledger.yml"
 STATE_JSON = REPO / "data/report-ledger-digest-state.json"
+COVERAGE_SCRIPT = REPO / "scripts/event-coverage.py"
 PUBLISH_API = os.environ.get(
     "KANBAN_PUBLISH_API", "http://127.0.0.1:8787").rstrip("/")
 LEDGER_URL = "https://idc03.taila0626a.ts.net:10000/report-ledger"
@@ -108,17 +114,93 @@ def diff(ledger: dict, state: dict | None) -> dict:
     return {"new": new, "awaiting": awaiting, "baseline": baseline}
 
 
-def _new_state(ledger: dict) -> dict:
+def _new_state(ledger: dict, coverage_sig: str | None = None) -> dict:
     requests = {}
     for r in ledger.get("requests") or []:
         rid = str(r.get("request_id") or "")
         if rid:
             requests[rid] = {"status": _sig(r),
                              "at": datetime.now(UTC).isoformat(timespec="seconds")}
-    return {"requests": requests}
+    st = {"requests": requests}
+    if coverage_sig:
+        st["coverage_sig"] = coverage_sig
+    return st
 
 
-def render_digest(d: dict, ledger: dict, now: datetime) -> str:
+def coverage_doc(timeout: int = 90) -> dict | None:
+    """Reuse scripts/event-coverage.py's own build via its --json CLI —
+    the digest renders the generator's counts, never a parallel
+    computation (ops-loop-closure-batch FIX 2). None on any failure —
+    a coverage hiccup must not kill the delivery digest."""
+    try:
+        out = subprocess.run(
+            [sys.executable, str(COVERAGE_SCRIPT), "--json"],
+            capture_output=True, text=True, timeout=timeout,
+            cwd=str(REPO))
+    except Exception as e:
+        print(f"warn: event-coverage run failed: {e}", file=sys.stderr)
+        return None
+    if out.returncode != 0:
+        print(f"warn: event-coverage rc={out.returncode}: "
+              f"{out.stderr.strip()[:200]}", file=sys.stderr)
+        return None
+    try:
+        return json.loads(out.stdout)
+    except ValueError as e:
+        print(f"warn: event-coverage json parse failed: {e}",
+              file=sys.stderr)
+        return None
+
+
+def coverage_sig(cov: dict | None) -> str | None:
+    """Stable signature of the counts the digest surfaces — a change
+    means a class moved stage/verdict or the not-studied backlog
+    shifted, which is exactly what should re-surface the table."""
+    if not cov:
+        return None
+    payload = {"s": cov.get("stage_counts") or {},
+               "v": cov.get("verdict_counts") or {},
+               "b": len(cov.get("backlog_cataloged_not_studied") or []),
+               "o": len(cov.get("store_orphans_no_taxonomy_row") or [])}
+    return hashlib.sha1(json.dumps(payload, sort_keys=True)
+                        .encode()).hexdigest()[:16]
+
+
+def render_coverage(cov: dict | None) -> list:
+    """Standing event-coverage section — one compact table of counts
+    straight from the generator's doc: stage split, verdict split,
+    cataloged-not-studied backlog size (+ top classes)."""
+    if not cov:
+        return []
+    stages = cov.get("stage_counts") or {}
+    stage_names = cov.get("stages") or list(stages)
+    verdicts = cov.get("verdict_counts") or {}
+    backlog = cov.get("backlog_cataloged_not_studied") or []
+    n_cls = len(cov.get("classes") or [])
+    stage_bits = " · ".join(f"{s} {stages.get(s, 0)}"
+                            for s in stage_names)
+    vbits = " · ".join(f"{v} {n}" for v, n in verdicts.items()
+                       if n and v != "n/a")
+    gen = str(cov.get("generated_at") or "")[:10]
+    lines = [f"event coverage — {n_cls} classes"
+             + (f" ({gen})" if gen else "") + ":",
+             f"  stages: {stage_bits}"]
+    if vbits:
+        lines.append(f"  verdicts: {vbits}")
+    if backlog:
+        top = ", ".join(str(b.get("class") or "?")
+                        for b in backlog[:3])
+        more = (f" +{len(backlog) - 3} more"
+                if len(backlog) > 3 else "")
+        lines.append(f"  cataloged-not-studied: {len(backlog)}"
+                     f" — top: {top}{more}")
+    else:
+        lines.append("  cataloged-not-studied: 0")
+    return lines
+
+
+def render_digest(d: dict, ledger: dict, now: datetime,
+                  coverage: dict | None = None) -> str:
     new = d["new"]
     awaiting = d["awaiting"]
     summary = (ledger.get("summary") or {}).get("by_status") or {}
@@ -153,6 +235,13 @@ def render_digest(d: dict, ledger: dict, now: datetime) -> str:
         lines.append(
             f"still awaiting delivery: {len(awaiting)} "
             f"(oldest: {_label(oldest)})")
+    cov_lines = render_coverage(coverage)
+    if cov_lines:
+        # standing coverage table (ops-loop-closure-batch FIX 2) — the
+        # delivery delta keeps a tighter head budget so the whole
+        # brief stays ~20 lines
+        return "\n".join(lines[:14] + cov_lines
+                         + [f"full ledger: {LEDGER_URL}"])
     lines.append(f"full ledger: {LEDGER_URL}")
     return "\n".join(lines[:19])
 
@@ -170,7 +259,8 @@ def _post(path: str, payload: dict, api: str) -> bool:
 
 
 def post_publish(digest: str, d: dict, api: str, day: str,
-                 card: str) -> bool:
+                 card: str, cov_moved: bool = False,
+                 cov_sig: str | None = None) -> bool:
     """One milestone event -> Telegram via /publish fan-out (same door as
     unattended-report.py). visibility=members is required for the
     telegram sink surface; content is report titles only."""
@@ -179,8 +269,10 @@ def post_publish(digest: str, d: dict, api: str, day: str,
     first = _label(d["new"][0]) if d["new"] else "none"
     title = (f"report-ledger digest {day}: {n_new} new delivery"
              f"{'s' if n_new != 1 else ''}, {n_await} awaiting")
+    if cov_moved and not n_new:
+        title += " +coverage move"
     body = (f"{digest}\n\nfirst: {first}\nledger: {LEDGER_URL}")
-    key_src = f"{day}|{n_new}|{n_await}|{first}"
+    key_src = (f"{day}|{n_new}|{n_await}|{first}|{cov_sig or ''}")
     ev = {"kind": "milestone", "title": title, "body": body,
           # /publish resolves the writer via job_actor: ACTORS or a
           # daemon name — needed when the caller isn't loopback
@@ -220,13 +312,19 @@ def main() -> int:
     ledger = _load_ledger(ledger_path)
     state = _load_state(state_path)
     d = diff(ledger, state)
+    # standing event-coverage section (ops-loop-closure-batch FIX 2):
+    # fresh build via the generator's own --json every run; a coverage
+    # count move re-surfaces the table even with no new deliveries
+    cov = coverage_doc()
+    csig = coverage_sig(cov)
     now = datetime.now(ICT)
-    digest = render_digest(d, ledger, now)
+    digest = render_digest(d, ledger, now, coverage=cov)
 
     if args.json:
         print(json.dumps({"digest": digest, "new": len(d["new"]),
                           "awaiting": len(d["awaiting"]),
-                          "baseline": d["baseline"]}, indent=2,
+                          "baseline": d["baseline"],
+                          "coverage_sig": csig}, indent=2,
                          ensure_ascii=False))
     else:
         print(digest)
@@ -238,18 +336,22 @@ def main() -> int:
     # state always advances on a real run — a failed post must not make
     # the next run re-report the same transitions forever
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(_new_state(ledger), indent=1) + "\n")
+    state_path.write_text(
+        json.dumps(_new_state(ledger, csig), indent=1) + "\n")
 
     if d["baseline"]:
         print("baseline seeded — next run reports deltas only")
         return 0
-    if not d["new"] and not args.force_post:
-        print("no new transitions — nothing posted")
+    prev_cov = (state or {}).get("coverage_sig")
+    cov_moved = bool(csig and csig != prev_cov)
+    if not d["new"] and not cov_moved and not args.force_post:
+        print("no new transitions or coverage moves — nothing posted")
         return 0
     if args.no_post:
         return 0
 
-    ok = post_publish(digest, d, args.api, f"{now:%Y-%m-%d}", args.card)
+    ok = post_publish(digest, d, args.api, f"{now:%Y-%m-%d}", args.card,
+                      cov_moved=cov_moved, cov_sig=csig)
     print(f"publish ({args.card} comms + telegram): "
           f"{'sent' if ok else 'FAILED'}")
     return 0 if ok else 1

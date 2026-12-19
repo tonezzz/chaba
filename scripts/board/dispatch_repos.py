@@ -580,11 +580,16 @@ LANE_KW = {
     # stuck dispatchable cards on the manual lane. Only phrases that
     # name an actual spend action stay; manual kws match the TITLE only
     # (see classify_lane) so spec discussion can't force Tony's hands.
-    "manual": ["hardware", "buy", "usb cam", "camera", "physical",
-               "spend money", "paid compute", "real spend", "costs money",
-               "order the", "blocked on tony", "rotation", "rekey",
-               "lease teardown", "sudo-gated", "restore.*macbook",
-               "enroll.*macbook", "macbook.*restore", "macbook.*enroll"],
+    # Matching is word-boundary via _manual_kw_hit (ops-loop-closure-
+    # batch FIX 3 / OPS-2691): 'buy' substring-hit 'gold-BUYING' and
+    # routed a read-only event study to manual at conf 1.00. Entries
+    # with regex wildcards ('restore.*macbook') keep pattern semantics.
+    "manual": ["hardware", "buy", "usb cam", "camera", "cameras",
+               "physical", "spend money", "paid compute", "real spend",
+               "costs money", "order the", "blocked on tony", "rotation",
+               "rekey", "lease teardown", "sudo-gated",
+               "restore.*macbook", "enroll.*macbook",
+               "macbook.*restore", "macbook.*enroll"],
     "paid_frontier": ["test hook", "stagnation gate", "decision layer",
                       "construct", "register_post_type", "rename", "design a",
                       "implement a", "code fix", "op=list", "add /lesson",
@@ -612,15 +617,32 @@ LANE_KW = {
     # because devin was evaluated BEFORE free_lane, one host mention
     # pre-empted the cheaper lane. Ambiguous host work still fails
     # through to devin via the jevos fallback.
-    "devin": ["shims", "wiring", "multi-repo", "backfill", "re-embed",
-              "roster", "protocol", "provision", "feature",
-              "automation", "diagnos", "experiment", "pipeline", "end-to-end",
-              "quadlet", "warm standby", "repoint", "failing", "dep fix",
-              "dependency"],
-    "free_lane": ["install", "try", "launch", "write the", "design doc",
-                  "docs-only", "documentation", "docs/", "checklist", "testable", "unit test", "python helper", "small code", "plan",
-                  "evaluate", "gui", "probe", "report", "fixture"],
+    "devin": ["shims", "wiring", "multi-repo", "backfill*", "re-embed*",
+              "roster*", "protocol*", "provision*", "feature*",
+              "automation*", "diagnos*", "experiment*", "pipeline*",
+              "end-to-end", "quadlet*", "warm standby", "repoint*",
+              "failing", "dep fix", "dependency"],
+    # free_lane/devin entries match via _kw_hit (word-boundary) since
+    # ops-loop-closure-batch FIX 3 — bare substrings used to hit inside
+    # unrelated words ('gui'->guide, 'plan'->airplane/explanation,
+    # 'try'->country/poetry, 'install'->installed). A trailing '*'
+    # keeps deliberate word-prefix stems ('diagnos*' -> diagnose/
+    # diagnosis); exact words stay exact so 'install' no longer hits
+    # 'installed' (the same FP class the manual fix closed).
+    "free_lane": ["install", "installs", "installing", "installation",
+                  "try*", "launch*", "write the", "design doc",
+                  "docs-only", "documentation", "docs/", "checklist*",
+                  "testable", "unit test", "unit tests", "python helper",
+                  "small code", "plan*", "evaluat*", "gui", "probe*",
+                  "report*", "fixture*"],
 }
+# Research-tag exemption (ops-loop-closure-batch FIX 3, OPS-2691): a
+# card tagged lab|research|event-study|anomaly is a study — spend/
+# hardware keywords in its title are research subject matter
+# ('central-bank gold-buying regime'), never a purchase request, so
+# the manual lane can't claim it. Explicit action.lane pins still win.
+RESEARCH_LANE_EXEMPT_TAGS = frozenset(
+    {"lab", "research", "event-study", "anomaly"})
 LANE_COMPARE = r"(vs|versus|or)\s+(\w+\s+)?(lane|option|choice|path|approach)"
 
 # Read-only audit-class lead-in (classifier-readonly-audit-class-
@@ -651,9 +673,32 @@ AUDIT_RO_MUTATION_RE = re.compile(
 
 def _kw_hit(kw: str, text: str) -> bool:
     """Word-boundary keyword match — 'lock' hits 'lock' but not
-    block/clock/unlock; phrase words may span any whitespace run."""
-    pat = r"\b" + r"\s+".join(re.escape(w) for w in kw.split()) + r"\b"
+    block/clock/unlock; phrase words may span any whitespace run.
+    A trailing '*' marks a deliberate word-prefix stem ('diagnos*' ->
+    diagnose/diagnosis/diagnostic, 'report*' -> reports/reporting) —
+    left-anchored, so 'gui' still can't hit 'guide'. A kw ending in a
+    non-word char ('docs/') drops the trailing boundary so the prefix
+    keeps matching paths."""
+    stem = kw.endswith("*")
+    body = kw[:-1] if stem else kw
+    pat = r"\b" + r"\s+".join(re.escape(w) for w in body.split())
+    if stem:
+        pat += r"\w*"
+    elif re.search(r"\w$", kw):
+        pat += r"\b"
     return re.search(pat, text) is not None
+
+
+def _manual_kw_hit(kw: str, title: str) -> bool:
+    """Manual-lane (spend/hardware) keyword match — word-boundary via
+    _kw_hit so 'buy' hits 'buy' but not 'buying'/'buyback' (OPS-2691:
+    'central-bank gold-BUYING' routed a read-only event study to
+    manual at conf 1.00). Entries carrying regex wildcards
+    ('restore.*macbook') keep pattern semantics — authored as regexes
+    but dead under the old substring check."""
+    if re.search(r"[\\.^$*+?{}\[\]|()]", kw):
+        return re.search(r"\b" + kw + r"\b", title) is not None
+    return _kw_hit(kw, title)
 
 
 def _codemod_hit(title: str, text: str):
@@ -685,13 +730,18 @@ def classify_lane(card: dict, with_detail: bool = False):
     Manual-lane keywords match the TITLE only — a spec body that
     discusses spend or hardware as decision context must not force the
     card onto Tony's hands (dispatch-lane-classifier-spend-false-manual
-    false positives, 2026-11-17). Codemod keywords are word-boundary
-    TITLE hits, or >=2 distinct hits counting codemod_body phrases in
-    the spec (OPS-0028 — see _codemod_hit). Audit-class lead-in titles
-    route to free_lane unless the title carries a mutation verb
+    false positives, 2026-11-17) — and now word-boundary via
+    _manual_kw_hit plus a lab|research|event-study|anomaly tag
+    exemption (ops-loop-closure-batch FIX 3 / OPS-2691). Codemod
+    keywords are word-boundary TITLE hits, or >=2 distinct hits
+    counting codemod_body phrases in the spec (OPS-0028 — see
+    _codemod_hit). Audit-class lead-in titles route to free_lane
+    unless the title carries a mutation verb
     (classifier-readonly-audit-class-reroute — see AUDIT_RO_TITLE_RE).
-    Other lanes still read the
-    spec as raw substrings."""
+    free_lane/devin keywords match title+brief+spec via _kw_hit —
+    word-boundary with '*' word-prefix stems (same FIX 3 substring-
+    hazard sweep: 'gui'->guide, 'install'->installed, 'plan'->
+    airplane are gone)."""
     a = _act(card)
     declared = str(a.get("lane") or "").strip()
     if declared and not a.get("lane_source"):
@@ -710,7 +760,13 @@ def classify_lane(card: dict, with_detail: bool = False):
     title = card.get("title", "").lower()
     text = (card.get("title", "") + " " +
             (card.get("brief") or card.get("spec") or "")).lower()
-    kw = next((k for k in LANE_KW["manual"] if k in title), None)
+    # research-tag exemption (OPS-2691): lab/research/event-study/
+    # anomaly cards can't spend — 'gold-buying' in a study title is
+    # subject matter, not a purchase. Word-boundary matching via
+    # _manual_kw_hit is the second layer ('buy' != 'buying').
+    kw = None if tags & RESEARCH_LANE_EXEMPT_TAGS else next(
+        (k for k in LANE_KW["manual"] if _manual_kw_hit(k, title)),
+        None)
     if kw:
         return ("manual", f"kw:{kw}", 1.0) if with_detail else "manual"
     if re.search(LANE_COMPARE, text):
@@ -745,7 +801,7 @@ def classify_lane(card: dict, with_detail: bool = False):
             return ("free_lane", "kw:audit-ro", 1.0) if with_detail \
                 else "free_lane"
         kw = codemod_kw if lane == "codemod" else next(
-            (k for k in kws if k in text), None)
+            (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return (lane, f"kw:{kw}", 1.0) if with_detail else lane
     state = lane_state(card)

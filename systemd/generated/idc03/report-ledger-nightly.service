@@ -4,6 +4,7 @@ Description=Report ledger regen + delivery digest (nightly) (job:report-ledger-n
 [Service]
 Type=oneshot
 TimeoutStartSec=1200
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/event-coverage.py
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report-ledger.py
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report-delivery-digest.py
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job report-ledger-nightly --host idc03 --unit %n
