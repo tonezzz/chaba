@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: doing
-updated: 2026-12-19 13:04
+updated: 2026-12-19 13:09
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -15,9 +15,6 @@ tags:
 note: fleet finding mcp-devin-lane-coverage sev=warn kind=lane-coverage host=devin servers=mcp.colab_upstream, mcp.ha_mn_ha_dev
 ref: DEV-2114
 comms:
-- at: 2026-12-12 19:18
-  from: chaba
-  text: started devin-task-mcp-devin-lane-coverage-1797077875 on idc02 (dispatch executor=opencode profile=ops-readonly)
 - at: 2026-12-12 19:18
   from: idc02
   text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
@@ -689,6 +686,13 @@ comms:
     mismatch (S3 envelope on an S2 free_lane card) makes ev; [jobrun-regress-ada-ocb-eval-idc02] finished (failed):
     profile admission refused; [jobrun-regress-ansible-audit-board-idc02] finished (failed): profile admission ;
     [mcp-devin-lane-coverage] finished (failed): profile admissio'
+- at: 2026-12-19 13:09
+  from: devin
+  text: 'progress: verified the 2026-12-18 mcp-fleet report already shows devin lane at 100% (colab-mcp on omen,
+    mn-ha-dev on both) — the named finding cleared. Root-caused the recurrence: union observer drops unreachable
+    agent_lane_hosts, so scope=[tony_omen] servers false-report missing whenever omen is offline (live repro: 77.3%/5
+    missing with omen down). Fix in worktree: _row_verdict_devin marks those rows unobserved (out of denominator,
+    never missing); +4 tests, 24 pass; live re-run now 100%/missing'
 action:
   type: dispatch
   status: running
@@ -764,3 +768,4 @@ spec: 'Goal: fix MCP lane coverage for the devin host — servers mcp.colab_upst
 
   Done-condition: the devin lane coverage check passes including those two servers, OR the SSOT lane declaration
   is updated to the intended coverage; evidence under evals/opencode-lane/out/ or reports/.'
+awaiting_action: true
