@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
 column: backlog
-updated: 2026-12-20 02:35
+updated: 2026-12-20 02:36
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -379,6 +379,9 @@ comms:
   from: tony-omen
   text: 'finished (failed): exit=1 evin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Failed with
     result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 action:
   type: dispatch
   status: queued
@@ -401,3 +404,4 @@ action:
 claim:
   since: 2026-12-20 02:31
 spec_verified: '2026-12-19'
+awaiting_action: true
