@@ -47,8 +47,13 @@ def verify(run_dir):
     image_dir = None
     task = str(env.get("task") or "")
     for tok in task.replace(",", " ").split():
-        if tok.startswith("/") and Path(tok).is_dir():
-            image_dir = tok
+        # task text uses key=value form (image_dir=/path) — strip any
+        # key= prefix before the absolute-path check, else the token
+        # never startswith "/" and every fresh-eval check is skipped
+        # (2026-12-19 s2-pilot-gscap false-fail).
+        cand = tok.split("=", 1)[-1]
+        if cand.startswith("/") and Path(cand).is_dir():
+            image_dir = cand
             break
     checks["image_dir found in task"] = image_dir is not None
 
@@ -77,9 +82,13 @@ def verify(run_dir):
                 checks["min_sharpness within 0.5"] = False
 
     checks["mcp tools only"] = all(
-        str(t).startswith(("inspect_image_set", "match_views",
-                           "propose_foreground_masks",
-                           "score_capture_manifest", "compare_gs_runs"))
+        # agents report the runtime-qualified name (mcp-kornia_<tool>)
+        # — that IS the tool name opencode exposes; accept it with or
+        # without the server prefix
+        str(t).removeprefix("mcp-kornia_").removeprefix("mcp-kornia.")
+        .startswith(("inspect_image_set", "match_views",
+                     "propose_foreground_masks",
+                     "score_capture_manifest", "compare_gs_runs"))
         for t in (a.get("tools_used") or []))
 
     verdict = "pass" if checks and all(v is True for v in checks.values()) \
