@@ -1,7 +1,7 @@
 id: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff
 title: mddb-cms compaction ops gaps — wedge-watchdog warmup false-positive + lane gate unreachable on skewed banks
 column: doing
-updated: 2026-12-19 10:37
+updated: 2026-12-19 10:39
 priority: medium
 spec: 'Two gaps surfaced by the manual mddb-cms compact on 2026-12-18 (card idc03-disk-full-mddb-growth): (1) mddb-cms-wedge-watchdog
   restarted the service 6min after a successful compact+swap — during vector-index warmup the /health endpoint answers
@@ -91,6 +91,13 @@ comms:
   text: 'progress: gap (2) compact-lane gate already fixed+verified by mddb-scheduled-compaction (9a80ffd, est-live
     headroom + force/kill-switch, cms baseline seeded 10.29G). Working gap (1): adding warmup grace to cms-wedge-watchdog
     (unit-age + vector-index-progress signals) so post-restart warmup cant trigger a false auto-restart.'
+- at: 2026-12-19 10:39
+  from: devin
+  text: 'DONE (dispatch 20261219-103554, branch dispatch/20261219-103554-two-gaps-surfaced-by-the-manua, 2 commits,
+    not pushed). Gap1 FIXED: cms-wedge-watchdog.py gained warmup_status() — suppresses alert/restart/milestones
+    while unit age < MDDB_CMS_WARMUP_GRACE_S=900s (ExecMainStart* fallbacks for systemd 255) OR /v1/vector-stats
+    reports index progress (bounded by MDDB_CMS_WARMUP_MAX_S=5400s); failures still count so post-warmup breakage
+    restarts immediately. Drill-verified on con01 (stub+transient unit'
 action:
   type: dispatch
   status: running
