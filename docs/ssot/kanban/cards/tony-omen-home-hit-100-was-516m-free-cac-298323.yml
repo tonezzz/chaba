@@ -1,0 +1,48 @@
+id: tony-omen-home-hit-100-was-516m-free-cac-298323
+title: tony-omen /home hit 100% (was 516M free) — caches cleaned, still needs Tony physical cleanup
+column: backlog
+updated: 2026-12-19 22:26
+brief: disk-auto-tony-omen-home sat in review while /home filled to 100% (516M free at 2026-12-19 ~22:20 ICT). Devin
+  dispatch cleaned the rebuildable uv cache (~50G) as emergency relief; the remaining 348G is Tony's data (CascadeProjects
+  174G, model-bench 34G, .venvs 24G, var/cache/devnest ltx-mlx model 24G) — needs his hands/decisions.
+priority: high
+tags:
+- disk
+- tony-omen
+- ops
+- hardware
+spec: 'LIVE STATE 2026-12-19 ~22:30 ICT (du -x on tony-omen):
+
+  - /home = 398G used of 418G, was 516M free -> EMERGENCY. Agent already ran `uv cache clean` freeing ~50G (rebuildable
+  cache, same class disk-remediate.yml handles).
+
+  - Remaining whales (GiB): CascadeProjects 174G total — ACE-Step-1.5 18G, chaba 14G, WallDance 13G, archive 7.9G,
+  chaba-omen 6.9G, open-jev 6G, dispatch worktrees; model-bench 34G; .local 27G; var/cache/devnest/models/ltx-mlx
+  24G (MLX model cache — re-downloadable but slow); .venvs 24G; .config 14G; bench 8.4G; models 6.4G; jev-retrain-20261002
+  5.8G; .npm 4.7G; .cache remainder ~19G (pip 4.5G, huggingface 4.5G, yt-live-media 3.8G, trivy 1.9G).
+
+  - GROWER: disk-auto note flagged .cache/uv +7.6G/day — something is churning uv installs; even after clean it
+  will refill. Find the writer (likely a looped pip/uv install in a job or devin session) or /home refills in ~weeks.
+
+
+  REQUESTED OF TONY:
+
+  1. Decide on the big personal-data items: model-bench 34G, var/cache/devnest ltx-mlx 24G (re-downloadable?), .venvs
+  24G, CascadeProjects/archive 7.9G + old projects — offload to external/NAS or delete.
+
+  2. Agent-side done: uv cache cleaned (~50G). Optional follow-ups an agent CAN do on approval: pip/huggingface/trivy
+  cache cleans (~10G more), stale dispatch-worktree sweep in CascadeProjects, .npm cache.
+
+  3. Comment the top-3 dirs you want gone or kept so a follow-up card can execute.
+
+
+  DONE-WHEN: /home below ~85% sustained AND the uv-cache grower identified (or a card filed for it).'
+ref: OPS-2774
+comms:
+- at: 2026-12-19 22:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 22:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
