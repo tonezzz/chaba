@@ -1,9 +1,9 @@
 id: ops-data-quality-audit
 title: 'Data-quality actuator: scheduled completeness/accuracy audit over all cataloged datasets (ansible-gated,
   stable verification path)'
-column: backlog
+column: doing
 spec_verified: '2026-12-19'
-updated: 2026-12-19 13:52
+updated: 2026-12-19 13:53
 brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
   the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
 priority: medium
@@ -41,16 +41,17 @@ spec: 'Manual scan 2026-12-19 found: SET100 has a real 60d hole (2005-10-14..200
   catalog); stdlib+pandas.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797663147
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261219-134128-manual-scan-2026-12-19-found-s.service: Failed with result ''exit-code''.
     | devin-task-20261219-134128-manual-scan-2026-12-19-found-s.service: Consumed 3.822s CPU time over 4.301s wall
     clock time, 186.9M memory peak.'
+  runner: tony-omen
 comms:
 - at: 2026-12-19 12:19
   from: chaba
@@ -162,6 +163,9 @@ comms:
     vs ''stale'' (producer job behind). SET100 2005-10-14..12-13 is believed STRUCTURAL (index launch ~Dec-2005,
     pre-launch backfill sparse) — verify official base date and mark accordingly rather than flagging as error every
     run.'
+- at: 2026-12-19 13:53
+  from: tony-omen
+  text: claimed
 ref: AUD-2657
 claim:
-  since: 2026-12-19 13:48
+  since: 2026-12-19 13:53
