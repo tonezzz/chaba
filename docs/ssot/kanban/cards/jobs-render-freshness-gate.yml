@@ -1,7 +1,7 @@
 id: jobs-render-freshness-gate
 title: 'jobs-render-freshness gate: ssot.jobs.yml edits must re-render manifests at commit time'
 column: backlog
-updated: 2026-12-19 19:38
+updated: 2026-12-19 20:11
 brief: 'ssot.jobs.yml fixes reached YAML but not systemd/generated/* or jobs.*.yml catalogs — installed units ran
   stale exec lines ~10 days (opencode-models-sync idc03-path incident 2026-12-19). jobs-render-drift.py detects
   but nothing prevents. Add pre-commit/CI gate: when ssot.jobs.yml is staged, require rendered outputs regenerated
@@ -19,3 +19,10 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 20:11
+  from: devin
+  text: 'IMPLEMENTED + PUSHED 350b1c80f7f: .husky/pre-commit now blocks any commit staging docs/ssot/infrastructure/ssot.jobs.yml
+    when jobs-render-drift.py --repo-only reports drift — forces render-jobs.py (all config.repo hosts) + render-jobs-catalog.py
+    in the same commit. Escape: CHABA_ALLOW_STALE_RENDER=1. Verified both paths live: exec-line change -> BLOCKED
+    with re-render instructions; comment-only change -> passes full SSOT validation. First live instance already
+    handled: buyback-watch merged unren'
