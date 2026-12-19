@@ -1,7 +1,7 @@
 id: opencode-lane-enable-opencode-lanes-1-on-16be2f
 title: 'opencode lane: enable OPENCODE_LANES=1 on a second runner host (ansible-assisted)'
 column: doing
-updated: 2026-12-19 23:28
+updated: 2026-12-19 23:46
 priority: medium
 tags:
 - kanban
@@ -133,6 +133,12 @@ comms:
   from: devin
   text: 'dispatch picked up on tony-dell. Plan: con01-first per Tony decision — verify live state, ansible --check
     --diff, deploy OPENCODE_LANES=1 drop-in, consumer-proof a free_lane claim, declare-verify SSOT updates.'
+- at: 2026-12-19 23:46
+  from: devin
+  text: 'recon done — deeper than the card assumed: staged lane_envelopes pin target_host=idc02 at queue time (dispatch_repos.STAGED_LANE_HOST)
+    + prepare_profile_dispatch hard-gates HOST==idc02 + con01 lane stage is S0 (per-host promotion ladder). Deploying
+    the OPENCODE_LANES=1 drop-in on con01 now via new playbooks/runner-lane.yml; consumer proof needs the staged-window
+    pool change + con01 S0->S3 promotion (follow-up cards).'
 action:
   type: dispatch
   status: running
