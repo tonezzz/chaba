@@ -55,15 +55,24 @@ def wsum(s, i0, lo, hi):
     return float(seg.sum()) if not seg.isna().any() else np.nan
 
 
+_XS_CACHE = {}
+
+
 def group_xs(series_list, idates, iret):
-    """EW mean excess-vs-index series for a list of ticker return Series."""
+    """EW mean excess-vs-index series for a list of ticker return Series.
+    Cached by ticker-set signature — sector baskets repeat across events."""
+    key = tuple(sorted(id(s) for s in series_list))
+    if key in _XS_CACHE:
+        return _XS_CACHE[key]
     M = pd.DataFrame({i: s for i, s in enumerate(series_list)})
     M.index = pd.DatetimeIndex(M.index)
     M = M.reindex(idates)
     ew = M.mean(axis=1, skipna=True)
     xs = ew - iret.values
     xs[ew.isna()] = np.nan
-    return pd.Series(xs.values, index=idates).reset_index(drop=True)
+    out = pd.Series(xs.values, index=idates).reset_index(drop=True)
+    _XS_CACHE[key] = out
+    return out
 
 
 def main():
