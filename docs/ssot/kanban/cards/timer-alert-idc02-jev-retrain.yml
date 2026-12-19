@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
-column: doing
-updated: 2026-12-19 10:09
+column: backlog
+updated: 2026-12-19 10:10
 priority: high
 tags:
 - timer-alert
@@ -11,16 +11,6 @@ note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-co
   --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1526
 comms:
-- at: 2026-12-15 12:39
-  from: chaba
-  text: started devin-task-timer-alert-idc02-jev-retrain-1797313174 on idc02 (dispatch executor=opencode profile=ops-readonly)
-- at: 2026-12-15 12:40
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only
-    profile. | devin-task-timer-aler — auto-retry queued (attempt 2/2) (column -> backlog)'
-- at: 2026-12-15 12:40
-  from: chaba
-  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
 - at: 2026-12-15 12:40
   from: chaba
   text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
@@ -675,13 +665,24 @@ comms:
 - at: 2026-12-19 10:09
   from: chaba
   text: started devin-task-timer-alert-idc02-jev-retrain-1797649772 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-19 10:10
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage
+    admits supervised runs only ( — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-19 10:10
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-19 10:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-19 11:10'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
   is verified when the failure cause is identified and documented in the card comments, or the service is successfully
   fixed and verified running.
 action:
-  status: running
+  status: failed
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -725,17 +726,16 @@ action:
   repo: chaba
   attempts: 2
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits
-    supervised runs only (unattended:false) | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797585860.service:
+    supervised runs only (unattended:false) | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797649772.service:
     Main process exited, code=exited, status=2/INV'
   sweep:
     stale_running: 2026-12-13 17:55
     zero_commit: 2026-12-18 12:19
   queued_at: 1797585919
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
-    runs only (unattended:false) | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797585860.service:
+    runs only (unattended:false) | exit=2 aged read-only profile. | devin-task-timer-alert-idc02-jev-retrain-1797649772.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin'
   runner: idc02
   task_id: timer-alert-idc02-jev-retrain-1797649772
 claim:
   since: 2026-12-19 10:09
-  session: timer-alert-idc02-jev-retrain-1797649772
