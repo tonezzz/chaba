@@ -1,0 +1,39 @@
+# S1 profile job — ops-readonly supervised canary on con01 (card
+# opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap; KNB-2780
+# ladder rung 2). Clone of the idc02 s1-opsread shape: bounded
+# host-health snapshot via the profile's bash allowlist, held-out
+# verifier, human watch with recorded human_minutes. Run supervised:
+#   lane_gate.py heartbeat s1-opsread-con01-20261220
+#   opencode_profiles.py run <this> --supervised --human-observer <name>
+# Model is the ops-readonly profile default (enabled on con01
+# 2026-12-20 alongside the idc02 lane set).
+id: s1-opsread-con01-20261220
+card: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+task_class: report
+stage: S1
+target_host: con01
+executor: opencode
+profile: ops-readonly
+model: litellm/gemini-3.5-flash-lite
+provider: litellm
+unattended: false
+mcp_allowlist: []           # con01 has no mcp-allowlist proxy — bash
+                            # allowlist covers the collection; the
+                            # profile's MCP ceiling is still enforced
+allowed_paths: [evals/opencode-lane/out/]
+artifact:
+  path: evals/opencode-lane/out/s1-opsread-con01-health.json
+  schema: >-
+    evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
+    #contract.required_fields
+verifier:
+  type: held_out_py
+  ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+escalation:
+  on_fail: manual
+  max_retries: 1
+rollback:
+  kind: none
+heartbeat:
+  required: true
+  stale_s: 300

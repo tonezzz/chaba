@@ -1,0 +1,40 @@
+# S2 pilot job — ops-readonly variant-b on con01 (card
+# opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap;
+# KNB-2780 rung 3 — clone of the idc02 S2 pilot set). Model is
+# the profile default litellm/gemini-3.5-flash-lite (the
+# idc02 clones' or-claude-haiku-5.5 is disabled fleet-wide).
+# verifier.type=independent_devin — each run needs a separate
+# Devin finalize-review session before the S2->S3 gate counts it.
+# variant-b: second ops-readonly sample (memory/load focus ask) — the
+# S2 gate needs 5 executed jobs; gs-capture-eval stays idc02-only
+# (hibiscus fixtures absent on con01).
+id: s2-pilot-opsread-b-con01
+card: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+task_class: report
+stage: S2
+target_host: con01
+executor: opencode
+profile: ops-readonly
+model: litellm/gemini-3.5-flash-lite
+provider: litellm
+unattended: true
+mcp_allowlist: []           # con01 has no mcp-allowlist proxy — bash
+                            # allowlist covers the collection; the
+                            # profile's MCP ceiling is still enforced
+allowed_paths: [evals/opencode-lane/out/]
+artifact:
+  path: evals/opencode-lane/out/s2-pilot-opsread-b-con01.json
+  schema: >-
+    evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
+    #contract.required_fields
+verifier:
+  type: independent_devin
+  ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+escalation:
+  on_fail: manual
+  max_retries: 1
+rollback:
+  kind: none
+heartbeat:
+  required: true
+  stale_s: 300
