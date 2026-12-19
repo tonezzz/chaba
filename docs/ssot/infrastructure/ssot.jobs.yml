@@ -644,6 +644,41 @@ jobs:
     degraded abort after any collection reports embed failures, and an
     optional MDDB_REINDEX_MAX_DOCS cap. start_limit 3/6h bounds manual +
     timer starts so a flapping trigger cannot self-extend the sweep.
+- id: mddb-cms-vector-reindex
+  name: MDDB cms-plane vector reindex — daily re-embed sweep for :11027
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:30:00'
+  persistent: true
+  timeout: 45m
+  start_limit_interval: 6h
+  start_limit_burst: 3
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/vector-reindex.py
+  env:
+    MDDB_BASE_URL: http://100.102.134.91:11027
+    MDDB_REINDEX_SKIP_COLLECTIONS: job-runs
+    MDDB_REINDEX_HEALTH_WAIT: '1200'
+    MDDB_REINDEX_TIMEOUT: '1800'
+    MDDB_EMBED_HEALTH_URL: http://100.102.134.91:11436/health
+    MDDB_REINDEX_MAX_QUEUE_DEPTH: '2500'
+  note: >-
+    cms-plane twin of mddb-vector-reindex (card
+    mddb-embed-throughput-idc03, 2026-12-19). The content collections
+    (infrastructure-ssot, ada-cms-pages, chaba-lessons, kb-*) live on
+    mddb-cms :11027 — the leader sweep never touches them, so docs whose
+    embeddings were dropped during wedge windows stayed unsearchable
+    until rewritten (measured gap after the 2026-12-19 17:30-20:40 wedge
+    episodes: infrastructure-ssot 1,239 docs, ~80 scattered elsewhere).
+    job-runs is excluded via MDDB_REINDEX_SKIP_COLLECTIONS — the cms
+    quadlet runs MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs (telemetry
+    embeds add little value) and a sweep would re-embed ~221k docs,
+    the exact 2026-12-18 embed-storm profile. Same script, same gates
+    (embed-pool-shim pre-flight, queue-depth backpressure at 2500,
+    mid-sweep degrade abort, ops events to mddb-ops :11025). Runs 50min
+    after the leader sweep to stagger embed-pool load; added
+    MDDB_REINDEX_SKIP_COLLECTIONS support to vector-reindex.py in the
+    same change. Requires jobs-render + unit install on con01.
 - id: mddb-ops-daily-restart
   name: MDDB ops-bank daily restart — bbolt freelist/RSS hygiene
   host: idc03
