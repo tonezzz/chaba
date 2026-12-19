@@ -7386,12 +7386,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     host as suspected collateral. Remote reads via scripts/lib/ssh_route.py
     (direct tailnet first); a missing/unreachable source degrades to a
     one-line note, exit 1 only when every source group is dark.
-    mddb (card fleet-vitals-mddb-collection-growth): per-store
-    databaseSize from idc03 mddb/mddb-ops/mddb-cms /v1/stats over
-    tailnet HTTP; sizes ride the vitals jsonl as the m key and a
-    least-squares weekly rate renders (+/-NG/wk) plus a warn line
-    over 5G/wk or 20%/wk. Worst-first, char-capped single
-    ## Fleet status entry. One entry
+    Worst-first, char-capped single ## Fleet status entry. One entry
     per chaba-render-memory host — each renders its own local copy.
     Declare + render + install with render-jobs.py --host tony_dell
     --ids chaba-fleet-status --install (same for tony_omen, idc03).'
@@ -10283,6 +10278,27 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     real-money execution. Runs 08:10 after set-ord100-paper (07:55,
     which also rebuilds _tr — the rebuild here is belt-and-braces for
     ord100-failure independence).'
+- id: backtest-qc
+  name: Backtest QC battery — weekly trade-ledger audit (ex-best/cost/regime/era/concentration)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 09:30:00
+  persistent: true
+  timeout: 20m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast/backtests/qc && D=%h/gold-eval/forecast/backtests/qc/$(date +%F).md && touch "$D" && find %h/gold-eval %h/set-eval -name "*trades*.jsonl" 2>/dev/null | while read f; do .venv/bin/python live/backtest_qc.py --trades "$f" --index data/set50.csv --live-since 2026-12-15 >> "$D" 2>>%h/gold-eval/forecast/cron.log || true; done'
+  note: 'BEN-2588 / lesson-d938ec42649b institutionalized — weekly
+    QC battery over every *trades*.jsonl ledger under ~/gold-eval and
+    ~/set-eval via live/backtest_qc.py (added 2026-12-19 after the
+    trail-family audit). Per variant: ex-best1/5/10 outlier check,
+    cost stress 0.15-1.00% RT, SET50 regime split, era split,
+    per-name concentration (top5 share + HHI), reason split, live-
+    cohort count, PASS/FAIL flags. Output:
+    ~/gold-eval/forecast/backtests/qc/YYYY-MM-DD.md. Catches edge
+    decay/mirages continuously instead of relying on someone
+    remembering to audit — first audit already showed ZT12_stop era
+    decay (2016-25 +1.07%/trade vs <=2005 +7.14%) that full-history
+    means hide. Advisory only.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
