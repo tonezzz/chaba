@@ -1,7 +1,7 @@
 id: merge-sweep-auto-close-pending-approved-apply
 title: merge-sweep auto-closes cards with approved-but-unexecuted prod applies
 column: doing
-updated: 2026-12-19 18:44
+updated: 2026-12-19 18:50
 brief: 'Observed 2026-12-19 on idc02-aide-scope-exclude-volatile-data-d-7b63e1 (SEC-2279): Tony approved the aide
   rescope apply 2026-12-13 14:25 (''Apply idc02+mn01, stop stale scan''). Dispatch codified the fix + verified report-mode,
   merge-sweep auto-closed the card ''verified'' — but the gated ansible apply (audit_aide_apply=true) never ran.
@@ -134,6 +134,13 @@ comms:
     was a linked unit running a stale scripts/-only ; runner-agent `_request_answer()` returns ANY answered `job-input-<cid>`
     request ; [vi-score-reweight-evidence-based] primer injected 8 lesson(s): idc02''s kanban-d; [checkout-divergence-alarm-wiring]
     primer injected 8 lesson(s'
+- at: 2026-12-19 18:50
+  from: devin
+  text: 'done: merge-sweep verified->done now holds on fresh (<14d, MERGE_SWEEP_APPLY_ANSWER_DAYS) answered apply-type
+    asks with no post-answer execution evidence — close_hold_reason + drain_verified flag apply_hold; stale answers
+    close with a WARNING comms/auto_close note. kanban-act t2 drain gates on the same pending_apply_answer() so
+    it cannot bypass. Replayed the idc02-aide card: at 12-13 17:07 both approvals would have held in review; today
+    the real ansible-run apply=True rc=0 comms correctly reads '
 action:
   type: dispatch
   status: running
