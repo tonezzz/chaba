@@ -1,0 +1,53 @@
+id: lab-fx-intervention-gold-politics
+title: 'Event study: BOT FX-intervention episodes + central-bank gold-buying regime'
+column: backlog
+updated: 2026-12-19 18:17
+brief: 'Two thesis-relevant untested classes: (1) BOT baht-intervention episodes -> USDTHB dislocation/drift; (2)
+  central-bank gold accumulation regime -> XAU structure. Both feed the live 51BG book''s two legs (THB cost-basis
+  + XAU price).'
+priority: medium
+tags:
+- lab,trading,event-study,fx,gold
+spec: 'Tony-approved (chat 2026-12-19). Two related untested event classes from the coverage matrix, both tied to
+  the live gold book:
+
+
+  LEG A — FX INTERVENTION: harvest BOT intervention episodes (BOT publishes FX intervention data; check apigw.bot.or.th
+  + BOT press releases for stated intervention dates/amounts). Event study on USDTHB: CAR-equivalent = forward USDTHB
+  drift post-intervention at 1d/5d/21d vs non-intervention matched windows; also SET index reaction on intervention
+  days (risk-sentiment channel). Honest n likely small (~dozens of episodes in sample) — report n plainly. Pre-2014
+  USDTHB history is thinner — note coverage.
+
+
+  LEG B — GOLD POLITICS: central-bank gold buying regime. WGC quarterly CB demand data (OPS-2670 probed gold.org
+  — public). Build CB-net-demand series; test whether XAU returns/vol differ in strong-CB-demand quarters vs weak
+  (regime-conditioning, not event CAR — quarterly n is tiny so frame as regime split). Cross-check vs our XAU USD/THB
+  legs.
+
+
+  METHOD: same prereg -> era-split -> placebo discipline; reuse research/event_pipeline.py where it fits (fx_intervention
+  is event-shaped; gold_politics is regime-shaped — adapt honestly, don''t force the template).
+
+
+  Book relevance section REQUIRED in report: what each finding implies for the 51BG position''s USDTHB leg and XAU
+  leg respectively — draft advisory text only, no position changes.
+
+
+  Done-when: docs/reports/fx-intervention-gold-politics-<date>.md with both legs'' verdicts + book-relevance section;
+  taxonomy rows updated; coverage regenerated; negative results (no public intervention data etc.) documented as
+  findings.'
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1797679039
+  lane: manual
+  lane_source: kw
+awaiting_action: true
+comms:
+- at: 2026-12-19 18:17
+  from: chaba
+  text: classified as manual (kw:buy conf 1.00)
+- at: 2026-12-19 18:17
+  from: tony
+  text: card captured via board-api
+ref: OPS-2721
