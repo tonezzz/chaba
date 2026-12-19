@@ -2,7 +2,7 @@ id: lab-set-52w-high-paper
 title: SET 52w-high momentum — forward mark-only paper ledger
 priority: high
 column: review
-updated: 2026-12-19 19:44
+updated: 2026-12-19 19:50
 spec: 'PROMOTED by lab-anomaly-survivor-validation gauntlet (docs/reports/anomaly-survivor-validation-2026-12-19.md,
   H2). Build a mark-only paper portfolio tracking the near-52w-high top-decile momentum basket on the SET PIT universe
   (set_pit_stocks/, ~290 names incl delisted, TR-adjusted). Spec: monthly rebalance at month-end close; score =
@@ -157,6 +157,14 @@ comms:
 - at: 2026-12-19 19:44
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 19:50
+  from: chaba
+  text: 'merge-sweep: dispatch/25691219-193418-promoted-by-lab-anomaly-surviv conflicts with origin/master: docs/ssot/idea-register.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 19:50
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691219-193418-promoted-by-lab-anomaly-surviv:
+    3 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -170,6 +178,27 @@ action:
   result: 'exit=0 1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0) | devin-task-25691219-193418-promoted-by-lab-anomaly-surviv.service:
     Consumed 3min 19.878s CPU time over 8min 42.732s wall clock time, 1.1G memory peak, 749.2M memory swap peak.'
   merge_pending: true
+  sweep:
+    conflict_sig: e01565b34f9e|docs/ssot/idea-register.yml
 claim:
   since: 2026-12-19 19:33
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691219-193418-promoted-by-lab-anomaly-surviv: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/idea-register.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691219-193418-promoted-by-lab-anomaly-surviv
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-19 19:50
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
