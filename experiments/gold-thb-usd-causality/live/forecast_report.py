@@ -359,6 +359,108 @@ def _probe_state(name):
         return None
 
 
+# --- lane QC grades (backtest_qc battery, compact form) ---------------
+# lesson-d938ec42649b institutionalized into the daily scoreboard:
+# every lane with a trade ledger gets a qc verdict so edge decay /
+# mirages / cost-fragility surface in the digest, not just in ad-hoc
+# audits. Lanes without trade ledgers (prediction-level: gold
+# variants, set-screen, dr80) show "—" — QC applies to trade P&L.
+QC_INDEX = HERE.parent / "data" / "set50.csv"
+QC_LANES = {"set-trails": (TRAIL_TRADES, LANE_TRAIL_VARIANT)}
+QC_MIN_TRADES = 30
+
+
+def _qc_regime():
+    """[(date, idx_above_sma200)] from the SET50 benchmark CSV."""
+    try:
+        import csv
+        pts = []
+        with open(QC_INDEX) as f:
+            for r in csv.DictReader(f):
+                pts.append((r["date"], float(r["close"])))
+        pts.sort()
+        closes = [c for _, c in pts]
+        out = []
+        for i, (d, c) in enumerate(pts):
+            if i >= 199:
+                out.append((d, c > sum(closes[i - 199:i + 1]) / 200))
+        return out
+    except Exception:
+        return []
+
+
+def _qc_era(entry):
+    try:
+        y = int(str(entry)[:4])
+    except Exception:
+        return "unknown"
+    return ("<=2005" if y <= 2005 else "2006-15" if y <= 2015
+            else "2016-25" if y <= 2025 else "2026+")
+
+
+def _lane_qc():
+    """QC verdict per lane from its trade ledger (stdlib-only)."""
+    import bisect
+    reg = _qc_regime()
+    reg_dates = [d for d, _ in reg]
+
+    def regime(d):
+        i = bisect.bisect_right(reg_dates, d) - 1
+        return reg[i][1] if i >= 0 else None
+
+    out = {}
+    for lane, (path, variant) in QC_LANES.items():
+        try:
+            rows = [json.loads(l) for l in
+                    path.read_text().splitlines() if l.strip()]
+        except Exception:
+            continue
+        ts = [r for r in rows if not r.get("open")
+              and r.get("variant") == variant
+              and r.get("ret_net_pct") is not None]
+        if len(ts) < QC_MIN_TRADES:
+            out[lane] = {"verdict": "thin", "n": len(ts)}
+            continue
+        net = sorted(float(r["ret_net_pct"]) for r in ts)
+        gross = [float(r.get("ret_gross_pct")
+                       or r["ret_net_pct"]) for r in ts]
+        mean = sum(net) / len(net)
+        ex5 = (sum(net[:-5]) / len(net[:-5])) if len(net) > 5 else mean
+        keep5 = ex5 / mean if mean else 0.0
+        c06 = sum(g - 0.60 for g in gross) / len(gross)
+        eras = {}
+        for r in ts:
+            eras.setdefault(_qc_era(r.get("entry_date")),
+                            []).append(float(r["ret_net_pct"]))
+        era_means = {e: sum(v) / len(v) for e, v in eras.items()}
+        worst_era = min(era_means.values()) if era_means else None
+        regs = {}
+        for r in ts:
+            g = regime(str(r.get("entry_date") or "")[:10])
+            if g is not None:
+                regs.setdefault(g, []).append(float(r["ret_net_pct"]))
+        reg_means = {g: sum(v) / len(v) for g, v in regs.items()}
+        if mean <= 0:
+            verdict = "fail"
+        elif (keep5 < 0.7 or c06 <= 0
+              or (worst_era is not None and worst_era <= 0)):
+            verdict = "warn"
+        else:
+            verdict = "pass"
+        decay = (worst_era is not None and mean > 0
+                 and worst_era < 0.5 * mean)
+        out[lane] = {
+            "verdict": verdict + ("·decay" if decay else ""),
+            "n": len(ts), "mean": round(mean, 2),
+            "exbest5": round(keep5, 2), "cost06": round(c06, 2),
+            "worst_era": round(worst_era, 2)
+            if worst_era is not None else None,
+            "regimes": {("above" if g else "below"):
+                        round(m, 2) for g, m in reg_means.items()},
+        }
+    return out
+
+
 def build_lanes(preds, ress):
     """Roll predictions+resolutions+shadow ledgers+probes up to lanes."""
     res_by_key = {(r.get("prediction_id"), r.get("horizon")): r
@@ -417,6 +519,7 @@ def build_lanes(preds, ress):
     }
 
     # probes + evidence grade (§2 gates)
+    qc_map = _lane_qc()
     for lane, fname in LANE_PROBES.items():
         ps = _probe_state(fname)
         L = lanes.setdefault(lane, {"n_preds": 0,
@@ -426,6 +529,8 @@ def build_lanes(preds, ress):
                        "n_trades": ps.get("n_trades"),
                        "cash": ps.get("cash")}
                       if ps else None)
+        if lane in qc_map:
+            L["qc"] = qc_map[lane]
     for lane, L in lanes.items():
         pred_gate = (L.get("n_resolved_preds", 0) >= 30
                      and (L.get("mean_dec_bp") or -1) > 0)
@@ -568,8 +673,8 @@ def render_md(agg, theories):
               "model. Gates: probe = ≥30 resolved preds w/ mean "
               "dec.bp>0, or ≥20 closed trail trades PF>1.3.", "",
               "| lane | grade | preds | resolved | mean dec bp | "
-              "hit% | trail PF | probe eq |",
-              "|---|---|---|---|---|---|---|---|"]
+              "hit% | trail PF | probe eq | qc |",
+              "|---|---|---|---|---|---|---|---|---|"]
         for lane in sorted(agg["lanes"]):
             b = agg["lanes"][lane]
             pf = b.get("trail_pf")
@@ -591,9 +696,12 @@ def render_md(agg, theories):
             hr_s = pct(hr) if hr is not None else "—"
             nres = (f"{b.get('n_resolved_preds', 0)}/"
                     f"{b.get('n_preds', 0)}")
+            qc = b.get("qc") or {}
+            qc_s = (f"{qc.get('verdict', '?')} n={qc.get('n', 0)}"
+                    if qc else "—")
             L.append(f"| {lane} | {b.get('grade', '?')} | "
                      f"{b.get('n_preds', 0)} | {nres} | {dec_s} | "
-                     f"{hr_s} | {tr_s} | {eq_s}{pos_s} |")
+                     f"{hr_s} | {tr_s} | {eq_s}{pos_s} | {qc_s} |")
         L.append("")
     # health
     open_n = len(agg["open"])
