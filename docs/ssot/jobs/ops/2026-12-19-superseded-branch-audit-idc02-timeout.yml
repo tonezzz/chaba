@@ -1,0 +1,95 @@
+title: superseded-branch-audit timeout on idc02 — ref-count blowup (~2.5k refs on the dispatch host) exceeds 30m TimeoutStartSec; no global deadline in classifier
+
+date: 2026-12-19
+dispatch: 20261219-120412-investigate-the-timeout-failur
+card: timer-alert-idc02-superseded-branch-audit
+
+verified: |
+  - systemctl --user status superseded-branch-audit.service on idc02:
+    oneshot, TimeoutStartSec=1800, rendered from ssot.jobs.yml
+    (job timeout: 30m, on_calendar Sun *-*-* 06:30 +07, persistent).
+    Last run 2026-12-13: triggered 06:32:52, failed (Result: timeout)
+    07:02:54 — Main PID killed SIGTERM, CPU time 25m39s. Compute-bound
+    (subprocess spawn + git walks), not an IO/network hang.
+  - reports/branch-audit/ in idc02's chaba checkout was created
+    2026-12-13 06:32 and is EMPTY — the script writes latest.{json,md}
+    only after ALL repos are classified, so the kill produced zero
+    output and emit_metrics had nothing to read.
+  - User journald does NOT persist across reboots on idc02 (journal
+    --list-boots shows only boot 0 from 2026-12-17 06:06); the 12-13
+    journal is gone. Evidence chain is systemd state + CMS + repo
+    state + code, all consistent.
+  - CMS ada-cms-pages/timer-timeline-idc02 (fetched live via
+    POST /v1/get on :11027, updated 2026-12-19T04:58Z) still lists
+    `superseded-branch-audit | enabled | 12-13 07:02 | timeout | 15`
+    under currently-failed. Next fire: Sun 2026-12-20 06:32.
+  - Workload on idc02: ~/.local/share/devin-dispatch/repos.conf is
+    MISSING -> script falls back to bundled scripts/devin/
+    dispatch-repos.conf (chaba, ada-voice, ada-pi [same path as
+    ada-voice -> audited twice], sunsynk-card, mddb-fork,
+    gods-eye-view). chaba alone: 803 local branches (536 dispatch/*,
+    179 shadow/*), ~1,711 refs/remotes/origin/* heads (1,496
+    dispatch/*), 123 worktrees. `git branch -r --no-merged
+    origin/master` = 456 non-ancestor remote refs; `git branch
+    --no-merged origin/master` = 128 local; plus detached
+    dispatch-wt-* worktrees -> ~600 refs take the full content-diff
+    path, ~1,900 take the ancestry path but still cost ~4 git
+    subprocess calls each.
+  - Measured on idc02 (chaba repo): one `git merge-base
+    --is-ancestor` = 0.77s, one `git merge-tree --write-tree` =
+    0.84s. classify_ref runs is-ancestor + rev-list --count x2 +
+    git log -n50 for every ref, and for each non-ancestor ref adds
+    merge-tree plus patch_equiv_evidence (rev-list --merges +
+    rev-list + up to 200 ahead commits x commit_patch = git show +
+    git patch-id subprocess pair each). At ~1-4s/ref, ~2,500 chaba
+    refs alone exceed the 30m budget before ada-voice/mddb-fork/
+    gods-eye-view are even reached.
+  - Structural gap: scripts/ops/superseded-branch-audit.py bounds
+    ONLY build_upstream_pid_map with ctx['deadline'] (600s per repo);
+    classify_ref and the audit_repo ref loops have NO deadline, so
+    runtime scales linearly with ref count and can exceed
+    TimeoutStartSec arbitrarily.
+  - Peer comparison: the same job completed on 12-12/13 elsewhere —
+    idc03 latest.json: 532 refs, tony-dell: 829 refs, mn01: 749 refs.
+    idc02 is the dispatch executor; its chaba checkout alone audits
+    ~2,500 refs, ~3-5x any peer's whole-fleet total.
+
+diagnosis: |
+  Throughput-vs-timeout mismatch, same class as the 12-18
+  embed-lane-banks finding: the audit is O(refs) with a heavy
+  per-ref constant on a repo that has accumulated ~2.5k refs
+  (dispatch/* branches on both heads and remotes). It burned the
+  full 25m39s CPU budget making progress and was SIGTERMed mid-run.
+  Not a hang, not data loss, not a git corruption issue.
+
+  Aggravating factors:
+  - repos.conf absent on idc02 -> bundled fallback audits ada-voice
+    twice (legacy ada-pi alias) and adds gods-eye-view.
+  - All-or-nothing output: a timeout yields no latest.json and no
+    partial results, so emit_run/metrics see nothing.
+  - Workload grows monotonically: dispatch branches are only pruned
+    weekly and idc02 keeps minting them.
+
+options: |
+  A. Raise `timeout:` for superseded-branch-audit in ssot.jobs.yml
+     (30m -> 60-90m) and re-render/install on all 7 hosts — cheapest,
+     buys headroom, but runtime still grows with branch accumulation.
+  B. Add a global deadline to audit_repo/classify_ref: stop
+     classifying at e.g. 20m, mark remaining refs
+     "skipped:deadline", and write partial latest.{json,md} — makes
+     the job degrade gracefully instead of producing nothing.
+  C. Reduce the ref set: skip origin/dispatch/* heads older than the
+     prune window, or audit remote heads only when they changed since
+     last run (mtime/for-each-ref committerdate bound).
+  D. Prune the accumulated dispatch/* refs on idc02 (1,496 remote +
+     536 local) — real hygiene win but touches refs; separate card.
+  Recommended: B (structural, small diff) + A as immediate relief;
+  card D separately. C optional if B lands.
+
+decision: |
+  Read-only investigation per card spec — no system state changed on
+  idc02 (only read-only git probes; `git fetch -q origin master` was
+  already part of normal repo sync cadence). Root cause documented
+  here and on the card. Follow-up fix (deadline + partial output)
+  should be carded before the next Sunday 06:30 run or the timeout
+  will recur — and worsen as dispatch branches accumulate.
