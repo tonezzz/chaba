@@ -1,7 +1,7 @@
 id: idc03-tmp-has-no-reaper-disk-backed-but-669183
 title: idc03 /tmp has no reaper — disk-backed but hit 100% (merge-sweep leak + takeout-x/opencode stale)
 column: doing
-updated: 2026-12-19 09:07
+updated: 2026-12-19 09:08
 priority: medium
 spec: '2026-12-18 incident: idc03 /tmp (on root disk, NOT tmpfs) hit disk 100% — 85 merge-sweep-* dirs ~35G (fixed
   in card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f via in-job trap + aging sweep) plus stale /tmp/takeout-x-hdk5epin
@@ -59,6 +59,13 @@ comms:
   from: devin
   text: 'dispatch picked up — implementing option (a): adding tmp-reaper job for idc03 in ssot.jobs.yml + opencode
     pattern in tmp-reaper.py, regenerating systemd units'
+- at: 2026-12-19 09:08
+  from: devin
+  text: 'done (repo-side): option (a) implemented — fleet-shared tmp-reaper job declared for idc03 in ssot.jobs.yml
+    (commit 1a77ee073b8 on dispatch branch), tmp-reaper added to FLEET_SHARED_IDS, JOB_PATTERNS gained opencode*
+    + merge-sweep-*, systemd/generated/idc03/tmp-reaper.{service,timer} rendered, trail doc docs/ssot/jobs/infrastructure/2026-12-19-idc03-tmp-reaper.yml.
+    render-jobs --check OK (533 jobs); tmp-reaper + jobs-render-drift tests pass. NOT installed — units need jobs-units-converge
+    on idc03'
 action:
   type: dispatch
   status: running
