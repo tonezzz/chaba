@@ -1,6 +1,6 @@
 id: lab-spectral-stability-probe-set50-gold
 title: Spectral stability probe — FFT dominant periods on SET50 + gold-THB (FFT-for-trading feasibility)
-column: doing
+column: review
 updated: 2026-12-19 11:04
 brief: 'Cheap feasibility probe before any FFT-for-trading card: do dominant spectral periods exist AND are they
   stable across sub-periods? If cycles are not stable, the whole idea dies cheaply.'
@@ -22,18 +22,20 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797650726
   repo: chaba
   attempts: 2
-  result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
-    session holds the slot'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-104933-compute-periodograms-fft-power/transcript.json
+    | devin-task-20261219-104933-compute-periodograms-fft-power.service: Consumed 1min 16.162s CPU time, 221.8M
+    memory peak, 0B memory swap peak.'
   last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
     session holds the slot'
   runner: con01
   task_id: 20261219-104933-compute-periodograms-fft-power
   sweep:
     stale_running: 2026-12-19 11:04
+  verified: false
 ref: OPS-1739
 comms:
 - at: 2026-12-19 09:43
@@ -122,6 +124,13 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261219-104933-compute-periodograms-fft-power no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-19 11:04
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-104933-compute-periodograms-fft-power/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 11:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 claim:
   since: 2026-12-19 10:48
-  session: 20261219-104933-compute-periodograms-fft-power
+review_kind: verify
