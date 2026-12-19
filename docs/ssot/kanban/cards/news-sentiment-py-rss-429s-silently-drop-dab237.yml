@@ -1,7 +1,7 @@
 id: news-sentiment-py-rss-429s-silently-drop-dab237
 title: 'news_sentiment.py: RSS 429s silently drop whole sentiment days — add retry/backoff + failure alerting'
 column: doing
-updated: 2026-12-19 14:41
+updated: 2026-12-19 14:44
 brief: 'Live evidence 2026-12-19: gold-thb-usd-lab 06:30 run on tony-dell logged HTTP 429 Too Many Requests for
   ALL three assets (xau/thb/set) -> no sentiment rows written, chain continued silently. The three Google News RSS
   feeds are fetched back-to-back with zero retry; a missed day can never be backfilled (RSS snapshot). xau csv already
@@ -56,6 +56,13 @@ comms:
     (exit 0). Plan: per-asset retry (initial + 3 retries, 5/20/60s backoff + jitter), 2-5s stagger between assets
     + 1s inter-feed gap, persistent failure posts one chaba-admin warn event via scripts/ada/chaba_event.py (the
     lane watchdogs already use). CSV schema/scorer untouched.'
+- at: 2026-12-19 14:44
+  from: devin
+  text: 'DONE — commit fde7f44a718 on dispatch/25691219-143933-in-experiments-gold-thb-usd-ca (not pushed). news_sentiment.py:
+    (1) fetch_headlines_retry per asset = initial + 3 retries, 5/20/60s backoff + jitter, retries only 429/5xx/transport
+    (404+parse fail fast); (2) stagger 2-5s between assets + 1s between an asset''s feeds; (3) persistent failure
+    posts ONE chaba-admin warn event (severity=warn, requires_response) via scripts/ada/chaba_event.py + rewrites
+    data/news_sentiment_fetch_status.json sentinel'
 action:
   type: dispatch
   status: running
