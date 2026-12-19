@@ -652,6 +652,46 @@ def research_section(cards: list[dict], start, end) -> list[str]:
     return lines
 
 
+# Trading-program pulse — same narrated-digest surface. Reads the committed
+# strategy registry (program's single source for trial counts + verdicts);
+# registry-only on purpose: forward-book state isn't machine-readable yet,
+# so the pulse stays descriptive and never predicts.
+TRADING_REGISTRY = (REPO / "experiments" / "trading-strategy-eval"
+                    / "strategy-registry.json")
+
+
+def trading_pulse() -> tuple[str, list[str]]:
+    """'Trading program' pulse -> (header one-liner, body section lines).
+
+    The one-liner rides the digest header so it survives the narrator's
+    8000-char stdin cut on busy days; the section gives the CMS page the
+    full two-line context."""
+    try:
+        reg = json.loads(TRADING_REGISTRY.read_text())
+        n = ((reg.get("multiple_testing") or {}).get("trials") or {}
+             ).get("cumulative_scored_variants")
+        if n is None:
+            return "", []
+        counts: dict[str, int] = {}
+        for s in reg.get("strategies") or []:
+            st = s.get("status") or "?"
+            counts[st] = counts.get(st, 0) + 1
+        order = ("candidate", "incubate-paper", "reject", "dead", "retire")
+        bits = " / ".join(f"{counts[k]} {k}" for k in order if counts.get(k))
+        updated = (reg.get("updated") or "?")[:10]
+        incub = counts.get("incubate-paper", 0)
+        tail = (f" · {incub} book(s) in forward-OOS" if incub else "")
+        oneliner = (f"Trading eval: {n:,} scored variants · {bits} · "
+                    f"updated {updated}{tail}")
+        section = ["## Trading program", "",
+                   "- Promotion bar is DSR≥0.95 vs cumulative trials — "
+                   "in-sample is exhausted; nothing promoted, forward-OOS "
+                   "ledgers decide", ""]
+        return oneliner, section
+    except Exception:
+        return "", []
+
+
 # ----------------------------------------------------------------- render
 
 MARKET_SUMMARY = REPO / "reports" / "market-summary.json"
@@ -1005,12 +1045,16 @@ def main() -> int:
             # MDDB /v1/add occasionally drops the response AFTER the write
             # lands — treat as warn; the page is verified via get below.
             print(f"warn: CMS publish response lost ({e})", file=sys.stderr)
+        tp_line, tp_section = trading_pulse()
         comms_md = "\n".join(
             [f"# Tony ↔ Team Digest — {edition.title()}",
              "",
              f"- Generated: {now_iso()} by `scripts/report-daily-brief.py`",
-             f"- Window: {_fmt(start)} -> {_fmt(end)}",
-             ""] + comms_section(cards, start, end)
+             f"- Window: {_fmt(start)} -> {_fmt(end)}"]
+            + ([f"- {tp_line}"] if tp_line else [])
+            + ["",
+             ] + comms_section(cards, start, end)
+            + tp_section
             + research_section(cards, start, end)
             + ["_Generated file — do not hand-edit._"])
         try:
