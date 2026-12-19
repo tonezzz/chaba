@@ -1,0 +1,30 @@
+id: land-usdthb-sentiment-legs-py-per-leg-se-769d7b
+title: Land usdthb_sentiment_legs.py — per-leg sentiment join for USD/THB step analysis
+column: backlog
+updated: 2026-12-19 14:35
+brief: 'Session 2026-12-19 wired sentiment into the USD/THB leg analysis as a scratch script (.dispatch-scratch/usdthb_sentiment_legs.py
+  on tony-macbook — not durable). First run verdict: GDELT thb construct too weak for leg attribution (daily corr
+  -0.02, sent_mean ~0 on every leg) — consistent with OPS-2456 context-only verdict; live lexicon series needs ~30d
+  before re-test (~2027-01). Still worth landing the script so the join is repeatable and the live-construct re-test
+  is one command.'
+priority: low
+tags:
+- lab
+- usd-thb
+- sentiment
+- research
+spec: 'Port .dispatch-scratch/usdthb_sentiment_legs.py (or rewrite cleanly) to experiments/gold-thb-usd-causality/research/usdthb_sentiment_legs.py:
+  read canonical data/ dir (usd_thb.csv + news_sentiment_thb_hist.csv + news_sentiment_thb.csv), 2% zigzag legs,
+  per-leg sent mean/delta/n + regime rollup + lagged daily corr; keep the construct-seam handling (hist vs live
+  reported separately, never mixed). Document in docstring that GDELT-thb is context-only per OPS-2456. Done-when:
+  script committed on master, runs against tony-dell data dir, output matches the 2026-12-19 scratch run within
+  rounding.'
+ref: OPS-2678
+comms:
+- at: 2026-12-19 14:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
