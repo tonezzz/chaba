@@ -9130,6 +9130,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
     `touch ~/.config/gmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
 
+- id: gmail-netdata-digest
+  name: Netdata alert-mail digest — day/week/month/year -> email + TG, trash after digest
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 20m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/gmail-netdata-digest.py'
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-netdata-digest.py
+  note: 'Card netdata-mail-digest-lane (ref OPS-1733). Daily 06:45 drain
+    of the Archive/Monitoring/Netdata Gmail label (fed by
+    gmail-mail-watch 15m fast-file, hourly gmail-netdata-hygiene, and
+    this archive job''s ~1d SHORT_FUSE for netdata.cloud). Ingests
+    unlabeled mail (format=full, 4-threaded) into per-day stats
+    buckets, then sends deterministic digests — day (every run with
+    pending mail), week (Sun, >7d catch-up), month (1st, >40d), year
+    (Jan 1, >400d) — as counts by host / alert class / Raised->Recovered
+    transitions with repeat-alert storms collapsed. Rollups read the
+    persisted stats store, not raw mail. Delivery is BOTH
+    scripts/gmail.py mail-send to self AND board_notify tg (ada-tg-
+    relay 127.0.0.1:8911 loopback); channels tracked per cadence-window
+    so a failed channel retries without duplicating. After the day
+    digest lands: Netdata/Digested-<cad> marker labels then Trash
+    (batchModify TRASH, /trash fallback — 30d recovery). State
+    ~/.local/state/gmail-netdata-digest/state.json; OFF SWITCH:
+    `touch ~/.config/gmail-netdata-digest.off`. condition_path keeps
+    the unit inert until the script reaches the idc03 exec checkout
+    post-merge. Canonical idc03 (OPS-2274 dedup) — board_notify tg is
+    idc03-loopback only.'
+
 - id: hotmail-mail-archive
   name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
   host: idc03
