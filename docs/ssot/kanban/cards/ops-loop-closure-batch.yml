@@ -1,7 +1,7 @@
 id: ops-loop-closure-batch
 title: 'Loop-closure batch: auto-arm follow-up cards + coverage digest line + classifier kw precision'
 column: backlog
-updated: 2026-12-20 02:36
+updated: 2026-12-20 02:57
 brief: 'Three small ''close the loop'' fixes: (1) auto-filed follow-up cards must be armed or flagged needs-queue
   (OPS-2688 sat unarmed in backlog); (2) event-coverage counts into nightly digest so untested classes surface without
   asking; (3) classify_lane ''buy''->manual false-positive on ''gold-buying'' — add context/exemption for lab/research-tagged
@@ -251,7 +251,13 @@ comms:
     unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
     con01, tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-20 02:57
+  from: devin
+  text: 'DONE — all 3 fixes landed in 4584accc772 (+ outcome doc 039f9ab60fa). FIX1: /card create auto-arms from=devin
+    specced backlog cards (option a; queue:false opt-outs on the 2 devin-posting daemons; audit comm). FIX2: nightly
+    digest renders event-coverage table via event-coverage.py --json; report-ledger-nightly regenerates event-coverage.yml
+    nightly; posts on coverage_sig moves. FIX3: lane kws word-boundary + * stems in dispatch_repos.py AND vendored
+    runner-agent.py (manifest bumped); research-tag'
 ref: OPS-2729
 claim:
   since: 2026-12-20 02:27
-awaiting_action: true
