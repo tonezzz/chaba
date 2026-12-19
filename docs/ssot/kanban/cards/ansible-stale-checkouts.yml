@@ -11,14 +11,6 @@ ref: OPS-1397
 comms:
 - at: 2026-11-27 06:32
   from: devin
-  text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-88af89: idc02 chaba exec checkout is stale/dirty
-    (dirty; behind=2, ahead=0, dirty=47). How should it be brought current? No work'
-- at: 2026-11-27 06:32
-  from: devin
-  text: 'raised request idc03-chaba-exec-checkout-is-stale-dirty-632a1c: idc03 chaba exec checkout is stale/dirty
-    (dirty; behind=0, ahead=0, dirty=16). How should it be brought current? No work'
-- at: 2026-11-27 06:32
-  from: devin
   text: 'raised request mn01-chaba-exec-checkout-is-stale-dirty-738149: mn01 chaba exec checkout is stale/dirty
     (dirty; behind=2, ahead=0, dirty=150). How should it be brought current? No work'
 - at: 2026-11-27 06:32
@@ -811,6 +803,14 @@ comms:
   from: devin
   text: 'raised request tony-dell-chaba-exec-checkout-is-stale-d-40ebc3: tony-dell chaba exec checkout is stale/dirty
     (dirty; behind=19, ahead=0, dirty=35). How should it be brought current? No'
+- at: 2026-12-20 06:35
+  from: devin
+  text: 'raised request tony-macbook-chaba-exec-checkout-is-stal-68abc8: tony-macbook chaba exec checkout is stale/dirty
+    (dirty; behind=68, ahead=0, dirty=25). How should it be brought current?'
+- at: 2026-12-20 06:35
+  from: devin
+  text: 'raised request tony-omen-chaba-exec-checkout-is-stale-d-e7d95f: tony-omen chaba exec checkout is stale/dirty
+    (dirty; behind=67, ahead=0, dirty=95). How should it be brought current? No'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -2549,6 +2549,34 @@ requests:
     (recommended, reversible)
 - id: tony-dell-chaba-exec-checkout-is-stale-d-40ebc3
   ask: tony-dell chaba exec checkout is stale/dirty (dirty; behind=19, ahead=0, dirty=35). How should it be brought
+    current? No work will be destroyed.
+  status: open
+  at: 2026-12-20 06:35
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: tony-macbook-chaba-exec-checkout-is-stal-68abc8
+  ask: tony-macbook chaba exec checkout is stale/dirty (dirty; behind=68, ahead=0, dirty=25). How should it be brought
+    current? No work will be destroyed.
+  status: open
+  at: 2026-12-20 06:35
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: tony-omen-chaba-exec-checkout-is-stale-d-e7d95f
+  ask: tony-omen chaba exec checkout is stale/dirty (dirty; behind=67, ahead=0, dirty=95). How should it be brought
     current? No work will be destroyed.
   status: open
   at: 2026-12-20 06:35
