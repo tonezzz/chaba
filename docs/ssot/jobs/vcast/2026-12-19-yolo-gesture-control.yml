@@ -32,8 +32,9 @@ planning:
       file: docs/ssot/kanban/cards/rebuild-gesture-control-using-yolo-83cf4a.yml
 
 processing:
-  status: in_progress
+  status: completed
   started_at: 2026-12-19T14:33:00+07:00
+  completed_at: 2026-12-19T16:05:00+07:00
   steps:
     - id: 1
       label: Recon live state
@@ -70,8 +71,19 @@ processing:
         YOLO_HOST=127.0.0.1:8785, idle-park 60s.
     - id: 4
       label: Live deploy + verify on idc02
-      status: in_progress
-      notes: "pending — venv bootstrap, unit start, frame-inject verification, vcast-real@1 enable"
+      status: completed
+      notes: >-
+        Deployed 2026-12-19 ~14:42 +07. yolo-gesture.service active
+        (venv ~/.cache/ultralytics-yolo-venv, :8785 ok, parked=true idle —
+        no live camera uplink; detector emits on gesture-N frames).
+        vcast-real@1.service active since 14:41:44, claimed screen-1
+        attach_ms=1043. E2E verified by dispatch: hand frame uplinked as
+        gesture-1 -> bridge screen 0 -> detector {type:gesture,src:yolo,
+        conf:0.794} -> vcast:auto -> screen 1. Follow-up session
+        (2026-12-19 16:0x) re-verified: both units active, :8785 http 200,
+        input-bridge :3010 http 200, and ran the ansible apply
+        (idc02_vcast_yolo_apply=true --limit idc02) — converged the unit
+        file mode 0660->0644, re-check changed=0 (idempotent).
   decisions:
     - label: Client code in chaba despite 'unlisted vcast repository' spec line
       rationale: >-
