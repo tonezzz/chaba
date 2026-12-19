@@ -1,8 +1,8 @@
 id: ops-executor-capability-floor
 title: 'Executor-capability routing floor: repo-code specs can''t route to small executors + zero-commit retry re-routes
   up a tier'
-column: doing
-updated: 2026-12-19 16:38
+column: review
+updated: 2026-12-19 16:44
 brief: 'OPS-2658 was routed to kk_mac_local/qwen3:8b for a repo-coding task -> 1.9k tokens, zero commits. Fix at
   two points: classify-time floor + retry-time re-route.'
 priority: high
@@ -52,21 +52,22 @@ spec: 'Evidence (2026-12-19): lab-database-catalog dispatch executor=kk_mac_loca
   routing decisions.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797671805
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Failed with result ''exit-code''.
-    | devin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Consumed 3.084s CPU time over 3.684s wall
-    clock time, 172.5M memory peak.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-161729-evidence-2026-12-19-lab-databa/transcript.json
+    | devin-task-20261219-161729-evidence-2026-12-19-lab-databa.service: Consumed 5min 26.823s CPU time, 912.8M
+    memory peak, 0B memory swap peak.'
   last_failure: 'exit=1 evin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Failed with result ''exit-code''.
     | devin-task-20261219-161621-evidence-2026-12-19-lab-databa.service: Consumed 3.084s CPU time over 3.684s wall
     clock time, 172.5M memory peak.'
   runner: idc02
   task_id: 20261219-161729-evidence-2026-12-19-lab-databa
+  verified: true
 comms:
 - at: 2026-12-19 16:14
   from: chaba
@@ -133,7 +134,34 @@ comms:
     (strong signal) can never stamp kk_mac_local, both stamping doors inherit it, board-api posts floor comm; read-only/probe
     specs stay eligible via the weak-signal guard. POINT 2: merge-sweep zero-commit retry now classifies capability_mismatch
     (small executor + repo'
+- at: 2026-12-19 16:44
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-161729-evidence-2026-12-19-lab-databa/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 16:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 16:44
+  from: chaba
+  text: pushed dispatch/20261219-161729-evidence-2026-12-19-lab-databa to origin
+- at: 2026-12-19 16:44
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 16:44
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 16:44
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 16:44
+  from: chaba
+  text: auto-merged a2843439 (dispatch/20261219-161729-evidence-2026-12-19-lab-databa) → origin/master
+- at: 2026-12-19 16:44
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-161729-evidence-2026-12-19-lab-databa,
+    branch dispatch/20261219-161729-evidence-2026-12-19-lab-databa'
 ref: OPS-2691
 claim:
   since: 2026-12-19 16:16
-  session: 20261219-161729-evidence-2026-12-19-lab-databa
+review_kind: verify
