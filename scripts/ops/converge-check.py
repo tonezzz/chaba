@@ -136,6 +136,13 @@ CONVERGES = [
     # daemon-reload + enable — never restarts. Codified 2026-12-05.
     ("playbooks/idc02-jev-services.yml", "idc02",
      "idc02_jev_services_apply"),
+    # idc02-vcast-yolo-gesture.yml converges yolo-gesture.service (YOLO
+    # hand-pointer -> vcast rooms, card
+    # rebuild-gesture-control-using-yolo-83cf4a) + reports the detector
+    # venv. Copy-only + daemon-reload + enable --now on apply; the venv
+    # bootstrap is command-class (never auto-applied). Codified 2026-12-19.
+    ("playbooks/idc02-vcast-yolo-gesture.yml", "idc02",
+     "idc02_vcast_yolo_apply"),
     # jevos-service.yml converges jevos.service on idc03 (the unit whose
     # header always claimed this playbook managed it — the original was
     # never committed). Copy + daemon-reload + enable — never restarts.

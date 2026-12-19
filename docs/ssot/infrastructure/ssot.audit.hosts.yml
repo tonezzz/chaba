@@ -2901,6 +2901,32 @@ hosts:
         expected_state: active
         critical: false
         note: Headless Chromium+Playwright virtual display 7
+      - name: vcast-real@1.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "Headless Chromium+Playwright virtual display 1 (screen-1) —
+          revived 2026-12-19 for the YOLO gesture-control rebuild (card
+          rebuild-gesture-control-using-yolo-83cf4a). Page pinned to the
+          idc03 vcast front via edge.conf drop-in; display-1 camera uplink
+          is absent (headless, no webcam) so hand-pointer runs in
+          remote-cam mode fed by /apps/gesture/?engine=yolo uplinks."
+      - name: yolo-gesture.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "YOLO hand-pointer detector (hand_yolov8n.pt) — revival of
+          the retired ultralytics-yolo-ha pipeline scoped to the vcast
+          gesture lane only (card rebuild-gesture-control-using-yolo-
+          83cf4a, 2026-12-19). Pulls newest screen-0 frame from the
+          idc03 input-bridge relay (:3010, meta=1), posts {type:gesture,
+          src:yolo} into vcast rooms via POINTER_SINK=vcast:auto; detector
+          HTTP on 127.0.0.1:8785. Unit codified in
+          ansible/playbooks/idc02-vcast-yolo-gesture.yml; camwall/HA YOLO
+          surfaces stay retired (docs/kb/retired-apps/computer-vision-
+          yolo.md)."
       - name: playlived.service
         type: service
         scope: user

@@ -1,0 +1,131 @@
+---
+# idc02-vcast-yolo-gesture.yml — codify the YOLO hand-pointer gesture
+# detector on idc02 (card rebuild-gesture-control-using-yolo-83cf4a,
+# 2026-12-19 — revival of the retired experiments/ultralytics-yolo-ha
+# pipeline for the vcast gesture lane only; camwall/HA YOLO surfaces stay
+# retired per docs/kb/retired-apps/computer-vision-yolo.md).
+#
+# What it converges:
+#   * ~/.config/systemd/user/yolo-gesture.service  (unit file below)
+#   * ~/.cache/ultralytics-yolo-venv               (one-time pip bootstrap,
+#     mirrors experiments/ultralytics-yolo-ha/run.sh — CPU torch wheel)
+#
+# The detector pulls the newest screen-0 frame from the input-bridge
+# relay (idc03 :3010, meta=1 envelope), runs hand_yolov8n.pt, and posts
+# {type:"gesture",src:"yolo",x,y,...} into the target vcast room via
+# POINTER_SINK=vcast:auto (token gesture-N -> screen N). Client side is
+# /apps/gesture/?engine=yolo (bare camera uplink) + vcast hand mode —
+# restored in the same card.
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   ansible-playbook playbooks/idc02-vcast-yolo-gesture.yml --limit idc02 \
+#     -e idc02_vcast_yolo_apply=true
+# (same gate shape as idc02-jev-services.yml — apply var + --limit scope;
+# registered in scripts/ops/converge-check.py CONVERGES for daily drift
+# detection + auto-apply of the copy-only changes. The venv bootstrap and
+# service start are command-class: detected but never auto-applied.)
+# Enablement only on re-runs — a changed unit file does NOT restart a
+# running service; restart manually or let Restart=on-failure pick it up.
+
+- name: idc02 vcast YOLO gesture — converge unit + detector venv
+  hosts: idc02
+  gather_facts: false
+  become: false
+
+  vars:
+    idc02_vcast_yolo_apply: false
+    yolo_gesture_units_src: "{{ playbook_dir }}/../files/idc02/user-units"
+    yolo_gesture_unit_dest: /home/tony/.config/systemd/user
+    yolo_gesture_unit_files:
+      - yolo-gesture.service
+    yolo_gesture_venv: /home/tony/.cache/ultralytics-yolo-venv
+    yolo_gesture_workdir: /home/tony/CascadeProjects/chaba/experiments/ultralytics-yolo-ha
+
+  tasks:
+    - name: Scope guard — apply requires --limit idc02
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc02'
+          - (not (idc02_vcast_yolo_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit idc02; apply additionally requires
+          -e idc02_vcast_yolo_apply=true.
+
+    - name: Check detector venv + experiment checkout present
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ yolo_gesture_venv }}/bin/python"
+        - "{{ yolo_gesture_workdir }}/server.py"
+        - "{{ yolo_gesture_workdir }}/hand_yolov8n.pt"
+      register: yolo_gesture_paths
+
+    - name: Report missing prerequisites
+      ansible.builtin.debug:
+        msg: >-
+          MISSING {{ item.item }} — the chaba checkout on idc02 must be
+          repo-synced (fleet-repo-sync) before the detector can run.
+      loop: "{{ yolo_gesture_paths.results }}"
+      when: not item.stat.exists
+
+    - name: Bootstrap detector venv (apply only, one-time ~2GB pip pull)
+      ansible.builtin.shell: |
+        set -e
+        VENV="{{ yolo_gesture_venv }}"
+        if [ ! -d "$VENV" ]; then
+          python3 -m venv --system-site-packages "$VENV"
+        fi
+        "$VENV/bin/pip" install --upgrade pip
+        "$VENV/bin/pip" install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.14.0+cpu torchvision
+        "$VENV/bin/pip" install --no-deps ultralytics ultralytics-thop
+        "$VENV/bin/pip" install websockets==16.1.1
+      args:
+        executable: /bin/bash
+      when:
+        - idc02_vcast_yolo_apply | bool
+        - not (yolo_gesture_paths.results[0].stat.exists | default(false))
+      tags: [venv]
+
+    - name: Install yolo-gesture user unit file
+      ansible.builtin.copy:
+        src: "{{ yolo_gesture_units_src }}/{{ item }}"
+        dest: "{{ yolo_gesture_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ yolo_gesture_unit_files }}"
+      register: yolo_gesture_copies
+      tags: [units]
+
+    - name: Reload user systemd when files changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: >-
+        (yolo_gesture_copies.results | default([]) | selectattr('changed')
+         | list | length > 0)
+      tags: [units]
+
+    - name: Enable + start yolo-gesture (apply only)
+      ansible.builtin.command: >-
+        systemctl --user enable --now yolo-gesture.service
+      changed_when: true
+      failed_when: false
+      when: idc02_vcast_yolo_apply | bool
+      tags: [enable]
+
+    - name: Report detector state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled yolo-gesture.service 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active yolo-gesture.service 2>/dev/null
+        printf ' / '
+        curl -s -m 5 http://127.0.0.1:8785/ | head -c 300
+      register: yolo_gesture_state
+      changed_when: false
+      failed_when: false
+      tags: [report]
+
+    - name: Show detector state
+      ansible.builtin.debug:
+        msg: "{{ yolo_gesture_state.stdout_lines | default([]) | join(' ') }}"
+      tags: [report]
