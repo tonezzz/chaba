@@ -1,7 +1,7 @@
 id: board-api-wedge-watchdog-v2
 title: board-api wedge watchdog — probe /health, comms alert after N failures
-column: doing
-updated: 2026-12-20 01:08
+column: review
+updated: 2026-12-20 01:18
 brief: board-api is THE write door (cards/lessons/reports/inbox/publish) on idc03 with no health watchdog of its
   own — mddb has wedge-watchdog, board-api doesn't. A silent stall freezes the whole mutation surface. (Re-file
   of AUD-2763 — program slug chaba-ops was unregistered.)
@@ -27,11 +27,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797689016
   runner: tony-omen
   attempts: 1
   task_id: 20261220-005832-context-board-api-service-on-i
+  result: 'exit=0 are/devin-dispatch/tasks/20261220-005832-context-board-api-service-on-i/transcript.json | devin-task-20261220-005832-context-board-api-service-on-i.service:
+    Consumed 2min 37.281s CPU time over 9min 45.849s wall clock time, 1.3G memory peak.'
+  verified: true
 ref: AUD-2765
 comms:
 - at: 2026-12-19 21:03
@@ -100,6 +103,33 @@ comms:
     spool fallback for hard-down); job declared in ssot.jobs.yml + rendered units committed; timer ACTIVE on idc03
     (service skips via ConditionPathExists until merge pulls the script); live forced-failure verified: exactly
     1 alert + 1 resolve. Deliverables: dispatc'
+- at: 2026-12-20 01:18
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261220-005832-context-board-api-service-on-i/transcript.json
+    | devin-task-20261220-005'
+- at: 2026-12-20 01:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 01:18
+  from: chaba
+  text: pushed dispatch/20261220-005832-context-board-api-service-on-i to origin
+- at: 2026-12-20 01:18
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 01:18
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 01:18
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 01:18
+  from: chaba
+  text: auto-merged 5d261b59 (dispatch/20261220-005832-context-board-api-service-on-i) → origin/master
+- at: 2026-12-20 01:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-005832-context-board-api-service-on-i,
+    branch dispatch/20261220-005832-context-board-api-service-on-i'
 claim:
   since: 2026-12-20 00:57
-  session: 20261220-005832-context-board-api-service-on-i
+review_kind: verify
