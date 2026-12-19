@@ -1,7 +1,7 @@
 id: devin-lane-adaptive-cap
 title: 'Devin lane: adaptive effective cap — decay on rate-limit brake, recover on clean hours'
-column: doing
-updated: 2026-12-19 16:40
+column: review
+updated: 2026-12-19 16:45
 brief: 'Today (2026-12-18, cap=3 trial): rate-limit handling is binary — /brake arms a fleet hold (effective cap
   0) until expiry, then cap snaps back to the static BOARD_API_DEVIN_CAP. When quota is still tight this causes
   claim->limit->hold->release churn: each cycle burns a half-started dispatch and extends the outage. Desired: persistent
@@ -20,12 +20,15 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797666307
   runner: tony-dell
   repo: chaba
   attempts: 1
   task_id: 25691219-163037-in-scripts-board-board-api-py-
+  result: 'exit=0 opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691219-163037-in-scripts-board-board-api-py-.service:
+    Consumed 6min 24.256s CPU time over 9min 37.464s wall clock time, 1.3G memory peak, 716.3M memory swap peak.'
+  verified: true
 ref: DEV-0096
 comms:
 - at: 2026-12-18 14:41
@@ -96,6 +99,32 @@ comms:
   text: 'DONE: commit 0d437b772f5 on dispatch/25691219-163037-in-scripts-board-board-api-py-. effective_cap decays
     per NEW brake window (floor 1), +1/clean-hour recovery after BOARD_API_DEVIN_CAP_DECAY_S (5h default), exposed
     in /devin-lane status. Tests: 24 lane-gate + 305 related board tests green. Outcome doc + job trail committed.'
+- at: 2026-12-19 16:45
+  from: tony-dell
+  text: 'finished (ok): exit=0 opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691219-163037-in-scripts-board-boar'
+- at: 2026-12-19 16:45
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 16:45
+  from: chaba
+  text: pushed dispatch/25691219-163037-in-scripts-board-board-api-py- to origin
+- at: 2026-12-19 16:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 16:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 16:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 16:45
+  from: chaba
+  text: auto-merged df204181 (dispatch/25691219-163037-in-scripts-board-board-api-py-) → origin/master
+- at: 2026-12-19 16:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-163037-in-scripts-board-board-api-py-,
+    branch dispatch/25691219-163037-in-scripts-board-board-api-py-'
 claim:
   since: 2026-12-19 16:30
-  session: 25691219-163037-in-scripts-board-board-api-py-
+review_kind: verify
