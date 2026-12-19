@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: backlog
-updated: 2026-12-19 18:46
+updated: 2026-12-19 18:55
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -110,6 +110,13 @@ comms:
 - at: 2026-12-19 18:46
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:55
+  from: devin
+  text: 'THIRD LAYER FOUND + CLOSED: the ssot.jobs.yml fixes had also never reached the RENDERED manifests — systemd/generated/*/opencode-models-sync.service
+    still carried idc03 paths, so the 18:37 idc02 run failed on stale unit even with correct YAML. Commits 06b6dafa2f1
+    + 62d7b1bbb37 re-rendered all 5 host manifests + jobs.{con01,mn01} catalogs; jobs-render-drift --repo-only now
+    0 fail; jobs-units-converge applied fleet-wide (idc02 54, idc03 178, con01 32, tony-dell 163, tony-omen 84 timers
+    — all 0 pro'
 action:
   type: dispatch
   status: queued
