@@ -72,6 +72,10 @@ Subcommands:
     heartbeat <job_id>      freshness marker for supervised jobs
     record <metric.json>    append a metric record to the ledger
     metrics [--stage S]     aggregate report from the ledger
+    doctor [job.yaml ...]   resolve every job model through the three
+                            registration hops (gateway model_list,
+                            virtual-key allowlist, opencode provider
+                            map) and name the first broken leg
 """
 from __future__ import annotations
 
@@ -81,10 +85,14 @@ import importlib.util
 import json
 import math
 import os
+import re
 import shutil
 import statistics
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -1176,6 +1184,400 @@ def restore_stage(stage: str, review_path: Path) -> dict:
             "history": st["history"][-1]}
 
 
+# ------------------------------------------------------ model route doctor
+#
+# ops-lane-model-registration-sync (OPS-1745): a litellm/* model only
+# works when THREE hand-maintained registries agree —
+#   1. gateway model_list deployment — live ~/.config/litellm/config.yaml
+#      on idc02 (the repo copy stacks/idc02/litellm/config.yaml is only a
+#      mirror; verify-litellm-gateway.yml gates repo==live)
+#   2. the virtual key's `models` allowlist (/key/update; /v1/models
+#      cannot see it — the 2026-12-19 BENCH-key 403 on gemini-*-free)
+#   3. providers.litellm.models in the exec host's
+#      ~/.config/opencode/opencode.json (missing or-claude-haiku-5.5 ->
+#      provider.no-route inside arm worktrees, epoch-14)
+# `doctor` resolves every model referenced by evals/opencode-lane/jobs/*
+# through those hops and names the first broken leg; `s0-run` runs the
+# same check for its own model before spending a fixture arm.
+#
+# Legs are reported in CALL-PATH order — opencode provider map, then
+# gateway model_list, then key allowlist — so first_broken_leg is the
+# earliest point where the run would die, not the card's edit order.
+
+LITELLM_REPO_CONFIG = REPO / "stacks" / "idc02" / "litellm" / "config.yaml"
+LITELLM_LIVE_CONFIG = Path.home() / ".config" / "litellm" / "config.yaml"
+OPENCODE_USER_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
+
+# probe failure kinds, worst-first for reporting
+_PROBE_KIND_RANK = ["key_model_access_denied", "no_route", "key_auth",
+                    "quota", "upstream", "unreachable", "error"]
+
+
+def litellm_config_source(explicit: str = "") -> tuple:
+    """-> (path|None, label). Live ~/.config file wins (correct when the
+    check runs on idc02); the repo mirror is the fallback and can drift —
+    verify-litellm-gateway.yml is the repo==live gate."""
+    if explicit:
+        return Path(explicit).expanduser(), "explicit"
+    env = os.environ.get("LITELLM_CONFIG", "")
+    if env:
+        return Path(env).expanduser(), "env:LITELLM_CONFIG"
+    if LITELLM_LIVE_CONFIG.is_file():
+        return LITELLM_LIVE_CONFIG, "live:~/.config/litellm/config.yaml"
+    if LITELLM_REPO_CONFIG.is_file():
+        return LITELLM_REPO_CONFIG, "repo:stacks/idc02/litellm/config.yaml"
+    return None, "absent"
+
+
+def _model_names_from_litellm_config(path: Path) -> set:
+    """model_name set from a litellm config.yaml. Scans only the
+    model_list: section — router_settings fallbacks use `model:` keys and
+    later sections carry none, so a top-level-key boundary is enough and
+    keeps this dependency-free."""
+    names = set()
+    in_list = False
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return names
+    for line in lines:
+        if re.match(r"^[A-Za-z_]", line):      # top-level key
+            in_list = line.startswith("model_list:")
+            continue
+        if in_list:
+            m = re.search(r"model_name:\s*[\"']?([^\"'\s#]+)", line)
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def _gateway_route_leg(mid: str, litellm_config: str = "") -> dict:
+    path, label = litellm_config_source(litellm_config)
+    if path is None:
+        return {"status": "unverified",
+                "detail": f"no litellm config found ({label})"}
+    names = _model_names_from_litellm_config(path)
+    if not names:
+        return {"status": "unverified",
+                "detail": f"{label}: no model_name entries parsed"}
+    if mid in names:
+        return {"status": "ok",
+                "detail": f"{label}: {len(names)} model_names deployed",
+                "source": str(path), "deployed": len(names)}
+    return {"status": "broken", "kind": "model_name_absent",
+            "detail": f"{mid} not in model_list ({label}, "
+                      f"{len(names)} names)",
+            "source": str(path)}
+
+
+def _opencode_provider_models(path: Path, provider: str) -> dict:
+    """Provider block probe for an opencode.json — same schema rules as
+    sync-opencode-models.provider_map: v2 `providers` wins over legacy
+    `provider`."""
+    try:
+        cfg = json.loads(path.read_text())
+    except FileNotFoundError:
+        return {"file": "absent", "provider": "absent", "models": set(),
+                "has_models_key": False, "detail": f"{path} absent"}
+    except (OSError, ValueError) as e:
+        return {"file": "unreadable", "provider": "absent",
+                "models": set(), "has_models_key": False,
+                "detail": f"{path}: {type(e).__name__}"}
+    blk, schema = None, None
+    v2 = (cfg.get("providers") or {}).get(provider)
+    if isinstance(v2, dict):
+        blk, schema = v2, "providers"
+    else:
+        leg = (cfg.get("provider") or {}).get(provider)
+        if isinstance(leg, dict):
+            blk, schema = leg, "provider"
+    if blk is None:
+        return {"file": "ok", "provider": "absent", "models": set(),
+                "has_models_key": False,
+                "detail": f"no providers.{provider} block"}
+    models = blk.get("models")
+    names = set(models) if isinstance(models, (dict, list)) else set()
+    settings = blk.get("settings") or blk.get("options") or {}
+    base = settings.get("baseURL") or settings.get("baseUrl") \
+        if isinstance(settings, dict) else None
+    return {"file": "ok", "provider": "ok", "models": names,
+            "has_models_key": "models" in blk, "schema": schema,
+            "base_url": str(base or ""),
+            "detail": f"{schema}.{provider} ({len(names)} models)"}
+
+
+def _opencode_map_leg(mid: str, opencode_path: str = "") -> dict:
+    path = Path(opencode_path).expanduser() if opencode_path \
+        else OPENCODE_USER_CONFIG
+    p = _opencode_provider_models(path, "litellm")
+    if p["file"] == "absent":
+        return {"status": "unverified", "detail": p["detail"]}
+    if p["file"] == "unreadable":
+        return {"status": "broken", "kind": "opencode_config_unreadable",
+                "detail": p["detail"]}
+    if p["provider"] == "absent":
+        return {"status": "broken", "kind": "provider_block_absent",
+                "detail": p["detail"]}
+    if not p.get("base_url"):
+        return {"status": "broken", "kind": "provider.no-base-url",
+                "detail": "providers.litellm has no "
+                          "settings/options.baseURL"}
+    if not p["has_models_key"] or not p["models"]:
+        # model_route_probe treats an empty map as pass-through — opencode
+        # may still resolve via models.dev, so this is unverifiable
+        # statically rather than proven broken
+        return {"status": "unverified",
+                "detail": "providers.litellm.models empty/absent — "
+                          "opencode may resolve via models.dev"}
+    if mid in p["models"]:
+        return {"status": "ok",
+                "detail": f"{p['schema']}.litellm.models ({len(p['models'])} entries)"}
+    return {"status": "broken", "kind": "provider.no-route",
+            "detail": f"{mid} absent from providers.litellm.models "
+                      f"({len(p['models'])} entries)",
+            "config": str(path)}
+
+
+def _litellm_chat_probe(key: str, mid: str,
+                        timeout: int = 15) -> dict:
+    """One max_tokens=1 chat completion — the only check that sees the
+    virtual-key models allowlist (/v1/models cannot; the 2026-12-19
+    BENCH-key 403 on gemini-*-free proved it)."""
+    payload = json.dumps({
+        "model": mid,
+        "messages": [{"role": "user", "content": "."}],
+        "max_tokens": 1, "stream": False}).encode()
+    req = urllib.request.Request(
+        shadow_eval.LITELLM_BASE + "/v1/chat/completions", data=payload,
+        headers={"Authorization": f"Bearer {key}",
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            r.read(256)
+            return {"ok": True, "http": r.status}
+    except urllib.error.HTTPError as e:
+        snippet = ""
+        try:
+            snippet = e.read(400).decode("utf-8", "replace")
+        except Exception:
+            pass
+        low = snippet.lower()
+        if e.code == 401:
+            kind = "key_auth"
+        elif e.code == 403:
+            kind = "key_model_access_denied" if (
+                "model" in low and ("access" in low or "allow" in low
+                                    or "denied" in low or "authoriz" in low)
+            ) else "key_auth"
+        elif e.code == 404:
+            kind = "no_route"
+        elif e.code in (402, 429):
+            kind = "quota"
+        else:
+            kind = "upstream"
+        return {"ok": False, "http": e.code, "kind": kind,
+                "detail": snippet[:160]}
+    except Exception as e:
+        return {"ok": False, "http": None, "kind": "unreachable",
+                "detail": f"{type(e).__name__}: {e}"[:160]}
+
+
+def _key_allowlist_info(key: str, mid: str,
+                        timeout: int = 15) -> dict:
+    """GET /key/info?key=<vk> self-query — returns the key's own metadata
+    including the `models` allowlist when the proxy exposes it. Static
+    leg-2 check that needs no master key."""
+    url = (shadow_eval.LITELLM_BASE + "/key/info?key=" +
+           urllib.parse.quote(key, safe=""))
+    req = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return {"status": "unknown", "detail": f"key/info HTTP {e.code}"}
+    except Exception as e:
+        return {"status": "unknown",
+                "detail": f"key/info {type(e).__name__}"}
+    info = d.get("info") if isinstance(d, dict) else None
+    if not isinstance(info, dict):
+        info = d if isinstance(d, dict) else {}
+    if "models" not in info:
+        return {"status": "unknown",
+                "detail": "key/info response has no models field"}
+    models = info.get("models")
+    if models is None or models in ([], {}, "", "()", "{}"):
+        return {"status": "allow", "detail": "unrestricted (models empty)"}
+    if isinstance(models, str):
+        try:
+            models = json.loads(models)
+        except Exception:
+            models = [x.strip().strip("{}()\"'")
+                      for x in models.split(",") if x.strip()]
+    if isinstance(models, dict):
+        models = list(models)
+    if not isinstance(models, list):
+        return {"status": "unknown",
+                "detail": f"models field type {type(models).__name__}"}
+    if mid in models:
+        return {"status": "allow",
+                "detail": f"allowlisted ({len(models)} models)"}
+    return {"status": "deny",
+            "detail": f"not in allowlist ({len(models)} models)"}
+
+
+def _key_allowlist_static(mid: str, timeout: int = 15) -> dict:
+    """Leg 2 without live probes: ask each lane key candidate (same
+    preference order shadow_eval.bench_key uses) whether its models
+    allowlist covers mid. 'allow' on ANY candidate is enough — runtime
+    key selection walks the same list."""
+    cands = shadow_eval.bench_key_candidates()
+    if not cands:
+        return {"status": "unverified",
+                "detail": "no litellm key candidates on this host",
+                "kind": "no_key_material"}
+    results = []
+    for label, key in cands:
+        r = _key_allowlist_info(key, mid, timeout)
+        results.append({"key": label, **r})
+        if r["status"] == "allow":
+            return {"status": "ok", "via": label,
+                    "detail": r.get("detail", ""), "keys": results}
+    if any(r["status"] == "deny" for r in results):
+        return {"status": "broken", "kind": "key_model_access_denied",
+                "detail": "no lane key allowlists the model",
+                "keys": results}
+    return {"status": "unverified",
+            "detail": "key/info inconclusive for all candidates",
+            "keys": results}
+
+
+def _key_allowlist_probe(mid: str, timeout: int = 15) -> dict:
+    """Leg 2 with live proof: chat-probe each lane key candidate in
+    runtime preference order; the first success is the key the run would
+    use (same selection as bench_key(model=...))."""
+    cands = shadow_eval.bench_key_candidates()
+    if not cands:
+        return {"status": "unverified",
+                "detail": "no litellm key candidates on this host",
+                "kind": "no_key_material"}
+    tried = []
+    for label, key in cands:
+        r = _litellm_chat_probe(key, mid, timeout)
+        tried.append({"key": label, "http": r.get("http"),
+                      "kind": r.get("kind") or ("ok" if r.get("ok")
+                                                else "error")})
+        if r.get("ok"):
+            return {"status": "ok", "via": label,
+                    "detail": "chat probe passed", "tried": tried}
+    kinds = [t["kind"] for t in tried]
+    if all(k in ("unreachable",) for k in kinds):
+        return {"status": "unverified", "kind": "unreachable",
+                "detail": "gateway unreachable for every key",
+                "tried": tried}
+    kind = next((k for k in _PROBE_KIND_RANK if k in kinds), "error")
+    return {"status": "broken", "kind": kind,
+            "detail": f"all {len(tried)} key candidates failed "
+                      f"(worst: {kind})", "tried": tried}
+
+
+def resolve_model_route(model_ref, *, probe: bool = False,
+                        litellm_config: str = "",
+                        opencode_path: str = "",
+                        timeout: int = 15) -> dict:
+    """Resolve one `provider/model` ref through the lane's three
+    registration hops. Legs report in call-path order (opencode map ->
+    gateway route -> key allowlist); first_broken_leg is the earliest
+    confirmed break, None when every leg is ok/unverified."""
+    ref = str(model_ref or "").strip()
+    out = {"ref": ref, "provider": "", "mid": "", "legs": {},
+           "first_broken_leg": None, "status": "skip"}
+    if not ref:
+        out["detail"] = "empty model ref"
+        return out
+    provider, _, mid = ref.partition("/")
+    if not mid:
+        provider, mid = "", ref
+    out["provider"], out["mid"] = provider, mid
+    if provider != "litellm":
+        out["detail"] = (f"non-litellm provider "
+                         f"{provider or '(bare)'} — outside the "
+                         "3-hop chain")
+        return out
+    legs = {
+        "opencode_map": _opencode_map_leg(mid, opencode_path),
+        "gateway_route": _gateway_route_leg(mid, litellm_config),
+        "key_allowlist": (_key_allowlist_probe(mid, timeout) if probe
+                          else _key_allowlist_static(mid, timeout)),
+    }
+    out["legs"] = legs
+    for name in ("opencode_map", "gateway_route", "key_allowlist"):
+        if legs[name].get("status") == "broken":
+            out["first_broken_leg"] = name
+            break
+    statuses = [l.get("status") for l in legs.values()]
+    out["status"] = ("broken" if "broken" in statuses
+                     else "ok" if all(s == "ok" for s in statuses)
+                     else "unverified")
+    return out
+
+
+def doctor_report(job_paths, *, probe: bool = False,
+                  litellm_config: str = "", opencode_path: str = "",
+                  timeout: int = 15) -> dict:
+    """Sweep envelopes -> per-model 3-hop route resolution, deduped by
+    model ref with the referencing job ids attached."""
+    envelopes, errors = [], []
+    for p in job_paths:
+        try:
+            envelopes.append(load_envelope(Path(p)))
+        except SystemExit as e:
+            errors.append({"job": str(p), "error": str(e)})
+        except Exception as e:
+            errors.append({"job": str(p),
+                           "error": f"{type(e).__name__}: {e}"})
+    by_model = {}
+    for env in envelopes:
+        ref = str(env.get("model") or "").strip()
+        if not ref:
+            continue
+        jid = str(env.get("id") or env.get("_path") or "?")
+        by_model.setdefault(ref, set()).add(jid)
+    routes = {}
+    for ref in sorted(by_model):
+        r = resolve_model_route(ref, probe=probe,
+                                litellm_config=litellm_config,
+                                opencode_path=opencode_path,
+                                timeout=timeout)
+        r["jobs"] = sorted(by_model[ref])
+        routes[ref] = r
+    counts = {"ok": 0, "broken": 0, "unverified": 0, "skip": 0}
+    for r in routes.values():
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"ok": not errors and counts["broken"] == 0,
+            "host": os.uname().nodename, "at": now_iso(),
+            "probe": bool(probe), "jobs": len(envelopes),
+            "model_refs": len(routes), "counts": counts,
+            "errors": errors, "routes": routes}
+
+
+def cmd_doctor(args) -> int:
+    if args.job:
+        paths = [Path(j) for j in args.job]
+    else:
+        paths = sorted(JOBS.glob("*.yaml")) + sorted(JOBS.glob("*.yml"))
+    rep = doctor_report(paths, probe=args.probe,
+                        litellm_config=args.litellm_config,
+                        opencode_path=args.opencode,
+                        timeout=args.timeout)
+    print(json.dumps(rep, indent=1))
+    if rep["errors"] or rep["counts"].get("broken"):
+        return 1
+    if args.strict and rep["counts"].get("unverified"):
+        return 1
+    return 0
+
+
 # ----------------------------------------------------------------- s0
 
 def _count_denied(rec: dict, env: dict) -> int:
@@ -1216,6 +1618,29 @@ def cmd_s0(args):
             record_metric(m)
         print(json.dumps(dec, indent=1))
         return 2
+
+    # ops-lane-model-registration-sync: prove the opencode arm's model
+    # resolves through all three registration hops before spending a
+    # fixture run — provider.no-route / key-allowlist 403 deaths used to
+    # burn whole epochs (2026-12-19). probe=True makes the key leg a real
+    # 1-token chat call per candidate, the same selection bench_key()
+    # makes at run time. unverified counts as a denial here: a route the
+    # gate cannot prove is not a route worth burning quota on.
+    if "opencode" in arms:
+        route = resolve_model_route(env.get("model") or "",
+                                    probe=True)
+        if route["status"] not in ("ok", "skip"):
+            leg = route["legs"].get(route["first_broken_leg"] or "") or {}
+            reason = (f"model_route:{route['first_broken_leg'] or route['status']}:"
+                      f"{leg.get('kind') or leg.get('status')}:"
+                      f"{str(leg.get('detail') or '')[:160]}")
+            for arm in arms:
+                m = new_metric(env, arm)
+                m["failure_reason"] = reason
+                record_metric(m)
+            print(json.dumps({"admit": True, "model_route": route},
+                             indent=1))
+            return 2
 
     run_id = args.run_id or datetime.now().strftime("s0-%Y%m%d-%H%M%S")
     t_queue = time.time()
@@ -1360,6 +1785,26 @@ def main():
     sp.add_argument("delta", type=int)
     sp.add_argument("--reason", required=True)
 
+    sp = sub.add_parser("doctor")
+    sp.add_argument("job", nargs="*",
+                    help="envelope path(s); default: every "
+                         "evals/opencode-lane/jobs/*.{yaml,yml}")
+    sp.add_argument("--probe", action="store_true",
+                    help="prove the key leg with 1-token chat calls "
+                         "(the only check that sees virtual-key "
+                         "allowlists)")
+    sp.add_argument("--litellm-config", default="",
+                    help="litellm config.yaml for the gateway "
+                         "model_list leg (default: live "
+                         "~/.config/litellm/config.yaml, else the "
+                         "repo mirror)")
+    sp.add_argument("--opencode", default="",
+                    help="opencode.json for the provider-map leg "
+                         "(default: ~/.config/opencode/opencode.json)")
+    sp.add_argument("--timeout", type=int, default=15)
+    sp.add_argument("--strict", action="store_true",
+                    help="unverified legs also fail the check")
+
     args = ap.parse_args()
 
     if args.cmd == "lint":
@@ -1468,6 +1913,8 @@ def main():
         return 0
     if args.cmd == "quota-correct":
         return cmd_quota_correct(args)
+    if args.cmd == "doctor":
+        return cmd_doctor(args)
     return 0
 
 

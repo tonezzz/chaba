@@ -1,0 +1,76 @@
+title: "lane model-route doctor — 3-hop registration check for litellm/* lane models (ops-lane-model-registration-sync)"
+date: 2026-12-19
+card: ops-lane-model-registration-sync
+ref: OPS lane, model registration drift
+session: "devin-dispatch 20261219-141513 on tony-omen (worktree dispatch-wt-20261219-141513-adding-a-model-for-lane-use-re)"
+status: done — code + tests + docs committed on dispatch branch; no live-state changes (doctor is read-only; --probe spends ~1 token/key/model)
+
+problem:
+  symptom: >-
+    Adding a model for lane use requires editing THREE independent
+    hand-maintained registries; missing any one fails deep inside a
+    run, after quota/epochs are spent. Two multi-epoch debugging
+    sessions on 2026-12-19 traced to legs 2 and 3.
+  registries:
+    - "gateway model_list — live ~/.config/litellm/config.yaml on idc02 (NOT the repo mirror stacks/idc02/litellm/config.yaml)"
+    - "virtual-key models allowlist — per-key, via /key/update; /v1/models returns a per-key-filtered view so it cannot prove fleet truth (BENCH key silently 403'd on gemini-*-free 2026-12-19)"
+    - "opencode providers.litellm.models — ~/.config/opencode/opencode.json on the exec host (missing or-claude-haiku-5.5 -> provider.no-route in arm worktrees, epoch-14)"
+
+fix:
+  approach: >-
+    scripts/devnest/lane_gate.py gains a `doctor` subcommand plus a
+    resolve_model_route() engine. Every `model:` in
+    evals/opencode-lane/jobs/*.{yaml,yml} is deduped and resolved
+    through the three hops IN CALL-PATH ORDER (opencode_map ->
+    gateway_route -> key_allowlist) so first_broken_leg is where the
+    run would actually die first. Non-litellm refs (ollama/*, bare
+    names) report skip — outside the 3-hop chain.
+  legs:
+    opencode_map: >-
+      providers.litellm block + settings/options.baseURL + models-map
+      membership in the exec host's opencode.json (v2 `providers`
+      wins over legacy `provider`, same rule as
+      sync-opencode-models.provider_map). Empty/absent models map is
+      unverified, not broken — model_route_probe treats it as
+      pass-through and opencode may resolve via models.dev.
+    gateway_route: >-
+      model_name membership in the litellm config model_list: section
+      only (router_settings fallbacks use `model:` keys and must not
+      leak in). Source precedence: --litellm-config > $LITELLM_CONFIG
+      > live ~/.config/litellm/config.yaml > repo mirror
+      stacks/idc02/litellm/config.yaml.
+    key_allowlist: >-
+      static mode self-queries GET /key/info?key=<vk> per lane key
+      candidate (same preference order as shadow_eval.bench_key) —
+      allow on ANY candidate is ok because runtime key selection walks
+      the same list. --probe mode (and s0-run) upgrades to a real
+      max_tokens=1 /chat/completions per candidate — the only check
+      that sees the virtual-key models allowlist.
+  s0_run_gate: >-
+    cmd_s0 resolves env.model with probe=True after admit() and before
+    any fixture arm; a non-ok/non-skip route records a wall_s=0 denial
+    metric per arm with failure_reason=model_route:<leg>:<kind>:<detail>
+    and exits 2. unverified counts as denial — an unproven route is not
+    worth burning quota on.
+  cli: >-
+    lane_gate.py doctor [job.yaml ...] [--probe] [--litellm-config P]
+    [--opencode P] [--timeout N] [--strict]. Default sweeps all job
+    envelopes; JSON report carries per-model legs, jobs referencing
+    each ref, first_broken_leg, and ok/broken/unverified/skip counts.
+    Exit 1 on broken (or unverified with --strict) or envelope errors.
+
+found_live:
+  - "litellm/or-claude-haiku-5.5 broken at opencode_map on tony-omen — its ~/.config/opencode/opencode.json (54 models) lacks the entry. Expected: lane jobs target idc02; per-host truth is the point of the tool. Re-run doctor ON idc02 to verify the exec-host map there."
+  - "litellm/or-claude-fable-5.1 broken at key_allowlist on tony-omen — deployed + mapped, but excluded from lane-key allowlists by paid-OR spend isolation (SSOT-documented). Only relevant if an S5 job ever enables it."
+  - "p5-branch-code-disabled.yaml envelope said model: litellm/claude-fable-5.1 — not a deployed model_name anywhere (real route is or-claude-fable-5.1, matching every profile default). Fixed in this change; job is disabled so no operational impact."
+
+verify:
+  - "python3 -m pytest tests/devnest/test_lane_gate_doctor.py — 19 tests (leg ordering, config-source precedence, v1/v2 opencode schema, static+probe key paths, s0 denial shape, repo-consistency: job models ⊆ repo model_list)"
+  - "python3 -m pytest tests/devnest/test_lane_gate.py tests/devnest/test_shadow_eval.py tests/devnest/test_sync_opencode_models.py tests/devnest/test_opencode_profiles.py — 230 pass, no regressions"
+  - "python3 scripts/devnest/lane_gate.py doctor — fleet sweep on tony-omen: 38 jobs, 7 model refs, ok:4 broken:2 skip:1"
+  - "python3 scripts/devnest/lane_gate.py doctor <job> --probe — live chat-probe path verified (or-claude-haiku-5.5 key leg ok via chaba key)"
+
+notes:
+  - "/key/info self-query with the VK as Bearer returns the key's own metadata including models[] on this deployment — no master key needed for the static leg."
+  - "verify-litellm-gateway.yml is still stale post-migration (asserts idc03 paths) — known pitfall, separate card territory; doctor works around it by preferring the live idc02 file when run there."
+  - "The optional card test is implemented as RepoConsistency.test_job_models_subset_of_gateway_model_list — commit-time gate that envelope model_names exist in the repo litellm mirror."
