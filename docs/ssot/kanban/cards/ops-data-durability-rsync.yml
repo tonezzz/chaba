@@ -1,7 +1,7 @@
 id: ops-data-durability-rsync
 title: 'Data durability: nightly rsync of gitignored research datasets + gold-eval criticals to second host'
 column: doing
-updated: 2026-12-19 10:04
+updated: 2026-12-19 10:08
 brief: Price panels (102MB), news pool (16.7k), MOC series, gold_position/watch_state all single-copy gitignored
   per-host. One disk loss = hours of harvest gone. Nightly rsync to second host via ansible.
 priority: medium
@@ -44,6 +44,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-095239-evidence-chat-2026-12-19-ops-1
+  sweep:
+    stale_running: 2026-12-19 10:08
 comms:
 - at: 2026-12-19 09:17
   from: chaba
@@ -108,6 +110,10 @@ comms:
     (~1.6G) and idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}+data (~60M). Additive only, secrets deny-list,
     status.json+inbox alert. VERIFIED: dry-run 7/7 clean, full run 7/7 rc=0 (1580MiB/4min), 2nd run 5s incremental,
     sha256 spot-checks match on bo'
+- at: 2026-12-19 10:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-095239-evidence-chat-2026-12-19-ops-1 no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-1737
 claim:
   since: 2026-12-19 09:52
