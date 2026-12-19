@@ -166,6 +166,9 @@ BENCH_CSV = {
     "set-daily-gainer-ls": "set.csv",
     "vi-quality-value": None,
     "session-intraday": None,
+    # multi-leg index signal — no single benchmark; per-leg episodes
+    # score net-of-cost without a bench overlay
+    "trend-donchian-index": None,
 }
 
 # exit_reason -> (outcome class, attribution note) for the scoreboard.
@@ -176,6 +179,8 @@ ATTRIBUTION = {
                                     "unscored tombstone"),
     "missing-close": ("invalidated", "unmarkable series — data gap"),
     "regime-flip": ("regime-flip", "position flattened by regime gate"),
+    "donchian-low-break": ("signal", "signal exit per frozen "
+                                      "Donchian rules"),
 }
 
 
@@ -277,6 +282,15 @@ def regime_inputs(data_dir: Path) -> dict:
     except Exception as e:
         out["errors"].append(f"mai/usd_thb: {e}")
         out["mai"] = {}
+    try:
+        # trend-donchian-index (T4) live signal — frozen T1 Donchian
+        # state per index leg at the last EOD close (shadow_alerts'
+        # adapter owns the transition journal; this is the brief's
+        # conditioner snapshot).
+        out["donchian_index"] = sa.donchian_index_signal(data_dir)
+    except Exception as e:
+        out["errors"].append(f"donchian_index: {e}")
+        out["donchian_index"] = {}
     dates = [v.get("as_of") for v in (out.get("set") or {},
                                       out.get("mai") or {})
              if isinstance(v, dict)]
@@ -324,6 +338,23 @@ def regime_postclose(data_dir: Path, day: str) -> dict:
                 "thb_mom6m_note": "USDTHB EOD only — no intraday feed"})
         except Exception as e:
             base.setdefault("errors", []).append(f"mai postclose: {e}")
+    # Donchian index legs: overlay today's 1h-archive closes onto each
+    # leg's series and re-run the frozen state machine — the reconcile/
+    # track-time reality check for trend-donchian-index transitions.
+    try:
+        legs_ov = {}
+        for leg, tk in sa.DONCHIAN_LEG_TICKER.items():
+            px, _ = _intraday_close(intraday, tk, day)
+            if px is not None:
+                legs_ov[leg] = {"date": day, "close": px}
+        if legs_ov:
+            base["donchian_index"] = sa.donchian_index_signal(
+                data_dir, overlay=legs_ov)
+            for leg in legs_ov:
+                s = (base.get("donchian_index") or {}).get(leg) or {}
+                s["close_source"] = "set_intraday_1h"
+    except Exception as e:
+        base.setdefault("errors", []).append(f"donchian postclose: {e}")
     return base
 
 
@@ -582,6 +613,118 @@ def plan_session_intraday(defn, strat_state, regime, folded):
         ["set_intraday archive accumulating 5m/15m/1h forward"])
 
 
+def _donchian_ticker(leg: str) -> str:
+    return sa.DONCHIAN_LEG_TICKER.get(leg, leg)
+
+
+def _donchian_leg_snapshot(s: dict) -> dict:
+    """Compact per-leg conditioner snapshot for plan journal detail —
+    never the heavy trades list."""
+    lt = s.get("last_trade") or {}
+    return {"state": s.get("state"), "cell": s.get("cell"),
+            "close": s.get("close"), "as_of": s.get("as_of"),
+            "entry_trigger": s.get("entry_trigger"),
+            "exit_trigger": s.get("exit_trigger"),
+            "dist_to_channel": s.get("dist_to_channel"),
+            "entry_date": s.get("entry_date"),
+            "last_trade": ({"date": lt.get("date"),
+                            "side": lt.get("side"),
+                            "px": lt.get("px")} if lt else None)}
+
+
+def plan_trend_donchian_index(defn, strat_state, regime, folded):
+    """trend-donchian-index (T4) — first trendline God with a live
+    signal adapter (card trading-trendline-live-signal-adapters).
+
+    State comes from regime_inputs' frozen-engine snapshot
+    (sa.donchian_index_signal — trendline_eval.donchian_position
+    verbatim, full-history state machine, causal indicators). A leg
+    'transition' is self-dating: the engine's last trade landed on the
+    last evaluated close, so no dependence on shadow-alerts state."""
+    sid = defn["id"]
+    sig = regime.get("donchian_index") or {}
+    legs = {leg: s for leg, s in sig.items()
+            if isinstance(s, dict) and s.get("state") in ("flat", "long")}
+    if not legs:
+        return _plan(
+            sid, defn,
+            "monitor — Donchian signal unavailable (index CSVs missing)",
+            "n/a", "signal inputs missing", "n/a", {},
+            _open_positions(folded, sid),
+            ["check data dir has set50.csv/set100.csv/mai.csv"])
+
+    long_legs = [l for l, s in legs.items() if s["state"] == "long"]
+
+    def _fresh(leg, side):
+        lt = legs[leg].get("last_trade") or {}
+        return lt.get("side") == side and lt.get("date") == \
+            legs[leg].get("as_of")
+
+    entered = [l for l in long_legs if _fresh(l, "BUY")]
+    exited = [l for l, s in legs.items()
+              if s["state"] == "flat" and _fresh(l, "SELL")]
+
+    parts = []
+    for l in entered:
+        s = legs[l]
+        parts.append(
+            f"ENTER — {_donchian_ticker(l)} close {s.get('close')} > "
+            f"prior {s.get('entry_n')}-day high {s.get('entry_trigger')}")
+    for l in exited:
+        s = legs[l]
+        parts.append(
+            f"EXIT — {_donchian_ticker(l)} close {s.get('close')} < "
+            f"prior {s.get('exit_m')}-day low {s.get('exit_trigger')}")
+    holding = [l for l in long_legs if l not in entered]
+    if holding:
+        parts.append(
+            "LONG " + "+".join(_donchian_ticker(l) for l in holding)
+            + " — hold; 20d-low exits armed")
+    if not parts:
+        parts.append("flat — monitor")
+    elif not long_legs:
+        parts.append("all legs flat — monitor")
+    what = "; ".join(parts)
+
+    why_parts = []
+    for l, s in legs.items():
+        tk = _donchian_ticker(l)
+        if s["state"] == "long":
+            why_parts.append(
+                f"{tk} long since {s.get('entry_date') or '?'}; close "
+                f"{s.get('close')} vs 20d-low exit "
+                f"{s.get('exit_trigger')}")
+        else:
+            why_parts.append(
+                f"{tk} flat; close {s.get('close')} vs 120d-high entry "
+                f"{s.get('entry_trigger')}")
+    why = "; ".join(why_parts)
+
+    if long_legs:
+        invalidation = "; ".join(
+            f"{_donchian_ticker(l)} close < prior 20d low "
+            f"{legs[l].get('exit_trigger')} -> flat"
+            for l in long_legs)
+    else:
+        invalidation = ("n/a while all legs flat — the Donchian "
+                        "breakout IS the trigger")
+
+    cond = {"donchian_legs": {l: _donchian_leg_snapshot(s)
+                              for l, s in legs.items()}}
+    return _plan(
+        sid, defn, what, PLAN_CADENCE_WHEN["daily-close"], why,
+        invalidation, cond, _open_positions(folded, sid),
+        ["index legs are price-return signal-quality/benchmark "
+         "expressions — not independently tradable (registry)",
+         "canonical live cell n120-donchian-low-20 on all 3 legs; "
+         "scored grid n{55,120} x {low10,low20,atr3} stays in the "
+         "registry — this adapter is visibility, not a scored claim",
+         "forward holdout 2026-12-19 -> 2027-06-30 accrues by "
+         "retrospective re-score",
+         "no plan-bridge: index legs untradable + exit level is a "
+         "trailing channel, not a fixed rule"])
+
+
 # Cadence -> plain 'when' text for registry-declared rule plans
 # (plan:{cadence,gate_inputs,entry_text,exit_text,review_note}).
 PLAN_CADENCE_WHEN = {
@@ -632,6 +775,7 @@ PLAN_BUILDERS = {
     "sector-mom12-ls": plan_regime_gated_monthly,
     "vi-quality-value": plan_vi_quality_value,
     "session-intraday": plan_session_intraday,
+    "trend-donchian-index": plan_trend_donchian_index,
 }
 
 
@@ -1254,13 +1398,34 @@ def trigger_metrics(data_dir: Path, regime: dict, day: str,
     out["session-intraday"] = (
         "no daily gate — H0 research candidate; forward re-run "
         "~2027-01 is the OOS arbiter")
+
+    # trend-donchian-index: per-leg distance to the governing trigger
+    dj = regime.get("donchian_index") or {}
+    dj_parts = []
+    for leg in ("idx-set50", "idx-set100", "idx-mai"):
+        s = dj.get(leg) or {}
+        if s.get("state") not in ("flat", "long"):
+            continue
+        tk = _donchian_ticker(leg)
+        n = s.get("entry_n") or 120
+        m = s.get("exit_m") or 20
+        if s["state"] == "flat" and s.get("entry_trigger"):
+            dj_parts.append(
+                f"{tk} {_pct(s.get('dist_to_channel'))} vs {n}d-high "
+                f"{s.get('entry_trigger')}")
+        elif s["state"] == "long" and s.get("exit_trigger"):
+            dj_parts.append(
+                f"{tk} {_pct(s.get('dist_to_channel'))} vs {m}d-low "
+                f"{s.get('exit_trigger')}")
+    if dj_parts:
+        out["trend-donchian-index"] = "; ".join(dj_parts)
     return out
 
 
 def trigger_order() -> list:
     return ["_market", "sector-mom12", "sector-mom12-ls",
             "mai-dual-momentum", "vi-quality-value",
-            "session-intraday"]
+            "session-intraday", "trend-donchian-index"]
 
 
 # --- shadow scoreboard ------------------------------------------------------------
@@ -2539,6 +2704,24 @@ def run_reconcile(a, log) -> int:
                                  f"now {'flat' if now_flat else 'armed'}")
                 deviations.append(
                     f"{sid}: SET mom6 {_pct(mom6)} flipped gate state")
+            else:
+                check["note"] = "plan conditions unchanged post-close"
+        elif sid == "trend-donchian-index":
+            plan_legs = ((det.get("conditioners") or {})
+                         .get("donchian_legs") or {})
+            now_legs = regime.get("donchian_index") or {}
+            flips = [f"{leg} {pl.get('state')}->{(now_legs.get(leg) or {}).get('state')}"
+                     for leg, pl in plan_legs.items()
+                     if pl.get("state")
+                     and (now_legs.get(leg) or {}).get("state")
+                     and pl["state"] != now_legs[leg]["state"]]
+            if flips:
+                check["deviation"] = True
+                check["note"] = ("Donchian leg state flipped post-close: "
+                                 + ", ".join(flips))
+                deviations.append(
+                    f"{sid}: Donchian transition at today's close — "
+                    + ", ".join(flips))
             else:
                 check["note"] = "plan conditions unchanged post-close"
         else:

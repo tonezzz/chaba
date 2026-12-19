@@ -72,6 +72,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import score_wave1 as sw  # noqa: E402
+import trendline_eval as te  # noqa: E402  (frozen T1 state machine —
+# the live Donchian adapter reuses donchian_position verbatim, never
+# re-implements the rules)
 
 LIVE = ROOT.parent / "gold-thb-usd-causality" / "live"
 sys.path.insert(0, str(LIVE))
@@ -273,6 +276,286 @@ def mai_signal(data_dir: Path, start: str = MAI_START):
             "px": float(last["px"]), "trades": trades, "df": df}
 
 
+# --- trend-donchian-index live signal (card
+# trading-trendline-live-signal-adapters, 2026-12-19) -------------------
+#
+# The T4 God is the index-only variant of T1: three index expressions
+# (idx-set50/set50.csv, idx-set100/set100.csv, idx-mai/mai.csv) x the
+# frozen grid entry_n {55,120} x exit {low-10, low-20, atr-trail-3}.
+# The live adapter tracks ONE declared cell per leg — the family's
+# flagship n120-donchian-low-20 (best basket cell phase-1, strong on
+# all three index legs, matches the card's 'close above 120d high /
+# below 20d low' examples). This is a visibility/alert surface, not a
+# scored claim: the scored grid stays in the registry and the forward
+# holdout accrues by retrospective re-score. Widening the tracked
+# cells is a config change (DONCHIAN_LIVE_CELLS), never a rule change.
+
+DONCHIAN_LIVE_CELLS = {
+    # leg -> (cell_label, entry_n, exit_kind, exit_m)
+    "idx-set50": ("n120-donchian-low-20", 120, "donchian-low-20", 20),
+    "idx-set100": ("n120-donchian-low-20", 120, "donchian-low-20", 20),
+    "idx-mai": ("n120-donchian-low-20", 120, "donchian-low-20", 20),
+}
+DONCHIAN_INDEX_CSV = {"idx-set50": "set50.csv",
+                      "idx-set100": "set100.csv",
+                      "idx-mai": "mai.csv"}
+# journal/mark pseudo-tickers for the index legs (eod_mark +
+# _intraday_symbol resolve these to the index CSVs / *_bk_1h.csv bars)
+DONCHIAN_LEG_TICKER = {"idx-set50": "SET50", "idx-set100": "SET100",
+                       "idx-mai": "MAI"}
+INDEX_TICKER_CSV = {"SET": "set.csv", "SET50": "set50.csv",
+                    "SET100": "set100.csv", "MAI": "mai.csv"}
+
+
+def donchian_index_signal(data_dir: Path,
+                          overlay: dict | None = None) -> dict:
+    """Frozen T1 Donchian state per index leg, evaluated at the last
+    close — the live-signal adapter for trend-donchian-index (T4).
+
+    Reuses trendline_eval.donchian_position VERBATIM (start=None: the
+    state machine runs over full index history so state reflects the
+    actual trend regime — same convention as the donchian-overlay
+    gate). Indicators are causal (bars <= t); a transition at close t
+    earns from close t -> t+1.
+
+    overlay: optional {leg: {"date": ISO, "close": px}} — appends
+    today's intraday-sourced index close as a synthetic final bar
+    (the regime_postclose path); the EOD path passes None.
+
+    Returns {leg: {..., "trades": [...]}} where each leg dict carries
+    the spec keys {state: flat|long, entry_trigger, exit_trigger,
+    dist_to_channel, as_of} plus close/cell/entry_date/n_trades and
+    the engine's full trade list for the diff engine. dist_to_channel
+    is the signed fraction from close to the GOVERNING trigger: flat
+    -> close/entry_trigger - 1 (entry fires when it goes > 0); long ->
+    close/exit_trigger - 1 (exit fires when it goes < 0)."""
+    out = {}
+    for leg, csv_name in DONCHIAN_INDEX_CSV.items():
+        cell_label, n, exit_kind, m = DONCHIAN_LIVE_CELLS[leg]
+        entry = {"cell": cell_label, "entry_n": n, "exit_kind": exit_kind,
+                 "exit_m": m, "state": None}
+        try:
+            df = te.load_index(Path(data_dir), csv_name)
+        except Exception as e:
+            entry["error"] = f"{csv_name}: {e}"
+            out[leg] = entry
+            continue
+        ov = (overlay or {}).get(leg)
+        if ov and ov.get("close") is not None:
+            try:
+                d = pd.Timestamp(ov["date"])
+                px = float(ov["close"])
+                if d > df.index[-1]:
+                    add = pd.DataFrame(
+                        {"open": px, "high": px, "low": px,
+                         "close": px}, index=pd.DatetimeIndex([d]))
+                    df = pd.concat([df, add]).sort_index()
+            except Exception as e:
+                entry["overlay_error"] = str(e)
+        close = df["close"].astype(float)
+        atr = te.atr14(df) if exit_kind == "atr-trail-3" else None
+        try:
+            pos, trades = te.donchian_position(
+                close, n, exit_kind, m=m, atr=atr, start=None)
+        except Exception as e:
+            entry["error"] = f"donchian_position: {e}"
+            out[leg] = entry
+            continue
+        vals = close.values
+        i = len(vals) - 1
+        px = float(vals[i]) if i >= 0 else None
+        state = "long" if (i >= 0 and int(pos.iloc[i]) == 1) else "flat"
+        # channel levels at the last close — prior n/m bars EXCLUDING
+        # bar t (the frozen convention: arr[t-n:t] / arr[t-m:t])
+        entry_trigger = exit_trigger = dist = None
+        if i >= n:
+            entry_trigger = float(np.nanmax(vals[i - n:i]))
+        if m and i >= m:
+            exit_trigger = float(np.nanmin(vals[i - m:i]))
+        if px is not None and np.isfinite(px):
+            if state == "long" and exit_trigger:
+                dist = px / exit_trigger - 1
+            elif state == "flat" and entry_trigger:
+                dist = px / entry_trigger - 1
+        last_buy = next((t for t in reversed(trades)
+                         if t["side"] == "BUY"), None)
+        entry.update({
+            "state": state,
+            "close": px if px is not None and np.isfinite(px) else None,
+            "as_of": str(df.index[-1].date()),
+            "entry_trigger": entry_trigger,
+            "exit_trigger": exit_trigger,
+            "dist_to_channel": dist,
+            "entry_date": last_buy["date"] if state == "long"
+            and last_buy else None,
+            "last_trade": trades[-1] if trades else None,
+            "n_trades": len(trades),
+            "trades": trades,
+        })
+        out[leg] = entry
+    return out
+
+
+def _donchian_outcome(ep: dict, exit_px, exit_date) -> dict:
+    """Closed-episode outcome for an index-leg Donchian round trip —
+    same 0.15%/side convention as _basket_outcome (sw.COST_BASKET)."""
+    out = {"exit_date": exit_date, "exit_px": exit_px,
+           "exit_reason": "donchian-low-break"}
+    try:
+        e = float(ep.get("entry_px"))
+        x = float(exit_px)
+    except (TypeError, ValueError):
+        out["exit_reason"] = "missing-close"
+        return out
+    if not (np.isfinite(e) and np.isfinite(x)) or e <= 0:
+        out["exit_reason"] = "missing-close"
+        return out
+    gross = x / e - 1
+    net = (1 + gross) * (1 - sw.COST_BASKET) ** 2 - 1
+    out.update({
+        "entry_date": ep.get("entry_date"),
+        "entry_px": e,
+        "actual_gross_return_pct": round(gross * 100, 4),
+        "actual_net_return_pct": round(net * 100, 4),
+        "oracle_capture": None,
+        "oracle_note": "single-instrument index leg — no per-episode "
+                       "oracle bound (program convention)",
+    })
+    return out
+
+
+def diff_donchian_index(defn, sig, strat_state: dict, events: list,
+                        journal_new: list):
+    """Per-leg Donchian transition diff — mirrors diff_mai's
+    trades_seen bootstrap: the first run marks all history seen and
+    opens episodes for legs already LONG (no alerts); afterwards each
+    new BUY/SELL in the frozen engine's trade list emits a journal
+    record + staged alert event."""
+    sid = defn["id"]
+    seen = set(strat_state.get("trades_seen") or [])
+    open_eps = strat_state.setdefault("open_episodes", {})
+    legs_state = strat_state.setdefault("legs", {})
+    bootstrap = "trades_seen" not in strat_state
+
+    for leg, s in sig.items():
+        if not isinstance(s, dict) or s.get("state") is None:
+            continue
+        ticker = DONCHIAN_LEG_TICKER.get(leg, leg)
+        cell = s.get("cell")
+        for tr in s.get("trades") or []:
+            key = f"{leg}:{tr['date']}:{tr['side']}"
+            if key in seen:
+                continue
+            seen.add(key)
+            if bootstrap:
+                continue
+            if tr["side"] == "BUY":
+                jid = _jid(sid, "entry", tr["date"], ticker)
+                detail = {"instrument": f"{leg} index ({cell})",
+                          "cell": cell, "entry_px": tr.get("px"),
+                          "entry_trigger": s.get("entry_trigger"),
+                          "note": "index leg — price-return, "
+                                  "signal-quality/benchmark expression, "
+                                  "not independently tradable"}
+                journal_new.append(_journal_rec(
+                    sid, defn, "entry", tr["date"], ticker,
+                    "donchian-enter", detail, "open"))
+                open_eps[leg] = {"journal_id": jid,
+                                 "entry_date": tr["date"],
+                                 "entry_px": tr.get("px")}
+                events.append({
+                    "kind": "donchian-entry", "strategy_id": sid,
+                    "as_of": tr["date"], "ticker": ticker, "leg": leg,
+                    "title": f"{defn['name']}: {ticker} Donchian LONG "
+                             f"{tr['date']}",
+                    "trade": tr, "signal": _leg_signal_view(s)})
+            elif tr["side"] == "SELL":
+                ep = open_eps.pop(leg, None)
+                outcome = _donchian_outcome(ep or {}, tr.get("px"),
+                                            tr["date"])
+                rec = _journal_rec(
+                    sid, defn, "exit", tr["date"], ticker,
+                    "donchian-exit",
+                    {"exit_px": tr.get("px"), "cell": cell,
+                     "exit_trigger": s.get("exit_trigger")},
+                    "closed", outcome=outcome)
+                if ep:
+                    rec["journal_id"] = ep["journal_id"]
+                journal_new.append(rec)
+                events.append({
+                    "kind": "donchian-exit", "strategy_id": sid,
+                    "as_of": tr["date"], "ticker": ticker, "leg": leg,
+                    "title": f"{defn['name']}: {ticker} Donchian FLAT "
+                             f"{tr['date']}",
+                    "trade": {**tr,
+                              "pnl_pct": outcome.get(
+                                  "actual_net_return_pct"),
+                              "days_held": _days_held(ep, tr["date"])},
+                    "signal": _leg_signal_view(s)})
+
+    if bootstrap:
+        # baseline: open episodes for legs already LONG (entry = last
+        # BUY in the trade list); no alert — it predates the pilot
+        for leg, s in sig.items():
+            if not isinstance(s, dict) or s.get("state") != "long":
+                continue
+            last_buy = next((t for t in reversed(s.get("trades") or [])
+                             if t["side"] == "BUY"), None)
+            if not last_buy:
+                continue
+            ticker = DONCHIAN_LEG_TICKER.get(leg, leg)
+            rec = _journal_rec(
+                sid, defn, "entry", last_buy["date"], ticker,
+                "donchian-enter",
+                {"instrument": f"{leg} index ({s.get('cell')})",
+                 "cell": s.get("cell"), "entry_px": last_buy.get("px"),
+                 "bootstrap": True},
+                "open", bootstrap=True)
+            journal_new.append(rec)
+            open_eps[leg] = {"journal_id": rec["journal_id"],
+                             "entry_date": last_buy["date"],
+                             "entry_px": last_buy.get("px")}
+
+    strat_state["trades_seen"] = sorted(seen)[-600:]
+    strat_state["as_of"] = max(
+        (str(s.get("as_of")) for s in sig.values()
+         if isinstance(s, dict) and s.get("as_of")), default=None)
+    # compact per-leg state snapshot — daily_loop's plan builder reads
+    # this via strat_state (never the heavy trades list)
+    for leg, s in sig.items():
+        if not isinstance(s, dict) or s.get("state") is None:
+            continue
+        legs_state[leg] = {
+            "state": s.get("state"), "cell": s.get("cell"),
+            "close": s.get("close"), "as_of": s.get("as_of"),
+            "entry_trigger": s.get("entry_trigger"),
+            "exit_trigger": s.get("exit_trigger"),
+            "dist_to_channel": s.get("dist_to_channel"),
+            "entry_date": s.get("entry_date")}
+    strat_state["legs_summary"] = " ".join(
+        f"{leg}:{legs_state[leg]['state']}"
+        for leg in DONCHIAN_INDEX_CSV if leg in legs_state)
+    return strat_state
+
+
+def _leg_signal_view(s: dict) -> dict:
+    """Compact leg snapshot carried on alert events (no trades list)."""
+    return {k: s.get(k) for k in
+            ("cell", "entry_n", "exit_kind", "exit_m", "state", "close",
+             "as_of", "entry_trigger", "exit_trigger",
+             "dist_to_channel", "entry_date")}
+
+
+def _days_held(ep: dict | None, exit_date: str) -> int | None:
+    if not ep or not ep.get("entry_date"):
+        return None
+    try:
+        return (pd.Timestamp(exit_date)
+                - pd.Timestamp(ep["entry_date"])).days
+    except Exception:
+        return None
+
+
 # --- state / journal ------------------------------------------------------------
 
 def load_state(state_dir: Path) -> dict:
@@ -374,11 +657,12 @@ def overlay_marks(panel_marks: dict, state_dir: Path,
 def eod_mark(data_dir: Path, ticker) -> float | None:
     """Latest EOD close for a journal ticker — cheap per-file read, no
     panel load. set100_stocks first (the basket universe), set50_stocks
-    fallback, mai.csv for the MAI index pseudo-ticker."""
+    fallback, index CSVs for the index pseudo-tickers (MAI/SET/SET50/
+    SET100 — trendline-God legs)."""
     data_dir = Path(data_dir)
     t = str(ticker).upper()
-    if t == "MAI":
-        p = data_dir / "mai.csv"
+    if t in INDEX_TICKER_CSV:
+        p = data_dir / INDEX_TICKER_CSV[t]
     else:
         p = data_dir / "set100_stocks" / f"{t}.csv"
         if not p.exists():
@@ -707,6 +991,48 @@ Evidence: wiki journal + ledger_mai-dual-momentum.csv"""
 7. REVIEW TIME — next signal transition.
 
 Evidence: wiki journal + ledger_mai-dual-momentum.csv"""
+
+
+def alert_text_donchian_index(defn, ev) -> str:
+    """Staged alert card for a trend-donchian-index leg transition —
+    same 7-point staged shape as alert_text_mai."""
+    god = defn["name"]
+    leg = ev.get("leg") or ev.get("ticker")
+    ticker = ev.get("ticker") or leg
+    trade = ev.get("trade") or {}
+    sig = ev.get("signal") or {}
+    cell = sig.get("cell") or "n120-donchian-low-20"
+    n = sig.get("entry_n") or 120
+    m = sig.get("exit_m") or 20
+    px = trade.get("px")
+    entry_trig = sig.get("entry_trigger")
+    exit_trig = sig.get("exit_trigger")
+    horizon = defn.get("primary_horizon") or "H2-H3"
+    if ev["kind"] == "donchian-entry":
+        return f"""[SETUP] {horizon} / {god} / {ticker} index / LONG signal {trade['date']}
+
+1. OBSERVE — {ticker} close {px} broke above the prior {n}-day closing high {entry_trig} at the {trade['date']} close; Donchian channel breakout ({cell}), frozen T1 rules.
+2. PREPARE — advisory only. Index legs are price-return benchmark/signal-quality expressions, not independently tradable — no separate paper path per registry.
+3. CONFIRM — frozen rule: long from the next close-to-close return; 0.15% per side on flips.
+4. ENTRY PLAN — reference px {px} at {trade['date']} close.
+5. INVALIDATION — {ticker} close < prior {m}-day closing low {exit_trig} exits the position.
+6. EXIT PLAN — SELL on the {m}d-low break per frozen rules; re-entry allowed, no cooldown, max one position.
+7. REVIEW TIME — daily after the SET/FX refresh; sibling legs idx-set50/idx-set100/idx-mai tracked independently.
+
+Evidence: wiki journal + strategy-registry.json trend-donchian-index + trendline-phase1 scorecards"""
+    pnl = trade.get("pnl_pct")
+    held = trade.get("days_held")
+    return f"""[EXIT] {horizon} / {god} / {ticker} index / flat signal {trade['date']}
+
+1. OBSERVE — exit condition fired at the {trade['date']} close ({ticker} below the prior {m}-day closing low {exit_trig} per frozen {cell} rules).
+2. PREPARE — advisory only; round-trip closed, pnl {pnl}% over {held} days (net of 0.15%/side).
+3. CONFIRM — leg returns to FLAT from the next close-to-close return.
+4. ENTRY PLAN — n/a; waiting for the next {n}d-high breakout.
+5. INVALIDATION — n/a while flat.
+6. EXIT PLAN — already executed in the paper journal.
+7. REVIEW TIME — next signal transition on any of the three index legs.
+
+Evidence: wiki journal + strategy-registry.json trend-donchian-index + trendline-phase1 scorecards"""
 
 
 def _evidence_links(strategy_id: str) -> list[str]:
@@ -1168,11 +1494,19 @@ def main() -> int:
                 strat_state = diff_mai(defn, sig, strat_state,
                                        events, journal_new)
                 marks[(sid, "MAI")] = sig["px"]
+            elif sid == "trend-donchian-index":
+                sig = donchian_index_signal(data_dir)
+                strat_state = diff_donchian_index(
+                    defn, sig, strat_state, events, journal_new)
+                for leg, s in sig.items():
+                    tk = DONCHIAN_LEG_TICKER.get(leg)
+                    if tk and s.get("close") is not None:
+                        marks[(sid, tk)] = float(s["close"])
             else:
                 log(f"{sid}: no shadow-alert adapter, skipped")
                 continue
             log(f"{sid}: as_of={strat_state.get('as_of')} "
-                f"state={ {k: v for k, v in strat_state.items() if k in ('pos', 'last_rebalance', 'basket')} }")
+                f"state={ {k: v for k, v in strat_state.items() if k in ('pos', 'last_rebalance', 'basket', 'legs_summary')} }")
         except Exception as e:
             log(f"{sid}: signal computation failed: {e}")
             strat_state["last_error"] = f"{_now_iso()} {e}"
@@ -1200,6 +1534,9 @@ def main() -> int:
         elif ev["kind"] in ("mai-entry", "mai-exit"):
             defn = sw.strategy_def(registry, ev["strategy_id"])
             ev["card_text"] = alert_text_mai(defn, ev["trade"])
+        elif ev["kind"] in ("donchian-entry", "donchian-exit"):
+            defn = sw.strategy_def(registry, ev["strategy_id"])
+            ev["card_text"] = alert_text_donchian_index(defn, ev)
         ev["idem"] = "shadow-alert:" + ":".join(
             str(x) for x in (ev["strategy_id"], ev["kind"], ev["as_of"],
                              ev.get("ticker") or "basket"))
