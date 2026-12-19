@@ -176,6 +176,21 @@ class Fixture(unittest.TestCase):
                             for b in res["branches"]))
 
 
+class RepoList(unittest.TestCase):
+    def test_load_repos_dedupes_alias_paths(self):
+        # ada-pi is a legacy alias for ada-voice's path in the bundled
+        # fallback — hosts without repos.conf must not audit it twice.
+        with tempfile.TemporaryDirectory() as td:
+            conf = Path(td) / "repos.conf"
+            conf.write_text(
+                "# comment\n"
+                "aaa /tmp/alias-target main\n"
+                "bbb /tmp/alias-target main\n"
+                "ccc /tmp/other-repo main\n")
+            rows = mod.load_repos(conf)
+        self.assertEqual([r[0] for r in rows], ["aaa", "ccc"])
+
+
 class Report(unittest.TestCase):
     def test_digest_renders(self):
         report = {
