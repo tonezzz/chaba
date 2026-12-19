@@ -163,6 +163,22 @@ SHADOW_VARIANTS = [
      "projection": "pct", "pct_gate": 80.0, "top_n": 6,
      "desc": "v1-rank-q + top-6 — mirrors the v1-top6 shape so the "
              "rank-vs-absolute ablation is like-for-like"},
+    # vi-scorer-semantics-respec / OPS-2452: the pct variants above rank
+    # the COMPOSITE v1 score; the PIT evidence
+    # (docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json,
+    # pit:rank +47.0pp excess vs pit:v1abs +10.4pp) is vi-backtest
+    # METRIC-level rank — each raw metric percentile-ranked
+    # cross-sectionally, component = mean metric rank, total =
+    # WEIGHTS-weighted (>=MIN_COMPONENTS components). 'rankvbt'
+    # rebuilds the same metrics via vietc.metrics_at on the
+    # vi-backtest annual panel (150d publication lag, same convention
+    # as the backtest) and ranks them live; gate = rank score >=
+    # GATE_SCORE AND the live MOS flag (the shared-IV leg pit:rank
+    # used). Mark-only shadow — live untouched.
+    {"id": "vbt-rank", "scorer": "v1", "sector_cap": None,
+     "projection": "rankvbt",
+     "desc": "vi-backtest metric-level rank score (PIT pit:rank "
+             "semantics) + shared MOS gate"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -503,12 +519,127 @@ def _pct_project(view: list[dict], pct_gate: float) -> None:
         v["gate"] = v["score"] >= pct_gate
 
 
-def variant_view(variant: dict, rows: list[dict]) -> list[dict]:
+def _last_bar_date(bars_map: dict, today: str, vietc) -> str:
+    """Latest daily-bar date across the map, capped at today — the
+    effective score date for rankvbt (metrics_at's close lookup needs
+    a trading day; on weekends/holidays 'today' has no bar yet)."""
+    latest = 0
+    for rec in (bars_map or {}).values():
+        bars = (rec or {}).get("bars") or []
+        if bars:
+            latest = max(latest, int(bars[-1][0]))
+    if latest <= 0:
+        return today
+    return min(vietc._d(latest), today)
+
+
+def fetch_rank_panels(vietc, syms: list[str], args) -> dict:
+    """{sym: vi-backtest annual panel {type:{asOfDate:val}}} for the
+    rankvbt projection — vietc.fetch_timeseries on the FUND_MAX_AGE_DAYS
+    cache-age cadence (same freshness rule as fundamentals), parallel.
+    Panels missing/failing are simply absent -> those names get no
+    rank score."""
+    out = {}
+
+    def one(sym: str):
+        ref = bool(args.refresh)
+        if not ref:
+            try:
+                ref = ((time.time() - vietc._ts_cache(sym).stat().st_mtime)
+                       / 86400.0) > args.fund_max_age
+            except OSError:
+                ref = True                     # no cache -> fetch
+        try:
+            return sym, vietc.fetch_timeseries(sym, ref)
+        except Exception as e:  # noqa: BLE001
+            print(f"  rankvbt panel fail {sym}: {e}", file=sys.stderr)
+            return sym, None
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        for sym, panel in ex.map(one, syms):
+            if panel:
+                out[sym] = panel
+    return out
+
+
+def _rankvbt_view(rows: list[dict], bars_map: dict, vietc,
+                  today: str, panels: dict | None) -> list[dict]:
+    """'rankvbt' projection — vi-backtest metric-level rank semantics,
+    the scorer evidenced by the PIT book sim (pit:rank in
+    docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json:
+    +47.0pp excess vs pit:v1abs +10.4pp on the same universe/picks).
+    vietc.metrics_at rebuilds each name's PIT fundamentals panel
+    (annual FYs usable only after the 150d publication lag — the same
+    convention as vi-backtest/vi-th-pit-book); every METRIC_MAP metric
+    is percentile-ranked cross-sectionally over today's scored set,
+    component = mean of its metric ranks, total = WEIGHTS-weighted
+    mean requiring >=MIN_COMPONENTS components (score=None below that,
+    mirroring rank_scores). Gate = rank score >= GATE_SCORE AND the
+    row's live MOS flag — the same shared-IV leg pit:rank used."""
+    eff = _last_bar_date(bars_map, today, vietc)
+    mets = []
+    for r in rows:
+        panel = (panels or {}).get(r["sym"])
+        if not panel:
+            continue
+        m = vietc.metrics_at(panel, bars_map.get(r["sym"]), eff)
+        if not m:
+            continue
+        m["sym"] = r["sym"]
+        mets.append(m)
+    metric_rank: dict[str, dict[str, float]] = {}
+    for metric, (comp, direction) in vietc.METRIC_MAP.items():
+        vals = [(r["sym"], r[metric], direction)
+                for r in mets
+                if isinstance(r.get(metric), (int, float))
+                and math.isfinite(r[metric])]
+        rk = vietc._ranks(vals)
+        for s, v, d in vals:
+            rr = rk[s]
+            metric_rank.setdefault(s, {})[metric] = (
+                rr if d > 0 else 1.0 - rr + 1.0 / len(vals))
+    by_sym = {r["sym"]: r for r in rows}
+    view = []
+    for r in mets:
+        sym = r["sym"]
+        comps: dict[str, float] = {}
+        for comp in vietc.WEIGHTS:
+            rs = [metric_rank[sym][mm]
+                  for mm, (c, _) in vietc.METRIC_MAP.items()
+                  if c == comp and mm in metric_rank.get(sym, {})]
+            if rs:
+                comps[comp] = sum(rs) / len(rs)
+        score = None
+        if len(comps) >= vietc.MIN_COMPONENTS:
+            wsum = sum(vietc.WEIGHTS[c] for c in comps)
+            score = 100.0 * sum(vietc.WEIGHTS[c] * comps[c]
+                                for c in comps) / wsum
+        live = by_sym.get(sym) or {}
+        view.append({"sym": sym, "score": score,
+                     "gate": bool(score is not None
+                                  and score >= GATE_SCORE
+                                  and live.get("mos_flag"))})
+    return view
+
+
+def variant_view(variant: dict, rows: list[dict],
+                 bars_map: dict | None = None, vietc=None,
+                 today: str | None = None,
+                 rank_panels: dict | None = None) -> list[dict]:
     """Project scored rows into the {sym,score,gate} view a variant's
     scorer would see. v1 reads the live fields; other scorers read the
     per-row 'alt' scores computed by fetch_scores. A 'pct' projection
     (OPS-2566) then rewrites score->within-universe percentile and
-    gate->pct>=pct_gate — rank semantics, no absolute-score/IV gate."""
+    gate->pct>=pct_gate — rank semantics, no absolute-score/IV gate.
+    A 'rankvbt' projection (vi-scorer-semantics-respec) instead rebuilds
+    the vi-backtest metric-level rank score via vietc.metrics_at —
+    needs bars_map/vietc/rank_panels."""
+    if variant.get("projection") == "rankvbt":
+        if vietc is None:
+            raise ValueError("rankvbt projection requires vietc "
+                             "(vi-backtest module)")
+        return _rankvbt_view(rows, bars_map or {}, vietc,
+                             today or _today(), rank_panels)
     sc = variant["scorer"]
     view = []
     for r in rows:
@@ -528,11 +659,15 @@ def variant_view(variant: dict, rows: list[dict]) -> list[dict]:
 
 
 def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
-                  sectors: dict):
+                  sectors: dict, vietc=None, today: str | None = None,
+                  rank_panels: dict | None = None):
     """Run a shadow variant's selection. Returns
-    (rule, selected_view, notes)."""
-    rule, sel, notes = _select_from_view(variant_view(variant, rows),
-                                         bars_map)
+    (rule, selected_view, notes). vietc/today/rank_panels feed the
+    'rankvbt' projection (ignored by other projections)."""
+    rule, sel, notes = _select_from_view(
+        variant_view(variant, rows, bars_map=bars_map, vietc=vietc,
+                     today=today, rank_panels=rank_panels),
+        bars_map)
     cap = variant.get("sector_cap")
     if cap:
         counts: dict[str, int] = {}
@@ -798,7 +933,8 @@ def live_selector_spec(ledger: dict) -> dict:
 
 
 def live_select(spec: dict, rows: list[dict], bars_map: dict,
-                sectors: dict):
+                sectors: dict, vietc=None, today: str | None = None,
+                rank_panels: dict | None = None):
     """Live-book selection under the active selector spec. The default
     v1 spec keeps the original code path; a promoted variant reuses the
     shadow machinery (scorer view + sector cap + top-N) and maps the
@@ -807,7 +943,9 @@ def live_select(spec: dict, rows: list[dict], bars_map: dict,
             and not spec.get("top_n") and not spec.get("projection")):
         return select_portfolio(rows, bars_map)
     rule, sel_view, notes = shadow_select(spec, rows, bars_map,
-                                          sectors or {})
+                                          sectors or {}, vietc=vietc,
+                                          today=today,
+                                          rank_panels=rank_panels)
     by_sym = {r["sym"]: r for r in rows}
     selected = []
     for sv in sel_view:
@@ -1791,9 +1929,20 @@ def main() -> int:
         sectors = fetch_sectors(
             viscore, sorted(r["sym"] for r in rows), args.refresh)
 
+    # 'rankvbt' projections need the vi-backtest annual panels — fetch
+    # once per refresh (cache-age cadence), shared by live+shadow paths.
+    rank_panels = None
+    if any(v.get("projection") == "rankvbt"
+           for v in [live_spec] + active_variants):
+        rank_panels = fetch_rank_panels(
+            vietc, sorted(r["sym"] for r in rows), args)
+        print(f"rankvbt panels: {len(rank_panels)}/{len(rows)}",
+              flush=True)
+
     # ---- selection + rebalance ----
     rule, selected, sel_notes = live_select(
-        live_spec, rows, bars_map, sectors or {})
+        live_spec, rows, bars_map, sectors or {}, vietc=vietc,
+        today=today, rank_panels=rank_panels)
     period["rule"] = rule
     period["notes"] += sel_notes
 
@@ -1831,7 +1980,8 @@ def main() -> int:
                   "skipped (dropped from refresh output)", flush=True)
             continue
         s_rule, s_sel, s_notes = shadow_select(
-            v, rows, bars_map, sectors or {})
+            v, rows, bars_map, sectors or {}, vietc=vietc, today=today,
+            rank_panels=rank_panels)
         s_syms = [r["sym"] for r in s_sel]
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         only_sh = sorted(set(s_syms) - live_syms)
@@ -2034,9 +2184,17 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
         sectors = fetch_sectors(
             viscore, sorted(r["sym"] for r in rows), args.refresh)
 
+    rank_panels = None
+    if any(v.get("projection") == "rankvbt" for v in missing):
+        rank_panels = fetch_rank_panels(
+            vietc, sorted(r["sym"] for r in rows), args)
+        print(f"rankvbt panels: {len(rank_panels)}/{len(rows)}",
+              flush=True)
+
     for v in missing:
         s_rule, s_sel, s_notes = shadow_select(
-            v, rows, bars_map, sectors or {})
+            v, rows, bars_map, sectors or {}, vietc=vietc, today=today,
+            rank_panels=rank_panels)
         s_syms = [r["sym"] for r in s_sel]
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         print(f"seeded shadow {v['id']}: rule={s_rule} "

@@ -1,0 +1,81 @@
+title: 'VI paper vbt-rank shadow — faithful metric-level rank scorer for forward racing'
+subtitle: scripts/vi-paper.py SHADOW_VARIANTS 'rankvbt' projection (OPS-2452 / vi-scorer-semantics-respec)
+icon: chart
+
+decision:
+  summary: >
+    Card vi-scorer-semantics-respec (OPS-2452 follow-on). The PIT book
+    sim (docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json)
+    showed pit:rank (vi-backtest METRIC-level percentile rank) at
+    +47.0pp excess vs pit:v1abs (live absolute scorer + PIT
+    approximations) at +10.4pp on the identical universe/picks. The
+    already-registered rank shadows (v1-rank-q, v1-rank-top6,
+    OPS-2566) rank the COMPOSITE v1 score — a cheaper approximation
+    that card itself flagged as such ("a metric-level rank scorer can
+    be a follow-up"). This change registers that follow-up: 'vbt-rank',
+    the faithful pit:rank scorer, as a mark-only shadow so forward
+    racing tests the exact evidenced semantics. The card's other half
+    — whether the v1abs PIT approximations (insiders neutral, div
+    proxy, margin-CV timeseries, FCF-depth) explain the gap — was
+    evaluated NO in
+    docs/reports/edge-exhaust/vi-scorer-semantics-respec-2026-12-19.md:
+    the same approximations produce the opposite sign on current80,
+    margin-CV makes PIT v1abs strictly richer than live v1, and the
+    divergence is scorer geometry (absolute saturating thresholds +
+    60-gate + IV/MOS vs cross-sectional metric ranks), not ±3-8pt
+    score perturbations.
+  what_changed: >
+    scripts/vi-paper.py only; the live selector is untouched.
+    (1) SHADOW_VARIANTS gains 'vbt-rank' (scorer v1 + projection
+    'rankvbt'). (2) New 'rankvbt' projection in variant_view ->
+    _rankvbt_view: per name, vietc.metrics_at rebuilds the PIT
+    fundamentals panel ({type:{asOfDate:val}} annual series, FYs
+    usable only after the 150d publication lag — the same convention
+    as vi-backtest/vi-th-pit-book) from the vi-backtest
+    timeseries cache; every METRIC_MAP metric is percentile-ranked
+    cross-sectionally over today's scored set, component = mean of
+    its metric ranks, total = WEIGHTS-weighted mean requiring
+    >=MIN_COMPONENTS components (score=None below, mirroring
+    vi-th-pit-book rank_scores). Gate = rank score >= GATE_SCORE AND
+    the row's live mos_flag — the shared-IV leg pit:rank used.
+    (3) fetch_rank_panels: vietc.fetch_timeseries per scored sym on
+    the FUND_MAX_AGE_DAYS cache-age cadence (same freshness rule as
+    fundamentals; --refresh forces), ThreadPoolExecutor-parallel,
+    per-sym failures drop the name (score=None) not the run.
+    (4) Plumbing: variant_view/shadow_select/live_select take
+    optional vietc/today/rank_panels kwargs (all existing callers and
+    tests unaffected); refresh + seed-shadow fetch panels once when
+    any active/live spec needs rankvbt.
+    (5) _last_bar_date picks the effective score date = latest daily
+    bar across bars_map (capped at today) so metrics_at's close lookup
+    always lands on a trading day (weekend/holiday-safe).
+  semantics_notes: >
+    Faithful to pit:rank: same metrics_at, METRIC_MAP, WEIGHTS,
+    _ranks average-tie percentiles, MIN_COMPONENTS=4, and the same
+    150d publication lag applied to live 'today'. Differences vs the
+    PIT sim are environmental, not semantic: the live scored universe
+    is today's ~80-name TH turnover set (not the PIT union), and the
+    fundamentals panel comes from the same vi-backtest cache the
+    backtest uses (full FY depth, vs vi-score's shallower quote-
+    timeseries panel — deliberately NOT reused so frac_pos/CV/swing
+    see the same history the evidence did). Promotion machinery is
+    unchanged: vbt-rank races under PROMO_*/auto-promote like every
+    shadow; live_selector can point at it post-promotion.
+  seeding: >
+    Post-merge, on the tony-dell exec checkout
+    (~/CascadeProjects/chaba): `python3 scripts/vi-paper.py
+    seed-shadow` then commit docs/reports/vi-paper-ledger.json.
+    First run is cold for the timeseries panels (~80 names x 2
+    windows, parallel) — minutes, well inside the 45m unit timeout;
+    steady state is cache hits. Idempotent. Without it, vbt-rank
+    starts tracking at the next quarterly refresh (2027-02-15) —
+    ~3 months of lost race time, the exact gap OPS-2566's seed-shadow
+    command exists to close.
+  verification: >
+    tests/test_vi_paper_rankvbt_shadow.py — 10 tests, synthetic
+    annual panels + bars, real vi-backtest module, no network:
+    registration, GOOD>MID>BAD rank ordering, score>=60 & mos_flag
+    gate, missing-panel exclusion, shadow_select fallback vs gate
+    rule, vietc requirement, fetch_rank_panels cache-age branches.
+    python3 -m pytest tests/test_vi_paper_rankvbt_shadow.py
+    tests/test_vi_paper_rank_shadow.py tests/test_vi_paper_promo.py
