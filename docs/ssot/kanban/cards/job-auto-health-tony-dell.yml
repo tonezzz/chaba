@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-19 18:26
+updated: 2026-12-19 19:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,32 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-16 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: board-statics-sync (Pull rendered board statics from idc03)
-    — timer-no-next-elapse — journal: 2459 attempt(s), 2458 success(es), consec-fail=0'
-  req: jhs-tony_dell-board-statics-sync-new-e11
-- at: 2026-12-16 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: embed-pool-capacity-tony-dell (Embed-pool capacity producer
-    (tony-dell -> MDDB embed-pool-capacity)) — timer-no-next-elapse — journal: 1159 attempt(s), 1152 success(es),
-    consec-fail=0'
-  req: jhs-tony_dell-embed-pool-capacity-tony-dell-new-e4
-- at: 2026-12-16 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
-    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2459 attempt(s), 2459 success(es), consec-fail=0'
-  req: jhs-tony_dell-nest-queue-health-new-e46
-- at: 2026-12-16 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
-    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 83 attempt(s), 83 success(es), consec-fail=0'
-  req: jhs-tony_dell-opencode-models-verify-new-e28
-- at: 2026-12-16 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: podman-lock-watchdog (Podman lock-wedge watchdog (probe +
-    stale-lock self-heal)) — timer-no-next-elapse — journal: 2459 attempt(s), 2459 success(es), consec-fail=0'
-  req: jhs-tony_dell-podman-lock-watchdog-new-e11
 - at: 2026-12-16 11:26
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-monitor (Tony Dell 24/7 cross-host monitor (every
@@ -1056,5 +1030,31 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: job-health-sweep — was failing (timer-no-next-elapse), now green.'
   req: jhs-tony_dell-job-health-sweep-rec-e1
+- at: 2026-12-19 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: log-shipper-severe-mha (Log shipper severe pull — michael-ha
+    via ha-cli) — timer-no-next-elapse — journal: 84 attempt(s), 56 success(es), consec-fail=0'
+  req: jhs-tony_dell-log-shipper-severe-mha-new-e2
+- at: 2026-12-19 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: set50-factsheet-collect (SET50 factsheet collector — daily
+    live-API refresh + filing sync + dated panel archive) — timer-no-next-elapse — journal: 3 attempt(s), 3 success(es),
+    consec-fail=0'
+  req: jhs-tony_dell-set50-factsheet-collect-new-e0
+- at: 2026-12-19 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: data-quality-audit — was failing (units-missing:data-quality-audit.service,data-quality-audit.timer),
+    now green.'
+  req: jhs-tony_dell-data-quality-audit-rec-e1
+- at: 2026-12-19 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: host-absence-watch — was failing (units-missing:host-absence-watch.service,host-absence-watch.timer),
+    now green.'
+  req: jhs-tony_dell-host-absence-watch-rec-e1
+- at: 2026-12-19 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-sync — was failing (consecutive-failures:23),
+    now green.'
+  req: jhs-tony_dell-opencode-models-sync-rec-e1
 action:
   status: done
