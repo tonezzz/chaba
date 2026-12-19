@@ -8231,7 +8231,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:50:00'
   persistent: true
   timeout: 25m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true; .venv/bin/python ../fdi-sector-impact/research/fetch_set_margin_accounts.py --latest 1 || true"
   note: 'thai-assets-lab-data-integration — daily upsert of Thai asset
     series into the lab data dir: KAsset mutual-fund NAV (K-FIXED-A,
     K-WPBALANCED — nav/offer/bid + nav_total_thb AUM proxy; mutual
@@ -8245,7 +8245,16 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     siamchart only. First run on a wiped data dir bootstraps SET
     history from the ~102MB full archive (hence the 25m timeout;
     normal runs are ~1min). Analysis on demand:
-    experiments/gold-thb-usd-causality/analyze_thai.py.'
+    experiments/gold-thb-usd-causality/analyze_thai.py.
+    2026-12-19 (card lab-book-advisory-overlay): second step accrues
+    SET margin-accounts Table-1 — fetch_set_margin_accounts.py
+    --latest 1 upserts the newest monthly file into
+    experiments/fdi-sector-impact/data/set_margin_{pledged,credit}_
+    monthly.csv (idempotent; monthly file lands within a day of
+    publication). Feeds the My-Portfolio Advisory margin-coverage
+    line. Runs under the gold-lab .venv (openpyxl for .xlsx). Install
+    after merge + repo-sync: render-jobs.py --host tony_dell --ids
+    thai-assets-lab then jobs-units-converge.'
 - id: portfolio-morning-advice
   name: Portfolio morning advice — per-asset snapshot -> Education:Portfolio-Morning-Review
   host: tony_dell
@@ -8662,7 +8671,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (position/watch/costbasis) into Education:My-Portfolio via
     board-api /lesson, posting only on content change (sha1 state in
     ~/bank-harvest/my_portfolio_state.json). Gold P&L in USD ledger
-    x spot FX -> THB approx; cash/untracked assets excluded.'
+    x spot FX -> THB approx; cash/untracked assets excluded.
+    2026-12-19 (card lab-book-advisory-overlay): render() now appends
+    an == Advisory == section from live/advisory.py — gold watch_state
+    verbatim + floor distance, SET foreign-flow fz12/fz24 regime label,
+    margin Table-1 coverage trend; per-source stale flags, context not
+    advice, inside the same sha1 change hash. No new timer — rides
+    this job.'
 - id: settrade-email-sync
   name: TNS settlement-alert sync — Hotmail -> SET live positions
   host: tony_dell
@@ -10187,7 +10202,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     id) — live-proc gating + pressure escalation are host-agnostic.
     JOB_PATTERNS gained opencode* for the opencode CLI scratch dir.
     Reports -> reports/tmp-reaper/latest.json on idc03.'
-
 - id: data-durability-sync
   name: Data durability replica — pull gitignored datasets to mn01 second copy
   host: mn01
@@ -10222,6 +10236,48 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     rsync pull — runbook docs/ssot/jobs/ops/2026-12-19-data-durability-rsync.yml.
     04:10 +07 sits between ada-standby-sync (03:16)/mn01-canary (03:30)
     and fleet-restic-backup (05:30); ahead of tony-dell restic window.'
+- id: set-lowvol-paper
+  name: SET lowvol paper ledger — daily mark + monthly rebalance (PIT bottom-quintile Parkinson-vol basket vs SET50)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:10:00'
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_lowvol_paper.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/build_total_return.py --data data --panels set_pit_stocks --breaks ../../docs/reports/trading-strategy-eval/total-return-2026-12-15/series-breaks.json >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_lowvol_paper.py --from 2026-11-30 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_lowvol_paper.py --from 2026-11-30 --tag oos-liq50m --liq-floor 50 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_lowvol_paper.py --from 2026-11-30 --tag oos-liq100m --liq-floor 100 >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'card lab-lowvol-paper-promotion (OPS-1743) — forward OOS
+    evidence for the ONLY surviving anomaly of
+    lab-set-microstructure-study (OPS-1734): long bottom-quintile
+    63d Parkinson-vol basket on the PIT all-listed universe, monthly
+    month-end rebalance, EW, 0.35%/side cost, vs SET50 buy-and-hold.
+    Backtest +702.7pp excess 2001-10->2026-12, positive all 3 eras,
+    p_beat=0/500, survives 50M/100M THB/day liquidity floors
+    (docs/reports/set-microstructure-study-2026-12-19.md). Step 1
+    rebuilds data/set_pit_stocks_tr via build_total_return.py (same
+    invocation as set-ord100-paper — _tr must be fresh or the ledger
+    marks stale prices; deterministic, idempotent). Then three
+    whole-history recomputes from --from 2026-11-30: tag oos = the
+    pre-registered unfloored quintile (entry pick is PIT-identical to
+    the backtest''s last rebalance — verified 2026-12-19, 46/46 names
+    match); oos-liq50m / oos-liq100m = the liquidity-floored
+    implementability variants (~16/~13 names — the capacity-safe
+    expressions). Rebalances fire only at COMPLETED month-ends
+    (true_month_ends — the still-open month never triggers, so no
+    daily churn; the closing month''s rebalance materializes on the
+    first run after next-month data lands). Daily marks accrue from
+    2026-12-01. Ledgers:
+    ~/set-eval/paper/ledger_{oos,oos-liq50m,oos-liq100m}_lowvolq.csv +
+    summary_*_lowvolq.json; log ~/set-eval/paper/cron.log.
+    condition_path gates the unit until live/set_lowvol_paper.py lands
+    via merge -> chaba-repo-sync (pre-merge install pattern — timers
+    active immediately, service skips until the script exists).
+    Paper/advisory only — decision gate (1.5% RT cost survival,
+    top-20 >50% retention, 3-6mo forward sign) lives in
+    docs/ssot/idea-register.yml; no promotion, no Telegram, no
+    real-money execution. Runs 08:10 after set-ord100-paper (07:55,
+    which also rebuilds _tr — the rebuild here is belt-and-braces for
+    ord100-failure independence).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
