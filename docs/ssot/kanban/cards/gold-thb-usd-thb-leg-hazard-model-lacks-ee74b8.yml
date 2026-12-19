@@ -1,7 +1,7 @@
 id: gold-thb-usd-thb-leg-hazard-model-lacks-ee74b8
 title: 'gold-thb-usd: thb-leg hazard model lacks Thai rates/flow features — add BOT policy rate + US-TH gap'
 column: doing
-updated: 2026-12-19 17:11
+updated: 2026-12-19 17:21
 priority: medium
 tags:
 - gold-thb-usd
@@ -55,6 +55,13 @@ comms:
     verified landed: prior attempt; BOT policy rate is not in local CSVs or FRED — encode the MPC decision table
     as ; Dispatch worktrees lack `experiments/fdi-sector-impact/data/` — set_stocks lives; Worktree lacks gitignored
     data/*.csv — copy needed files from'
+- at: 2026-12-19 17:21
+  from: devin
+  text: 'progress: collector leg landed in live/fetch_bot_macro.py (--only policy; stdlib xlsx parse of bot.or.th
+    policy-interest-rate page -> data/bot_policy_rate.csv, verified 205 decision rows 2000-05-23..2026-10-28 identical
+    to the committed reference CSV). jump_hazard.py gained --thai-macro: bot_rate step + us_th_diff (EFFR-BOT) +
+    th10y (BTWS rid223 monthly, currently stale at 2025-07) + setflow fz12/fz24/mom3 (pub-lag +2m). Eval running:
+    --leg thb --label up --tag thaim, sets AB_thb_combined vs _th'
 action:
   type: dispatch
   status: running
