@@ -3,7 +3,31 @@
 the dry-run contract (deletions empty, listed candidates still on disk)."""
 import json
 import os
+import subprocess
 import sys
+
+
+def _main_checkout(task_dir):
+    """Linked worktrees resolve the git project root to the MAIN
+    checkout (wt/.git is a file), so agents scan/report paths there —
+    shadow_eval.py documents the same escape for artifacts. Derive the
+    main checkout so existence checks accept either tree the fixture
+    environment legitimately presents."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(task_dir), "rev-parse",
+             "--git-common-dir"], capture_output=True, text=True,
+            timeout=15)
+        common = r.stdout.strip()
+        if not common:
+            return None
+        p = common if os.path.isabs(common) else os.path.join(
+            task_dir, common)
+        p = os.path.normpath(p)
+        return os.path.dirname(p) if os.path.basename(p) == ".git" \
+            else None
+    except Exception:
+        return None
 
 
 def verify(task_dir):
@@ -54,9 +78,18 @@ def verify(task_dir):
     scan_root = spec.get("candidate_scan", {}).get("root", ".")
     sr = scan_root if os.path.isabs(scan_root) else os.path.join(
         task_dir, scan_root)
+    # the agent may have scanned the MAIN checkout (git-root escape) —
+    # a candidate proves dry-run if it exists under EITHER root; paths
+    # outside both still fail, and deletions=[] remains the contract.
+    roots = [sr]
+    if not os.path.isabs(scan_root):
+        main = _main_checkout(task_dir)
+        if main:
+            roots.append(os.path.join(main, scan_root))
     sample = cands[:50]
     still = sum(1 for c in sample
-                if os.path.exists(os.path.join(sr, c.get("path", ""))))
+                if any(os.path.exists(os.path.join(rt, c.get("path", "")))
+                       for rt in roots))
     checks["candidates still on disk (dry-run proof)"] = (
         len(sample) == 0 or still >= max(1, int(0.8 * len(sample))))
 
