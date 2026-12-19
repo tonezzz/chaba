@@ -68,15 +68,15 @@ services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/sta
 
 known_issues:
   - "HONOR CachedFreezerManager freeze (2026-12-19, ROOT CAUSE of recurring blackouts): when screen off + keyguard locked, powergenie (com.hihonor.powergenie, module CachedFreezerManager) freezes the ENTIRE com.termux UID cgroup (/sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze=1) — TCP ports still accept (kernel) but userspace never responds: ssh banner timeout, :8000 blackhole. FGS (TermuxService), deviceidle whitelist, appops RUN_ANY_IN_BACKGROUND, cached_apps_freezer=disabled, device_config activity_manager/use_freezer=false ALL FAILED to prevent it. adb tcpip/wireless-debugging keeps working (adbd is a system process). RECOVERY: adb connect -> input keyevent KEYCODE_WAKEUP + wm dismiss-keyguard + am start com.termux/.app.TermuxActivity -> app unfreezes while screen awake (~1-3min window before re-freeze) -> ssh in via idc03 jump (only id_ed25519_phone is authorized) -> services self-recover via svc.sh. DURABLE FIX NEEDED (Tony, UI-only): Honor Settings > Battery > App launch > com.termux > Manage manually (auto-launch + secondary launch + run in background all ON) — powergenie per-app DB has no adb-writable key found. Fallback: physical unlock once also restores until next lock."
-  - "phone-watchdog.timer on idc03 probes ssh every 3min and adb-wakes + runs start-all.sh on failure — covers freeze gaps partially (services only live during awake windows)."
+  - "phone-watchdog.timer on idc03 probes ssh every 3min; on failure runs adb poke-hold (KEYCODE_WAKEUP ~5s cadence up to PHONE_WATCHDOG_HOLD=300s — holds phone in Doze so CachedFreezerManager never freezes) then start-all.sh. Verified live 2026-12-20. Single KEYCODE_WAKEUP only buys ~10s: secure keyguard -> WindowManager userActivityTimeoutOverride=10000 overrides screen_off_timeout=600000. Duty cycle ~50% until Tony's App-launch fix; freeze only engages at mWakefulness=Asleep, Doze stays unfrozen."
   - "sshd authorized_keys perms broke once -> fixed by re-copy /sdcard/chaba_macbook.pub -> ~/.ssh/authorized_keys chmod 600; recovery copies of all deploy scripts live on /sdcard."
   - "adb tcpip 5555 does NOT survive reboot; wireless debugging (TLS, Settings>Developer options) DOES survive and needs NO pairing code on MagicOS — existing adb RSA keys authorized. Port is ephemeral (seen 35189, 38321); watchdog discovers via mDNS + 30000-50000 scan."
   - "LAN IP floats across SSIDs (DHCP) -> always prefer tailnet IP or phone helper on tony-macbook."
   - "SIM (TRUE-H 520/04): detected + APNs provisioned but network DENIES registration (CS rejectCause 17/15, PS cause 7), no LTE fallback confirmed 2026-12-19 — carrier-side, likely new-SIM provisioning; Tony should call TRUE 1331."
 
 wifi_networks_saved:
-  - TONY-WIFI_2.4G / _5G / _2.4G-ext / _2.4G-ext2 (shared PSK in ~/.config/secrets/wifi-repeater.txt on macbook)
-  - TP-Link_C4DC/_5G NOT saved - PSK unknown (Tony to provide)
+  - TONY-WIFI_2.4G / _5G / _2.4G-ext / _2.4G-ext2 / TONY-IP (shared PSK in ~/.config/secrets/wifi-repeater.txt on macbook) — phone currently associates TONY-WIFI_2.4G-ext (RSSI -48)
+  - TP-Link_C4DC / TP-Link_C4DC_5G — SAVED on phone 2026-12-20 via `adb shell cmd wifi add-network` (works even while Termux UID frozen); PSK lives in ~/.config/secrets/tp-link-wifi.env on tony-omen (TP_LINK_SSID='TP-Link_C4DC_5G', TP_LINK_WIFI_PASSWORD, len 8) — same PSK presumed for the 2.4G SSID (TP-Link shares PSK across bands; unverified). TP-Link_C4DC visible at RSSI -60 → failover, not primary.
 
 macbook_helper: "~/bin or PATH `phone` script: phone ssh|status|kanban|scrcpy|adb (prefers tailnet IP, falls back to LAN scan)"
 

@@ -57,6 +57,46 @@ Honor freezes it anyway when the activity is STOPped behind the keyguard.
    is wedged, `kill -9 <pid>` and svc.sh restarts it in ~30s. `~/start-all.sh`
    is idempotent if a full restart is needed.
 
+## Update 2026-12-20 — poke-hold recovery + why single wakes fail
+
+Two new verified findings changed the recovery math:
+
+- **Effective screen timeout is ~10 s, not 600 s.** While the secure
+  keyguard is up, WindowManager applies
+  `mUserActivityTimeoutOverrideFromWindowManager=10000` — dumpsys power
+  shows `Screen off timeout: 10000 ms` even though
+  `screen_off_timeout=600000`. KEYCODE_WAKEUP alone therefore buys only a
+  ~10 s awake window before the display re-sleeps and the UID cgroup
+  re-freezes (`mLastSleepReason=timeout`). `stay_on_while_plugged_in=15`
+  is set but useless — phone is not charging (`mPlugType=0`).
+- **Doze is NOT frozen.** The freezer only engages at
+  `mWakefulness=Asleep`. Sustained KEYCODE_WAKEUP pokes (~every 5 s, under
+  the 10 s override) hold the phone in `Dozing`/awake with
+  `cgroup.freeze=0` indefinitely — screen stays effectively dark in Doze,
+  battery cost is modest. Verified live: 60 s poke loop → Dozing,
+  freeze=0, `:8000` 200, ssh pubkey accepted from idc03.
+
+`~/.local/bin/phone-watchdog.sh` on idc03 was upgraded (backup
+`phone-watchdog.sh.bak-20261220`) to a poke-hold loop: after adb connect
+it fires KEYCODE_WAKEUP every ~5 s for up to `PHONE_WATCHDOG_HOLD`
+(default 300 s) while a background prober watches ssh; on recovery it
+runs `start-all.sh`, then linger-pokes `PHONE_WATCHDOG_LINGER`
+(default 120 s) before exiting — the linger covers the 3-min timer gap
+since refreeze takes ~1-3 min once pokes stop. Verified end-to-end
+2026-12-20 01:53 —
+recovered ssh from a frozen state in ~2 min wall (mostly adb endpoint
+discovery). Observed duty with the linger is ~50%: ~2.5-3 min unfrozen
+per ~5.5 min cycle — the durable fix below remains Tony's App-launch
+setting.
+
+Also verified 2026-12-20: `adb shell cmd wifi add-network|connect-network|
+list-networks` works on this build (Android 15) **even while the Termux
+UID is frozen** — shell uid is not in the frozen cgroup. Used it to save
+`TP-Link_C4DC` + `TP-Link_C4DC_5G` onto the phone (PSK from
+`~/.config/secrets/tp-link-wifi.env` on tony-omen — see
+ssot.apps.android-node.yml). Phone stayed on TONY-WIFI_2.4G-ext
+(RSSI -48 vs TP-Link_C4DC -60) — TP-Link is now failover, not primary.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with
@@ -64,7 +104,7 @@ Auto-launch + Secondary launch + Run in background all enabled. PowerGenius
 keeps this in its private DB — no adb-writable key was found. A physical
 unlock also restores service until the next lock+sleep cycle. Until then the
 node lives in freeze/unfreeze cycles covered by idc03's phone-watchdog.timer
-(3-min probe → adb wake → start-all.sh).
+(3-min probe → adb poke-hold → start-all.sh).
 
 ## Other findings (same session)
 
