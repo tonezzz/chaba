@@ -1,7 +1,7 @@
 id: set-calendar-anomaly-mechanism-check-tra-7abdfa
 title: 'SET calendar anomaly: mechanism check + tradeable construction (OPS-2735 phase 2-3)'
 column: backlog
-updated: 2026-12-19 20:23
+updated: 2026-12-19 20:33
 tags:
 - trading
 - research
@@ -32,3 +32,20 @@ comms:
     significant (p=0.35). Phase-3 construction should target the overnight windows; mechanism question becomes ''who
     gaps the market up Monday night / sells the weekend gap'' — consistent with foreign-flow settlement or weekend-news
     timing. Cost check critical: overnight = widest spreads.'
+- at: 2026-12-19 20:33
+  from: devin
+  text: 'Phase-3 cost check DONE (cost_check.py -> out/cost_check_results.json).
+
+
+    Tue-overnight trade (long Mon close -> Tue open):
+
+    - 2020+: +21.0bps mean, 72% hit, t=6.32, n=345. Full sample +13.1bps t=7.75.
+
+    - vs all-overnight mean +9.8bps -> Tue is ~2x average; half ''overnight drift'', half ''Tuesday special''.
+
+    - Net of costs: survives <=10-15bps round-trip (+11bps t=3.3 @10bps); DEAD at >=20bps (+1bps t=0.3 @20bps).
+
+    - Per-year 2020+: 54/27/14/12/13/3.6/24.5 bps — unstable, 2025 nearly flat.
+
+
+    Spread estim'
