@@ -48,21 +48,34 @@ MIN_EST = 30
 # tick, not a real move. fetch_prices.py now writes TR-adjusted adjclose
 # for SET names so artifacts should be ~0 — this screen is the permanent
 # guard for residual cases (Yahoo glitches, non-TR fallbacks, lineage
-# seams). Any (event,ticker) pair whose estimation+event span
-# [t0+EST_LO, t0+60] contains one is dropped.
+# seams, unrecorded corporate actions like the BANPU 2026-08-04 halt
+# repricing).
+#
+# Screening is PER-WINDOW, not per-pair: an artifact inside the estimation
+# span [t0-60, t0-11] poisons beta -> drop the pair; an artifact inside a
+# post-event window invalidates only the windows containing it (windows
+# nest, so e.g. a +47d crash kills m5p60 but not m5p20). Real extreme
+# moves (PCG's -0.74 bankruptcy crash 2019-01-14) still trip the screen —
+# that is the intended conservative behavior; the pair keeps every window
+# whose span is clean.
 ARTIFACT_LOG_RET = 0.6
 ARTIFACT_HI = 60                    # max post-event window offset
 MAX_FFILL_DAYS = 90                 # don't bridge calendar gaps > ~3mo
                                     # (e.g. CPAXT MAKRO->CPAXT lineage hole)
 
 
-def artifact_hit(ret_values, t0_idx):
-    """True if the estimation+event span around t0 contains an artifact ret."""
+def artifact_mask(ret_values):
+    """Elementwise |log ret| > ARTIFACT_LOG_RET (NaN-safe)."""
+    a = np.abs(np.asarray(ret_values, dtype=float))
+    return np.isfinite(a) & (a > ARTIFACT_LOG_RET)
+
+
+def est_artifact(am, t0_idx):
+    """True if the estimation span around t0 contains an artifact ret —
+    the market-model beta would be poisoned, so the whole pair drops."""
     lo = max(0, t0_idx + EST_LO)
-    hi = min(len(ret_values), t0_idx + ARTIFACT_HI + 1)
-    seg = ret_values[lo:hi]
-    seg = seg[np.isfinite(seg)]
-    return bool((np.abs(seg) > ARTIFACT_LOG_RET).any()) if len(seg) else False
+    hi = min(len(am), t0_idx + EST_HI + 1)
+    return bool(am[lo:hi].any()) if hi > lo else False
 
 
 def ffill_capped(sub, max_gap_days=MAX_FFILL_DAYS):
@@ -75,7 +88,7 @@ def ffill_capped(sub, max_gap_days=MAX_FFILL_DAYS):
     """
     s = sub["adjclose"]
     last_valid = pd.Series(sub.index, index=sub.index).where(s.notna()).ffill()
-    gap = (sub.index - last_valid).days          # NaN before first valid obs
+    gap = (sub.index - last_valid).dt.days      # NaN before first valid obs
     filled = s.ffill()
     keep = s.notna() | (gap <= max_gap_days)
     out = sub.copy()
@@ -106,7 +119,7 @@ def px_path(pdir, t):
     return os.path.join(pdir, t.replace("^", "_") + ".csv")
 
 
-def car_for(df, mkt, t0_idx):
+def car_for(df, mkt, t0_idx, art=None):
     est = df.iloc[t0_idx + EST_LO:t0_idx + EST_HI + 1]
     estm = mkt.iloc[t0_idx + EST_LO:t0_idx + EST_HI + 1]
     common = est[["ret"]].join(estm[["ret"]], lsuffix="_s", rsuffix="_m", how="inner").dropna()
@@ -119,6 +132,8 @@ def car_for(df, mkt, t0_idx):
         i0, i1 = t0_idx + lo, t0_idx + hi
         if i0 < 1 or i1 >= len(df):
             out[wname] = np.nan; continue
+        if art is not None and art[i0:i1 + 1].any():
+            out[wname] = np.nan; continue   # artifact inside this window
         seg = df.iloc[i0:i1 + 1]
         mseg = mkt.iloc[i0:i1 + 1]
         j = seg[["ret"]].join(mseg[["ret"]], lsuffix="_s", rsuffix="_m", how="inner").dropna()
@@ -248,11 +263,12 @@ def main():
                 sub["ret"] = np.log(sub["adjclose"] / sub["adjclose"].shift(1))
                 if t0_idx < 70 or t0_idx + 61 >= len(sub):
                     misses.append((e["id"], t + ":window-edge")); continue
-                # permanent artifact screen: drop pairs whose
-                # estimation+event span contains a |log ret|>0.6 print
-                if artifact_hit(sub["ret"].values, t0_idx):
+                # permanent artifact screen: estimation-span hits drop the
+                # pair; event-window hits NaN only the contaminated windows
+                am = artifact_mask(sub["ret"].values)
+                if est_artifact(am, t0_idx):
                     misses.append((e["id"], t + ":artifact")); continue
-                cars = car_for(sub, m["bench"], t0_idx)
+                cars = car_for(sub, m["bench"], t0_idx, art=am)
                 if cars is None:
                     misses.append((e["id"], t + ":est-fail")); continue
                 for w, v in cars.items():

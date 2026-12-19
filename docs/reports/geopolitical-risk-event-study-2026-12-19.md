@@ -262,9 +262,59 @@ python3 fetch_prices.py --set-pit-dir $DATA_DIR/gold-thb-usd-causality/data/set_
     --set-index $DATA_DIR/gold-thb-usd-causality/data/set.csv
 python3 event_study.py --pairing exposure          # headline exposure run
 python3 battery_cars.py                            # all-pairs CAR + ctl + placebo
-python3 analyze_battery.py                         # battery + H1-H7, raw & clean
+python3 analyze_battery.py                         # battery + H1-H7 (screened run)
 ```
 
-Artifacts (gitignored `data/`): `car_all.csv`, `car_all_clean.csv`,
-`placebo.csv`, `placebo_clean.csv`, `battery_results.json`,
-`car_artifact_flags.csv`, `event_study.csv`, `summary.json`.
+Artifacts (gitignored `data/`): `car_all.csv`, `placebo.csv`,
+`battery_results.json`, `car_artifact_flags.csv`, `event_study.csv`,
+`summary.json`. (Phase-2.1: the screen is permanent inside
+`battery_cars.py`/`event_study.py` — there is no longer a separate
+`*_clean.csv`; `car_artifact_flags.csv` lists every screened window.)
+
+## Phase-2.1 repair — card `geopolitical-risk-phase21-catalog-repair`
+
+All five gaps above were repaired and the pipeline re-run end-to-end
+(2026-12-19, this worktree):
+
+1. **Split adjustment** — `fetch_prices.py` now writes TR-adjusted
+   `adjclose` for SET names from the sibling `set_pit_stocks_tr/` total-
+   return panel (split+dividend+rights adjusted; 0 TR gaps on all 20
+   matrix names), with a `split_adjust()` detector as fallback for names
+   lacking TR coverage. Verified: PTT 2018-04-24 10:1 split no longer
+   prints −2.3. The |log ret|>0.6 screen is ALSO baked in permanently —
+   and upgraded to **per-window** screening: an artifact in the
+   estimation span drops the pair (beta poisoned); an artifact inside a
+   post-event window NaNs only the windows containing it. Re-run flags:
+   9 hits total — BANPU's 2026-08-04 post-halt repricing (+0.97, an
+   unrecorded corporate action across a 13-day trading halt) and PCG's
+   real −0.74 bankruptcy crash (2019-01-14). PCG keeps every clean
+   window; only m5p60 (which contains the crash) is dropped, plus one
+   pair whose estimation span contains it.
+2. **CPAXT** — resolved by lineage splice, not PIT-store mutation:
+   `PREDECESSORS = {"CPAXT": "MAKRO"}` joins MAKRO PIT history (through
+   2023-06) with the Yahoo `.BK` tail (from 2024-10-03 listing). The
+   ~15-month CPAXTT-era hole stays empty — `ffill_capped()` (90-day cap)
+   refuses to bridge it, so pre-2024 events measure MAKRO's actual
+   history and hole-era events miss honestly (`:sparse`/`:window-edge`).
+3. **accident attribution** — `affected_firm` (required) +
+   `affected_ticker` (Yahoo-style; empty allowed for multi-firm/private
+   disasters) added to `RUBRIC-GEO.md` schema and backfilled on all 15
+   accident events. `paired()` admits `affected_ticker ∩ matrix` directly
+   (announcer leg) alongside `accident_disaster:*` channel peers.
+4. **Channel vocabulary** — `accident_disaster:{energy,commodities,
+   tourism,airlines,retail,logistics,autos,tech_hardware,financials}`
+   added to 25 matrix companies + new PCG/HE announcer entries (40
+   companies total: 20 SET + 20 US).
+5. **Cluster ids** — `cluster_id` on 70 events forming 24 clusters
+   (e.g. `CL-TARIFF-2018`, `CL-CN-FX-2015`); effective n =
+   `n_events − Σ(len(cluster)−1)` now computable — `n_clusters` is
+   reported per battery cell (e.g. trade_tax_wall m5p20: 34 events →
+   17 clusters).
+
+**Re-run deltas:** accident_disaster exposure-paired obs went from ~0
+to 165 (15 events, 26 firms). **H5 is now testable**: 2 events have both
+announcer and peer CARs (GEO-0027 Camp Fire→PCG, GEO-0077 Lahaina→HE);
+announcer-minus-peer m5p20 CAR diff = **−0.90** (both announers negative,
+peers ~flat) — direction supports the claim, binomial p=0.25 at n=2 →
+still low-n but formed, not inconclusive-by-construction. All other
+verdicts unchanged (H1 weak+, H2/H4 refuted, H6 supported, H7 refuted).

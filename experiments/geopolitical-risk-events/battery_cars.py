@@ -15,8 +15,9 @@ Pairing/sector/trade logic lives in analyze_battery.py — this script is the
 measurement layer only. Outputs:
   data/car_all.csv      event_id,date,ticker,exchange,type,severity,cluster_id,window,car,car_ctl
   data/placebo.csv      ticker,exchange,window,car,car_ctl,is_placebo=1
-  data/car_artifact_flags.csv  (event,ticker) pairs dropped by the permanent
-                        |log ret|>0.6 artifact screen (Phase-2.1 repair)
+  data/car_artifact_flags.csv  artifact-screen hits (Phase-2.1 repair):
+                        kind=estimation -> pair dropped (beta poisoned);
+                        kind=window + window=<name> -> that CAR window NaN'd
 Run: python3 battery_cars.py
 """
 import json, os, sys
@@ -93,8 +94,12 @@ def factor_frame(dates, model_key):
     return out
 
 
-def cars_pair(stock, bench_ret, fac, fxcol, t0_idx):
-    """Return dict window -> (car_mkt, car_ctl) or None."""
+def cars_pair(stock, bench_ret, fac, fxcol, t0_idx, art=None):
+    """Return dict window -> (car_mkt, car_ctl) or None.
+
+    `art` is an artifact_mask() over stock positions: windows whose span
+    contains a flagged |log ret|>0.6 return get (nan, nan) — per-window
+    screening (estimation-span hits are dropped by the caller)."""
     i0, i1 = t0_idx + es.EST_LO, t0_idx + es.EST_HI
     est = pd.DataFrame({
         "y": stock["ret"].values[i0:i1 + 1],
@@ -115,6 +120,8 @@ def cars_pair(stock, bench_ret, fac, fxcol, t0_idx):
         j0, j1 = t0_idx + lo, t0_idx + hi
         if j0 < 1 or j1 >= len(stock):
             out[wname] = (np.nan, np.nan); continue
+        if art is not None and art[j0:j1 + 1].any():
+            out[wname] = (np.nan, np.nan); continue   # artifact in window
         seg = pd.DataFrame({
             "y": stock["ret"].values[j0:j1 + 1],
             "m": bench_ret.values[j0:j1 + 1],
@@ -168,22 +175,35 @@ def main():
                 if key_t not in aligned:
                     continue
                 stock = aligned[key_t]
-                # permanent artifact screen (Phase-2.1): drop pairs whose
-                # estimation+event span prints a |log ret|>0.6 artifact
-                if es.artifact_hit(stock["ret"].values, t0_idx):
-                    seg = stock["ret"].values[max(0, t0_idx + es.EST_LO):
-                                           min(len(stock), t0_idx + es.ARTIFACT_HI + 1)]
-                    seg = seg[np.isfinite(seg)]
+                # permanent artifact screen (Phase-2.1): estimation-span
+                # hits drop the pair; event-window hits NaN only the
+                # contaminated windows (per-window screening)
+                am = es.artifact_mask(stock["ret"].values)
+                if es.est_artifact(am, t0_idx):
+                    rseg = stock["ret"].values[max(0, t0_idx + es.EST_LO):
+                                                 min(len(stock), t0_idx + es.ARTIFACT_HI + 1)]
+                    rseg = rseg[np.isfinite(rseg)]
                     flags.append({"event_id": e["id"], "date": e["date"],
                                   "ticker": c["ticker"], "exchange": c["exchange"],
-                                  "type": e["type"], "kind": "event",
-                                  "max_abs_logret": float(np.abs(seg).max()) if len(seg) else np.nan})
+                                  "type": e["type"], "kind": "estimation",
+                                  "window": "", "cluster_id": e.get("cluster_id") or "",
+                                  "max_abs_logret": float(np.abs(rseg).max()) if len(rseg) else np.nan})
                     continue
                 cars = cars_pair(stock, pd.Series(m["bench_ret"], index=range(len(m["dates"]))),
-                                 m["fac"], "fx_thb" if m["key"]=="SET" else "fx_us", t0_idx)
+                                 m["fac"], "fx_thb" if m["key"]=="SET" else "fx_us", t0_idx, art=am)
                 if cars is None:
                     continue
                 for w, (cm, cc) in cars.items():
+                    if np.isnan(cm) and am is not None:
+                        lo, hi = es.WINDOWS[w]
+                        j0 = max(1, t0_idx + lo); j1 = min(len(am) - 1, t0_idx + hi)
+                        if j1 >= j0 and am[j0:j1 + 1].any():
+                            flags.append({"event_id": e["id"], "date": e["date"],
+                                          "ticker": c["ticker"], "exchange": c["exchange"],
+                                          "type": e["type"], "kind": "window",
+                                          "window": w, "cluster_id": e.get("cluster_id") or "",
+                                          "max_abs_logret": float(np.abs(
+                                              stock["ret"].values[j0:j1 + 1][am[j0:j1 + 1]]).max())})
                     rows.append({"event_id": e["id"], "date": e["date"], "ticker": c["ticker"],
                                  "exchange": c["exchange"], "type": e["type"],
                                  "severity": e["severity"],
@@ -222,9 +242,10 @@ def main():
             for i in picks:
                 # same artifact screen as the event run — a contaminated
                 # placebo date would inflate the placebo variance
-                if es.artifact_hit(stock["ret"].values, int(i)):
+                am = es.artifact_mask(stock["ret"].values)
+                if es.est_artifact(am, int(i)):
                     continue
-                cars = cars_pair(stock, bench_s, m["fac"], "fx_thb" if key=="SET" else "fx_us", int(i))
+                cars = cars_pair(stock, bench_s, m["fac"], "fx_thb" if key=="SET" else "fx_us", int(i), art=am)
                 if cars is None:
                     continue
                 for w, (cm, cc) in cars.items():
