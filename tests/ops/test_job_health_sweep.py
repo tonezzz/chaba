@@ -201,10 +201,12 @@ class TimerProblems(unittest.TestCase):
     def test_active_but_elapsed_timer_flagged(self):
         # 2026-12-06 idc02 wedge: 'active (elapsed)' + Trigger: n/a —
         # is-active passes, no next elapse means it never fires again.
+        # OnCalendar timers keep the strict check (the wedge signature).
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
             (d / "demo.service").write_text("[Service]\n")
-            (d / "demo.timer").write_text("[Timer]\n")
+            (d / "demo.timer").write_text(
+                "[Timer]\nOnCalendar=*-*-* *:23:00\n")
 
             def fake_ctl(*args):
                 if args[0] == "is-enabled":
@@ -213,7 +215,8 @@ class TimerProblems(unittest.TestCase):
                     return 0, "active"
                 if args[0] == "show":
                     return 0, ("NextElapseUSecRealtime=\n"
-                               "NextElapseUSecMonotonic=infinity\n")
+                               "NextElapseUSecMonotonic=infinity\n"
+                               "LastTriggerUSec=\n")
                 return 0, ""
 
             with patch.object(mod, "UNIT_DIR", d), \
@@ -221,6 +224,120 @@ class TimerProblems(unittest.TestCase):
                 probs, info, perr = mod.timer_problems("demo")
         self.assertIn("timer-no-next-elapse", probs)
         self.assertEqual(info["timer_next_elapse"], "none")
+        self.assertEqual(perr, "")
+
+    def test_self_timer_probe_not_flagged(self):
+        # 2026-12-19: the sweep flagged its own just-triggered timer on
+        # every hourly tick — the elapse is recomputed while the sweep
+        # runs, so the self-probe always loses the race.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text(
+                "[Timer]\nOnCalendar=*-*-* *:23:00\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime=\n"
+                               "NextElapseUSecMonotonic=infinity\n"
+                               "LastTriggerUSec=\n")
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl), \
+                    patch.object(mod, "self_service_jid",
+                                 lambda: "demo"):
+                probs, info, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertIn("self-probe", info["timer_next_elapse"])
+        self.assertEqual(perr, "")
+
+    def test_relative_timer_transient_elapse_not_flagged(self):
+        # 2026-12-19 idc02 flap: OnUnitActiveSec 1-min workers showed
+        # NextElapseMonotonic=infinity in transient re-arm windows
+        # while firing normally — fresh LastTriggerUSec proves cycling.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text(
+                "[Timer]\nOnBootSec=1min\nOnUnitActiveSec=1min\n")
+            recent = datetime.now().astimezone().strftime("%a %Y-%m-%d %H:%M:%S %z")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime=\n"
+                               "NextElapseUSecMonotonic=infinity\n"
+                               f"LastTriggerUSec={recent}\n")
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, info, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertIn("transient", info["timer_next_elapse"])
+        self.assertEqual(perr, "")
+
+    def test_relative_timer_stale_trigger_flagged(self):
+        # Same relative timer but LastTrigger is hours old — genuinely
+        # stopped firing AND nothing scheduled: the wedge signature.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text(
+                "[Timer]\nOnBootSec=1min\nOnUnitActiveSec=1min\n")
+            stale = (datetime.now().astimezone() - timedelta(hours=3)
+                     ).strftime("%a %Y-%m-%d %H:%M:%S %z")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime=\n"
+                               "NextElapseUSecMonotonic=infinity\n"
+                               f"LastTriggerUSec={stale}\n")
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, info, perr = mod.timer_problems("demo")
+        self.assertIn("timer-no-next-elapse", probs)
+        self.assertEqual(perr, "")
+
+    def test_boot_only_timer_no_elapse_clean(self):
+        # OnBootSec-only timers fire once per boot; empty elapse
+        # afterwards is the normal end state, not a wedge.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "demo.service").write_text("[Service]\n")
+            (d / "demo.timer").write_text(
+                "[Timer]\nOnBootSec=1min\n")
+
+            def fake_ctl(*args):
+                if args[0] == "is-enabled":
+                    return 0, "enabled"
+                if args[0] == "is-active":
+                    return 0, "active"
+                if args[0] == "show":
+                    return 0, ("NextElapseUSecRealtime=\n"
+                               "NextElapseUSecMonotonic=infinity\n"
+                               "LastTriggerUSec=\n")
+                return 0, ""
+
+            with patch.object(mod, "UNIT_DIR", d), \
+                    patch.object(mod, "systemctl_user", fake_ctl):
+                probs, info, perr = mod.timer_problems("demo")
+        self.assertEqual(probs, [])
+        self.assertIn("boot-only", info["timer_next_elapse"])
         self.assertEqual(perr, "")
 
     def test_show_probe_failure_not_flagged(self):

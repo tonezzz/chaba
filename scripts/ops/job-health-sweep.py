@@ -361,6 +361,107 @@ def analyze_unit(unit: str, events: list) -> dict:
     }
 
 
+_SELF_JID = ""
+
+
+def self_service_jid() -> str:
+    """Job id of the systemd unit this sweep is running inside, or ''
+    when run outside a unit (manual/debug invocation)."""
+    global _SELF_JID
+    if _SELF_JID:
+        return _SELF_JID
+    try:
+        cg = Path("/proc/self/cgroup").read_text()
+    except Exception:
+        return ""
+    # cgroup path nests units (user@1000.service/.../job-x.service) —
+    # the leaf unit is the last match.
+    ms = re.findall(r"([A-Za-z0-9_.@:-]+)\.service", cg)
+    _SELF_JID = ms[-1] if ms else ""
+    return _SELF_JID
+
+
+_SPAN_UNITS = {"us": 1e-6, "ms": 1e-3, "s": 1.0, "sec": 1.0,
+               "second": 1.0, "seconds": 1.0, "m": 60.0, "min": 60.0,
+               "mins": 60.0, "minute": 60.0, "minutes": 60.0,
+               "h": 3600.0, "hr": 3600.0, "hour": 3600.0, "hours": 3600.0,
+               "d": 86400.0, "day": 86400.0, "days": 86400.0,
+               "w": 604800.0, "week": 604800.0, "weeks": 604800.0}
+
+
+def _span_sec(s: str) -> float | None:
+    """Parse a systemd time span ('1min', '1h 30min', '3600') -> seconds.
+    Bare numbers are seconds (systemd.time convention for these fields)."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    total, i, n = 0.0, 0, len(s)
+    matched = False
+    while i < n:
+        while i < n and s[i].isspace():
+            i += 1
+        m = re.match(r"(\d+(?:\.\d+)?)\s*([A-Za-z]*)", s[i:])
+        if not m:
+            return None
+        val, unit = float(m.group(1)), m.group(2).lower()
+        if unit:
+            if unit not in _SPAN_UNITS:
+                return None
+            total += val * _SPAN_UNITS[unit]
+        else:
+            total += val
+        matched = True
+        i += m.end()
+    return total if matched else None
+
+
+def _timer_recur_sec(tim: Path) -> tuple[bool, float | None]:
+    """(has_oncalendar, shortest recurring relative interval seconds).
+
+    Recurring relative directives are OnActiveSec/OnUnitActiveSec/
+    OnUnitInactiveSec. OnBootSec/OnStartupSec fire once per boot/
+    manager start and do not recur, so they don't bound staleness.
+    Returns (False, None) for boot-only timers — their no-elapse state
+    after first fire is normal."""
+    try:
+        text = tim.read_text(errors="replace")
+    except Exception:
+        return False, None
+    has_cal = bool(re.search(r"(?m)^\s*OnCalendar\s*=", text))
+    best = None
+    for m in re.finditer(
+            r"(?m)^\s*(OnActiveSec|OnUnitActiveSec|OnUnitInactiveSec)"
+            r"\s*=\s*(\S+)", text):
+        sec = _span_sec(m.group(2))
+        if sec and sec > 0 and (best is None or sec < best):
+            best = sec
+    return has_cal, best
+
+
+def _systemd_ts(s: str) -> float | None:
+    """Parse `systemctl show` timestamps like
+    'Sat 2026-12-19 17:09:44 +07' -> epoch, or None."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    for fmt in ("%a %Y-%m-%d %H:%M:%S %z", "%Y-%m-%d %H:%M:%S %z"):
+        try:
+            return datetime.strptime(s, fmt).timestamp()
+        except Exception:
+            continue
+    return None
+
+
+# A relative (non-OnCalendar) timer with no next elapse is only
+# suspicious when its last trigger is older than ~3 cadences (10min
+# floor — the sweep ticks hourly anyway). Transient unarmed windows are
+# normal while the triggered oneshot cycles (2026-12-19 idc02 flap:
+# takeout-nest-pack-worker / kk-mac-model-status flagged
+# timer-no-next-elapse while firing every ~1min).
+RECUR_STALE_FACTOR = 3.0
+RECUR_STALE_FLOOR_S = 600.0
+
+
 def timer_problems(jid: str) -> tuple[list[str], dict, str]:
     """Installed-pair + timer-state problems for one declared job.
 
@@ -403,7 +504,8 @@ def timer_problems(jid: str) -> tuple[list[str], dict, str]:
         # job must carry a next elapse on at least one clock.
         rc2, props = systemctl_user(
             "show", f"{jid}.timer",
-            "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic")
+            "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic",
+            "-p", "LastTriggerUSec")
         kv = dict(l.split("=", 1) for l in props.splitlines()
                   if "=" in l)
         if rc2 != 0 or not kv:
@@ -418,6 +520,28 @@ def timer_problems(jid: str) -> tuple[list[str], dict, str]:
         info["timer_next_elapse"] = rt if rt_ok else (
             mt if mt_ok else "none")
         if not (rt_ok or mt_ok):
+            # A sweep cannot reliably observe its own just-triggered
+            # timer — the elapse is recomputed while we run, so the
+            # self-probe raced every hourly tick (job-health-sweep
+            # flagged itself 60+ consecutive sweeps, 2026-12-19).
+            if jid == self_service_jid():
+                info["timer_next_elapse"] += " (self-probe: skipped)"
+                return probs, info, ""
+            has_cal, recur = _timer_recur_sec(tim)
+            if not has_cal:
+                if recur is None:
+                    # boot-only trigger — no elapse after first fire
+                    # is the normal end state, not a wedge
+                    info["timer_next_elapse"] += " (boot-only: skipped)"
+                    return probs, info, ""
+                last = _systemd_ts(kv.get("LastTriggerUSec") or "")
+                stale_after = max(RECUR_STALE_FACTOR * recur,
+                                  RECUR_STALE_FLOOR_S)
+                if last and (time.time() - last) < stale_after:
+                    # cycling normally — empty elapse is a transient
+                    # re-arm window, not a wedge
+                    info["timer_next_elapse"] += " (transient: skipped)"
+                    return probs, info, ""
             probs.append("timer-no-next-elapse")
     return probs, info, ""
 
