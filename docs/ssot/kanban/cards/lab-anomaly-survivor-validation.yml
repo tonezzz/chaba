@@ -1,0 +1,77 @@
+id: lab-anomaly-survivor-validation
+title: 'Survivor validation: beta-adjust + liquidity-floor + net-of-cost gauntlet for the 6 anomaly-sweep survivors'
+column: backlog
+updated: 2026-12-19 15:05
+brief: 'Anomaly sweep found 6 era-consistent survivors. Now the promotion gauntlet: does each survive beta adjustment,
+  liquidity floors, realistic costs, and capacity? Same rigor that gated lowvol.'
+priority: high
+tags:
+- lab,trading,anomaly,promotion
+spec: 'Follow-up to lab-anomaly-sweep (OPS-2656, report docs/reports/anomaly-sweep-2026-12-19.md, script research/anomaly_sweep.py,
+  prereg research/anomaly_sweep.yml, data anomaly_sweep_summary.json). 6 survivors need the OPS-1743-style gauntlet
+  before ANY promotion talk.
+
+
+  SURVIVORS TO VALIDATE (from sweep):
+
+  1. H1a 5d REVERSAL: loser-decile +0.85%/5d spread vs SET, p=0.0025, both eras. KNOWN FLAGS from sweep: residual
+  beta tilt (losers≈high-beta), ~30-name EW deciles incl illiquid names, ~18%/yr turnover cost vs ~44%/yr gross
+  at weekly overlap.
+
+  2. H1b/H2 21d MOMENTUM + 52W-HIGH: +2.83%/21d spread, George-Hwang confirmed. Lower turnover (~monthly) — likely
+  the most harvestable.
+
+  3. H3 TURN-OF-MONTH: +0.44%/4d index-level, ~12 switches/yr — needs index-level vehicle check (futures/ETF/unit
+  trust on SET).
+
+  4. H4 DAY-OF-WEEK: Mon−/Fri+ — NOT standalone; validate only as execution-timing overlay value (does avoiding
+  Monday opens improve a simple strategy''s net?).
+
+  5. H10 XAU JANUARY: +3.8%/mo Jan effect, n=15 Januaries THIN — validate on longer XAU history if available (xau_usd.csv
+  starts 2011; check stooq/other for 2000+ gold to thicken n; also test XAU-THB and XAU vs DXY-adjusted variants).
+
+  6. H9 SPX->SET LEAD-LAG: corr 0.246 — validate as OVERLAY (does conditioning SET exposure on prior-SPX improve
+  risk-adjusted return?) not standalone timing.
+
+
+  GAUNTLET PER SURVIVOR (pre-registered gates, write them BEFORE scoring):
+
+  - Beta-adjust: hedge/neutralize vs SET beta (regression residual returns, not raw).
+
+  - Liquidity floor: drop names below X M THB/day turnover (test 10M/50M like OPS-1743).
+
+  - Net-of-cost: realistic per-name spreads for the actual basket (microcap names need >0.70% RT — model 1.0/1.5%
+  sensitivity like lowvol card).
+
+  - Capacity: max THB deployable before edge decays (ADV participation cap ~10-20% of name''s daily value).
+
+  - Concentration curve: does top-N retain the premium (OPS-1743 lesson: diffuse premia need many names).
+
+  - Era-stability RE-CONFIRMED on the adjusted series (the raw survivors were era-consistent; adjustments can break
+  that).
+
+  - Multiple-testing: 6 survivors x ~4 gates — family-wise note in report.
+
+
+  DELIVERABLE: docs/reports/anomaly-survivor-validation-<date>.md scorecard {survivor, gate results, verdict: PROMOTE-TO-PAPER
+  / MONITOR / KILL}; promoted ones get paper-portfolio card follow-up; kills go to idea-register as closed. XAU
+  January result should ALSO produce a one-paragraph ''what it means for the gold book'' note (book study context:
+  51BG position, January window approaching).
+
+
+  Constraints: reuse anomaly_sweep.py + backtest.py; pandas .venv; PIT universe (290 names) mandatory — survivorship
+  mirages already documented; no real trades.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797667558
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 15:06
+  from: chaba
+  text: classified as devin (fallback conf 0.17)
+- at: 2026-12-19 15:06
+  from: tony
+  text: card captured via board-api
+ref: OPS-2682
