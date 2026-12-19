@@ -1,7 +1,7 @@
 id: board-api-outbox-corrupt-quarantine
 title: 'board-api commit-outbox: quarantine permanently-failing files instead of retrying forever'
 column: doing
-updated: 2026-12-19 20:29
+updated: 2026-12-19 20:30
 brief: 'Live bug verified 2026-12-19 ~18:53 ICT on idc03: 4 corrupt files in the board-api commit outbox throw ''Expecting
   value: line 1 column 1 (char 0)'' every sweep — ~120 stderr lines/30min, forever. The writes they carried are
   silently stuck.'
@@ -32,6 +32,7 @@ action:
   queued_at: 1797683320
   runner: tony-dell
   attempts: 1
+  task_id: 25691219-203033-in-scripts-board-board-api-py-
 ref: OPS-2738
 comms:
 - at: 2026-12-19 19:28
@@ -79,6 +80,17 @@ comms:
 - at: 2026-12-19 20:29
   from: tony-dell
   text: claimed
+- at: 2026-12-19 20:30
+  from: chaba
+  text: started devin-task-25691219-203033-in-scripts-board-board-api-py- on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 20:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [board-api-outbox-corrupt-quarantine] card stamped: spec_verified=2026-12-19
+    by ; board-api does NOT auto-reload on code change: new routes need `systemctl --user; A merged fix is not a
+    live fix: kanban-commit''s board-api self-restart is gated ; Timer-alert cards re-queue a stale spec (runner-agent
+    scp) while the real defect; board-api derives REPO from `__file__`, so bind-mounting the checkout at its rea;
+    When routing a producer through the board-api write door, als'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 20:29
+  session: 25691219-203033-in-scripts-board-board-api-py-
