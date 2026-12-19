@@ -9820,6 +9820,70 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     docs/ssot/jobs/trading/2026-12-15-vi-scoreboard-weekly.yml'
 
 
+- id: vi-score-incremental-weekly
+  name: VI scorecard incremental coverage — missing TH names -> dated scorecard+flags+commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 04:45:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  condition_path:
+  - '%h/CascadeProjects/chaba/scripts/vi-score-incremental.py'
+  - '%h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-score-incremental.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh
+  note: 'card vi-scorecard-coverage-new-listings (2026-12-19). Bounds
+    the listing->scorecard coverage lag that left OR.BK/APT.BK
+    assessments empty: committed docs/reports/*vi-score*.json were only
+    ever produced by manual vi-score.py runs, so anything entering the
+    siamchart turnover universe between runs had no machine baseline.
+    ExecStart[0] vi-score-incremental.py diffs the CURRENT
+    vi-score.thai_universe(80) against the union of committed
+    scorecard symbols and scores ONLY the missing names with the
+    unmodified v1 pipeline -> docs/reports/vi-score-incremental-<date>.
+    {json,md} (vi-assess.py picks it up via its *vi-score*.json glob;
+    vi-assess.scorecard_rows was patched so "primary" = newest card
+    CONTAINING the symbol — incremental files hold only delta names
+    and must not demote run-2 rows). The same names are scored by
+    vi-flags.score_name and MERGED into a fresh
+    docs/reports/vi-flags-<date>.{json,md} — vi-assess reads only the
+    newest vi-flags-2*.json so the merge re-emits the full names map.
+    Unscorable names (no Yahoo price — THCOM.BK is a documented gap
+    since phase-0) land in payload.skipped, never fatal; coverage
+    diff count prints every run. ExecStart[1]
+    vi-score-incremental-commit.sh pathspec-commits
+    docs/reports/vi-score-incremental-* + docs/reports/vi-flags-2*
+    (vi-scoreboard-commit.sh twin, CHABA_ROLE_COMMIT_OK exec escape,
+    git-safe-push) — kanban-commit does not sweep those paths.
+    ExecStart[1] runs only on producer success; a fully-covered week
+    writes nothing and the commit step exits 0. ADDITIVE — does not
+    touch vi-score.py selection, vi-paper.py gate, or live rules.
+    TIMING: Sun 04:45 Asia/Bangkok — after the weekend siamchart EOD
+    zip settles, before vi-paper-monitor (Sun 06:00), vi-us-paper-
+    refresh (Sun 06:30) and vi-scoreboard-weekly (Sun 08:00) so the
+    week''s surfaces see fresh coverage; <=7d listing->row lag meets
+    the card acceptance. Steady-state (no missing names) is seconds —
+    cached zip + JSON reads; a new-listing week is ~1-2min/name
+    (fundamentals + flags windows, flags leg parallel). Persistent=
+    true catches missed weeks. HOST: tony_dell exec checkout — same
+    market-data cluster as every vi-* producer; exec checkout is the
+    only place a job-side commit+push is precedented. condition_path
+    guards both scripts until chaba-repo-sync lands them post-merge
+    (vi-scoreboard-weekly precedent). No secrets — public
+    Yahoo/siamchart endpoints only. KNOWN RESIDUAL GAPS (documented,
+    not fixed here): digit-leading SET tickers (2S, COM7, 3BBIF...)
+    still fail the alpha-only universe regex; APT.BK does not exist —
+    the verdict-flow ticker was wrong, the real company is AP.BK
+    (already scored in run-2); Yahoo has zero coverage for THCOM.BK
+    and any sub-IPO-fresh names until it adds them. Install via
+    render-jobs --host tony_dell --ids vi-score-incremental-weekly
+    --install (or jobs-units-converge post-merge); runbook:
+    docs/ssot/jobs/trading/2026-12-19-vi-score-incremental.yml'
+
+
 - id: news-sentiment-eval
   name: News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl
   host: tony_dell

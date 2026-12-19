@@ -1,0 +1,115 @@
+title: 'vi-score-incremental-weekly — Sunday diff of the live SET turnover universe vs committed scorecards; scores only the missing names'
+subtitle: ssot.jobs.yml entry + install record for scripts/vi-score-incremental.py + vi-score-incremental-commit.sh (card vi-scorecard-coverage-new-listings)
+icon: clock
+
+card: vi-scorecard-coverage-new-listings
+date: 2026-12-19
+
+question: |
+  Found during the 2026-12-15 verdict flow: OR.BK and APT.BK
+  assessment drafts came back with empty scorecard/flags blocks.
+  Card asks: (1) diff current SET listings vs the scorecard universe,
+  (2) wire new listings into the regular scoring refresh path so
+  coverage lag is bounded, (3) regenerate the assessments once
+  covered. Acceptance: every actively-traded SET name has a
+  scorecard row within N days of listing; report the diff count.
+
+root_causes: |
+  * NOT "new listings post-dating run-2" (the card's hypothesis):
+    thai_universe()'s ticker filter was re.fullmatch(r"[A-Z]{3,6}")
+    which silently dropped EVERY 2-letter SET common stock. OR.BK
+    (PTT Oil & Retail — top-10 turnover) plus BH, TU, CK, BA, EA, LH,
+    AP were never in any score/flags/paper universe. Fixed to
+    {2,6} — one-line change, all vi-* consumers inherit via
+    vi-score.thai_universe(). Digit-leading tickers (2S, COM7,
+    3BBIF, SET50/SET100 index rows) remain excluded by design.
+  * Committed docs/reports/*vi-score*.json scorecards were only ever
+    produced by MANUAL vi-score.py runs — vi-paper-refresh re-scores
+    live quarterly but writes no *vi-score*.json, so coverage for
+    vi-assess depended on someone remembering. This job is the
+    missing refresh path.
+  * "APT.BK" does not exist — no siamchart rows, no Yahoo
+    quoteSummary/timeseries/chart data (all 404/empty). The verdict-
+    flow ticker was wrong: the company meant is AP (Thailand), whose
+    real ticker is AP.BK — already scored in run-2 (score 77.7).
+    Assessment regenerated as AP.BK-2026-12-19.md.
+
+coverage_diff_2026-12-19: |
+  Current siamchart top-80 TH turnover universe vs union of committed
+  *vi-score*.json symbols: 6 missing — OR.BK, TU.BK, BA.BK, EA.BK,
+  LH.BK (all now scored, scores 72.0/62.2/71.4/41.5/53.0, none gated)
+  and THCOM.BK (skipped — Yahoo returns empty quoteSummary+timeseries,
+  documented gap since phase-0 run-1; needs a non-Yahoo source, not a
+  scorer fix). Residual known gap: digit-leading tickers (COM7 has
+  ~335M THB/day median turnover — top-10 liquid — still invisible).
+
+deliverable: |
+  scripts/vi-score-incremental.py — diffs thai_universe(80) vs the
+  union of committed scorecard symbols (--check prints the diff,
+  no writes); scores only missing names through the unmodified
+  vi-score v1 pipeline -> docs/reports/vi-score-incremental-<date>.
+  {json,md}; merges the same names through vi-flags.score_name into
+  a fresh docs/reports/vi-flags-<date>.{json,md} (vi-assess reads
+  only the newest vi-flags-2*.json, so the merge re-emits the full
+  names map — delta files would shadow the 80-name report).
+  scripts/vi-score-incremental-commit.sh — vi-scoreboard-commit.sh
+  twin, pathspec-scoped to the two artifact families.
+  ssot.jobs.yml job vi-score-incremental-weekly (host tony_dell,
+  Sun 04:45 Asia/Bangkok) + rendered units under
+  systemd/generated/tony_dell/.
+  vi-assess.py patch: scorecard_rows "primary" is now the NEWEST card
+  containing the symbol (was: only cards[0]) — required so a delta
+  incremental file cannot demote run-2 rows to "supplement"; gate
+  labels now carry the actual source filename.
+  Regenerated assessments: OR/TU/BA/EA/LH.BK-2026-12-19.md +
+  AP.BK-2026-12-19.md (the real APT.BK) + index.
+
+behavior: |
+  Weekly Sunday 04:45 Asia/Bangkok, Persistent catchup, 30m timeout.
+  Steady-state (coverage complete): prints the diff count, writes
+  nothing, commit step exits 0 — seconds of local reads. New-listing
+  week: ~1-2min per missing name (fundamentals quoteSummary+timeseries
+  via vi-score caches, flags via vi-flags timeseries windows,
+  parallel). ExecStart[1] runs only on producer success (oneshot
+  chain); emit_run records rc.
+
+timing: |
+  Sunday 04:45 Asia/Bangkok: after the weekend siamchart EOD zip
+  settles, before vi-paper-monitor (Sun 06:00), vi-us-paper-refresh
+  (Sun 06:30, 60m timeout) and vi-scoreboard-weekly (Sun 08:00) — the
+  week's assessment/scoreboard surfaces see fresh coverage. Bounds
+  listing->scorecard-row lag at <=7 days + jitter, meeting the card
+  acceptance ("within N days"). Quarterly fundamentals cadence is
+  unchanged — this job covers UNIVERSE membership, not re-scoring
+  (vi-paper-refresh still owns quarterly re-scores of the whole book).
+
+host_choice: |
+  tony_dell exec checkout — same market-data cluster as every vi-*
+  producer (residential-IP Yahoo/siamchart path, exec checkout is the
+  only place a job-side commit+push is precedented). condition_path
+  guards both scripts until chaba-repo-sync lands them post-merge —
+  the vi-scoreboard-weekly precedent; the unit skips cleanly until
+  then. No secrets — public endpoints only.
+
+verification: |
+  python3 scripts/vi-score-incremental.py --check  -> "missing=6"
+  then the real run scored OR/TU/BA/EA/LH and merged flags (85 names).
+  vi-assess.py OR.BK now emits a full draft: scorecard row
+  (score 72.0, gate False, IV 9.27 vs price 12.25), 0 forensic flags,
+  populated auto-metrics — vs the 2026-12-15 empty draft.
+  render-jobs --check: OK 531 jobs; units rendered for tony_dell.
+  Install on tony_dell still pending (dispatch cannot reach the
+  host): render-jobs --host tony_dell --ids vi-score-incremental-weekly
+  --install or ansible jobs-units-converge post-merge; first timer
+  fire Sun 2026-12-21 04:45+ Asia/Bangkok should emit a clean
+  coverage-complete run (or score any new listings).
+
+followups: |
+  * Digit-leading SET tickers (2S, COM7, 88TH, 3BBIF...) still fail
+    the alpha-only regex — worth a card if any cracks the top-80
+    turnover rank (COM7 already would).
+  * THCOM.BK needs a non-Yahoo fundamentals source (SET API /
+    settrade) or stays a permanent 'skipped' row.
+  * Verdict-flow ticker hygiene: APT.BK vs AP.BK — whoever generates
+    assessment symbol lists should validate against
+    covered_symbols()/Yahoo before drafting.
