@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03
 title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
 column: doing
-updated: 2026-12-19 21:35
+updated: 2026-12-19 21:41
 brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
   rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
   on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
@@ -104,6 +104,13 @@ comms:
     ~165%, 39GB DB driven by job-runs 553k docs/5.2M meta entries) + every restart costs ~73s startup + ~3min vector
     rebuild + 5-6min stats walk + write catch-up storm. Service still wedged (watchdog cap 6/6 exhausted ~18:12).
     Embedding gaps measured via /v1/stats vs /v1/vector-sta'
+- at: 2026-12-19 21:41
+  from: devin
+  text: 'FINAL (~21:55 ICT) — investigation complete, commits cc4d7dd + 620d504d on dispatch branch. VERDICT: embed
+    path is healthy — spec item (1) already satisfied (embed-pool-shim :11436, bge-m3 ~880ms). Real wedge mechanism:
+    idc03 host CPU saturation (0% idle, mddbd ~165%, 39GB DB driven by job-runs 553k docs/5.2M meta) + ~9min /v1/add
+    handlers vs 120s write timeout + restart cost (~3min vector rebuild since only chaba-glossary has quantization
+    checkpoints + 5-6min stats walk + catch-up storm). Embed'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
