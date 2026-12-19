@@ -1,7 +1,7 @@
 id: ops-shared-data-tier
 title: 'Shared read-only data tier for dispatch worktrees: kill the repeated gitignored-data staging tax'
 column: backlog
-updated: 2026-12-19 10:24
+updated: 2026-12-19 10:26
 brief: Every data-touching dispatch re-stages the same gitignored datasets (primer lessons repeat it). Build ~/CascadeProjects/chaba-data/
   synced nightly via OPS-1737 machinery; worktrees consume via env/symlink instead of re-fetching.
 priority: high
@@ -148,6 +148,13 @@ comms:
     keeps scripts/data-durability-sync.sh + mn01 ~/data-durability additive replica — same sources, different consumer
     (backup vs consumption mirror). Progress: sync script written+tested; tier POPULATED on all 6 job hosts (419MiB,
     3 legs each, verified set_stocks=87 + mai/u'
+- at: 2026-12-19 10:26
+  from: devin
+  text: 'DONE — committed on dispatch branch (60a3a8bdb71 + outcome doc e664d5c085e). Done-when all met: (1) tier
+    populated on ALL 6 job hosts — ~/CascadeProjects/chaba-data 419MiB, 3 legs rc=0 each (fdi data+catalog from
+    idc03 served checkout; gold-lab from tony-dell exec checkout minus set50_factsheets); (2) real dispatch verified
+    — 25691219-102407-verify-the-shared-data-tier-ca exit 0, DATA_DIR=/home/tony/CascadeProjects/chaba-data live
+    in env, read usd_thb.csv + 87 set_stocks panels with zero re-stag'
 ref: OPS-1742
 claim:
   since: 2026-12-19 10:13
