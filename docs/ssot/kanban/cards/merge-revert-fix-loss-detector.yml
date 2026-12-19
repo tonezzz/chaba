@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: doing
-updated: 2026-12-19 19:39
+updated: 2026-12-19 19:40
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -163,6 +163,11 @@ comms:
     on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
     board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
     primer injected 8 lesson(s):'
+- at: 2026-12-19 19:40
+  from: devin
+  text: 'VERIFIED LIVE: opencode-models-sync went green 19:39+07 (ok:true, 56 routes, breaking:[]) on the first
+    run after the 3-way driver + manifest re-render + fleet converge. The revert loop is closed at both ends — driver
+    preserves fixes now, and rendered manifests carry them to installed units.'
 action:
   type: dispatch
   status: running
