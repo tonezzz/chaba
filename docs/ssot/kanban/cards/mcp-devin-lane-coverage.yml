@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: backlog
-updated: 2026-12-19 12:15
+updated: 2026-12-19 12:19
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -15,15 +15,6 @@ tags:
 note: fleet finding mcp-devin-lane-coverage sev=warn kind=lane-coverage host=devin servers=mcp.colab_upstream, mcp.ha_mn_ha_dev
 ref: DEV-2114
 comms:
-- at: 2026-12-12 18:47
-  from: chaba
-  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
-    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
-    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
-- at: 2026-12-12 18:47
-  from: chaba
-  text: 'answer-sweep: ''spec-written — spec composed into the card spec — resolve th'' resolves spec-compose-2026-12-12
-    — no board action (option ''spec-written'' action=none)'
 - at: 2026-12-12 18:47
   from: chaba
   text: 'answer-sweep: 1 answered request(s) still unmapped — stays flagged'
@@ -687,6 +678,14 @@ comms:
 - at: 2026-12-19 12:15
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 12:19
+  from: local
+  text: 'pub alert: card stalled: mcp-devin-lane-coverage on idc03 — lane stall: fallback route unserved — parked
+    — lane stall: fallback route unserved — parked [evt-b6b118cad873f190]'
 action:
   type: dispatch
   status: queued
@@ -708,6 +707,7 @@ action:
   lane_stall:
     qts: 1797650059
     fb_at: 1797655760
+    parked: true
 claim:
   since: 2026-12-19 10:13
 requests:

@@ -1,0 +1,62 @@
+id: ops-data-quality-audit
+title: 'Data-quality actuator: scheduled completeness/accuracy audit over all cataloged datasets (ansible-gated,
+  stable verification path)'
+column: backlog
+updated: 2026-12-19 12:19
+brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
+  the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
+priority: medium
+tags:
+- ops,data,actuator
+spec: 'Manual scan 2026-12-19 found: SET100 has a real 60d hole (2005-10-14..2005-12-13), index series end ~Dec-11
+  (1wk stale at scan time — check if harvest job lagging), foreign-trade monthly gaps expected. No dups/bad values
+  in core series. Make this a STABLE recurring check, not a one-off.
+
+
+  BUILD (ansible-actuator pattern per disk-remediate.yml contract):
+
+  1. scripts/data-quality-audit.py: per dataset in docs/ssot/generated/data-assets.yml (OPS-1731 output — the catalog
+  IS the inventory): checks = {freshness: last_date vs expected cadence + grace, completeness: gaps>expected_interval*1.5
+  flagged, integrity: dup dates=0, non-null key fields, monotonic dates, schema: expected columns present}. Output:
+  data-quality-report.yml/json {dataset, status ok|stale|hole|schema-drift, detail}.
+
+  2. Wire as ansible playbook data-quality-audit.yml modeled on disk-remediate.yml: check-mode default (report only),
+  apply-mode posts findings as card comms/focus-inbox on NEW findings only (state file dedupe — don''t re-report
+  known holes like SET100-2005); escalate=comment on a standing audit card, NOT auto-fix (data fixes are producer
+  jobs'' job).
+
+  3. Schedule: weekly timer (or fold into nightly-report-ledger-refresh chain); declare per host-hygiene; datasets
+  checked ON their host (tony-dell gold/fdi data, idc03 news pool, macbook bank-harvest).
+
+  4. First run must reproduce today''s manual findings (SET100 hole, freshness ages) to prove the detector works
+  — include that as acceptance test.
+
+
+  Done-when: audit runs once manually producing correct report incl. known SET100 hole; dry-run vs apply modes verified;
+  timer declared; findings dedupe works (second run = no new comms for same findings).
+
+
+  Constraints: read-only on data; no auto-repair; reuse data-assets.yml as inventory (don''t hardcode paths — read
+  catalog); stdlib+pandas.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797657579
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 12:19
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 12:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+ref: AUD-2657
