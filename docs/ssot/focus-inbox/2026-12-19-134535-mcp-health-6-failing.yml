@@ -1,0 +1,54 @@
+title: 'mcp-health: 6 failing'
+subtitle: Focus inbox item
+icon: inbox
+focus:
+  label: 'mcp-health: 6 failing'
+  text: 'mcp-health snapshot: 6 service(s) not healthy
+
+    - apps / Ada HA: unknown - Command failed: curl -s -o /dev/null -w "%{http_code}" --max-time 5 "https://mn01.taila0626a.ts.net/apps/ha/ada/"
+
+    - apps / Ada Pages: unknown - Command failed: curl -s -o /dev/null -w "%{http_code}" --max-time 5 "https://mn01.taila0626a.ts.net/apps/ha/ada-tony/cms/"
+
+    - apps / Ada HA — Pair a device: unknown - Command failed: curl -s -o /dev/null -w "%{http_code}" --max-time
+    5 "https://mn01.taila0626a.ts.net/apps/ha/pair/"
+
+    - apps / Ada Memory Vault: unknown - Command failed: curl -s -o /dev/null -w "%{http_code}" --max-time 5 "https://mn01.taila0626a.ts.net/apps/obsidian/"
+
+    - mcp / iCloud MCP: error - Container icloud-mcp not found. Check: ssh mn01 podman ps -a | grep icloud-mcp
+
+    - mcp / Google Home LAN MCP: error - Command failed: ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=5
+    mn01 systemctl --user show google-home-mcp.service --property=ActiveState --property=SubState
+
+    ssh: connect to host mn01 port 22: Connection timed out'
+  priority: high
+  status: draft
+  tags:
+  - health
+  - monitoring
+  - snapshot
+  - mcp-health
+  missing_info: []
+  safe_to_parallel:
+    value: false
+    reason: ''
+  subtasks:
+  - label: Investigate Ada HA
+    status: not_started
+  - label: Investigate Ada Pages
+    status: not_started
+  - label: Investigate Ada HA — Pair a device
+    status: not_started
+  - label: Investigate Ada Memory Vault
+    status: not_started
+  - label: Investigate iCloud MCP
+    status: not_started
+  - label: Investigate Google Home LAN MCP
+    status: not_started
+ownership:
+  owner: tony
+  session: ''
+  locked: false
+  lock_reason: ''
+source:
+  session: mcp-health-snapshot
+  date: '2026-12-19'
