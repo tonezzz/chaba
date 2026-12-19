@@ -13,9 +13,6 @@ ref: OPS-1716
 comms:
 - at: 2026-12-15 09:05
   from: chaba
-  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
-- at: 2026-12-15 09:05
-  from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:35'
 - at: 2026-12-15 09:20
   from: chaba
@@ -709,6 +706,12 @@ comms:
     12-05 14:02 (246 lessons, 0 errors). BUT the unit still fails daily — now result=timeout (12-07/12/18/19): today
     07:03->07:33 killed at TimeoutStartSec=1800 with only 3.6s CPU. Root cause: step1 syncs 363 lessons sequentially,
     each = board-api /lesson get (~8s measured) + MDDB /'
+- at: 2026-12-19 12:11
+  from: devin
+  text: 'done: root cause documented in card comms + docs/reports/triage/2026-12-19-idc03-chaba-bge-education-shadow.md
+    (committed on dispatch branch). Stated 12-04 exit-code = MDDB conn-refused during 12-04 outage, healed 12-05.
+    Live defect is daily timeout: 363-lesson sequential sync ~48min vs 30min cap -> filed OPS-2654 with fix spec.
+    Outcome doc: dispatch-outcome-20261219-120835-investigate-the-failure-of-the.md'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
