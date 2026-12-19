@@ -1,11 +1,11 @@
 ---
 job: 2026-12-19-jev-retrain-idc01-target-still-blocking
-title: idc02 jev-retrain still fails on retired idc01 deploy target — retarget PR open but not landed
+title: idc02 jev-retrain retired idc01 deploy target — retarget landed, awaiting first scheduled run
 date: 2026-12-19
 dispatch: 20261219-115025-investigate-the-failure-of-jev
 card: timer-alert-idc02-jev-retrain
 host: idc02
-status: blocked
+status: implemented-awaiting-first-run
 related:
   prior_job: docs/ssot/jobs/infrastructure/2026-11-30-jev-retrain-retired-target.yml
   ada_voice_pr: https://github.com/tonezzz/ada-voice/pull/29
@@ -27,12 +27,19 @@ verified:
 diagnosis: |
   The 2026-11-29 05:20 failure and the current 2026-12-13 05:40 recurrence are the same obsolete-target failure, not a retrain/model defect. The script gets through corpus merge, augmentation, training on idc02, and checkpoint tar/pull (ckpt.tgz exists in each /tmp/jev-retrain-* work dir), then dies in the deploy stage because it still targets retired idc01. The prior card archive already captured the 2026-11-29 journal line: [4/5] deploy to idc01 -> scp/deploy SSH failure -> exit 255. Journald no longer retains that window, but systemd state, CMS timer-timeline-idc02, /tmp artifacts, the deployed script, and the live idc01 SSH timeout all corroborate the same root cause.
 
-  The retarget decision was already made on 2026-12-06 (Tony: retarget, not retire) and implemented as ada-voice PR #29, but the PR remains open and the idc02 checkout still runs main's old script. Unless PR #29 is merged and the idc02 ada-voice checkout is updated before Sunday 2026-12-20 05:00 +07, jev-retrain.service will fail again at the same deploy step.
+  The retarget decision was already made on 2026-12-06 (Tony: retarget, not retire) and implemented as ada-voice PR #29. At the time of the original diagnosis the PR was still open and idc02 ran main's old script; the resolution block below records that PR #29 was subsequently merged and pulled to idc02 on 2026-12-19.
 
-decision_needed:
-  - "Land the retarget: merge tonezzz/ada-voice#29 (after checking whether the pytest CI failure is unrelated), then fast-forward/pull ~/CascadeProjects/ada-voice on idc02 so the timer executes the idc03->tony-omen script."
-  - "Alternative: disable/mask jev-retrain.timer on idc02 if weekly retraining is not wanted until the retarget is proven."
-  - "Do not clear ssot.audit.hosts.yml known_failed for jev-retrain.service until a post-fix run exits 0 or the timer is intentionally retired."
+resolution:
+  summary: "Tony chose 'Fix PR #29 CI, merge, pull idc02'. ada-voice PR #29 was fixed (unrelated stale-base pytest failure resolved by merging origin/main), squash-merged as 435ef40, and idc02's ~/CascadeProjects/ada-voice checkout was pulled."
+  landed: "2026-12-19"
+  verified_2026_12_19_1916:
+    - "ssh idc02: scripts/jev-retrain.sh now sets CORPUS_HOST=idc03, SERVE_HOST=tony-omen, SERVE_URL=http://tony-omen.taila0626a.ts.net:8780; checkout HEAD=435ef40."
+    - "ssh idc02: jev-retrain.timer is active/waiting, next elapse Sun 2026-12-20 05:00:00 +07; jev-retrain.service is inactive and is-failed=inactive (last real run remains the pre-fix 2026-12-13 05:40 +07 exit 255)."
+    - "ssh idc02: journalctl --user -u jev-retrain.service returns no entries because the user journal only retains the current boot (since 2026-12-17); the 2026-11-29 window is rotated out."
+    - "CMS ada-cms-pages/timer-timeline-idc02 fetched live via MDDB /v1/get at 2026-12-19 ~19:16 +07 still shows the stale 12-13 row `jev-retrain | enabled | 12-13 05:40 | success | 255`; sentinel re-alerts on that stale exit until the next scheduled run."
+    - "curl http://tony-omen.taila0626a.ts.net:8780/health returns {\"ok\":true,\"model\":\"jev-student-distilmulti\",\"thr\":0.7}."
+    - "Prior smoke run on idc02 (docs/reports/triage/2026-12-19-idc02-jev-retrain.md): --no-deploy completed corpus merge (1877 train rows), training, and checkpoint pull; deploy/bench were left for the scheduled timer."
+  remaining: "The first post-fix proof is the scheduled Sunday 2026-12-20 05:00 +07 run. If timer-sentinel keeps re-firing before then, that is the stale-failed-rerun producer issue tracked as OPS-2711, not a new jev-retrain failure."
 
 rollback: |
   No host or service state was changed by this investigation. If the timer is disabled as a stopgap, re-enable with
