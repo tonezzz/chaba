@@ -1,0 +1,47 @@
+id: tony-omen-hard-down-2026-12-19-diagnose-866ee0
+title: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
+column: backlog
+updated: 2026-12-19 13:38
+priority: high
+tags:
+- fleet
+- network
+- self-heal
+spec: 'INCIDENT 2026-12-19 ~12:45+07: tony-omen vanished from ALL networks mid-ACE-Step-install. Evidence: tailscale
+  offline (last seen ~54min at check), LAN ARP INCOMPLETE for 192.168.2.86 from tony-dell (host not answering ARP
+  = absent at L2, not just misconfigured), ssh from macbook/idc03/tony-dell all timeout, LAN ssh sweep found no
+  omen at any live IP, avahi empty. BOTH tailscale0 and physical NIC dead simultaneously => likely suspend/poweroff/kernel-panic/hardware
+  — NOT the mn01-style NM wedge (that signature keeps tailscale alive; the net-wedge-watchdog card net-wedge-watchdog-auto-restart-networkm-35a510
+  would NOT have caught this).
+
+
+  REMOTE RECOVERY EXHAUSTED: no MAC on file anywhere (ansible inventory, ssh config, SSOT, tony-dell logs) so no
+  WoL attempt possible; no IPMI/vPro documented. Needs physical power-button check by Tony.
+
+
+  ON-RETURN CHECKLIST:
+
+  1. journalctl -b -1 -e + -p err — was it panic/OOM/suspend? (OOM suspect: 30G RAM, uv sync + HF download + ollama
+  residents were live)
+
+  2. Capture MAC: cat /sys/class/net/*/address -> record in ansible inventory host_vars + this card; enable WoL
+  in BIOS + NM (ethtool wol g) so tony-dell can magic-packet it
+
+  3. Consider netconsole/kdump if crash recurs
+
+  4. ACE-Step resume: ~/CascadeProjects/ACE-Step-1.5 on tony-omen — venv verified, HF checkpoints partially downloaded
+  (resumable), rerun .venv/bin/python run_kk_test.py (see OPS-2651)
+
+
+  IMPROVEMENT IDEAS: (a) fleet-vitals should page harder on tailnet+LAN simultaneous loss (check whether it fired);
+  (b) pre-stage omen MAC + WoL config NOW while we remember; (c) if suspend is the cause, disable suspend on this
+  always-on worker or set s3idle timeout.'
+ref: OPS-2661
+comms:
+- at: 2026-12-19 13:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 13:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
