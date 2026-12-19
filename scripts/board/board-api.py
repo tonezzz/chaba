@@ -4271,34 +4271,12 @@ def valid_lanes() -> set:
 
 
 def _drop_stale_lane_envelope(a: dict) -> list:
-    """Remove a classifier-staged lane_envelope after an author routing
-    edit (OPS-2612). The envelope is classifier OUTPUT, not author
-    intent — same provenance rule as lane_source — so an edit to
-    action.lane/action.executor must drop it or the stale envelope
-    silently overrides the new pin (OPS-2601: executor=devin card-set
-    left an opencode/idc02 envelope that could still claim the card).
-
-    Fields the staging wrote alongside the envelope
-    (agent_profile/task_class/target_host/artifact) drop too — but
-    only while they still equal the envelope's values, so a pin the
-    author set independently survives. Returns the dropped field names
-    for the audit comms."""
-    env = a.pop("lane_envelope", None)
-    if not isinstance(env, dict):
-        return []
-    dropped = ["lane_envelope"]
-    for ak, ek in (("agent_profile", "profile"),
-                   ("task_class", "task_class"),
-                   ("target_host", "target_host")):
-        if a.get(ak) and a.get(ak) == env.get(ek):
-            a.pop(ak)
-            dropped.append(ak)
-    art = env.get("artifact")
-    ap = art.get("path") if isinstance(art, dict) else art
-    if ap and a.get("artifact") == ap:
-        a.pop("artifact")
-        dropped.append("artifact")
-    return dropped
+    """Alias for dr.drop_stale_lane_envelope — the canonical copy lives
+    in dispatch_repos so kanban-dispatch's lane-stall fallback drops a
+    stalled classifier envelope with identical semantics (OPS-2612:
+    classifier OUTPUT, not author intent — a lane/executor edit must
+    drop it or the stale envelope silently overrides the new pin)."""
+    return dr.drop_stale_lane_envelope(a)
 
 
 def do_card_set(card: dict, body: dict, frm: str) -> str:

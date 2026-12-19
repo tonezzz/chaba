@@ -1,0 +1,114 @@
+title: lane stall sweep + classifier-manual escape — unserved envelopes and idle-manual cards self-repair (OPS-0138/OPS-0133)
+subtitle: bounded once-per-epoch executor=devin fallback + one auto do=queue through the real door
+icon: 🚦
+id: 2026-12-19-lane-stall-sweep
+status: done
+owner: devin-dispatch
+project: chaba
+card: ops-dispatch-lane-health
+evidence:
+  card: OPS-0138
+  symptom: >
+    queue-staged lane_envelope (executor=opencode, target_host=idc02)
+    sat queued ~1h unclaimed — the opencode lane was unserved — until a
+    manual /card-set executor=devin dropped the stale envelope.
+    OPS-0133 sibling: a queue=true create classified manual landed
+    action.status=idle + lane=manual, invisible to the dispatch index,
+    and sat until a human queued it.
+changes:
+  scripts/board/dispatch_repos.py:
+    - >
+      lane_envelope_queue_staged(card): true only for the queue-time
+      staging signature (free_lane+dispatch, executor/target_host pinned
+      opencode/idc02, unattended, empty mcp_allowlist, profile in
+      STAGED_LANE_PROFILES) — distinguishes classifier output from an
+      author envelope contract.
+    - >
+      drop_stale_lane_envelope(a): canonical home of board-api's
+      _drop_stale_lane_envelope (OPS-2612) so the stall fallback drops a
+      classifier envelope with identical semantics.
+  scripts/board/board-api.py:
+    - >
+      _drop_stale_lane_envelope now delegates to dr.drop_stale_lane_envelope
+      — one implementation, two callers.
+  scripts/board/kanban-dispatch.py:
+    - >
+      Constants: KANBAN_LANE_STALL_MIN (default 30m, 0 disables),
+      KANBAN_MANUAL_QUEUE_MIN (default 15m, 0 disables),
+      KANBAN_AUTO_QUEUE_MAX (default 1), AUTO_QUEUE_MARK comms marker.
+    - >
+      lane_stall_check (phase A, under card flock): queued card with a
+      lane_envelope older than KANBAN_LANE_STALL_MIN (age from
+      action.queued_at, falling back to card.updated; unprovable age =
+      untouched) gets 'lane stall' comms + ONE fallback per queued_at
+      epoch via _lane_stall_fire. The auto fallback fires only for the
+      queue-staged free_lane classifier contract — everything else
+      (paid_frontier spend routing, author envelopes, exotic profiles,
+      opencode-namespace model pins, non-dispatch types, non-free_lane)
+      parks awaiting_action for a human. A second stall on the
+      executor=devin route parks once — no loop. Attempt-cap and
+      runner-claimed cards untouched.
+    - >
+      _idle_manual_candidates + auto_queue_fire (phase B, network):
+      idle+manual+lane_source cards whose 'classified as manual' comms
+      is still the newest lifecycle event (hold/re-queue/routing-edit/
+      respawn/auto-fire comms supersede it) get ONE do=queue through
+      POST /action after KANBAN_MANUAL_QUEUE_MIN — board-api
+      re-classifies under its flock, _refuse_human_queue and attempt
+      caps still apply. AUTO_QUEUE_MARK comms bound the spend;
+      transport errors and 'already *' races spend nothing.
+  tests/board/test_dispatch_lane_stall.py:
+    - >
+      20 tests: staged-envelope signature, young-envelope untouched,
+      stall->fallback->claim path, no infinite re-fire then park,
+      re-queue epoch re-arms, attempt-cap ownership, author/paid-frontier
+      park-not-void, env kill switch, idle-manual candidacy +
+      supersede rules, fire posts action-then-marker, already-queued
+      race and transport error spend nothing, one-shot budget.
+semantics:
+  once_per_epoch: >
+    action.lane_stall {qts, fb_at|parked} keys the sweep to the current
+    action.queued_at stamp — every ->queued writer re-stamps it, so a
+    re-queued card re-arms; a stale marker can't suppress a new epoch.
+  routing_repair_only: >
+    the sweep mutates routing under the card flock and never claims —
+    claims still flow through host-cap/budget/waiting-cards gates even
+    when the detector is what fired.
+  human_guards_kept: >
+    _refuse_human_queue classes can't reach the fallback (signature
+    requires lane=free_lane + type=dispatch); running/claimed cards are
+    frozen routing; the auto do=queue goes through the real /action
+    door so board-api's own refusals apply.
+verification:
+  unit_tests:
+    - "tests/board/test_dispatch_lane_stall.py (20 tests, new) — all pass"
+    - >
+      regression OK: test_dispatch_close_out, test_dispatch_repos_registry,
+      test_dispatch_runner_resilience, test_dispatch_wt_sweep,
+      test_claim_order, test_lane_envelope_staging,
+      test_lane_routing_consistency, test_kanban_dispatch_rearm,
+      test_kanban_dispatch_card_index, test_kanban_dispatch_rails,
+      test_queue_time_classify, test_stalled_claim_lifecycle (343 passed)
+  pre_existing_failures:
+    - >
+      test_lane_envelope_staging.py::test_author_model_pin_propagates_to_envelope
+      fails on the base commit too — ops-readonly profile model
+      allowlist no longer admits litellm/gemini-3.5-flash (upstream drift).
+    - >
+      3x test_executor_contract.py devin-path tests fail on the base
+      commit too — live fleet devin rate-limit hold state on this host
+      ('~21-26m left'), environmental not code.
+  ops0138_scenario: >
+    test_staged_envelope_falls_back_to_devin +
+    test_fallback_card_claims_on_devin_path simulate the OPS-0138
+    staged-envelope stall end-to-end: envelope dropped, executor=devin,
+    card claims on the devin path.
+notes:
+  - >
+    docs/kb/lane-stall-sweep.md is the operator runbook; kill switches
+    KANBAN_LANE_STALL_MIN=0 / KANBAN_MANUAL_QUEUE_MIN=0 disable each
+    sweep independently.
+  - >
+    The classifier-manual escape spends through /action do=queue, not a
+    direct mutation — board-api re-classifies under its flock, so a
+    card the classifier now routes elsewhere never gets force-queued.

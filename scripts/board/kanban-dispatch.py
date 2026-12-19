@@ -193,6 +193,46 @@ REARM_REARM_TEXTS = ("retry requested", "queued for processing",
 REARM_MARK = "auto re-arm"
 REARM_ESC_MARK = "retry-cap auto re-arms exhausted"
 
+# Lane-health stall sweep + classifier-manual escape (card
+# ops-dispatch-lane-health — OPS-0138/OPS-0133 evidence 2026-12-19):
+#
+# OPS-0138: a queue-staged lane_envelope (executor=opencode,
+# target_host=idc02) sat queued ~1h unclaimed — the opencode lane was
+# unserved — until a manual /card-set executor=devin dropped the stale
+# envelope by hand. lane_stall_check automates that repair inside the
+# phase-A flock: a queued card whose staged envelope has waited past
+# KANBAN_LANE_STALL_MIN gets 'lane stall' comms + ONE fallback
+# re-resolve per queue epoch (the classifier envelope drops,
+# executor pins devin — the same end-state /card-set produces). A
+# second stall on the fallback route parks awaiting_action instead of
+# looping. Only the queue-staged classifier contract auto-falls-back
+# (dr.lane_envelope_queue_staged) — paid_frontier is spend routing and
+# author envelopes are author contracts; both park for a human, the
+# same hold set lane_envelope_fallback keeps at queue time. KANBAN_
+# LANE_STALL_MIN=0 disables the detector.
+#
+# OPS-0133: a queue=true create that classifies manual lands
+# action.status=idle + lane=manual + lane_source — invisible to
+# load_dispatch_cards' tracked set, so it sat until a human noticed.
+# _idle_manual_candidates + auto_queue_fire give it ONE do=queue
+# through the real /action door after KANBAN_MANUAL_QUEUE_MIN —
+# board-api re-classifies under its flock and every refusal
+# (_refuse_human_queue, attempt cap, specless gap) still applies.
+# The spend is durable on the card comms (AUTO_QUEUE_MARK), once per
+# classify epoch; KANBAN_MANUAL_QUEUE_MIN=0 disables the escape.
+LANE_STALL_MIN = int(os.environ.get("KANBAN_LANE_STALL_MIN", "30")) * 60
+MANUAL_QUEUE_MIN = int(os.environ.get(
+    "KANBAN_MANUAL_QUEUE_MIN", "15")) * 60
+AUTO_QUEUE_MAX = int(os.environ.get("KANBAN_AUTO_QUEUE_MAX", "1"))
+AUTO_QUEUE_MARK = "lane-health auto do=queue"
+# Comms that supersede the classifier-manual verdict — a deliberate
+# act newer than 'classified as manual' means the escape no longer
+# owns the card (held, re-queued, author-rerouted, or our own fire).
+_MANUAL_ESCAPE_BLOCKS = ("put on hold", "queued for processing",
+                         "retry requested", "re-queued",
+                         "routing edited", "re-spawn",
+                         AUTO_QUEUE_MARK)
+
 
 def ratelimit_record(unit: str, sig: str) -> None:
     try:
@@ -944,6 +984,229 @@ def maybe_auto_rearm(path: Path, card: dict, retry_cap: int) -> str:
               "attempts reset (do=retry semantics); the card gets a "
               "fresh failure budget")
     return f"auto re-arm {auto + 1}/{REARM_MAX} (attempts reset)"
+
+
+def _at_epoch(s) -> float:
+    """'%Y-%m-%d %H:%M' ICT stamp (comms `at`, card.updated) -> epoch;
+    0.0 when absent/unparseable."""
+    try:
+        return datetime.strptime(str(s or ""), "%Y-%m-%d %H:%M").replace(
+            tzinfo=timezone(timedelta(hours=7))).timestamp()
+    except Exception:
+        return 0.0
+
+
+def _queue_wait_epoch(card: dict) -> float:
+    """Epoch the card entered its current queued wait —
+    action.queued_at (dr.stamp_queued: every ->queued writer stamps
+    it) else card.updated. 0.0 when neither parses — callers treat an
+    unprovable age as 'not stalled' (never auto-mutate on unknown
+    age)."""
+    try:
+        q = float(_act(card).get("queued_at") or 0)
+        if q:
+            return q
+    except (TypeError, ValueError):
+        pass
+    return _at_epoch(card.get("updated"))
+
+
+def lane_stall_check(path: Path, card: dict, retry_cap: int) -> str:
+    """Queued-card lane-stall sweep (ops-dispatch-lane-health — the
+    OPS-0138 stall class). Returns a short verdict for the pass log,
+    '' when the card is untouched — the caller saves on a verdict.
+
+    Phase-A only (under the card flock, cheap mutations — the same
+    contract as maybe_auto_rearm): detection is action.queued_at age,
+    the fallback is the /card-set executor=devin end-state done by
+    hand on OPS-0138. Runs even when claim gates are closed — it
+    repairs routing, it never claims anything."""
+    a = _act(card)
+    if a.get("status") != "queued" or a.get("runner"):
+        return ""
+    if card.get("column") not in ("backlog", "doing"):
+        return ""   # off-queue queued flag — not the claim queue
+    attempt_cap = min(retry_cap, dr.dispatch_attempt_cap(card))
+    if int(a.get("attempts") or 0) >= attempt_cap:
+        return ""   # the cap park owns this card — don't touch it
+    now_ts = time.time()
+    # Stall epoch = the current queued_at stamp: every ->queued writer
+    # re-stamps it, so a re-queued card re-arms the sweep. The marker
+    # records the stamp it fired under — a stale marker can't suppress
+    # a new epoch, and queued_at=None cards get once-per-card semantics
+    # (legacy rows only; stamp_queued is universal now).
+    qts = a.get("queued_at")
+    stall = a.get("lane_stall")
+    if isinstance(stall, dict) and stall.get("qts") != qts:
+        stall = None
+    env = a.get("lane_envelope")
+    if isinstance(env, dict):
+        qep = _queue_wait_epoch(card)
+        if LANE_STALL_MIN <= 0 or not qep \
+                or now_ts - qep < LANE_STALL_MIN:
+            return ""
+        if isinstance(stall, dict) and (
+                stall.get("fb_at") or stall.get("parked")):
+            return ""   # this epoch already handled
+        return _lane_stall_fire(path, card)
+    # No envelope — the post-fallback second stall parks once. The
+    # marker only exists because _lane_stall_fire wrote it this epoch.
+    if not isinstance(stall, dict):
+        return ""
+    fb_at = int(stall.get("fb_at") or 0)
+    if not fb_at or stall.get("parked") \
+            or now_ts - fb_at < LANE_STALL_MIN:
+        return ""
+    stall["parked"] = True
+    card["awaiting_action"] = True
+    comms_add(card, "chaba",
+              f"lane stall: executor=devin fallback also unserved "
+              f">{max(1, LANE_STALL_MIN // 60)}m — parked for triage "
+              "(card stays claimable; /action do=retry re-arms, "
+              "/card-set re-routes)")
+    _notify("stalled", card.get("id") or path.stem,
+            "lane stall: fallback route unserved — parked")
+    return "lane stall fallback parked"
+
+
+def _lane_stall_fire(path: Path, card: dict) -> str:
+    """The once-per-epoch stall repair: 'lane stall' comms, then
+    either the executor=devin fallback (queue-staged free_lane
+    contract only) or a triage park. Mutates the card; the caller
+    saves."""
+    a = _ensure_act(card)
+    cid = card.get("id") or path.stem
+    env = a.get("lane_envelope") or {}
+    env_id = str(env.get("id") or env.get("card") or "?")
+    mins = max(1, LANE_STALL_MIN // 60)
+    host = str(env.get("target_host") or a.get("target_host") or "?")
+    ex = str(env.get("executor") or a.get("executor") or "?")
+    comms_add(card, "chaba",
+              f"lane stall: envelope {env_id} unserved — queued "
+              f">{mins}m targeting {host} executor={ex}")
+    now_ts = int(time.time())
+    qts = a.get("queued_at")
+
+    def park(why: str) -> str:
+        a["lane_stall"] = {"qts": qts, "parked": True, "at": now_ts}
+        card["awaiting_action"] = True
+        comms_add(card, "chaba",
+                  f"lane stall: {why} — parked for triage "
+                  "(/action do=retry re-arms; /card-set re-routes)")
+        _notify("stalled", cid, f"lane stall parked — {why[:120]}")
+        return f"lane stall parked ({why[:80]})"
+
+    # The auto fallback fires ONLY for the queue-staged free_lane
+    # contract — the classifier's own output. Same hold set
+    # lane_envelope_fallback keeps at queue time: paid_frontier is
+    # spend routing (human), an author envelope is an author contract
+    # (human), an exotic profile or opencode-namespace model pin is
+    # lane evidence a devin executor would silently void.
+    # _refuse_human_queue's human-owned classes can't reach here —
+    # lane must be free_lane and type dispatch for the signature to
+    # match, and running/claimed cards are frozen routing (status
+    # gate above).
+    if str(a.get("type") or "dispatch") != "dispatch":
+        return park(f"action.type={a.get('type')!r} not dispatch")
+    if str(a.get("lane") or "") != "free_lane":
+        return park(f"lane={a.get('lane') or '?'} has no auto fallback")
+    if not dr.lane_envelope_queue_staged(card):
+        return park("envelope is not queue-staged classifier output")
+    prof = dr.card_profile(card)
+    if prof and prof not in dr.STAGED_LANE_PROFILES:
+        return park(f"agent_profile={prof} is lane evidence")
+    model = str(a.get("model") or "").strip()
+    if model and not dr.model_valid_for_executor(model, "devin"):
+        return park(f"model={model} is opencode-namespace evidence")
+    dropped = dr.drop_stale_lane_envelope(a)
+    a["executor"] = "devin"
+    a["lane_stall"] = {"qts": qts, "fb_at": now_ts}
+    comms_add(card, "chaba",
+              "lane stall fallback: dropped staged envelope "
+              f"({', '.join(dropped) or 'lane_envelope'}) — "
+              "executor=devin; the card rejoins the devin claim queue")
+    return "lane stall -> executor=devin fallback"
+
+
+def _manual_escape_epoch(card: dict) -> float:
+    """Epoch of the 'classified as manual' comms when it is still the
+    newest lifecycle event — 0.0 when a deliberate act (hold, re-queue,
+    routing edit, respawn, our own auto-fire) superseded it or no
+    classify verdict exists. The OPS-0133 escape only owns a card whose
+    queue-time classify is the last word."""
+    for c in reversed(card.get("comms") or []):
+        t = str((c or {}).get("text") or "")
+        if "classified as manual" in t:
+            return _at_epoch((c or {}).get("at"))
+        if any(m in t for m in _MANUAL_ESCAPE_BLOCKS):
+            return 0.0
+    return 0.0
+
+
+def _auto_queue_fires(card: dict) -> int:
+    """Auto do=queue attempts this card already spent — the
+    AUTO_QUEUE_MARK comms are the durable count (KANBAN_AUTO_QUEUE_MAX
+    bounds it; a human re-queue earns a fresh classify epoch)."""
+    return sum(1 for c in (card.get("comms") or [])
+               if AUTO_QUEUE_MARK in str((c or {}).get("text") or ""))
+
+
+def _idle_manual_candidates(card_dir: Path | None = None,
+                            index_file: Path | None = None) -> list:
+    """(path, card) for classifier-manual idle cards — the OPS-0133
+    escape cohort: action.status=idle + lane=manual + lane_source
+    (classifier-stamped, so re-queue re-classifies instead of hitting
+    _refuse_human_queue's author-manual refusal) + the
+    'classified as manual' comms still the newest lifecycle event.
+
+    idle isn't in load_dispatch_cards' tracked set, so the dispatch
+    index's cached statuses pick the few idle files worth parsing —
+    the ~900-file corpus is never re-scanned for this. Index
+    unreadable -> [] (the next pass retries; never guess)."""
+    card_dir = card_dir or CARD_DIR
+    index_file = index_file or INDEX_FILE
+    try:
+        payload = json.loads(index_file.read_text())
+        cards = payload.get("cards") or {}
+    except Exception:
+        return []
+    out = []
+    for name, meta in cards.items():
+        if not isinstance(meta, dict) or meta.get("status") != "idle":
+            continue
+        p = card_dir / name
+        try:
+            card = load_card(p)
+        except Exception:
+            continue
+        a = _act(card)
+        if str(a.get("lane") or "") != "manual" \
+                or not str(a.get("lane_source") or "").strip() \
+                or a.get("runner"):
+            continue
+        if not _manual_escape_epoch(card):
+            continue
+        out.append((p, card))
+    return out
+
+
+def auto_queue_fire(cid: str) -> str:
+    """Classifier-manual escape shot: POST /action do=queue through the
+    REAL door — board-api re-classifies under its flock and every
+    guard still applies (_refuse_human_queue, attempt cap, specless
+    gap). The AUTO_QUEUE_MARK comment makes the spend durable on the
+    card comms. Phase B only — this is network. A transport error or
+    an 'already *' race never reached the door — no marker, so the
+    next pass retries instead of burning the single shot."""
+    resp = api("/action", {"id": cid, "do": "queue", "from": "chaba"})
+    if resp.get("error"):
+        return f"action failed: {resp['error']}"
+    msg = str(resp.get("message") or "?")
+    if msg.lower().startswith("already"):
+        return msg   # raced a human queue — not our spend, no marker
+    api("/comment", {"id": cid, "from": "chaba",
+                     "text": f"{AUTO_QUEUE_MARK} — {msg[:300]}"})
+    return msg
 
 
 def finish_one(path: Path, card: dict,
@@ -1883,6 +2146,12 @@ def main() -> int:
     # inside the lock then read cache, never the 45s network probe.
     for _p, _c in prescan:
         push_capable(str((_act(_c)).get("repo") or "chaba"))
+    # Classifier-manual escape candidates (OPS-0133, ops-dispatch-
+    # lane-health): idle cards aren't in load_dispatch_cards' tracked
+    # set, so the index's cached statuses pick the few idle files worth
+    # parsing — lock-free reads only; the /action fires are phase B.
+    manual_cands = _idle_manual_candidates() \
+        if MANUAL_QUEUE_MIN > 0 else []
     # Phase A — under the lock: cheap card mutations only (no network/git).
     with LOCK.open("w") as lf:
         fcntl.flock(lf, fcntl.LOCK_EX)
@@ -1908,6 +2177,18 @@ def main() -> int:
         for p, card in queued + rest:
             a = _act(card)
             st = a.get("status")
+            if st == "queued":
+                # lane-health stall sweep (ops-dispatch-lane-health):
+                # staged-envelope stalls get their one-per-epoch
+                # executor=devin fallback here — routing repair runs
+                # even when claim gates are closed and never claims.
+                msg = lane_stall_check(p, card, retry_cap)
+                if msg:
+                    save_card(p, card)
+                    changed = True
+                    print(f"{card.get('id') or p.stem}: {msg}")
+                    a = _act(card)
+                    st = a.get("status")
             if st in ("queued", "starting"):  # 'starting' = crashed mid-start
                 if not can_claim:
                     continue
@@ -2148,6 +2429,20 @@ def main() -> int:
         print(f"{p.stem}: {start_pending(p)}")
     for p in merges:
         print(f"{p.stem}: {merge_pending_one(p)}")
+    # Classifier-manual escape (OPS-0133): idle+manual cards detected
+    # lock-free in phase A0 get ONE auto do=queue through the real
+    # /action door — board-api re-classifies under its flock and every
+    # refusal still applies. Network — phase B only, after the card
+    # flock is released.
+    for _p2, _c2 in manual_cands:
+        _cid2 = _c2.get("id") or _p2.stem
+        _mem = _manual_escape_epoch(_c2)
+        if not _mem or time.time() - _mem < MANUAL_QUEUE_MIN:
+            continue
+        if _auto_queue_fires(_c2) >= AUTO_QUEUE_MAX:
+            continue
+        _msg = auto_queue_fire(_cid2)
+        print(f"{_cid2}: auto do=queue — {_msg[:120]}")
     verdict_pass()
     _flush_notify()
     if changed or starts or merges:
