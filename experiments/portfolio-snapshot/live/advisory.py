@@ -33,7 +33,6 @@ change; staleness flags carry the freshness signal instead.
 """
 import csv
 import json
-import math
 import os
 import re
 import statistics
@@ -102,7 +101,8 @@ def _snap_prices():
 
 def gold_line():
     """One wikitext bullet quoting watch_state.state verbatim, plus
-    spot-vs-floor distance. Returns None when watch_state is absent."""
+    spot-vs-floor distance. Degrades to an _unavailable_ bullet when
+    watch_state is absent."""
     ws = _j(GOLD / "watch_state.json")
     state = ws.get("state")
     if not isinstance(state, dict) or not state:
