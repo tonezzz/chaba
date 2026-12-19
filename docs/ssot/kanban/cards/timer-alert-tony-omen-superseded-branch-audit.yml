@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
 column: backlog
-updated: 2026-12-19 12:25
+updated: 2026-12-19 12:43
 priority: high
 tags:
 - timer-alert
@@ -11,11 +11,6 @@ note: 'Last run (12-13 07:01) of `superseded-branch-audit.service` on `tony-omen
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: AUD-2245
 comms:
-- at: 2026-12-13 18:15
-  from: idc02
-  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
-    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
 - at: 2026-12-13 18:15
   from: chaba
   text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
@@ -702,6 +697,9 @@ comms:
 - at: 2026-12-19 12:25
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -728,4 +726,3 @@ action:
     parked: true
 claim:
   since: 2026-12-19 10:58
-awaiting_action: true
