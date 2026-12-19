@@ -1,7 +1,7 @@
 id: fleet-heartbeat-coverage-gap
 title: 'Fleet heartbeat coverage gap: con01/mn01/tony-macbook show board_only while actively working'
 column: doing
-updated: 2026-12-19 16:40
+updated: 2026-12-19 16:44
 brief: 'Found 2026-12-18 via /host-status: con01 holds active dispatch leases (daily-trading-loop-v2-shadow-book,
   deploy-map-conformance-report) but heartbeat_age=12d, online=False, confidence=board_only. mn01 and tony-macbook
   also board_only. Root cause: ssot.jobs.yml declares ada-nest-heartbeat-{tony-dell,idc02,idc03,tony-omen} only
@@ -84,6 +84,11 @@ comms:
     DONE (option a): devin_desktop capability; [jobrun-regress-ansible-audit-board-idc02] root cause: jobs-render-drift
     phase-1; Remote unit install that worked: scp scripts/render-jobs.py + ssot.jobs.yml to /; editing `ssot.jobs.yml`
     requires re-running `scripts/render-j'
+- at: 2026-12-19 16:44
+  from: devin
+  text: 'progress: 3 jobs declared + rendered + installed + verified live. con01/mn01/tony-macbook all beat rc=0;
+    /host-status flips confidence=live (con01 74s, mn01 52s, macbook 35s). Committing worktree diff + jobs trail
+    doc next.'
 claim:
   since: 2026-12-19 16:39
   session: 20261219-164031-add-ada-nest-heartbeat-con01-m
