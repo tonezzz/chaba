@@ -313,7 +313,10 @@ def simulate(prep, start, end, cfg):
       lookback, regime_gate, cost_long, borrow_ann, roll_bps,
       demote_cover, ca_exclude, uptick_bps, uptick_drop,
       borrow (optional {sym: route} — SBL/SSF coverage overlay),
-      emit_holdings (optional bool — serialize wl/ws into rows)
+      emit_holdings (optional bool — serialize wl/ws into rows),
+      extra_gate (optional {Timestamp: bool} — additional flat-gate
+        veto ANDed with regime_gate at each decision date; used by
+        donchian_overlay_ext_eval.py X1; None = v2 behavior unchanged)
     Returns (rows DataFrame, stats dict, covers list)."""
     P, G, me, cal = prep["P"], prep["G"], prep["me"], prep["cal"]
     mkt_mom6, ret1 = prep["mkt_mom6"], prep["ret1"]
@@ -329,6 +332,9 @@ def simulate(prep, start, end, cfg):
             continue
         regime_up = bool(mkt_mom6.get(d, np.nan) > 0)
         invest = regime_up if cfg["regime_gate"] else True
+        extra_gate = cfg.get("extra_gate")
+        if extra_gate is not None and not bool(extra_gate.get(d, False)):
+            invest = False
         wl, ws, bmeta = ({}, {}, {})
         top_s = bot_s = ""
         if invest:
