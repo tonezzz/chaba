@@ -1,7 +1,7 @@
 id: board-api-outbox-corrupt-quarantine
 title: 'board-api commit-outbox: quarantine permanently-failing files instead of retrying forever'
-column: backlog
-updated: 2026-12-19 19:42
+column: doing
+updated: 2026-12-19 20:29
 brief: 'Live bug verified 2026-12-19 ~18:53 ICT on idc03: 4 corrupt files in the board-api commit outbox throw ''Expecting
   value: line 1 column 1 (char 0)'' every sweep — ~120 stderr lines/30min, forever. The writes they carried are
   silently stuck.'
@@ -28,8 +28,10 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1797683320
+  runner: tony-dell
+  attempts: 1
 ref: OPS-2738
 comms:
 - at: 2026-12-19 19:28
@@ -74,4 +76,9 @@ comms:
 - at: 2026-12-19 19:42
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-19 20:29
+  from: tony-dell
+  text: claimed
 spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-19 20:29
