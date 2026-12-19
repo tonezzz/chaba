@@ -1,0 +1,48 @@
+id: kk-mac-model-data-retention
+title: kk-mac ~72G of model/data stores need a retention decision (post disk-91 cleanup)
+column: backlog
+created: 2026-12-19
+brief: 'kk-mac disk-91 cleanup (card kk-mac-disk-91, 2026-12-19) freed ~51G of pure caches and the Data
+  volume is now 79%. What remains is mostly model weights and user data that agents should NOT delete
+  unilaterally — this card holds the retention decision. kk-mac is KK''s member device (macOS, not
+  ansible-managed); anything touching her pipelines or adanest services needs her sign-off.'
+priority: medium
+spec_verified: 2026-12-19
+tags:
+- infra
+- disk
+- kk-mac
+- retention
+spec: 'Decision needed on kk-mac (KKs-Mac-Studio, 100.108.217.17, macOS — manual/ssh only, NOT
+  ansible-managed; ssh only works as kkkakk via tony-dell jump, no passwordless sudo). After the
+  2026-12-19 cache cleanup the Data volume sits at 79% (325Gi/460Gi used, 87Gi free). The remaining
+  bulk is model/data, not cruft:
+
+  * /Users/kkkakk/kk-video/ltx-mlx/models/LTX — 27G (LTX-Video 13B + distilled + text encoder;
+    feeds the kk-video launchd jobs)
+  * /Users/kkkakk/.cache/huggingface/hub/blobs — 16G (HF blob pool: ACE-Step1.5, FLUX.1-Kontext
+    diffusers + GGUF)
+  * /Users/adanest/.ollama/models — 13G (ollama models for the adanest lane; needs sudo to touch)
+  * /Users/kkkakk/CascadeProjects/ACE-Step-1.5/checkpoints — 9.4G (music-gen checkpoints)
+  * /Users/adanest/.cache/huggingface — 7.1G
+  * /Users/kkkakk/.local/share/kk-mac-image-renderer/models — 6.5G (sdxl-base for image renderer)
+  * /Users/kkkakk/.Trash + .Trash_staging_20261130190836 — ~7.5G (her deleted files; emptying is
+    her call)
+  * /Users/kkkakk/Desktop — 51G + kk-video outputs — user data, out of scope
+
+  Options to decide: (a) keep all models, accept ~79% and rely on cache hygiene; (b) prune
+  HF/ollama caches for models no active job references (re-downloadable, costs bandwidth+time);
+  (c) move cold checkpoints (ACE-Step, old LTX revisions) to gdrive/external and symlink;
+  (d) KK empties Trash herself. Any deletion of model dirs breaks the lane that uses them —
+  verify which models the kk-video / image-renderer / adanest jobs actually load before pruning.
+  Done when: a retention policy is recorded (this card or a docs/kb note) and disk stays <85%
+  without unplanned breakage.'
+action:
+  type: manual
+ref: kk-mac-disk-91
+comms:
+- at: 2026-12-19 16:55
+  from: devin
+  text: 'created from kk-mac-disk-91 dispatch — inventory measured live via ssh (du -x per dir);
+    sizes above are real, not estimates. Disk now 79% after AE disk-cache + uv/codex/browser-cache
+    cleanup; this card is the follow-up for the model-weight bulk that was deliberately left.'
