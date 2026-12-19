@@ -819,11 +819,19 @@ sessions:
   - 'OPS-2700 dividend deep-dive partial: harvest already existed (230 tickers); ex-date study n=1,699 — cum-div RUN-UP +0.72%/5d
     pre-ex (t=8.3, era-consistent) is real; day0 -2.37% mostly mechanical; NO post-ex drift; = timing overlay ~+1.4%/yr not
     standalone'
+  - 'OPS-2697 contract/BOI event study stage-1: 37 curated events from SET news index (2021-12→2026-12); market-model CAR
+    analyzer built; headline = GULF concentration artifact (18/36 events, ex-GULF all negative m5p60; GULF placebo p90 +20.5%
+    — vol not alpha); H1 sell-news REJECTED, H2 peer spillover REJECTED (peers underperform), H3 BOI untested (absent from
+    company filings), H4 untestable (no values in headlines)'
   follow_up:
   - OPS-2695/2696/2697/2698 event-study cards remain in backlog (govt stimulus, EIA, contracts/BOI, layoffs)
   - 'OPS-2699 follow-ups if wanted: company-level CAR pass, 2024 MFP events, THP-0003 confound-cleaned rerun'
   - 'OPS-2700 remaining: extend ex-date study to all 230 names, beta-adjusted CAR, yield conditioning'
   - Trail probe cohort accumulating (~20 closed trades needed, weeks out); Monday backfill unblocks XAU/BTC retest
+  - 'OPS-2697 pending: GDELT article backfill (rate-limited, resumable) + OSOS BOI news enum id 1100-2500 running on dell
+    (~2h) → catalog v2 merges BOI promotions + pre-2022 mega-contracts; then rerun analyze.py'
+  - OPS-2695/2696/2698 event-study cards remain in backlog
+  - Trail probe cohort accumulating; Monday backfill unblocks XAU/BTC retest
   next_action: Await dispatch on remaining event-study cards (OPS-2695-2698) or next exploration thread
   decisions:
   - id: invest-now-verdict
@@ -874,6 +882,10 @@ sessions:
     ≈ 0 — harvest timing ≠ trade signal
   - 'Bucket/descriptive stats ≠ prescriptive filters: entry-quality findings (dist_sma dead zone, r5 sweet spot) looked +21%
     pooled but era-split showed all gain pre-2016 — always era-split before adopting a filter'
+  - 'Event-study concentration check: when one ticker is >30% of events, run per-ticker placebo BEFORE believing aggregate
+    CAR — GULF''s +8.5% m5p60 was within its own p90=+20.5% placebo distribution'
+  - BOI promotions are government announcements (osos.boi.go.th), NOT SET company filings — company news feeds will never
+    contain them; scrape the OSOS news id-space for the systematic catalog
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
