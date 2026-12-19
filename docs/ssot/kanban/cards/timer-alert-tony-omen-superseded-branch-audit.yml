@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
-column: backlog
-updated: 2026-12-19 12:43
+column: doing
+updated: 2026-12-19 12:52
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (12-13 07:01) of `superseded-branch-audit.service` on `tony-omen
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: AUD-2245
 comms:
-- at: 2026-12-13 18:15
-  from: chaba
-  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5'
 - at: 2026-12-13 18:15
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:15'
@@ -700,6 +696,9 @@ comms:
 - at: 2026-12-19 12:43
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:52
+  from: tony-dell
+  text: claimed
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
@@ -707,12 +706,12 @@ spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` 
   applied in the `chaba` repository.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 devin-task-timer-alert-tony-omen-superseded-branch-audit-1797652.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-'
@@ -724,5 +723,6 @@ action:
     qts: 1797653036
     fb_at: 1797655760
     parked: true
+  runner: tony-dell
 claim:
-  since: 2026-12-19 10:58
+  since: 2026-12-19 12:52
