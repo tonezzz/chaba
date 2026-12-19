@@ -823,6 +823,13 @@ sessions:
     analyzer built; headline = GULF concentration artifact (18/36 events, ex-GULF all negative m5p60; GULF placebo p90 +20.5%
     — vol not alpha); H1 sell-news REJECTED, H2 peer spillover REJECTED (peers underperform), H3 BOI untested (absent from
     company filings), H4 untestable (no values in headlines)'
+  - 'Buyback signal operationalized (BEN-2588): live/buyback_watch.py deployed as daily buyback-watch job on tony-dell
+    08:15 — scans board-api /news-candidates (feed==set SET disclosures) for buyback/rights announcement regexes mirrored
+    from harvest_corporate_actions.py (progress/mechanical excluded, 45d cluster dedupe), appends
+    ~/gold-eval/forecast/buyback_live/events.jsonl, maintains day0/m5p5/m5p20/m5p60 CARs vs set.csv index + same-sector
+    PIT peer basket; after-close (>=16:30 ICT) disclosures anchor next trading day (study used date-only); new events
+    post /comment to BEN-2588; recall verified by market-wide API probe (TTB id 107189201 returned with symbol field);
+    first live run green — 0 events since feed start Dec-15 (no announcements in window, matches news_index ground truth)'
   follow_up:
   - OPS-2695/2696/2697/2698 event-study cards remain in backlog (govt stimulus, EIA, contracts/BOI, layoffs)
   - 'OPS-2699 follow-ups if wanted: company-level CAR pass, 2024 MFP events, THP-0003 confound-cleaned rerun'
