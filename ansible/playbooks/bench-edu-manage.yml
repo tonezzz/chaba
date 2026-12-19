@@ -40,6 +40,7 @@
     bench_or_model: nvidia/nemotron-3.5-super-vl:free
     bench_clawbot_ollama: false
     bench_ollama_model: hermes3:8b     # hermes lane model; default HERMES_MODEL
+    bench_ollama_timeout: 300           # shared per-call timeout for clawbot-ollama + hermes
     bench_hermes_gateway: false
     bench_current_model: ""        # -> ADA_CURRENT_MODEL
     bench_judge_model: ""          # -> ADA_JUDGE_MODEL
@@ -93,6 +94,7 @@
           {{ '--agent-topics' if (bench_agent_topics | bool) else '' }}
           {{ '--clawbot-ollama' if (bench_clawbot_ollama | bool) else '' }}
           --ollama-model {{ bench_ollama_model }}
+          --ollama-timeout {{ bench_ollama_timeout }}
           {{ '--hermes-gateway' if (bench_hermes_gateway | bool) else '' }}
       environment:
         OPENROUTER_API_KEY: "{{ vault_openrouter_api_key if vault_openrouter_api_key else omit }}"
