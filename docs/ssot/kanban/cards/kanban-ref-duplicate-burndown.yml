@@ -1,7 +1,7 @@
 id: kanban-ref-duplicate-burndown
 title: 'Kanban ref duplicates: renumber live cards + scope ref_unique lint to live collisions'
-column: doing
-updated: 2026-12-20 00:52
+column: done
+updated: 2026-12-20 00:53
 brief: 171 duplicate refs exist across cards+card-archive (allocator fix 67d166a stops NEW ones). Most are done×done
   historical collisions that can never be renamed without falsifying comms citations — the lint should stop warning
   on those while still catching live-card ambiguity.
@@ -34,13 +34,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797686222
   runner: tony-dell
   attempts: 1
   task_id: 25691220-003132-context-verified-2026-12-19-sc
   sweep:
     stale_running: 2026-12-20 00:52
+  verified: true
 ref: KNB-2753
 comms:
 - at: 2026-12-19 20:17
@@ -121,4 +122,7 @@ comms:
     card still says running — sweeping its branch'
 claim:
   since: 2026-12-20 00:30
-  session: 25691220-003132-context-verified-2026-12-19-sc
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 00:53
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691220-003132-context-verified-2026-12-19-sc.md
