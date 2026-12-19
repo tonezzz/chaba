@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
-column: backlog
-updated: 2026-12-20 02:30
+column: doing
+updated: 2026-12-20 02:31
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -359,15 +359,21 @@ comms:
   from: chaba
   text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 02:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 02:31
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797708636
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261219-232635-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
     | devin-task-20261219-232635-context-2026-12-18-idc03-disk-.service: Consumed 3.846s CPU time over 3.997s wall
     clock time, 160.6M memory peak.'
@@ -375,6 +381,7 @@ action:
     stale_running: 2026-12-19 16:10
     zero_commit: 2026-12-19 19:04
     zero_commit_streak: 2
+  runner: tony-omen
 claim:
-  since: 2026-12-19 23:25
+  since: 2026-12-20 02:31
 spec_verified: '2026-12-19'
