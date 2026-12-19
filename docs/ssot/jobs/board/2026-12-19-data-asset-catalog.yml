@@ -1,0 +1,114 @@
+job: data-asset-catalog
+title: >-
+  Generated index over the fleet's data stores — scripts/
+  data-asset-catalog.py -> docs/ssot/generated/data-assets.yml,
+  surfaced at GET /data-assets + a Data assets tab on
+  /apps/report-ledger/ (card lab-data-asset-catalog, KNB-0070
+  pattern: index don't registry)
+date: 2026-12-19
+domain: board
+card: lab-data-asset-catalog
+summary: >-
+  Tony: "we'll need to catalog our db/kb efficiently" — follow-up to
+  KNB-0070 (report-ledger). One generated YAML indexes every data
+  store agents ask about: gold-eval book state, bank-harvest/KAsset,
+  experiment data dirs, MDDB collections, board-api surfaces,
+  ssot.* trees, external feeds. Per store: id, kind
+  (file|dir|db|api|feed), host, path_or_endpoint, schema_hint,
+  update{jobs,cadence,interval_hours,schedules}, consumers,
+  owner_card, sensitivity, last_write{at,age_hours}, status,
+  stale_after_hours. Answers the three card queries: 'where is X'
+  (?q= on /data-assets), 'what updates when' (cadence derived LIVE
+  from ssot.jobs.yml exec/cwd producer matching — the jobs file is
+  the cadence SSOT, not a copied table), 'what's stale' (mtime vs
+  cadence-derived threshold -> status ok|stale|missing|
+  unreachable|untracked|declared). Discovery layers: hand-verified
+  STORE_SEEDS (the card's seed list, probe-verified), ingest of the
+  OPS-1989 hand-maintained ssot.data-catalog.yml declared assets
+  (deduped by host+normpath), and exec/cwd data-path mining of
+  ssot.jobs.yml. Probe layer: one batched `ssh <host> python3 -`
+  per host (paths embedded as a literal — argv JSON breaks on
+  spaces), HTTP probes for api/db endpoints (any HTTP response =
+  alive; /v1 MDDB planes verified via POST /v1/stats), local stat
+  for checkout-relative stores. --no-probe regenerates shape-only.
+  First full run: 80 stores — ok=48 untracked=19 declared=12
+  missing=1 stale=2. Stale findings are the two KNOWN-frozen macbook
+  legacy copies (expect_stale, documented); missing is
+  moc_trade_monthly.csv — card-seeded, verified absent on idc03
+  (fetch_moc_trade.py is ad-hoc, never run on the served checkout).
+  All six initially-flagged live stores were event-driven false
+  positives (ylg-email-sync verified alive: 30m timer, changes=0 =
+  no new broker mail) — fixed with per-seed stale_after_h overrides
+  + notes, NOT by hiding them.
+changes:
+  - >-
+    scripts/data-asset-catalog.py (new, ~1400 lines) — seeds +
+    declared-catalog ingest + jobs.yml exec mining + ssh/http/local
+    probes + staleness model + YAML emit. Internal _ keys stripped
+    on write.
+  - >-
+    docs/ssot/generated/data-assets.yml (generated, committed like
+    report-ledger.yml) — 80 stores, summary{stores,by_kind,
+    by_status,stale,stale_ids,untracked_freshness}, sources.probe.
+  - >-
+    scripts/board/board-api.py — data_assets_view() + GET
+    /data-assets[?q=&kind=&host=&status=&stale=&limit=]; route
+    docstring updated. Read-only filter over the generated file,
+    same contract as /report-ledger.
+  - >-
+    stacks/web/public/apps/report-ledger/index.html — tabbed page:
+    Report requests (unchanged) + Data assets (tiles, q/kind/host/
+    status filters, stale-first sort). Fetches
+    /apps/board-api/data-assets through the existing Caddy
+    handle_path proxy — no edge changes needed.
+  - >-
+    stacks/web/public/apps/apps.yml — report-ledger entry retitled
+    "Report Ledger · Data Assets".
+verify:
+  - >-
+    python3 scripts/data-asset-catalog.py --out
+    docs/ssot/generated/data-assets.yml  (~40s, ssh fleet probes;
+    --no-probe for shape-only)
+  - >-
+    GET https://idc03.taila0626a.ts.net:10000/data-assets?q=gold
+    -> gold-position-json resolves host=tony_dell
+    path=~/gold-eval/gold_position.json cadence=every 0.5h
+    (ylg-email-sync); ?status=stale -> the 2 macbook legacy copies;
+    ?status=missing -> moc-trade-monthly.
+  - >-
+    /apps/report-ledger/ -> Data assets tab renders the same data.
+followups:
+  - >-
+    Optional per card: fold the stale check into the
+    report-ledger-nightly chain (idc03 07:45) — NOT done here: it
+    edits a declared ssot.jobs.yml job which is job-card territory
+    (install evidence required). Recommend a small follow-up card:
+    add `python3 scripts/data-asset-catalog.py --no-api` (or full
+    probe) as a second ExecStart line or a oneshot after
+    report-ledger-refresh, then let catalog-drift.py or a board
+    comms nudge surface stale_ids daily.
+  - >-
+    news_candidates spot-check resolves to the SERVED checkout
+    (chaba-tony-dell on idc03), gitignored/live-only — dispatch
+    worktrees will always probe it as missing; that is correct.
+lessons:
+  - >-
+    ssh <host> python3 - '<json argv>' breaks: the remote shell
+    re-splits the JSON on spaces -> embed paths as a Python literal
+    inside the stdin script instead.
+  - >-
+    SSH banner ("Authorized access only…") contaminates stdout —
+    parse the LAST stdout line as JSON, never the whole buffer.
+  - >-
+    Any HTTP response (even 404/405) proves an API door is alive —
+    board-api POST doors have no GET route; only connection errors
+    mean unreachable. MDDB /v1 needs POST /v1/stats for a real check.
+  - >-
+    mtime-vs-cadence staleness false-positives on event-driven
+    stores (write-on-change producers) — verify the producer timer
+    is alive before flagging; fix with stale_after_h override +
+    note, never by deleting the store.
+  - >-
+    Seed-list file names are guesses until probed — 2 of 3 card-
+    seeded idc03 filenames didn't exist; the real study outputs are
+    news_event_study_{th,us}.csv + news_es_summary_{th,us}.json.

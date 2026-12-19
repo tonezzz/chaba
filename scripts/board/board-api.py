@@ -199,6 +199,11 @@ Endpoints (after prefix strip):
                 -> filtered view of docs/ssot/generated/report-ledger.yml
                   (report-request ledger, card lab-report-request-ledger;
                   regenerate via scripts/report-ledger.py — read-only)
+  GET  /data-assets[?q=&kind=&host=&status=&stale=&limit=]
+                -> filtered view of docs/ssot/generated/data-assets.yml
+                  (data-store catalog, card lab-data-asset-catalog;
+                  regenerate via scripts/data-asset-catalog.py —
+                  read-only)
   POST /wp-comment {post|post_id, parent?, content|text,
                     as: devin|ada|chaba} — in-thread WP comment reply
                     under a REAL agent identity (card
@@ -8444,6 +8449,53 @@ def report_ledger_view(q: dict) -> dict:
             "count": len(reqs), "requests": reqs[:limit]}
 
 
+DATA_ASSETS_YML = REPO / "docs/ssot/generated/data-assets.yml"
+
+
+def data_assets_view(q: dict) -> dict:
+    """GET /data-assets — read surface over the generated data-store
+    catalog (card lab-data-asset-catalog). Regenerate with
+    scripts/data-asset-catalog.py; this endpoint only filters.
+    'where is X' = ?q=gold; 'what's stale' = ?status=stale or ?stale=1;
+    'what updates when' = update.cadence per store."""
+    if not DATA_ASSETS_YML.exists():
+        return {"ok": False, "error": "catalog not generated",
+                "hint": "run scripts/data-asset-catalog.py on a repo "
+                        "checkout"}
+    try:
+        cat = yaml.load(DATA_ASSETS_YML.read_text(),
+                        Loader=_YAML_LOAD) or {}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"catalog unreadable: {e}"}
+    stores = cat.get("stores") or []
+    needle = _q1(q, "q").strip().lower()
+    if needle:
+        def _hit(s):
+            blob = " ".join(str(s.get(k) or "") for k in
+                            ("id", "path", "endpoint", "schema_hint",
+                             "notes")).lower()
+            blob += " " + " ".join(str(c) for c in
+                                   s.get("consumers") or []).lower()
+            return needle in blob
+        stores = [s for s in stores if _hit(s)]
+    for param, key in (("kind", "kind"), ("host", "host"),
+                       ("status", "status")):
+        val = _q1(q, param).strip().lower()
+        if val:
+            stores = [s for s in stores
+                      if str(s.get(key, "")).lower() == val]
+    if _q1(q, "stale") in ("1", "true", "yes"):
+        stores = [s for s in stores if s.get("stale")]
+    try:
+        limit = int(_q1(q, "limit", "500") or 500)
+    except ValueError:
+        limit = 500
+    limit = max(1, min(limit, 2000))
+    return {"ok": True, "generated_at": cat.get("generated_at"),
+            "summary": cat.get("summary"),
+            "count": len(stores), "stores": stores[:limit]}
+
+
 CARDS_JSON = REPO / "stacks/web/public/apps/board/cards.json"
 
 # The read-side contract (AUD-1033, card ops-manual-command-api-mcp-
@@ -9053,6 +9105,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, backup_heartbeat_view())
         if path == "/report-ledger":
             return self._send(200, report_ledger_view(parse_qs(url.query)))
+        if path == "/data-assets":
+            return self._send(200, data_assets_view(parse_qs(url.query)))
         if path == "/brake":
             try:
                 got = acquire_lock(READY_LOCK, 10)
