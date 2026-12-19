@@ -469,8 +469,17 @@ def render_bundle(env: dict, prof: dict, outdir: Path) -> dict:
     cfg = render_config(env, prof)
     allowfile = cfg.pop("_allowfile", None)
     if allowfile:
-        (outdir / f"allowlist.{agent_name(prof['id'])}.json").write_text(
-            json.dumps(allowfile, indent=1))
+        af_path = outdir / f"allowlist.{agent_name(prof['id'])}.json"
+        af_path.write_text(json.dumps(allowfile, indent=1))
+        # MCP_ALLOWFILE must be absolute: the proxy resolves a relative
+        # spec against the opencode session cwd (the project checkout),
+        # not this run dir — a basename silently yields zero tools
+        # (2026-12-19 s2-pilot-gscap: mcp-kornia never exposed, agent
+        # honestly reported not_evaluated, run burned a quota slot).
+        for srv in (cfg.get("mcp") or {}).get("servers", {}).values():
+            envblk = srv.get("environment") or {}
+            if "MCP_ALLOWFILE" in envblk:
+                envblk["MCP_ALLOWFILE"] = str(af_path)
     (outdir / "opencode.json").write_text(json.dumps(cfg, indent=1))
     prompt = build_prompt(env, prof)
     (outdir / "prompt.md").write_text(prompt)
