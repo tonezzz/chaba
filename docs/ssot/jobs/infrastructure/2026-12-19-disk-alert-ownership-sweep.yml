@@ -1,0 +1,110 @@
+title: Disk-alert ownership sweep — sdb SMART verdict, idc02/omen reclaim, alert-routing root cause
+subtitle: three live disk alerts adjudicated; ~120G reclaimed fleet-side; producers mapped for KNB-2760
+icon: hard-drive
+version: 1
+date: 2026-12-19
+host: fleet (probes on tony-dell, idc02, tony-omen; card OPS-2762)
+playbook: ansible/playbooks/hardware-census.yml (sdb probe), scripts/ops/git-worktree-gc.sh WT_GC_SAFE_ONLY=1 (reclaim)
+runbook: docs/kb/hardware-census.md
+
+summary: |
+  Dispatch for card disk-alert-ownership-tony-dell-sdb-idc02 (OPS-2762).
+  Three disk/drive alerts were sitting unowned in review; this session
+  verified real state on each host, reclaimed space where safe, and
+  mapped the producer change needed so the alert class stops landing
+  in review (handed to KNB-2760, already queued).
+
+verified_state: |
+  TONY-DELL sdb (HGST HTS721010A9E630, /dev/sdb = /dell-backup USB disk):
+  fresh probe via `ansible-playbook playbooks/hardware-census.yml
+  --limit tony-dell` run on tony-dell's exec checkout (become path —
+  no interactive sudo needed). overall=PASSED; Reallocated_Sector_Ct=0,
+  Reallocated_Event_Count=0, Current_Pending_Sector=0,
+  Offline_Uncorrectable=0, UDMA_CRC_Error_Count=7 FLAT vs the 2026-12-08
+  census, POH 23744 (+270h/11d). smartmontools.service active+enabled,
+  DEVICESCAN -m root; journal shows only routine attr changes (temp
+  57-62C, spin-up 114-123) — zero SMART errors since Dec-1. `smartctl
+  -H` permission-denied for user tony is expected (root:disk
+  brw-rw----, tony not in disk group) and NOT a monitoring gap:
+  smartd (root) + the ansible census are the sanctioned read paths.
+  Verdict: WATCH, not replace — the "degrading" alert is the static
+  crc=7 interface flag. Optional: swap USB cable/dock at next
+  maintenance (CRC errors are link-level, not media).
+
+  IDC02 / : was 86% (248G/290G, 42G free, ~6.9G/day -> ~6d runway).
+  After WT_GC_SAFE_ONLY=1 worktree GC: 79% (229G used, 62G free).
+  /home/tony = ~201G of it. Whales measured (GiB): mddb-embed data 20
+  (live :11028 bge-m3 bank — MEM-2709 retire decision pending),
+  evals/shadow/runs 24 (15 DevNest shadow runs ALL written 2026-12-19,
+  no keep-N retention — recurrence risk), mddb-backups-idc03 36
+  (already bounded by mddb-backup-remote-retention KEEP=2 + gdrive
+  archive), ~23G dispatch worktrees (now GC'd), web-srv yt-* 12.7,
+  dell-moved+wt-salvage 11.6, caches ~9. Reclaim plan carded:
+  OPS-2772 idc02-reclaim-plan-86-248g-290g-42g-free-14bd39.
+
+  TONY-OMEN /home : was 100% (516M free) — WORSE than the review card
+  showed. Agent-side safe reclaim: pip cache purge +4.7G, npm cache
+  clean --force ~+4G, go clean -cache, yt-live-media cleared ~3.8G,
+  WT_GC_SAFE_ONLY=1 removed ~16 merged-clean dispatch worktrees ~100G.
+  Result: 72% (286G/418G, 114G free). GOTCHA: `uv cache clean` cannot
+  run — the lock is held indefinitely by `uv run openjev serve`
+  daemons (PID 3330/3384 since Dec-6, ports 8777/8778); disk-remediate's
+  UV_LOCK_TIMEOUT=5 hits the same wall, so the ~50G uv cache is
+  uncleanable until those services restart. The +7.6G/day uv growth
+  (disk-auto note) is likely those daemons re-resolving — needs a
+  card/owner. Carded: OPS-2774 tony-omen-home-hit-100-was-516m-free.
+
+  KK-MAC /System/Volumes/Data : 92% (36.2G free) per disk-trend feed.
+  Member device, ssh_enabled:false — no agent reach. Requests-block
+  card filed: OPS-2773 asking Tony/KK for a physical cleanup pass
+  (TM local snapshots, Xcode DerivedData, ~/Library/Caches are the
+  usual macOS whales).
+
+actions_taken: |
+  - Ran hardware-census.yml --limit tony-dell on tony-dell exec
+    checkout (read-only probe; appended fresh trend lines to
+    hw-census-trend.jsonl — first new samples since 2026-12-08).
+  - tony-omen: pip purge, npm cache clean --force, go clean -cache,
+    yt-live-media clear, git-worktree-gc WT_GC_SAFE_ONLY=1.
+  - idc02: git-worktree-gc WT_GC_SAFE_ONLY=1 (20 merged-clean trees).
+  - Cards filed via board-api: OPS-2772 (idc02 reclaim plan, backlog,
+    spec_verified), OPS-2773 (kk-mac physical cleanup + open request),
+    OPS-2774 (tony-omen cleanup + open request).
+  - Cross-linked MEM-2709 (bge-cutover-three-probe-eval) — its :11028
+    retire decision is the largest single idc02 reclaim (~20.6G).
+  - Root cause handed to KNB-2760 (kanban-review-heap-auto-triage,
+    queued): producers disk-trend-watch.py upsert_alert_card (~L481)
+    and hw-census-watch.py upsert_alert_card (~L249) hardcode
+    column:review; attention surface only scans backlog+requests.
+    Gotcha posted: close_card/is_fresh_open key on column==review so
+    the filing-column change must update recovery logic in the same
+    commit. Full producer map + schema in the KNB-2760 comms.
+
+findings: |
+  - The "sudo-gated SMART" framing was a red herring: smartd already
+    monitors sdb continuously as root; the permission-denied smartctl
+    is expected Unix perms, not a monitoring gap.
+  - hw-census-trend.jsonl had exactly ONE run (2026-12-08) until this
+    dispatch — hardware-census-weekly (OPS-2095) is still backlog, so
+    drive-health "trends" were single-sample stale. Fresh samples now
+    appended; the weekly schedule card remains the real fix for trend
+    continuity.
+  - Dispatch worktrees are the recurring disk whale fleet-wide:
+    ~100G on tony-omen, ~19G on idc02 in merged-clean trees alone.
+    WT_GC_SAFE_ONLY=1 is safe and should probably run on a schedule —
+    candidate follow-up (not carded here; audit-worktrees/disk-remediate
+    T2 lane may already cover cadence — check before duplicating).
+  - uv-run daemons holding the cache lock forever is a genuine
+    defect class: any `uv run`-managed long-lived service makes
+    `uv cache clean` a no-op. Worth a card if none exists.
+
+followups:
+  - OPS-2772 idc02 reclaim plan execution (backlog, high).
+  - OPS-2773 kk-mac cleanup — awaiting Tony/KK at the machine.
+  - OPS-2774 tony-omen — request open (non-urgent now); uv-lock
+    grower investigation owed.
+  - MEM-2709 (bge-cutover) decision gates the ~20.6G idc02 reclaim.
+  - KNB-2760 implements the review->requests-block routing; this
+    dispatch only coordinated (per in-flight-dispatch rule).
+  - hardware-census-weekly (OPS-2095) still needs its schedule for
+    real SMART trend series.
