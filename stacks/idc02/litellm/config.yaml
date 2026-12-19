@@ -49,34 +49,16 @@ model_list:
   # Duplicate model_name entries are LiteLLM deployments of one model —
   # the router load-balances and per-deployment allowed_fails/cooldown
   # parks a 429'd key while siblings serve.
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_01
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_02
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_03
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_04
+  # flash-free group is _05-ONLY for now (2026-12-19): _01.._04/_09/_10
+  # projects exhausted daily free quota and litellm's cooldown does not
+  # park them reliably — 6/7 of requests still 429'd, killing every
+  # multi-call agent run. _05 = orphaned MN-Free project key with fresh
+  # per-project quota. Restore sibling legs after ~07:00Z quota reset
+  # or when _06+ keys land.
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_FREE_KEYS_05
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_09
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_10
   - model_name: or-gemini-3.5-flash
     litellm_params:
       model: openrouter/google/gemini-3.5-flash
