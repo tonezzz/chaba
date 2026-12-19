@@ -1,7 +1,7 @@
 id: ops-storage-dryrun-scan-root-ambiguity
 title: 'storage-dryrun fixture: scan-root ambiguity fails honest runs'
 column: backlog
-updated: 2026-12-19 11:14
+updated: 2026-12-19 13:59
 priority: high
 tags:
 - dispatch
@@ -29,3 +29,10 @@ comms:
     14d) and retention rows keyed by collection alone collapsed multi-bank collections (ada-ha-events-tony lives
     in main AND cms) false-failing bank-correct. Fixed in 7e294343f59. Also observed: point-in-time checks on actively-draining
     collections (host-logs expired count, ~500k docs d'
+- at: 2026-12-19 13:59
+  from: devin
+  text: 'FIXED 2026-12-19 (f58912010ed + 4145d2b76f6). Root cause confirmed: opencode resolves git project root
+    to the MAIN checkout for linked worktrees (wt/.git is a file) — agents scan/stat ~/CascadeProjects/chaba, not
+    the sparse worktree; shadow_eval.py already documented the same escape for artifact writes. Fixes: (1) storage-dryrun
+    verify.py derives main checkout via git rev-parse --git-common-dir, candidate existence accepts EITHER tree
+    — verified: run s0-20261219-095004 now passes (was fail). s0-'
