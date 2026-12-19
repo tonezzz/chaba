@@ -1,7 +1,7 @@
 id: disk-alert-ownership-tony-dell-sdb-idc02
 title: 'Disk/drive alert ownership: tony-dell sdb degrading (sudo-gated) + idc02 86% needs owner now'
 column: doing
-updated: 2026-12-19 22:07
+updated: 2026-12-19 22:24
 brief: 'Two live disk alerts sitting unreviewed: tony-dell sdb SMART health unreadable without sudo (drive degrading
   per smart alert), idc02 / at 86%/42G free. Alert->review->forget is the failure pattern; these need owners.'
 priority: high
@@ -93,6 +93,13 @@ comms:
     Current_Pending_Sector=0, Offline_Uncorrectable=0, UDMA_CRC_Error_Count=7 (FLAT vs 12-08 census), POH 23744
     (+270h/11d). smartd is installed+enabled+active (smartmontools 7.5-2, DEVICESCAN -m root) and journal shows
     75 sdb lines since Dec-1 ALL routine attr changes — zero SMART'
+- at: 2026-12-19 22:24
+  from: devin
+  text: 'IDC02 reclaim plan carded: OPS-2772 idc02-reclaim-plan-86-248g-290g-42g-free-14bd39 (backlog, high). Measured:
+    /home/tony=201G of 248G. Whales: mddb-embed data 20G (MEM-2709 decision pending — cross-linked), evals/shadow/runs
+    24G (15 runs ALL today, no retention), mddb-backups-idc03 36G (already retention-bounded Sun job KEEP=2 + gdrive
+    archive), 29 dispatch worktrees ~23G, web-srv yt-* 12.7G, dell-moved+wt-salvage 11.6G, caches ~9G. Ordered reclaim
+    list in card spec w/ est GiB each.'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 22:02
