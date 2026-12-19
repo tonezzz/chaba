@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
 column: backlog
-updated: 2026-12-19 19:04
+updated: 2026-12-19 19:23
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -264,6 +264,9 @@ comms:
     unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
     con01, tony-macbook, tony-omen'
+- at: 2026-12-19 19:23
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
 action:
   type: dispatch
   status: failed
@@ -287,4 +290,3 @@ action:
   verified: false
 claim:
   since: 2026-12-19 19:01
-awaiting_action: true
