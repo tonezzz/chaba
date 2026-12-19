@@ -1,7 +1,7 @@
 id: timer-alert-idc03-quadlet-catalog-audit
 title: Timer quadlet-catalog-audit on idc03 failing
 column: doing
-updated: 2026-12-19 12:52
+updated: 2026-12-19 12:54
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-11 08:34) of `quadlet-catalog-audit.service` on `idc03` resu
   `journalctl --user -u quadlet-catalog-audit.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: AUD-2180
 comms:
-- at: 2026-12-14 19:42
-  from: idc02
-  text: claimed
 - at: 2026-12-14 19:42
   from: chaba
   text: started devin-task-timer-alert-idc03-quadlet-catalog-audit-1797252148 on idc02 (dispatch executor=opencode
@@ -707,6 +704,13 @@ comms:
 - at: 2026-12-19 12:52
   from: devin
   text: claimed on tony-dell — pulling journalctl on idc03 for quadlet-catalog-audit.service around 12-11 08:34
+- at: 2026-12-19 12:54
+  from: devin
+  text: 'ROOT CAUSE: commit f8a9b3fd500 (12-10, OPS-2145) added report[__repo_collisions__]={COLLISION:...} but
+    the summary print loop only skips __repo_mirror__ → v[UNKNOWN] KeyError → exit 1. Failing daily since 12-11
+    08:34 (job-runs.jsonl confirms rc=1 every run; 12-11 journal rotated out, 12-18/19 journals show identical traceback).
+    Fix committed on dispatch branch 38a072fa0e7 (skip both pseudo-hosts) + writeup docs/reports/triage/2026-12-19-idc03-quadlet-catalog-audit.md.
+    Reaches idc03 served checko'
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
