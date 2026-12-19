@@ -1,7 +1,8 @@
 title: mddb-cms wedge watchdog — warmup grace (post-compact false restart)
-subtitle: 2026-12-19 dispatch — /health 200s before API routes register
-during startup; watchdog now suppresses alert/restart while the unit is
-  warming instead of SIGKILLing a healthy-starting instance
+subtitle: >-
+  2026-12-19 dispatch — /health 200s before API routes register during
+  startup; watchdog now suppresses alert/restart while the unit is warming
+  instead of SIGKILLing a healthy-starting instance
 icon: heart-pulse
 
 card: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff
@@ -87,27 +88,38 @@ verification: |
 
 # ------------------------------------------------------------- trails
 trails:
-  - scripts/mddb/cms-wedge-watchdog.py (vector_stats, vector_index_loading,
+  - >-
+    >-
+    scripts/mddb/cms-wedge-watchdog.py (vector_stats, vector_index_loading,
     unit_start_age_s, warmup_status; main suppresses alert/restart/milestone
     while warming)
-  - docs/ssot/infrastructure/ssot.jobs.yml job mddb-cms-wedge-watchdog
+  - >-
+    >-
+    docs/ssot/infrastructure/ssot.jobs.yml job mddb-cms-wedge-watchdog
     (note + env list: MDDB_CMS_WARMUP_GRACE_S, MDDB_CMS_WARMUP_MAX_S)
-  - docs/ssot/generated/jobs.tony_dell.yml (catalog regen; pre-existing
+  - >-
+    >-
+    docs/ssot/generated/jobs.tony_dell.yml (catalog regen; pre-existing
     set-lowvol-paper drift only — idc03 catalog unchanged, notes not
     cataloged)
-  - Live pickup: chaba-repo-sync on idc03 after merge — script path and
+  - >-
+    >-
+    Live pickup: chaba-repo-sync on idc03 after merge — script path and
     unit ExecStart unchanged, no reinstall needed.
 
 lessons:
-  - systemd 255 has NO ExecMainStartTimestampUSec (USec props are newer);
+  - >-
+    systemd 255 has NO ExecMainStartTimestampUSec (USec props are newer);
     ExecMainStartTimestampMonotonic + /proc/uptime or the formatted
     ExecMainStartTimestamp are the portable fallbacks — always verify
     `systemctl show -p` output on the target's systemd version.
-  - A transient `systemd-run --user` unit is a cheap way to drill
+  - >-
+    A transient `systemd-run --user` unit is a cheap way to drill
     unit-age-gated watchdog logic on any host with a user bus; stop()
     GCs it so ExecMain* reads empty (age None) — useful for testing the
     no-age fallback path.
-  - mddb warmup has TWO distinguishable phases: pre-route-registration
+  - >-
+    mddb warmup has TWO distinguishable phases: pre-route-registration
     (every /v1/* 404s, stats unreachable — only unit age sees it) and
     vector-index load (routes up, /v1/vector-stats reports
     indexProgress/vectorIndex.ready=false). A complete warmup guard

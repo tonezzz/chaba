@@ -792,16 +792,7 @@
         "{{ disk_home }}/{{ disk_devin_db_rel }}"
       register: disk_vacuum
       changed_when: true
-      when:
-        - disk_needs_fix | bool
-        - disk_remediate_apply | bool
-        - not ansible_check_mode
-        - (disk_devin_db_bytes | int) > 0
-        - disk_devin_db_idle | bool
-        - >-
-          {{ (disk_avail_after_kib | default(0) | int) / 1048576
-             > ((disk_devin_db_bytes | default(0) | int) / 1073741824)
-               + (disk_devin_vacuum_headroom_gib | float) }}
+      when: disk_needs_fix | bool and disk_remediate_apply | bool and not ansible_check_mode and (disk_devin_db_bytes | int) > 0 and disk_devin_db_idle | bool and ((disk_avail_after_kib | default(0) | int) / 1048576) > (((disk_devin_db_bytes | default(0) | int) / 1073741824) + (disk_devin_vacuum_headroom_gib | float))
       tags: [fix]
 
     - name: Re-probe root after sessions.db VACUUM
