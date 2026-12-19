@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-host-ready-check
 title: Timer chaba-host-ready-check on idc03 failing
 column: backlog
-updated: 2026-12-19 10:22
+updated: 2026-12-19 11:03
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (11-15 06:02) of `chaba-host-ready-check.service` on `idc03` res
   `journalctl --user -u chaba-host-ready-check.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: SYS-0125
 comms:
-- at: 2026-12-14 19:30
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
 - at: 2026-12-14 19:39
   from: idc02
   text: claimed
@@ -704,13 +701,16 @@ comms:
 - at: 2026-12-19 10:22
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 11:03
+  from: tony
+  text: retry requested
 spec: Investigate the failure of the `chaba-host-ready-check.service` timer on host idc03, which exited with a non-zero
   exit code during the 11-15 06:02 run. The target host is idc03 and the relevant repository is chaba. Inspect the
   systemd user journal using `journalctl --user -u chaba-host-ready-check.service` on idc03 and cross-reference
   the CMS `timer-timeline-idc03` to identify the root cause of the failure. The done-condition is verified when
   the failure cause is identified and documented or resolved on idc03.
 action:
-  status: failed
+  status: queued
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -752,18 +752,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits
     supervised runs only (unattended:false) | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797649842.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMEN'
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer'
   sweep:
     stale_running: 2026-12-14 16:18
     zero_commit: 2026-12-18 14:34
-  queued_at: 1797586724
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
-    runs only (unattended:false) | exit=2 . | devin-task-timer-alert-idc03-chaba-host-ready-check-1797649842.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer'
-  runner: idc02
-  task_id: timer-alert-idc03-chaba-host-ready-check-1797649842
+  queued_at: 1797653032
 claim:
   since: 2026-12-19 10:10
