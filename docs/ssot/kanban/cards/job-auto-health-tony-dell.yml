@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-20 01:24
+updated: 2026-12-20 02:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,15 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-16 14:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-nest-queue-health-rec-e47
-- at: 2026-12-16 14:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: ops-percussion — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-ops-percussion-rec-e11
 - at: 2026-12-16 14:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: queue-mgr — was failing (timer-no-next-elapse), now green.'
@@ -1062,5 +1053,25 @@ comms:
     ''{"ok": true, "job": "flood-alert", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
     "mddb": null, "mddb_error": "'''
   req: jhs-tony_dell-flood-alert-new-e15
+- at: 2026-12-20 02:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (9 job(s)):
+
+    - contract-intel-collect: consecutive-failures:3 (consec=3, failing since 2026-12-16)
+
+    - contract-intel-setnews: consecutive-failures:4 (consec=4, failing since 2026-12-16)
+
+    - db-freshness-watchdog: consecutive-failures:15 (consec=15, failing since 2026-12-19)
+
+    - devnest-capacity-broker: consecutive-failures:24 (consec=24, failing since 2026-12-20)
+
+    - flood-alert: consecutive-failures:3 (consec=3, failing since 2026-12-20)
+
+    - portfolio'
+  req: jhs-tony_dell-summary-2026-12-20
+- at: 2026-12-20 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
+  req: jhs-tony_dell-cms-h3-publish-rec-e13
 action:
   status: done
