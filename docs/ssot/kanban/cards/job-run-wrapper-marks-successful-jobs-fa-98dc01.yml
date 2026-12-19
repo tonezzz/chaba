@@ -1,7 +1,7 @@
 id: job-run-wrapper-marks-successful-jobs-fa-98dc01
 title: job-run wrapper marks successful jobs failed when mddb post errors
 column: doing
-updated: 2026-12-19 13:31
+updated: 2026-12-19 13:32
 priority: medium
 spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
   but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
@@ -119,6 +119,13 @@ comms:
   text: 'investigating: job-emit.py (ExecStopPost) already never fails jobs; rc=1 comes from job scripts own exit
     when their MDDB publish leg fails. Plan: option (b)+(c) in job-emit — stamp emit{jsonl,mddb} sink status into
     the envelope (job_ok vs report_ok) + retry MDDB mirror with backoff; document warn-only semantics in ssot.jobs.yml'
+- at: 2026-12-19 13:32
+  from: devin
+  text: 'done (commit c2480d9 on dispatch branch). Verified premise: job-emit already never fails jobs (exit 0 +
+    ExecStopPost -); rc=1 was the job scripts own publish-leg exit. Implemented options (b)+(c): envelope gains
+    emit{jsonl,mddb} separating job_ok vs report_ok (JSONL carries final mddb status; MDDB doc carries emit.mddb=self),
+    MDDB mirror retries 0/5/15s backoff. ssot.jobs.yml emit_run doc + trail doc docs/ssot/jobs/ops/2026-12-19-job-emit-report-semantics.yml.
+    Tests: 28 passed (test_job_emit+tes'
 action:
   type: dispatch
   status: running
