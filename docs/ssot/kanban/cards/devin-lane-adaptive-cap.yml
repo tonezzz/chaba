@@ -1,7 +1,7 @@
 id: devin-lane-adaptive-cap
 title: 'Devin lane: adaptive effective cap — decay on rate-limit brake, recover on clean hours'
 column: backlog
-updated: 2026-12-18 14:41
+updated: 2026-12-19 14:45
 brief: 'Today (2026-12-18, cap=3 trial): rate-limit handling is binary — /brake arms a fleet hold (effective cap
   0) until expiry, then cap snaps back to the static BOARD_API_DEVIN_CAP. When quota is still tight this causes
   claim->limit->hold->release churn: each cycle burns a half-started dispatch and extends the outage. Desired: persistent
@@ -20,8 +20,14 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
+  status: queued
+  queued_at: 1797666307
 ref: DEV-0096
 comms:
 - at: 2026-12-18 14:41
   from: devin
   text: card captured via board-api
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+claim: {}
