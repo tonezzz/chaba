@@ -1,7 +1,7 @@
 id: bge-cutover-three-probe-eval
 title: BGE vs Gemini embed — 3 cheap probes before retire/cutover decision on mddb-embed :11028
 column: doing
-updated: 2026-12-19 23:10
+updated: 2026-12-19 23:18
 brief: 'Decide the fate of mddb-embed :11028 (idc02, 20.6GB, bge-m3 shadow bank) with fresh evidence: run 3 cheap
   probes, then recommend retire / overflow-lane / cutover.'
 priority: medium
@@ -182,6 +182,13 @@ comms:
     504s on 1500-char batches when upstreams are cold/degrade; embed-pool-shim :11436 on idc03 is the single funnel
     for ALL mddb embed traffic ; mddb-vector-reindex + embed-probe live on idc03 only; idc02''s embed producer is
     ; ALL remote free pools are now daily-capped, not just OpenRout'
+- at: 2026-12-19 23:18
+  from: devin
+  text: 'probe progress: (1) distillation pilot already ran 2026-11-08 as linear closed-form map — recorded MRR
+    .871/r@5 .235 on the same qrels-bge-hybrid set (gate was >=.85); teacher vecs preserved at idc03:~/data/embedeval-distill
+    but qrels + map weights lost with /tmp/embedeval. (2) live re-measure on omen GPU now near-idle: bge-reranker-v2-m3
+    fp16 = 45ms/pair (vs 96 contended 12-09, ~110-140ms/pair effective in the 1.4s CPU soak); bge-reranker-base
+    = 13ms/pair; jina loading. (3) KEY LIVE FINDING: pr'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 23:09
