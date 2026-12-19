@@ -1,7 +1,7 @@
 id: fleet-heartbeat-coverage-gap
 title: 'Fleet heartbeat coverage gap: con01/mn01/tony-macbook show board_only while actively working'
 column: backlog
-updated: 2026-12-19 14:45
+updated: 2026-12-19 14:46
 brief: 'Found 2026-12-18 via /host-status: con01 holds active dispatch leases (daily-trading-loop-v2-shadow-book,
   deploy-map-conformance-report) but heartbeat_age=12d, online=False, confidence=board_only. mn01 and tony-macbook
   also board_only. Root cause: ssot.jobs.yml declares ada-nest-heartbeat-{tony-dell,idc02,idc03,tony-omen} only
@@ -42,4 +42,8 @@ comms:
 - at: 2026-12-19 14:45
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
 claim: {}
