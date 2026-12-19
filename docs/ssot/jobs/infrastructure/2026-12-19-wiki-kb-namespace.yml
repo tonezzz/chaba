@@ -1,0 +1,63 @@
+job: wiki-kb-namespace-registration
+title: >-
+  Register KB: namespace on wiki.h3 (3014/3015) + open /wiki/page prefix —
+  unblocks CMS->wiki batch-2 migration (MEM-1732)
+date: 2026-12-19
+domain: infrastructure
+card: wiki-kb-namespace-registration
+ref: MEM-1732
+summary: >-
+  Added NS_KB=3014 / NS_KB_TALK=3015 to the managed wiki include
+  (LocalSettings.h3-hardening.php.j2) mirroring the Infrastructure
+  Lockdown pattern (inhouse+sysop read/edit, nonincludable, subpages),
+  converged to the webroot via the governed wiki-webroot playbook on
+  tony-dell, and opened the board-api /wiki/page door to KB: titles.
+  Spec called for ids 3008/3009 but those were already Home/Home_talk
+  (SEC-1035, live since 2026-12-05) — first free pair used; the
+  siteinfo namespace gate makes the id choice self-describing.
+changes:
+  - >-
+    ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2 —
+    KB namespace block after the Education/Reports lockdowns:
+    define(), $wgExtraNamespaces, $wgNamespacesWithSubpages,
+    $wgNonincludableNamespaces, $wgNamespacePermissionLockdown
+    read+edit = [inhouse, sysop] (exact Infrastructure arrays).
+  - >-
+    scripts/board/board-api.py — WIKI_PAGE_PREFIXES += "KB:"; the
+    existing siteinfo gate refuses the prefix until the namespace is
+    registered, so ordering was namespace-first.
+  - >-
+    docs/ssot/infrastructure/ssot.docs-map.yml — KB: (3014) namespace
+    entry + stale "namespace changes not agent-automatable" note
+    replaced with the wiki-webroot converge recipe.
+decision:
+  - >-
+    Namespace ids 3014/3015, NOT the specced 3008/3009 — 3008/3009 are
+    Home/Home_talk (added 2026-12-05, verified live in siteinfo before
+    editing). MediaWiki namespace ids are permanent once content
+    exists; reusing a taken id would have collided at define() time.
+verification:
+  - >-
+    scripts/ansible-run.sh playbooks/wiki-webroot.yml -i localhost,
+    --check --diff -e wiki_action=converge on tony-dell — drift limited
+    to the KB block (.htaccess in sync).
+  - >-
+    Same playbook -e wiki_action=converge -e wiki_apply=true
+    -e card_id=wiki-kb-namespace-registration — pushed,
+    byte-verify=0, api.php consumer check 200.
+  - >-
+    api.php?action=query&meta=siteinfo&siprop=namespaces lists
+    3014=KB, 3015=KB talk.
+  - >-
+    do_wiki_page({title:KB:Index,...}) run against the merged code on
+    tony-dell — siteinfo gate passed, edit landed revid 2174, readback
+    size 237 (KB:Index kept as the namespace stub). The live
+    chaba-board-api.service picks the prefix up automatically:
+    kanban-commit.sh try-restarts the unit when board-api.py changes
+    in its pull after the dispatch merge lands.
+rollback: >-
+  wiki-ftp push auto-fetches the previous LocalSettings.h3-hardening.php
+  into ~/.local/state/chaba/wiki-webroot/backups/ before STOR; revert =
+  push the newest backup via wiki_action=push, and remove "KB:" from
+  WIKI_PAGE_PREFIXES. KB: pages themselves are ordinary wiki pages —
+  delete via the API if ever needed.

@@ -220,6 +220,44 @@ $wgNamespacePermissionLockdown[NS_REPORTS_TALK]['edit'] = [
     'sysop',
 ];
 
+# ---------------------------------------------------------------------------
+# Protected KB namespace (card wiki-kb-namespace-registration, 2026-12-19)
+# CMS->wiki batch-2 content store (ref MEM-1732); subpage hierarchy
+# (KB:Operations/*, KB:Features/*, KB:System/*, KB:Development/*).
+# IDs 3014/3015 — the originally specced 3008/3009 were already taken by
+# Home/Home_talk (SEC-1035 block below).
+# ---------------------------------------------------------------------------
+
+define( 'NS_KB', 3014 );
+define( 'NS_KB_TALK', 3015 );
+
+$wgExtraNamespaces[NS_KB] = 'KB';
+$wgExtraNamespaces[NS_KB_TALK] = 'KB_talk';
+
+$wgNamespacesWithSubpages[NS_KB] = true;
+$wgNamespacesWithSubpages[NS_KB_TALK] = true;
+
+# Prevent private pages from being embedded into public pages.
+$wgNonincludableNamespaces[] = NS_KB;
+$wgNonincludableNamespaces[] = NS_KB_TALK;
+
+$wgNamespacePermissionLockdown[NS_KB]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_KB_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_KB]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_KB_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
 # Interface (MediaWiki:) namespace - sysop/interface-admin only.
 # Needed so the board-api wiki door can create/edit Titleblacklist pages
 # (ns 8 requires editinterface + create; global createpage is revoked).
