@@ -1,0 +1,43 @@
+id: ops-opencode-lanes-mn01-omen
+title: Enable OPENCODE_LANES=1 on mn01 + tony-omen (free-opencode lane capacity)
+column: backlog
+updated: 2026-12-19 19:41
+brief: 'free-opencode lane spec: mn01/omen pending OPENCODE_LANES=1 enablement (idc02 proven). Each enabled host
+  adds a ~$0 drain slot for chore-class cards. Ansible-managed env/unit change per ssot.devnest-lanes.yml.'
+priority: low
+tags:
+- ops,ansible,devnest,opencode
+spec: 'Tony-approved (chat 2026-12-19). Enable the free-opencode lane on mn01 and tony-omen — lane spec docs/ssot/infrastructure/ssot.devnest-lanes.yml
+  says ''runners with opencode installed + OPENCODE_LANES=1 (idc02 proven; mn01/omen pending)''.
+
+
+  Steps: (1) ansible-first — check existing playbooks for opencode/env management before ad-hoc; (2) verify opencode
+  binary + LiteLLM reachability on both hosts; (3) set OPENCODE_LANES=1 in the runner-agent unit Environment (or
+  wherever idc02 declares it — copy the proven pattern exactly); (4) run opencode-models-sync on both to confirm
+  profiles resolve; (5) smoke: claim a trivial chore-class card or runner-agent self-test if one exists.
+
+
+  Done-when: both hosts report OPENCODE_LANES=1 in their runner env, models-sync green, lane catalog/SSOT updated
+  if status changes, host-hygiene rules followed (declared units, secrets via ~/.config/secrets/).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797684090
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+comms:
+- at: 2026-12-19 19:41
+  from: chaba
+  text: classified as free_lane (jevos conf 0.89)
+- at: 2026-12-19 19:41
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-19 19:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+ref: OPS-2741
