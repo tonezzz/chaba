@@ -1,7 +1,7 @@
 id: gmail-old-mail-triage-plan
 title: Old-mail triage plan — tier A/B/C classification, sample-first backfill, digest engine
 column: doing
-updated: 2026-12-20 00:13
+updated: 2026-12-20 00:20
 brief: '74,800 msgs total; 68,798 >1yr, 66,380 >2yr, 10,746 unread>1yr. Inbox healthy (479). Bulk is marketing/newsletters/notifications.
   Plan: classify every sender into tier A(records)/B(reference)/C(noise) via ssot.apps.mail-triage.yml; tier C gets
   digest-then-trash like the Netdata lane (OPS-1733 = Phase B first slice). DECISION (Tony 2026-12-19): SAMPLE-FIRST
@@ -417,6 +417,13 @@ comms:
     failures. Plan this session: Phase A ssot.apps.mail-triage.yml from archive RULES + 2000-msg census sample;
     Phase C census script + bounded systematic sample over older_than:730d on tony-dell -> approval report for Tony.
     Phase B (~1d) overlaps digest-engine-multi-source card — will mark partial.'
+- at: 2026-12-20 00:20
+  from: devin
+  text: 'Phase A landed in worktree: docs/ssot/apps/ssot.apps.mail-triage.yml (sender+domain rules -> tier A/B/C
+    + topic, first-match-wins, default=B so unmatched never auto-trashes) + scripts/ops/gmail-mail-triage.py classifier
+    (21/21 fixtures pass; boundary sample = 81%C/14%B/4%A). Phase C census running on tony-dell: in:anywhere older_than:365d
+    = 68,799 ids, stride-12 systematic sample = 5,734 metadata fetches, shuffled order so partial stays date-uniform.
+    ETA ~40-60min; approval report follows.'
 action:
   type: dispatch
   status: running
