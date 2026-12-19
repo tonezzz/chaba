@@ -2,6 +2,7 @@ id: fix-models-sync-route-truth-idc02
 title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
 column: backlog
 updated: 2026-12-19 17:53
+spec_verified: '2026-12-19'
 brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
   as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
   MEM-1879 migration; no litellm.service on idc03). Today''s S2 pilot commit 7c603dcd505 added or-claude-haiku-5.5
@@ -34,3 +35,20 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: spec host pin — target_host=idc02
+- at: 2026-12-19 17:53
+  from: chaba
+  text: classified as devin (kw:diagnos conf 1.00)
+- at: 2026-12-19 17:53
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797677606
+  target_host: idc02
+  lane: devin
+  lane_source: kw
+claim: {}
