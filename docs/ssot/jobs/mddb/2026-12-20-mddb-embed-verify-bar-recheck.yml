@@ -1,0 +1,89 @@
+---
+title: "mddb-embed verify-bar recheck — still failing: 14 service starts + 18k write timeouts in 24h, wedged at check time"
+subtitle: >
+  2026-12-20 ~02:28+07: spec-gap dispatch
+  25691220-022751-remainder-of-mddb-embed-throug re-measured the parent
+  verify bar ("sustained /v1/add p95 < 5s over 24h, queue depth < 100,
+  zero wedge-watchdog restarts") against live idc03 mddb-cms :11027.
+  Verdict: FAIL on 2 of 3 axes, third moot. No state change since the
+  00:40 ICT check — unblock request on mddb-embed-throughput-idc03-spec-gap
+  still open, MEM-2768 still backlog.
+icon: gauge
+date: 2026-12-20
+card: mddb-embed-throughput-idc03-spec-gap-spec-gap
+status: verify-failed-blocked-upstream
+
+verify_bar:
+  item: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+  measured_at: "2026-12-20 02:28 +07"
+  result: fail
+  axes:
+    p95_add_under_5s:
+      result: fail
+      evidence: >
+        18,123 "response not delivered: the handler finished after the
+        HTTP write timeout" warnings for POST /v1/add in the last 24h
+        (journalctl --user -u mddb-cms.service). Per-hour counts show
+        continuous wedging since ~Dec 19 16:00 ICT: 2852 (18h), 4121
+        (19h), 1413 (20h), 3597 (21h), 1798 (22h), 1655 (00h), 1440
+        (01h), 1114 (02h partial). At check time handlers were logging
+        elapsed=21m11s-21m22s vs writeTimeout=2m0s — p95 is in the
+        tens-of-minutes range, ~250x over the 5s bar.
+    queue_depth_under_100:
+      result: pass-snapshot-moot
+      evidence: >
+        /v1/vector-stats queue.depth=63 at 02:28 (was 61 at 02:27 per
+        watchdog state). Under 100 — but meaningless while the write
+        path is saturated; embed enqueue is post-commit so a wedged
+        writer shows a quiet queue.
+    zero_watchdog_restarts_24h:
+      result: fail
+      evidence: >
+        14 mddb-cms.service starts in the last 24h (journalctl systemd
+        "Started" lines, Dec 19 11:22 -> Dec 20 01:49 ICT). Watchdog
+        state.json: restarts_today=6 (00:02, 00:23, 00:45, 01:07,
+        01:27, 01:49 — daily cap MDDB_CMS_MAX_RESTARTS_PER_DAY=6 hit,
+        cap_notified=true), consecutive_failures=17, last_status=fail,
+        last_fail_at=02:27, last_ok_at=01:53 — the write-canary has
+        been failing continuously for ~35min post-restart.
+
+live_state_at_check:
+  - "mddb-cms.service active but wedged: health 200 in 12ms (reads OK),
+    write-canary curl rc=28 10s timeout 0 bytes — same split-brain
+    signature as prior episodes."
+  - "idc03 load 8.33/10.06/10.05 on 4 cores; mddbd 185% CPU; python3
+    62%, tailscaled 32%, jev 26%. Host saturation unchanged — the
+    wedge driver per the 2026-12-19 diagnosis (bbolt single-writer
+    starvation, not embed backlog)."
+  - "Embed queue depth 61-63/4000, dropped=0, index_ready=true —
+    embed path healthy; confirms queue depth is not the signal."
+  - "statsAgeSeconds ~1883 at check — hourly stats walk still slow."
+
+blockers_unchanged:
+  - "Board request verify-bar-p95-5s-queue-100-zero-watchdo-b616cf on
+    mddb-embed-throughput-idc03-spec-gap still OPEN (raised 00:38 ICT)
+    — Tony has not picked an unblock path."
+  - "MEM-2768 mddb-fork-cms-write-path-backpressure still column=backlog,
+    no action — bounded write admission (503+Retry-After) is the
+    decided fix per
+    docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml."
+  - "idc03 capacity decision (job-runs telemetry mass vs 4-core host)
+    still undecided — trail doc
+    docs/ssot/jobs/mddb/2026-12-19-mddb-cms-embed-path.yml followups."
+
+assessment: >
+  The verify bar cannot pass until (a) MEM-2768 fork backpressure is
+  built+deployed AND (b) idc03 capacity relief lands, then a full
+  24h clean window elapses. Earliest meaningful re-check is ~24h after
+  the unblock path is live — re-dispatching this verify card sooner
+  only re-measures the same wedge. Recommend the next spec-gap
+  remainder dispatch for this item hold until the parent request is
+  answered or MEM-2768 shows a deployed image on idc03.
+
+verification:
+  - "journalctl --user -u mddb-cms.service --since '24 hours ago' on
+    idc03: 14 Started events, 18,123 write-timeout warnings."
+  - "cat ~/.local/state/mddb-cms-wedge-watchdog/state.json: fail state,
+    6/6 restarts used, consecutive_failures=17."
+  - "curl http://100.102.134.91:11027/v1/vector-stats + /v1/health from
+    tony-dell: queue 63, health 200/12ms."
