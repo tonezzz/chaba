@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-superseded-branch-audit
 title: Timer superseded-branch-audit on tony-omen failing
 column: doing
-updated: 2026-12-19 12:56
+updated: 2026-12-19 12:57
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-13 07:01) of `superseded-branch-audit.service` on `tony-omen
   `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: AUD-2245
 comms:
-- at: 2026-12-14 19:39
-  from: chaba
-  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
 - at: 2026-12-14 19:41
   from: idc02
   text: claimed
@@ -706,6 +703,13 @@ comms:
     CMS confirms 12-13 07:01 timeout/exit-15 = same throughput-vs-timeout class as idc02 (no global deadline in
     classifier). Implementing fix in worktree: global run budget (default 20m < TimeoutStartSec 30m) + class=skipped
     partial output + tests.'
+- at: 2026-12-19 12:57
+  from: devin
+  text: 'DONE: root cause = same throughput-vs-timeout as idc02 (no global deadline; SIGTERM at TimeoutStartSec=1800,
+    zero output). Fix committed on dispatch branch e048cddf418: global run budget --max-runtime/BRANCH_AUDIT_MAX_RUNTIME
+    default 1200s, unreached refs marked class=skipped/method=deadline, patch-id scan aborts at deadline, partial
+    latest.{json,md} still written. Tests 9/9 pass; live smoke verified (25s budget -> 163 skipped, exit 0). Job
+    doc: docs/ssot/jobs/ops/2026-12-19-superseded-branch-au'
 spec: 'Investigate the timeout failure of the `superseded-branch-audit.service` systemd timer on host `tony-omen`.
   Target repo: `chaba`. Constraints: inspect the journal using `journalctl --user -u superseded-branch-audit.service`
   on the host, review CMS `timer-timeline-tony-omen`, and resolve the underlying timeout or failure cause. Done-condition:
