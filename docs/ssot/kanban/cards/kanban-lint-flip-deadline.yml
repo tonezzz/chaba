@@ -1,7 +1,7 @@
 id: kanban-lint-flip-deadline
 title: 'Lint burn-in deadline: config.lint flip_after promotes warn->error automatically'
-column: doing
-updated: 2026-12-20 00:57
+column: backlog
+updated: 2026-12-20 01:00
 brief: Program/ref_unique lints warn during burn-in with no end date — warning fatigue kills lint. Add a flip_after
   date to config.lint in ssot.programs.yml so severities auto-promote.
 priority: medium
@@ -26,10 +26,13 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
-  queued_at: 1797688853
-  runner: idc02
+  status: queued
+  queued_at: 1797703252
   attempts: 1
+  result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
+  last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
 ref: KNB-2761
 comms:
 - at: 2026-12-19 21:00
@@ -74,5 +77,15 @@ comms:
 - at: 2026-12-20 00:57
   from: idc02
   text: claimed
+- at: 2026-12-20 01:00
+  from: idc02
+  text: 'finished (failed): zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached —
+    another host''s session holds the sl — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 01:00
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-20 01:30'
+- at: 2026-12-20 01:00
+  from: chaba
+  text: zombie claim released — task restart failed
 claim:
   since: 2026-12-20 00:57
