@@ -1,0 +1,52 @@
+id: ops-dispatch-zero-commit-retry
+title: 'Zero-commit dispatch auto-retry: session exit=0 but no commits -> auto requeue instead of parking in review'
+column: backlog
+updated: 2026-12-19 09:56
+brief: 'OPS-1735 advisory dispatch: exit=0, 41s CPU, zero commits — merge-sweep marked ''failed attempt'' but card
+  parked in review awaiting manual retry. Auto-retry on this failure class.'
+priority: medium
+tags:
+- ops,dispatch
+spec: 'Evidence (chat 2026-12-19): lab-book-advisory-overlay dispatch on con01 — session exit=0 in ~7min/41s CPU,
+  produced no commits (''branch head is just an old base commit''), merge-sweep comm ''NOT verified (merge-sweep
+  counts this a failed dispatch attempt)'', card parked column=review. Needed manual do=retry. That is a detectable,
+  mechanical failure class — it should not require a human.
+
+
+  BUILD (scripts/board/, kanban-dispatch / merge-sweep path):
+
+  1. Detector: after dispatch session ends exit=0, if branch has no new commits vs base (existing check that emits
+  ''session produced no commits'') -> classify as ZERO_COMMIT, distinct from real failures.
+
+  2. Action: auto do=retry semantics — status->queued, attempts+1 (respect existing attempt cap; at cap park with
+  clear comm ''zero-commit xN — likely provider/session error, needs investigation'' NOT silent review). Column
+  back to backlog per existing retry convention.
+
+  3. Guard: distinguish zero-commit from ''commits exist but merge failed'' — only the former auto-retries; merge
+  conflicts keep current path. Also skip auto-retry if card has verify-pending evidence of partial work (e.g., uncommitted
+  worktree salvage exists — check what merge-sweep already salvages).
+
+  4. Observability: comm on each auto-retry ''zero-commit retry n/N''; if 2 consecutive zero-commits on same card
+  -> stop auto-retrying, escalate (likely systemic provider issue — cross-check fleet vitals).
+
+  5. Tests in tests/board/: zero-commit->retry path, cap behavior, merge-failure NOT retried, consecutive-zero-commit
+  escalation.
+
+
+  Done-when: simulated zero-commit dispatch auto-requeues; tests pass incl. existing dispatch suite; OPS-1735-class
+  scenario covered.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797648999
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 09:56
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 09:56
+  from: tony
+  text: card captured via board-api
+ref: OPS-1741
