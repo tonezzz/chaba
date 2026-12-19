@@ -3,7 +3,7 @@ title: 'Data-quality actuator: scheduled completeness/accuracy audit over all ca
   stable verification path)'
 column: done
 spec_verified: '2026-12-19'
-updated: 2026-12-20 06:20
+updated: 2026-12-20 06:28
 brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
   the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
 priority: medium
@@ -377,6 +377,18 @@ comms:
 
     - disc--gold-eval-forecast-backtests-qc-date-tony_dell: existence [error] disc--gold-eval-forecast-backtests-qc-date-tony_dell:
     /home/tony/gold-eval/forecast/backtests/qc/$(date missing'
+- at: 2026-12-20 06:28
+  from: chaba
+  text: 'data-quality-audit [idc03] 2026-12-19 — 4 new finding(s), 0 resolved
+
+    - news-candidates-pool: integrity [warn] 1 unparseable jsonl line(s)
+
+    - news-candidates-pool: integrity [error] 3 duplicate cid value(s)
+
+    - moc-trade-monthly: existence [error] moc-trade-monthly: /home/tony/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/moc_trade_monthly.csv
+    missing
+
+    - fdi-set-stocks:GIFT.csv: freshness [error] last obs 2024-12-23 is 727.0d old > bound 7d'
 ref: AUD-2657
 claim:
   since: 2026-12-19 17:36
