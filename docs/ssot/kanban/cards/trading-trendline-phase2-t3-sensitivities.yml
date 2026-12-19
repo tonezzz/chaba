@@ -1,0 +1,46 @@
+id: trading-trendline-phase2-t3-sensitivities
+title: Trendline Phase 2 — score T3 pivot-trendline + declared sensitivity cells
+column: backlog
+updated: 2026-12-19 18:30
+brief: 'Tony directive 2026-12-19 ''all candidates'': run the remaining registered trendline work — T3 pivot-trendline
+  (phase-2 gate now met: T1 survived as incubate-forward AND the Donchian overlay produced incubate-paper cells
+  on OPS-2708) plus the declared-but-unrun sensitivity cells from the phase-0 freeze.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: 'SCOPE (all pre-registered in strategy-registry.json — verify entries before scoring):
+
+  1. T3 trend-pivot-trendline: canonical definition frozen in phase-0 (5-bar fractal pivots, 2-pivot anchor, break
+  entry, pivot-low exit; phase_gate field). Gate assessment: phase-1 T1 verdict INCUBATE-FORWARD (not falsified)
+  + OPS-2708 overlay winners = gate met; record the gate-met rationale in the scorecard header before scoring.
+
+  2. Declared sensitivities from pending_pre_registrations: decile cohort (+6/+2 cells) and pre-2016 index window
+  (+18/+6) — run for the T1 cells that matter (tradeable expressions; skip cells already falsified if the freeze
+  allows scoping — but Tony said ALL candidates, so default = run the full declared sensitivity set unless freeze
+  text forbids).
+
+  CONTRACT (unchanged): trendline_eval.py machinery; PIT universe; 0.15%/side; split-half 2021-01-01; NW-t lag 5;
+  per-cell DSR vs trials (currently 1159); scored window hard-capped 2026-12-18 — holdout 2026-12-19->2027-06-30
+  untouched; every scored parameterization increments cumulative_scored_variants.
+
+  DATA: exec checkout with lab data (tony-dell ~/CascadeProjects/chaba — dispatch worktrees lack gitignored set_pit_stocks_tr
+  panels); build worktree .venv if needed (phase-1 did: pandas/numpy).
+
+  DELIVERABLES: docs/reports/trading-strategy-eval/trendline-god-family-phase2-<date>.{md,json} scorecards + family
+  roll-up update; registry status updates per verdict (reject/incubate-forward/candidate); reconcile pending_pre_registrations;
+  wiki per-God page updates for any survivor.
+
+  Done-when: T3 scored + all declared sensitivities resolved (scored or explicitly waived with reason), trials reconciled,
+  verdicts on card. Research-only.'
+ref: OPS-2723
+comms:
+- at: 2026-12-19 18:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
