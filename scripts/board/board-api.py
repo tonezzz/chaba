@@ -5219,7 +5219,7 @@ def _wiki_page_templates(env: dict) -> set:
     return out
 
 
-WIKI_PAGE_PREFIXES = ("Education:", "Reports:", "Infrastructure:", "KB:")
+WIKI_PAGE_PREFIXES = ("Education:", "Reports:", "Infrastructure:", "KB:", "Music:")
 # News/Desks index + desk root pages (card wiki-market-news-digest):
 # navigation rollups, not articles — News is main-namespace subpages so
 # no namespace registration applies. Exactly 'News/Desks' or one desk

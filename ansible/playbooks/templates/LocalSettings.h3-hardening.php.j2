@@ -258,6 +258,42 @@ $wgNamespacePermissionLockdown[NS_KB_TALK]['edit'] = [
     'sysop',
 ];
 
+# ---------------------------------------------------------------------------
+# Music / Music_talk — KK generated-music catalog (OPS-2690 / OPS-2651).
+# Per-track + per-album pages with embedded audio (File:), generation
+# provenance, and viz play links. Same lockdown as KB:.
+# ---------------------------------------------------------------------------
+
+define( 'NS_MUSIC', 3016 );
+define( 'NS_MUSIC_TALK', 3017 );
+
+$wgExtraNamespaces[NS_MUSIC] = 'Music';
+$wgExtraNamespaces[NS_MUSIC_TALK] = 'Music_talk';
+
+$wgNamespacesWithSubpages[NS_MUSIC] = true;
+$wgNamespacesWithSubpages[NS_MUSIC_TALK] = true;
+
+# Prevent private pages from being embedded into public pages.
+$wgNonincludableNamespaces[] = NS_MUSIC;
+$wgNonincludableNamespaces[] = NS_MUSIC_TALK;
+
+$wgNamespacePermissionLockdown[NS_MUSIC]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_MUSIC_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_MUSIC]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_MUSIC_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
 # Interface (MediaWiki:) namespace - sysop/interface-admin only.
 # Needed so the board-api wiki door can create/edit Titleblacklist pages
 # (ns 8 requires editinterface + create; global createpage is revoked).
