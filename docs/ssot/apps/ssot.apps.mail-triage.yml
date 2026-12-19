@@ -1,0 +1,302 @@
+title: Mail Triage Rules
+subtitle: Sender -> {tier, topic} classification data for Gmail old-mail triage (OPS-2680)
+icon: mail
+version: 1
+
+config:
+  maintainer: tony
+  card: gmail-old-mail-triage-plan
+  ref: OPS-2680
+  status: proposed-v1
+  status_note: >-
+    Seeded 2026-12-20 from scripts/ops/gmail-mail-archive.py RULES +
+    NOISE_DOMAINS/SHORT_FUSE_SENDERS + the 2000-msg >2yr boundary sample
+    and the 5,734-row >1yr census (/tmp/gmail-census-365d.jsonl on
+    tony-dell). Pending Tony's approval of the Phase-C census report
+    (docs/reports/2026-12-20-gmail-old-mail-census.md) before any
+    tier-C trash executes.
+
+notes: |
+  PURPOSE
+    Single data source for "what tier is this sender, and where does it
+    file". Today the logic is hardcoded in
+    scripts/ops/gmail-mail-archive.py (RULES / NOISE_DOMAINS /
+    NOISE_SENDERS / SHORT_FUSE_SENDERS); this file is meant to supersede
+    those tables over time — loaders should prefer this file when present
+    and fall back to the script constants.
+
+  TIERS (card spec)
+    A Records   — keep forever. Bank statements, receipts/invoices,
+                  accounts/security, personal. Files under
+                  Archive/Finance|Work|Personal (existing labels).
+    B Reference — keep. Research/newsletters worth searching later.
+                  No trash; optional digest rollups.
+    C Noise     — digest -> trash. Marketing digests, social, forums,
+                  expired promos, notification storms.
+
+  MATCH SEMANTICS
+    rules[] is evaluated top-to-bottom, FIRST MATCH WINS.
+    `sender` rules are placed before `domain` rules so specific senders
+    beat broad domains; tier-A/B rules precede tier-C rules at the same
+    specificity so a noise catch-all can never shadow a records
+    classification.
+      sender: list of lowercase substrings matched against the whole
+              lowercased From header (display name + address) — same
+              semantics as gmail-mail-archive.py RULES.
+      domain: sender-domain == value OR endswith('.'+value) — covers
+              subdomains (mail.grammarly.com matches grammarly.com).
+    Both fields accept a string or a list. Unmatched mail falls to
+    `defaults` — deliberately tier B: the done-condition is "no
+    tier-A/B losses", so auto-trash requires an explicit rule, never
+    an absence of one.
+
+  FIELD GUIDE
+    tier:        A | B | C
+    topic:       archive label path under Archive/ for tiers A/B
+                 (e.g. Finance/Bank-Statements); for tier C it is the
+                 digest lane the gmail-mail-digest job would roll up
+                 (e.g. Digest/Marketing).
+    group:       tier-C digest rollup group (marketing|social|
+                 notifications|saas|dev).
+    fuse_days:   optional fast-file window — mail younger than the
+                 normal archive fuse but older than this is filed
+                 early. Ported from NOISE_DOMAINS (7) / SHORT_FUSE (1).
+    source:      provenance — archive-script | bank-mail | census-2026-12
+                 | manual.
+    added:       YYYY-MM-DD the rule landed.
+
+match_semantics:
+  order: first-match-wins
+  sender: substring-of-from-header
+  domain: exact-or-subdomain
+
+tiers:
+  A: {name: Records, action: keep-forever,
+      archive_roots: [Finance, Work, Personal]}
+  B: {name: Reference, action: keep, rollups: optional}
+  C: {name: Noise, action: digest-then-trash,
+      note: "trash only after the window's digest is delivered + marker label applied"}
+
+defaults:
+  tier: B
+  topic: General
+  rationale: >-
+    Conservative default — unmatched senders are kept. Tier C requires
+    an explicit rule so a missing rule can never destroy mail.
+
+rules:
+  # ---- self / personal ----
+  # THE account's own sent mail — 3,726/5,721 census rows carry the SENT
+  # label (~65% of all >1yr mail is Tony's own sent archive, incl.
+  # self-forwards like Sucuri alerts). Personal records, never tier-C.
+  - {id: personal-self-sent, tier: A, topic: Personal/Sent-Mail,
+     sender: [tonezzzz@gmail.com, tonezzz@hotmail.com],
+     source: census-2026-12, added: 2026-12-20}
+  # Individual personal addresses seen in census — likely Tony's alt
+  # addresses / close contacts (2011-era trading + family mail). Tier B
+  # pending Tony's confirm; promote to A/Personal if verified.
+  - {id: personal-correspondents, tier: B, topic: Personal/Correspondence,
+     sender: [aorandtuk@gmail.com, l.tukatuka@gmail.com, mynamepom,
+              nataphon.d@gmail.com, thahirun@hotmail.com,
+              pravith1144@yahoo.com, mamablue_poo],
+     source: census-2026-12, added: 2026-12-20}
+
+  # ---- tier A sender rules (records) — ported 1:1 from
+  #      gmail-mail-archive.py RULES (same order = same precedence) ----
+  - {id: bank-krungthai-ktb, tier: A, topic: Finance/Bank-Statements,
+     sender: [krungthai, ktb.co.th], source: archive-script,
+     added: 2026-12-20}
+  - {id: bank-kasikorn, tier: A, topic: Finance/Bank-Statements,
+     sender: [kasikornbank], source: archive-script, added: 2026-12-20}
+  - {id: invest-ttb-ylg, tier: A, topic: Finance/Investments,
+     sender: [ttbwealth, ylggoldwallet, ylgcorporation],
+     source: archive-script, added: 2026-12-20}
+  # Broker research newsletters — OPS-2211 files them to
+  # Archive/Finance/Investments after 7d. Tier B (reference), not A:
+  # market commentary, not statements. Sender-substrings NOT domains so
+  # eTrade confirmations on the same domains keep normal retention.
+  - {id: invest-broker-research, tier: B, topic: Finance/Investments,
+     sender: [researchttbw, thanachartsec_research,
+              research@thanachartsec, ka.enews@kasikornasset],
+     source: archive-script, added: 2026-12-20}
+  - {id: bank-ktc-ttb, tier: A, topic: Finance/Bank-Statements,
+     sender: [ktc.co.th, ttbbank.com], source: archive-script,
+     added: 2026-12-20}
+  # KTC Click is internet-banking mail — bank records belong in
+  # Finance/Bank-Statements (archive script had it under Notifications).
+  - {id: bank-ktc-click, tier: A, topic: Finance/Bank-Statements,
+     sender: [ktcrealprivileges, clickktc], source: archive-script,
+     added: 2026-12-20}
+  - {id: receipts-invoices, tier: A, topic: Finance/Receipts-Invoices,
+     sender: [mea.or.th, truecorp.co.th, edoc@tks.co.th, amazonaws,
+              aws.amazon, invoicing@aws, secureserver.net, mwa.co.th,
+              godaddy, payments-noreply@google, cloudplatform-noreply,
+              contabo],
+     source: archive-script, added: 2026-12-20}
+  - {id: work-clients, tier: A, topic: Work/Clients,
+     sender: [nspsurfboards, star-board, ctlcomposite, arc-thailand,
+              cobrainter, hontecgroup],
+     source: archive-script, added: 2026-12-20}
+  - {id: work-infrastructure, tier: A, topic: Work/Infrastructure,
+     sender: [readyidc.com, cloudflare.com, airinside],
+     source: archive-script, added: 2026-12-20}
+  # "Security alert" mail — accounts/security is tier A per spec. Must
+  # precede any google.com/microsoft.com noise rule.
+  - {id: security-google, tier: A, topic: Accounts/Security,
+     sender: [accounts.google.com, account-security-noreply],
+     source: manual, added: 2026-12-20}
+  - {id: security-microsoft, tier: A, topic: Accounts/Security,
+     sender: [account-security-noreply.microsoft.com],
+     source: archive-script, added: 2026-12-20}
+  - {id: receipts-stripe, tier: A, topic: Finance/Receipts-Invoices,
+     sender: [stripe.com], source: census-2026-12, added: 2026-12-20}
+
+  # ---- tier C sender rules (explicit noise) ----
+  # Already live: gmail-netdata-digest.py drains Archive/Monitoring/
+  # Netdata (day/week/month/year rollups, email+TG, trash-after-digest).
+  - {id: noise-netdata, tier: C, topic: Digest/Notifications,
+     group: notifications, sender: [netdata.cloud], fuse_days: 1,
+     source: archive-script, added: 2026-12-20}
+  - {id: noise-google-community, tier: C, topic: Digest/Notifications,
+     group: notifications,
+     sender: [googlecommunityteam-noreply@google.com],
+     source: archive-script, added: 2026-12-20}
+
+  # ---- tier A/B domain rules ----
+  # Bank/finance domains — whole-domain keep (bank-mail.yml watchlist
+  # is the discovery source; marketing minority inside a bank domain
+  # still beats losing a statement).
+  - {id: dom-bank-kasikornbank, tier: A, topic: Finance/Bank-Statements,
+     domain: kasikornbank.com, source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-kasikornasset, tier: A, topic: Finance/Investments,
+     domain: kasikornasset.com, source: bank-mail, added: 2026-12-20}
+  # ka.enews research sender above resolves to tier B first.
+  - {id: dom-bank-thanachartsec, tier: B, topic: Finance/Investments,
+     domain: thanachartsec.co.th, source: manual, added: 2026-12-20}
+  - {id: dom-bank-citi, tier: A, topic: Finance/Bank-Statements,
+     domain: [citi.com, edelivery.citi.com,
+              emailapps.globalcommon.citi.com],
+     source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-ktc, tier: A, topic: Finance/Bank-Statements,
+     domain: [ktc.co.th, eservice.ktc.co.th, emarketing.ktc.co.th],
+     source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-ktb, tier: A, topic: Finance/Bank-Statements,
+     domain: ktb.co.th, source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-scb, tier: A, topic: Finance/Bank-Statements,
+     domain: scb.co.th, source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-bangkokbank, tier: A, topic: Finance/Bank-Statements,
+     domain: bangkokbank.com, source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-krungthai, tier: A, topic: Finance/Bank-Statements,
+     domain: krungthai.com, source: bank-mail, added: 2026-12-20}
+  - {id: dom-bank-hsbc, tier: A, topic: Finance/Bank-Statements,
+     domain: hsbc.com, source: bank-mail, added: 2026-12-20}
+  # zero-probe domains in bank-mail.yml — kept A so any future
+  # statement mail is never tier-C.
+  - {id: dom-bank-rest, tier: A, topic: Finance/Bank-Statements,
+     domain: [ttb.co.th, uob.co.th, lhbank.co.th, gsb.co.th, bay.co.th,
+              tisco.co.th, kkpfg.com],
+     source: bank-mail, added: 2026-12-20}
+  - {id: dom-utilities-mea, tier: A, topic: Finance/Receipts-Invoices,
+     domain: mea.or.th, source: archive-script, added: 2026-12-20}
+  - {id: dom-receipts-infra, tier: A, topic: Finance/Receipts-Invoices,
+     domain: [truecorp.co.th, secureserver.net, godaddy.com,
+              contabo.com, mwa.co.th, amazonaws.com, aws.amazon.com],
+     source: archive-script, added: 2026-12-20}
+  - {id: dom-stripe, tier: A, topic: Finance/Receipts-Invoices,
+     domain: stripe.com, source: census-2026-12, added: 2026-12-20}
+  - {id: dom-work-infra, tier: A, topic: Work/Infrastructure,
+     domain: [readyidc.com, cloudflare.com], source: archive-script,
+     added: 2026-12-20}
+  - {id: dom-accounts-google, tier: A, topic: Accounts/Security,
+     domain: accounts.google.com, source: manual, added: 2026-12-20}
+  - {id: dom-accounts-apple, tier: A, topic: Accounts/Security,
+     domain: id.apple.com, source: census-2026-12, added: 2026-12-20}
+  # Mixed-but-valuable domains — product/account/security/receipts mail
+  # lives here alongside marketing; keep (tier B). Individual marketing
+  # senders on these domains can still get tier-C rules as evidence
+  # accrues.
+  - {id: dom-reference-mixed, tier: B, topic: Notifications,
+     domain: [bloomberg.com, huggingface.co, grafana.com, etoro.com,
+              airbnb.com, link.com, anthropic.com, mistral.ai,
+              elevenlabs.io, vimeo.com, figma.com, tripadvisor.com,
+              narakeet.com, paperspace.com, stackoverflow.com,
+              service.newyorktimes.com, github.com, apple.com],
+     source: manual, added: 2026-12-20}
+  # Transactional+security mixed domains — booking confirmations, Grab
+  # receipts, sign-in alerts. Old promos ride along but record value
+  # wins; revisit per-sender if census shows a clean promo-only sender.
+  - {id: dom-grab-booking-facebook, tier: B, topic: General,
+     domain: [grab.com, booking.com, facebookmail.com, dropbox.com,
+              firefox.com],
+     source: census-2026-12, added: 2026-12-20}
+
+  # ---- tier C domain rules (noise) — evaluated last ----
+  # Only reached when no sender/A/B rule matched. Domains here are
+  # ~pure noise in the >1yr census; mixed giants (google.com,
+  # microsoft.com, amazon.com) are deliberately absent — their noise
+  # senders get sender rules instead.
+  - {id: c-reddit-quora-digitaltrends, tier: C, topic: Digest/Social,
+     group: social, domain: [redditmail.com, quora.com,
+              digitaltrends.com],
+     source: census-2026-12, added: 2026-12-20}
+  - {id: c-aliexpress, tier: C, topic: Digest/Marketing, group: marketing,
+     domain: aliexpress.com, fuse_days: 7, source: archive-script,
+     added: 2026-12-20}
+  - {id: c-aiprm-grammarly-medium-kaggle-youtube, tier: C,
+     topic: Digest/Marketing, group: marketing,
+     domain: [aiprm.com, grammarly.com, medium.com, kaggle.com,
+              youtube.com],
+     source: census-2026-12, added: 2026-12-20}
+  - {id: c-analytics-exactmetrics, tier: C, topic: Digest/Marketing,
+     group: marketing, domain: [analyticsvidhya.com, exactmetrics.com],
+     source: census-2026-12, added: 2026-12-20}
+  # Event/webinar invites only — scoped to the marketing subdomains so
+  # account-security-noreply.microsoft.com (tier A above) and
+  # microsoft.com proper are untouched.
+  - {id: c-microsoft-events, tier: C, topic: Digest/Marketing,
+     group: marketing,
+     domain: [e-mails.microsoft.com, e-mail.microsoft.com],
+     source: census-2026-12, added: 2026-12-20}
+  # SaaS/product marketing + dev-content digests. clickup.com apex
+  # stays tier B (account mail); mail.clickup.com is the marketing
+  # lane. tops.co.th covers promo./news. subdomains.
+  - {id: c-saas-marketing, tier: C, topic: Digest/SaaS, group: saas,
+     domain: [taskade.com, cloudhq.net, sitechecker.pro, woo.com,
+              woocommerce.com, me-qr.com, nightcafe.studio,
+              buildship.com, driveuploader.com, pixelbin.io,
+              adobe-campaign.com, speechify.com, choosemuse.com,
+              ismartlife.me, mail.clickup.com, tops.co.th, impact.com,
+              dev.to, glassdoor.com, tutorialspoint.com,
+              email.trimble.com],
+     source: census-2026-12, added: 2026-12-20}
+  - {id: c-social-platforms, tier: C, topic: Digest/Social,
+     group: social, domain: [instagram.com, discord.com,
+              pinterest.com, discover.pinterest.com],
+     source: archive-script, added: 2026-12-20}
+  # Carried over from archive NOISE_DOMAINS + AI/dev-tool marketing
+  # seen in census. The NOISE_DOMAINS subset (ollama.com,
+  # investingmail.com, enews-airfrance.com, th.email.samsung.com,
+  # notice.alibaba.com, notices.dropbox.com, outreach.impact.com,
+  # app.impact.com) keeps its 7-day filing fuse — fuse_days is
+  # per-domain in spirit; split this rule if the loader needs it
+  # exact. impact.com entries are affiliate-program mail;
+  # tradingview/mxtoolbox are alert/monitoring notification storms.
+  - {id: c-dev-ai-tools, tier: C, topic: Digest/SaaS, group: dev,
+     domain: [meshy.ai, n8n.io, openrouter.ai, glama.ai, noip.com,
+              eff.org, ollama.com, investingmail.com,
+              enews-airfrance.com, th.email.samsung.com,
+              notice.alibaba.com, monee.co.th, seamoney.co.th,
+              emailmarketing.uob, em-s.dropbox.com,
+              notices.dropbox.com, outreach.impact.com, app.impact.com,
+              tradingview.com, mxtoolbox.com],
+     source: archive-script, added: 2026-12-20}
+
+  # ---- carried-over fast-fuse notes --------------------------------
+  # gmail-mail-archive.py NOISE_DOMAINS get a 7-day inbox fuse (not a
+  # tier): redditmail.com, quora.com, aliexpress.com, ollama.com,
+  # notices.dropbox.com, outreach.impact.com, investingmail.com,
+  # enews-airfrance.com, th.email.samsung.com, notice.alibaba.com,
+  # github.com. In this file the tier-C ones carry fuse_days where the
+  # domain rule exists; github.com stays tier B (security mail) but
+  # keeps its 7d filing fuse — see fuse_days on c-aliexpress etc. A
+  # loader should treat `fuse_days` as orthogonal to tier.

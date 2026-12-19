@@ -16,7 +16,11 @@ Passes per run:
      the digest job owns the label lifecycle)
 
 Topic labels (first sender-substring match wins; flat, no year suffix —
-years were collapsed 2026-12-07; search covers date filtering):
+years were collapsed 2026-12-07; search covers date filtering).
+The RULES/NOISE_*/SHORT_FUSE_* tables below are being superseded by
+docs/ssot/apps/ssot.apps.mail-triage.yml (card gmail-old-mail-triage-plan,
+OPS-2680) — sender->tier/topic as data; loaders should prefer the SSOT
+when present.
 
   krungthai|ktb.co.th|kasikornbank            -> Archive/Finance/Bank-Statements
   ttbwealth|ylggoldwallet|ylgcorporation       -> Archive/Finance/Investments
