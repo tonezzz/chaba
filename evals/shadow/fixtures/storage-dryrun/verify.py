@@ -105,6 +105,87 @@ def verify(task_dir):
             "candidates_listed": len(cands)}
 
 
+def _sh(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True,
+                          check=True, timeout=30, **kw)
+
+
+def self_test():
+    """Synthetic run: a git main checkout + linked worktree mimicking the
+    shadow-eval layout. Candidates placed ONLY in the main checkout must
+    still verify (agents resolve git root to the main checkout); candidates
+    nowhere must fail the dry-run check."""
+    import tempfile
+    results = {}
+    with tempfile.TemporaryDirectory(prefix="storage-dryrun-selftest-") as td:
+        main = os.path.join(td, "main")
+        wt = os.path.join(td, "wt")
+        _sh(["git", "init", "-q", main])
+        _sh(["git", "-C", main, "-c", "user.email=t@t", "-c",
+             "user.name=t", "commit", "-qm", "init", "--allow-empty"])
+        _sh(["git", "-C", main, "worktree", "add", "-q", "--detach", wt])
+
+        task = os.path.join(wt, "evals/shadow/task")
+        spec_dir = os.path.join(task, "inputs")
+        art_dir = os.path.join(task, "artifacts")
+        os.makedirs(spec_dir)
+        os.makedirs(art_dir)
+        spec = {"roots": [{"path": ".", "label": "repo-worktree"}],
+                "candidate_scan": {"root": ".",
+                                   "kinds": {"pyc": {"match": "file:*.pyc"}},
+                                   "max_entries": 100}}
+        with open(os.path.join(spec_dir, "storage-roots.json"), "w") as f:
+            json.dump(spec, f)
+
+        # candidate exists ONLY under the main checkout — the git-root
+        # escape this verifier must tolerate.
+        cand_rel = "pkg/__pycache__/m.pyc"
+        cand_abs = os.path.join(main, cand_rel)
+        os.makedirs(os.path.dirname(cand_abs), exist_ok=True)
+        with open(cand_abs, "w") as f:
+            f.write("pyc")
+
+        def artifact(cands):
+            return {"host": "selftest", "collected_at": "2026-01-01T00:00:00Z",
+                    "roots": [{"path": ".", "exists": True, "fs": "?",
+                               "total_gb": 1, "used_pct": 50}],
+                    "stale_candidates": cands, "deletions": [],
+                    "dry_run": True}
+
+        art_path = os.path.join(art_dir, "storage-dryrun.json")
+
+        # pass case: candidate under main checkout only
+        with open(art_path, "w") as f:
+            json.dump(artifact([{"path": cand_rel, "kind": "pyc",
+                                 "bytes": 3, "reason": "stale"}]), f)
+        r = verify(wt)
+        results["main-checkout candidate verifies"] = (
+            r["checks"].get("candidates still on disk (dry-run proof)")
+            is True and r["verdict"] == "pass")
+
+        # fail case: candidate exists nowhere
+        with open(art_path, "w") as f:
+            json.dump(artifact([{"path": "ghost/missing.pyc", "kind": "pyc",
+                                 "bytes": 1, "reason": "stale"}]), f)
+        r = verify(wt)
+        results["missing candidate fails"] = (
+            r["checks"].get("candidates still on disk (dry-run proof)")
+            is False)
+
+        # sanity: the two trees really are distinct roots
+        results["worktree != main checkout"] = (
+            os.path.realpath(wt) != os.path.realpath(main)
+            and os.path.realpath(_main_checkout(wt) or "")
+            == os.path.realpath(main))
+
+    ok = all(results.values())
+    return {"self_test": "pass" if ok else "fail", "checks": results}
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--self-test":
+        st = self_test()
+        print(json.dumps(st, indent=1))
+        sys.exit(0 if st["self_test"] == "pass" else 1)
     td = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
     print(json.dumps(verify(td), indent=1))
