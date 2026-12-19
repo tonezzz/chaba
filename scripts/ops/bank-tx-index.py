@@ -1514,6 +1514,481 @@ def parse_tns_alert(m):
     return out
 
 
+# ---- KTC (Krungthai Card) alerts — onlineservice@ktc.co.th (~350 msgs).
+# Most mail is noise (app logins, due-date reminders, marketing); three
+# subjects carry money movement:
+#   card spend    "แจ้งยืนยันรายการใช้จ่าย(ออนไลน์)?ผ่านบัตรเครดิต KTC (สำเร็จ)"
+#                 masked card + merchant + amount — THB or foreign ccy
+#                 (USD/ZAR observed). No txn datetime in body: the email
+#                 date IS the posting date.
+#   bill payment  "แจ้งผลการชำระค่าบัตร KTC ... (สำเร็จ)"
+#                 bank acct -> KTC card. When paid via KBank the KPLUS
+#                 alert already indexes the bank-side debit, so this
+#                 records the card-side CREDIT only (no double-count).
+#   cash advance  "แจ้งผลการทำรายการเบิกถอนเงินสด (สำเร็จ)"
+#                 KTC card charged, cash lands in a bank account ->
+#                 debit leg on the card + credit leg on the bank acct.
+KTC_SPEND_SUBJ = re.compile(r"ใช้จ่าย(?:ออนไลน์)?ผ่านบัตรเครดิต")
+KTC_BILLPAY_SUBJ = re.compile(r"ชำระค่าบัตร")
+KTC_CASHW_SUBJ = re.compile(r"เบิกถอนเงินสด")
+KTC_CARD = re.compile(
+    r"หมายเลขบัตรเครดิต KTC\s*:?\s*([^\n]+)|"
+    r"KTC Credit Card Number\s*:?\s*([^\n]+)", re.I)
+KTC_BILL_CARD = re.compile(
+    r"หมายเลขบัตร\s*:?\s*(\S+)|Card no\.?\s*:?\s*(\S+)", re.I)
+KTC_CASH_CARD = re.compile(
+    r"หมายเลขบัตร\s*:?\s*(\S+)|Card Number\s*:?\s*(\S+)", re.I)
+KTC_MERCH = re.compile(
+    r"ร้านค้า\s*:\s*([^\n]+)|Merchant Name\s*:?\s*([^\n]+)", re.I)
+KTC_AMT = re.compile(
+    r"จำนวน\s*:\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3})|"
+    r"Amount\s*:\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3})", re.I)
+KTC_PAY_AMT = re.compile(
+    r"จำนวนเงินที่ชำระ\s*:?\s*([\d,]+(?:\.\d+)?)|"
+    r"Payment amount\s*:?\s*([\d,]+(?:\.\d+)?)", re.I)
+KTC_CASH_AMT = re.compile(
+    r"จำนวนเงิน\s*\(บาท\)\s*:?\s*([\d,]+(?:\.\d+)?)|"
+    r"Amount\s*\(Baht\)\s*:?\s*([\d,]+(?:\.\d+)?)", re.I)
+KTC_DATE = re.compile(
+    r"วันที่ทำรายการ\s*:?\s*(\d{1,2}/\d{1,2}/\d{4})(?:\s+"
+    r"(?:เวลา(?:ที่ทำรายการ)?|at)\s*:?\s*(\d{1,2}:\d{2}:\d{2}))?|"
+    r"Transaction [Dd]ate\s*:?\s*(\d{1,2}/\d{1,2}/\d{4})\s+at\s+"
+    r"(\d{1,2}:\d{2}:\d{2})")
+KTC_REF = re.compile(
+    r"รหัสอ้างอิง\s*:?\s*(\S+)|Reference [Cc]ode\s*:?\s*(\S+)")
+KTC_BANK = re.compile(r"ธนาคาร\s*:?\s*([^\n]+)|Bank\s*:?\s*([^\n]+)", re.I)
+KTC_ACCT = re.compile(
+    r"หมายเลขบัญชี\s*:?\s*(\S+)|Account no\.?\s*:?\s*(\S+)|"
+    r"Account Number\s*:?\s*(\S+)", re.I)
+KTC_CASH_ACCT = re.compile(
+    r"โอนเงินเข้าเลขที่บัญชี\s*:?\s*(\S+)|"
+    r"Transfer to Account Number\s*:?\s*(\S+)")
+KTC_CASH_NAME = re.compile(
+    r"โอนเงินเข้าชื่อบัญชี\s*:?\s*([^\n]+)|"
+    r"Transfer to Account Name\s*:?\s*([^\n]+)")
+
+
+def _ktc_last4(s):
+    """'XX-2339', '421668XXXXXX5958', '4391 37XX XXXX 5819', '2339'
+    -> last-4 digit string for the card-XXXX account id."""
+    digs = re.sub(r"\D", "", s or "")
+    return digs[-4:] if len(digs) >= 4 else (s or "").strip()
+
+
+def _ktc_clean(s):
+    return re.sub(r"\s+", " ", (s or "")).replace("\xa0", " ").strip()
+
+
+def parse_ktc_alert(m):
+    """KTC card/bill alert -> txn dicts (0-2 rows).
+
+    Card spend is a debit on the card-XXXX pseudo-account; bill payment
+    is a credit on it (card debt paid — the bank-side debit is KPLUS's
+    job when the payer bank is KBank); cash advance emits a debit on
+    the card plus a credit on the destination bank account."""
+    subj = m.get("subject") or ""
+    t = m.get("text") or m.get("body") or ""
+    doc = (m.get("msgid") or "")
+    fb = (m.get("date") or "")[:10]
+    out = []
+
+    def _d():
+        dm = KTC_DATE.search(t)
+        if dm:
+            d = dm.group(1) or dm.group(3)
+            tm = dm.group(2) or dm.group(4) or ""
+            iso = _dmy(f"{d} {tm}".strip())
+            return iso[:10]
+        return fb
+
+    if KTC_SPEND_SUBJ.search(subj):
+        am = KTC_AMT.search(t)
+        cm = KTC_CARD.search(t)
+        mm = KTC_MERCH.search(t)
+        if not (am and cm):
+            return []
+        amt = num(am.group(1) or am.group(3))
+        ccy = (am.group(2) or am.group(4) or "THB").upper()
+        merch = _ktc_clean(mm.group(1) or mm.group(2))[:200] \
+            if mm else ""
+        last4 = _ktc_last4(cm.group(1) or cm.group(2))
+        return [{"bank": "ktc", "account": f"card-{last4}"[:60],
+                 "posted_date": fb, "value_date": fb,
+                 "description": subj[:200], "channel": "alert",
+                 "counterparty": merch, "debit": amt, "credit": 0.0,
+                 "balance": None, "source": "alert",
+                 "doc": f"ktc:{doc}", "period": "", "currency": ccy}]
+
+    if KTC_BILLPAY_SUBJ.search(subj):
+        am = KTC_PAY_AMT.search(t)
+        cm = KTC_BILL_CARD.search(t) or KTC_CARD.search(t)
+        if not am:
+            return []
+        amt = num(am.group(1) or am.group(2))
+        last4 = _ktc_last4(cm.group(1) or cm.group(2) or "") \
+            if cm else ""
+        bm = KTC_BANK.search(t)
+        am2 = KTC_ACCT.search(t)
+        bank = _ktc_clean(bm.group(1) or bm.group(2))[:40] if bm else ""
+        acct = (am2.group(1) or am2.group(2) or am2.group(3)).strip() \
+            if am2 else ""
+        rm = KTC_REF.search(t)
+        ref = rm.group(1) or rm.group(2) if rm else ""
+        cp = " ".join(x for x in (bank, acct, f"card {last4}") if x)
+        return [{"bank": "ktc",
+                 "account": f"card-{last4}"[:60] if last4 else "",
+                 "posted_date": _d(), "value_date": _d(),
+                 "description": subj[:200], "channel": "alert",
+                 "counterparty": cp[:200], "debit": 0.0, "credit": amt,
+                 "balance": None, "source": "alert",
+                 "doc": f"ktc:{ref or doc}", "period": "",
+                 "currency": "THB"}]
+
+    if KTC_CASHW_SUBJ.search(subj):
+        am = KTC_CASH_AMT.search(t)
+        cm = KTC_CASH_CARD.search(t) or KTC_BILL_CARD.search(t)
+        if not am:
+            return []
+        amt = num(am.group(1) or am.group(2))
+        last4 = _ktc_last4(cm.group(1) or cm.group(2) or "") \
+            if cm else ""
+        bm = KTC_BANK.search(t)
+        am2 = KTC_CASH_ACCT.search(t) or KTC_ACCT.search(t)
+        nm = KTC_CASH_NAME.search(t)
+        bank = _ktc_clean(bm.group(1) or bm.group(2))[:40] if bm else ""
+        acct = (am2.group(1) or "").strip() if am2 else ""
+        who = _ktc_clean(nm.group(1) or nm.group(2))[:60] if nm else ""
+        rm = KTC_REF.search(t)
+        ref = rm.group(1) or rm.group(2) if rm else ""
+        dts = _d()
+        cp = " ".join(x for x in (bank, acct, who) if x)
+        base = {"posted_date": dts, "value_date": dts,
+                "description": subj[:200], "channel": "alert",
+                "source": "alert", "doc": f"ktc:{ref or doc}",
+                "period": "", "currency": "THB"}
+        rows = [{**base, "bank": "ktc",
+                 "account": f"card-{last4}"[:60] if last4 else "",
+                 "counterparty": cp[:200], "debit": amt, "credit": 0.0,
+                 "balance": None}]
+        # destination is a bank account (Krungthai in all observed mail) —
+        # emit the receiving-side credit leg when we can name the bank
+        if acct:
+            dbank = "krungthai" if re.search(r"กรุงไทย|Krung ?Thai", bank,
+                                             re.I) else ""
+            rows.append({**base, "bank": dbank or "ktc",
+                         "account": acct[:60],
+                         "counterparty": ("KTC card " + last4 + " " + who)
+                                        .strip()[:200],
+                         "debit": 0.0, "credit": amt, "balance": None})
+        return rows
+    return []
+
+
+# ---- PayPal alerts (service@intl.paypal.com). ~273 msgs: payment
+# receipts are the only money movement; invoices sent, auto-pay setup,
+# legal/security mail are skipped. Amounts are multi-currency (USD/THB/
+# EUR/JPY observed) — the recorded figure is "You paid <amt> <ccy>"
+# (the balance/card outflow, fee included) when present, else the sent
+# amount + same-ccy fee. bank='paypal', doc=ppay:<Transaction ID>.
+PP_TXID = re.compile(r"Transaction ID\s*:?\s*([0-9A-Za-z]+)", re.I)
+PP_NUM = (r"([$€£¥฿])?\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3})\b")
+PP_SENT_TOTAL = re.compile(r"You paid\s+" + PP_NUM, re.I)
+PP_SENT_AMT = re.compile(r"Payment amount sent\s+" + PP_NUM, re.I)
+PP_SENT_FEE = re.compile(r"^Fee\s+" + PP_NUM, re.I | re.M)
+PP_SENT_PHRASE = re.compile(
+    r"sent (?:a payment|an automatic payment) of\s+" + PP_NUM + "|"
+    r"You'?ve sent\s+" + PP_NUM + "|"
+    r"Amount\s*:\s*\n?\s*" + PP_NUM, re.I)
+PP_RECV_AMT = re.compile(r"Payment amount received\s+" + PP_NUM, re.I)
+PP_RECV_SENTYOU = re.compile(r"sent you\s+" + PP_NUM, re.I)
+PP_RECV_PHRASE = re.compile(
+    r"received a payment of\s+" + PP_NUM + "|"
+    r"received\s+" + PP_NUM + "|"
+    r"(?:full |partial )?refund of\s+" + PP_NUM + "|"
+    r"Refund to PayPal Balance\s*:?\s*" + PP_NUM + "|"
+    r"\bTotal\s*:?\s*\n?\s*" + PP_NUM, re.I)
+PP_OUT_SUBJ = re.compile(
+    r"Receipt for Your Payment|sent an automatic payment|"
+    r"You'?ve sent a payment|contributed to a Pool", re.I)
+PP_IN_SUBJ = re.compile(
+    r"sent you|received a payment|just paid for your invoice|"
+    r"[Rr]efund from|Payment received|has sent you", re.I)
+PP_OUT_BODY = re.compile(
+    r"You sent a payment of|You'?ve sent|sent an automatic payment|"
+    r"Payment amount sent|You paid\b", re.I)
+PP_IN_BODY = re.compile(
+    r"Payment amount received|sent you|received a payment|refund|"
+    r"just paid for your invoice", re.I)
+# counterparty extraction — first match wins
+PP_CP_OUT = [
+    re.compile(r"payment of\s+" + PP_NUM + r"\s+to\s+([^\n(]+?)\s*\n?\s*"
+               r"\(([^)\n]+)\)", re.I),          # name + (email)
+    re.compile(r"You'?ve sent\s+" + PP_NUM + r"\s+to\s+([^\n.]+)", re.I),
+    re.compile(r"automatic payment to\s+([^\n.]+)", re.I),
+    re.compile(r"sent (?:a payment|an automatic payment) of\s+" + PP_NUM +
+               r"\s+to\s+([^\n(]+)", re.I),
+]
+PP_CP_IN = [
+    re.compile(r"^(.+?)\s+(?:has\s+)?sent you\s+" + PP_NUM, re.I | re.M),
+    re.compile(r"Customer\s*\n\s*([^\n]+)\n\s*([^\n@\n]+@[^\n]+)", re.I),
+    re.compile(r"Buyer information\s*\n\s*([^\n]+)", re.I),
+    re.compile(r"received a payment of\s+" + PP_NUM + r"\s+from\s+"
+               r"\(?([^)\n]+)\)?", re.I),
+    re.compile(r"(.+?)\s+just sent you\s+(?:a )?(?:full |partial )?"
+               r"refund", re.I | re.M),
+]
+
+
+def _pp_num(m):
+    """regex match with PP_NUM groups -> (amount, currency)."""
+    if not m:
+        return None
+    g = m.groups()
+    # groups arrive in triples per PP_NUM occurrence; find first
+    # (digits, ccy) pair
+    for i in range(0, len(g) - 1, 3):
+        if g[i + 1] and g[i + 2]:
+            return num(g[i + 1]), g[i + 2].upper()
+    return None
+
+
+def _pp_clean(s):
+    return re.sub(r"[\s\xa0\u200b]+", " ", s or "").strip(" .")
+
+
+_PP_DROP = re.compile(r"^([$€£¥฿]|[\d,]+(?:\.\d+)?|[A-Z]{3})$")
+
+
+def _pp_counterparty(t, subj, direction):
+    pats = PP_CP_OUT if direction == "out" else PP_CP_IN
+    for pat in pats:
+        mm = pat.search(t)
+        if not mm:
+            continue
+        # drop the PP_NUM triple fragments (symbol / digits / ccy),
+        # keep name + email captures
+        named = [x for x in mm.groups() if x and
+                 not _PP_DROP.match(x.strip())]
+        if named:
+            return _pp_clean(" ".join(named[-2:]))[:200]
+    # subject-derived sender/recipient
+    if direction == "in":
+        sm = re.match(r"(.+?)\s+(?:has\s+)?sent you", subj)
+        if sm:
+            return _pp_clean(sm.group(1))[:200]
+        sm = re.search(r"[Rr]efund from\s+(.+)$", subj)
+        if sm:
+            return _pp_clean(sm.group(1))[:200]
+        sm = re.search(r"Payment received from\s+(.+)$", subj)
+        if sm:
+            return _pp_clean(sm.group(1))[:200]
+    else:
+        sm = re.search(r"Payment to\s+(.+)$", subj)
+        if sm:
+            return _pp_clean(sm.group(1))[:200]
+    return ""
+
+
+def parse_paypal_alert(m):
+    """PayPal receipt -> txn dict (0 or 1).
+
+    Direction from subject class first, body phrases as fallback.
+    Recorded amount prefers 'You paid <amt> <ccy>' (definitive outflow,
+    fee included, in the funding currency) then 'Payment amount sent'
+    + same-ccy fee, then the sent/refund phrase. Inbound uses
+    'Payment amount received', 'sent you', refund phrases, then the
+    invoice-payment 'Total'."""
+    subj = (m.get("subject") or "")
+    t = m.get("text") or m.get("body") or ""
+    if PP_OUT_SUBJ.search(subj):
+        direction = "out"
+    elif PP_IN_SUBJ.search(subj):
+        direction = "in"
+    elif PP_OUT_BODY.search(t):
+        direction = "out"
+    elif PP_IN_BODY.search(t):
+        direction = "in"
+    else:
+        return []
+    amt = ccy = None
+    sent_note = ""
+    if direction == "out":
+        got = _pp_num(PP_SENT_TOTAL.search(t))
+        if not got:
+            got = _pp_num(PP_SENT_AMT.search(t))
+            if got:
+                fm = PP_SENT_FEE.search(t)
+                fg = _pp_num(fm) if fm else None
+                if fg and fg[1] == got[1]:
+                    got = (got[0] + fg[0], got[1])
+        if not got:
+            got = _pp_num(PP_SENT_PHRASE.search(t))
+        if not got:
+            # last resort: subject "... for $X USD" / "of $X USD"
+            sm = re.search(r"(?:of|for)\s+" + PP_NUM, subj, re.I)
+            got = _pp_num(sm) if sm else None
+        if not got:
+            return []
+        amt, ccy = got
+        # preserve the merchant-facing amount when it differs (FX case)
+        sa = _pp_num(PP_SENT_AMT.search(t))
+        if sa and sa != got:
+            sent_note = f" — sent {sa[0]:,.2f} {sa[1]}"
+    else:
+        for pat in (PP_RECV_AMT, PP_RECV_SENTYOU, PP_RECV_PHRASE):
+            got = _pp_num(pat.search(t))
+            if got:
+                amt, ccy = got
+                break
+        if amt is None:
+            sm = re.search(r"sent you\s+" + PP_NUM, subj, re.I)
+            got = _pp_num(sm) if sm else None
+            if got:
+                amt, ccy = got
+        if amt is None:
+            return []
+    txid_m = PP_TXID.search(t)
+    doc = f"ppay:{txid_m.group(1)}" if txid_m else \
+        f"ppay:{m.get('msgid') or ''}"
+    desc = subj[:200] + sent_note
+    return [{"bank": "paypal",
+             "account": "paypal-balance",
+             "posted_date": (m.get("date") or "")[:10],
+             "value_date": (m.get("date") or "")[:10],
+             "description": desc[:250], "channel": "alert",
+             "counterparty": _pp_counterparty(t, subj, direction),
+             "debit": amt if direction == "out" else 0.0,
+             "credit": 0.0 if direction == "out" else amt,
+             "balance": None, "source": "alert", "doc": doc,
+             "period": "", "currency": ccy}]
+
+
+# ---- Kasikorn Asset Management (K-Cyber Invest / K-My Funds)
+# kasikornasset.jsonl — "Confirming investment unit transactions"
+# mails carry a bilingual TH+EN table of SETTLED unit txns (the
+# order-ack mails ตอบรับคำสั่ง* are pending orders — skipped, the
+# confirm is authoritative). Each section repeats the same rows, so
+# only the Thai section (before คำเตือน) is parsed; English is the
+# fallback. Cells are one-per-line; a row = date line + type + fund +
+# channel + account + units + amount + NAV + optional extras.
+# Direction follows the brokerage convention (same as TNS 'set'):
+# buy/switch-in = debit (cash into the fund), sell/switch-out =
+# credit (cash back). Account = the fund account number.
+KA_TYPE = {
+    "ซื้อ": "buy", "purchase": "buy", "buy": "buy",
+    "ขายคืน": "sell", "ขายคืนอัตโนมัติ": "sell", "redemption": "sell",
+    "auto redeem": "sell", "auto redemption": "sell",
+    "สับเปลี่ยนเข้า": "switch_in", "switching in": "switch_in",
+    "switch in": "switch_in",
+    "สับเปลี่ยนออก": "switch_out", "switching out": "switch_out",
+    "switch out": "switch_out",
+}
+KA_DATE_RE = re.compile(r"^\d{2}/\d{2}/\d{4}$")
+KA_ACCT_RE = re.compile(r"^[0-9Xx*]+(?:-[0-9Xx*]+){2,}(?:/\d+)?$")
+KA_NUM_RE = re.compile(r"^[\d,]+\.\d+$")
+KA_STOP = re.compile(r"คำเตือน|Warning|ขอบคุณ|Thank|Subject:|Dear|เรียน")
+KA_SECTION_END = re.compile(r"คำเตือน|Warning")
+
+
+def _ka_date(s):
+    """'11/01/2556' (BE) or '11/01/2013' (CE) -> ISO date."""
+    d, mo, y = s.split("/")
+    y = int(y)
+    if y >= 2400:
+        y -= 543
+    return f"{y:04d}-{int(mo):02d}-{int(d):02d}"
+
+
+def _ka_rows(lines):
+    """Parse date-anchored cell groups from a list of body lines.
+    Row layout (cells are one-per-line, date excluded):
+      type, fund, channel, account, units, amount, nav, *extras
+    units/amount/nav are the 3 consecutive numerics right after the
+    account cell. Returns dicts: date,type,fund,channel,account,
+    units,amount,nav,extras."""
+    rows = []
+    i = 0
+    while i < len(lines):
+        if not KA_DATE_RE.match(lines[i].strip()):
+            i += 1
+            continue
+        cells = []
+        j = i + 1
+        while j < len(lines) and not KA_DATE_RE.match(lines[j].strip()) \
+                and not KA_SECTION_END.search(lines[j]) \
+                and not KA_STOP.match(lines[j].strip()):
+            c = lines[j].strip()
+            if c:
+                cells.append(c)
+            j += 1
+        # need at least type,fund,channel,account,u,a,n = 7 cells
+        if len(cells) >= 7:
+            ai = next((k for k, c in enumerate(cells)
+                       if KA_ACCT_RE.match(c)), -1)
+            u_i = ai + 1 if ai > 0 else -1
+            if 0 < ai and u_i + 2 < len(cells) and all(
+                    KA_NUM_RE.match(cells[u_i + k]) for k in range(3)):
+                mid = cells[1:ai]
+                rows.append({
+                    "date": _ka_date(lines[i].strip()),
+                    "type_raw": cells[0],
+                    "fund": mid[0] if mid else "",
+                    "channel": " ".join(mid[1:]),
+                    "account": cells[ai],
+                    "units": num(cells[u_i]),
+                    "amount": num(cells[u_i + 1]),
+                    "nav": num(cells[u_i + 2]),
+                    "extras": cells[u_i + 3:]})
+        i = j if j > i else i + 1
+    return rows
+
+
+def parse_kasset_alert(m):
+    """K-Cyber Invest / K-My Funds unit confirmation -> txn dicts.
+
+    Only 'Confirming investment unit transactions' subjects yield rows —
+    the ตอบรับคำสั่ง* order acks are pending orders superseded by the
+    confirm mail. Thai section preferred (identical to the EN echo);
+    EN section is the fallback for TH-less layouts."""
+    subj = m.get("subject") or ""
+    if "Confirming investment" not in subj:
+        return []
+    t = m.get("text") or m.get("body") or ""
+    lines = t.splitlines()
+    # Thai section = everything before the bilingual 'Subject:' echo
+    cut = next((k for k, ln in enumerate(lines)
+                if ln.strip().startswith("Subject:")), len(lines))
+    rows = _ka_rows(lines[:cut])
+    if not rows:
+        rows = _ka_rows(lines[cut:])
+    msgid = m.get("msgid") or ""
+    out = []
+    for idx, r in enumerate(rows):
+        tr = re.sub(r"\s+", " ", r["type_raw"]).strip().lower()
+        ktype = KA_TYPE.get(tr) or next(
+            (v for k, v in KA_TYPE.items() if tr.endswith(k)), None)
+        if not ktype:
+            continue
+        # brokerage convention (same as TNS 'set'): buy/switch-in debits
+        # the position (cash into the fund), sell/switch-out credits it
+        debit = r["amount"] if ktype in ("buy", "switch_in") else 0.0
+        credit = 0.0 if ktype in ("buy", "switch_in") else r["amount"]
+        chan = " ".join(x for x in (r["channel"],) +
+                        tuple(r["extras"][:2]) if x and x != "-")
+        cp = f"{r['fund']} {chan}".strip()[:200]
+        desc = (f"{subj[:120]} — {tr} "
+                f"{r['units']:,.4f}u @ {r['nav']:,.4f}")[:200]
+        out.append({
+            "bank": "kasikornasset", "account": r["account"][:60],
+            "posted_date": r["date"], "value_date": r["date"],
+            "description": desc, "channel": "alert",
+            "counterparty": cp, "debit": debit, "credit": credit,
+            "balance": None, "source": "alert",
+            "doc": f"kasset:{msgid}:{idx}", "period": "",
+            "currency": "THB"})
+    return out
+
+
 def _parse_generic_alert(m, bank):
     """Fallback alert parser for banks without a dedicated one."""
     cands = []
@@ -1569,6 +2044,12 @@ def parse_alerts():
                 cands = parse_tns_alert(m)
             elif bank == "kbank-legacy":
                 cands = parse_kbank_legacy_alert(m)
+            elif bank == "ktc":
+                cands = parse_ktc_alert(m)
+            elif bank == "paypal":
+                cands = parse_paypal_alert(m)
+            elif bank == "kasikornasset":
+                cands = parse_kasset_alert(m)
             elif bank == "kasikorn":
                 # kasikorn.jsonl mixes K-Cyber legacy alerts (2013+),
                 # K-PLUS transaction alerts ('Result of ...'), and
@@ -1601,19 +2082,22 @@ def _dedupe_txns(con):
     Statements dedupe on the full tuple incl. balance (running balance keeps
     legit same-day same-amount pairs distinct). Alerts carry no balance and
     merge on the econ tuple, except rows with a bank reference
-    (kbref:/ktbref:/kplusref:/ref:) which only merge when the ref also
-    matches — different refs mean different txns. MIN(id) keeps the earliest
-    doc; statements insert before alerts so a statement row wins any tie."""
+    (kbref:/ktbref:/kplusref:/ref:/ktc:/ppay:/kasset:) which only merge
+    when the ref also matches — different refs mean different txns.
+    MIN(id) keeps the earliest doc; statements insert before alerts so a
+    statement row wins any tie."""
     con.execute("""DELETE FROM txns WHERE source='statement' AND id NOT IN (
         SELECT MIN(id) FROM txns WHERE source='statement'
         GROUP BY bank, account, posted_date, value_date, debit, credit,
-                 balance, description)""")
+                 balance, description, currency)""")
     con.execute("""DELETE FROM txns WHERE source='alert' AND id NOT IN (
         SELECT MIN(id) FROM txns WHERE source='alert'
         GROUP BY bank, account, posted_date, value_date, debit, credit,
-                 description,
+                 description, currency,
                  CASE WHEN doc LIKE 'kbref:%' OR doc LIKE 'ktbref:%'
                            OR doc LIKE 'kplusref:%' OR doc LIKE 'ref:%'
+                           OR doc LIKE 'ktc:%' OR doc LIKE 'ppay:%'
+                           OR doc LIKE 'kasset:%'
                       THEN doc ELSE '' END)""")
 
 
@@ -1629,7 +2113,15 @@ def main():
         id INTEGER PRIMARY KEY, bank TEXT, account TEXT, posted_date TEXT,
         value_date TEXT, description TEXT, channel TEXT, counterparty TEXT,
         debit REAL, credit REAL, balance REAL, source TEXT, doc TEXT,
+        currency TEXT NOT NULL DEFAULT 'THB',
         UNIQUE(bank, posted_date, debit, credit, balance, doc))""")
+    # OPS-2422: currency column added for multi-ccy sources (ktc card
+    # spend, paypal, kasset). Existing DBs get it via guarded ALTER —
+    # backfills 'THB' on all pre-existing rows.
+    if "currency" not in [r[1] for r in
+                          con.execute("PRAGMA table_info(txns)")]:
+        con.execute("ALTER TABLE txns ADD COLUMN currency TEXT "
+                    "NOT NULL DEFAULT 'THB'")
     # partial rebuilds delete only the source they rebuild — the other
     # source's rows survive (previously --*-only wiped the whole table)
     to_rebuild = ([s for s, skip in (("statement", alerts_only),
@@ -1652,23 +2144,23 @@ def main():
         for tx in stmt_iter:
             con.execute(
                 "INSERT OR IGNORE INTO txns(bank,account,posted_date,value_date,"
-                "description,channel,counterparty,debit,credit,balance,source,doc)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                "description,channel,counterparty,debit,credit,balance,source,doc,"
+                "currency) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (tx["bank"], tx["account"], tx["posted_date"], tx["value_date"],
                  tx["description"], tx["channel"], tx["counterparty"],
                  tx["debit"], tx["credit"], tx["balance"], tx["source"],
-                 tx["doc"]))
+                 tx["doc"], tx.get("currency", "THB")))
             n_s += 1
     if not stmts_only:
         for tx in parse_alerts() or []:
             con.execute(
                 "INSERT OR IGNORE INTO txns(bank,account,posted_date,value_date,"
-                "description,channel,counterparty,debit,credit,balance,source,doc)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                "description,channel,counterparty,debit,credit,balance,source,doc,"
+                "currency) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (tx["bank"], tx["account"], tx["posted_date"], tx["value_date"],
                  tx["description"], tx["channel"], tx["counterparty"],
                  tx["debit"], tx["credit"], tx["balance"], tx["source"],
-                 tx["doc"]))
+                 tx["doc"], tx.get("currency", "THB")))
             n_a += 1
     _dedupe_txns(con)
     con.commit()

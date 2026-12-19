@@ -143,6 +143,171 @@ ENQUIRY = {
 }
 
 
+KTC_SPEND = {
+    "subject": "แจ้งยืนยันรายการใช้จ่ายออนไลน์ผ่านบัตรเครดิต KTC (สำเร็จ)",
+    "date": "2024-03-15T09:30:00Z",
+    "msgid": "ktc-msg-001",
+    "text": """เรียน คุณลูกค้าทดสอบ
+เรื่อง แจ้งยืนยันรายการใช้จ่ายออนไลน์ผ่านบัตรเครดิต KTC (สำเร็จ)
+
+หมายเลขบัตรเครดิต KTC : 4216 68XX XXXX 5819
+ร้านค้า : ร้านค้าทดสอบออนไลน์
+จำนวน : 1,234.56 THB
+วันที่ทำรายการ : 15/03/2024 เวลา 16:30:00
+รหัสอ้างอิง : KTC20240315001
+""",
+}
+
+KTC_SPEND_USD = {
+    "subject": "แจ้งยืนยันรายการใช้จ่ายผ่านบัตรเครดิต KTC (สำเร็จ)",
+    "date": "2024-06-01T02:00:00Z",
+    "msgid": "ktc-msg-002",
+    "text": """หมายเลขบัตรเครดิต KTC : XXXX-XXXX-XXXX-2339
+ร้านค้า : OVERSEAS SHOP TEST
+จำนวน : 45.67 USD
+วันที่ทำรายการ : 01/06/2024 เวลา 09:00:00
+""",
+}
+
+KTC_BILLPAY = {
+    "subject": "แจ้งผลการชำระค่าบัตร KTC (สำเร็จ)",
+    "date": "2024-01-05T03:00:00Z",
+    "msgid": "ktc-msg-003",
+    "text": """เรื่อง แจ้งผลการชำระค่าบัตร KTC (สำเร็จ)
+
+หมายเลขบัตร : XXXX-XXXX-XXXX-4391
+ธนาคาร : ธนาคารกรุงไทย
+หมายเลขบัญชี : 123-4-56789-0
+จำนวนเงินที่ชำระ : 2,404.21
+วันที่ทำรายการ : 05/01/2024 เวลา 10:15:00
+รหัสอ้างอิง : PAY20240105001
+""",
+}
+
+KTC_CASHW = {
+    "subject": "แจ้งผลการทำรายการเบิกถอนเงินสด (สำเร็จ)",
+    "date": "2016-12-07T05:00:00Z",
+    "msgid": "ktc-msg-004",
+    "text": """เรื่อง แจ้งผลการทำรายการเบิกถอนเงินสด (สำเร็จ)
+
+หมายเลขบัตร : XXXX-XXXX-XXXX-5958
+จำนวนเงิน(บาท) : 30,000.00
+ธนาคาร : ธนาคารกรุงไทย
+โอนเงินเข้าเลขที่บัญชี : 123-4-56789-0
+โอนเงินเข้าชื่อบัญชี : นายทดสอบ ระบบ
+วันที่ทำรายการ : 07/12/2016 เวลา 12:00:00
+""",
+}
+
+KTC_LOGIN = {
+    "subject": "แจ้งการเข้าสู่ระบบ KTC Online",
+    "date": "2024-03-15T09:00:00Z",
+    "msgid": "ktc-msg-005",
+    "text": "มีการเข้าสู่ระบบเมื่อ 15/03/2024 16:00:00",
+}
+
+PP_RECEIPT = {
+    "subject": "Receipt for Your Payment to Example Hosting",
+    "date": "2020-05-01T10:00:00Z",
+    "msgid": "pp-msg-001",
+    "text": """You paid $29.99 USD
+Transaction ID: ABC123XYZ456
+Payment amount sent $29.99 USD
+Fee $0.00 USD
+You sent a payment of $29.99 USD to Example Hosting (billing@example.com)
+""",
+}
+
+PP_RECEIPT_SUBTOTAL = {
+    "subject": "Jean Doe just paid for your invoice 0001",
+    "date": "2012-10-18T10:00:00Z",
+    "msgid": "pp-msg-002",
+    "text": """You received a payment
+Transaction ID: 66T00000TEST0000
+Dear Test User
+Customer
+Jean Doe
+jean@example.com
+Description
+Unit price
+Qty
+Amount
+Web design service
+$15.00
+1.000
+$15.00
+Subtotal
+$15.00
+Postage and packaging
+$0.00
+Total
+$15.00 USD
+Payment
+$15.00 USD
+Invoice ID 0001
+""",
+}
+
+PP_REFUND_IN = {
+    "subject": "Refund from Example Vendor",
+    "date": "2021-03-01T10:00:00Z",
+    "msgid": "pp-msg-003",
+    "text": """Example Vendor just sent you a refund of $10.00 USD
+Transaction ID: REF000999
+""",
+}
+
+PP_NEWSLETTER = {
+    "subject": "Stay logged in on this trusted device",
+    "date": "2020-01-01T10:00:00Z",
+    "msgid": "pp-msg-004",
+    "text": "security notice, no money movement",
+}
+
+KA_CONFIRM = {
+    "subject": "K-Cyber Invest : Confirming investment unit transactions",
+    "date": "2020-06-15T10:00:00Z",
+    "msgid": "ka-msg-001",
+    "text": """เรียน คุณลูกค้าทดสอบ
+เรื่อง Confirming investment unit transactions
+
+รายการซื้อขายหน่วยลงทุนที่ทำรายการสำเร็จแล้ว มีดังนี้
+
+12/06/2020
+ขายคืน
+กองทุนทดสอบ
+K-Cyber Invest
+0000-686-5-05195-4/01
+8,999.6850
+100,000.00
+11.1111
+
+Subject: Confirming investment unit transactions
+
+Investment unit transactions confirmed:
+
+12/06/2020
+Redemption
+Test Fund
+K-Cyber Invest
+0000-686-5-05195-4/01
+8,999.6850
+100,000.00
+11.1111
+
+คำเตือน
+Warning: do not reply
+""",
+}
+
+KA_ORDER_ACK = {
+    "subject": "ตอบรับคำสั่งซื้อหน่วยลงทุน (K-Cyber Invest)",
+    "date": "2020-06-15T09:00:00Z",
+    "msgid": "ka-msg-002",
+    "text": "คำสั่งซื้อที่ท่านส่งได้รับการตอบรับแล้ว",
+}
+
+
 def _rows(*msgs):
     return [tx for m in msgs for tx in mod.parse_kbank_modern_alert(m)]
 
@@ -241,6 +406,7 @@ class TestDedupeTxns(unittest.TestCase):
             id INTEGER PRIMARY KEY, bank TEXT, account TEXT, posted_date TEXT,
             value_date TEXT, description TEXT, channel TEXT, counterparty TEXT,
             debit REAL, credit REAL, balance REAL, source TEXT, doc TEXT,
+            currency TEXT NOT NULL DEFAULT 'THB',
             UNIQUE(bank, posted_date, debit, credit, balance, doc))""")
 
     def tearDown(self):
@@ -534,6 +700,142 @@ class TestTnsSecStatements(unittest.TestCase):
                 ("thanachart-sec/201806-abcdef-TNS_M007_20180531_01_99_00.pdf",
                  "thanachart-sec", dup)])
         self.assertEqual(len(rows), 2)  # not 4
+
+
+class TestKtcParser(unittest.TestCase):
+    def test_online_spend_thb(self):
+        rows = mod.parse_ktc_alert(KTC_SPEND)
+        self.assertEqual(len(rows), 1)
+        tx = rows[0]
+        self.assertEqual(tx["bank"], "ktc")
+        self.assertEqual(tx["account"], "card-5819")
+        self.assertEqual(tx["posted_date"], "2024-03-15")  # email date
+        self.assertEqual(tx["debit"], 1234.56)
+        self.assertEqual(tx["credit"], 0.0)
+        self.assertEqual(tx["currency"], "THB")
+        self.assertIn("ร้านค้าทดสอบ", tx["counterparty"])
+        self.assertEqual(tx["doc"], "ktc:ktc-msg-001")
+
+    def test_spend_foreign_currency(self):
+        tx = mod.parse_ktc_alert(KTC_SPEND_USD)[0]
+        self.assertEqual(tx["account"], "card-2339")
+        self.assertEqual(tx["debit"], 45.67)
+        self.assertEqual(tx["currency"], "USD")
+
+    def test_billpay_is_card_credit_only(self):
+        rows = mod.parse_ktc_alert(KTC_BILLPAY)
+        self.assertEqual(len(rows), 1)
+        tx = rows[0]
+        self.assertEqual(tx["account"], "card-4391")
+        self.assertEqual(tx["credit"], 2404.21)
+        self.assertEqual(tx["debit"], 0.0)
+        self.assertEqual(tx["posted_date"], "2024-01-05")
+        self.assertEqual(tx["doc"], "ktc:PAY20240105001")
+        self.assertIn("กรุงไทย", tx["counterparty"])
+
+    def test_cash_advance_emits_two_legs(self):
+        rows = mod.parse_ktc_alert(KTC_CASHW)
+        self.assertEqual(len(rows), 2)
+        card_leg, bank_leg = rows
+        self.assertEqual(card_leg["bank"], "ktc")
+        self.assertEqual(card_leg["account"], "card-5958")
+        self.assertEqual(card_leg["debit"], 30000.0)
+        self.assertEqual(bank_leg["bank"], "krungthai")
+        self.assertEqual(bank_leg["account"], "123-4-56789-0")
+        self.assertEqual(bank_leg["credit"], 30000.0)
+        self.assertEqual(bank_leg["doc"], card_leg["doc"])
+
+    def test_login_alert_skipped(self):
+        self.assertEqual(mod.parse_ktc_alert(KTC_LOGIN), [])
+
+
+class TestPaypalParser(unittest.TestCase):
+    def test_receipt_out_usd(self):
+        rows = mod.parse_paypal_alert(PP_RECEIPT)
+        self.assertEqual(len(rows), 1)
+        tx = rows[0]
+        self.assertEqual(tx["bank"], "paypal")
+        self.assertEqual(tx["account"], "paypal-balance")
+        self.assertEqual(tx["debit"], 29.99)
+        self.assertEqual(tx["credit"], 0.0)
+        self.assertEqual(tx["currency"], "USD")
+        self.assertEqual(tx["doc"], "ppay:ABC123XYZ456")
+        self.assertIn("Example Hosting", tx["counterparty"])
+        self.assertIn("billing@example.com", tx["counterparty"])
+
+    def test_invoice_payment_subtotal_not_currency(self):
+        # regression: 'Subtotal\n$15.00\nPostage' must not yield ccy=POS
+        tx = mod.parse_paypal_alert(PP_RECEIPT_SUBTOTAL)[0]
+        self.assertEqual(tx["credit"], 15.0)
+        self.assertEqual(tx["currency"], "USD")
+        self.assertIn("Jean Doe", tx["counterparty"])
+
+    def test_refund_is_credit(self):
+        tx = mod.parse_paypal_alert(PP_REFUND_IN)[0]
+        self.assertEqual(tx["credit"], 10.0)
+        self.assertEqual(tx["debit"], 0.0)
+        self.assertEqual(tx["doc"], "ppay:REF000999")
+        self.assertEqual(tx["counterparty"], "Example Vendor")
+
+    def test_newsletter_skipped(self):
+        self.assertEqual(mod.parse_paypal_alert(PP_NEWSLETTER), [])
+
+
+class TestKassetParser(unittest.TestCase):
+    def test_confirm_yields_one_row_thai_wins(self):
+        rows = mod.parse_kasset_alert(KA_CONFIRM)
+        self.assertEqual(len(rows), 1)  # EN echo not double-counted
+        tx = rows[0]
+        self.assertEqual(tx["bank"], "kasikornasset")
+        self.assertEqual(tx["account"], "0000-686-5-05195-4/01")
+        self.assertEqual(tx["posted_date"], "2020-06-12")
+        self.assertEqual(tx["credit"], 100000.0)   # sell = proceeds in
+        self.assertEqual(tx["debit"], 0.0)
+        self.assertEqual(tx["currency"], "THB")
+        self.assertTrue(tx["doc"].startswith("kasset:ka-msg-001:"))
+        self.assertIn("ขายคืน", tx["description"])
+
+    def test_order_ack_skipped(self):
+        self.assertEqual(mod.parse_kasset_alert(KA_ORDER_ACK), [])
+
+
+class TestNewSourceDispatch(unittest.TestCase):
+    """parse_alerts() routing for ktc/paypal/kasikornasset.jsonl."""
+
+    def _dispatch(self, fname, msg):
+        with tempfile.TemporaryDirectory() as td:
+            jf = Path(td) / fname
+            jf.write_text(json.dumps(msg) + "\n")
+            old = mod.ALERT_DIR
+            mod.ALERT_DIR = Path(td)
+            try:
+                return list(mod.parse_alerts())
+            finally:
+                mod.ALERT_DIR = old
+
+    def test_ktc_dispatch(self):
+        rows = self._dispatch("ktc.jsonl", KTC_SPEND_USD)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["bank"], "ktc")
+        self.assertEqual(rows[0]["currency"], "USD")
+
+    def test_paypal_dispatch(self):
+        rows = self._dispatch("paypal.jsonl", PP_RECEIPT)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["doc"], "ppay:ABC123XYZ456")
+
+    def test_kasset_dispatch(self):
+        rows = self._dispatch("kasikornasset.jsonl", KA_CONFIRM)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["bank"], "kasikornasset")
+
+    def test_etoro_marketing_yields_nothing(self):
+        rows = self._dispatch("etoro.jsonl", {
+            "subject": "Weekly market newsletter",
+            "date": "2024-01-01T00:00:00Z",
+            "msgid": "et-1",
+            "text": "market update, no transactions"})
+        self.assertEqual(rows, [])
 
 
 if __name__ == "__main__":
