@@ -7,12 +7,13 @@ catalog/events.jsonl, exposure-matrix.yaml.
 
 Produces data/battery_results.json + prints per-hypothesis blocks.
 
-Artifact screen (disclosed, not a hypothesis change): SET/US PIT+Yahoo daily
-files are unadjusted for splits — a 10:1 split prints as a ~-2.3 log return.
-Any (event,ticker) pair whose estimation+event window span contains a
-|daily log return| > 0.6 (~1.8x price ratio — impossible as a real daily move
-for these large caps; COVID-era airline moves top out ~0.5) is dropped from
-the CLEAN run. Raw results are reported alongside.
+Artifact screen (Phase-2.1, card geopolitical-risk-phase21-catalog-repair):
+baked into battery_cars.py/event_study.py permanently — any (event,ticker)
+pair whose estimation+event span contains a |daily log return| > 0.6 is
+dropped before CARs are written (car_artifact_flags.csv lists them).
+fetch_prices.py now writes TR-adjusted adjclose for SET names, so flags
+should be ~0. Legacy car_all_clean.csv/placebo_clean.csv are still honored
+if present.
 
 Battery cells: 6 event types x 7 windows = 42 cells on the exposure-paired
 subset. Deflation: Bonferroni p across 42 cells (bar ~|t|=3.24); placebo
@@ -74,6 +75,8 @@ def peer_set(e, exposed_tickers):
 def run_battery(car_in, plac_in, label):
     car = car_in.copy()
     plac = plac_in.copy()
+    if "cluster_id" not in car.columns:
+        car["cluster_id"] = ""
     car["paired"] = [t in PAIRED_MAP.get(eid, set())
                      for eid, t in zip(car.event_id, car.ticker)]
     exp = car[car.paired].copy()
@@ -100,6 +103,9 @@ def run_battery(car_in, plac_in, label):
                                "ci95": [float(x.mean() - 1.96 * se), float(x.mean() + 1.96 * se)]
                                if np.isfinite(se) else None,
                                "n_events": int(gt.event_id.nunique()),
+                               "n_clusters": int(
+                                   gt.assign(cid=gt.cluster_id.replace("", np.nan)
+                                             .fillna(gt.event_id)).cid.nunique()),
                                "n_firms": int(gt.ticker.nunique())}
         return out
 
@@ -135,7 +141,7 @@ def run_battery(car_in, plac_in, label):
 
     def hypothesis_tests(col):
         d = car[["event_id", "date", "ticker", "exchange", "type", "severity",
-                 "window", "paired"]].copy()
+                 "window", "paired", "cluster_id"]].copy()
         d["car"] = car[col].values
         expd = d[d.paired].copy()
         H = {}
@@ -318,19 +324,66 @@ def run_battery(car_in, plac_in, label):
                      "pre10_mean": term.get("pre10", {}).get("mean"),
                      "n_events": int(sub.event_id.nunique()), "n_obs": int(len(sub))}
         H["H7"] = h7
+
+        # H5 — accident announcer vs sector-vulnerable peers (Phase-2.1:
+        # catalog now carries affected_firm/affected_ticker; paired()
+        # admits announcer tickers directly, peers pair via
+        # accident_disaster:* exposure channels)
+        h5_rows = []
+        for e in events:
+            if e["type"] != "accident_disaster":
+                continue
+            ann = set(e.get("affected_ticker") or [])
+            g = d[(d.event_id == e["id"]) & (d.window == "m5p20") & d.paired]
+            ann_v = g[g.ticker.isin(ann)].car.dropna()
+            peer_v = g[~g.ticker.isin(ann)].car.dropna()
+            h5_rows.append({
+                "event_id": e["id"], "date": e["date"],
+                "cluster_id": e.get("cluster_id") or "",
+                "affected_firm": "; ".join(e.get("affected_firm") or []),
+                "affected_ticker": ",".join(sorted(ann)),
+                "ann_n": int(len(ann_v)),
+                "ann_mean": float(ann_v.mean()) if len(ann_v) else None,
+                "peer_n": int(len(peer_v)),
+                "peer_mean": float(peer_v.mean()) if len(peer_v) else None,
+                "diff": float(ann_v.mean() - peer_v.mean())
+                        if len(ann_v) and len(peer_v) else None})
+        h5 = pd.DataFrame(h5_rows)
+        testable = h5.dropna(subset=["diff"])
+        if len(testable):
+            diffs = testable["diff"]
+            # claim: announcer CAR < peer CAR (announcer absorbs the hit)
+            neg = int((diffs < 0).sum())
+            tt5 = stats.ttest_1samp(diffs, 0)
+            H["H5"] = {
+                "n_catalog_events": int(len(h5)),
+                "n_testable_events": int(len(testable)),
+                "n_announcer_obs": int(testable.ann_n.sum()),
+                "n_peer_obs": int(testable.peer_n.sum()),
+                "mean_diff": float(diffs.mean()),
+                "median_diff": float(diffs.median()),
+                "ann_lower_count": neg,
+                "binom_p": float(stats.binomtest(neg, len(diffs), 0.5,
+                                                 alternative="greater").pvalue),
+                "t": float(tt5.statistic), "p": float(tt5.pvalue),
+                "cluster_ids": sorted({r.cluster_id for r in testable.itertuples()
+                                       if r.cluster_id}),
+                "rows": h5_rows}
+        else:
+            H["H5"] = {"n_catalog_events": int(len(h5)),
+                       "n_testable_events": 0,
+                       "reason": "no accident event has both announcer "
+                                 "(affected_ticker in matrix) and peer CARs",
+                       "rows": h5_rows}
         return H
 
     R["tests_market"] = hypothesis_tests("car")
     R["tests_controlled"] = hypothesis_tests("car_ctl")
 
-    acc = [e for e in events if e["type"] == "accident_disaster"]
-    n_acc_paired = int(len(exp[exp.type == "accident_disaster"]))
-    R["H5"] = {"n_catalog_events": len(acc), "n_exposure_paired_obs": n_acc_paired,
-               "verdict": "inconclusive-by-construction",
-               "reason": "catalog schema carries no per-event company attribution "
-                         "(no announcer/firm field); exposure pairing yields "
-                         f"{n_acc_paired} accident_disaster obs — the "
-                         "announcer-vs-peer paired test cannot be formed"}
+    R["H5"] = {"n_catalog_events": int(sum(1 for e in events
+                                           if e["type"] == "accident_disaster")),
+               "market": R["tests_market"].get("H5", {}),
+               "controlled": R["tests_controlled"].get("H5", {})}
     return R
 
 
@@ -340,13 +393,18 @@ results = {"deflated_bar": {"n_cells": NCELLS, "alpha": 0.05,
                             "note": "42 cells = 6 event types x 7 windows on exposure-paired obs"},
            "n_events_catalog": len(events)}
 
-car_raw = pd.read_csv(os.path.join(DATA, "car_all.csv"))
-plac_raw = pd.read_csv(os.path.join(DATA, "placebo.csv"))
-car_cln = pd.read_csv(os.path.join(DATA, "car_all_clean.csv"))
-plac_cln = pd.read_csv(os.path.join(DATA, "placebo_clean.csv"))
+car_all = pd.read_csv(os.path.join(DATA, "car_all.csv"))
+plac_all = pd.read_csv(os.path.join(DATA, "placebo.csv"))
+results["screened"] = run_battery(car_all, plac_all,
+                                  "artifact-screened (permanent |logret|>0.6)")
 
-results["raw"] = run_battery(car_raw, plac_raw, "raw")
-results["clean"] = run_battery(car_cln, plac_cln, "clean-artifact-screen")
+# Legacy clean-file runs still honored if a pre-Phase-2.1 data/ dir lingers
+car_cln_path = os.path.join(DATA, "car_all_clean.csv")
+plac_cln_path = os.path.join(DATA, "placebo_clean.csv")
+if os.path.exists(car_cln_path) and os.path.exists(plac_cln_path):
+    results["clean-legacy"] = run_battery(
+        pd.read_csv(car_cln_path), pd.read_csv(plac_cln_path),
+        "legacy-clean-artifact-screen")
 
 json.dump(results, open(os.path.join(DATA, "battery_results.json"), "w"), indent=1)
 
@@ -366,12 +424,18 @@ def show(R, title):
               f"{(sc.get('mean',0)*100 if sc.get('n') else 0):7.2f} {f(sc.get('t'),'{:.2f}'):>6s} {f(sc.get('p_bonf'),'{:.3f}'):>6s}")
     for name, coll in [("MARKET", "tests_market"), ("CONTROLLED", "tests_controlled")]:
         print(f"--- {name} ---")
-        for h in ["H1", "H2", "H3", "H4", "H6"]:
-            print(f"[{h}]", json.dumps(R[coll][h])[:900])
+        for h in ["H1", "H2", "H3", "H4", "H5", "H6"]:
+            print(f"[{h}]", json.dumps(R[coll].get(h, {}))[:900])
         print("[H7]", json.dumps({t: {"peak": v["peak_meanabs_window"], "pre10": v["pre10_mean"],
                                       "n": v["n_events"]} for t, v in R[coll]["H7"].items()}))
-    print("[H5]", json.dumps(R["H5"]))
 
-show(results["raw"], "RAW")
-show(results["clean"], "CLEAN (artifact-screened)")
+for label, R in results.items():
+    if not isinstance(R, dict) or "battery_cells" not in R:
+        continue
+    show(R, label.upper())
+for label, R in results.items():
+    if isinstance(R, dict) and "H5" in R:
+        h5m = R["H5"].get("market", {})
+        print(f"\nH5 [{label}] testable={h5m.get('n_testable_events')} "
+              f"mean_diff={h5m.get('mean_diff')} binom_p={h5m.get('binom_p')}")
 print("\nDEFLATED BAR", json.dumps(results["deflated_bar"]))
