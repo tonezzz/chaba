@@ -1,0 +1,23 @@
+id: ops-lane-model-registration-sync
+title: 'opencode lane: model registration is 3-place manual sync, no preflight check'
+column: backlog
+updated: 2026-12-19 10:08
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- infra
+spec: 'Adding a model for lane use requires editing THREE independent registries, all hand-maintained: (1) litellm
+  gateway model_list deployments in ~/.config/litellm/config.yaml on idc02 (live file, NOT the repo stacks/idc02/litellm/config.yaml),
+  (2) per-virtual-key model allowlists via /key/update (BENCH key silently 403d on gemini-*-free 2026-12-19 because
+  allowlist lacked them — /v1/models check cannot detect this), (3) opencode provider map providers.litellm.models
+  in ~/.config/opencode/opencode.json on the exec host (missing or-claude-haiku-5.5 caused provider.no-route inside
+  arm worktrees 2026-12-19 epoch-14). Two separate multi-epoch debugging sessions traced to (2) and (3). Done: a
+  lane_gate doctor/preflight subcommand (or s0-run pre-check) that resolves every model: in evals/opencode-lane/jobs/*.yaml
+  through all three hops and reports the first broken leg; optionally a test asserting job models ⊆ opencode.json
+  litellm.models ∩ gateway deployments ∩ bench-key allowlist.'
+ref: OPS-1745
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api

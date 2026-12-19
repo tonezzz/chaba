@@ -1,0 +1,24 @@
+id: ops-storage-dryrun-scan-root-ambiguity
+title: 'storage-dryrun fixture: scan-root ambiguity fails honest runs'
+column: backlog
+updated: 2026-12-19 10:08
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- fixture-bug
+spec: 'Held-out verifier evals/shadow/fixtures/storage-dryrun/verify.py resolves stale_candidates paths against
+  the shadow WORKTREE (verify_run passes wt as task_dir; candidate_scan.root=. joins to wt). But the fixture spec
+  inputs/storage-roots.json uses relative root . and prompt.md says work inside evals/shadow/task/ — nothing tells
+  the model its cwd is a shadow worktree distinct from the real checkout. Observed 2026-12-19 epoch-14: claude-haiku-5.5
+  ran cd /home/tony/CascadeProjects/chaba, surveyed the REAL repo (557 real __pycache__ dirs), wrote correct relative
+  paths — verifier found 0/50 under wt -> candidates-still-on-disk fail -> unverified_exit. Nemotron passed this
+  fixture 2026-12-14 only by trajectory luck. Fix options: (a) stage inputs with absolute worktree path so the model
+  cannot confuse roots, (b) verifier accepts candidates existing under EITHER wt or the originating checkout recorded
+  in run.json, (c) prompt explicitly names the worktree path. Done when a run that scans the real checkout either
+  cannot happen or still verifies; add a fixture self-test that runs verify.py against a synthetic artifact.'
+ref: OPS-1744
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api
