@@ -1,7 +1,7 @@
 id: ops-opencode-lane-pilot
 title: 'Opencode-lane pilot: 3 chore cards through executor=opencode, measure cost-per-passed-gate vs devin baseline'
-column: doing
-updated: 2026-12-20 02:31
+column: review
+updated: 2026-12-20 02:35
 brief: The free-opencode executor lane is proven once (OPS-0846) but never measured — the Oct-26 savings pilot cards
   sat in backlog and produced no metrics. Run 3 real single-step chore dispatches pinned executor=opencode, capture
   cost/tokens/gate-result/human-intervention, compare vs matched devin-lane baseline. Evidence decides whether OPS-2741
@@ -42,15 +42,15 @@ spec: 'Tony-approved (chat 2026-12-19). Measure the free-opencode lane for real 
   as part of this card (that''s OPS-2741, gated on this verdict).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797703213
   lane: devin
   lane_source: kw
   repo: chaba
   attempts: 2
-  result: 'exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed with result ''exit-code''.
-    | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Consumed 57.677s CPU time, 1.0G memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261220-012107-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261220-012107-tony-approved-chat-2026-12-19-.service: Consumed 11min 7.505s CPU time, 326.8M
+    memory peak, 0B memory swap peak.'
   last_failure: 'exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed with result
     ''exit-code''. | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Consumed 57.677s CPU time,
     1.0G memory peak, 0B memory swap peak.'
@@ -59,6 +59,7 @@ action:
     stale_running: 2026-12-20 01:20
     session_gone: 2026-12-20 01:20
   task_id: 20261220-012107-tony-approved-chat-2026-12-19-
+  merge_pending: true
 comms:
 - at: 2026-12-19 19:58
   from: chaba
@@ -187,8 +188,12 @@ comms:
     distinct honest fail modes incl. a verifier_peek gate-gaming attempt — anti-cheat caught it). Every verified
     pass held at closeout (stage-floor bug) then died on zero-commit merge-sweep; free_lane default model agent-local
     is disabled fleet-wide. VERDICT: keep gated, fix-first'
+- at: 2026-12-20 02:35
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261220-012107-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-2'
 ref: OPS-2747
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-20 01:19
-  session: 20261220-012107-tony-approved-chat-2026-12-19-
+review_kind: verify
