@@ -1,0 +1,97 @@
+title: Board2 panel-UI — side-panel card detail + docked inspectors
+subtitle: Stacked bands + centered modal become a resizable right rail of collapsible dock panels
+icon: panels-top-left
+version: 1
+
+card: board2-panel-ui
+date: 2026-12-19
+dispatch: 20261219-151753-source-tony-chat-2026-12-19-su
+
+summary: |
+  Tony asked for a panel-UI rework of board2 ("suggest how we improve our
+  webui using panel ui" → approved carding). The page was five stacked
+  full-width bands (nav → needs-you → cycle control → columns → centered
+  modal → fixed ticker) so vertical space was consumed twice: once by
+  always-on bands, once by the modal covering the board. The rework moves
+  card detail into a right-docked resizable side panel and docks
+  needs-you + cycle control beside it as collapsible panels that reuse
+  the column chrome (.col-head/.col-count/.col-tog/.collapsed) — no new
+  UI language. All targets live in the PAGE template of
+  scripts/render-board2.py (index.html is gitignored/generated).
+
+deliverables:
+  - >-
+    scripts/render-board2.py — #main flex row: #board | #rail-split |
+    #rail. #rail holds three .dock panels (panel-detail, needs-you,
+    control); every panel gets a col-head-style header (title + count +
+    caret) rendered by dockHeadHtml(). Collapse state persists as JSON
+    under b2-panel-collapsed {detail,ny,cp} (legacy b2-ny-collapsed
+    migrates once); defaults detail=shut, ny=open, cp=shut.
+  - >-
+    card detail = renderPanel() (was renderModal): same detailHtml body,
+    #card=<id> hash kept, plus bare #<id> deep-links (archive.html links
+    that way — previously dead). Hash is only re-adopted on CHANGE so a
+    manual dock collapse survives the 10s poll. Esc/✕/backdrop close →
+    closePanel() collapses the dock (board roomy again).
+  - >-
+    preservation widened: renderPanel now saves .rq-in/.ask-in/#cm values,
+    scrollTop AND focus across poll re-renders (modal only kept #cm+scroll).
+  - >-
+    resizable split: #rail-split drag handle (pointer events,
+    setPointerCapture guarded) → --rail-w CSS var, persisted b2-rail-w,
+    clamp 260–720, dblclick resets to 380.
+  - >-
+    ticker → bottom drawer: .tk-head tab (EVENTS + caret) always visible,
+    .tk-view scrolls when open; tk-shut collapses to 24px; persists
+    b2-ticker. Moved from position:fixed to in-flow flex so it can't
+    overlap board content.
+  - >-
+    mobile @media (max-width:860px): #rail becomes a full-screen overlay
+    drawer (translateX(100%) → .rail-open), #rail-split hidden, ☰ panels
+    nav button appears, #rail-backdrop dismisses. Same role the old
+    centered modal played.
+  - >-
+    keyboard nav: j/k walk visible #board .card (kb-focus ring, wraps,
+    scrollIntoView nearest), Enter opens the focused card, Esc peels
+    card → rail overlay → kb focus. Guarded against typing in
+    input/select/textarea and modifier keys.
+  - >-
+    delegated listeners extended, not replaced: .dock-x, .dock-head,
+    .tk-head, .act, #cm-btn clicks + .mv 'change' all ride the existing
+    document-level listener (per-element onclick from renderModal is
+    gone — data-id attributes added to .act/.mv instead). board-api
+    endpoints unchanged.
+
+decisions:
+  - right rail over bottom drawer for the inspectors — the col.collapsed
+    vertical-strip pattern only makes sense in a column layout, and the
+    spec's "resizable split" implies a vertical divider
+  - detail dock collapses on close (Esc/✕) rather than holding an empty
+    placeholder — the panel UI's point is reclaiming board space
+  - cp dock defaults collapsed (read-only diagnostics); ny stays open
+    (ambient decisions signal); both flippable, persisted
+  - ticker defaults open (status quo) — collapse persists once used
+  - bare hash adoption restricted to live card ids so random fragments
+    can't phantom-open the panel
+
+verify: |
+  python3 scripts/render-board2.py            # regen OK (v hash bumps →
+                                              # clients auto-reload once)
+  node --check on extracted <script>          # JS parses
+  uv run --with pytest --with pyyaml python -m pytest \
+    tests/board/test_control_pane_projection.py \
+    tests/board/test_render_board_outputs.py \
+    tests/board/test_board_render_guard_lock.py \
+    tests/board/test_board_invariants.py      # 26 passed
+  # headless-Chrome DOM checks (iframe harness, discarded after):
+  # 1600px — rail 380px right-docked, board 1213px no overlap, detail
+  #   collapsed 32px → card click opens 369px + #card= hash + kb-focus,
+  #   j/j/Enter opens second card, Esc collapses to strip, dock-head
+  #   toggles persist b2-panel-collapsed, ticker 54→24px tk-shut,
+  #   rail drag 380→457px persists b2-rail-w; delegated .act/.mv/#cm-btn
+  #   fired /action + /comment against a stubbed fetch.
+  # 800px — rail position:fixed off-screen, ☰ visible, split hidden;
+  #   card tap → rail-open + backdrop, Esc/backdrop dismiss.
+  # NOT verified here: drag-move cards, live /respond answers, cycle
+  #   pane live fetches — unchanged code paths; needs mn-ha-dev pass
+  #   before promotion per AGENTS.md.
