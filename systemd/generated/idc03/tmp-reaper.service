@@ -1,0 +1,10 @@
+[Unit]
+Description=/tmp job-scratch reaper — pattern 24h / generic 7d, pressure-escalated, live-proc gated (job:tmp-reaper, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/tmp-reaper.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/tmp-reaper.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tmp-reaper --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

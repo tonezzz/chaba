@@ -1,0 +1,67 @@
+id: 2026-12-19-idc03-tmp-reaper
+title: idc03 /tmp reaper — tmp-reaper job added for disk-backed /tmp host
+card: idc03-tmp-has-no-reaper-disk-backed-but-669183
+date: 2026-12-19
+status: declared + units rendered — pending merge and jobs-units-converge install on idc03
+
+incident: >-
+  2026-12-18 idc03 root disk hit 100%. /tmp (on the root disk, NOT
+  tmpfs) held 85 merge-sweep-* workdirs ~35G plus stale
+  takeout-x-hdk5epin 2.1G and opencode 1.2G. See
+  2026-12-18-merge-sweep-tmp-workdir-leak.yml for the leak fix.
+
+decision: >-
+  Option (a) from the card spec — run scripts/ops/tmp-reaper.py on
+  idc03 as a fleet-shared systemd job — over option (b) tmpfiles.d
+  aging drop-in. Rationale: tmp-reaper's live-proc gating
+  (cmdline+cwd+fd /proc scan) plus newest-mtime-in-tree guard and
+  pressure escalation (>60% fs used -> pattern 6h / generic 2d) are
+  already proven on tony-dell's tmpfs; tmpfiles.d has neither
+  liveness gating nor pressure awareness, and its 10d default is
+  what let this accumulate.
+
+changes:
+  - docs/ssot/infrastructure/ssot.jobs.yml: >-
+      new `tmp-reaper` job entry host:idc03 (same id as tony_dell —
+      fleet-shared, added to FLEET_SHARED_IDS in render-jobs.py).
+      Same 6-hourly Asia/Bangkok calendar, 30m timeout,
+      condition_path + cwd under %h/CascadeProjects/chaba.
+      tony_dell note updated: "tony_dell only for now" was disproved
+      by the incident.
+  - scripts/ops/tmp-reaper.py: >-
+      JOB_PATTERNS gained `opencode*` — the opencode CLI scratch dir
+      (/tmp/opencode, 1.2G stale) is now pattern-tier (24h idle,
+      6h under pressure) instead of generic-tier (7d) — and
+      `merge-sweep-*`, the actual 35G leak class (mkdtemp prefix
+      confirmed at merge-sweep.py:1439; 24h TTL is ~70x the 20m
+      merge unit cap and live-proc gating still applies).
+  - scripts/render-jobs.py: >-
+      `tmp-reaper` added to FLEET_SHARED_IDS so the two-host
+      declaration passes validate().
+  - systemd/generated/idc03/tmp-reaper.{service,timer}: >-
+      rendered via `python3 scripts/render-jobs.py --host idc03`;
+      ExecStopPost emits job-run metrics (totals.deleted/failed/
+      bytes_freed/skipped_live/skipped_fresh) like the tony_dell leg.
+
+verification: >-
+  `render-jobs.py --check` OK (533 jobs); dry-run against a fake root
+  confirmed `opencode*` matches opencode and opencode-* while
+  unmatched dirs stay generic-tier. Live verification pending unit
+  install.
+
+install: >-
+  NOT installed by this dispatch (repo-only worktree). On merge,
+  idc03 picks up the units via the normal jobs-units-converge
+  ansible path (playbooks/jobs-units-converge.yml, jobs_units group)
+  or `render-jobs.py --host idc03 --install` on idc03; chaba-repo-sync
+  then delivers the updated tmp-reaper.py (opencode* pattern) to
+  %h/CascadeProjects/chaba. First timer fire expected within 6h of
+  install; reports land in reports/tmp-reaper/latest.json on idc03.
+
+followups: >-
+  - dispatch-baseline-* and dispatch-bundle-* mkdtemp prefixes in
+    dispatch_repos.py are also scratch but unmatched by JOB_PATTERNS
+    (dispatch-merge-* is covered) — they fall to generic 7d; add
+    patterns if they ever leak.
+  - same disk-backed-/tmp assumption may apply to idc01/idc02 — no
+    incident yet; revisit if their /tmp grows.
