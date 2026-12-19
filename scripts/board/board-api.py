@@ -5338,7 +5338,8 @@ WIKI_UI_TEMPLATES = frozenset({
 WIKI_UPLOAD_MAX = int(os.environ.get(
     "BOARD_API_WIKI_UPLOAD_MAX", str(8 * 1024 * 1024)))
 WIKI_UPLOAD_EXTS = frozenset(
-    {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"})
+    {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp",
+     ".mp3", ".wav", ".ogg", ".m4a", ".flac"})
 WIKI_UPLOAD_CALL = None
 
 
