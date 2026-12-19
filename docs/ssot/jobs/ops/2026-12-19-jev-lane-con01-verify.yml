@@ -1,0 +1,52 @@
+title: ops-jev-lane-con01 — verify JEV_LANE=1 already live on con01 runner-agent (OPS-2553)
+date: 2026-12-19
+dispatch: 20261219-110530-fleet-check-2026-12-15-jev-lan
+card: ops-jev-lane-con01
+ref: OPS-2553
+
+problem: |
+  Fleet check 2026-12-15 found con01 the only runner host without
+  JEV_LANE=1 (tony-dell, idc02, idc03, tony-omen, mn01 already had it).
+  Spec: add ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf
+  with Environment=JEV_LANE=1 + daemon-reload; oneshot timer picks it
+  up next tick. Part of pace option B (auto lane classification ->
+  free lanes off Devin quota).
+
+finding: |
+  Already applied. The 2026-12-15 fleet-check session itself ran
+  `ansible-run /tmp/con01-jev-lane.yml --limit con01 apply=True`
+  (card comms 14:57, rc=0) minutes after capturing the card; the drop-in
+  landed at 14:56 and the card was never verified/closed (stalled-claim
+  reaper cycled it doing->backlog, then wave-58 re-queued it 2026-12-19).
+
+verification: |
+  On con01 (dispatch host — verified locally, no SSH needed):
+  - ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf exists,
+    mode 0644, contents exactly:
+        [Service]
+        Environment=JEV_LANE=1
+    ([Service] header present — the malformed-no-header gotcha from
+    2026-10-25 does not apply.)
+  - `systemctl --user show runner-agent.service -p Environment` shows
+    JEV_LANE=1 merged with cap.conf (RUNNER_CAP=3,
+    RUNNER_MAX_LOAD_PC=1.6) and base unit env — daemon-reload state is
+    current.
+  - runner-agent.timer enabled+active, ~60s cadence; recent oneshot
+    runs Result=success (ExecMainStatus=0).
+  - Live consumer proof: this card's own claim was made by con01's
+    runner-agent under JEV_LANE=1 (journal: "ops-jev-lane-con01:
+    claimed + started devin-task-20261219-110530-...").
+
+change: |
+  No host mutation needed — spec already satisfied on 2026-12-15.
+  Repo-side trail only:
+  - docs/ssot/infrastructure/ssot.audit.hosts.yml — con01
+    expected_services gains runner-agent.service (type: oneshot,
+    declare-verify symmetry; mirrors the idc02 declaration) recording
+    JEV_LANE=1 via jev-lane.conf so a dropped drop-in flags as drift.
+  - this job file.
+
+rollback: |
+  n/a — nothing was mutated. To disable lane classification on con01:
+  remove the drop-in + `systemctl --user daemon-reload` (next timer
+  tick reverts to keyword-only lane behaviour).
