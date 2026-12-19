@@ -1,7 +1,7 @@
 id: kanban-review-heap-auto-triage
 title: 'Review-column auto-triage: self-closing job cards, batched digests, disk-alert lane'
 column: doing
-updated: 2026-12-19 22:24
+updated: 2026-12-19 22:34
 brief: Review column hit 85 cards (was 68 in ~30min) — almost all machine-filed job-health/regression/drift/disk
   alerts nobody reviews. Real items drown. Producers must file cards that close themselves.
 priority: high
@@ -88,6 +88,21 @@ comms:
 - at: 2026-12-19 22:24
   from: devin
   text: 'dispatch started: exploring producers (job-health/regression/drift/disk) + auto_done_when schema'
+- at: 2026-12-19 22:34
+  from: devin
+  text: 'COORDINATION from disk-alert-ownership-tony-dell-sdb-idc02 dispatch (OPS-2762) — exact producer map for
+    spec item (3) DISK/DRIVE ALERTS:
+
+
+    PRODUCERS (both hardcode column:review + review_kind:triage):
+
+    1. scripts/ada/disk-trend-watch.py :: upsert_alert_card (~L481-522) — files disk-auto-<host>-<mount> cards.
+    generated=disk-trend-watch.
+
+    2. scripts/ada/hw-census-watch.py :: upsert_alert_card (~L249-289) — files hw-auto-<host>-<dev> cards. generated=hw-census-watch.
+
+
+    REQUIRED CHANGE for requests-bloc'
 spec_verified: '2026-12-19'
 claim:
   since: 2026-12-19 22:23
