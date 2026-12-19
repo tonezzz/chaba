@@ -1,0 +1,126 @@
+job: wiki-rich-docs-charts-media
+title: >-
+  Wiki rich-docs standard — /wiki/upload door + chart pipeline + Panel
+  templates + Education diagram/chart slots (three tiers, incremental)
+date: 2026-12-19
+domain: infrastructure
+card: wiki-rich-docs-standard-charts-media
+ref: MED-1740
+summary: >-
+  Shipped all three tiers of the rich-docs standard. TIER 0: panel
+  anatomy + {{#mermaid:}} + {{#cargo_query}} adopted as the writing
+  standard for Education:/Reports:/Infrastructure: pages (docs/kb
+  updated). TIER 1: new board-api POST /wiki/upload door (MediaWiki
+  action=upload, File: namespace only, imageinfo readback verify) +
+  scripts/wiki-chart-render.py (stdlib CSV/JSON -> SVG bar/hbar/line/pie
+  -> /wiki/upload). TIER 2: Template:Panel + Template:PanelChart
+  created on the wiki, Template:Education gained optional
+  diagram/chart params, WikiLessonSink passes meta.diagram/meta.chart.
+  Live-verified end-to-end on idc03 by driving the new door code
+  directly (service restart pending merge). Required two wiki-side
+  config flips in LocalSettings.php via the wiki-ftp path:
+  $wgEnableUploads=true and svg added to $wgFileExtensions with
+  uploadsvg restricted to sysop.
+changes:
+  - >-
+    scripts/board/board-api.py — do_wiki_upload + _wiki_api_upload
+    (multipart POST; WIKI_UPLOAD_CALL test seam) + WIKI_UI_TEMPLATES
+    frozenset admitted by do_wiki_page (Template:Panel(Chart) +
+    แม่แบบ: aliases; generic Template: still refused) + /wiki/upload in
+    REMOTE_WRITE_PATHS/_remote_dispatch/job_actor. File:-only titles,
+    ext allowlist {.svg .png .jpg .jpeg .gif .webp}, <=8MB
+    (BOARD_API_WIKI_UPLOAD_MAX), content_b64|text input, imageinfo
+    size-mismatch readback (OPS-2450 analog), byte-identical re-upload
+    (upload.warnings.nochange) treated as verified success.
+  - >-
+    scripts/board/publication.py — WikiLessonSink._wikitext emits
+    |diagram= and |chart= template params from meta.diagram/meta.chart.
+  - >-
+    scripts/wiki-chart-render.py — new; pure-stdlib SVG renderer
+    (bar/hbar/line/pie, grouped multi-series, legends, nice ticks) +
+    --upload client for /wiki/upload. No matplotlib dependency.
+  - >-
+    tests/board/test_publication.py — upload success/nochange/bad-input/
+    readback-mismatch + Panel template allowlist tests.
+  - >-
+    docs/kb/wiki-panel-ui-standard.md — status proposed->adopted, Panel
+    templates marked created, new §3a chart pipeline, {{!}} pipe caveat,
+    corrected diagram syntax to {{#mermaid:}} (see corrections).
+  - >-
+    docs/kb/wiki-god-pages.md — pages are panel stacks; equity-curve
+    slot prefers uploaded SVG chart, {{#mermaid:xychart-beta}} fallback.
+  - >-
+    docs/kb/board-api-write-door.md — /wiki/upload endpoint row,
+    WIKI_UI_TEMPLATES note, /lesson diagram/chart slot note.
+  - >-
+    Wiki (live, via door code on idc03): Template:Panel (pageid 1119),
+    Template:PanelChart (1120), Reports:Spectral-Stability-Probe
+    (1122 — Panel callout + File:Chart SVG + {{#mermaid:}} diagram +
+    source/verified footers), Template:Education revid 2763 (diagram/
+    chart slots + noinclude docs).
+  - >-
+    LocalSettings.php on the wiki webroot (via scripts/wiki/wiki-ftp.py
+    push on tony-dell, remote auto-backed up to
+    ~/.local/state/chaba/wiki-webroot/backups/LocalSettings.php.bak.
+    20261219-115648): $wgEnableUploads false->true;
+    $wgFileExtensions[] = 'svg'; uploadsvg=false for */user, =true for
+    sysop only. LocalSettings.php is NOT one of the wiki-webroot
+    converge-managed files (those are LocalSettings.h3-hardening.php +
+    .htaccess) so the change persists; it sits in the stock config
+    block next to the original $wgEnableUploads line.
+decision:
+  - >-
+    Diagram syntax is {{#mermaid:<source>}} — the installed extension
+    is SemanticMediaWiki/Mermaid 6.0.2, a PARSER FUNCTION, not the
+    <graph-mermaid> tag the panel-standard doc claimed. Verified live:
+    <graph-mermaid> renders as escaped literal text; {{#mermaid:}}
+    emits the ext-mermaid div. All repo docs corrected.
+  - >-
+    SVG uploads allowed but gated: 'svg' in $wgFileExtensions plus
+    uploadsvg granted ONLY to sysop — the door account (Ada) is
+    sysop, agents hold no wiki creds, so effectively only board-api
+    /wiki/upload can land SVGs. Regular users keep png/gif/jpg/jpeg/
+    webp upload (new capability from $wgEnableUploads=true — accepted:
+    staff-only wiki, upload right was already denied to '*').
+  - >-
+    Chart renderer is pure-python SVG, not matplotlib — zero deps on
+    every host, deterministic output, MediaWiki stores SVG natively.
+verification:
+  - >-
+    python3 -m unittest tests/board/test_publication.py — 103 tests OK;
+    board-api.py --selftest ok.
+  - >-
+    Live on idc03 (new door code driven directly, real
+    wiki-h3-gizmo.env): Template:Panel/PanelChart created with
+    readback; File:Chart-Spectral-Top-Peak-Share.svg uploaded
+    (imageinfo size=2415 mime=image/svg+xml url verified); page +
+    template writes readback-verified; idempotent re-run returns
+    upload.warnings.nochange -> success.
+  - >-
+    Consumer proof: action=parse on Reports:Spectral-Stability-Probe
+    (logged-in session) shows <img> for the SVG, div.ext-mermaid with
+    data-mermaid JSON, oc-panel callout — all three render.
+  - >-
+    NOT yet verified: HTTP POST /wiki/upload on the live service —
+    needs merge + chaba-board-api.service restart on idc03 (served
+    checkout ~/CascadeProjects/chaba-tony-dell pulls master; service
+    loads code at start).
+rollback:
+  - >-
+    Wiki config: push backup
+    ~/.local/state/chaba/wiki-webroot/backups/LocalSettings.php.bak.
+    20261219-115648 via wiki-ftp.py push (or sed the three added
+    lines). Code: revert the board-api.py/publication.py/test/doc
+    commits; wiki pages/templates are ordinary wikitext — delete or
+    edit via /wiki/page.
+followups:
+  - >-
+    After merge: restart chaba-board-api.service on idc03 and smoke
+    POST /wiki/upload + POST /wiki/page Template:Panel once over HTTP.
+  - >-
+    god_wiki_pages.py could adopt wiki-chart-render for equity-curve
+    SVGs (doc notes this in wiki-god-pages.md).
+  - >-
+    PanelChart template is Cargo-backed; no Cargo _table feeds charts
+    yet — first consumer will declare one (see
+    wiki-education-cargo-table-setup archive card).

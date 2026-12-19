@@ -38,7 +38,8 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | **`/inbox`** | `{text, label?, priority?, tags?, missing_info?, subtasks?, session?, owner?, safe_to_parallel?}` | `docs/ssot/focus-inbox/<ts>-<slug>.yml` + commit |
 | **`/publish`** | canonical `PublicationEvent` (below) \| `{op:"sinks"}` \| `{op:"drain"}` | fan-out to sink adapters: `job`/`lesson`/`report`/`news`/`telegram`/`board`/`json` |
 | **`/opencode-command`** | `{op: preview\|validate\|publish\|sync\|verify, name: ada, content?, confirm?, expect_sha?}` | allowlisted OpenCode command file — canonical write + commit queue + atomic idc02 deploy + sha verify (runbook: `docs/kb/opencode-command-publisher.md`) |
-| **`/wiki/page`** | `{title|wiki_title, wikitext|text, summary?, markers?}` | guarded raw wiki page write — `Education:`/`Reports:`/`Infrastructure:` titles + configured support templates only; mandatory non-empty readback verify (OPS-2450) |
+| **`/wiki/page`** | `{title|wiki_title, wikitext|text, summary?, markers?}` | guarded raw wiki page write — `Education:`/`Reports:`/`Infrastructure:` titles + configured support templates + pinned UI templates (`Template:Panel`, `Template:PanelChart` + Thai aliases) only; mandatory non-empty readback verify (OPS-2450) |
+| **`/wiki/upload`** | `{filename|title, content_b64|text, description?, summary?, comment?}` | MediaWiki `action=upload` — **File: namespace only**, raster+SVG exts, ≤8 MB; imageinfo readback verify (OPS-2450 analog). Chart pipeline: `scripts/wiki-chart-render.py --upload` (card `wiki-rich-docs-standard-charts-media`) |
 | **`/wiki/extension`** | `{action: list\|install\|enable\|disable, name?, confirm?}` | MediaWiki extension control via wiki-side Springboard — allowlisted names only, `confirm:true` on mutations, Special:Version + receipt per change |
 | **`/wp`** | `{op, post_type?, ...}` — `get`/`list`/`tags` reads, `create`/`upsert`/`update`/`upload_media` writes | wp-boards REST content door (card `nesttools-door-wp-cms-writes`) — posts/pages/place/trip/render_job/expense/contact/reminder/asset; agents never hold WP creds |
 
@@ -248,6 +249,13 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   helper accepts a per-call gateway URL override so this path does not
   depend on a process-global `GEMINI_BASE_URL`. Missing key, gateway error,
   or free-tier quota exhaustion still degrades to an English-only lesson.
+  Rich-docs slots (2026-12-19, card `wiki-rich-docs-standard-charts-media`):
+  `meta.diagram` / `meta.chart` pass wikitext through to
+  `Template:Education`'s optional params — use them for a
+  `{{#mermaid:…}}` diagram or a `[[File:Chart-….svg]]` embed uploaded via
+  `/wiki/upload`; bodies may also embed `{{Panel}}` callouts directly.
+  Every explainer/evidence page should follow the panel anatomy +
+  source/verified footer in `docs/kb/wiki-panel-ui-standard.md`.
 - **`/report`** — the report-integration duty: `mode` optional, inferred
   from fields. `query` → candidate slugs; `slug+note` → session-log append
   (reuses `cms-report-note.py` logic — managed block + writer-contract
@@ -268,7 +276,11 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   for host pages like `Infrastructure:Hosts/tony-dell/Backup-and-Recovery`;
   it's Lockdown-protected, so the write only succeeds because the door's
   wiki account sits in the inhouse/sysop group — the allowlist is a
-  guard, not an ACL grant. Every write is followed by a mandatory
+  guard, not an ACL grant. Since 2026-12-19 (card
+  `wiki-rich-docs-standard-charts-media`) the door also admits the
+  pinned panel-UI templates `Template:Panel`, `Template:PanelChart`
+  (+ `แม่แบบ:` aliases) via `WIKI_UI_TEMPLATES` — still no generic
+  `Template:` writes. Every write is followed by a mandatory
   non-empty readback (OPS-2450, `pub.verify_wiki_readback` — size>0,
   submitted-text match, optional `markers[]` ≤20×300 chars); a blank or
   divergent stored revision returns 502 instead of 'success'. Same

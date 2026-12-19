@@ -4615,6 +4615,7 @@ WP_AGENT_IDENTITIES = {"devin", "ada", "chaba"}
 REMOTE_WRITE_PATHS = {"/lesson", "/job", "/report", "/publish",
                       "/wiki/extension", "/wiki/news-review",
                       "/wiki/news-diagnose", "/wiki/page",
+                      "/wiki/upload",
                       "/opencode-command", "/wp-comment", "/wp",
                       "/memory"}
 WIKI_EXTENSION_ALLOWLIST = {
@@ -5160,6 +5161,7 @@ def do_wiki_page(body: dict, frm: str) -> dict:
     is_desk_index = bool(WIKI_DESK_INDEX_RE.fullmatch(title))
     if (not is_desk_index
             and title not in _wiki_page_templates(env)
+            and title not in WIKI_UI_TEMPLATES
             and title not in WIKI_PAGE_EXACT_TITLES):
         prefix = next((p for p in WIKI_PAGE_PREFIXES
                        if title.startswith(p)), None)
@@ -5205,6 +5207,169 @@ def do_wiki_page(body: dict, frm: str) -> dict:
             "actor": frm,
             "message": f"wiki page {edited.get('result', '?').lower()}: "
                        f"{title}"}
+
+
+# Panel UI templates from docs/kb/wiki-panel-ui-standard.md §3 — the
+# rich-docs callout/chart wrappers every new Education:/Reports: page
+# should use. Template: writes stay pinned to this explicit set (plus
+# the configured Education/Report templates); never a generic
+# Template: backdoor (card wiki-rich-docs-standard-charts-media).
+WIKI_UI_TEMPLATES = frozenset({
+    "Template:Panel", "Template:PanelChart",
+    "แม่แบบ:Panel", "แม่แบบ:PanelChart",
+})
+
+WIKI_UPLOAD_MAX = int(os.environ.get(
+    "BOARD_API_WIKI_UPLOAD_MAX", str(8 * 1024 * 1024)))
+WIKI_UPLOAD_EXTS = frozenset(
+    {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"})
+WIKI_UPLOAD_CALL = None
+
+
+def _wiki_multipart_body(fields: dict, file_field: str,
+                         filename: str, data: bytes) -> tuple[bytes, str]:
+    """Build a multipart/form-data body for action=upload — file bytes
+    can't ride the urlencoded _wiki_api_call."""
+    boundary = "----chaba-wiki-upload-" + uuid.uuid4().hex
+    parts = []
+    for k, v in fields.items():
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; "
+        f'name="{file_field}"; filename="{filename}"\r\n'
+        "Content-Type: application/octet-stream\r\n\r\n".encode()
+        + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _wiki_api_upload(api_url: str, opener, params: dict,
+                     filename: str, data: bytes) -> dict:
+    """Multipart POST for action=upload; tests may replace
+    WIKI_UPLOAD_CALL."""
+    if WIKI_UPLOAD_CALL is not None:
+        return WIKI_UPLOAD_CALL(params, filename, data)
+    body, ctype = _wiki_multipart_body(params, "file", filename, data)
+    req = urllib.request.Request(
+        api_url, data=body,
+        headers={"Content-Type": ctype,
+                 "User-Agent": "chaba-board-api/1.0"})
+    try:
+        return json.loads(opener.open(req, timeout=60).read())
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        raise UpstreamError(f"mediawiki upload -> {e.code}: {detail}")
+    except OSError as e:
+        raise UpstreamError(f"mediawiki upload -> {e}")
+
+
+def do_wiki_upload(body: dict, frm: str) -> dict:
+    """POST /wiki/upload — MediaWiki action=upload for chart/diagram
+    assets (card wiki-rich-docs-standard-charts-media, TIER 1).
+
+    File: namespace ONLY — page writes stay on /wiki/page's
+    Education:/Reports:/Infrastructure: allowlist; this door exists so
+    rendered charts (scripts/wiki-chart-render.py) land as registered
+    File: pages instead of unregistered FTP hotlinks. Requires
+    content_b64 (base64 bytes) or text (utf-8, e.g. SVG source). The
+    upload is verified by an imageinfo readback (OPS-2450 analog):
+    stored size must equal the submitted byte count before the door
+    reports delivered."""
+    raw_title = str(body.get("filename") or body.get("title")
+                    or "").strip()
+    if not raw_title or "\n" in raw_title or "\r" in raw_title \
+            or len(raw_title) > WIKI_PAGE_TITLE_MAX:
+        raise ValueError("filename required (<=150 chars, single line)")
+    if ":" in raw_title:
+        if not raw_title.startswith("File:"):
+            raise ValueError(
+                "only File: uploads allowed — page writes go through "
+                "/wiki/page")
+        file_title = raw_title
+        upload_name = raw_title.split(":", 1)[1]
+    else:
+        file_title = "File:" + raw_title
+        upload_name = raw_title
+    ext = Path(upload_name).suffix.lower()
+    if ext not in WIKI_UPLOAD_EXTS:
+        raise ValueError(
+            f"file type {ext or '(none)'} not allowed — "
+            f"choose one of {sorted(WIKI_UPLOAD_EXTS)}")
+    if not upload_name.strip() or upload_name.endswith("/") \
+            or "//" in upload_name:
+        raise ValueError("filename required")
+    b64 = str(body.get("content_b64") or body.get("b64") or "")
+    text = body.get("text")
+    if b64:
+        try:
+            data = base64.b64decode(b64, validate=True)
+        except ValueError as e:
+            raise ValueError(f"content_b64 is not valid base64: {e}")
+    elif isinstance(text, str) and text:
+        data = text.encode("utf-8")
+    else:
+        raise ValueError("content_b64 or text required")
+    if not data:
+        raise ValueError("upload content is empty")
+    if len(data) > WIKI_UPLOAD_MAX:
+        raise ValueError(
+            f"upload over {WIKI_UPLOAD_MAX} bytes "
+            f"({len(data)} submitted)")
+    description = str(body.get("description") or "").strip()
+    if not description:
+        description = (f"Chart/media asset uploaded via board-api "
+                       f"/wiki/upload ({frm}) — standard: "
+                       "docs/kb/wiki-panel-ui-standard.md")
+    if len(description) > 50000:
+        raise ValueError("description over 50000 chars")
+    env, api_url = _wiki_env()
+    opener, csrf = _wiki_login(api_url, env)
+    result = _wiki_api_upload(
+        api_url, opener,
+        {"action": "upload", "filename": upload_name,
+         "token": csrf, "text": description,
+         "comment": str(body.get("summary") or body.get("comment")
+                        or f"chaba wiki upload ({frm})")[:200],
+         "format": "json"},
+        upload_name, data)
+    up = result.get("upload", {})
+    warn = up.get("warnings")
+    warnings = warn if isinstance(warn, list) else (
+        [{"code": k} for k in warn] if isinstance(warn, dict) else [])
+    # nochange = byte-identical re-upload (MediaWiki nests it under
+    # upload.warnings on this version) — the file is already stored,
+    # so fall through to the same imageinfo readback verify.
+    nochange = bool(up.get("nochange")) or (
+        isinstance(warn, dict) and "nochange" in warn)
+    if up.get("result") != "Success" and not nochange:
+        err = result.get("error") or warnings or up or result
+        raise UpstreamError(
+            "mediawiki upload failed: " + str(err)[:300])
+    # OPS-2450-style readback: prove the file registered with the byte
+    # count we sent — 'upload: Success' alone is not evidence.
+    rb = _wiki_api_call(
+        api_url, opener,
+        {"action": "query", "prop": "imageinfo",
+         "iiprop": "size|mime|url", "titles": file_title,
+         "format": "json"})
+    pages = (rb.get("query") or {}).get("pages") or {}
+    page = next(iter(pages.values()), None)
+    info = ((page or {}).get("imageinfo") or [None])[0]
+    if page is None or "missing" in page or not info:
+        raise UpstreamError(
+            f"upload readback failed — {file_title} not found")
+    if int(info.get("size") or -1) != len(data):
+        raise UpstreamError(
+            f"upload readback size mismatch — {file_title} stores "
+            f"{info.get('size')} bytes, sent {len(data)}")
+    return {"file_title": file_title, "filename": upload_name,
+            "url": info.get("url"), "size": int(info.get("size") or 0),
+            "mime": info.get("mime"),
+            "warnings": warnings,
+            "actor": frm,
+            "message": f"wiki upload success: {file_title}"}
 
 
 def _wp_creds(agent: str | None = None) -> tuple[str, str]:
@@ -7718,6 +7883,8 @@ def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
         return do_wiki_news_diagnose(body, frm)
     if path == "/wiki/page":
         return do_wiki_page(body, frm)
+    if path == "/wiki/upload":
+        return do_wiki_upload(body, frm)
     if path == "/opencode-command":
         return do_opencode_command(body, frm)
     if path == "/wp-comment":
@@ -9537,7 +9704,8 @@ class H(BaseHTTPRequestHandler):
                 frm = (job_actor(body, ident)
                        if path in ("/job", "/publish", "/wiki/extension",
                                    "/wiki/news-review",
-                                   "/wiki/news-diagnose", "/wiki/page")
+                                   "/wiki/news-diagnose", "/wiki/page",
+                                   "/wiki/upload")
                        else actor(body))
                 got = acquire_lock(
                     WP_LOCK,
