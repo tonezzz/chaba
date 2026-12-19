@@ -1,7 +1,7 @@
 id: board-api-ref-allocator-collision
 title: board-api ref allocator hands out duplicate refs (MEM-1732 x2, KNB-1749 x2 on 2026-12-19)
-column: backlog
-updated: 2026-12-19 10:28
+column: review
+updated: 2026-12-19 10:38
 brief: 'Ref display handles collide: two card pairs created within minutes share refs (cms-to-wiki + wiki-kb-namespace
   both MEM-1732; kanban-cms-attention-rollup + card-schema-program-registry both KNB-1749). Likely cause: alloc_ref
   scans committed card files / .ref-seq but card writes sit uncommitted in the served checkout between kanban-commit
@@ -29,3 +29,14 @@ comms:
 - at: 2026-12-19 10:28
   from: devin
   text: card captured via board-api
+- at: 2026-12-19 10:38
+  from: devin
+  text: 'FIX MERGED — PR #381 (67d166a). Root cause confirmed: .ref-seq is a TRACKED file under docs/ssot/kanban/cards/,
+    a path git-safe-pull resolves upstream-wins — uncommitted increments get reverted by pull/autostash pops and
+    the next alloc re-issues the ref. Fix: alloc_ref/note_ref now use max(committed-card seed, .ref-seq mirror,
+    ~/.local/state/chaba/board-api-ref.seq durable state file written synchronously under the write flock, in-process
+    high-water). Selftest-disabled for tmp CARD_DIR; BOARD_AP'
+- at: 2026-12-19 10:38
+  from: devin
+  text: moved backlog -> review
+review_kind: verify
