@@ -2,7 +2,7 @@ id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
 column: review
-updated: 2026-12-19 23:06
+updated: 2026-12-20 00:54
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -54,7 +54,7 @@ action:
     memory peak, 0B memory swap peak.'
   verified: false
   sweep:
-    conflict_sig: ffdf650a84d5|docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py
+    conflict_sig: ffdf650a84d5|docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py, scripts/board/board-cli.py
 comms:
 - at: 2026-12-19 18:57
   from: chaba
@@ -179,6 +179,14 @@ comms:
   from: chaba
   text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-:
     3 commit(s) conflict with origin/master '
+- at: 2026-12-20 00:54
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-212746-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/kanban/.render-state-board2,
+    scripts/board/board-api.py, scripts/board/board-cli.py — merge aborted, card stays for human resolution'
+- at: 2026-12-20 00:54
+  from: chaba
+  text: 'raised request merge-conflict-3: merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-:
+    3 commit(s) conflict with origin/master '
 ref: OPS-2730
 claim:
   since: 2026-12-19 21:27
@@ -209,6 +217,25 @@ requests:
     retry/abandon the card.'
   status: open
   at: 2026-12-19 23:06
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-3
+  ask: 'merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py,
+    scripts/board/board-cli.py. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261219-212746-tony-approved-chat-2026-12-19-
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-20 00:54
   from: chaba
   options:
   - id: resolve
