@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Chaba Viz — music visualization</title>
+<style>
+  html,body{margin:0;height:100%;background:#05060a;overflow:hidden;
+    font-family:system-ui,-apple-system,sans-serif;color:#e8ecf4}
+  #stage{position:fixed;inset:0}
+  #viz{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+    background:#000}
+  #hud{position:absolute;left:0;right:0;bottom:0;padding:.6rem .9rem;
+    display:flex;align-items:center;gap:.7rem;
+    background:linear-gradient(transparent,rgba(0,0,0,.55));
+    font-size:.78rem;pointer-events:none;z-index:5}
+  #hud .track{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    opacity:.9}
+  #hud .meta{opacity:.55;white-space:nowrap}
+  #heard{position:absolute;top:.8rem;left:50%;transform:translateX(-50%);
+    background:rgba(10,14,22,.72);border:1px solid #2a3542;border-radius:999px;
+    padding:.3rem .9rem;font-size:.75rem;opacity:0;transition:opacity .25s;
+    z-index:6;max-width:80vw;text-align:center}
+  #heard.on{opacity:1}
+  #gate{position:fixed;inset:0;background:rgba(4,6,10,.82);z-index:20;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1rem;cursor:pointer;text-align:center}
+  #gate h1{font-size:1.15rem;font-weight:600;letter-spacing:.12em;opacity:.9}
+  #gate p{font-size:.8rem;opacity:.6;max-width:26rem;line-height:1.5}
+  #gate .go{padding:.7rem 1.6rem;border-radius:12px;border:1px solid #3af;
+    background:#12263a;color:#bfe3ff;font-size:.95rem}
+  #ctrl{position:fixed;top:.7rem;right:.7rem;display:flex;gap:.4rem;z-index:10}
+  #ctrl button{width:38px;height:38px;border-radius:10px;border:1px solid #2a3542;
+    background:rgba(16,22,32,.8);color:#dfe8f5;font-size:1rem;cursor:pointer}
+  #ctrl button.on{border-color:#5f5;box-shadow:0 0 10px #5f53}
+  #ctrl button:disabled{opacity:.3}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline preload="metadata"></video>
+  <canvas id="viz"></canvas>
+</div>
+<div id="heard"></div>
+<div id="ctrl">
+  <button id="b-prev" title="previous (voice: previous)">⏮</button>
+  <button id="b-play" title="play/pause">▶</button>
+  <button id="b-next" title="next (voice: next)">⏭</button>
+  <button id="b-theme" title="cycle theme (voice: theme bars|wave|spectrum|orb|matrix)">🎨</button>
+  <button id="b-viz" class="on" title="viz overlay on/off (voice: viz on/off)">👁</button>
+  <button id="b-voice" title="voice control on/off">🎙</button>
+</div>
+<div id="hud">
+  <span class="track" id="track-name">—</span>
+  <span class="meta" id="meta"></span>
+</div>
+<div id="gate">
+  <h1>CHABA VIZ</h1>
+  <p id="gate-msg">Tap once to enable sound + voice control.<br>
+  Try: “next”, “theme wave”, “viz off”, “play”.</p>
+  <div class="go">TAP TO START</div>
+</div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
