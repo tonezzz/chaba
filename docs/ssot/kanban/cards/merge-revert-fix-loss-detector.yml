@@ -1,7 +1,7 @@
 id: merge-revert-fix-loss-detector
 title: Merge commits can silently revert landed fixes — detect post-merge
 column: backlog
-updated: 2026-12-19 18:22
+updated: 2026-12-19 18:38
 brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
   (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
   kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
@@ -82,6 +82,13 @@ comms:
 - at: 2026-12-19 18:22
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 19:22'
+- at: 2026-12-19 18:38
+  from: devin
+  text: 'ROOT CAUSE FOUND + FIXED (d476292b1f6): the jobs-union merge driver itself was the reverter. It unioned
+    entries by (id,host) but resolved same-key divergence as flat ''theirs wins'' — and during rebase %B is the
+    replayed commit carrying STALE content for entries it never touched, so every upstream fix to an existing job
+    entry got clobbered silently. Driver received %O (merge-base) but never read it. Fix: proper 3-way per-entry
+    arbitration — side differing from base wins; both-changed/added-diverge'
 action:
   type: dispatch
   status: queued
