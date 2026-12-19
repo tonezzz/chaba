@@ -1,7 +1,7 @@
 id: opencode-lane-generalize-staged-dispatch-91f093
 title: 'opencode-lane: generalize staged-dispatch window from idc02-only to a host pool'
 column: doing
-updated: 2026-12-20 00:05
+updated: 2026-12-20 00:23
 priority: high
 tags:
 - kanban
@@ -111,6 +111,13 @@ comms:
   from: devin
   text: dispatch started — recon done, implementing pool semantics (STAGED_LANE_HOSTS={idc02,con01} + env override,
     action.target_host dropped from queue staging, claim-time admit probe)
+- at: 2026-12-20 00:23
+  from: devin
+  text: 'done: staged opencode window generalized idc02 -> pool {idc02,con01} (pool sentinel; OPENCODE_STAGED_LANE_HOSTS
+    env override for rollback). Also fixed latent bug — claimable() now probes lane_gate.admit so unadmittable envelopes
+    defer without burning attempts. paid-frontier-report profile allows both hosts. Lane/envelope tests green (80);
+    remaining suite failures are pre-existing live devin-lane semaphore, verified on clean HEAD. con01 end-to-end
+    proof awaits its S3 promotion (sibling card). Com'
 ref: KNB-2779
 claim:
   since: 2026-12-19 23:59
