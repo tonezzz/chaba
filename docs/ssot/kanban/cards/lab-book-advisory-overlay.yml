@@ -1,0 +1,62 @@
+id: lab-book-advisory-overlay
+title: 'Book advisory overlay: connect watch_state + flow z + margin coverage to My-Portfolio page as advisory (not
+  auto-trade)'
+column: backlog
+updated: 2026-12-19 09:16
+brief: Book is 51BG -18% below floor, sell_window off — system watches but only outputs a wiki page. Wire regime/flow/margin
+  signals into advisory text on My-Portfolio so signals reach the decision surface.
+priority: high
+tags:
+- lab,trading,advisory
+spec: 'Tony-approved (chat 2026-12-19): ''the book is measured but not advised — research and book are two disconnected
+  systems.'' Build the advisory layer, NOT auto-trading.
+
+
+  EXISTING (reuse):
+
+  - tony-dell ~/gold-eval/: watch_state.json (watch.py 30min), gold_position.json (ylg sync), my_gold_state.json
+
+  - experiments/portfolio-snapshot/live/my_portfolio.py — already renders Education:My-Portfolio via board-api /lesson,
+  posts on content-change only
+
+  - experiments/gold-thb-usd-causality/live/my_gold.py — Education:My-Gold-Portfolio renderer, same pattern
+
+  - Flow signal: monthly fz z-scores from research/flow_study.py definitions + set-foreign-trade.csv (data on tony-dell
+  fdi-sector-impact/data/)
+
+  - Margin coverage: set_margin_credit_monthly.csv Table-1 (18 obs, accruing)
+
+
+  BUILD:
+
+  1. advisory.py (portfolio-snapshot/live/): compute advisory block = {gold regime state verbatim from watch_state,
+  flow regime label (fz12>+1.5 ''risk-on cyclicals'' / fz24<-1.5 ''caution petrochem'' / neutral), margin coverage
+  trend if data present, position-vs-floor distance}. Pure descriptive text — NO trade instructions beyond what
+  watch_state already emits (sell_window/floor are existing mechanics, quote them not invent new ones).
+
+  2. Render into My-Portfolio page as an ''Advisory'' section, inside the existing change-detection hash (only reposts
+  on meaningful change — reuse my_portfolio.py''s sha1 pattern).
+
+  3. Guardrails: advisory is context, not advice — label it; no position sizing suggestions; TH+EN ok; if a signal
+  source is stale (>45d for monthly flow), show ''stale'' not silent.
+
+  4. Declare/extend the existing my_portfolio job chain (check ssot.jobs.yml portfolio-snapshot entry) — no new
+  timer if one exists; host-hygiene rules apply.
+
+
+  Done-when: My-Portfolio page shows advisory block; verify by triggering a state change or waiting one cycle; stale-signal
+  path tested (fake old timestamp); no auto-trade code paths added (grep-verify).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797646575
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 09:16
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-19 09:16
+  from: tony
+  text: card captured via board-api
+ref: OPS-1735

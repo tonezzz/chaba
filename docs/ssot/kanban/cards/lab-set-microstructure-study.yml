@@ -1,0 +1,71 @@
+id: lab-set-microstructure-study
+title: 'SET microstructure anomalies: Amihud illiquidity, range/volume factors, short-interest accrual — the untested
+  edge class'
+column: backlog
+updated: 2026-12-19 09:16
+brief: '8 public-info studies all NULL. Remaining edge territory is microstructure: illiquidity premium, liquidity
+  provision, positioning proxies (short-sale/NVDR accruing). Test what daily OHLCV+flow data supports TODAY.'
+priority: high
+tags:
+- lab,trading,microstructure
+spec: 'Tony-approved pivot (chat 2026-12-19): after events/news/flow/PEAD all NULL, test structural/microstructure
+  anomalies — the class with actual economic mechanism (liquidity provision premium) rather than information signals.
+
+
+  DATA (all exists or accruing):
+
+  - Daily OHLCV: experiments/fdi-sector-impact/data/set_stocks/<T>.csv (67 tickers, 1970+) + set.csv/set50/set100
+  indexes
+
+  - Foreign flow monthly: set-foreign-trade.csv; daily investor-type collector accruing (fetch_set_investor_type.py)
+
+  - Short-sale: set.or.th/api/set/shortsales/* — only ~6mo depth (2026-06+) but per-security daily; NVDR latest-day
+  only. Both browser-gated (playwright pattern exists on tony-dell)
+
+  - Margin pledged-share: set_margin_pledged_monthly.csv 2008+ (216 months, per-security!) — collateral-intensity
+  proxy usable NOW at monthly freq
+
+
+  PRE-REGISTERED HYPOTHESES:
+
+  1. AMIHUD ILLIQUIDY: illiq = |ret|/turnover (value proxy: use volume x price if baht turnover unavailable — check
+  set_stocks schema for value field; else share-volume proxy documented). Long high-illiq decile basket vs SET50,
+  monthly rebalance, 1995+ or data start. Hypothesis: +premium net of 0.70% RT? (literature says yes in EM, size-decay
+  expected — report era split honestly like OPS-0133 did).
+
+  2. RANGE/VOL FACTOR: Parkinson vol or (high-low)/close as risk factor — long low-vol anomaly check (betting-against-beta
+  style, long-only low-vol basket vs SET50).
+
+  3. SHORT-INTEREST (stretch, n~6mo only): short-sale/volume z-score vs forward returns — UNDERPOWERED, run only
+  as descriptive + arm collector if signal visible. Do NOT spend study budget here.
+
+  4. MARGIN-PLEDGED INTENSITY: monthly per-security pledged-share ratio (set_margin_pledged_by_security.csv, 84k
+  rows!) — high pledged-share names = leveraged retail crowding -> underperform? Monthly rebalance, longest feasible
+  history.
+
+
+  METHOD: reuse backtest.py (rule spec -> daily/monthly returns vs SET50 BH, 0.70% RT); era-matched + structure-preserving
+  placebos (OPS-0077/OPS-0128 designs); report ALL variants, Bonferroni; era-split mandatory (2001-10/11-18/19-26)
+  given OPS-0133 decay finding.
+
+
+  Done-when: >=3 factor variants scored vs placebo with era splits; report states whether ANY microstructure premium
+  survives costs in ANY era; NULL acceptable — closes the anomaly search space honestly.
+
+
+  Constraints: pandas .venv; no new paid data; document every proxy assumption; survivorship caveat for set_stocks
+  universe (current constituents only) — state it.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797646570
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-19 09:16
+  from: chaba
+  text: classified as devin (kw:provision conf 1.00)
+- at: 2026-12-19 09:16
+  from: tony
+  text: card captured via board-api
+ref: OPS-1734
