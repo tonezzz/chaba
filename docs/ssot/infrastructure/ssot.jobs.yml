@@ -74,7 +74,12 @@ conventions:
     (job-run-metadata-rollout-distill); every declared job carries
     it, and render-jobs.py validate() requires the key on every
     dispatch:systemd job — emit_run: false is the explicit opt-out
-    (jobs-emit-run-coverage-gate). Readers: scripts/lib/jobruns.py,
+    (jobs-emit-run-coverage-gate). The MDDB mirror sends
+    options.skipEmbeddings=true — job-runs is a text/meta ledger
+    (all readers use query="" + filters), never vector-searched;
+    the cms quadlet also sets MDDB_EMBEDDING_SKIP_COLLECTIONS=
+    job-runs server-side (card job-runs-growth-policy-retention-
+    30d-21d-6a2e6e, 2026-12-20). Readers: scripts/lib/jobruns.py,
     scripts/ops/job-runs.py (query), job-run-distill.py
     (regressions), fleet-jobs-report.py (collector).
 

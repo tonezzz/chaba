@@ -316,6 +316,13 @@ def _mirror_mddb(env: dict) -> str:
         "contentMd": "```json\n" + json.dumps(env, indent=1, default=str)
                      + "\n```",
         "meta": meta,
+        # Ledger docs are never vector-searched (every reader uses
+        # query="" + meta filters) — skip embeddings at ingest. The cms
+        # quadlet's MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs already
+        # covers this server-side; the per-request flag keeps the
+        # intent producer-side if that env is ever dropped
+        # (card job-runs-growth-policy-retention-30d-21d-6a2e6e).
+        "options": {"skipEmbeddings": True},
     }
     req = urllib.request.Request(
         f"{MDDB}/v1/add", data=json.dumps(body).encode(),
