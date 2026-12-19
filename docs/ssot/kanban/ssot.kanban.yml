@@ -28,6 +28,10 @@ lab_rules:
                  artifact, record it in note/comms before closing"
 
 programs:
+  # Canonical slug registry: docs/ssot/ssot.programs.yml (card
+  # card-schema-program-registry-validation) — every program: value on a
+  # card must be registered there; this section only carries prose
+  # nuance for the umbrella programs.
   # Umbrella: chaba-ci (Continuous Improvement — the advancement program,
   # named by Tony 2026-10-08). Same five stages as the card-work pipeline
   # (plan -> structure -> develop -> audit -> benchmark, chaba-ci-standard
@@ -115,6 +119,21 @@ card_schema:
     and is not durable: an answered guard request re-armed the
     2026-12-14 ada-ocb-eval-fixture cap-archive rot. do=retire still
     applies; to archive an exempt card, remove the mark first."
+  program: "optional slug — must be absent or registered in
+           docs/ssot/ssot.programs.yml (card
+           card-schema-program-registry-validation, 2026-12-19).
+           Program-grouped surfaces (CMS rollups, KNB-1749 renderer,
+           epic tracking) key off this value; unregistered slugs mint
+           phantom sections. Lint + write-door warn during burn-in,
+           error after the seed stabilizes (~2 weeks — flip
+           config.lint.program in ssot.programs.yml)."
+  spec_verified: "optional YYYY-MM-DD — freshness stamp for specs whose
+           text references live infra (hostnames, systemd units, HA
+           entity ids, tailscale names). ssot-validate-all warns when
+           spec/brief cites infra identifiers and spec_verified is
+           missing or older than config.spec_freshness_days (90) in
+           ssot.programs.yml — re-verify the references still hold,
+           then restamp. Prose-only specs never trigger it."
   # optional — lab cards only (column: lab). Continuous-improvement contract:
   lab:
     hypothesis: "what we expect to learn or prove"

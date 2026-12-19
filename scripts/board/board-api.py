@@ -354,6 +354,7 @@ import publication as pub
 import opencode_command as opc
 import board_views as bv
 import verify_contract as vc
+import card_schema as cschema
 
 # libyaml: same emit/parse semantics as the pure-Python safe pair,
 # ~10-20x faster — a pure-Python round-trip on fat cards measured
@@ -4165,6 +4166,13 @@ def do_create(body: dict, frm: str) -> dict:
     warn = queue_starve_warn(card)
     uncl = queue_unclaimable_warn(card)
     bbw = blocked_by_warn(card)
+    # schema warnings (card-schema-program-registry-validation): unknown
+    # program / bad column / stale spec_verified — non-blocking during
+    # burn-in, surfaced as comms + in the response message
+    swarns = cschema.card_warnings(card)
+    for w in swarns:
+        card["comms"].append({"at": now(), "from": "chaba",
+                              "text": f"schema: {w}"})
     if uncl:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": uncl})
@@ -4176,7 +4184,8 @@ def do_create(body: dict, frm: str) -> dict:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": bbw})
     save(p, card)
-    warn_all = " ".join(x for x in (warn, uncl, bbw) if x)
+    warn_all = " ".join(x for x in
+                        (warn, uncl, bbw, *swarns) if x)
     msg = f"card {cid} created in {col} as {card['ref']}"
     res = {"message": msg, "id": cid, "ref": card["ref"]}
     a = _act(card)
@@ -4449,7 +4458,15 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     comms_add(card, frm,
               f"routing edited: {', '.join(changed)} "
               f"by {frm}: {reason}")
-    return f"routing edited ({', '.join(changed)})"
+    # schema warnings on the resulting card (card-schema-program-
+    # registry-validation): /card-set can't set program/column itself,
+    # but a card carrying an unregistered program or bad column still
+    # gets flagged here so no write path stays silent during burn-in.
+    swarns = cschema.card_warnings(card)
+    for w in swarns:
+        comms_add(card, "chaba", f"schema: {w}")
+    suffix = ("; schema: " + "; schema: ".join(swarns)) if swarns else ""
+    return f"routing edited ({', '.join(changed)}){suffix}"
 
 
 # --- request push notifications (card kanban-push-notify) ---------------
