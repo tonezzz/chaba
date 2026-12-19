@@ -1,0 +1,34 @@
+id: wiki-rich-docs-standard-charts-media
+title: Wiki rich-docs standard — chart/media pipeline + panel adoption (make explorations visual)
+column: backlog
+updated: 2026-12-19 09:43
+brief: Upgrade wiki docs so complex explorations (spectral probes, equity curves, comparisons) render as charts/diagrams
+  inline instead of prose+tables. Panel standard exists (docs/kb/wiki-panel-ui-standard.md) but is under-adopted
+  and lacks an image-upload path.
+priority: medium
+tags:
+- wiki
+- docs
+- standard
+- media
+spec: 'Three tiers, ship incrementally. TIER 0 (docs only): adopt panel anatomy + <graph-mermaid> + {{#cargo_query
+  format=bar/chart/pie}} in Education:/Reports: templates — update wiki-god-pages.md template + lesson/education
+  template guidance so every new explainer/evidence page carries panels with source+verified-on footer. TIER 1 (small
+  build): chart pipeline — script render (CSV/JSON -> SVG/PNG via matplotlib or similar) -> upload to wiki File:
+  namespace. Upload path needed: board-api has no wiki file-upload door today; add /wiki/upload riding the same
+  MediaWiki session creds board-api already holds (api.php action=upload), readback-verify per OPS-2450; FTP-to-images/
+  hotlink is the fallback but leaves files unregistered. TIER 2: verify {{Panel}} template exists on wiki (doc calls
+  it new — confirm or create via /wiki/page), add optional diagram/chart slots to Education lesson template. Constraints:
+  board-api owns all wiki writes; private surface stays Education:/Reports:/Infrastructure: allowlist; no direct
+  MediaWiki creds in agents. DONE WHEN: one reference page (e.g. the spectral probe report or a God page) renders
+  with >=1 chart + >=1 diagram via the new standard, upload door verified end-to-end, template guidance updated
+  in docs/kb/.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: MED-1740
+comms:
+- at: 2026-12-19 09:43
+  from: devin
+  text: card captured via board-api
