@@ -1,0 +1,44 @@
+id: mddb-fork-cms-write-path-backpressure
+title: 'mddb-fork: cms write-path saturation controls — 429 backpressure, durable embed queue, vector checkpoints'
+column: backlog
+updated: 2026-12-19 21:37
+tags:
+- mddb
+- idc03
+- performance
+- embed
+spec: 'Follow-up from card mddb-embed-throughput-idc03 (2026-12-19 wedge investigation, trail doc docs/ssot/jobs/mddb/2026-12-19-mddb-cms-embed-path.yml).
+  The embed path itself is healthy (embed-pool-shim :11436, bge-m3 ~880ms); the wedge mechanism is host CPU saturation
+  + unbounded write handlers + restart cost. Three mddb-fork changes:
+
+
+  1. WRITE ADMISSION BACKPRESSURE — /v1/add handlers block ~9min under saturation (journal: elapsed=8m50s vs 120s
+  MDDB_HTTP_WRITE_TIMEOUT) because the single bbolt writer + FTS commit + meta-index writes starve on a 0%-idle
+  4-core host. Add a bounded writer queue or fast 429/503 when saturated instead of unbounded handler blocking —
+  clients (sync-ssot-to-mddb, job-emit, board-api) can retry; today they hang for minutes and hold connections.
+
+
+  2. DURABLE EMBED QUEUE — embedding_queue.go PerKey buffer is in-memory (size 4000, wait 2s then park); restart
+  wipes pending embeds. Docs written during wedge windows keep the doc but lose the queued embed until re-embed
+  (measured: infrastructure-ssot 1,239-doc gap after 2026-12-19 wedges). Persist pending jobs (bbolt bucket or spill
+  file) or accept-and-requeue on boot.
+
+
+  3. VECTOR CHECKPOINT COVERAGE — checkpoints only persist for QUANTIZED collections; inside mddb-cms only chaba-glossary.ann
+  exists (it is the only collection with quantization=int8). Every restart rebuilds all 20 indexes / 354k vectors
+  ~3min. Either persist flat indexes or roll out per-collection quantization (int8) via CollectionManager config
+  — smaller RAM + checkpointable + faster restart.
+
+
+  Context: idc03 4-core/16GB at 0% idle, DB 39GB, job-runs 553k docs/5.2M meta-index entries. Companion card mddb-fork-collection-embed-policy-scalab-45de73
+  covers collection embed policy + scalable stats walk. Same rollout path: fork branch -> image build on tony-dell
+  -> staged quadlet rollout.'
+ref: MEM-2768
+comms:
+- at: 2026-12-19 21:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
