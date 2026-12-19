@@ -1,7 +1,7 @@
 id: kk-music-composer-ai-icon-on-chaba-phone-c7588b
 title: KK music composer — AI icon on chaba-phone (copyright-safe pipeline)
 column: backlog
-updated: 2026-12-19 12:34
+updated: 2026-12-19 12:46
 priority: medium
 program: chaba-phone
 spec: 'Tony directive 2026-12-19: an AI icon on the chaba-phone app to help KK compose background music for her
@@ -107,6 +107,13 @@ comms:
     uv venv py3.12 + torch 2.10.0+cu128 (CUDA OK on GTX1650), ~7.6G venv + ~48G uv cache. First gen running DiT-only
     turbo + CPU offload (ollama bge-m3 embed pin + llama3.2:1b pinned = only ~1.7G VRAM free, per ssot.gpu.yml budget).
     Test: 30s instrumental 90bpm lo-fi loop via run_kk_test.py '
+- at: 2026-12-19 12:46
+  from: devin
+  text: 'BLOCKER 2026-12-19 ~12:45+07: tony-omen went unreachable mid-run — tailscale ping timeout, LAN ssh ''no
+    route to host'', ssh from idc03 timeout. Host likely asleep/crashed during HF checkpoint download (~219M/~10G
+    fetched). Install itself verified complete beforehand (venv 7.6G, torch 2.10.0+cu128 CUDA OK). Resume plan once
+    host is back: checkpoints download auto-resumes (HF hub), then rerun .venv/bin/python run_kk_test.py on tony-omen.
+    Needs physical check by Tony.'
 requests:
 - id: which-speaker-should-the-phone-connect-t-c3fdb2
   ask: 'Which speaker should the phone connect to for KK''s music preview? Only HA media_players found: Living-room
