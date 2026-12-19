@@ -3,7 +3,7 @@ title: 'Data-quality actuator: scheduled completeness/accuracy audit over all ca
   stable verification path)'
 column: doing
 spec_verified: '2026-12-19'
-updated: 2026-12-19 17:37
+updated: 2026-12-19 17:55
 brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
   the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
 priority: medium
@@ -326,6 +326,13 @@ comms:
     was a linked unit running a stale scripts/-only ; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02
     controller, read; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; [jobrun-regress-ansible-audit-board-idc02]
     primer injected 8 '
+- at: 2026-12-19 17:55
+  from: devin
+  text: 'DONE (dispatch 20261219-173740, commit a03d2e12fa8 on dispatch branch). Built the recurring audit: scripts/data-quality-audit.py
+    reads inventory from data-assets.yml + check params from new docs/ssot/infrastructure/ssot.data-quality.yml
+    — freshness/gaps/integrity/schema per dataset, structural_gaps declared not filed. Acceptance verified: set100.csv
+    reports the exact 2005-10-14..2005-12-13 60d hole as structural:true (index base 2005-04-30 confirmed vs set.or.th);
+    set50 482d vendor boundary like'
 ref: AUD-2657
 claim:
   since: 2026-12-19 17:36
