@@ -1,7 +1,7 @@
 id: fleet-vitals-mddb-collection-growth
 title: 'Fleet vitals: track per-collection mddb sizes; flag >20%/week growth'
 column: doing
-updated: 2026-12-19 10:30
+updated: 2026-12-19 10:33
 brief: Disk% is the symptom — mddb-cms grew 11G->74G in ~5 weeks silently before idc03 hit 100%. Host-vitals (SYS-0003,
   shipped) probes disk/mem/load but not mddb collection sizes.
 priority: medium
@@ -156,6 +156,12 @@ comms:
     finished (failed): exit=1 evin-task-202612; [fleet-vitals-mddb-collection-growth] primer injected 8 lesson(s):
     [fleet-status; /v1/vector-stats on mddb is instance-level (no collection arg) and legitimately ; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b]
     auto-merge n'
+- at: 2026-12-19 10:33
+  from: devin
+  text: 'attempt 2 on mn01: prior fails were executor crashes (exit=1 in ~4s, no commits) not code issues. Probing
+    live: mddbd /v1/stats exposes per-INSTANCE databaseSize (one bbolt file per container; per-collection bytes
+    not measurable) — using that, cheaper than ssh+du. Stores: mddb:11023 ops:11026 cms:11027 on 100.102.134.91.
+    Implementing now.'
 action:
   type: dispatch
   status: running
