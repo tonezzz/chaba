@@ -1154,6 +1154,62 @@
     "Research-only: no live job, no paper ledger changes; overlay verdicts feed the tournament ledger on the parent card.",
     "Scored 2026-12-19: +8 trials (ordinals 1152-1159; 6 canonical + 2 O3 exploratory under trigger deviation). Survivors for the tournament ledger: idx-set100-gated sector-mom12 mark-only (n120/n55) + stock-basket n55 — risk-overlay candidates, return-cost trade-off deferred to forward holdout."
    ]
+  },
+  {
+   "id": "donchian-overlay-ext",
+   "name": "Donchian Trend Flat-Gate Overlay — Book Extensions (sector-mom12-ls, vi-quality-value, gold)",
+   "wave": 2,
+   "status": "reject",
+   "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-book-extensions): 10 cells, verdicts 0 candidate / 0 incubate-forward / 10 reject. The idx-set100 Donchian gate's edge does NOT generalize beyond the long-only sector-mom12 expression: X1 LS book keeps 66-72% return but DD improves only 5.7pp (n120) or worsens -3.7pp (n55) at 28-34% return cost; X2 VI quarterly flat-skip is degenerate-negative (gated -16.0% vs base -1.3%, 13/18 quarters flat, n120/n55 gate states identical at all 18 decision dates); X3 gold both-directions fail hard — gate-long-only keeps 22-31% of B&H return, gate-as-overlay turns the +28.9k THB base book into -1.0k THB (n120) / +7.9k (n55) and the +40.3k sm2 book into +2.8k/+16.0k — consistent with the mtf regime-map finding that gold edge concentrates counter-trend. No combined-book next experiment warranted. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-ext-2026-12-19.{md,json}",
+   "registered": "2026-12-19",
+   "asset_class": "multi-asset-overlay",
+   "primary_horizon": "H1-month-to-H3-months",
+   "edge_hypothesis": "Follow-on to donchian-overlay (OPS-2708): the idx-set100 Donchian flat-gate was the only winning overlay on the sector-mom12 books (kept 62-81% return, maxDD -14..-17pp). Tony directive 'all candidates': test the same gate pattern on the remaining incubate/candidate books — the dollar-neutral sector-mom12-ls expression, the VI-TH quality-value quarterly book, and the gold xau_thb strategy — in BOTH directions where the book has its own signals (gate-as-overlay) and as a standalone long-only trend book (gate-long-only).",
+   "family": "trendline-god-family",
+   "parent_card": "trading-donchian-overlay-book-extensions",
+   "parent_program_card": "trading-trendline-god-family",
+   "universe": {
+    "gate_indexes": {
+     "idx-set100": "set100.csv (^SET100) daily close — gates ALL cells (X1, X2, X3-overlay); declared single gate index per card spec",
+     "xau_thb_bg": "xau_usd*usd_thb*0.4729 daily close — the gold book's own traded instrument; gates X3 gate-long-only cells (declared choice over GC=F: the book's P&L is THB-denominated, GC=F would ignore the FX leg)"
+    },
+    "books": {
+     "sector-mom12-ls": "v2 execution-realistic dollar-neutral LS ledger — research/set_sector_ls_v2.py simulate() with regime6m gate + real borrow (3.5%/yr) + cover-on-demotion + CA-exclusion; canonical base reproduces docs/reports/set-sector-ls-v2-ledger (+205.3%/Sharpe 0.53/maxDD -28.3%)",
+     "vi-quality-value": "PIT book pit:v1abs (vi-score v1 absolute + IV gate, quarterly rebalance, COST_RT=0.004 one-side-turnover) — canonical artifact docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json; gate evaluated AT each quarterly rebalance entry date",
+     "gold-paper": "live/paper_trade.py canonical strategy on xau_thb_bg (cost_rt=0.0012 measured YLG) + scored variant sm2-t15-mh730 (sell_max=2, trail=15, maxhold=730 — best active MTF variant per survivor_verdicts)"
+    }
+   },
+   "exact_rules": {
+    "source": "experiments/trading-strategy-eval/donchian_overlay_ext_eval.py (scorer; semantics frozen here 2026-12-19 BEFORE any run — register-before-score rule)",
+    "gate_definition": "IDENTICAL to donchian-overlay.exact_rules.gate_definition — frozen T1 donchian_position(close, entry_n, 'donchian-low-20', m=20) on the gate series, full-history causal state machine; entry_n in {120, 55} = the two T1 cells scored in the parent overlay",
+    "gate_semantics": "flat-gate only: gated exposure = book exposure AND gate_on; the overlay can force FLAT but never adds exposure",
+    "x1_sector_ls": "monthly: at each month-end decision date d, invest = regime_up(SET mom6>0) AND gate_on(d) — Donchian is an ADDITIONAL veto on top of the incumbent regime6m gate (registry: 'the gate is still required'). Re-simulated through set_sector_ls_v2.simulate() so unwind/re-entry turnover, borrow accrual, cover-on-demotion and CA rules are all priced by the real engine — not a ledger patch",
+    "x2_vi_th": "gate index = idx-set100 (DECLARED choice over book-NAV: book NAV has only ~18 quarterly obs — insufficient for n120 Donchian warmup; index gate is the same expression tested on the other books). At each quarterly rebalance entry date d (first cal day >= quarter-end score date), gate_on(d) = Donchian state at close d (ffill). Gate OFF -> book targets cash (flat-skip): full liquidation at COST_RT=0.004 x one-side turnover (~0.4% NAV), stays flat until next gate-ON rebalance (re-entry ~0.4%). Book marks daily between rebalances exactly like vi-th-pit-book.simulate (EW drift, delist freeze, flat COST_RT cost model). Selections taken verbatim from the scored artifact pit:v1abs — no re-scoring",
+    "x3_gold_long_only": "daily: pure Donchian trend book on xau_thb_bg — pos=1 when gate on, 0 when off; pos_t earns xau_thb_bg return t->t+1; transition cost = 0.0006 per unit |dw| (0.12% RT measured YLG, half per side — paper_trade cost_rt convention). Benchmark = xau_thb_bg buy-and-hold",
+    "x3_gold_overlay": "daily: Donchian flat-gate via paper_trade.run(ext_flat=~gate_on) on two books: (a) base canonical rules, (b) sm2-t15-mh730 scored variant (mtf features joined, sell_max=2/trail=15/maxhold=730). ext_flat=True forces the book flat (blocks buys, sells LONG->USD_LEG->normal convert) — the overlay can only force flat. cost_rt=0.0012",
+    "cost_model": "per-book native: LS engine real costs (0.15%/side long + 3.5%/yr borrow + 10bp roll + CA/cover rules); VI flat COST_RT=0.004 one-side-turnover; gold 0.0012 RT half-per-side; SET index legs price-return caveat carried",
+    "point_in_time": "LS book PIT membership + borrow coverage as v2; VI book PIT universe + selections frozen from scored artifact; gold index-level signal only",
+    "window": "each book's own scored window hard-capped 2026-12-18 (holdout 2026-12-19 -> 2027-06-30 untouched): X1 LS 2007-01->last month-end <= cap; X2 VI pit:v1abs 2022-06->cal end; X3 gold 2015-06-01->2026-12-18",
+    "split_half": "sign check at 2021-01-01 where the window spans it (X1, X3); X2 window starts 2022 — split N/A, reported",
+    "stats": "gated vs ungated incumbent on identical windows: total return, CAGR, Sharpe, maxDD, time-in-market/exposure, per-quarter/per-month detail; Newey-West t lag 5 on overlay-minus-base return diff (monthly freq X1, daily freq X2/X3); deflated_sharpe.py vs trials.cumulative at each cell's ordinal",
+    "holdout": "insample evidence capped 2026-12-18; forward holdout 2026-12-19 -> 2027-06-30 untouched"
+   },
+   "scored_variants_inventory": "10 cells: X1 x2 (idx-set100 n120/n55-low20 on sector-mom12-ls) + X2 x2 (idx-set100 n120/n55 flat-skip on vi-quality-value pit:v1abs) + X3 x6 (gate-long-only n120/n55 on xau_thb_bg + gate-as-overlay n120/n55 on {gold base, gold sm2-t15-mh730}). Each scored parameterization increments cumulative_scored_variants from 1159.",
+   "plan": {
+    "cadence": "monthly decisions X1, quarterly decisions X2, daily X3",
+    "gate_inputs": ["set100.csv close", "xau_thb_bg (xau_usd*usd_thb*0.4729)"],
+    "entry_text": "book invests only when incumbent rules AND Donchian gate state = long (X3 gate-long-only IS the Donchian book itself)",
+    "exit_text": "gate flat when gate-series close < prior-20d closing low while in a position; re-enter on prior-Nd closing-high breakout (N in {120,55})",
+    "review_note": "research-only; verdicts reject/incubate-forward/candidate per cell; survivors noted for combined-book next experiments (ord100+dual-mom precedent) — combos NOT built here per card spec"
+   },
+   "execution_notes": [
+    "Registered 2026-12-19 under card trading-donchian-overlay-book-extensions BEFORE first score per register-before-score rule.",
+    "X2 gate-index decision DECLARED: idx-set100 (book-NAV rejected — 18 quarterly obs cannot warm up n120 Donchian; also keeps the gate expression identical across all three books).",
+    "X2 implementation note: selections reused verbatim from the scored artifact (no re-scoring of vi-score); the gated book re-marks daily through the same simulate() accounting so flat/re-entry costs are exact, not approximated.",
+    "X3 tests BOTH directions per card spec after the mtf regime-map precedent (edge concentrated counter-trend at extremes, sell-side adverse selection in persistent uptrends): gate-long-only isolates the raw Donchian trend expression on the traded instrument; gate-as-overlay tests whether the flat-gate adds anything on top of the canonical strategy AND its best scored MTF variant.",
+    "Research-only: no live job, no paper ledger changes.",
+    "Scored 2026-12-19: +10 trials (ordinals 1160-1169). All 10 cells reject — the gate does not transfer off the long-only sector-mom12 expression. Base reproductions: X1 LS engine exact (+205.26%/0.53/-28.32%/239mo = canonical v2_realborrow); X2 VI control -1.68% nav-end vs artifact -0.20% (window extended to 2026-12-18 cap + cumprod-vs-nav-end normalization; relative gated-vs-base comparison on identical window is the scored quantity); X3 buy-hold +213.67% sanity. X2 degeneracy: n120/n55 gate states identical at all 18 quarterly entries — effectively one gate expression scored twice. No gate survives -> no combined-book next experiment (per card spec, combos not built)."
+   ]
   }
  ],
  "multiple_testing": {
@@ -1168,12 +1224,12 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1159,
+   "cumulative_scored_variants": 1169,
    "last_census": "2026-12-18",
-   "last_increment": "donchian-overlay (card trading-donchian-overlay-on-incubate-books, 2026-12-19): +8 cells scored — O1 x4 (idx-set100 n120/n55-low20 gates x {sector-mom12 mark-only, stock-basket}) + O2 x2 (idx-mai gates on mai-dual-momentum) + O3 x2 (per-name cohort Donchian on basket-ew, exploratory — registered trigger unmet, deviation flagged); verdicts 4 incubate-forward / 4 reject; prior: trendline-god-family phase-1 +32 canonical cells (trend-donchian 24 + trend-regression-channel 8); prior: god-session-gap-fade-revival +13",
+   "last_increment": "donchian-overlay-ext (card trading-donchian-overlay-book-extensions, 2026-12-19): +10 cells scored — X1 x2 (idx-set100 n120/n55-low20 on sector-mom12-ls v2 engine) + X2 x2 (idx-set100 flat-skip on vi-quality-value pit:v1abs; n120/n55 gate states identical at all 18 quarterly decision dates — degenerate duplicate, still counted per counter_rule) + X3 x6 (xau_thb_bg gate-long-only n120/n55 + idx-set100 overlay n120/n55 on {gold base, sm2-t15-mh730}); verdicts 0 candidate / 0 incubate-forward / 10 reject; prior: donchian-overlay +8 (4 incubate-forward / 4 reject); prior: trendline-god-family phase-1 +32 canonical cells (trend-donchian 24 + trend-regression-channel 8); prior: god-session-gap-fade-revival +13",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
-    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at scoring — trendline-god-family +32 CONSUMED 2026-12-19 (phase-1 scored; sensitivities remain declared-but-unrun); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation; no pending pre-registrations remain)"
+    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at scoring — trendline-god-family +32 CONSUMED 2026-12-19 (phase-1 scored; sensitivities remain declared-but-unrun); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-19 (all 10 cells scored, all reject); no pending pre-registrations remain"
    }
   },
   "dsr_bar_annualized_sharpe": {
