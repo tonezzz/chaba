@@ -672,20 +672,93 @@ def _ref_seed() -> int:
     return hi
 
 
+# Durable ref high-water mark (card board-api-ref-allocator-collision):
+# .ref-seq is a TRACKED file under docs/ssot/kanban/cards/ — a path
+# git-safe-pull resolves upstream-wins — so an increment that has not
+# been committed yet can be reverted by the next pull/autostash pop,
+# and the next alloc re-issues the same ref (MEM-1732 x2, KNB-1749 x2
+# on 2026-12-19). The state file is written synchronously under the
+# same write flock, so it survives git ops and process restarts;
+# .ref-seq stays as the git-visible mirror. Lives outside the repo so
+# kanban-commit's `git add docs/ssot/` can never sweep it up; disabled
+# (returns None) when CARD_DIR has been redirected (selftest/tmp) so
+# test allocations can't burn production refs.
+_REF_SEQ_STATE_ENV = "BOARD_API_REF_SEQ"
+
+
+def _ref_state_path() -> "Path | None":
+    override = os.environ.get(_REF_SEQ_STATE_ENV)
+    if override:
+        return Path(override)
+    try:
+        if CARD_DIR.resolve().is_relative_to(REPO.resolve()):
+            return (Path.home() / ".local" / "state" / "chaba"
+                    / "board-api-ref.seq")
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+_ref_seed_hi: dict = {"n": None}
+_ref_hi_mem: dict = {"n": 0}
+
+
+def _ref_disk() -> int:
+    """Highest ref visible on disk: .ref-seq mirror + state file."""
+    hi = 0
+    for p in (CARD_DIR / ".ref-seq", _ref_state_path()):
+        if p is None:
+            continue
+        try:
+            hi = max(hi, int(p.read_text().strip() or 0))
+        except (OSError, ValueError):
+            pass
+    return hi
+
+
+def _ref_floor() -> int:
+    """Committed-card seed, computed once per process (~900 file scans
+    on first call only), then monotonic."""
+    if _ref_seed_hi["n"] is None:
+        _ref_seed_hi["n"] = _ref_seed()
+    return _ref_seed_hi["n"]
+
+
+def _ref_high_water() -> int:
+    """max(committed seed, disk mirrors, this process's own allocations)
+    — never moves backwards, so a git revert of .ref-seq cannot cause
+    ref reuse even when the durable state file is disabled (selftest)."""
+    hi = max(_ref_floor(), _ref_disk(), _ref_hi_mem["n"])
+    _ref_hi_mem["n"] = hi
+    return hi
+
+
+def _ref_store(n: int) -> None:
+    """Persist n to the durable state file AND the .ref-seq mirror.
+    Caller holds the write flock."""
+    _ref_hi_mem["n"] = n
+    sp = _ref_state_path()
+    if sp is not None:
+        try:
+            sp.parent.mkdir(parents=True, exist_ok=True)
+            sp.write_text(f"{n}\n")
+        except OSError:
+            pass
+    try:
+        (CARD_DIR / ".ref-seq").write_text(f"{n}\n")
+    except OSError:
+        pass
+
+
 def alloc_ref(cat: str) -> str:
     """Allocate the next global ref under the caller's write flock."""
-    seq = CARD_DIR / ".ref-seq"
-    if seq.exists():
-        n = int(seq.read_text().strip() or 0)
-    else:
-        n = _ref_seed()
-    n += 1
-    seq.write_text(f"{n}\n")
+    n = _ref_high_water() + 1
+    _ref_store(n)
     return f"{cat}-{n:04d}"
 
 
 def note_ref(ref: str) -> None:
-    """Reserve an explicitly assigned ref in .ref-seq (OPS-1037 collision).
+    """Reserve an explicitly assigned ref (OPS-1037 collision).
 
     do_create only called alloc_ref() for auto-refs, so a card created
     with an explicit ref never advanced the counter: the next auto-ref
@@ -695,12 +768,9 @@ def note_ref(ref: str) -> None:
     the counter to at least their number, never backwards. Caller holds
     the write flock; _queue_commit persists .ref-seq with the card.
     """
-    seq = CARD_DIR / ".ref-seq"
     n = int(str(ref)[4:])  # REF_RE already guaranteed CAT-NNNN
-    cur = (int(seq.read_text().strip() or 0) if seq.exists()
-           else _ref_seed())
-    if n > cur:
-        seq.write_text(f"{n}\n")
+    if n > _ref_high_water():
+        _ref_store(n)
 
 
 def ref_cat(card: dict, body: dict) -> str:
