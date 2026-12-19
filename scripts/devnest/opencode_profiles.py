@@ -1296,8 +1296,15 @@ def cmd_run(args):
     st.setdefault("jobs_completed", {})
     # OPS-2626: envelope stage is a floor — the lane's CURRENT stage
     # (admit decision) owns the quota counter, not env["stage"].
+    # Only executed runs consume quota: provider/routing deaths
+    # (zero-token infra failures, e.g. a budget-capped litellm key)
+    # are excluded from review evidence by lane_gate._executed and
+    # must not burn the stage's job quota either (2026-12-19: five
+    # ADA-key budget-422 deaths consumed the entire S2 quota).
     cur = (pre.get("lane") or {}).get("stage") or env["stage"]
-    st["jobs_completed"][cur] = st["jobs_completed"].get(cur, 0) + 1
+    metric = (run or {}).get("metric") or {}
+    if lane_gate._executed(metric):
+        st["jobs_completed"][cur] = st["jobs_completed"].get(cur, 0) + 1
     lane_gate.save_stage(st)
 
     print(json.dumps({**{k: run[k] for k in
