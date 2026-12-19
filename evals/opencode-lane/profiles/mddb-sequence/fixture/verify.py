@@ -239,15 +239,22 @@ def verify(run_dir):
             # truth exists to compare against, so the check is skipped
             # rather than false-failed.
             if lc.get("total_documents") is not None:
-                extra = st["churn"].get(f"{n}/{cn}/documents", 0.0) \
-                    * (age_min + 2.0) * 1.5
+                rate = st["churn"].get(f"{n}/{cn}/documents", 0.0)
+                if rate > 0:
+                    # bursty drains defeat a single-window rate sample
+                    # (host-logs: ~250/min measured, ~1900/min needed) —
+                    # floor the effective rate at 0.5%/min of live size
+                    rate = max(rate, lc["total_documents"] * 0.005)
+                extra = rate * (age_min + 2.0) * 1.5
                 checks[f"{n}/{cn} documents close"] = _close(
                     ac.get("documents"), lc["total_documents"],
                     TOL["documents_abs"], TOL["documents_pct"],
                     extra=extra)
             if lc.get("embedded_documents") is not None:
-                extra = st["churn"].get(f"{n}/{cn}/embedded", 0.0) \
-                    * (age_min + 2.0) * 1.5
+                rate = st["churn"].get(f"{n}/{cn}/embedded", 0.0)
+                if rate > 0:
+                    rate = max(rate, lc["embedded_documents"] * 0.005)
+                extra = rate * (age_min + 2.0) * 1.5
                 checks[f"{n}/{cn} embedded close"] = _close(
                     ac.get("embedded_documents"),
                     lc["embedded_documents"],
