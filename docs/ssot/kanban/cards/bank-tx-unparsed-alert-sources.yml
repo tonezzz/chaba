@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
-column: doing
-updated: 2026-12-19 09:04
+column: done
+updated: 2026-12-19 09:05
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -170,7 +170,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797645131
   lane: devin
   lane_source: fallback
@@ -183,9 +183,9 @@ action:
     stale_running: 2026-12-19 09:04
   runner: con01
   task_id: 20261219-085422-three-alert-jsonl-sources-on-t
+  verified: true
 claim:
   since: 2026-12-19 08:53
-  session: 20261219-085422-three-alert-jsonl-sources-on-t
 requests:
 - id: txns-schema-has-no-currency-column-and-t-64b431
   ask: 'txns schema has no currency column and the new sources are genuinely multi-currency (KTC card spend: THB+USD+ZAR;
@@ -222,3 +222,7 @@ requests:
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-19 queue
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-085422-three-alert-jsonl-sources-on-t.md
