@@ -22,6 +22,9 @@ playbooks/site.yml        # baseline: packages, security updates, docker check
 playbooks/fleet-repo-sync.yml    # orchestrate git-safe-pull.sh + tool self-heal fleet-wide
 playbooks/host-load-guard.yml    # CPU-job wrapper, slice, thermal gate, alarms, HA telemetry
 playbooks/netdata-alarm-tuning.yml  # hysteresis/duration override for flapping stock netdata alarms (OPS-2224)
+playbooks/netdata-streaming.yml     # per-host stream.conf send-charts-matching (idc03 filtered, rest *)
+playbooks/idc03-gmail-netdata-hygiene.yml  # gmail-netdata-hygiene script+user units on idc03
+playbooks/board-api-devin-cap.yml   # chaba-board-api devin-cap.conf drop-in (cap=host_var, DEV-0096)
 playbooks/ha-dashboard-deploy.yml  # idempotent chaba-admin Hosts view promotion
 playbooks/ada-ocb-audit.yml   # read-only pane surface probe + durable artifact
 playbooks/ada-ocb-verify.yml  # contract gate (producer + consumer), nonzero on drift
