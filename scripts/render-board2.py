@@ -48,7 +48,7 @@ PAGE = r"""<!doctype html>
   <title>Board</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    html { font-size: 18px; }
+    html { font-size: 16px; }
     .bg-bg { background-color: #1a1a2e; }
     .bg-card { background-color: #16213e; }
     .badge { font-size:12px; padding:1px 5px; border-radius:4px; white-space:nowrap; }
@@ -60,15 +60,15 @@ PAGE = r"""<!doctype html>
     @keyframes mvflash { 0%{background:#16457f;border-color:#38bdf8;} 100%{background:transparent;} }
 
     /* ---- Planka-style columns ---- */
-    #board { flex:1; min-width:0; min-height:0; display:flex; gap:10px;
-             padding:10px 12px 12px; overflow-x:auto; }
-    .col { flex:1 1 0; min-width:230px; max-width:420px; display:flex; flex-direction:column;
+    #board { flex:1; min-width:0; min-height:0; display:flex; gap:8px;
+             padding:6px 8px 8px; overflow-x:auto; }
+    .col { flex:1 1 0; min-width:230px; display:flex; flex-direction:column;
            background:#141c33; border:1px solid #232f52; border-radius:10px; min-height:0; }
-    .col-head { display:flex; align-items:center; gap:6px; padding:7px 10px 5px;
+    .col-head { display:flex; align-items:center; gap:6px; padding:6px 8px 4px;
                 font-size:12px; font-weight:600; letter-spacing:.3px; color:#cbd5e1; }
     .col-count { margin-left:auto; font-size:10px; font-weight:600; background:#263356;
                  color:#93c5fd; border-radius:8px; padding:1px 7px; }
-    .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 8px 8px; }
+    .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 6px 6px; }
     .col.drop-hint { border-color:#38bdf8; background:#152238; }
     .col.drop-hint .col-head { color:#7dd3fc; }
     .col-nope { opacity:.35; }
@@ -90,11 +90,11 @@ PAGE = r"""<!doctype html>
 
     /* ---- tight card rows; density via #board class ---- */
     .card { cursor:pointer; border:1px solid #2a3a63; border-radius:7px; background:#1b2745;
-            padding:5px 7px; margin-bottom:5px; }
+            padding:4px 6px; margin-bottom:4px; }
     .card:hover { background:#22315a; }
     .card.dragging { opacity:.4; }
     .card .ttl { font-size:16px; line-height:1.3; }
-    .card .meta { display:flex; align-items:center; gap:4px; margin-top:3px; flex-wrap:wrap; }
+    .card .meta { display:flex; align-items:center; gap:4px; margin-top:2px; flex-wrap:wrap; }
     .card .brief-line { display:none; font-size:13px; color:#94a3b8; margin-top:2px;
                         overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     /* compact: title + affordance chips only */
@@ -115,7 +115,7 @@ PAGE = r"""<!doctype html>
        --rail-w (b2-rail-w). */
     #main { flex:1; min-height:0; display:flex; }
     #rail { flex:0 0 var(--rail-w, 380px); display:flex; flex-direction:column;
-            gap:8px; padding:8px 8px 8px 0; min-height:0; overflow-y:auto; }
+            gap:6px; padding:6px 6px 6px 0; min-height:0; overflow-y:auto; }
     #rail-split { flex:0 0 7px; cursor:col-resize; position:relative; }
     #rail-split::after { content:''; position:absolute; top:0; bottom:0; left:3px;
                          width:2px; background:#232f52; border-radius:1px; }
@@ -123,7 +123,7 @@ PAGE = r"""<!doctype html>
     #rail-backdrop { display:none; }
     .dock { flex:0 0 auto; display:flex; flex-direction:column; min-height:0;
             background:#141c33; border:1px solid #232f52; border-radius:10px; }
-    .dock-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:4px 8px 8px; }
+    .dock-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:4px 6px 6px; }
     .dock.collapsed .dock-body { display:none; }
     .dock.collapsed { flex:0 0 auto; }
     #panel-detail { flex:1 1 0; min-height:130px; }
@@ -180,14 +180,14 @@ PAGE = r"""<!doctype html>
     .zoom-btn:hover { background:#31427a; }
     #density-lbl { font-size:10px; color:#64748b; min-width:52px; text-align:center; }
     #colmenu { position:absolute; top:44px; z-index:70; display:none; background:#16213e;
-               border:1px solid #2f3f6b; border-radius:8px; padding:6px 10px; min-width:130px; }
+               border:1px solid #2f3f6b; border-radius:8px; padding:4px 8px; min-width:130px; }
     #colmenu.open { display:block; }
     #colmenu label { display:flex; align-items:center; gap:7px; font-size:12px;
                      color:#cbd5e1; padding:3px 0; cursor:pointer; white-space:nowrap; }
     #colmenu input { accent-color:#0a84ff; }
     /* ticker = collapsible bottom drawer: .tk-head tab always visible,
        .tk-view scrolls when open; #ticker.tk-shut collapses to the tab */
-    #ticker { display:flex; flex-direction:column; flex:0 0 auto; height:54px;
+    #ticker { display:flex; flex-direction:column; flex:0 0 auto; height:48px;
               background:#0d1b3a; border-top:1px solid #274a8c; }
     #ticker.tk-shut { height:24px; }
     .tk-head { flex:0 0 24px; display:flex; align-items:center; cursor:pointer;
@@ -219,7 +219,7 @@ PAGE = r"""<!doctype html>
   </style>
 </head>
 <body class="bg-bg text-slate-100 min-h-screen flex flex-col" style="height:100vh">
-  <nav class="bg-card border-b border-slate-700 px-4 py-2.5 flex items-center gap-3">
+  <nav class="bg-card border-b border-slate-700 px-3 py-2 flex items-center gap-3">
     <a href="/apps/" class="text-sky-400 hover:text-sky-300">&larr; Apps</a>
     <span class="text-slate-500">|</span>
     <span class="font-semibold">Board</span>
