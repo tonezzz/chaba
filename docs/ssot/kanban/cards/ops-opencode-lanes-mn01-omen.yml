@@ -1,7 +1,7 @@
 id: ops-opencode-lanes-mn01-omen
 title: Enable OPENCODE_LANES=1 on mn01 + tony-omen (free-opencode lane capacity)
 column: doing
-updated: 2026-12-20 03:28
+updated: 2026-12-20 03:37
 brief: 'free-opencode lane spec: mn01/omen pending OPENCODE_LANES=1 enablement (idc02 proven). Each enabled host
   adds a ~$0 drain slot for chore-class cards. Ansible-managed env/unit change per ssot.devnest-lanes.yml.'
 priority: low
@@ -150,6 +150,13 @@ comms:
     job; mn01 lacks litellm secrets + opencode.json + models-sync job (will handle). Note: STAGED_LANE_HOSTS pool
     is compiled {idc02,con01} — OPENCODE_LANES=1 is groundwork; claim capacity also needs pool membership + per-host
     lane stage promotion.'
+- at: 2026-12-20 03:37
+  from: devin
+  text: 'DONE (groundwork): OPENCODE_LANES=1 + OPENCODE_BIN live in runner-agent env on mn01 AND tony-omen (opencode-lane.conf
+    drop-in, runner-lane.yml semantics, host_vars declared). mn01 gaps closed: litellm-chaba.env provisioned+slot-declared,
+    opencode.json created via models-sync --config-seed curated to idc02 enabled-7, new hourly opencode-models-sync
+    job (:53) declared+installed rc=0. omen models-sync already green. Smoke: real opencode run litellm/gemini-3.5-flash-free
+    returned ok on BOTH hosts. C'
 ref: OPS-2741
 spec_verified: '2026-12-19'
 claim:
