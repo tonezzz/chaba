@@ -23,6 +23,7 @@ Stats block contract (per cell):
   per_year_consistency, replicate, survive, multiple_testing_flag
 """
 import csv
+import json
 import math
 import re
 import subprocess
@@ -476,10 +477,272 @@ def parse_factor_test_stdout(text):
     }
 
 
+# ------------------------------------------------- event-study parsers
+#
+# The news-event CAR lane (card lab-news-event-stock-study, register ideas
+# news-event-promoted-car / news-event-chatter-car) evaluates through
+# dedicated market-model machinery, not the builtin signal plugins —
+# these parsers adapt that machinery's machine-readable outputs into the
+# standard stats block so the eval still flows through run_screen.py.
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+FDI_DATA = REPO_ROOT / "experiments" / "fdi-sector-impact" / "data"
+
+
+def _resolve_data_dir(arg):
+    """Parser `arg` (config `output:` or stdout) -> data dir path.
+
+    Empty/None, or a stdout blob (newlines / very long) -> the
+    fdi-sector-impact data dir of THIS checkout. A relative path
+    resolves against the repo root."""
+    s = str(arg or "").strip()
+    if not s or "\n" in s or len(s) > 200:
+        return FDI_DATA
+    p = Path(s)
+    if not p.is_absolute():
+        p = REPO_ROOT / p
+    return p
+
+
+def _binom_z(hits, n):
+    """One-sided z for hits~Bin(n, 0.5) — sign_hit > 50% direction."""
+    if not n:
+        return None
+    return (hits - n / 2.0) / (0.5 * math.sqrt(n))
+
+
+def parse_news_event_es_cells(arg):
+    """news_event_study.py outputs -> stats dict.
+
+    Reads data/news_event_study_{th,us}.csv (event x basket x window
+    CARs with sign_hit vs expected_dir) and emits one cell per
+    market x basket x window — the literal unit of the
+    news-event-promoted-car hypothesis ("sign_hit rate across basket x
+    window cells exceeds 50% once the catalog reaches ~30 events").
+    """
+    d = _resolve_data_dir(arg)
+    cells, unavailable = [], []
+    for mkt in ("th", "us"):
+        path = d / f"news_event_study_{mkt}.csv"
+        if not path.exists():
+            unavailable.append(f"{mkt}: {path} missing")
+            continue
+        groups = {}
+        with open(path, newline="") as f:
+            for r in csv.DictReader(f):
+                sh = (r.get("sign_hit") or "").strip()
+                if sh not in ("0", "1"):
+                    continue
+                key = (r.get("basket"), r.get("window"))
+                groups.setdefault(key, []).append(int(sh))
+        for (basket, window), hits_list in sorted(groups.items()):
+            n = len(hits_list)
+            hits = sum(hits_list)
+            z = _binom_z(hits, n)
+            cell = {
+                "test": f"sign_hit {mkt}/{basket}/{window}",
+                "market": mkt, "basket": basket, "window": window,
+                "n": n,
+                "hit_rate": round(hits / n, 4) if n else None,
+                "sign_hits": hits,
+                "t_stat": round(z, 3) if z is not None else None,
+                "spread": None, "net_spread": None,
+                "per_year_consistency": None, "replicate": None,
+                # cheap-screen grade: n>=10 obs AND one-sided z>=1.5
+                # (mirrors harness |t|>=1.5 survive rule)
+                "survive": bool(n >= 10 and z is not None and z >= 1.5),
+                "multiple_testing_flag":
+                    "news-event-study family — promoted-event sign_hit "
+                    "cells are obs-level not independent; catalog at "
+                    "n~5 events is underpowered by design (hypothesis "
+                    "needs ~30 promoted events)",
+            }
+            cells.append(cell)
+    if not cells:
+        return {"status": "unavailable",
+                "detail": "; ".join(unavailable) or "no sign_hit rows",
+                "cells": [], "summary": {}}
+    survivors = [c for c in cells if c.get("survive")]
+    scored = sum(c["n"] for c in cells)
+    hits = sum(c.get("sign_hits", 0) for c in cells)
+    best = max(cells, key=lambda c: c.get("t_stat") or -9, default=None)
+    return {
+        "status": "ok",
+        "cells": cells,
+        "summary": {
+            "n_cells": len(cells),
+            "n_survivors": len(survivors),
+            "sign_scored_total": scored,
+            "sign_hits_total": hits,
+            "pooled_hit_rate": round(hits / scored, 4) if scored else None,
+            "best": ({k: best.get(k) for k in
+                      ("test", "n", "hit_rate", "t_stat", "survive")}
+                     if best else None),
+        },
+        "detail": ("; ".join(unavailable) if unavailable else ""),
+    }
+
+
+def _corr_cell(name, c):
+    """One correlation dict {n, spearman, spearman_p, ...} -> cell."""
+    n = c.get("n") or 0
+    rho = c.get("spearman")
+    p = c.get("spearman_p")
+    t = None
+    if rho is not None and n and n > 2 and abs(rho) < 1:
+        t = rho * math.sqrt((n - 2) / max(1e-12, 1 - rho * rho))
+    return {
+        "test": name,
+        "n": n,
+        "hit_rate": None,
+        "t_stat": round(t, 3) if t is not None else None,
+        "spearman": rho,
+        "p_value": p,
+        "spread": None, "net_spread": None,
+        "per_year_consistency": None, "replicate": None,
+        "survive": bool(n >= 10 and p is not None and p < 0.10
+                        and t is not None and abs(t) >= 1.5),
+        "multiple_testing_flag":
+            "news-event-study family — correlation cells across "
+            "chatter metrics; apply BH-FDR q=0.10 before claiming",
+    }
+
+
+# Cells that must never survive regardless of stats — semantic
+# disqualifiers identified in docs/reports/2026-12-18-gdelt-backfill-
+# event-news.md, not captured by the numeric gates:
+#   c_informed/pre_n_vs_day0_n  correlates two chatter counts with each
+#     other — not an outcome (CAR) test at all.
+#   d_placebo/pre_n            event-targeted candidate fetches cluster
+#     candidates near event dates by construction, so real events
+#     mechanically "beat" placebo on pre_n — tautological leg; the
+#     CAR-side placebo cells (absCAR_m5_0, car_p20) are the honest tests.
+_NEVER_SURVIVE = {
+    "c_informed/pre_n_vs_day0_n":
+        "chatter-internal correlation, not a CAR/outcome test",
+    "d_placebo/pre_n":
+        "tautological placebo leg (event-targeted fetches cluster near "
+        "event dates) — see 2026-12-18 report",
+}
+
+
+def parse_event_news_study_json(arg):
+    """research/event_news_study.py -> data/event_news_study.json.
+
+    Emits one cell per hypothesis test (a_anticipation correlations,
+    b_momentum drift/sign-agree, c_informed, d_placebo real-vs-placebo,
+    robust_adequate) — the news-event-chatter-car hypothesis unit.
+    """
+    d = _resolve_data_dir(arg)
+    path = d / "event_news_study.json"
+    if not path.exists():
+        return {"status": "unavailable",
+                "detail": f"{path} missing — run "
+                          "research/event_news_study.py first",
+                "cells": [], "summary": {}}
+    try:
+        res = json.loads(path.read_text())
+    except Exception as e:
+        return {"status": "error", "detail": f"bad json: {e}",
+                "cells": [], "summary": {}}
+    hyp = res.get("hypotheses") or {}
+    cells = []
+    for group, tests in hyp.items():
+        if not isinstance(tests, dict):
+            continue
+        for name, val in tests.items():
+            if not isinstance(val, dict):
+                continue
+            cell = None
+            test_id = f"{group}/{name}"
+            if "spearman" in val or "pearson" in val:
+                cell = _corr_cell(test_id, val)
+            elif "binom_p" in val:      # b_momentum.sign_agree_p20
+                n = val.get("n") or 0
+                rate = val.get("rate")
+                p = val.get("binom_p")
+                t = (_binom_z(round((rate or 0) * n), n)
+                     if rate is not None else None)
+                cell = {
+                    "test": test_id,
+                    "n": n, "hit_rate": rate,
+                    "sign_agree": val.get("agree"),
+                    "t_stat": round(t, 3) if t is not None else None,
+                    "p_value": p,
+                    "spread": None, "net_spread": None,
+                    "per_year_consistency": None, "replicate": None,
+                    "survive": bool(n >= 10 and p is not None
+                                    and p < 0.10),
+                    "multiple_testing_flag":
+                        "news-event-study family — sign-agreement "
+                        "binom test; apply BH-FDR before claiming",
+                }
+            elif "boot_p" in val:       # d_placebo plac_cmp cells
+                n = val.get("n_real") or 0
+                p = val.get("boot_p")
+                rm, pm = val.get("real_mean"), val.get("plac_mean")
+                cell = {
+                    "test": test_id,
+                    "n": n, "hit_rate": None,
+                    "real_mean": rm, "plac_mean": pm,
+                    "t_stat": None, "p_value": p,
+                    "spread": (rm - pm
+                               if rm is not None and pm is not None
+                               else None),
+                    "net_spread": None,
+                    "per_year_consistency": None, "replicate": None,
+                    "survive": bool(p is not None and p < 0.10
+                                    and rm is not None and pm is not None
+                                    and rm > pm),
+                    "multiple_testing_flag":
+                        "news-event-study family — placebo bootstrap "
+                        "cells; real>plac direction per study verdict "
+                        "logic",
+                }
+            elif "mean_absCAR_m5_0" in val:   # c_informed sub-groups
+                cell = {
+                    "test": test_id,
+                    "n": val.get("n"), "hit_rate": None,
+                    "mean_absCAR_m5_0": val.get("mean_absCAR_m5_0"),
+                    "t_stat": None, "p_value": None,
+                    "spread": None, "net_spread": None,
+                    "per_year_consistency": None, "replicate": None,
+                    "survive": False,
+                    "multiple_testing_flag":
+                        "informational subgroup mean — not a test",
+                }
+            if cell is not None:
+                why = _NEVER_SURVIVE.get(test_id)
+                if why:
+                    cell["survive"] = False
+                    cell["multiple_testing_flag"] += f"; DISQUALIFIED: {why}"
+                cells.append(cell)
+    if not cells:
+        return {"status": "unavailable",
+                "detail": "event_news_study.json has no hypothesis "
+                          "cells (n_scored too small?)",
+                "cells": [], "summary": {}}
+    survivors = [c for c in cells if c.get("survive")]
+    return {
+        "status": "ok",
+        "cells": cells,
+        "summary": {
+            "n_cells": len(cells),
+            "n_survivors": len(survivors),
+            "n_scored": res.get("n_scored"),
+            "n_events_matched": res.get("n_events_matched"),
+            "verdict": res.get("verdict"),
+        },
+        "detail": "",
+    }
+
+
 SUBPROCESS_PARSERS = {
     "signal_screen_grid": parse_signal_screen_grid,
     "regime_calendar_grid": parse_regime_calendar_grid,
     "factor_test_stdout": parse_factor_test_stdout,
+    "news_event_es_cells": parse_news_event_es_cells,
+    "event_news_study_json": parse_event_news_study_json,
 }
 
 
@@ -487,21 +750,32 @@ def plugin_subprocess(cfg, ctx):
     """Wrap an existing research script.
 
     params:
-      command: argv list — {data} and {tmp} placeholders expanded
+      command: argv list — {data}, {tmp}, {repo}, {lab} placeholders
+               expanded ({repo}=checkout root, {lab}=gold-lab dir)
       parser:  key into SUBPROCESS_PARSERS
       output:  file the command writes for grid parsers (default: pass
-               stdout to *_stdout parsers)
-      cwd:     working dir (default: lab dir)
+               stdout to *_stdout parsers); also resolved as the data
+               dir hint for the event-study parsers
+      cwd:     working dir (default: lab dir; {repo}/{lab} expanded)
       timeout: seconds (default 600)
     """
     p = cfg.get("params") or {}
-    cmd = [str(x).replace("{data}", str(ctx["data_dir"]))
-           .replace("{tmp}", str(ctx["tmp_dir"]))
+    repl = {"{data}": str(ctx["data_dir"]),
+            "{tmp}": str(ctx["tmp_dir"]),
+            "{repo}": str(ctx["repo"]),
+            "{lab}": str(ctx["lab_dir"])}
+    cmd = [str(x).replace("{data}", repl["{data}"])
+           .replace("{tmp}", repl["{tmp}"])
+           .replace("{repo}", repl["{repo}"])
+           .replace("{lab}", repl["{lab}"])
            for x in p.get("command") or []]
     if not cmd:
         return {"status": "error", "detail": "no command",
                 "cells": [], "summary": {}}
-    cwd = Path(p.get("cwd") or ctx["lab_dir"])
+    cwd_s = str(p.get("cwd") or ctx["lab_dir"])
+    for k, v in repl.items():
+        cwd_s = cwd_s.replace(k, v)
+    cwd = Path(cwd_s)
     parser_name = p.get("parser")
     try:
         r = _run_cmd(cmd, cwd=cwd, timeout=int(p.get("timeout", 600)))
