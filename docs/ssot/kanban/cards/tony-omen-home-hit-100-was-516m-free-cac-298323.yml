@@ -1,7 +1,7 @@
 id: tony-omen-home-hit-100-was-516m-free-cac-298323
 title: tony-omen /home hit 100% (was 516M free) — caches cleaned, still needs Tony physical cleanup
 column: backlog
-updated: 2026-12-19 22:33
+updated: 2026-12-19 22:35
 brief: disk-auto-tony-omen-home sat in review while /home filled to 100% (516M free at 2026-12-19 ~22:20 ICT). Devin
   dispatch cleaned the rebuildable uv cache (~50G) as emergency relief; the remaining 348G is Tony's data (CascadeProjects
   174G, model-bench 34G, .venvs 24G, var/cache/devnest ltx-mlx model 24G) — needs his hands/decisions.
@@ -64,6 +64,12 @@ comms:
     WT_GC_SAFE_ONLY=1 removed ~16 merged-clean dispatch worktrees ~100G (the real whale — CascadeProjects held ~100G
     of stale dispatch-wt dirs). uv cache clean FAILED: lock held forever by `uv run openjev serve` daemons (PID
     3330/3384 since Dec-6, ports 8777/8778) — disk-remediat'
+- at: 2026-12-19 22:35
+  from: devin
+  text: 'follow-up filed: OPS-2775 uv-cache-un-collectable — the +7.6G/day uv grower is structural (openjev `uv
+    run` daemons pin .lock forever; disk-remediate T1 uv purge silently no-ops). Also noted: dispatch-wt-clean.timer
+    on tony_omen is weekly-Sun while omen churned ~100G of worktrees in ~2 weeks — idc02 already runs it daily for
+    the same reason (17G/day churn); consider bumping omen to daily cadence in ssot.jobs.yml.'
 spec_verified: '2026-12-19'
 requests:
 - id: tony-omen-home-hit-100-516m-free-i-clean-f66723
