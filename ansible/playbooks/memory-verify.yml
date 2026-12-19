@@ -187,6 +187,16 @@
           {{ recall_artifacts_probe.stdout | default('{}', true) | from_json }}
       tags: [collect]
 
+    - name: Ensure collect directory exists on the controller
+      ansible.builtin.file:
+        path: >-
+          {{ lookup('ansible.builtin.env', 'HOME') }}/.local/share/chaba/recall/verify-collect/{{ inventory_hostname }}
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      become: false
+      tags: [collect]
+
     - name: Write collected artifacts on the controller
       ansible.builtin.copy:
         content: "{{ item.value }}"
