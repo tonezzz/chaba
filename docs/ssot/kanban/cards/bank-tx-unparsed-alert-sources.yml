@@ -1,7 +1,7 @@
 id: bank-tx-unparsed-alert-sources
 title: 'bank-tx: parsers for unharvested alert sources (KTC card spend, PayPal, KAsset funds)'
 column: doing
-updated: 2026-12-19 08:56
+updated: 2026-12-19 09:04
 priority: medium
 spec: 'Three alert jsonl sources on tony-dell:~/bank-alerts/ fall through to the generic parser and yield ~zero
   structured rows. Add dedicated parsers in scripts/ops/bank-tx-index.py following the parse_kbank_modern_alert
@@ -164,6 +164,10 @@ comms:
     AND the alert-parser tests (ktc/paypal/kasset/dispatch). bank-tx-index.py auto-merged clean: stmt parsers chained
     in main(), alert parsers in parse_alerts(), currency column + guarded ALTER + dedupe prefixes intact (Tony-approved
     schema option). pytest tests/ops/test_bank_t'
+- at: 2026-12-19 09:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-085422-three-alert-jsonl-sources-on-t no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -176,6 +180,7 @@ action:
     Consumed 2min 19.623s CPU time over 14min 11.293s wall clock time, 1.2G memory peak, 317.3M memory swap peak.'
   sweep:
     conflict_sig: 9140c0f208a7|tests/ops/test_bank_tx_index.py
+    stale_running: 2026-12-19 09:04
   runner: con01
   task_id: 20261219-085422-three-alert-jsonl-sources-on-t
 claim:
