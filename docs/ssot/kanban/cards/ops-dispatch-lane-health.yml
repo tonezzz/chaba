@@ -1,0 +1,47 @@
+id: ops-dispatch-lane-health
+title: 'Dispatch lane-health: auto-fallback when staged envelope executor/host unserved >30min (OPS-0138 stall class)'
+column: backlog
+updated: 2026-12-19 09:16
+brief: OPS-0138 queued ~1h on unserved opencode/idc02 envelope; OPS-0133 classified manual skipped queue. Two manual
+  unstick interventions in one evening. Add stall detection + executor fallback.
+priority: medium
+tags:
+- ops,dispatch
+spec: 'Evidence (chat 2026-12-19): OPS-0138 staged lane_envelope executor=opencode host=idc02 sat queued ~1h unclaimed
+  (opencode lane unserved); OPS-0133 classifier returned manual -> queue skipped entirely; both needed manual card-set/POST
+  /action intervention.
+
+
+  BUILD (in scripts/board/):
+
+  1. Stall detector in kanban-dispatch tick: queued card with staged lane_envelope whose target host+executor hasn''t
+  claimed within N min (default 30, env-tunable) -> log + comm ''lane stall: envelope X unserved''.
+
+  2. Fallback: on stall, re-resolve via existing fallback path (dr.lane_envelope_fallback or executor=devin pin)
+  ONCE per card per stall-epoch; if fallback also stalls, park with comm (don''t loop). Respect existing guards:
+  _refuse_human_queue, attempt caps, frozen routing on running cards.
+
+  3. Classifier-manual escape: card created with --set queue=true that lands action.status=idle/manual -> after
+  M min still unqueued, auto do=queue once (human queue refusal still respected).
+
+  4. Tests: extend tests/board/ dispatch tests — stall->fallback->claim path; no infinite re-arm; respects caps.
+
+  5. Docs: short note in docs/kb or AGENTS-adjacent dispatch section.
+
+
+  Done-when: simulated stalled envelope falls back and claims; real OPS-0138-class scenario covered in test; no
+  regression in existing dispatch tests (run tests/board/test_dispatch*.py + test_claim_order.py).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797646591
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-19 09:16
+  from: chaba
+  text: classified as devin (fallback conf 0.48)
+- at: 2026-12-19 09:16
+  from: tony
+  text: card captured via board-api
+ref: OPS-1736
