@@ -1,7 +1,7 @@
 id: tony-omen-hard-down-2026-12-19-diagnose-866ee0
 title: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
 column: doing
-updated: 2026-12-19 15:04
+updated: 2026-12-19 15:08
 priority: high
 tags:
 - fleet
@@ -121,6 +121,10 @@ comms:
     wlo1 d0:57:7b:ea:6a:3c -> ansible host_vars wake_on_lan block; NM wake-on-lan=magic set on eno1 + TONY-WIFI_5G
     profiles, ethtool already showed Wake-on:g. BIOS WoL still needs physical check. (3) fleet-vitals did NOT fire
     — host-vitals only runs inside daily 07:35 chaba'
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-145854-incident-2026-12-19-12-45-07-t no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -132,6 +136,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261219-145854-incident-2026-12-19-12-45-07-t
+  sweep:
+    stale_running: 2026-12-19 15:08
 claim:
   since: 2026-12-19 14:58
   session: 20261219-145854-incident-2026-12-19-12-45-07-t
