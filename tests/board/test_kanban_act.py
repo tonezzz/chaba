@@ -166,5 +166,85 @@ class TestGitMerged(unittest.TestCase):
             self.assertFalse(ka.check_git_merged(bad, {}), bad)
 
 
+class TestJobGreen(unittest.TestCase):
+    """job_green:<job>@<host>[:N] — kanban-review-heap-auto-triage.
+    jobruns.fetch_runs is stubbed; is_failure/_parse_ts come from the
+    real scripts/lib/jobruns.py so verdict semantics stay honest."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        jr_spec = importlib.util.spec_from_file_location(
+            "jobruns", REPO / "scripts" / "lib" / "jobruns.py")
+        cls.jr = importlib.util.module_from_spec(jr_spec)
+        jr_spec.loader.exec_module(cls.jr)
+
+    def setUp(self):
+        self._old_jr, self._old_tried = ka._JR, ka._JR_TRIED
+        self.runs = []
+        outer = self
+
+        class _Fake:
+            @staticmethod
+            def fetch_runs(**kw):
+                outer.last_kwargs = kw
+                return list(outer.runs)
+            is_failure = staticmethod(TestJobGreen.jr.is_failure)
+            _parse_ts = staticmethod(TestJobGreen.jr._parse_ts)
+
+        ka._JR, ka._JR_TRIED = _Fake, True
+
+    def tearDown(self):
+        ka._JR, ka._JR_TRIED = self._old_jr, self._old_tried
+
+    def _env(self, rc=0, sr="success", ts=None):
+        return {"kind": "job-run", "job_id": "j1", "host": "h1",
+                "unit": "j1.timer", "rc": rc, "service_result": sr,
+                "ts_end": ts or "2026-12-19T10:00:00+00:00"}
+
+    def _green_runs(self, n=4, step_h=24):
+        base = ka.datetime.now(ka.timezone.utc)
+        return [self._env(ts=(base - ka.timedelta(hours=step_h * (n - i)))
+                          .isoformat(timespec="seconds"))
+                for i in range(n)]
+
+    def test_all_green_recent_passes(self):
+        self.runs = self._green_runs()
+        self.assertTrue(ka.check_job_green("j1@h1", {}))
+        self.assertEqual(self.last_kwargs["job_id"], "j1")
+        self.assertEqual(self.last_kwargs["host"], "h1")
+
+    def test_failure_in_tail_fails(self):
+        runs = self._green_runs()
+        runs[-2] = self._env(rc=1, ts=runs[-2]["ts_end"])
+        self.runs = runs
+        self.assertFalse(ka.check_job_green("j1@h1", {}))
+
+    def test_bad_service_result_fails(self):
+        runs = self._green_runs()
+        runs[-1] = self._env(sr="timeout", ts=runs[-1]["ts_end"])
+        self.runs = runs
+        self.assertFalse(ka.check_job_green("j1@h1", {}))
+
+    def test_too_few_runs_fails(self):
+        self.runs = self._green_runs(n=2)
+        self.assertFalse(ka.check_job_green("j1@h1:3", {}))
+
+    def test_stale_newest_fails(self):
+        # 40d cadence: median gap 40d -> freshness bound caps at 30d,
+        # newest run 40d old -> silence is not green
+        base = ka.datetime.now(ka.timezone.utc)
+        self.runs = [self._env(ts=(base - ka.timedelta(days=40 * (i + 1)))
+                               .isoformat(timespec="seconds"))
+                     for i in range(4)]
+        self.assertFalse(ka.check_job_green("j1@h1", {}))
+
+    def test_n_arg_and_bad_args(self):
+        self.runs = self._green_runs(n=5)
+        self.assertTrue(ka.check_job_green("j1@h1:2", {}))
+        for bad in ("", "j1", "@h1", "j1@"):
+            self.assertFalse(ka.check_job_green(bad, {}), bad)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,88 @@
+job: review-heap-auto-triage
+title: >-
+  Review-column auto-triage — machine-filed alert cards self-close,
+  converge digests batch to one fleet card, disk/drive alerts get an
+  ops-disk surface (card kanban-review-heap-auto-triage, KNB-2760)
+date: 2026-12-19
+domain: board
+card: kanban-review-heap-auto-triage
+summary: >-
+  The review column was ~90 cards of which ~60 were machine-filed
+  alerts that never needed human judgment: 16 jobrun-regress, 8
+  converge-digest (one per host per run), 8 job-chronic pins, 7
+  runner-auto, 4 job-auto-health blobs, 3 disk-auto, 2 deploymap-auto,
+  1 hw-auto drive alert. Three producer-side mechanisms now keep the
+  column honest: (1) a new bounded auto_done_when check kind
+  job_green:<job>@<host>[:N] in kanban-act — the last N run envelopes
+  on the MDDB job-runs plane must all be non-failure AND the newest
+  run fresh relative to the job's own cadence (median inter-run gap,
+  bound min(max(3x median, 2d), 30d)); silence fails closed so a dead
+  job never auto-closes. Producers stamp autonomy:t2 +
+  auto_done_when:[job_green:...] at card creation: job-run-distill
+  (jobrun-regress-*) and job-health-sweep chronic pins
+  (job-chronic-*, real job ids only — unit:/sweep: pseudo-keys keep
+  the producer unpin path). job-auto-health-<host> blob cards span
+  many jobs so no single job_green expresses them; the sweep already
+  auto-closes them when all-clear. (2) converge-check.py now files ONE
+  standing card converge-digest-fleet instead of converge-digest-<host>
+  per host per run — per-host drift/apply/consult comments are
+  deferred into an outbox flushed after the auto-apply/consult phases
+  (which mutate the pending set), host signatures still gate digest
+  re-posts, one fleet heartbeat covers 'still pending' daily, the card
+  closes when the whole fleet converges, and retire_legacy_cards()
+  closes leftover per-host cards each run. (3) disk-trend-watch +
+  hw-census-watch stamp tags:[ops-disk] and render-board2.py surfaces
+  disk-auto-*/hw-auto-*/ops-disk-tagged cards in their own 'ops-disk'
+  group (open by default) ahead of the collapsed automation box;
+  AUTO_RE was extended to actually catch hw-auto-, job-chronic-,
+  jobrun-regress-, deploymap-auto-, backup-auto- (previously only
+  cms|logs|gev|vcast|disk|runner|audit|cast|eye|job -auto- prefixes +
+  -auto-health$ + timer-alert- matched). board-api /card now accepts
+  auto_done_when (list or scalar, <=10 exprs <=160 chars) + autonomy
+  (t1|t2|t3) at create, and /card-set admits both as meta keys on ANY
+  card (no dispatch action required) so producers can stamp existing
+  cards — applied like spec_verified, empty clears.
+changes:
+  - >-
+    scripts/ada/kanban-act.py — job_green check kind + lazy
+    scripts/lib/jobruns.py import (fetch_runs/is_failure/_parse_ts);
+    fails closed on missing module, <N runs, any failure in tail, or
+    stale newest run.
+  - >-
+    scripts/board/board-api.py — /card create admits auto_done_when
+    (normalized list) + autonomy; /card-set meta_keys extended.
+  - >-
+    scripts/ops/job-run-distill.py — jobrun-regress cards stamp
+    autonomy:t2 + auto_done_when job_green:<jid>@<host>.
+  - >-
+    scripts/ops/job-health-sweep.py — chronic pin cards stamp
+    autonomy:t2 + job_green for real job keys.
+  - >-
+    scripts/ops/converge-check.py — per-host converge-digest-<host>
+    cards replaced by single converge-digest-fleet card; deferred
+    outbox flush, fleet heartbeat, legacy-card retirement.
+  - >-
+    scripts/ada/disk-trend-watch.py + scripts/ada/hw-census-watch.py —
+    alert cards carry tags:[ops-disk].
+  - >-
+    scripts/render-board2.py — AUTO_RE widened; ops-disk group
+    (OPS_DISK_RE / tag match) rendered open-by-default before the
+    automation box.
+  - >-
+    tests/board/test_kanban_act.py — TestJobGreen covers green/fail/
+    stale/arity paths with stubbed fetch_runs.
+  - >-
+    docs/ssot/templates/card.yml + docs/ssot/infrastructure/
+    ssot.jobs.yml — job_green vocabulary documented.
+deploy_note: >-
+  Producers run from each host's exec checkout — changes take effect
+  via merge -> chaba-repo-sync (hourly; 15-min on idc03/dell). Until
+  then old-format cards keep working (no auto_done_when = kanban-act
+  skips; converge-check still files per-host cards until synced).
+  Backfill stamps live cards via POST /card-set {set:{autonomy,
+  auto_done_when}} — needs the merged board-api on idc03 first.
+verify: >-
+  python3 -m pytest tests/board/test_kanban_act.py
+  tests/ops/test_converge_check.py tests/ops/test_job_health_sweep.py
+  tests/board/test_board_api_mutations.py — all pass; review column
+  shrinks as producers redeploy and kanban-act closes green cards.
