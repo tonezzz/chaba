@@ -25,13 +25,21 @@ version: 1
 # say why in `note:`). Do NOT invent slugs ad hoc on cards.
 
 config:
-  last_updated: "2026-12-19"
+  last_updated: "2026-12-20"
   maintainer: tony
   status: active
   # Burn-in ladder (card spec): unknown programs and missing epics are
   # WARNINGS while the seed settles; flip to "error" ~2 weeks after the
   # seed merges once the violation baseline is clean. `column` is
   # already error — live vocab is fully codified and clean today.
+  # flip_after is the enforced deadline (card kanban-lint-flip-deadline,
+  # 2026-12-20): once today passes it, ssot-validate-all promotes warn
+  # to error for the gated rules (program, ref_unique) — warnings
+  # normalize and get ignored, so the flip is code, not memory. If
+  # violations remain at flip time, EXTEND flip_after with a comment
+  # here explaining why — never let CI go red. epic/spec_freshness are
+  # outside the flip set (spec_freshness carries a large legacy
+  # baseline; its burn-down is a separate track).
   lint:
     column: error          # card column must be in the ssot.kanban.yml enum
     program: warn          # program must be absent or registered here
@@ -41,6 +49,7 @@ config:
                            # dups are immutable history — silent
                            # (card kanban-ref-duplicate-burndown)
     spec_freshness: warn   # spec/brief citing live infra needs fresh spec_verified
+    flip_after: "2026-12-26"  # burn-in deadline — see comment above
   spec_freshness_days: 90  # spec_verified older than this + infra refs -> warn
 
 programs:
