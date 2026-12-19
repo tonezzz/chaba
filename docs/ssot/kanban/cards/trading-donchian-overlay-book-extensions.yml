@@ -1,0 +1,33 @@
+id: trading-donchian-overlay-book-extensions
+title: Donchian trend gate extended to other books — VI-TH, gold, sector-mom12-ls
+column: backlog
+updated: 2026-12-19 18:30
+brief: 'Follow-on to OPS-2708: the idx-set100 Donchian flat-gate was the only winning overlay (kept 72-81% return,
+  maxDD -14..-17pp on sector-mom12). Tony directive 2026-12-19 ''all candidates'': test the same gate pattern on
+  the other incubate/candidate books where a daily trend signal exists.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- research
+spec: "VARIANTS (register in strategy-registry.json BEFORE scoring; increment trials from 1159 per scored parameterization):\n
+  \ X1 sector-mom12-ls: same idx-set100 Donchian gate applied to the LS variant book (v2 ledger exists — set-sector-paper
+  lsv2). Does the gate help or hurt the dollar-neutral expression?\n  X2 VI-TH quality-value book: gate = trend
+  state AT each quarterly rebalance ( Donchian position on idx-set100 or the book's own NAV series — pick ONE, declare
+  it) — flat-skip or reduce size in downtrend regimes vs always-invested baseline. Quarterly frequency means few
+  observations — report honestly, this is regime-conditioning evidence not timing alpha.\n  X3 gold book (experiments/gold-thb-usd-causality
+  paper_trade.py / gold strategy): Donchian gate on xau_thb or GC=F daily — flat when close < n120-low20 exit. Compare
+  vs existing MTF overlay + vol-gated variants already scored; the mtf trend overlay precedent showed edge concentrates
+  counter-trend at extremes — test BOTH directions honestly (gate-long-only AND gate-as-overlay-on-existing-signals).\nCONTRACT:
+  same honesty stack — PIT where applicable, realistic costs per asset class (VI 0.4% RT, gold measured ~0.12% RT,
+  SET 0.15%/side), split-half, NW-t, DSR vs trials, window caps per each book's own scored window.\nDATA: donchian_overlay_eval.py
+  + regime_overlay_eval.py + live/paper_trade.py machinery; gold data in gold-thb-usd-causality/data; run on exec
+  checkout with data.\nDELIVERABLE: docs/reports/trading-strategy-eval/donchian-overlay-ext-<date>.{md,json} + registry
+  updates + verdicts. If a gate survives on a book, note the combined-book natural-next-experiment (like ord100+dual-mom
+  precedent) but do NOT build combos here.\nDone-when: all 3 variants scored, trials reconciled, verdicts recorded.
+  Research-only."
+ref: OPS-2724
+comms:
+- at: 2026-12-19 18:30
+  from: tony
+  text: card captured via board-api
