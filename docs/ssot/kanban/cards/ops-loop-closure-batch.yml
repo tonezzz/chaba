@@ -1,0 +1,57 @@
+id: ops-loop-closure-batch
+title: 'Loop-closure batch: auto-arm follow-up cards + coverage digest line + classifier kw precision'
+column: backlog
+updated: 2026-12-19 18:45
+brief: 'Three small ''close the loop'' fixes: (1) auto-filed follow-up cards must be armed or flagged needs-queue
+  (OPS-2688 sat unarmed in backlog); (2) event-coverage counts into nightly digest so untested classes surface without
+  asking; (3) classify_lane ''buy''->manual false-positive on ''gold-buying'' — add context/exemption for lab/research-tagged
+  cards.'
+priority: medium
+tags:
+- ops,kanban,dispatch,classifier,coverage
+spec: 'Tony-approved batch (chat 2026-12-19). Three related loop-closure fixes, one dispatch:
+
+
+  FIX 1 — AUTO-ARM FOLLOW-UPS: cards created by dispatches/automation as follow-ups (e.g. lab-anomaly-survivor-validation
+  filed lab-set-52w-high-paper) landed in backlog with NO action.status — invisible to kanban-dispatch until a human
+  noticed. Options (pick simplest that fits existing doors): (a) /card create defaults queue=true when the caller
+  is a dispatch/automation context, or (b) auto-filed cards get awaiting_action:''needs-queue'' + a comm so the
+  board surfaces them, or (c) merge-sweep/digest nags on backlog cards >24h with spec but no action. Implement ONE,
+  document choice. Do NOT auto-queue cards that lack spec: (the specless-queue guard already exists — reuse it).
+
+
+  FIX 2 — COVERAGE DIGEST LINE: scripts/event-coverage.py generates docs/ssot/generated/event-coverage.yml on demand
+  but nothing pushes it. Add coverage counts (untested / cataloged-not-studied / harvested / verdict-split) as a
+  standing section in the nightly delivery digest (scripts/report-delivery-digest.py output or its CMS page) — one
+  table, regenerated nightly. Reuse the generator; don''t duplicate logic.
+
+
+  FIX 3 — CLASSIFIER KW PRECISION: classify_lane in dispatch_repos.py flags bare ''buy'' -> manual conf 1.00; false-positived
+  on ''central-bank gold-BUYING'' in lab-fx-intervention-gold-politics spec (comm documented on OPS-2691). Fix:
+  word-boundary matching + context requirement for spend-lane keywords, AND/OR exempt cards tagged lab|research|event-study|anomaly
+  from manual/spend lanes (a research card can''t spend). Add regression test replaying the gold-buying spec ->
+  must NOT classify manual. Check other kw lists for same substring hazard (buyback, ''sell'', ''pay'', ''order'').
+
+
+  Done-when: all three fixes landed with tests where the file has them; OPS-2688-class gap can''t recur silently;
+  digest shows coverage section; classifier regression test passes; docs/kb note if behavior contract changes.
+
+
+  Constraints: board-api.py/dispatch_repos.py — run existing selftest (board-api has inline asserts ~line 10938);
+  user is ACTIVELY editing board-api.py (spec_verified door just landed) — rebase carefully, do not revert their
+  changes; card mutations via board-api not file edits.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797680758
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-19 18:45
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-19 18:45
+  from: tony
+  text: card captured via board-api
+ref: OPS-2729
