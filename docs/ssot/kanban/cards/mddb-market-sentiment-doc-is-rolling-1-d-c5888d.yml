@@ -1,7 +1,7 @@
 id: mddb-market-sentiment-doc-is-rolling-1-d-c5888d
 title: MDDB market-sentiment doc is rolling 1-day snapshot — no history survives
 column: doing
-updated: 2026-12-20 03:04
+updated: 2026-12-20 03:13
 brief: 'Verified 2026-12-19: news_sentiment.py publish_sentiment() upserts a single doc ada-cms-automation/market-sentiment
   holding ONLY the latest day per asset (merge preserves other assets for subset runs, not history). If local CSVs
   are lost/reset (repo-sync WIP churn, host loss), sentiment history is unrecoverable server-side. Weakpoint W4
@@ -183,6 +183,13 @@ comms:
     cards are fed by `ansible-audit-board.timer` on idc02 (da; Timer-alert cards citing a single past run often
     mask a *recurring* failure — ch; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the
     hos; "Ledger absent on host X" claims need the canonical-home map '
+- at: 2026-12-20 03:13
+  from: devin
+  text: 'dispatch wt-20261220-030428: implemented per-date history docs market-sentiment-YYYY-MM-DD (collection
+    ada-cms-automation, meta history_date/kind=sentiment-history/series=market-sentiment) written alongside the
+    unchanged rolling doc; subset runs mark partial:true and record only scored assets. Unit tests updated+passing
+    (12). Live MDDB roundtrip currently blocked: mddb-cms :11027 add+search timing out (embed-wedge incident class,
+    watchdog owns recovery).'
 action:
   type: dispatch
   status: running
