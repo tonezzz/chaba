@@ -1,0 +1,33 @@
+id: kanban-cms-attention-rollup-render-fixes
+title: kanban-cms.py render fixes — attention rollup, epic rows, truncation labels (dev-kanban page misleading)
+column: backlog
+updated: 2026-12-19 10:25
+brief: 'Audit docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md (PR #379) found the dev-kanban CMS page structurally
+  misleading: attention queue undercounted ~5x because program: cards bypass column sections. Fix the renderer,
+  not the data.'
+priority: medium
+tags:
+- cms
+- kanban
+- board
+- page
+spec: 'Fix scripts/ada/kanban-cms.py render() per audit findings. REQUIRED: (1) Attention rollup — add a section
+  (or rework Needs attention) that counts ALL review-column cards including program-routed ones, e.g. show total
+  + per-program breakdown; a reader must see the true attention surface (~66 not 13). (2) Render program epic cards
+  ({program}-program) as rows — they are real backlog items currently invisible. (3) Label truncation honestly:
+  Done (15 of 726), Backlog (N of M) style. RECOMMENDED: (4) normalize program-slug values leaking into titles (edge-exhaust-program
+  as a program name); (5) freshness line — show render timestamp + card count source explicitly (already have updated
+  meta; surface it in-page); (6) consider a queued/dispatching indicator since action.status=queued cards sit in
+  backlog column and look idle. Constraints: page contract in ssot.cms.yml unchanged (kind=page domain=dev status=active);
+  keep hash-gated publish; verify by running kanban-cms.py --check locally and diffing section counts vs live board
+  numbers in the audit report. DONE WHEN: --check output shows attention count ~= live review total, epic rows present,
+  labels carry of-N form; PR merged; next publish reflects it (hash changes -> auto republish).'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: KNB-1749
+comms:
+- at: 2026-12-19 10:25
+  from: devin
+  text: card captured via board-api
