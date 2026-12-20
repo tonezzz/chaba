@@ -1,7 +1,7 @@
 id: conformance-openrouter-keys-hosts-all
 title: audit-openrouter-keys.yml targets hosts:all — violates ansible target_policy
 column: doing
-updated: 2026-12-20 21:56
+updated: 2026-12-20 21:58
 brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/audit-openrouter-keys.yml uses
   hosts: all, which includes the disabled group (retired idc01) and kk-mac (ssh disabled) — unreachable noise on
   every run and a breach of ssot.ansible-change-procedure target_policy (always --limit or an explicit inventory
@@ -107,6 +107,11 @@ comms:
 - at: 2026-12-20 21:56
   from: devin
   text: 'started: adding secrets_audit inventory group + retargeting playbook hosts: (option a)'
+- at: 2026-12-20 21:58
+  from: devin
+  text: 'done: added secrets_audit group (7 enabled Linux hosts) to inventory, retargeted playbook hosts: secrets_audit;
+    syntax-check clean, --check --limit tony-dell rc=0; verdict file updated to conformant. Commit e3a68a0589e on
+    dispatch branch. Outcome doc: dispatch-outcome-25691220-215548-in-ansible-playbooks-audit-ope.md'
 ref: AUD-2885
 claim:
   since: 2026-12-20 21:55
