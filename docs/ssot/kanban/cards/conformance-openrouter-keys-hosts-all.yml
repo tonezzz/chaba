@@ -1,0 +1,72 @@
+id: conformance-openrouter-keys-hosts-all
+title: audit-openrouter-keys.yml targets hosts:all — violates ansible target_policy
+column: backlog
+updated: 2026-12-20 21:41
+brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/audit-openrouter-keys.yml uses
+  hosts: all, which includes the disabled group (retired idc01) and kk-mac (ssh disabled) — unreachable noise on
+  every run and a breach of ssot.ansible-change-procedure target_policy (always --limit or an explicit inventory
+  group; never a blanket all: run).'
+priority: low
+program: chaba-ci
+tags:
+- conformance
+- ansible
+- audit
+spec: 'In ansible/playbooks/audit-openrouter-keys.yml change `hosts: all` to an explicit enabled-hosts group. Options:
+  (a) add a new inventory group e.g. `secrets_audit` listing enabled Linux hosts that carry ~/.config/secrets env
+  files (tony-dell, tony-omen, idc02, idc03, con01, mn01, tony-macbook) and target it; (b) target `hosts: all:!disabled:!kk-mac`
+  inline. Prefer (a) — matches the inventory convention of named scoped groups. Verify with ansible-playbook --syntax-check
+  and a --check --limit run from tony-dell. Verdict file: docs/reports/conformance/verdicts/ansible-playbooks-audit-openrouter-keys-yml.json'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797777683
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-20 21:41
+  from: chaba
+  text: classified as free_lane (kw:audit-ro conf 1.00)
+- at: 2026-12-20 21:41
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-20 21:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'spec-refs: 9 refs — 8 ok, 1 stale, 0 missing (declared-truth corpus) [STALE] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares idc01, inventory,
+    retired, unreachable)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares enabled, group, linux,
+    mac, ssh)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares noise, violate)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''efficient-queue-planning-standard'' (backlog/failed shares inline,
+    mac)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares blanket)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares openrouter)'
+ref: AUD-2885
