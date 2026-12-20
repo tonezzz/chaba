@@ -1,7 +1,7 @@
 id: conformance-gmail-netdata-hygiene-apply-gate
 title: idc03-gmail-netdata-hygiene.yml apply gate lacks card_id assert; copies ungated
-column: backlog
-updated: 2026-12-20 21:50
+column: doing
+updated: 2026-12-20 21:59
 brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/idc03-gmail-netdata-hygiene.yml
   diverges from the ssot.ansible-change-procedure gated-apply contract. (1) The apply var is gmail_hygiene_apply,
   not the <playbook>_approved convention, and no card_id/card_ref assert exists even though usage passes -e card_id=<card>
@@ -22,10 +22,13 @@ spec: 'Fix ansible/playbooks/idc03-gmail-netdata-hygiene.yml to match the gated-
   Verdict file: docs/reports/conformance/verdicts/ansible-playbooks-idc03-gmail-netdata-hygiene-yml.json'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797777690
   lane: devin
   lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-20 21:41
   from: chaba
@@ -88,4 +91,9 @@ comms:
 - at: 2026-12-20 21:50
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:59
+  from: idc02
+  text: claimed
 ref: AUD-2886
+claim:
+  since: 2026-12-20 21:59
