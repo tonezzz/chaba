@@ -1,0 +1,73 @@
+id: conformance-gmail-netdata-hygiene-apply-gate
+title: idc03-gmail-netdata-hygiene.yml apply gate lacks card_id assert; copies ungated
+column: backlog
+updated: 2026-12-20 21:41
+brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/idc03-gmail-netdata-hygiene.yml
+  diverges from the ssot.ansible-change-procedure gated-apply contract. (1) The apply var is gmail_hygiene_apply,
+  not the <playbook>_approved convention, and no card_id/card_ref assert exists even though usage passes -e card_id=<card>
+  — a gated apply can run untracked. (2) The copy tasks (script + units + daemon-reload) are NOT gated by gmail_hygiene_apply
+  — a plain non-check run mutates the host while the header claims converge needs the apply var.'
+priority: low
+program: chaba-ci
+tags:
+- conformance
+- ansible
+- audit
+spec: 'Fix ansible/playbooks/idc03-gmail-netdata-hygiene.yml to match the gated-apply contract in docs/ssot/infrastructure/ssot.ansible-change-procedure.yml
+  (prep_plan_apply_verify.stages.apply): add an assert requiring card_id or card_ref when gmail_hygiene_apply is
+  true (same pattern as idc03-memory-guard.yml), and either (a) gate the copy/daemon-reload tasks behind gmail_hygiene_apply
+  too, or (b) keep copies ungated (deploy-mcp-scripts.yml precedent: the copy IS the converge) and correct the header
+  so it no longer claims converge needs the apply var. Option (b) is the smaller honest fix if ungated idempotent
+  converge is intended. Verify: ansible-playbook --syntax-check; read-only --check --limit idc03 run from tony-dell.
+  Verdict file: docs/reports/conformance/verdicts/ansible-playbooks-idc03-gmail-netdata-hygiene-yml.json'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797777690
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-20 21:41
+  from: chaba
+  text: classified as devin (fallback conf 0.32)
+- at: 2026-12-20 21:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, header, var)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-openrouter-keys-hosts-all'' (backlog/queued shares
+    limit, procedure)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares contract,
+    precedent)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares untracked)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares longer)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares limit,
+    usage)'
+ref: AUD-2886
