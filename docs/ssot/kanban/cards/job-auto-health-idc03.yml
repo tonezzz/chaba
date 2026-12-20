@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-20 13:28
+updated: 2026-12-20 14:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,22 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-18 16:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: embed-lane-news — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-embed-lane-news-rec-e29
-- at: 2026-12-18 16:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: served-checkout-watchdog — was failing (consecutive-failures:32),
-    now green.'
-  req: jhs-idc03-served-checkout-watchdog-rec-e2
-- at: 2026-12-18 17:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: report-ledger-nightly (Report ledger regen + delivery digest (nightly))
-    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
-    — last error: ''/usr/bin/python3: can''t open file ''/home/tony/CascadeProjects/chaba-tony-dell/scripts/report-delivery-digest.py'':
-    [Errno 2] No such file or directory'''
-  req: jhs-idc03-report-ledger-nightly-new-e0
 - at: 2026-12-18 17:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: takeout-nest-pack-worker (Takeout-nest pack worker — idc03) —
@@ -1070,5 +1054,24 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wiki-talk-watch-rec-e9
+- at: 2026-12-20 14:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-cached-videos (yt-live media cache -> CMS cached-videos-report)
+    — consecutive-failures:4 — journal: 108 attempt(s), 64 success(es), consec-fail=4 — last error: ''{"ok": true,
+    "job": "chaba-cached-videos", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_e'''
+  req: jhs-idc03-chaba-cached-videos-new-e5
+- at: 2026-12-20 14:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:4 — journal: 108 attempt(s), 59 success(es), consec-fail=4 — last error: ''{"ok": true,
+    "job": "chaba-tony-ideas", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_err'''
+  req: jhs-idc03-chaba-tony-ideas-new-e12
+- at: 2026-12-20 14:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
+    — journal: 53 attempt(s), 53 success(es), consec-fail=0'
+  req: jhs-idc03-wp-news-digest-new-e10
 action:
   status: done
