@@ -1,7 +1,7 @@
 id: ada-phone-websocket-error
 title: Diagnose chaba-phone Ada websocket error after invite redeem
 column: backlog
-updated: 2026-12-20 21:26
+updated: 2026-12-20 21:27
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -99,3 +99,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
     shares app, connect)'
+- at: 2026-12-20 21:27
+  from: devin
+  text: 'Strong likely root cause found off-box: invite `finish()` redirects to `/`. In `pwa/app.js`, `appBasePath()`
+    returns `/` for root, then builds `${basePath}/ws` and `${basePath}/api/...`, producing `//ws` and `//api/...`.
+    Verified externally: `/api/auth/status` is 200 but `//api/auth/status` is 404; `/apps/ha/ada-tony/ws` exists
+    but `//ws` is 404. Thus the mounted path `/apps/ha/ada-tony/` is the immediate workaround (already given to
+    Tony). Proper fix: make root appBasePath resolve to empty stri'
