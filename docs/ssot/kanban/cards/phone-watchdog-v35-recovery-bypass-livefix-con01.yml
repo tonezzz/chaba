@@ -1,0 +1,62 @@
+id: phone-watchdog-v35-recovery-bypass-livefix-con01
+title: Deploy watchdog recovery-bypass focus fix via con01
+column: backlog
+updated: 2026-12-20 21:43
+priority: high
+spec: 'URGENT live deploy follow-up for PR #392 commit 26470c9353a (already pushed): scripts/host/idc03/phone-watchdog.sh
+  now clears SSHFAIL_FLAG and POKE_FG_FLAG immediately when ssh transitions fail->ok, BEFORE ensure_url_opener/start-all
+  can block the main loop. Without this, receiver pokes can keep bypassing the v3.5 in-use gate for up to tens of
+  seconds after recovery while the user is awake/unlocked. Deploy this exact committed script to idc03 ~/.local/bin/phone-watchdog.sh
+  with backup, restart phone-watchdog.service, and verify: service active; daemon start line present; no Termux
+  pokes while phone is awake/unlocked and ssh=ok; bash -n/sha256 matches deployed source; rollback path stated.
+  No commit or push needed. con01 already demonstrated live idc03 adb access on phone-watchdog-v34-termux-flash-regression-spec-gap.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797777801
+ref: OPS-2887
+comms:
+- at: 2026-12-20 21:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    flash, termux, v34)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap'' (review/done
+    shares flash, termux, v34)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap-spec-gap''
+    (backlog/queued shares flash, termux, v34)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    pushed)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, push)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gmail-netdata-hygiene-apply-gate'' (backlog/queued
+    shares daemon)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares rollback)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-coldcopy-delete-20261227'' (backlog/idle shares rollback)'
