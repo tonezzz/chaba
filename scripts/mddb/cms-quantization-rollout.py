@@ -40,9 +40,20 @@ Subcommands:
   restart                   systemctl --user restart mddb-cms on idc03
                             and wait for /health (operator/approved use)
   verify                    list *.ann files in the checkpoint dir via
-                            ssh podman unshare + /v1/vector-stats progress
-  run --collection NAME     apply + restart + verify-ann for one
-                            collection (the pilot path)
+                            ssh podman unshare + /v1/vector-stats progress;
+                            --expect NAME --wait SEC polls until
+                            <name>.ann appears (post-restart checkpoint
+                            proof — the background annLoop writes a
+                            never-checkpointed collection on its first
+                            2s tick once the collection's vector load is
+                            ready, so no second restart is needed)
+  recall [--label L]        prod-index arm of spike-cms-bge/golden_eval.py
+                            --skip-doccos (recall@5/10 + mrr vs qrels) —
+                            run before the pilot and after the fleet pass;
+                            quantized+diskOnly keeps exact recall via the
+                            float32 rescore so prod numbers should not move
+  run --collection NAME     apply + restart + wait-for-.ann + verify-ann
+                            for one collection (the pilot path)
 
 Env:
   MDDB_CMS_URL    default http://100.102.134.91:11027
@@ -60,6 +71,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 MDDB = os.environ.get("MDDB_CMS_URL", "http://100.102.134.91:11027").rstrip("/")
 SSH_HOST = os.environ.get("MDDB_CMS_SSH", "idc03")
@@ -254,17 +266,51 @@ def cmd_restart(args):
     return 1
 
 
-def cmd_verify(_args):
+def ann_files():
     out = subprocess.run(
         ["ssh", "-o", "BatchMode=yes", SSH_HOST,
          f"podman unshare ls {ANN_DIR}/ 2>/dev/null"],
         capture_output=True, text=True, timeout=30)
-    anns = sorted(x for x in out.stdout.split() if x.endswith(".ann"))
+    return {x for x in out.stdout.split() if x.endswith(".ann")}
+
+
+def wait_checkpoint(collection, timeout_s, interval=15):
+    """Poll the ann dir until <collection>.ann exists.
+
+    Source-verified (vector_persist_checkpoint.go): the background
+    annLoop ticks every 2s and annCollection.due() returns true
+    immediately when lastWrite is zero — a never-checkpointed collection
+    gets its first .ann on the first tick after its vector load reports
+    collectionReady. So this wait covers boot-load time only; 20min is
+    generous even on a saturated host.
+    """
+    want = f"{collection}.ann"
+    deadline = time.time() + timeout_s
+    while True:
+        try:
+            if want in ann_files():
+                return True
+        except Exception as exc:
+            print(f"  ann poll failed: {exc}", file=sys.stderr)
+        if time.time() >= deadline:
+            return False
+        time.sleep(interval)
+
+
+def cmd_verify(args):
+    anns = sorted(ann_files())
     print(f"checkpoints in {ANN_DIR} on {SSH_HOST}:")
     for a in anns:
         print(f"  {a}")
     if not anns:
         print("  (none)")
+    if getattr(args, "expect", None):
+        if wait_checkpoint(args.expect, args.wait):
+            print(f"  {args.expect}.ann PRESENT")
+        else:
+            print(f"  {args.expect}.ann MISSING after {args.wait}s wait",
+                  file=sys.stderr)
+            return 1
     try:
         stats = get("/v1/vector-stats", timeout=30)
         load = stats.get("load") or stats.get("indexLoad") or {}
@@ -272,6 +318,49 @@ def cmd_verify(_args):
             print("vector load progress:", json.dumps(load)[:400])
     except Exception as exc:
         print(f"vector-stats unavailable: {exc}")
+    return 0
+
+
+def cmd_recall(args):
+    """Prod-index arm of the cms golden eval — the recall gate for the
+    quantization rollout. diskOnly search rescores quantized candidates
+    against exact float32 vectors, so recall@5/10 + mrr should be
+    unchanged; a drop means the rollout hurt search."""
+    golden_eval = (Path(__file__).resolve().parent
+                   / "spike-cms-bge" / "golden_eval.py")
+    if not golden_eval.exists():
+        print(f"golden_eval.py not found at {golden_eval}", file=sys.stderr)
+        return 2
+    label = args.label or time.strftime("%Y%m%d-%H%M%S")
+    out = Path(args.out) if args.out else (
+        Path("data") / "mddb-recall" / f"{label}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    print(f"running prod-index golden eval -> {out}")
+    rc = subprocess.run(
+        [sys.executable, str(golden_eval), "--skip-doccos",
+         "--out", str(out)],
+        env={**os.environ, "MDDB_CMS_URL": MDDB}).returncode
+    if rc:
+        print(f"golden_eval exited {rc}", file=sys.stderr)
+        return rc
+    try:
+        summary = json.loads(out.read_text())
+    except Exception as exc:
+        print(f"could not parse {out}: {exc}", file=sys.stderr)
+        return 1
+    prod = ((summary.get("overall") or {}).get("prod")) or {}
+    print("prod-index arm (full corpus):")
+    for m in ("recall@5", "recall@10", "mrr"):
+        if m in prod:
+            print(f"  {m}: {prod[m]}")
+    per = summary.get("per_collection") or {}
+    if per:
+        print("per-collection prod recall@10:")
+        for coll, c in sorted(per.items()):
+            p = c.get("prod") or {}
+            print(f"  {coll:38s} n={c.get('n')} "
+                  f"r@5={p.get('recall@5')} r@10={p.get('recall@10')} "
+                  f"mrr={p.get('mrr')}")
     return 0
 
 
@@ -291,7 +380,11 @@ def cmd_run(args):
               "populated, run: apply --collection " + name + " --yes "
               "to add diskOnlyVectors live-safe, then restart again")
         return cmd_restart(args)
-    return cmd_restart(args) or cmd_verify(args)
+    rc = cmd_restart(args)
+    if rc:
+        return rc
+    vargs = argparse.Namespace(expect=name, wait=args.ann_wait)
+    return cmd_verify(vargs)
 
 
 def main():
@@ -313,14 +406,26 @@ def main():
     p.add_argument("--yes", action="store_true")
     p.add_argument("--wait", type=int, default=600)
 
-    sub.add_parser("verify")
+    p = sub.add_parser("verify")
+    p.add_argument("--expect", help="collection whose <name>.ann to wait for")
+    p.add_argument("--wait", type=int, default=0,
+                   help="seconds to poll for --expect (0 = single shot)")
+
+    p = sub.add_parser("recall")
+    p.add_argument("--label", help="artifact label (default timestamp)")
+    p.add_argument("--out", help="results JSON path "
+                   "(default data/mddb-recall/<label>.json)")
 
     p = sub.add_parser("run")
     p.add_argument("--collection", required=True)
     p.add_argument("--yes", action="store_true")
     p.add_argument("--two-step", action="store_true",
                    help="phase 1 only: quantization without diskOnly")
-    p.add_argument("--wait", type=int, default=600)
+    p.add_argument("--wait", type=int, default=600,
+                   help="seconds to wait for /health after restart")
+    p.add_argument("--ann-wait", type=int, default=1200,
+                   help="seconds to wait for <collection>.ann after "
+                        "restart (covers boot vector load)")
 
     args = ap.parse_args()
     if args.cmd == "plan":
@@ -331,6 +436,8 @@ def main():
         return cmd_restart(args)
     if args.cmd == "verify":
         return cmd_verify(args)
+    if args.cmd == "recall":
+        return cmd_recall(args)
     if args.cmd == "run":
         if not args.yes:
             print("dry-run — pass --yes to apply+restart+verify")
