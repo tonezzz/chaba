@@ -965,3 +965,29 @@ Money/transaction questions ("income over X", "what did I pay Y") are answered f
 - Query: `python3 ~/bank-harvest/bank-tx.py income --min 20000 --bank kasikorn` (or `expense`/`list`/`sql`). Repo copies: `scripts/ops/bank-tx{,-index}.py`.
 - Refresh: monthly via `bank-statement-harvest` job chain (hotmail-scan → bank-harvest → bank-pdf-index → bank-tx-index); run `bank-tx-index.py` manually any time for a rebuild.
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
+# Anomaly-research workflow (added 2026-12-19, retro from chirp-market-pilot)
+
+Standard funnel for "is there a schedulable edge in this time series" work
+(OPS-2735/2744/2745/2748 produced five honest negatives through it):
+
+1. **Register the hypothesis BEFORE testing** — add the candidate to
+   `experiments/trading-strategy-eval/strategy-registry.json` / idea-register
+   so cumulative trial count feeds `deflated_sharpe.py`. Do not reinvent the
+   gate; route final candidates through it.
+2. **Matched filter first, controls second** — schedule-aligned returns vs
+   Newey-West HAC + circular-shift nulls (the `experiments/chirp-market-pilot`
+   scripts are the working template: numpy OLS + manual NW + shift nulls).
+3. **Post-hoc slices carry winner's-curse discount** — decompositions chosen
+   *after* seeing an effect (e.g. overnight-vs-intraday) must be reported
+   with that caveat; headline t-stats overstate significance.
+4. **Kill on the tradable instrument, not the index** — an index-level edge
+   is a hypothesis; verify on the actual fill instrument (futures/ETF), with
+   instrument-realistic costs (per-contract fees, auction mechanics), and
+   treat short-window nulls as "unproven", not "dead".
+5. **Long sessions use a dispatch worktree** — exec-role checkouts lose
+   uncommitted work to autostash/reverts (see chirp report addendum 8);
+   commit early and often or work in a worktree.
+6. **Reconstructed calendars carry per-date provenance** — scheduled vs
+   actual release dates diverge (BLS 2020 slippage); flag `approx` dates.
+7. **Check prior art first** — `code_search`/SSOT before building parallel
+   machinery (`fdi-sector-impact` already had FOMC/BOT-MPC CAR studies).
