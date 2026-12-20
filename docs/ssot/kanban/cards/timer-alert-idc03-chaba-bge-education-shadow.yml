@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: review
-updated: 2026-12-20 00:43
+updated: 2026-12-20 09:52
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (12-04 07:01) of `chaba-bge-education-shadow.service` on `idc03`
   journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-2786
 comms:
-- at: 2026-12-15 12:41
-  from: chaba
-  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 - at: 2026-12-15 12:41
   from: chaba
   text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
@@ -719,6 +716,10 @@ comms:
   from: devin
   text: 'ref renumbered OPS-1716 -> OPS-2786: duplicate-ref burndown (card kanban-ref-duplicate-burndown) — old
     ref stays on the terminal card as history'
+- at: 2026-12-20 09:52
+  from: tony
+  text: 'card stamped: auto_done_when=[''job_green:chaba-bge-education-shadow@idc03''], autonomy=t2 by tony: review-heap-tranche-2:
+    stamp job_green auto-close for declared emit_run job (producer fix in dispatch/25691220-093908)'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
@@ -752,3 +753,6 @@ auto_close:
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-120835-investigate-the-failure-of-the.md
 spec_verified: '2026-12-19'
 review_kind: verify
+auto_done_when:
+- job_green:chaba-bge-education-shadow@idc03
+autonomy: t2
