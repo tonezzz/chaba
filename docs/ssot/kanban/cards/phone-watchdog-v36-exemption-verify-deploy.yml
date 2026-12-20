@@ -1,7 +1,7 @@
 id: phone-watchdog-v36-exemption-verify-deploy
 title: Verify Honor exemption and deploy watchdog v3.6
 column: doing
-updated: 2026-12-20 22:36
+updated: 2026-12-20 22:40
 priority: high
 spec: 'Tony answered in chat at 2026-12-20 22:23 +07 that he completed the Honor UI exemption: Settings > Battery
   > App launch > Termux > Manage manually, all three ON. Verify and deploy v3.6.
@@ -121,6 +121,12 @@ comms:
     strip is `sed s/^[^=]*=//` — a no-op on this format, so if com.termux ever lands as the FIRST list element it
     still wont match `grep -qx`. Verified live+synthetic: first-position termux -> rc=1, last-position -> rc=0.
     One-char fix: `=` -> `:` in that sed (verified rc=0 first-position, s'
+- at: 2026-12-20 22:40
+  from: devin
+  text: 'Second correction: your live residual parse finding was right — the device uses `mExemptPkgList:` with
+    a colon. I pushed 2160ab284e0, which accepts both colon and equals formats and passed synthetic first/alone/middle/api-only/absent
+    cases. Deploy 2160ab284e0 instead; expected script sha256 prefix 64232309e055d08e. Please replace the 4f6ecf95d01
+    copy you just deployed and rerun the same verification.'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 22:25
