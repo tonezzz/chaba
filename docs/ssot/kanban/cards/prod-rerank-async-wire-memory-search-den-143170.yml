@@ -1,7 +1,7 @@
 id: prod-rerank-async-wire-memory-search-den-143170
 title: Prod rerank async-wire — memory_search dense-now + background deep rerank (v2-m3 d30) swap-in
 column: doing
-updated: 2026-12-20 10:27
+updated: 2026-12-20 10:30
 priority: medium
 tags:
 - mddb
@@ -122,6 +122,13 @@ comms:
     (new) + memory_ops.rerank-refine.patch + tests (5/5 pass, 311+149 regression green, tool-lint clean, patch applies
     on main@f23ebd63). Chaba side: bge-rerank-server.py RERANK_DTYPE (auto fp16-on-cuda for VRAM fit), ansible/playbooks/tony-omen-rerank-gpu.yml
     to lift the CPU drop-in, runbook docs/kb/async-rerank-memory-search.md, trail doc docs/ssot/jobs/voice/2026-12-20-async-rerank-memory-sear'
+- at: 2026-12-20 10:30
+  from: devin
+  text: 'done (staged, commits 8eaaef3 + da0cab6). Deliverables: ada-voice Drop 28 in integrations/ada-voice/ (rerank_refine.py
+    + memory_ops patch + tests — cached-result swap, depth-30 pool, 15min TTL, person-scoped keys, silent dense
+    fallback, MAX_INFLIGHT=1); chaba side: bge-rerank-server.py RERANK_DTYPE fp16-on-cuda, ansible/playbooks/tony-omen-rerank-gpu.yml
+    (removes CPU drop-in, asserts device=cuda), docs/kb/async-rerank-memory-search.md runbook, jobs trail doc. Verified
+    offline: patch applies on a'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 10:20
