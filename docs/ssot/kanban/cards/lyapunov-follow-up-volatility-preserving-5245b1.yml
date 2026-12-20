@@ -2,11 +2,12 @@ id: lyapunov-follow-up-volatility-preserving-5245b1
 title: 'Lyapunov follow-up: volatility-preserving surrogate null (AAFT/GARCH) for edge-exhaust returns'
 column: backlog
 updated: 2026-12-15 23:48
-brief: 'signal-geom-lyapunov (OPS-2580) found a NULL for deterministic chaos on SET/MAI/XAU-THB daily returns, but
-  phase-randomized surrogates cannot distinguish chaos from volatility clustering — obs lambda sits ~10% above surr
-  median and D2 ~5-15% below, significant in many windows. Optional loophole-closer: rerun lyapunov_screen.py with
-  an AAFT or GARCH-fit surrogate null (preserves vol clustering, destroys determinism). If obs still beats that
-  null, chaos is back on the table; if not, the stochastic+GARCH verdict is airtight. Report: docs/reports/edge-exhaust/lyapunov-2026-12-15.md'
+brief: 'signal-geom-lyapunov (OPS-2580) found a NULL for deterministic chaos on SET/MAI/XAU-THB daily
+  returns, but phase-randomized surrogates cannot distinguish chaos from volatility clustering — obs lambda
+  sits ~10% above surr median and D2 ~5-15% below, significant in many windows. Optional loophole-closer:
+  rerun lyapunov_screen.py with an AAFT or GARCH-fit surrogate null (preserves vol clustering, destroys
+  determinism). If obs still beats that null, chaos is back on the table; if not, the stochastic+GARCH
+  verdict is airtight. Report: docs/reports/edge-exhaust/lyapunov-2026-12-15.md'
 priority: low
 program: edge-exhaust-signal-geometry
 tags:
@@ -19,3 +20,21 @@ comms:
 - at: 2026-12-15 23:48
   from: devin
   text: card captured via board-api
+- at: 2026-12-21 01:22
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+requests:
+- id: the-card-requests-a-volatility-d1a33d
+  ask: The card requests a volatility-preserving surrogate null (AAFT/GARCH) follow-up for edge-exhaust
+    returns under the trading and lyapunov research tags, but no existing repository in the provided whitelist
+    (ada-voice, chaba, gods-eye-view, mddb-fork, sunsynk-card) covers trading algorithms, quantitative
+    finance, or time-series surrogate generation.
+  options:
+  - ★ Create a new dedicated trading/research repository in the infrastructure and assign the card to
+    it on an appropriate host.
+  - Place the surrogate research script directly inside the chaba fleet ops repository as an auxiliary
+    analysis utility.
+  - Skip and archive the card as out-of-scope for the current infrastructure repositories.
+  status: open
+  at: 2026-12-21 01:22
+  from: backlog-spec-enrich
