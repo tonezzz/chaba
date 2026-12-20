@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 01:25
+updated: 2026-12-21 02:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 05:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: ada-nest-heartbeat-idc03 (Ada Nest heartbeat — idc03) — timer-no-next-elapse
-    — journal: 434 attempt(s), 434 success(es), consec-fail=0'
-  req: jhs-idc03-ada-nest-heartbeat-idc03-new-e6
-- at: 2026-12-19 05:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: devin-dispatch-tg-watch (Devin dispatch watch — TG notify on job-ledger
-    state changes) — timer-no-next-elapse — journal: 433 attempt(s), 433 success(es), consec-fail=0'
-  req: jhs-idc03-devin-dispatch-tg-watch-new-e7
-- at: 2026-12-19 05:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: kanban-notify (Kanban watch — TG notify on card state changes)
-    — timer-no-next-elapse — journal: 434 attempt(s), 434 success(es), consec-fail=0'
-  req: jhs-idc03-kanban-notify-new-e6
 - at: 2026-12-19 05:26
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: rika-hmi-watch (RK600 HMI reachability watch (2 min)) — timer-no-next-elapse
@@ -1067,5 +1052,21 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wp-news-digest-rec-e13
+- at: 2026-12-21 02:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 60 attempt(s), 60 success(es),
+    consec-fail=0'
+  req: jhs-idc03-jev-lane-probe-new-e21
+- at: 2026-12-21 02:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: scenario-runner-drift-check (Ada scenario-runner deployed drift
+    check (idc03)) — timer-no-next-elapse — journal: 59 attempt(s), 59 success(es), consec-fail=0'
+  req: jhs-idc03-scenario-runner-drift-check-new-e3
+- at: 2026-12-21 02:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-cached-videos — was failing (consecutive-failures:26), now
+    green.'
+  req: jhs-idc03-chaba-cached-videos-rec-e6
 action:
   status: done
