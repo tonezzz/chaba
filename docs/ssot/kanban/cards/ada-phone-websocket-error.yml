@@ -1,0 +1,101 @@
+id: ada-phone-websocket-error
+title: Diagnose chaba-phone Ada websocket error after invite redeem
+column: backlog
+updated: 2026-12-20 21:26
+priority: high
+spec_verified: '2026-12-20'
+tags:
+- ada-voice
+- phone-node
+- websocket
+- security-sensitive
+spec: 'Tony reported verbatim at 2026-12-20 21:23 +07: "Web socket error" after ADA-2877 minted/redeemed `user-tony-phone`
+  and opened Ada on chaba-phone.
+
+
+  Diagnose and fix the live pairing/websocket path. Do not expose any API key, invite token, or secret in comms/logs.
+
+
+  Known facts already verified from this session:
+
+  - Invite `user-tony-phone` was minted, approved, redeemed on chaba-phone around 21:23; runner consumer proof saw
+  POST `/api/invite/<tok>/redeem` 200 and then `/`, `app.js`, `manifest.json` load.
+
+  - From off-box, both `/ws` and `/apps/ha/ada-tony/ws` on `https://idc03.taila0626a.ts.net` exist at the backend.
+  An HTTP/1.1 websocket upgrade without auth returns 403, so this is not a simple missing route.
+
+  - `/api/auth/session` also exists at both root and mounted paths and rejects an empty key with 401, so API proxying
+  is broadly working.
+
+
+  Tasks:
+
+  1. On idc03 inspect ada-ha-tony logs around 21:22-21:26 +07 for websocket auth denials, accepted sessions, disconnects,
+  provider connect failures, and client IPs/device/caller identity. Redact secrets. Determine whether the phone
+  handshake reached the service.
+
+  2. Verify `user-tony-phone` key state is approved/issued and compare the bound device id with the device id presented
+  by websocket/session attempts. Do not print either full value; use hashes/prefix lengths only if needed.
+
+  3. Distinguish: auth/device mismatch, reverse-proxy websocket transport, missing microphone/permission client-side
+  issue, or upstream provider/connect failure.
+
+  4. If it is a small repo fix, implement through the normal ada-voice dispatch/deploy path. If it is phone/browser
+  state, use adb/browser-safe corrective action or report exact user steps.
+
+  5. Coordinate with parent session through card comms; do not post secrets.
+
+
+  Routing note: repo=chaba only to satisfy the dispatch push guard; initial work is host diagnostics and need not
+  commit/push. Target tony-dell because it has fleet ssh access to idc03.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797776777
+ref: ADA-2880
+comms:
+- at: 2026-12-20 21:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:26
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-phone-mint-pairing-invite'' (doing/running shares invite, node,
+    pairing, secret, security, sensitive)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares handshake, permission)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, load, provider)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, push,
+    security)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    reached)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares route,
+    socket)'
+- at: 2026-12-20 21:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, connect)'
