@@ -1,7 +1,7 @@
 id: ops-report-distill-flaky-mdbl-timeouts
 title: report-distill on con01 flaky ~50%/week — MDDB scan+registry timeouts stall all cms-auto-* digest pages
 column: backlog
-updated: 2026-12-20 08:46
+updated: 2026-12-20 09:21
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -67,6 +67,12 @@ comms:
 - at: 2026-12-20 08:46
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:21
+  from: devin
+  text: 'UPDATE 2026-12-20 ~09:08: manual rerun also FAILED — hit the 30m timeout (Result=timeout) with per-domain
+    MDDB timeouts continuing (ada-digest, architecture-digest). con01->idc03 heavy MDDB paths degraded NOW, not
+    just at 04:00. /v1/health is 0.4s but scans/writes stall — supports moving job to idc03, or checking mddb-ops
+    :11026 routing. cms-auto-* pages stay stale until this lands.'
 action:
   type: dispatch
   status: queued
