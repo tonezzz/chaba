@@ -1,7 +1,7 @@
 id: phone-node-chaba
 title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
-column: doing
-updated: 2026-12-20 09:57
+column: review
+updated: 2026-12-20 10:04
 priority: medium
 spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
   :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
@@ -441,21 +441,49 @@ comms:
     freezer keys on CACHED APP STATE, not just display sleep. Fix shipped as watchdog v3.1: every poke now also
     runs am start com.termux/.app.TermuxActivity (same adb call) — verified thaw 1->0 in ~3s, held 5min+, deployed
     live on idc03 09:50. Phone reachable NOW: ssh+status.json+/kanban'
+- at: 2026-12-20 10:04
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261220-094608-honor-naa-lx2-android-15-tailn/transcript.json
+    | devin-task'
+- at: 2026-12-20 10:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 10:04
+  from: chaba
+  text: pushed dispatch/20261220-094608-honor-naa-lx2-android-15-tailn to origin
+- at: 2026-12-20 10:04
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 10:04
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 10:04
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 10:04
+  from: chaba
+  text: auto-merged 1e43cf3f (dispatch/20261220-094608-honor-naa-lx2-android-15-tailn) → origin/master
+- at: 2026-12-20 10:04
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-094608-honor-naa-lx2-android-15-tailn,
+    branch dispatch/20261220-094608-honor-naa-lx2-android-15-tailn'
 action:
   sweep:
     stalled_claim: 2026-12-16 21:03
     close_held: 2026-12-20 00:24
     spec_cov_carded: phone-node-chaba-spec-gap
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797733515
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
   attempts: 1
-  result: 'exit=0 /25691219-233831-honor-naa-lx2-android-15-tailn/transcript.json | devin-task-25691219-233831-honor-naa-lx2-android-15-tailn.service:
-    Consumed 2min 1.948s CPU time over 31min 3.173s wall clock time, 1.1G memory peak, 704.2M memory swap peak.'
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261220-094608-honor-naa-lx2-android-15-tailn/transcript.json
+    | devin-task-20261220-094608-honor-naa-lx2-android-15-tailn.service: Consumed 3min 15.829s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
   last_failure: 'exit=1 node-chaba-1797676666.service: Main process exited, code=exited, status=1/FAILURE | devin-task-phone-node-chaba-1797676666.service:
     Failed with result ''exit-code''. | devin-task-phone-node-chaba-1797676666.service: Consumed 16.298s CPU time.'
   lane_stall:
@@ -464,9 +492,9 @@ action:
     parked: true
   runner: idc02
   task_id: 20261220-094608-honor-naa-lx2-android-15-tailn
+  verified: true
 claim:
   since: 2026-12-20 09:45
-  session: 20261220-094608-honor-naa-lx2-android-15-tailn
 spec_verified: '2026-12-19'
 requests:
 - id: honor-cachedfreezermanager-freezes-all-t-6b1273
