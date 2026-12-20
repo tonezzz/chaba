@@ -1,7 +1,7 @@
 id: conformance-gmail-netdata-hygiene-apply-gate
 title: idc03-gmail-netdata-hygiene.yml apply gate lacks card_id assert; copies ungated
 column: doing
-updated: 2026-12-20 22:00
+updated: 2026-12-20 22:04
 brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/idc03-gmail-netdata-hygiene.yml
   diverges from the ssot.ansible-change-procedure gated-apply contract. (1) The apply var is gmail_hygiene_apply,
   not the <playbook>_approved convention, and no card_id/card_ref assert exists even though usage passes -e card_id=<card>
@@ -105,6 +105,13 @@ comms:
     must run from `ansible/` (ansible.cfg inventory is rel; conformance verdicts for playbooks should grep the DECLARING
     SSOTs (ssot.jobs.ym; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [job-chronic-ansible-audit-board-idc02]
     Root cause + fix (a09'
+- at: 2026-12-20 22:04
+  from: devin
+  text: 'done (option b): added card_id/card_ref assert for gated apply (verified failing closed on tony-dell before
+    mutation), kept copies ungated per deploy-mcp-scripts precedent, corrected header. --check --diff --limit idc03
+    from tony-dell: 0 unreachable/0 failed; surfaced real live mode drift (0775/0664 vs 0755/0644, content identical)
+    — converges on next plain run, playbook not in converge-check CONVERGES. Verdict file -> conformant. Commits
+    2e7a959ac4b + 460460b4f7f on dispatch branch; outcome doc'
 ref: AUD-2886
 claim:
   since: 2026-12-20 21:59
