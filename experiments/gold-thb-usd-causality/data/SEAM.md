@@ -82,3 +82,20 @@ history is a seam between two different instruments.
   NOT displace Yahoo rows (existing rows stay frozen); a Yahoo row
   rejected by the bad-print guard is not silently FRED-replaced —
   absent-day fill only.
+
+## usd_thb_extended.csv (2026-12-14, jump-hazard THB-leg extension)
+
+- **What**: USDTHB (THB per USD) 1991-06-21 -> 2026-12-11, 9,065 rows.
+  FRED DEXTHUS (noon buying rates) for 1991-06-21..2003-11-28, Yahoo
+  THB=X (usd_thb_x_full.csv) from 2003-12-01. Built for
+  research/jump_hazard.py --leg thb so XAU/THB labels reach the
+  1997 baht crisis (USDTHB 24.5 -> 32+ in July 1997; XAU/THB printed
+  +20.9% on 1997-07-02).
+- **Seam**: single splice at 2003-11-28/12-01. FRED vs THB=X basis on
+  the Dec-2003 overlap ~0.1-0.4% (different fixing times) — same
+  convention as the xau_usd_spliced GC=F seam; returns-level noise
+  only at the boundary.
+- **Consumer**: load_thb_leg() prefers this file, falls back to
+  usd_thb_x_full.csv. Regenerate: FRED DEXTHUS via fredgraph.csv +
+  concat THB=X tail (script pattern in collect.py fetch_fred; needs
+  `requests` — FRED tarpit-drops stdlib urllib).
