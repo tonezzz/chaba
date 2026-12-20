@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-dryrun2
 title: 'opencode lane pilot 3/3: storage-dryrun inventory on idc02 (stage=S3)'
-column: backlog
-updated: 2026-12-20 07:06
+column: doing
+updated: 2026-12-20 10:11
 brief: 'OPS-2747 measurement chore. Read-only storage survey through executor=opencode pinned to idc02; declared
   artifact under evals/opencode-lane/out/. Supersedes opencode-pilot-20261220-dryrun (archived pre-queue: envelope
   stage floor S1 cannot pass closeout while lane sits at S3).'
@@ -54,8 +54,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: failed
-  queued_at: 1797719803
+  status: running
+  queued_at: 1797736014
   attempts: 1
   last_failure: 'exit=1 =1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797724694.service: Failed with
     result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797724694.service: Consumed 33.193s CPU
@@ -69,10 +69,6 @@ action:
     parked: true
     at: 1797721606
   runner: idc02
-  task_id: opencode-pilot-20261220-dryrun2-1797724694
-  result: 'exit=1 =1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797724694.service: Failed with result
-    ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797724694.service: Consumed 33.193s CPU time, 487.0M
-    memory peak, 0B memory swap peak.'
 ref: OPS-2796
 comms:
 - at: 2026-12-20 01:36
@@ -180,6 +176,13 @@ comms:
 - at: 2026-12-20 07:06
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-20 08:06'
+- at: 2026-12-20 10:06
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-20 10:11
+  from: idc02
+  text: claimed
 spec_verified: '2026-12-20'
 claim:
-  since: 2026-12-20 06:58
+  since: 2026-12-20 10:11
