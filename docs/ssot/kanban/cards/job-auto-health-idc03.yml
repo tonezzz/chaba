@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-20 23:25
+updated: 2026-12-21 00:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,30 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 02:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
-    approval -> prod deploy)) — timer-no-next-elapse — journal: 427 attempt(s), 427 success(es), consec-fail=0'
-  req: jhs-idc03-deploy-preflight-new-e12
-- at: 2026-12-19 02:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
-    — journal: 38 attempt(s), 37 success(es), consec-fail=0'
-  req: jhs-idc03-wp-news-digest-new-e6
-- at: 2026-12-19 02:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: backlog-spec-enrich — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-backlog-spec-enrich-rec-e13
-- at: 2026-12-19 02:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-rika-hmi-watch-rec-e25
-- at: 2026-12-19 03:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: focus-dispatcher-overnight (Chaba Overnight Focus Review) — zero-successes:1
-    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
-    ''Validating: focus-inbox/handoff-devin-handoff-habit-tracking-error.yml'''
-  req: jhs-idc03-focus-dispatcher-overnight-new-e2
 - at: 2026-12-19 03:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
@@ -1064,5 +1040,35 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-cam-wall-pull-vps-rec-e35
+- at: 2026-12-21 00:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ada-spend-ledger (Daily spend ledger (23:50 + post-smoke refreshes))
+    — consecutive-failures:3 — journal: 4 attempt(s), 1 success(es), consec-fail=3 — last error: ''{"ok": true,
+    "job": "ada-spend-ledger", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_erro'''
+  req: jhs-idc03-ada-spend-ledger-new-e1
+- at: 2026-12-21 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1240 attempt(s), 1239 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e35
+- at: 2026-12-21 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 58 attempt(s), 58 success(es),
+    consec-fail=0'
+  req: jhs-idc03-jev-lane-probe-new-e20
+- at: 2026-12-21 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — zero-successes:2
+    attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es), consec-fail=2 — last error:
+    ''{"ok": true, "job": "prune-old-docs", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error'''
+  req: jhs-idc03-prune-old-docs-new-e8
+- at: 2026-12-21 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
+    — journal: 58 attempt(s), 58 success(es), consec-fail=0'
+  req: jhs-idc03-wp-news-digest-new-e12
 action:
   status: done
