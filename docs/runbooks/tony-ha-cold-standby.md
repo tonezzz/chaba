@@ -55,7 +55,7 @@ active-passive HA (explicitly rejected in the migration runbook: "Full HA
 | Bind/expose | `127.0.0.1:8123` in-container host-net; omen `tailscale serve` → `https://tony-omen.taila0626a.ts.net:8123` | instances.yml url block |
 | Stable fronts | tailnet shadow `http://idc02.taila0626a.ts.net:8123` (stacks/idc02/tailnet-front.caddy `:8123` block → omen); public `https://tony-ha.surf-thailand.com` (idc02 edge, CF Access app 70aa9fe3) | tailnet-front.caddy, ssot.system-map.yml |
 | Secrets | lane secrets already host-independent: `idc03:~/.config/secrets/tony-ha/` (backend.env, keys.json). HA-native `secrets.yaml` + `household.yml` live **inside** the config dir → they sync with the tree. No extra secret step. | instances.yml `secrets:` block |
-| Existing backups | nightly local git snapshot (omen only); one-time verified MN01 copy `~/backups/omen-partition-preflight-20261025` (2026-10-25, config + consistent SQLite snapshots for tony-ha AND ada-ha — not recurring) | omen-maintenance card comms |
+| Existing backups | nightly local git snapshot (omen only). The one-time 2026-10-25 MN01 preflight copy (`~/backups/omen-partition-preflight-20261025`, selective config+SQLite backup) was deleted 2026-12-20 during mn01 disk cleanup — it was never a full restore source | omen-maintenance card comms |
 | Inted pull direction | ssot.jobs.yml note on `ha-config-backup`: "host-bound until moved to an idc02 remote pull" — this runbook implements that pull, on whichever standby host is chosen | ssot.jobs.yml |
 
 Companion instance on the same host (same failure domain, optional
