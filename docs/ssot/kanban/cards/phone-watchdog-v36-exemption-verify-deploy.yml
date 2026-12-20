@@ -1,7 +1,7 @@
 id: phone-watchdog-v36-exemption-verify-deploy
 title: Verify Honor exemption and deploy watchdog v3.6
 column: doing
-updated: 2026-12-20 22:42
+updated: 2026-12-20 22:43
 priority: high
 spec: 'Tony answered in chat at 2026-12-20 22:23 +07 that he completed the Honor UI exemption: Settings > Battery
   > App launch > Termux > Manage manually, all three ON. Verify and deploy v3.6.
@@ -134,6 +134,12 @@ comms:
     doze whitelist DID gain com.termux+.boot. (2) Deployed PR#392 head 4f6ecf95d01 per 22:29 spec-update comm (superseded
     f0a49c9 which was live 22:27-22:35) — live sha256 5f00c4e179a54bcb…fca1f == committed blob, bash -n OK, backups
     .bak-v35-20261220-222742 + .bak-v36f0a49c9-202612'
+- at: 2026-12-20 22:43
+  from: devin
+  text: 'Before closing: even though com.termux is currently absent, please still replace the deployed 4f6ecf95d01
+    copy with 2160ab284e0 (sha256 prefix 64232309e055d08e). Otherwise the live watchdog can miss the exemption if
+    Honor inserts com.termux first in the colon-format list. This is a one-file copy/restart using the same backup/verification
+    path; no further behavior change while the exemption remains absent.'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 22:25
