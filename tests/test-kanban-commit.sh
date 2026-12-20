@@ -457,6 +457,10 @@ check "J: tick recovers once divergence gone" "[ $rc_j4 -eq 0 ]"
 check "J: streak file cleared" "[ ! -f '$STREAK' ]"
 check "J: recovery noted on alert card" \
   "grep -q 'recovered after 3 consecutive failed ticks' '$TMP/served/docs/ssot/kanban/cards/ops-kanban-commit-guard.yml'"
+# review-heap-tranche-2-machine-alert-producers: a clean tick must also
+# close the guard card — review holds live problems only
+check "J: alert card auto-closed on clean tick" \
+  "grep -q '^column: done' '$TMP/served/docs/ssot/kanban/cards/ops-kanban-commit-guard.yml'"
 
 # --- K: repo-scoped board locks (2026-11-17 convoy) -------------------
 # board-api declares the checkout the locks protect in <lock>.repo. A

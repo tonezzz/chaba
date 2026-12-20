@@ -62,7 +62,10 @@ Each run:
      MDDB_CMS_POST_RESTART_WAIT_S (default 120s — /health returns 503
      through the bbolt replay + vector-index rebuild, ~60-110s observed)
      and comments the outcome; a later ok probe posts
-     RECOVERED and closes the episode.
+     RECOVERED, closes the episode, and moves the alert card to done
+     (close_pending retries the close on later ok runs if the board
+     flaps; the card is shared with the embed-queue saturation alert,
+     so it closes only when BOTH conditions are clear).
 
 2026-12-19 warmup-grace follow-up (card
 mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff, ref the manual
@@ -477,6 +480,26 @@ def card_state() -> str:
     return "done" if col == "done" else "open"
 
 
+def close_card() -> bool:
+    """Close the alert card at episode end — the RECOVERED comment is
+    the record; column:done keeps review for real work (card
+    review-heap-tranche-2-machine-alert-producers: the watchdog used
+    to comment 'episode closed' but leave the card in review forever).
+    True when the card is already done/missing or the close landed;
+    False on board errors so close_pending retries next run."""
+    exists = card_state()
+    if exists in ("done", "missing"):
+        return True
+    if exists != "open":
+        return False
+    ok, msg = post("/action", {"id": CARD_ID, "do": "close",
+                               "from": "chaba"})
+    if not ok:
+        sys.stderr.write(f"cms-wedge-watchdog: card close failed: "
+                         f"{msg}\n")
+    return ok
+
+
 def ensure_card() -> bool:
     """Create or reopen the auto card. Returns True when known-open."""
     exists = card_state()
@@ -601,6 +624,7 @@ def main() -> int:
     # health/write episode. embed-probe owns the ops-event + reindex-kick
     # lane; this surfaces the same depth on the board card so a pinned
     # 4000/4000 queue can't hide behind a green /health again.
+    queue_was_alerted = bool(state.get("queue_alerted"))
     if qdepth >= QUEUE_ALERT_DEPTH and not state.get("queue_alerted"):
         if not ensure_card():
             sys.stderr.write("cms-wedge-watchdog: queue-alert card "
@@ -619,6 +643,7 @@ def main() -> int:
             comment(f"[{now_iso()}] EMBED QUEUE DRAINED — cms queue "
                     f"depth={qdepth}/{qsize} dropped={qdrop}.")
             state["queue_alerted"] = False
+    queue_cleared = queue_was_alerted and not state.get("queue_alerted")
 
     ok = res["ok"] and wres["ok"]
     # Which probe(s) failed — alert text must say, a write-only wedge
@@ -649,7 +674,8 @@ def main() -> int:
 
     if ok:
         episode_restarts = int(state.get("episode_restarts") or 0)
-        if state.get("alerted") or episode_restarts:
+        wedge_ended = bool(state.get("alerted") or episode_restarts)
+        if wedge_ended:
             if ensure_card():
                 comment(f"[{now_iso()}] RECOVERED — /health + write "
                         f"canary back to ok after {fails} consecutive "
@@ -660,6 +686,16 @@ def main() -> int:
                         + qnote)
             state["alerted"] = False
             state["episode_restarts"] = 0
+        # the card is a shared alert log (wedge episode + embed-queue
+        # saturation) — close it only when BOTH conditions are clear,
+        # and retry the close on later ok runs via close_pending
+        alerts_clear = not (state.get("alerted")
+                            or state.get("queue_alerted"))
+        if (wedge_ended or queue_cleared) and alerts_clear:
+            state["close_pending"] = True
+        if state.get("close_pending") and alerts_clear \
+                and close_card():
+            state["close_pending"] = False
         state["consecutive_failures"] = 0
         state["last_ok_at"] = now_iso()
         state["last_status"] = "ok"
@@ -764,6 +800,8 @@ def main() -> int:
                         state["consecutive_failures"] = 0
                         state["last_ok_at"] = now_iso()
                         state["last_status"] = "ok"
+                        if not state.get("queue_alerted"):
+                            state["close_pending"] = True
                     else:
                         if ensure_card():
                             comment(f"[{now_iso()}] POST-RESTART STILL "

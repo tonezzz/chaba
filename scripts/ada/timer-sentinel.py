@@ -181,6 +181,103 @@ def _live_verify(cid, sweep):
     return None
 
 
+_JOB_GREEN_JOBS = None
+
+
+def _job_green_jobs():
+    """{(job_id, jobs_host)} for enabled ssot.jobs.yml jobs — every job
+    here is systemd-dispatch; emit_run envelopes feed the MDDB job-runs
+    plane that kanban-act's job_green check reads. {} on any failure
+    (fail closed — no auto_done_when stamps)."""
+    global _JOB_GREEN_JOBS
+    if _JOB_GREEN_JOBS is not None:
+        return _JOB_GREEN_JOBS
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "render_jobs", REPO / "scripts" / "render-jobs.py")
+        rj = importlib.util.module_from_spec(spec)
+        sys.modules["render_jobs"] = rj
+        spec.loader.exec_module(rj)
+        man = rj.load_manifest(
+            REPO / "docs/ssot/infrastructure/ssot.jobs.yml")
+        jobs = set()
+        for j in man.get("jobs") or []:
+            if not isinstance(j, dict):
+                continue
+            if j.get("enabled", True) is False:
+                continue
+            if j.get("dispatch", "systemd") != "systemd":
+                continue
+            if not j.get("emit_run"):
+                continue
+            jid = str(j.get("id") or "")
+            jhost = str(j.get("host") or "")
+            if jid and jhost:
+                jobs.add((jid, jhost))
+        _JOB_GREEN_JOBS = jobs
+    except Exception as e:
+        print(f"warn: job_green index unavailable ({e})",
+              file=sys.stderr)
+        _JOB_GREEN_JOBS = set()
+    return _JOB_GREEN_JOBS
+
+
+_EXPECTED_HOSTS = None
+
+
+def _expected_hosts():
+    """Census host keys (dash-style) — expected_timers() reloads two
+    manifests per call, far too heavy for per-finding fire() use."""
+    global _EXPECTED_HOSTS
+    if _EXPECTED_HOSTS is None:
+        try:
+            _EXPECTED_HOSTS = set(expected_timers())
+        except Exception:
+            _EXPECTED_HOSTS = set()
+    return _EXPECTED_HOSTS
+
+
+def _timer_card_key(cid, sweep):
+    """(sweep_host, timer_name) for timer-alert-<host>-<name> ids, or
+    None. Host names contain dashes, so match against the known host
+    set (sweep state + expected census) instead of splitting naively."""
+    hosts = (set((sweep or {}).get("timers") or {})
+             | set((sweep or {}).get("host_ok") or {})
+             | _expected_hosts())
+    for host in hosts:
+        prefix = f"timer-alert-{host}-"
+        if cid.startswith(prefix):
+            return host, cid[len(prefix):]
+    return None
+
+
+def _auto_done_when(card_id, sweep):
+    """auto_done_when exprs for a timer-alert card — the kanban-act
+    backstop (job_green reads the MDDB job-runs plane fed by emit_run
+    envelopes) for timers that are declared ssot.jobs.yml jobs. The
+    sentinel's own reconcile stays the primary close; this covers the
+    cases its conservative sweep-data checks can't verify (OPS-1761
+    exit_mono gaps, unreachable-host ambiguity, collector staleness).
+    Returns [] when the timer isn't a declared emit_run job — stamping
+    an unverifiable job_green would just hold the card in review."""
+    jobs = _job_green_jobs()
+    if card_id == "timer-alert-collector":
+        # the collector IS timer-timeline-update@tony_omen
+        return ["job_green:timer-timeline-update@tony_omen"] \
+            if ("timer-timeline-update", "tony_omen") in jobs else []
+    key = _timer_card_key(card_id, sweep)
+    if not key:
+        return []
+    host, name = key
+    # sweep/audit hosts are dash-style, ssot.jobs.yml hosts underscore —
+    # the only divergent pair is the workstation duo (tony-dell/omen)
+    jhost = host.replace("-", "_")
+    if (name, jhost) in jobs:
+        return [f"job_green:{name}@{jhost}"]
+    return []
+
+
 def fire(card_id, title, body, dry_run, open_ids, sweep=None):
     """Create card if no open one; else comment on it. One bad fire must
     not kill the remaining findings (board-api stalls are transient —
@@ -199,13 +296,22 @@ def fire(card_id, title, body, dry_run, open_ids, sweep=None):
             print(f"COMMENT {card_id}: {body[:80]}")
             return
         if not dry_run:
+            adw = _auto_done_when(card_id, sweep)
+            payload = {"id": card_id, "title": title,
+                       "column": "backlog", "priority": "high",
+                       "from": ACTOR,
+                       "tags": ["timer-alert", "auto",
+                                "by:timer-sentinel"],
+                       "note": body}
+            if adw:
+                # kanban-act closes the card once the job's run
+                # envelopes go green again — producer-side reconcile
+                # remains the primary close (card
+                # review-heap-tranche-2-machine-alert-producers)
+                payload["autonomy"] = "t2"
+                payload["auto_done_when"] = adw
             try:
-                api("card", {"id": card_id, "title": title,
-                             "column": "backlog", "priority": "high",
-                             "from": ACTOR,
-                             "tags": ["timer-alert", "auto",
-                                      "by:timer-sentinel"],
-                             "note": body})
+                api("card", payload)
             except urllib.error.HTTPError as e:
                 if e.code != 400:
                     raise
@@ -218,6 +324,10 @@ def fire(card_id, title, body, dry_run, open_ids, sweep=None):
                     return
                 api("action", {"id": card_id, "do": "move",
                                "column": "backlog"})
+                adw = _auto_done_when(card_id, sweep)
+                if adw:
+                    api("card-set", {"id": card_id, "set": {
+                        "autonomy": "t2", "auto_done_when": adw}})
                 api("comment", {"id": card_id, "from": ACTOR,
                                 "text": f"[reopened — condition recurred] {body}"})
                 print(f"REOPEN {card_id}: {body[:80]}")

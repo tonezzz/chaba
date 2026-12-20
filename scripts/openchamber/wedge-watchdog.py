@@ -30,7 +30,9 @@ Each run:
   5. Post-restart it polls /health for OPENCHAMBER_POST_RESTART_WAIT_S
      (default 60s — the node web process serves /health as soon as it
      binds; the managed opencode child re-spawns behind it) and comments
-     the outcome; a later ok probe posts RECOVERED and closes the episode.
+     the outcome; a later ok probe posts RECOVERED, closes the episode,
+     and moves the alert card to done (close_pending retries the close
+     on later ok runs if the board flaps).
 
 Modeled on scripts/mddb/cms-wedge-watchdog.py (same probe -> deduped
 board-api card -> gated auto-restart -> post-restart poll contract).
@@ -236,6 +238,26 @@ def card_state() -> str:
     return "done" if col == "done" else "open"
 
 
+def close_card() -> bool:
+    """Close the alert card at episode end — the RECOVERED comment is
+    the record; column:done keeps review for real work (card
+    review-heap-tranche-2-machine-alert-producers: the watchdog used
+    to comment 'episode closed' but leave the card in review forever).
+    True when the card is already done/missing or the close landed;
+    False on board errors so close_pending retries next run."""
+    exists = card_state()
+    if exists in ("done", "missing"):
+        return True
+    if exists != "open":
+        return False
+    ok, msg = post("/action", {"id": CARD_ID, "do": "close",
+                               "from": "chaba"})
+    if not ok:
+        sys.stderr.write("openchamber-wedge-watchdog: card close "
+                         f"failed: {msg}\n")
+    return ok
+
+
 def ensure_card() -> bool:
     """Create or reopen the auto card. Returns True when known-open."""
     exists = card_state()
@@ -318,7 +340,8 @@ def main() -> int:
 
     if res["ok"]:
         episode_restarts = int(state.get("episode_restarts") or 0)
-        if state.get("alerted") or episode_restarts:
+        wedge_ended = bool(state.get("alerted") or episode_restarts)
+        if wedge_ended:
             if ensure_card():
                 comment(f"[{now_iso()}] RECOVERED — /health back to 200 "
                         f"after {fails} consecutive failure(s)"
@@ -327,6 +350,13 @@ def main() -> int:
                            " (no restart needed)."))
             state["alerted"] = False
             state["episode_restarts"] = 0
+        # close the alert card once the episode is over — close_pending
+        # retries the /action close on later ok runs if the board flaps
+        if wedge_ended:
+            state["close_pending"] = True
+        if state.get("close_pending") and not state.get("alerted") \
+                and close_card():
+            state["close_pending"] = False
         state["consecutive_failures"] = 0
         state["last_ok_at"] = now_iso()
         state["last_status"] = "ok"
@@ -427,6 +457,7 @@ def main() -> int:
                         state["consecutive_failures"] = 0
                         state["last_ok_at"] = now_iso()
                         state["last_status"] = "ok"
+                        state["close_pending"] = True
                     else:
                         if ensure_card():
                             comment(f"[{now_iso()}] POST-RESTART STILL "
