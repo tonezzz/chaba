@@ -2,7 +2,7 @@ id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
 column: doing
-updated: 2026-12-20 07:38
+updated: 2026-12-20 07:39
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -223,6 +223,11 @@ comms:
     field door — /card-set is whitelist-only; new card fie; Dispatch branches go stale fast (kanban-commit every
     ~15min + board-api churn) —; The 750-line SSOT card-bloat gate blocks merge commits that pull in board-api ca;
     board-api has NO actor-header mechanism — `from`/claim `host`'
+- at: 2026-12-20 07:39
+  from: devin
+  text: 'attempt 2 (mn01): prior run landed the work on dispatch/20261219-212746 (ca0ae412168+42a63f85420) but merge-sweep
+    hit conflicts in board-api.py/board-cli.py/.render-state-board2. Tony answered resolve+land. Merging that branch
+    into fresh master now and resolving.'
 ref: OPS-2730
 claim:
   since: 2026-12-20 07:38
