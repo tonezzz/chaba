@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-20 08:26
+updated: 2026-12-20 09:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-11 09:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
-    since 2026-10-22)) — timer-no-next-elapse — journal: 75 attempt(s), 72 success(es), consec-fail=0'
-  req: jhs-con01-doc-mirror-new-e9
 - at: 2026-12-11 11:23
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
@@ -1098,5 +1093,9 @@ comms:
   text: '[job-health-sweep] RECOVERED on con01: mddb-cms-vector-reindex — was failing (units-missing:mddb-cms-vector-reindex.service,mddb-cms-vector-reindex.timer),
     now green.'
   req: jhs-con01-mddb-cms-vector-reindex-rec-e1
+- at: 2026-12-20 09:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: ada-flood-news — was failing (consecutive-failures:10), now green.'
+  req: jhs-con01-ada-flood-news-rec-e17
 action:
   status: done
