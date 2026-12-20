@@ -44,16 +44,16 @@
 #     a guaranteed 120s freeze fired mid-outage (seen 10:51). Tests now
 #     only start when LAST_SSH=ok and defer TEST_EVERY otherwise.
 #
-# v3.3 (2026-12-20): stop using TermuxActivity as the routine thaw path.
-# Android 14+ exposes `am unfreeze --sticky <process>`: a shell-level,
-# per-process cached-freezer exemption that does not steal UI focus. Guard
-# mode now applies sticky-unfreeze plus a no-action TermuxService start
-# continuously, including while the phone is unlocked/in use, because both
-# are UI-invisible. KEYCODE_WAKEUP remains a locked-screen/ssh-failure
-# fallback. TermuxActivity foregrounding is only an escalation after ssh
-# has stayed down for FG_AFTER seconds despite those non-UI pokes — while
-# the sticky exemption works, using the phone no longer causes the
-# ssh=fail -> focus-steal loop.
+# v3.4 (2026-12-20): stop using TermuxActivity as the routine thaw path.
+# v3.3's `am unfreeze --sticky` approach was disproven live on MagicOS:
+# Honor PowerGenius still re-froze com.termux within seconds. The working
+# non-focus lifecycle poke is an exported noHistory file-receiver activity:
+# a SEND text intent carrying a loopback URL. With a no-op
+# ~/bin/termux-url-opener it finishes immediately, thaws cgroup.freeze in
+# ~1-6s, and does not move mFocusedApp away from the user's app. Guard mode
+# uses that poke continuously, including while unlocked/in use. KEYCODE_WAKEUP
+# remains a locked-screen/ssh-failure fallback; TermuxActivity foregrounding
+# is only an escalation after ssh has stayed down for FG_AFTER seconds.
 #
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
@@ -181,8 +181,10 @@ discover(){
 
 adb_ok(){ timeout 8 "$ADB" -s "$EP" shell true >/dev/null 2>&1; }
 
-NONFOCUS_THAW='am unfreeze --sticky com.termux >/dev/null 2>&1 || true; am startservice -n com.termux/.app.TermuxService >/dev/null 2>&1 || true'
-CLEAR_STICKY='am unfreeze com.termux >/dev/null 2>&1 || true'
+# Termux 0.118.3 exposes the receiver at .filepicker.TermuxFileReceiverActivity;
+# current upstream master renamed the alias to .app.api.file.FileShareReceiverActivity.
+# 0x00010000 is Intent.FLAG_ACTIVITY_NO_ANIMATION.
+NONFOCUS_THAW='am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/" -n com.termux/.filepicker.TermuxFileReceiverActivity >/dev/null 2>&1 || am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/" -n com.termux/.app.api.file.FileShareReceiverActivity >/dev/null 2>&1 || true'
 FG_THAW='am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1 || true'
 
 wake_seq(){
@@ -198,12 +200,12 @@ poke(){
 }
 
 POKE_FLAG=$STATE/.phone-watchdog-poke-on
-STICKY_FLAG=$STATE/.phone-watchdog-sticky-on
+NONFOCUS_FLAG=$STATE/.phone-watchdog-nonfocus-on
 POKE_FG_FLAG=$STATE/.phone-watchdog-poke-fg
 POKE_SLEEP=${PHONE_WATCHDOG_POKE_SLEEP:-5}
 [[ "$POKE_SLEEP" =~ ^[0-9]+$ ]] || POKE_SLEEP=5
 
-poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$STICKY_FLAG, endpoint via $EPFILE
+poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$NONFOCUS_FLAG, endpoint via $EPFILE
   # v3.2: re-establish the adb transport ourselves before each poke. The main
   # loop only reconnects inside discover() while EP=""; during endpoint flaps
   # pokes used to silently no-op for whole dead windows, letting the phone
@@ -211,7 +213,7 @@ poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$STICKY_FLAG, en
   # transport is already up.
   local last=0 ep now cmd
   while :; do
-    if [ -f "$POKE_FLAG" ] || [ -f "$STICKY_FLAG" ]; then
+    if [ -f "$POKE_FLAG" ] || [ -f "$NONFOCUS_FLAG" ]; then
       ep=$(cat "$EPFILE" 2>/dev/null)
       [ -z "$ep" ] && ep="$PHONE_TS:5555"
       timeout 4 "$ADB" connect "$ep" >/dev/null 2>&1
@@ -220,7 +222,7 @@ poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$STICKY_FLAG, en
         log "poke gap $((now - last))s"
       fi
       cmd=""
-      [ -f "$STICKY_FLAG" ] && cmd="$NONFOCUS_THAW"
+      [ -f "$NONFOCUS_FLAG" ] && cmd="$NONFOCUS_THAW"
       if [ -f "$POKE_FLAG" ]; then
         if [ -n "$cmd" ]; then
           cmd="input keyevent KEYCODE_WAKEUP; $cmd"
@@ -248,6 +250,11 @@ keyguard_locked(){ # rc 0 = keyguard showing (locked), 1 = unlocked or query fai
 }
 
 LAST_STARTALL=0
+ensure_url_opener(){ # create only when absent; never overwrite a user-configured opener
+  timeout 15 ssh $SSHOPT tony@$PHONE_TS 'mkdir -p "$HOME/bin"; [ -e "$HOME/bin/termux-url-opener" ] || { printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "exit 0" > "$HOME/bin/termux-url-opener" && chmod 700 "$HOME/bin/termux-url-opener"; }' >/dev/null 2>&1 || \
+  timeout 15 ssh $SSHOPT tony@$PHONE_LAN 'mkdir -p "$HOME/bin"; [ -e "$HOME/bin/termux-url-opener" ] || { printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "exit 0" > "$HOME/bin/termux-url-opener" && chmod 700 "$HOME/bin/termux-url-opener"; }' >/dev/null 2>&1 || true
+}
+
 maybe_startall(){ # force=$1 bypass cooldown
   local now; now=$(epoch)
   [ "${1:-}" != force ] && [ $((now - LAST_STARTALL)) -lt 120 ] && return 0
@@ -335,11 +342,11 @@ reap_probe(){ # collect finished probe -> sets global RES (ok|fail|"")
 }
 
 "$ADB" start-server >/dev/null 2>&1
-rm -f "$RESFILE" "$POKE_FLAG" "$STICKY_FLAG" "$POKE_FG_FLAG"
+rm -f "$RESFILE" "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.3 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s)"
+log "v3.4 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s)"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)
@@ -359,8 +366,8 @@ while :; do
     adb_ok || { log "adb endpoint $EP dead"; EP=""; }
   fi
 
-  # dedicated poke daemon on/off — sticky-unfreeze is UI-invisible, so in
-  # guard mode it runs even while unlocked/in use. Wake pokes still run only
+  # dedicated poke daemon on/off — the receiver-activity thaw does not move
+  # focus, so in guard mode it runs even while unlocked/in use. Wake pokes still run only
   # while locked (or while ssh is failing); flag files gate the background
   # loop so main-loop stalls can never stretch poke-to-poke past the 10s
   # override. v3.2: gate on EPFILE (last known endpoint) not live EP — the
@@ -368,9 +375,9 @@ while :; do
   # through main-loop EP="" dead windows or the phone re-freezes between
   # discovers.
   if [ "$MODE" = guard ] && [ -s "$EPFILE" ]; then
-    touch "$STICKY_FLAG"
+    touch "$NONFOCUS_FLAG"
   else
-    rm -f "$STICKY_FLAG"
+    rm -f "$NONFOCUS_FLAG"
   fi
   if [ "$MODE" = guard ] && [ -s "$EPFILE" ] && { [ "$LOCKED" != no ] || [ "$LAST_SSH" = fail ]; }; then
     touch "$POKE_FLAG"
@@ -400,6 +407,7 @@ while :; do
       log "ssh ${LAST_SSH}->${S} (mode=${MODE})"
       if [ "$S" = ok ] && [ "$LAST_SSH" = fail ]; then
         rm -f "$POKE_FG_FLAG"
+        ensure_url_opener
         maybe_startall
       fi
       LAST_SSH=$S
@@ -413,17 +421,14 @@ while :; do
       guard)
         if [ $((NOW - NEXT_TEST)) -ge 0 ]; then
           if [ "$LAST_SSH" = ok ]; then
-            # Sticky-unfreeze survives paused pokes by design. Stop the poke
-            # loop first, then wait out one in-flight adb connect+shell call
-            # (4s + 6s, plus margin) before clearing stickiness; otherwise a
-            # poke that started just before MODE=test can re-apply the
-            # exemption after the clear and the test would measure v3.3
-            # itself instead of the phone's native freezer behavior.
-            rm -f "$POKE_FLAG" "$STICKY_FLAG" "$POKE_FG_FLAG"
+            # Receiver pokes are transient rather than a persistent exemption,
+            # but still drain one in-flight adb connect+shell call (4s + 6s,
+            # plus margin) so the paused window measures the phone's native
+            # freezer behavior rather than a poke racing the mode transition.
+            rm -f "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG"
             sleep 11
-            [ -n "$EP" ] && timeout 6 "$ADB" -s "$EP" shell "$CLEAR_STICKY" >/dev/null 2>&1 || true
             MODE=test; TEST_UNTIL=$(( $(epoch) + TEST_SECS )); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
-            log "immunity test: sticky cleared; pokes paused for ${TEST_SECS}s"
+            log "immunity test: receiver pokes paused for ${TEST_SECS}s"
           else
             # v3.2: never pause pokes during an active ssh outage — the test
             # guarantees a freeze, which is exactly what we are fighting.
@@ -452,8 +457,8 @@ while :; do
     esac
   fi
 
-  # v3.3: routine pokes are non-UI. Escalate to TermuxActivity only after
-  # ssh stays down long enough to show sticky-unfreeze/service pokes are not
+  # v3.4: routine pokes do not move focus. Escalate to TermuxActivity only
+  # after ssh stays down long enough to show receiver-activity pokes are not
   # holding the freezer; clear the escalation as soon as ssh recovers.
   if [ "$MODE" = guard ] && [ "$LAST_SSH" = fail ] && [ "$SSH_FAIL_SINCE" != 0 ] && [ $((NOW - SSH_FAIL_SINCE)) -ge "$FG_AFTER" ]; then
     if [ ! -f "$POKE_FG_FLAG" ]; then

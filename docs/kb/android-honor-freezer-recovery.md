@@ -224,16 +224,51 @@ for that process for the process lifetime. v3.3 therefore layers mitigation:
    itself or a just-started poke can survive into the test and measure v3.3
    rather than native immunity.
 
-Honor caveat: PowerGenius/CachedFreezerManager may bypass or reimplement the
-AOSP cached-app freezer, so this is not proven on NAA-LX2 until live adb plus
-ssh testing shows (a) the command is accepted, (b) `cgroup.freeze` stays 0
-after Termux is backgrounded, and (c) ssh no longer flaps. If Honor ignores
-sticky unfreeze, the v3.3 fallback still foregrounds Termux after the ssh
-outage persists, preserving reachability at the cost of the old focus steal.
+Live result (OPS-2866, 2026-12-20 19:33-19:45 +07): **negative on Honor**.
+MagicOS accepted `am unfreeze --sticky com.termux`, but PowerGenius still
+re-froze the process within seconds; even a 5s sticky/service poke cadence
+left `cgroup.freeze=1` for ~45s+. RunCommandService, both ContentProviders,
+direct cgroup writes, and broadcast entry points were all permission-walled
+or absent. v3.3 was therefore never deployed.
 
 `--once` manual recovery still foregrounds Termux once by default because an
 operator-invoked recovery prioritizes certainty; set
 `PHONE_WATCHDOG_ONCE_FOREGROUND=0` to avoid that.
+
+## Update 2026-12-20 (v3.4) — FileReceiver SEND poke, verified non-focus thaw
+
+OPS-2868 found the working non-focus lifecycle poke on the installed Termux
+0.118.3 build. The exported noHistory receiver is
+`com.termux/.filepicker.TermuxFileReceiverActivity` (the
+`.app.api.file.FileShareReceiverActivity` name exists only on newer upstream
+master). Required phone-side prep is a no-op URL opener:
+
+    mkdir -p ~/bin
+    cat > ~/bin/termux-url-opener <<'EOF'
+    #!/data/data/com.termux/files/usr/bin/sh
+    exit 0
+    EOF
+    chmod 700 ~/bin/termux-url-opener
+
+Watchdog v3.4 provisions that file only when absent; it never overwrites a
+user-configured opener. The verified thaw command is:
+
+    adb shell 'am start -f 0x00010000 -a android.intent.action.SEND       -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/"       -n com.termux/.filepicker.TermuxFileReceiverActivity'
+
+`0x00010000` is `FLAG_ACTIVITY_NO_ANIMATION`. Live evidence: cold-frozen
+`cgroup.freeze` went 1→0 in ~6s, warm/in-use thaw took ~1s, and while Tony
+was actively using the Devin app `mFocusedApp` never left
+`ai.cognition.devin/.MainActivity` in any sample. A 3min hold test at ~5s
+cadence kept ssh up; PowerGenius re-froze within ~5-10s after pokes stopped,
+so the existing 5s poke cadence is required.
+
+Caveats: each `am start` is user activity and keeps the device awake while
+pokes are active (same trade-off as v3.2). A cold-frozen process can hold the
+invisible receiver as focused for a few seconds while the display is asleep;
+an awake user could theoretically see a brief Termux-branded flash, but no
+focus steal was observed in the real in-use test. TermuxService already runs
+as a foreground service with a partial wake lock, and PowerGenius freezes it
+anyway — wake-lock/FGS changes are not a fix.
 
 ## Durable fix (Tony-only, UI)
 

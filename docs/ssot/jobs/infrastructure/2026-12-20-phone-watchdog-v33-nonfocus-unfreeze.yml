@@ -1,9 +1,9 @@
 id: 2026-12-20-phone-watchdog-v33-nonfocus-unfreeze
-title: chaba-phone reachability — watchdog v3.3 candidate (non-UI sticky unfreeze; foreground only after sustained ssh failure)
+title: chaba-phone reachability — watchdog v3.3 sticky-unfreeze candidate verified negative on MagicOS
 date: 2026-12-20
 card: phone-node-chaba
 parent_card: phone-node-chaba (OPS-2605)
-status: repo candidate; live adb/ssh verification and idc03 deployment pending tailnet access
+status: verified-negative; not deployed; superseded by v3.4 FileReceiver poke
 
 context: |
   Tony reported that chaba-phone kept auto-switching into Termux. The direct
@@ -14,47 +14,31 @@ context: |
   foregrounds Termux -> user switches away again.
 
 findings: |
-  - Android 14+ AOSP supports `am unfreeze --sticky <process>`. In AOSP main,
-    ActivityManagerShellCommand sets `freezeSticky`, and CachedAppOptimizer
-    skips non-forced automatic freezes while that sticky unfrozen state is set.
-  - This is a shell-level, non-UI mitigation and therefore can be applied while
-    the phone is unlocked/in use without stealing focus.
-  - Honor PowerGenius/CachedFreezerManager may bypass or reimplement the AOSP
-    cached-app freezer, so effectiveness on NAA-LX2/MagicOS remains unverified.
+  - Android 14+ AOSP supports `am unfreeze --sticky <process>`, but live
+    testing on HONOR NAA-LX2 / MagicOS 9 / Android 15 proved Honor PowerGenius
+    ignores it for practical purposes: the command was accepted, yet Termux
+    still re-froze within seconds.
+  - A ~4 minute 5s-cadence sticky/service poke simulation left cgroup.freeze=1
+    for ~45s+ across repeated applications. Only TermuxActivity foregrounding
+    thawed the process in that test.
+  - RunCommandService and both Termux ContentProviders are permission-walled;
+    direct cgroup.freeze writes are denied; com.termux has no usable exported
+    static broadcast receiver. v3.3 was therefore never deployed.
 
 changes: |
-  - scripts/host/idc03/phone-watchdog.sh -> v3.3 candidate:
-    (a) guard mode continuously applies `am unfreeze --sticky com.termux` and
-        no-action `am startservice -n com.termux/.app.TermuxService`, including
-        while unlocked/in use, because neither action changes UI focus;
-    (b) KEYCODE_WAKEUP remains in locked-screen/ssh-failure pokes;
-    (c) `am start -n com.termux/.app.TermuxActivity` is no longer routine — it
-        is added only after ssh remains down for PHONE_WATCHDOG_FG_AFTER
-        seconds (default 120), and removed when ssh recovers;
-    (d) before each immunity test, the poke flags are removed and one
-        in-flight adb connect+shell window is drained before plain
-        `am unfreeze com.termux` clears the sticky bit once, so paused-poke
-        tests still measure native freezer immunity rather than v3.3's own
-        exemption;
-    (e) `--once` manual recovery still foregrounds Termux once by default for
-        certainty, with PHONE_WATCHDOG_ONCE_FOREGROUND=0 as an opt-out.
-  - docs/kb/android-honor-freezer-recovery.md documents the v3.3 candidate,
-    AOSP evidence, Honor caveat, and live verification criteria.
+  - scripts/host/idc03/phone-watchdog.sh briefly carried a v3.3 candidate:
+    sticky unfreeze plus a no-action TermuxService start, with TermuxActivity
+    foregrounding only after sustained ssh failure.
+  - The candidate remains in git history/review context only; it is superseded
+    in the same PR by the verified v3.4 FileReceiver lifecycle poke.
 
 verification: |
   - bash -n clean; git diff --check clean.
-  - Jev code-decision selected nonfocus_sticky_plus_escalation but verdict was
-    degraded (`choice-only`; no choice/noul backend answered), so the decision
-    was ultimately agent judgment.
-  - Live verification still required on chaba-phone:
-    1. `am unfreeze --sticky com.termux` is accepted on MagicOS 9/Android 15;
-    2. no-action TermuxService start is accepted or fails harmlessly;
-    3. Termux cgroup.freeze remains 0 after backgrounding Termux;
-    4. ssh stays ok without mFocusedApp becoming Termux;
-    5. if sticky is ignored, foreground escalation occurs only after sustained
-       ssh failure.
+  - Local fake-adb state-machine tests verified the candidate's flag logic,
+    but live verification disproved the underlying mechanism.
+  - OPS-2866 / dispatch 25691220-192619 independently confirmed the negative
+    on-device. Nothing was deployed; idc03 stayed on watchdog v3.2.
 
 remaining: |
-  - Gain tailnet access from this session VM, inspect idc03 watchdog/phone
-    state, validate the mechanism live, deploy to idc03, then update
-    ssot.apps.android-node.yml and this record from candidate to deployed.
+  - None for v3.3. See 2026-12-20-phone-watchdog-v34-filereceiver-poke.yml
+    for the verified successor mechanism.
