@@ -43,6 +43,10 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+from lib import mddb_http  # noqa: E402
+
 # SSOT files whose path lists count as data-tier declarations.
 DECLARED_FILES = [
     "docs/ssot/infrastructure/ssot.storage.yml",
@@ -315,13 +319,11 @@ def render_digest(run_date: str, generated_at: str, n_declared: int,
 # --- board report ---------------------------------------------------------------
 
 def post_board_report(api: str, slug: str, title: str, content_md: str):
-    body = json.dumps({"mode": "create", "slug": slug, "title": title,
-                       "content_md": content_md}).encode()
-    req = urllib.request.Request(
-        api.rstrip("/") + "/report", data=body,
-        headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.status, r.read().decode()[:500]
+    resp = mddb_http.post(
+        api.rstrip("/"), "report",
+        {"mode": "create", "slug": slug, "title": title,
+         "content_md": content_md}, timeout=30)
+    return 200, json.dumps(resp)[:500]
 
 
 # --- main ------------------------------------------------------------------------

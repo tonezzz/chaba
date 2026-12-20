@@ -214,6 +214,12 @@
       register: home_catalog_report
       delegate_to: localhost
       run_once: true
+      # Transport timeouts (board-api/MDDB wobble windows) get bounded
+      # retries; HTTP statuses still register once and are judged by the
+      # Fail task below — 400 is a real answer, not a retry candidate.
+      retries: 4
+      delay: 15
+      until: home_catalog_report.status is defined
 
     - name: Fail on unexpected /report error
       ansible.builtin.fail:

@@ -50,6 +50,10 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+from lib import mddb_http  # noqa: E402
+
 try:
     import yaml
 except ImportError:  # pragma: no cover
@@ -577,18 +581,13 @@ def main() -> int:
                       for h in hosts}}) + "\n")
 
     if args.board:
-        body = json.dumps({
-            "mode": "create",
-            "slug": args.slug,
-            "title": f"local-bin census digest {date}",
-            "content_md": dg,
-        }).encode()
-        req = urllib.request.Request(
-            f"{args.board_api.rstrip('/')}/report", data=body,
-            headers={"Content-Type": "application/json"}, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                print(f"board /report -> {r.status}")
+            mddb_http.post(
+                args.board_api.rstrip("/"), "report",
+                {"mode": "create", "slug": args.slug,
+                 "title": f"local-bin census digest {date}",
+                 "content_md": dg}, timeout=30)
+            print("board /report -> ok")
         except Exception as e:
             print(f"board /report failed: {e}", file=sys.stderr)
             return 1
