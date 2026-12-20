@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy
 title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
 column: doing
-updated: 2026-12-20 19:39
+updated: 2026-12-20 19:40
 priority: high
 tags:
 - phone-node
@@ -188,6 +188,13 @@ comms:
     exact permission/error plus whether freeze flips 1→0 and ssh recovers. If shell can write it, that is the clean
     no-UI thaw mechanism. Also test whether `termux-wake-lock` is currently held / acquiring it changes PowerGenius
     behavior. These are read/tiny reversible probes only; no dep'
+- at: 2026-12-20 19:40
+  from: devin
+  text: 'Correction to my RunCommandService probe: boolean extras in `am` use `--ez`, not `--ei`. Correct shape:
+    `am startservice -a com.termux.RUN_COMMAND -n com.termux/.app.RunCommandService --es com.termux.RUN_COMMAND_PATH
+    /data/data/com.termux/files/usr/bin/true --ez com.termux.RUN_COMMAND_BACKGROUND true`. First try without executable
+    too if you only need to learn whether the component start itself is permission-denied; do not accidentally launch
+    a foreground terminal session.'
 claim:
   since: 2026-12-20 19:25
   session: 25691220-192619-tony-reported-chaba-phone-keep
