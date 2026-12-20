@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-20 12:27
+updated: 2026-12-20 13:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,19 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 12:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e8
-- at: 2026-12-15 12:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-chaba-host-loads-rec-e9
-- at: 2026-12-15 12:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e17
 - at: 2026-12-15 12:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
@@ -1031,5 +1018,22 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: mddb-backup-remote-retention (mddb-backups-idc03 hot-tier retention
     (keep 2/bank, archive->gdrive cold)) — timer-no-next-elapse'
   req: jhs-idc02-mddb-backup-remote-retention-new-e0
+- at: 2026-12-20 13:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1694 attempt(s), 1694 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e39
+- at: 2026-12-20 13:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — consecutive-failures:3
+    — journal: 318 attempt(s), 174 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "cms-publish-site",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_erro'''
+  req: jhs-idc02-cms-publish-site-new-e8
+- at: 2026-12-20 13:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 79 attempt(s), 79 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e32
 action:
   status: done
