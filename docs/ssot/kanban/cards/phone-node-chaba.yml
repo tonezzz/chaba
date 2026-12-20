@@ -1,7 +1,7 @@
 id: phone-node-chaba
 title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
 column: review
-updated: 2026-12-20 19:28
+updated: 2026-12-20 20:42
 priority: medium
 spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
   :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
@@ -544,6 +544,20 @@ comms:
     but not yet live-verified/deployed. Direct cloud-session access to idc03 is blocked (no authorized ssh key);
     queued OPS-2866 card phone-watchdog-v33-live-verify-deploy on tony-dell runner to perform live adb/ssh validation
     and conditional idc03 deploy/rollback.'
+- at: 2026-12-20 20:34
+  from: devin
+  text: 'Deployment state update (card phone-watchdog-v34-deploy-verify / OPS-2871): phone-watchdog v3.4 is now
+    LIVE on idc03 ~/.local/bin/phone-watchdog.sh (sha256 c88db624…, PR#392 head 8440077aa8d, not merged). Routine
+    poke = nonfocus TermuxFileReceiverActivity SEND intent (~5s cadence, runs even unlocked/in-use); TermuxActivity
+    foregrounding only after 120s sustained ssh failure; v3.3 sticky unfreeze NOT present. Verified 20:22-20:32
+    +07: ssh :8022 ok throughout, uid_10218 cgroup.freeze recovers ~5s,'
+- at: 2026-12-20 20:42
+  from: devin
+  text: 'DEPLOY STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #392 head 8440077aa8d, unmerged) is LIVE on
+    idc03 ~/.local/bin/phone-watchdog.sh sha256 c88db624f392…. Routine thaw = nonfocus TermuxFileReceiverActivity
+    SEND poke ~5s (no TermuxActivity foregrounding); KEYCODE_WAKEUP only when locked/ssh-fail; TermuxActivity escalation
+    only after 120s continuous ssh fail (never armed). Backup v3.2 at phone-watchdog.sh.bak-v32-20261220-202226.
+    Verified: service+timer active, ssh ok, freeze managed, no fo'
 action:
   sweep:
     stalled_claim: 2026-12-16 21:03

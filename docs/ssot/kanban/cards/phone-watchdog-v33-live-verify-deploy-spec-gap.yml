@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy-spec-gap
 title: 'phone-watchdog-v33-live-verify-deploy: spec-gap remainder (3 item(s))'
-column: doing
-updated: 2026-12-20 19:56
+column: review
+updated: 2026-12-20 20:10
 brief: 'Auto-carded by merge-sweep: dispatch 25691220-192619-tony-reported-chaba-phone-keep covered only part of
   phone-watchdog-v33-live-verify-deploy''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -74,7 +74,7 @@ spec: 'REMAINDER of phone-watchdog-v33-live-verify-deploy — spec_coverage gap 
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797771310
   lane: free_lane
   lane_source: kw
@@ -82,6 +82,11 @@ action:
   runner: mn01
   attempts: 1
   task_id: 20261220-195613-remainder-of-phone-watchdog-v3
+  sweep:
+    stale_running: 2026-12-20 20:06
+    close_held: 2026-12-20 20:10
+    spec_cov_carded: phone-watchdog-v33-live-verify-deploy-spec-gap-spec-gap
+  verified: true
 comms:
 - at: 2026-12-20 19:55
   from: chaba
@@ -151,7 +156,60 @@ comms:
     was a linked unit running a stale scripts/-only ; job timeout bumps in ssot.jobs.yml only take effect on the
     live host after jobs-; phone-watchdog.sh lives ONLY on idc03 (~/.local/bin/, not repo-tracked) — change; render-jobs.py
     --install is LOCAL-ONLY (writes ~/.config/syst'
+- at: 2026-12-20 20:03
+  from: devin
+  text: 'remainder pass DONE — ran the last untested candidate (Tony 19:43 FileShareReceiver probe): SEND intent
+    to com.termux/.filepicker.TermuxFileReceiverActivity DID thaw frozen com.termux (cgroup.freeze 1→0 in ~2s at
+    20:02:18) BUT TermuxActivity then held mFocusedApp ≥20s — same persistent focus steal as v3.2, fails the non-UI
+    requirement. All thaw candidates now exhausted; v3.3 stays undeployed, v3.2 live+healthy (svc+timer active,
+    recovering real outages). Jobs record: docs/ssot/jobs/infrastructur'
+- at: 2026-12-20 20:04
+  from: devin
+  text: 'committed on dispatch branch 0193d5d132b: outcome doc + jobs record 2026-12-20-phone-watchdog-filereceiver-thaw.yml.
+    spec_coverage: deploy=not-done (gate unmet), rollback=not-done (nothing deployed), thaw-candidates=done (exhausted).
+    No further dispatch needed on this card — remaining fix paths live on chaba-phone-find-a-non-foreground-keepalive-8426bb.'
+- at: 2026-12-20 20:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-195613-remainder-of-phone-watchdog-v3 no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 20:07
+  from: chaba
+  text: 'merge-sweep: merged 2f39f9f5 (dispatch/20261220-195613-remainder-of-phone-watchdog-v3 from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-195613-remainder-of-phone-watchdog-v3.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261220-195613-remainder-of-phone-watchdog-v3.md
+    declares not-done/partial: "Deploy v3.3 (backup/install/restart/verify) — conditional on", "Rollback if verification/post-deploy
+    fails")'
+- at: 2026-12-20 20:07
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-v33-live-verify-deploy-spec-gap on idc03 — merged 2f39f9f5
+    (dispatch/20261220-195613-remainder-of-phone-watchdog-v3 from mn01) -> origin/master — verified — held i — merged
+    2f39f9f5 (dispatch/20261220-195613-remainder-of-phone-watchdog-v3 from mn01) -> origin/master — verified — held
+    in review (spec coverage incomplete — dis [evt-8196619511557765]'
+- at: 2026-12-20 20:07
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-195613-remainder-of-phone-watchdog-v3,
+    branch dispatch/20261220-195613-remainder-of-phone-watchdog-v3 on mn01'
+- at: 2026-12-20 20:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 20:08
+  from: chaba
+  text: pushed dispatch/20261220-195613-remainder-of-phone-watchdog-v3 to origin
+- at: 2026-12-20 20:08
+  from: chaba
+  text: dispatch/20261220-195613-remainder-of-phone-watchdog-v3 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261220-195613-remainder-of-phone-watchdog-v3.md
+    declares not-done/partial: "Deploy v3.3 (backup/install/restart/verify) — conditional on", "Rollback if verification/post-deploy
+    fails")'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as phone-watchdog-v33-live-verify-deploy-spec-gap-spec-gap
+    (2 item(s): Deploy v3.3 (backup/install/restart/verify) — conditional on verification passing; Rollback if verification/post-deploy
+    fails)'
 ref: OPS-2869
 claim:
   since: 2026-12-20 19:55
-  session: 20261220-195613-remainder-of-phone-watchdog-v3
+review_kind: verify

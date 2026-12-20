@@ -1,0 +1,77 @@
+id: phone-termux-issue-2035-triage
+title: Triage Tony's "Termux issue is back" report (~20:35) — clarify symptom vs v3.4
+column: backlog
+updated: 2026-12-20 21:16
+priority: medium
+tags:
+- phone-node
+- termux
+- triage
+spec: 'TRIAGE — needs Tony''s clarification first, no code work yet.
+
+
+  Context: during phone-watchdog v3.4 deploy verification (card phone-watchdog-v34-deploy-verify, 2026-12-20 ~20:25-20:45
+  +07), Tony reported "Termux issue is back" at ~20:35 via the still-live attempt-1 Devin session.
+
+
+  What was verified (docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v34-deploy.yml attempt2_addendum):
+
+  - v3.4 routine poke only launches com.termux/.filepicker.TermuxFileReceiverActivity (sub-second, noHistory) —
+  usagestats-proven every ~5.3s.
+
+  - TermuxActivity became mCurrentFocus several times but every transition coincided with real user input (wm_new_intent,
+  pointer events, recents/home, Chrome WebAPK launch) — Tony was hands-on.
+
+  - POKE_FG escalation (the only v3.4 path that starts TermuxActivity) never armed: ssh never failed >=120s (one
+  62s blip during scheduled immunity-test pause, self-recovered).
+
+
+  Open question for Tony: what exactly is the symptom? Candidates: (a) TermuxActivity self-foregrounding (forensics
+  found no mechanism), (b) Termux session/sshd disruption from per-poke TermuxService startService with EXTRA_ARGUMENTS=url
+  every ~5s, (c) IME/keyboard churn when TermuxActivity is foreground (each poke-resume fires onWindowFocus/IME
+  show), (d) unrelated Termux issue.
+
+
+  Done-condition: Tony names the symptom; if it maps to a v3.4 mechanism, spec the fix (likely candidates: poke
+  cadence, receiver intent extras, or Termux-side config).'
+ref: OPS-2873
+comms:
+- at: 2026-12-20 20:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, side,
+    symptom)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-deploy-verify'' (doing/running shares node,
+    phone, v34, verification)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares foreground, node, phone)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares attempt, recovered,
+    self)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares churn, side)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-loop-closure-batch'' (review/done shares armed, context)'
+- at: 2026-12-20 21:16
+  from: devin
+  text: 'Likely duplicate of phone-watchdog-v34-termux-flash-regression (OPS-2874) — root cause found and fixed
+    there: v3.4 receiver poke was not nonfocus (each poke makes com.termux am-start TermuxActivity = focus steal
+    every ~5s while unlocked). v3.5 in-use gate deployed on idc03 21:05 + live-verified; details in that card''s
+    comms + docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v35-inuse-gate.yml.'

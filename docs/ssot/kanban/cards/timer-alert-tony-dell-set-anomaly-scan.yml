@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-set-anomaly-scan
 title: Timer set-anomaly-scan on tony-dell failing
-column: review
-updated: 2026-12-20 09:52
+column: done
+updated: 2026-12-20 20:52
 priority: high
 tags:
 - timer-alert
@@ -44,6 +44,12 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 20:52
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-20 20:33 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-20 20:52
+  from: tony
+  text: closed by tony
 spec: 'Goal: Investigate and fix the failing set-anomaly-scan.service timer on host tony-dell, which exited with
   exit-code (rc=128, matching the trailing git leg signature in portfolio-pulse OPS-2636). Host: tony-dell. Repo:
   chaba (fleet ops SSOT, ansible, host services, scripts). Constraints: Inspect the journal via `journalctl --user
@@ -54,3 +60,5 @@ review_kind: verify
 auto_done_when:
 - job_green:set-anomaly-scan@tony_dell
 autonomy: t2
+action:
+  status: done

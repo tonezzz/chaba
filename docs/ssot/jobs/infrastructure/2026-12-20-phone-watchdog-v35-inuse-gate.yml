@@ -1,64 +1,145 @@
 id: 2026-12-20-phone-watchdog-v35-inuse-gate
-title: chaba-phone reachability — watchdog v3.5 in-use gate deployed
+title: chaba-phone — v3.4 receiver poke proven NOT nonfocus (TermuxActivity focus stranglehold); v3.5 in-use gate deployed on idc03
+card: phone-watchdog-v34-termux-flash-regression (OPS-2874)
+dispatch: 20261220-205043-regression-follow-up-to-phone-
+parent_cards: phone-watchdog-v34-deploy-verify, phone-watchdog-nonfocus-thaw-probes, chaba-phone-find-a-non-foreground-keepalive-8426bb
 date: 2026-12-20
-card: phone-watchdog-v34-termux-flash-regression
-parent_card: phone-node-chaba (OPS-2605)
-status: deployed mitigation; residual unlock-after-sleep foreground remains
+status: deployed + live-verified (skip path); poke-fire path unchanged v3.4 code, exercised on next sleep cycle
+code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze @ f60316648e0 (v3.5); live ~/.local/bin/phone-watchdog.sh sha256 92de86e275e9…; rollback backups phone-watchdog.sh.bak-v34-20261220-210504 (v3.4) and .bak-v32-20261220-202226 (v3.2)
 
-trigger: |
-  Tony reported "Temux issue is back" at 2026-12-20 20:35 +07 after watchdog
-  v3.4 was deployed. v3.4 had been intended as a non-focus FileReceiver thaw
-  mechanism.
+device: |
+  chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15 (SDK 35), Termux
+  0.118.3, tailnet 100.92.65.6, adb 100.92.65.6:5555 via idc03.
+  Packages: com.termux, com.termux.boot, com.termux.api (shared uid
+  10218). com.termux.widget NOT installed.
 
 root_cause: |
-  The FileReceiver component did thaw the frozen Termux cgroup, but it was not
-  focus-safe. Every SEND poke made TermuxService execute the loopback URL. That
-  execution path lacked EXTRA_BACKGROUND, while Termux holds SYSTEM_ALERT_WINDOW,
-  so com.termux itself started TermuxActivity after each receiver poke. At the
-  production ~5s cadence this produced continuous visible Termux focus stealing
-  whenever the phone was awake and unlocked.
+  Tony reported "Termux issue is back" at 20:35 +07, ~13min after v3.4
+  deployed. idc03 watchdog log shows NO POKE_FG_FLAG escalation and no
+  unexplained ssh failure in the window (only brief probe-gap flaps and
+  one test-induced fail at 20:40:45 during the scheduled immunity test).
+  locked=no at every heartbeat — Tony was actively using the phone
+  unlocked. The visible event is the routine v3.4 NONFOCUS poke itself.
 
-deployed_change: |
-  phone-watchdog v3.5 (scripts/host/idc03/phone-watchdog.sh, PR #392 head
-  f60316648e0) adds INUSE_GATE. Routine poke_daemon and locked-screen wake/poke
-  paths first inspect:
+  Phone logcat forensics (repeating every ~5s, verified at 20:52-21:01):
+    START u0 {act=SEND typ=text/plain cmp=com.termux/.filepicker.
+      TermuxFileReceiverActivity} from uid 2000 (the poke)
+    -> ~100ms later: START u0 {cmp=com.termux/.app.TermuxActivity}
+      LAUNCH_SINGLE_TASK **from uid 10218** (the app itself)
+    -> TermuxActivity PAUSED->RESUMED (usagestats eventType 2->1),
+      window focus moves to com.termux/.app.TermuxActivity, IME show
+      scheduled, Termux notification id=1337 reposted, toasts cancelled.
+  Steady state: TermuxActivity t332 holds mFocusedApp ~continuously;
+  each poke flickers focus to the receiver then re-fronts TermuxActivity.
+  "Background activity start for com.termux allowed because
+  SYSTEM_ALERT_WINDOW permission is granted" — Termux HAS
+  display-over-other-apps, so TermuxService.startTermuxActivity()
+  succeeds from background.
 
-    dumpsys power  -> mWakefulness
-    dumpsys window -> mDreamingLockscreen
+  Mechanism (Termux 0.118.3 source): TermuxFileReceiverActivity.
+  handleUrlAndFinish() runs `termux-url-opener` via TermuxService
+  ACTION_SERVICE_EXECUTE **without EXTRA_BACKGROUND** ->
+  executionCommand.inBackground=false -> executeTermuxSessionCommand ->
+  handleSessionAction(default SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY)
+  -> startTermuxActivity(). The no-op url-opener exits 0 but the session
+  still opens TermuxActivity first. There is NO receiver payload that
+  thaws without this: non-URL text -> name dialog; file/content ->
+  name dialog; missing url-opener -> error dialog; only the URL path is
+  dialog-free and it always opens the activity.
 
-  If the phone is Awake and not dreaming/locked, the poke command exits before
-  running KEYCODE_WAKEUP, keyguard dismissal, or the FileReceiver SEND thaw.
-  The gate is bypassed when ssh is already failing, preserving recovery priority
-  when the node is degraded. `--once` remains forceful manual recovery.
-  TermuxActivity foregrounding remains the final escalation after sustained
-  ssh failure (default 120s).
+  Prior-probe contradiction resolved: 2026-12-20-phone-watchdog-
+  filereceiver-thaw.yml DID observe "TermuxActivity took focus and HELD
+  it >=20s"; nonfocus-thaw-probes Evidence C claimed no steal on 8x1Hz
+  mFocusedApp samples — the focus stranglehold self-perpetuates once
+  task 332 exists (each poke re-fronts it), so short sampling misses it.
 
-live_evidence: |
-  v3.5 was deployed to idc03 at approximately 21:05 +07; deployed script
-  sha256 prefix 92de86e2. While Tony actively used the unlocked phone from
-  21:05-21:09, logcat showed zero starts of TermuxFileReceiverActivity and
-  TermuxActivity. Under v3.4 the same receiver/activity pair was starting
-  about 13 times per 95 seconds. External reachability through the tailnet
-  was also healthy during the follow-up window.
+candidate_tests: |
+  Task item 3 candidates, all verified live 21:00-21:04 +07:
+  a. `am broadcast -a VIEW -d file:///nonexistent -n
+     com.termux/.app.TermuxOpenReceiver` -> "Broadcast completed:
+     result=0", enqueued, onReceive early-returns (file not readable),
+     zero UI. Shell CAN deliver to the exported=false receiver. BUT it
+     cannot self-thaw: the process is cgroup-frozen, its binder threads
+     cannot run onReceive until something else unfreezes it — broadcast
+     delivery alone does not make CachedFreezerManager unfreeze.
+  b. `content query --uri content://com.termux.files/...` ->
+     SecurityException (requires RUN_COMMAND) at AMS before app
+     delivery; `content://com.termux.documents/...` -> SecurityException
+     (ACTION_OPEN_DOCUMENT flow). Permission failure happens in
+     system_server — never reaches the app, cannot thaw.
+  c. Termux:Widget TermuxLaunchShortcutActivity (exported, noHistory,
+     Theme.NoDisplay) — genuinely invisible path EXISTS in source
+     (APP_SHELL runner -> EXTRA_BACKGROUND=true -> no TermuxActivity)
+     but com.termux.widget is not installed, installing an APK is a
+     device mutation, and the required EXTRA_TOKEN_NAME is a random
+     UUID in the widget's unreadable shared_prefs. Not viable via adb.
+  d. powergenius mExemptPkgList re-checked 20:56: com.termux STILL
+     absent (only CN-market apps + hihonor system pkgs) — Tony's Honor
+     "App launch: manage manually" exemption NOT yet done.
 
-limitations: |
-  This is a mitigation, not the durable architecture. The receiver poke still
-  runs while the phone is asleep or keyguard-locked because it is currently
-  the only verified thaw path. Those pokes can leave TermuxActivity frontmost,
-  so unlocking after sleep may land on Termux once per sleep cycle. Awake+
-  unlocked behavior is corrected, but frozen-before-unlock and awake-freeze
-  edge cases remain governed by the ssh-fail bypass.
+v35_change: |
+  scripts/host/idc03/phone-watchdog.sh on PR #392 branch, commit
+  f60316648e0. INUSE_GATE is prepended to the poke command INSIDE the
+  same `adb shell` call (one round-trip, atomic on-device decision):
+    A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2)
+    L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2)
+    [ "$A" = Awake ] && [ "$L" = false ] && exit 0
+  -> pokes skipped only while Awake+unlocked (active use — the state
+  where CachedFreezer cannot engage and where the TermuxActivity
+  side-effect is visible). Locked/dozing/asleep poke exactly as v3.4,
+  invisibly. Query failure leaves A/L empty -> pokes fire (fail-safe
+  toward reachability). New SSHFAIL_FLAG (main loop mirrors LAST_SSH)
+  bypasses the gate whenever the last probe failed — a degraded node
+  pokes regardless of use state; POKE_FG_FLAG bypasses too. wake_seq
+  gated identically; --once passes `force` for manual-recovery
+  certainty. Poke cadence/commands unchanged — only the skip wrapper.
 
-negative_context: |
-  v3.3 sticky unfreeze was verified ineffective on MagicOS. Direct cgroup
-  writes, RunCommandService, providers, and non-exported broadcast paths were
-  permission-walled or ineffective. Termux:Widget has a cleaner NoDisplay
-  execution model but was not installed/provisioned in this iteration.
+verification: |
+  - bash -n clean; gate decision verified on-device live:
+    `GATE A=[Awake] L=[false] DECISION=SKIP` at 21:03.
+  - Deployed 21:05:07 (`systemctl --user restart phone-watchdog.service`,
+    log "v3.5 daemon start ... inuse_gate=on"); service active, adb up,
+    ssh fail->ok 21:05:14, start-all.sh ran.
+  - 21:05:30-21:09:23 window (phone Awake+unlocked, Tony in use):
+    ZERO TermuxFileReceiverActivity / TermuxActivity START u0 events in
+    logcat (was ~5s cadence under v3.4) — pokes confirmed suppressed.
+    ~15 gated adb calls still fired per 95s (exit early on-device).
+  - SLEEP TEST 21:09:23-21:12:42 (demoted Termux via HOME intent ->
+    UniHomeLauncher focused, then KEYCODE_SLEEP):
+    * 21:10:26 mWakefulness=Asleep + cgroup.freeze=1 observed LIVE on
+      uid_10218 pid sub-cgroups — first direct capture of CachedFreezer
+      engaging on the Termux uid.
+    * 21:10:32 the 30-min immunity test fired and paused pokes 120s;
+      ssh died 21:10:38 (mode=test) -> abort-on-ssh-drop resumed pokes.
+    * Pokes fired throughout Asleep (~5s cadence, 87 TermuxActivity
+      STARTs — invisible, screen off) -> freeze cleared, ssh
+      fail->ok 21:11:28 (~50s outage), start-all.sh ran.
+    * Device woke ~21:11:58 (Tony handling it); Chrome focused 21:12:42;
+      KEYCODE_WAKEUP at 21:12:42 left UniHomeLauncher focused — NO
+      TermuxActivity focus grab on this wake.
+    * 21:13:40 ssh ok->fail (mode=guard, phone settling back to
+      lock/doze) -> SSHFAIL_FLAG bypassed the in-use gate -> pokes
+      fired -> ssh fail->ok 21:14:36 (~56s), start-all.sh ran.
+      Fail-safe path verified end-to-end.
+  - Post-test state 21:15: all cgroup.freeze=0, sshd pid 22011 alive
+    since 19:05, mWakefulness=Awake, mFocusedApp=UniHomeLauncher.
+  - NOT yet exercised: multi-hour overnight soak — first full sleep
+    cycle is the remaining live test.
 
-durable_next_steps: |
-  - Tony: Honor Settings > Battery > App launch > com.termux > Manage manually
-    with Auto-launch + Secondary launch + Run in background all enabled, then
-    verify powergenius exemption/freeze immunity before moving watchdog toward
-    probe-only behavior.
-  - Investigate the minimal same-signature Termux:Widget path only if the
-    Honor exemption does not hold.
+rollback: |
+  Live script: cp ~/.local/bin/phone-watchdog.sh.bak-v34-20261220-210504
+  ~/.local/bin/phone-watchdog.sh && systemctl --user restart
+  phone-watchdog.service  (v3.2 backup also kept:
+  .bak-v32-20261220-202226). Repo: revert f60316648e0 on the PR branch.
+  No phone-side state changed by v3.5 (no new files/intents/settings).
+
+residuals: |
+  - After pokes run while the phone sits asleep, TermuxActivity is left
+    frontmost — on unlock the user may land on Termux once per sleep
+    cycle. Same as every prior thaw path; only the Honor exemption
+    (probe mode, zero pokes) removes it entirely. mExemptPkgList still
+    lacks com.termux — the UI-only fix remains Tony's action:
+    Settings > Battery > App launch > Termux > Manage manually, all ON.
+  - If CachedFreezer ever freezes while Awake+unlocked, ssh dies until
+    the next probe flips LAST_SSH=fail (<=~60s) and SSHFAIL_FLAG
+    ungates pokes — bounded self-correcting outage, accepted tradeoff.

@@ -1,7 +1,7 @@
 id: phone-watchdog-nonfocus-thaw-probes
 title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
-column: doing
-updated: 2026-12-20 20:00
+column: done
+updated: 2026-12-20 20:13
 priority: high
 tags:
 - phone-node
@@ -55,11 +55,14 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-omen
-  status: running
+  status: done
   queued_at: 1797770968
   runner: tony-omen
   attempts: 1
   task_id: 20261220-195112-follow-up-to-ops-2866-pr-392-d
+  sweep:
+    stale_running: 2026-12-20 20:10
+  verified: true
 ref: OPS-2868
 comms:
 - at: 2026-12-20 19:49
@@ -131,6 +134,51 @@ comms:
     and `RUN_ANY_IN_BACKGROUND`; `cmd usagestats set-standby-bucket com.termux active` if supported; `am set-inactive
     com.termux false`. These are still adb-shell surfaces and may be safer than a companion APK. Do not make global
     app_standby/freezer changes.'
+- at: 2026-12-20 20:06
+  from: devin
+  text: 'Tony confirmed at 20:06 that he ran the copy-paste setup in Termux: ~/bin/termux-url-opener exists as the
+    authorized no-op (`exit 0`) and sshd is running. Please distinguish the installed receiver implementation exactly:
+    test both `com.termux/.app.api.file.FileShareReceiverActivity` (current upstream alias) and `com.termux/.filepicker.TermuxFileReceiverActivity`
+    (older installed path if present). The spec-gap pass tested `.filepicker...` and saw persistent TermuxActivity
+    focus; the open question'
+- at: 2026-12-20 20:08
+  from: devin
+  text: 'DONE — winner found: candidate (b). Correct component on Termux 0.118.3 is com.termux/.filepicker.TermuxFileReceiverActivity
+    (noHistory; the .app.api.file.FileShareReceiverActivity name is newer master only). Verified live: poke = `am
+    start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/"
+    -n com.termux/.filepicker.TermuxFileReceiverActivity` thaws cgroup.freeze 1->0 in ~1s warm / ~6s cold, mFocusedApp
+    never left the user''s app (tested w'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-195112-follow-up-to-ops-2866-pr-392-d no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: merged aef3ddc0 (dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-195112-follow-up-to-ops-2866-pr-392-d.md)
+    — auto-closed'
+- at: 2026-12-20 20:10
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-nonfocus-thaw-probes on idc03 — merged aef3ddc0 (dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d
+    from tony-omen) -> origin/master — verified — a — merged aef3ddc0 (dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d
+    from tony-omen) -> origin/master — verified — auto-closed [evt-f6ebf9555b7a9a96]'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-195112-follow-up-to-ops-2866-pr-392-d,
+    branch dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d on tony-omen'
+- at: 2026-12-20 20:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 20:13
+  from: chaba
+  text: pushed dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d to origin
+- at: 2026-12-20 20:13
+  from: chaba
+  text: dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d already in origin/master (ancestor check after merge
+    failure)
 claim:
   since: 2026-12-20 19:50
-  session: 20261220-195112-follow-up-to-ops-2866-pr-392-d
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 20:10
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-195112-follow-up-to-ops-2866-pr-392-d.md
