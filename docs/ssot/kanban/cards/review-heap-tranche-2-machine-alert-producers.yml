@@ -1,8 +1,8 @@
 id: review-heap-tranche-2-machine-alert-producers
 title: 'Review-heap tranche 2: self-close/lane treatment for cms-auto, timer-alert, runner-auto, watchdog alert
   producers'
-column: backlog
-updated: 2026-12-20 09:29
+column: doing
+updated: 2026-12-20 09:38
 brief: 'After kanban-review-heap-auto-triage (job-health cards, converge digests, disk lane), review still holds
   ~55 machine-filed alert cards with no auto-close path: ~35 cms-auto-*-digest staleness cards, 6 runner-auto-*
   bootstrap-check cards, 5 timer-alert-* cards, and watchdog alerts (board-api-wedge, mddb-cms-wedge, openchamber-wedge,
@@ -31,19 +31,20 @@ spec: 'Context (verified 2026-12-20): review column = 130 cards; job-health clus
   to a dedicated non-review lane; review column contains only cards needing human judgment.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797733701
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1  devin-task-20261220-092637-context-verified-2026-12-20-re.service: Failed with result ''exit-code''.
     | devin-task-20261220-092637-context-verified-2026-12-20-re.service: Consumed 3.215s CPU time over 3.640s wall
     clock time, 213M memory peak.'
   last_failure: 'exit=1  devin-task-20261220-092637-context-verified-2026-12-20-re.service: Failed with result ''exit-code''.
     | devin-task-20261220-092637-context-verified-2026-12-20-re.service: Consumed 3.215s CPU time over 3.640s wall
     clock time, 213M memory peak.'
+  runner: tony-dell
 comms:
 - at: 2026-12-20 09:24
   from: chaba
@@ -122,6 +123,12 @@ comms:
 - at: 2026-12-20 09:29
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:38
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 09:38
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: KNB-2839
 claim:
-  since: 2026-12-20 09:25
+  since: 2026-12-20 09:38
