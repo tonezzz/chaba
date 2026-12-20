@@ -1,7 +1,7 @@
 id: colab-lane-auto-start-queue-on-runtime-r-a0d597
 title: 'colab lane: auto-start queue on runtime registration + set monthly GPU budget'
 column: backlog
-updated: 2026-12-19 20:27
+updated: 2026-12-20 08:51
 priority: low
 tags:
 - colab
@@ -20,3 +20,10 @@ comms:
 - at: 2026-12-19 20:27
   from: tony
   text: card captured via board-api
+- at: 2026-12-20 08:51
+  from: devin
+  text: 'Evidence 2026-12-20: hands-off lane (colab-t4-connect.service on tony-macbook) auto-booted fresh T4 3742ff7c
+    at 05:31 and exited SUCCESS — but queue did NOT auto-start; queue liveness stayed stale ~3h until manual colab_queue_start
+    at ~08:5x. So the connect script''s auto-queue arm didn''t fire this run — either the arm flag wasn''t set or
+    the condition missed. This card''s scope should include: verify/fix the auto-queue arm in colab-t4-connect.mjs
+    so queue start is the default on successful registr'
