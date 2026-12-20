@@ -1,0 +1,54 @@
+id: cms-auto-health-batch-staleness-cards-pe-ffbd50
+title: 'cms-auto-health: batch staleness cards per incident, not per automation'
+column: backlog
+updated: 2026-12-20 13:27
+brief: cms-auto-health files one review card per stale automation; a single MDDB/CMS outage produced 27 review cards
+  on 2026-12-20. Batch per incident/root-cause.
+priority: low
+tags:
+- kanban
+- automation
+- process-debt
+- cms-auto-health
+spec: 'Follow-up from kanban-review-heap-auto-triage-spec-gap-spec-gap verification (2026-12-20). During the mddb-cms
+  :11027 wedge, scripts/ada/cms-auto-health.py held 27 separate cms-auto-*-digest/stale cards in review — one per
+  automation — all symptoms of ONE root cause. Each card does self-close on recovery (GREEN_WINDOWS=2 healthy ticks,
+  verified in review-heap-tranche-2), so this is noise-reduction, not correctness. WORK: change the producer filing
+  granularity so a shared root cause (MDDB/CMS plane unreachable, bank wedged) files ONE incident card (e.g. cms-auto-staleness-<yyyymmdd>
+  or keyed by failure signature) listing all stale automations in the note, while genuinely independent staleness
+  (a single dead automation like flood-alert) still files its own card. DONE WHEN: a simulated/observed CMS-plane
+  outage produces <=3 cms-auto review cards instead of ~27, per-automation detail remains in the card note, and
+  recovery still auto-closes the batch card.'
+ref: KNB-2858
+comms:
+- at: 2026-12-20 13:27
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares healthy, unreachable)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''review-heap-tranche-2-machine-alert-producers'' (review/done shares
+    debt, heap, producer, self, staleness, tranche)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''review-heap-tranche-2-machine-alert-producers-spec-gap'' (backlog/failed
+    shares heap, producer, tranche)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, produced)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares symptom)'
+- at: 2026-12-20 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-profile-closeout-lifecycle-mismatch'' (backlog/idle shares
+    unreachable)'
