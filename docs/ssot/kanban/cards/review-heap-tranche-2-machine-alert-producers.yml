@@ -1,8 +1,8 @@
 id: review-heap-tranche-2-machine-alert-producers
 title: 'Review-heap tranche 2: self-close/lane treatment for cms-auto, timer-alert, runner-auto, watchdog alert
   producers'
-column: doing
-updated: 2026-12-20 09:53
+column: review
+updated: 2026-12-20 09:58
 brief: 'After kanban-review-heap-auto-triage (job-health cards, converge digests, disk lane), review still holds
   ~55 machine-filed alert cards with no auto-close path: ~35 cms-auto-*-digest staleness cards, 6 runner-auto-*
   bootstrap-check cards, 5 timer-alert-* cards, and watchdog alerts (board-api-wedge, mddb-cms-wedge, openchamber-wedge,
@@ -31,21 +31,21 @@ spec: 'Context (verified 2026-12-20): review column = 130 cards; job-health clus
   to a dedicated non-review lane; review column contains only cards needing human judgment.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797733701
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1  devin-task-20261220-092637-context-verified-2026-12-20-re.service: Failed with result ''exit-code''.
-    | devin-task-20261220-092637-context-verified-2026-12-20-re.service: Consumed 3.215s CPU time over 3.640s wall
-    clock time, 213M memory peak.'
+  result: 'exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691220-093908-context-verified-2026-12-20-re.service:
+    Consumed 3min 40.546s CPU time over 14min 44.134s wall clock time, 2G memory peak, 802.7M memory swap peak.'
   last_failure: 'exit=1  devin-task-20261220-092637-context-verified-2026-12-20-re.service: Failed with result ''exit-code''.
     | devin-task-20261220-092637-context-verified-2026-12-20-re.service: Consumed 3.215s CPU time over 3.640s wall
     clock time, 213M memory peak.'
   runner: tony-dell
   task_id: 25691220-093908-context-verified-2026-12-20-re
+  verified: true
 comms:
 - at: 2026-12-20 09:24
   from: chaba
@@ -153,7 +153,30 @@ comms:
     gained producer-side close; timer-sentinel stamps autonomy:t2+auto_done_when job_green for declared emit_run
     jobs. Live: 5 timer-alert cards stamped, 3 recovered cards closed (board-api-wedge, openchamber-wedge, ops-kanban-commit-guard).
     Remaining open cards verified real failure'
+- at: 2026-12-20 09:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691220-093908-context-verified-202'
+- at: 2026-12-20 09:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 09:58
+  from: chaba
+  text: pushed dispatch/25691220-093908-context-verified-2026-12-20-re to origin
+- at: 2026-12-20 09:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 09:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 09:58
+  from: chaba
+  text: auto-merged 76da1fb2 (dispatch/25691220-093908-context-verified-2026-12-20-re) → origin/master
+- at: 2026-12-20 09:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-093908-context-verified-2026-12-20-re,
+    branch dispatch/25691220-093908-context-verified-2026-12-20-re'
 ref: KNB-2839
 claim:
   since: 2026-12-20 09:38
-  session: 25691220-093908-context-verified-2026-12-20-re
+review_kind: verify
