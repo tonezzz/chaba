@@ -233,6 +233,31 @@ expectations should be near zero. This is the pipeline working
 exactly as designed — matched filter found it, controls shrank it,
 the tradable-instrument check killed it.
 
+## Addendum 7 — exogenous event-calendar filter (US CPI / NFP → SET)
+
+`event_filter.py` + `us_macro_dates.json` (135 CPI + 135 NFP release
+dates, 2014–2026, reconstructed from BLS schedules via Wayback —
+bls.gov blocks live fetches). US releases at 08:30 ET land after the
+SET close, so the matched session is the *next* Thai trading day.
+
+**Clean negative — all 6 cells:**
+
+| Class | Component | mean | t | p vs shift-null |
+|---|---|---|---|---|
+| CPI | close-to-close | −4.6 bps | −0.43 | 0.67 |
+| CPI | overnight | +8.5 | +1.50 | 0.63 |
+| CPI | intraday | −13.1 | −1.90 | 0.16 |
+| NFP | close-to-close | −11.3 | −0.96 | 0.35 |
+| NFP | overnight | −0.8 | −0.09 | 0.99 |
+| NFP | intraday | −10.5 | −1.58 | 0.26 |
+
+vs baselines cc +1.6 / on +9.8 / id −8.2 bps. n=135 events per class —
+decent power for ~10 bps effects; nothing survives. US macro prints
+do not leave a detectable next-day footprint on SET at daily
+resolution. (Prior art exists for FOMC/BOT MPC CAR studies in
+`experiments/fdi-sector-impact/` — different question, event-window
+returns rather than next-day drift.)
+
 ## Verdict
 
 The matched-filter framing earns its keep: it found a real day-of-week
