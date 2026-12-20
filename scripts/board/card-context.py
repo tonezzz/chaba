@@ -70,17 +70,25 @@ def referenced_files(text: str, repo: Path) -> list[Path]:
         if f.is_file() and p not in seen:
             seen.add(p)
             found.append(f)
-    # bare filenames like board-api.py — resolve under common dirs
+    # bare filenames like board-api.py — resolve under common dirs.
+    # next() stops the **/ walk at the first hit (list() used to exhaust
+    # the whole tree per token — the /board/context 20s+ latency flake,
+    # card ada-ocb-eval-boardapi-timeout-flake); names dedupe and cap so
+    # a token-heavy card can't trigger unbounded full-tree scans.
+    seen_names: set[str] = set()
     for m in FILE_TOKEN_RE.finditer(text):
         name = m.group(1)
-        if "/" in name:
+        if "/" in name or name in seen_names:
             continue
-        hits = list(repo.glob(f"**/{name}"))[:1]
-        for f in hits:
-            rel = str(f.relative_to(repo))
+        if len(seen_names) >= 15:
+            break
+        seen_names.add(name)
+        hit = next(repo.glob(f"**/{name}"), None)
+        if hit is not None:
+            rel = str(hit.relative_to(repo))
             if rel not in seen:
                 seen.add(rel)
-                found.append(f)
+                found.append(hit)
     return found
 
 
