@@ -1,7 +1,7 @@
 id: chaba-bge-education-shadow-times-out-dai-e44272
 title: chaba-bge-education-shadow times out daily — lesson sync is O(n) sequential board-api calls
 column: doing
-updated: 2026-12-20 08:39
+updated: 2026-12-20 08:43
 priority: medium
 tags:
 - job-health
@@ -355,6 +355,12 @@ comms:
     lessons) instead of 369 sequential op:get (~48min), plus shadow_rev skip so unchanged lessons bypass /v1/add.
     Measured: first sync 2m50s (366 embeds), steady-state 11.5s; --build 41s; shadow report 88s — total ~3-5min
     vs 1800s budget. Committing on dispatch branch.'
+- at: 2026-12-20 08:43
+  from: devin
+  text: 'DONE on dispatch branch (3 commits, unpushed): bge-lessons-shadow.py sync() now uses ONE /lesson op=list{content:1}
+    call (~9s/369 lessons) + shadow_rev skip on /v1/add (steady-state sync 11.5s, 0 embeds). Verified live end-to-end:
+    sync 2m50s worst-case / 11.5s steady, --build 41s, shadow report 88s — ~3-5min vs 1800s. Drive-by: repaired
+    jobs/ops/2026-12-20-opencode-lane-con01-s0-s1.yml (only SSOT yaml error in sweep). Trail: docs/ssot/jobs/education/2026-12-20-bge-education-shadow-timeout-fix.ym'
 action:
   type: dispatch
   status: running
