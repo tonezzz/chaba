@@ -13,6 +13,21 @@ device: |
   (idc03's adb key is authorized; tony-omen's key showed 'unauthorized'
   at 21:26 — use idc03 for all phone adb).
 
+reverified_2026-12-20_2153: |
+  Second dispatch (20261220-215016) re-checked live via idc03 adb at
+  ~21:51-21:53 +07: mExemptPkgList is byte-identical to the 21:28 dump —
+  com.termux STILL absent; both board requests still status=open, no
+  Tony answer. Watchdog healthy: v3.5 mode=guard ssh=ok; immunity test
+  at 21:41 inconclusive (phone awake, asleep=0 locked=0) as expected
+  while the exemption is absent. exempt_now pipeline re-verified BOTH
+  directions live: com.termux -> rc=1 (absent), com.hihonor.id -> rc=0
+  (present). The v3.6 change is now also shipped as a ready-to-apply
+  git patch: docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v36.patch
+  (against PR #392 branch head 26470c9353a, v3.5 source; verified
+  `git apply` clean + `bash -n` + byte-identical to the hand-edited
+  copy). Follow-up = `git apply` on the PR branch (or post-merge master
+  once v3.5 lands), bash -n, commit, deploy per deploy_verify_steps.
+
 verification_2026-12-20_2128: |
   Spec item 2 gate check, run live from idc03:
     adb -s 100.92.65.6:5555 shell "dumpsys powergenius -a"
