@@ -1,7 +1,7 @@
 id: chirp-non-price-domains-pm25-lab-and-sol-6f9f7f
 title: Chirp non-price domains pm25-lab and solar scheduled-structure scan
 column: backlog
-updated: 2026-12-20 09:13
+updated: 2026-12-20 09:20
 brief: Test the matched-filter framework on non-price time series with stronger deterministic schedules than equities
   — Bangkok PM2.5 (traffic/emission cycles) and solar generation (weather + consumption). Higher expected SNR; validates
   the method in a friendlier domain.
@@ -80,3 +80,16 @@ comms:
     / 1079 hourly means, and its README already showed seasonal-naive beats the LSTM (solar is periodic by astronomy,
     not statistics). Recommendation: keep backlog; revisit when pm25 has ~6mo (≈2026-06) or pull historical PM2.5
     from Open-Meteo archive API (it serves past_days up to ~5'
+- at: 2026-12-20 09:20
+  from: devin
+  text: 'UNBLOCKED + first clean positive (2026-12-20). The Open-Meteo probe worked: air-quality API serves history
+    to ~mid-2022. Backfilled 96k hourly rows/city for BKK/CNX/KK 2022-08->2025-12 (experiments/pm25-lab/data/pm25-*-history.csv
+    on tony-dell; backfill_openmeteo.py committed).
+
+
+    chirp_scan.py results (out/pm25_chirp.json, report Addendum 11):
+
+    - Hour-of-day: max|t| 7.3-18.5, p=0.000 ALL THREE cities — huge diurnal cycle (BKK peaks 19-21h +20%, troughs
+    05-07h -25%; CNX winter-inversion shape).
+
+    - B'
