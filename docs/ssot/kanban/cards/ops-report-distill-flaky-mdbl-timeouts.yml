@@ -1,7 +1,7 @@
 id: ops-report-distill-flaky-mdbl-timeouts
 title: report-distill on con01 flaky ~50%/week — MDDB scan+registry timeouts stall all cms-auto-* digest pages
 column: doing
-updated: 2026-12-20 10:07
+updated: 2026-12-20 10:18
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -91,6 +91,13 @@ comms:
   text: 'dispatch started on con01: implementing recommended fix (b) — moved job host con01->idc03 in ssot.jobs.yml
     (04:00 slot kept), regenerated systemd units + jobs catalog, removed stale con01 units; also added retry-with-backoff
     to report-distill.py _post as belt-and-suspenders. Dry-run verification in progress.'
+- at: 2026-12-20 10:18
+  from: devin
+  text: 'DONE in worktree (commits 79780e4 + 2205bbc on dispatch/20261220-100603-root-cause-verified-2026-12-20):
+    report-distill moved con01->idc03 in ssot.jobs.yml (04:00 kept), idc03 units rendered + stale con01 units removed,
+    jobs catalog regenerated, _post gained 3x retry-with-backoff, trail doc docs/ssot/jobs/ada/2026-12-20-report-distill-host-move-idc03.yml,
+    outcome doc has spec_coverage. VERIFIED LIVE from con01: dry-run reproduced the exact failure (cannot scan ada-cms-pages:
+    timed out; limit=1 s'
 action:
   type: dispatch
   status: running
