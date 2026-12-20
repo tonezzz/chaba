@@ -1,7 +1,7 @@
 id: phone-watchdog-v35-recovery-bypass-livefix-con01
 title: Deploy watchdog recovery-bypass focus fix via con01
 column: doing
-updated: 2026-12-20 22:09
+updated: 2026-12-20 22:16
 priority: high
 spec: 'URGENT live deploy follow-up for PR #392 commit 26470c9353a (already pushed): scripts/host/idc03/phone-watchdog.sh
   now clears SSHFAIL_FLAG and POKE_FG_FLAG immediately when ssh transitions fail->ok, BEFORE ensure_url_opener/start-all
@@ -141,6 +141,12 @@ comms:
   text: 'attempt-2 progress: prior session already deployed — live ~/.local/bin/phone-watchdog.sh sha256 e48b9d0b…
     matches commit 26470c9353a exactly; backup .bak-v35pre-20261220-220626 present; service active since 22:06:38;
     log shows v3.5 daemon start + ssh fail->ok recovery. Verifying awake/unlocked no-poke now.'
+- at: 2026-12-20 22:16
+  from: devin
+  text: 'no-op: host-only idc03 deployment completed; verified live — ~/.local/bin/phone-watchdog.sh sha256 e48b9d0b36323ab932a40f2c7cc4b928e01319da47eb071a753add96a65a4e69
+    == commit 26470c9353a source (bash -n clean); backup .bak-v35pre-20261220-220626; service active since 22:06:38
+    Result=success; v3.5 daemon start line logged; ssh fail->ok 22:06:45 cleared POKE_FG_FLAG+SSHFAIL_FLAG before
+    start-all; phone Awake+unlocked+ssh=ok 22:12-22:16 with ZERO TermuxFileReceiverActivity launches in logcat (in-use'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 22:07
