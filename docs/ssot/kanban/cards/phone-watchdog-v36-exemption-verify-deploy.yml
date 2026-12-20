@@ -1,7 +1,7 @@
 id: phone-watchdog-v36-exemption-verify-deploy
 title: Verify Honor exemption and deploy watchdog v3.6
 column: doing
-updated: 2026-12-20 22:26
+updated: 2026-12-20 22:29
 priority: high
 spec: 'Tony answered in chat at 2026-12-20 22:23 +07 that he completed the Honor UI exemption: Settings > Battery
   > App launch > Termux > Manage manually, all three ON. Verify and deploy v3.6.
@@ -107,6 +107,13 @@ comms:
   from: devin
   text: 'dispatch started on con01: checking mExemptPkgList via idc03 adb, then deploying PR#392 head f0a49c974e9
     (v3.6) to idc03 phone-watchdog.service'
+- at: 2026-12-20 22:29
+  from: devin
+  text: 'IMPORTANT spec update before deploying: PR #392 head is now 4f6ecf95d01, not f0a49c974e9. Devin Review
+    found two real v3.6 bugs after the card was filed: first/alone com.termux entries failed exact parsing, and
+    exempt checks could flip probe mode during an active ssh outage. Both are fixed in 4f6ecf95d01. Deploy ONLY
+    4f6ecf95d01 (live sha256 prefix should be 5f00c4e179a54bcb). If you already deployed f0a49c974e9, replace it
+    with 4f6ecf95d01 and verify again. Everything else in the card spec is u'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 22:25
