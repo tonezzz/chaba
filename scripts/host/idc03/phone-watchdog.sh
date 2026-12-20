@@ -450,13 +450,16 @@ while :; do
   if [ -n "$RES" ]; then
     S=$RES
     if [ "$S" != "$LAST_SSH" ]; then
-      log "ssh ${LAST_SSH}->${S} (mode=${MODE})"
-      if [ "$S" = ok ] && [ "$LAST_SSH" = fail ]; then
-        rm -f "$POKE_FG_FLAG"
+      PREV_SSH=$LAST_SSH
+      log "ssh ${PREV_SSH}->${S} (mode=${MODE})"
+      LAST_SSH=$S
+      if [ "$S" = ok ] && [ "$PREV_SSH" = fail ]; then
+        # Clear bypass/escalation before the blocking recovery steps below;
+        # otherwise poke_daemon keeps stealing focus while start-all runs.
+        rm -f "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
         ensure_url_opener
         maybe_startall
       fi
-      LAST_SSH=$S
     fi
     if [ "$S" = ok ]; then
       SSH_FAIL_SINCE=0
