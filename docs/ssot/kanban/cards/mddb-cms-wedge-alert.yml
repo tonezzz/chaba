@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
 column: review
-updated: 2026-12-21 01:24
+updated: 2026-12-21 01:28
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -741,6 +741,12 @@ comms:
   text: '[2026-12-21 01:24] still failing — 8 consecutive probe runs (write-canary write admission saturated: 16
     writes in flight (limit 16), none finished within 5s — retry later (503) (5.0 | cms embed queue depth=0/4000
     dropped=0).'
+- at: 2026-12-21 01:28
+  from: chaba
+  text: '[2026-12-21 01:28] AUTO-RESTART — 10 consecutive probe failures (write-canary write admission saturated:
+    16 writes in flight (limit 16), none finished within 5s — retry later (503) (5.0 | cms embed queue depth=0/4000
+    dropped=0). Issued ''systemctl --user restart mddb-cms.service'' (restart ok; restart #5 today, cap 6). Polling
+    /health + write canary for 120s…'
 action:
   status: done
 spec_verified: '2026-12-19'
