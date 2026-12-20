@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: doing
-updated: 2026-12-20 21:05
+updated: 2026-12-20 21:09
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -152,6 +152,13 @@ comms:
     using Devin with wakefulness=Awake, keyguard dismissed, and com.termux already frozen (frz=1); the receiver
     thawed it in ~1s while focus stayed in Devin. That may have been a frozen leftover rather than a fresh awake-state
     freeze, so the gate may still be useful, but it is not '
+- at: 2026-12-20 21:09
+  from: devin
+  text: 'v3.5 live-verified part 1: deployed 21:05, inuse_gate=on. While phone Awake+unlocked, ZERO TermuxFileReceiverActivity/TermuxActivity
+    STARTs in logcat (was ~13/95s under v3.4) — pokes confirmed suppressed during active use. Root cause confirmed:
+    every receiver poke made com.termux itself am-start TermuxActivity (TermuxService session-execute w/o EXTRA_BACKGROUND
+    + SYSTEM_ALERT_WINDOW) -> focus stranglehold every ~5s = Tony''s 20:35 report. Now running sleep test: demoted
+    Termux via HOME, KEYCODE_S'
 claim:
   since: 2026-12-20 20:49
   session: 20261220-205043-regression-follow-up-to-phone-
