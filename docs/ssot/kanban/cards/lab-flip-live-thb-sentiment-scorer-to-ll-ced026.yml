@@ -1,0 +1,56 @@
+id: lab-flip-live-thb-sentiment-scorer-to-ll-ced026
+title: 'lab: flip live THB sentiment scorer to LLM (NEWS_SENTIMENT_SCORER=llm) — construct upgrade, backfill-independent'
+column: backlog
+updated: 2026-12-20 08:36
+priority: medium
+tags:
+- gold-thb-usd
+- sentiment
+- config
+spec: 'news_sentiment.py already supports NEWS_SENTIMENT_SCORER=llm (OpenAI-compatible /chat/completions via LiteLLM
+  gateway ''summary'' lane; verified 2026-12-13 per script header; lexicon fallback on failure). The live series
+  news_sentiment_thb.csv has ~0 corr with USD/THB returns on the lexicon construct — the LLM scorer is the designed
+  upgrade path and needs no backfill to start helping (accumulates from flip date). Change: set NEWS_SENTIMENT_SCORER=llm
+  in the lab job env (gold-thb-usd-lab / set-market-expansion whichever owns the daily news_sentiment run on tony-dell)
+  + confirm LITELLM_KEY_* resolves from ~/.config/secrets on that host. Cost check first: ~30 headlines x 3 assets/day
+  via summary lane — measure one day''s spend before committing. Keep lexicon CSV writing in parallel for comparison
+  (scorer column already distinguishes used=llm vs lexicon in output). Related: OPS-2742 (Colab bulk backfill —
+  corpus v1 was 97% GDELT full-text-match noise, v2 tightened query fetching now), OPS-2456 (context-only verdict
+  was on lexicon construct).'
+ref: OPS-2827
+comms:
+- at: 2026-12-20 08:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares backfill, colab, construct, lexicon, llm)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gmail-old-mail-triage-plan'' (review/done shares backfill, bulk,
+    noise)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares match,
+    resolve)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, secret)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares related)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm)'
