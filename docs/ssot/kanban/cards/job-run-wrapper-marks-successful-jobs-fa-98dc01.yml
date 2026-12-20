@@ -1,7 +1,7 @@
 id: job-run-wrapper-marks-successful-jobs-fa-98dc01
 title: job-run wrapper marks successful jobs failed when mddb post errors
 column: done
-updated: 2026-12-19 13:52
+updated: 2026-12-20 09:08
 priority: medium
 spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
   but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
@@ -164,6 +164,13 @@ comms:
     envelope + MDDB mirror retry backoff + ssot.jobs.yml docs + trail doc). Verified in this worktree: changes present
     as ancestor of HEAD, tests/ops/test_job_emit.py 11 passed (needs pyyaml in env — _manifest_job silently returns
     {} without it).'
+- at: 2026-12-20 09:08
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261219-135154-2026-12-18-observation-during- ended 19h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261219-135154-2026-12-18-observation-during-
+    transcript if the work matters.'
 action:
   type: dispatch
   status: done
