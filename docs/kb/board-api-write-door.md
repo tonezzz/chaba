@@ -24,7 +24,7 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | Path | Body | Writes |
 |---|---|---|
 | `/card` | `{id?, title, column?, spec?, report?, action?, queue?, ...}` | new card YAML + commit |
-| **`/card-set`** | `{id, set:{lane?, executor?, tags?, spec_verified?}, from, reason}` | routing-field edit on an existing card; `spec_verified` stamps the spec-freshness date on any card (see note) |
+| **`/card-set`** | `{id, set:{lane?, executor?, model?, tags?, paid_approved?, spec_verified?, priority?, auto_done_when?, autonomy?, ref?}, from, reason}` | routing-field edit on an existing card; `spec_verified`/`priority`/`auto_done_when`/`autonomy`/`ref` are card-level fields admitted on any card (see note) |
 | `/comment` | `{id, from, text}` | card comms append |
 | **`/attach`** | `{id, filename, payload|b64|data, from?}` (alias `/upload`) | file/photo evidence → `docs/ssot/kanban/attachments/<id>/<file>` + comms link |
 | `/request` | `{id, ask, options?, suggested?, to?}` | card `requests[]` |
@@ -103,17 +103,29 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 
 - **`/card-set` — the routing-field door** (card
   `board-api-card-lane-executor-edit`): corrects `action.lane`,
-  `action.executor`, `action.model`, and `tags` on an existing card —
-  no other card fields are admitted (workflow fields — `column`,
-  `requests`, `comms` — are human/producer-owned and move via
-  `/action`, `/request`, `/comment`). `spec_verified` is the one
-  exception: it is card-level metadata, so it is admitted on ANY card
-  (including manual/backlog cards with no dispatch action — the ones
-  the spec-freshness lint nags about) and may be stamped while a
-  dispatch runs; value must be `YYYY-MM-DD`, a real date, not in the
-  future (`''` clears). Routing fields still require a dispatch action
-  and refuse while running/claimed — a mixed
-  `{spec_verified, lane}` set on a non-dispatch card fails closed. `lane` must be in the `/card` whitelist
+  `action.executor`, `action.model`, `paid_approved`, and `tags` on an
+  existing card — no other card fields are admitted (workflow fields —
+  `column`, `requests`, `comms` — are human/producer-owned and move via
+  `/action`, `/request`, `/comment`). `spec_verified`, `priority`,
+  `auto_done_when`, `autonomy` and `ref` are the exceptions: they are
+  card-level fields, so they are admitted
+  on ANY card (including manual/backlog cards with no dispatch action —
+  the ones the spec-freshness lint nags about and the ones humans used
+  to bump by hand-editing served-checkout YAML) and may be set while a
+  dispatch runs; `spec_verified` must be `YYYY-MM-DD`, a real date, not
+  in the future (`''` clears); `priority` must be in `PRIORITIES`
+  `high|medium|low` (`''` clears; case-normalized — card
+  `ops-priority-door-and-dedupe` FIX 1, implementing
+  `board-api-priority-edit-door`). `auto_done_when` is a string or
+  list of ≤10 close-out exprs (≤160 chars each), `autonomy` is
+  `t1|t2|t3`, and `ref` is `CAT-NNNN`/`'next'` — refused when another
+  card (live or archived) already carries it. `priority` is a human workflow
+  field: the door admits it for any actor but every edit is audited in
+  comms (`... by <from>: <reason>`), matching `/action`'s self-asserted
+  actor model — there is no per-lane auth, so the audit line IS the
+  control. Routing fields still require a dispatch action and refuse
+  while running/claimed — a mixed `{spec_verified, lane}` or
+  `{priority, lane}` set on a non-dispatch card fails closed. `lane` must be in the `/card` whitelist
   (`LANE_MODELS ∪ LANE_EXECUTORS`, minus lanes the catalog
   `infrastructure/ssot.devnest-lanes.yml` marks removed/retired) —
   **`devin` is NOT a lane**: `executor=devin` is how you pin devin.
@@ -127,7 +139,24 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   An explicit `lane` set drops `lane_source`, making it author-set —
   it wins over `_apply_classify_at_queue` instead of being
   re-classified on the next queue. CLI:
-  `board-cli.py card-set CARD --reason "why" [--lane L|''] [--executor E|''] [--tags a,b|--tag-add a --tag-remove b]`.
+  `board-cli.py card-set CARD --reason "why" [--lane L|''] [--executor E|''] [--tags a,b|--tag-add a --tag-remove b] [--spec-verified DATE|''] [--priority high|medium|low|clear] [--ref CAT-NNNN|'next']`.
+- **`/card` create — coverage-aware dedupe comms** (card
+  `ops-priority-door-and-dedupe` FIX 2, 2026-12-19): after a card is
+  built, board-api runs an advisory overlap scan and appends
+  `possible duplicate/overlap: <ref>` comms (from `chaba`) — it never
+  blocks creation. Two signals: (1) the card's id/title/spec tokens hit
+  an `event-taxonomy.yml` class that is already `cataloged`/`studied`/
+  `verdict` or has owning cards (the comm names the class, its
+  status/verdict, and up to 3 owning card ids); (2) the card shares
+  ≥2 "rare" tokens (document-frequency ≤15 across all cards, crude
+  de-pluralized, ops-boilerplate stopworded) or an id-prefix with a
+  live card (`column != done`). Born from the OPS-2704 collision —
+  auto-filed event-study cards 17-19 overlapped in-flight scope
+  because nobody checked the taxonomy first. Matching is a cheap
+  line-scan (no yaml.load of the ~1000-card dir; signature-cached),
+  fail-open on any error. Expect ~1-2 advisory refs on a typical
+  create; treat them as "look before you dispatch", not proof of a
+  duplicate.
 - **`action.verify_*` — the held-out verifier contract** (card
   `doc-draft-verifier-semantic-gap`, 2026-11-24): `/card` admits
   `verify_contains`, `verify_sections`, `verify_regex`, and

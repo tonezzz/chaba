@@ -11,11 +11,13 @@ Usage:
              [--brief B] [--spec S] [--program P] [--tag a,b] [--set k=v ...]
   board-cli.py comment CARD_ID "text" [--from devin]
   board-cli.py action CARD_ID move COLUMN [--from devin]
+  board-cli.py action CARD_ID queue|retry [--from devin]
   board-cli.py action CARD_ID retire --reason "why this work is suspended"
   board-cli.py request CARD_ID "text" [--options a|b|c] [--option id|label|action ...] [--from devin]
   board-cli.py respond CARD_ID REQUEST_ID "answer" [--from devin]
   board-cli.py card-set CARD_ID --reason "why" [--lane L|''] [--executor E|'']
-              [--spec-verified YYYY-MM-DD|'']
+              [--spec-verified YYYY-MM-DD|''] [--priority high|medium|low|clear]
+              [--ref CAT-NNNN|'next']
              [--tags a,b | --tag-add a,b --tag-remove c]
 
 Transport: BOARD_API env (default http://127.0.0.1:8787) or --ssh HOST
@@ -163,7 +165,7 @@ def main() -> int:
     ac = sub.add_parser("action")
     ac.add_argument("id")
     ac.add_argument("do", choices=["move", "claim", "release", "close",
-                                   "retire"])
+                                   "retire", "queue", "retry"])
     ac.add_argument("column", nargs="?")
     ac.add_argument("--reason", default="",
                     help="required retirement reason for do=retire")
@@ -195,7 +197,8 @@ def main() -> int:
     cs = sub.add_parser(
         "card-set",
         help="edit routing fields (lane/executor/model/tags) or stamp "
-             "spec_verified on an existing card via POST /card-set")
+             "card-level fields (spec_verified/priority) on an "
+             "existing card via POST /card-set")
     cs.add_argument("id")
     cs.add_argument("--lane", default=None,
                     help="new action.lane; '' clears it")
@@ -216,6 +219,12 @@ def main() -> int:
                     help="renumber the card's ref — CAT-NNNN literal or "
                          "'next' (alloc_ref sequence); refused when "
                          "another card already carries it")
+    cs.add_argument("--priority", default=None,
+                    choices=["high", "medium", "low", "clear"],
+                    help="card priority — must match board-api "
+                         "PRIORITIES ('clear' removes the field); "
+                         "bumps/lowerings are audited in comms "
+                         "(card-level field, works on any card)")
     cs.add_argument("--reason", required=True,
                     help="why the routing changed (audited in comms)")
     cs.add_argument("--from", dest="frm", default="devin")
@@ -305,10 +314,14 @@ def main() -> int:
                 s["spec_verified"] = args.spec_verified
             if args.ref is not None:
                 s["ref"] = args.ref
+            if args.priority is not None:
+                s["priority"] = ("" if args.priority == "clear"
+                                 else args.priority)
             if not s:
                 raise ValueError(
                     "nothing to set — pass --lane/--executor/--model/"
-                    "--tags/--tag-add/--tag-remove/--spec-verified/--ref")
+                    "--tags/--tag-add/--tag-remove/--spec-verified/"
+                    "--ref/--priority")
             out = call("POST", "/card-set",
                        {"id": args.id, "from": args.frm,
                         "set": s, "reason": args.reason}, ssh)
