@@ -9,18 +9,17 @@
  "strengths": [
   "Strong secret hygiene: key is grep'd and used in an on-host curl Authorization header; only JSON metadata is emitted — no key value enters Ansible facts/output. Matches the 'no secret values in logs' gate.",
   "Read-only (changed_when:false, failed_when:false), gather_facts only for $HOME expansion.",
-  "Joins against the documented dashboard-inventory capture path (docs/kb/aihub-page-capture.md + scripts/ops/reconcile-openrouter-keys.py — both exist)."
+  "Joins against the documented dashboard-inventory capture path (docs/kb/aihub-page-capture.md + scripts/ops/reconcile-openrouter-keys.py — both exist).",
+  "REMEDIATED 2026-12-20 (card conformance-openrouter-keys-hosts-all): hosts now targets the scoped `secrets_audit` inventory group — enabled Linux hosts carrying ~/.config/secrets env files (tony-dell, tony-omen, idc02, idc03, con01, mn01, tony-macbook). Excludes retired idc01 (disabled) and kk-mac (ssh disabled) per ssot.ansible-change-procedure target_policy."
  ],
  "drift_or_risk": [
-  "hosts: all violates ssot.ansible-change-procedure target_policy ('always --limit or an explicit inventory group; never a blanket all: run'). Inventory `all` includes the disabled group (retired idc01) and kk-mac (ssh_enabled:false member device) — both unreachable, producing unreachable noise/failures on every run. Should target an explicit group (e.g. a secrets-audit group over enabled Linux hosts) or at minimum !disabled:!kk-mac.",
-  "Secrets-path glob ~/.config/secrets/* matches the host-hygiene secrets convention (EnvironmentFile under ~/.config/secrets/) — consistent."
+  "Secrets-path glob ~/.config/secrets/* matches the host-hygiene secrets convention (EnvironmentFile under ~/.config/secrets/) — consistent.",
+  "Prior drift (hosts: all including disabled idc01 + kk-mac) resolved by the secrets_audit group; blanket-all runs can no longer hit unreachable members."
  ],
- "verdict": "drift",
- "followups": [
-  {"kind": "card", "ref": "conformance-openrouter-keys-hosts-all", "note": "Retarget hosts: all to an explicit enabled-hosts group per ansible-change-procedure target_policy"}
- ],
+ "verdict": "conformant",
+ "followups": [],
  "children": [],
- "evidence": "ansible-playbook --syntax-check clean; read playbook + rubrics + ansible/inventory/hosts.yml (all includes disabled + kk-mac)",
- "at": "2026-12-20T21:45:00+07:00",
+ "evidence": "ansible-playbook --syntax-check clean (scripts/ansible-run.sh); ansible-inventory --graph secrets_audit lists exactly the 7 enabled Linux hosts; ansible-playbook --check --limit tony-dell ok=1 failed=0 unreachable=0 (run from tony-dell 2026-12-20)",
+ "at": "2026-12-20T22:05:00+07:00",
  "actor": "devin"
 }
