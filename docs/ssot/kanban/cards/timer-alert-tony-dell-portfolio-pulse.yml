@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-portfolio-pulse
 title: Timer portfolio-pulse on tony-dell failing
 column: backlog
-updated: 2026-12-19 21:04
+updated: 2026-12-20 08:41
 priority: high
 tags:
 - timer-alert
@@ -33,6 +33,13 @@ comms:
     last success 12-15. Suspect the git publish/commit step hitting the exec-checkout single-writer block or safe-pull
     collision in ~/CascadeProjects/chaba on tony-dell (dirty tracked data files accumulate there). Report artifacts
     DO land locally + TG sends; only the git l'
+- at: 2026-12-20 08:41
+  from: devin
+  text: 'rc=128 FIXED + verified 2026-12-21. Root cause: *-commit.sh helpers passed multi-pattern SPEC as one quoted
+    pathspec (''docs/reports/x-* docs/reports/y.*'' never matches -> git add fatal 128 under set -euo pipefail);
+    and any glob matching zero files 128''d too (weekend/holiday skip). Fix on master: nullglob + bash array SPEC,
+    empty-array early-exit 0, ${SPEC[@]} expansion at add/diff/commit — applied to all 8 artifact-commit helpers
+    (portfolio-pulse, set-anomaly-scan, contract-intel, vi-eval, vi-pa'
 spec: 'Goal: Investigate why the user systemd service `portfolio-pulse.service` failed with an exit code on host
   `tony-dell` during its run on 2026-12-16 at 07:16. Host: tony-dell. Repo: chaba. Constraints: Use `journalctl
   --user -u portfolio-pulse.service` on `tony-dell` and cross-reference the CMS `timer-timeline-tony-dell` as noted
