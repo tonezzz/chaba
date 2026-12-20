@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-deploy-verify
 title: Deploy and verify phone-watchdog v3.4 on idc03
-column: doing
-updated: 2026-12-20 20:42
+column: review
+updated: 2026-12-20 20:48
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -61,19 +61,21 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-omen
-  status: running
+  status: done
   queued_at: 1797772916
   attempts: 2
   sweep:
     stale_running: 2026-12-20 20:21
     zero_commit: 2026-12-20 20:21
     zero_commit_streak: 1
-  verified: false
+  verified: true
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
     Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing'
   runner: tony-omen
   task_id: 20261220-202326-deploy-and-verify-watchdog-v3-
+  result: 'exit=0 e/devin-dispatch/tasks/20261220-202326-deploy-and-verify-watchdog-v3-/transcript.json | devin-task-20261220-202326-deploy-and-verify-watchdog-v3-.service:
+    Consumed 2min 13.904s CPU time over 20min 1.638s wall clock time, 963.7M memory peak.'
 ref: OPS-2871
 comms:
 - at: 2026-12-20 20:17
@@ -187,6 +189,30 @@ comms:
     head 8440077aa8d; backup bak-v32-20261220-202226 (1e2ecb8d); service+timer active; v3.4 daemon start logged;
     ~5.3s receiver pokes confirmed in usagestats; ssh ok all samples (one 62s blip during scheduled immunity-test
     pause, self-recovered <120s escalation threshold — POKE
+- at: 2026-12-20 20:48
+  from: tony-omen
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261220-202326-deploy-and-verify-watchdog-v3-/transcript.json
+    | devin-task-20261220-20232'
+- at: 2026-12-20 20:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 20:48
+  from: chaba
+  text: pushed dispatch/20261220-202326-deploy-and-verify-watchdog-v3- to origin
+- at: 2026-12-20 20:48
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 20:48
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 20:48
+  from: chaba
+  text: auto-merged 52646775 (dispatch/20261220-202326-deploy-and-verify-watchdog-v3-) → origin/master
+- at: 2026-12-20 20:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-202326-deploy-and-verify-watchdog-v3-,
+    branch dispatch/20261220-202326-deploy-and-verify-watchdog-v3-'
 claim:
   since: 2026-12-20 20:22
-  session: 20261220-202326-deploy-and-verify-watchdog-v3-
+review_kind: verify
