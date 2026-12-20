@@ -146,14 +146,19 @@ fail_tick() {
 
 reset_tick() {
     # Clean tick: drop the counter; if the ended streak had alerted, leave
-    # a recovery comms line on the alert card (committed locally, rides
-    # the next tick's push — the served board reads local state anyway).
+    # a recovery comms line on the alert card — and close the card itself.
+    # The guard card is a machine alert: once a tick runs clean its
+    # condition is gone, so column:review -> done keeps review for real
+    # work (card review-heap-tranche-2-machine-alert-producers). The
+    # python only rewrites the card when something actually changed —
+    # an open alert card, or a recovered streak worth a comms line — so
+    # steady-state clean ticks cost one flock + one file read.
     local n=0
     [ -f "$STREAK_FILE" ] && n=$(cat "$STREAK_FILE" 2>/dev/null)
     [[ "$n" =~ ^[0-9]+$ ]] || n=0
     rm -f "$STREAK_FILE"
-    [ "$n" -ge "$ALERT_AFTER" ] || return 0
-    RECOVER_N="$n" python3 - "$REPO" "$ALERT_CARD_ID" <<'PY'
+    RECOVER_N="$n" RECOVER_AFTER="$ALERT_AFTER" \
+        python3 - "$REPO" "$ALERT_CARD_ID" <<'PY'
 import fcntl
 import os
 import subprocess
@@ -164,7 +169,8 @@ from pathlib import Path
 import yaml
 
 repo, cid = Path(sys.argv[1]), sys.argv[2]
-n = os.environ["RECOVER_N"]
+n = int(os.environ["RECOVER_N"])
+after = int(os.environ["RECOVER_AFTER"])
 sys.path.insert(0, str(repo / "scripts/board"))
 import card_io
 card_path = repo / "docs/ssot/kanban/cards" / f"{cid}.yml"
@@ -179,16 +185,32 @@ try:
         comms = card.get("comms")
         if not isinstance(comms, list):
             card["comms"] = comms = []
-        comms.append(
-            {"at": now, "from": "chaba",
-             "text": f"recovered after {n} consecutive failed ticks"})
-        card.update(id=cid, updated=now)
-        card_io.atomic_dump_card(card_path, card)
-    render = repo / "scripts/render-board.py"
-    if render.exists():
-        subprocess.run([sys.executable, str(render)], cwd=repo,
-                       check=False, timeout=60,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        changed = False
+        if card.get("column") == "review":
+            card["column"] = "done"
+            comms.append(
+                {"at": now, "from": "chaba",
+                 "text": (f"recovered after {n} consecutive failed "
+                          "ticks — guard cleared"
+                          if n >= after else
+                          "guard cleared — clean tick")})
+            changed = True
+        elif n >= after:
+            comms.append(
+                {"at": now, "from": "chaba",
+                 "text": f"recovered after {n} consecutive failed "
+                         "ticks"})
+            changed = True
+        if changed:
+            card.update(id=cid, updated=now)
+            card_io.atomic_dump_card(card_path, card)
+    if changed:
+        render = repo / "scripts/render-board.py"
+        if render.exists():
+            subprocess.run([sys.executable, str(render)], cwd=repo,
+                           check=False, timeout=60,
+                           stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
 except Exception as e:  # recovery note must never crash the loop
     print(f"kanban-commit: recovery note failed: {e}", file=sys.stderr)
 PY
@@ -397,7 +419,7 @@ if [ -n "$bad_scope" ] || [ -n "$bad_prose" ]; then
 fi
 
 if git diff --cached --quiet -- "${COMMIT_PATHS[@]}"; then
-    rm -f "$STREAK_FILE"   # healthy tick, nothing pending — silent reset
+    reset_tick   # clean tick — also closes a lingering alert card
     exit 0
 fi
 

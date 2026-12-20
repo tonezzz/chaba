@@ -62,7 +62,10 @@ Each run:
      MDDB_CMS_POST_RESTART_WAIT_S (default 120s — /health returns 503
      through the bbolt replay + vector-index rebuild, ~60-110s observed)
      and comments the outcome; a later ok probe posts
-     RECOVERED and closes the episode.
+     RECOVERED, closes the episode, and moves the alert card to done
+     (close_pending retries the close on later ok runs if the board
+     flaps; the card is shared with the embed-queue saturation alert,
+     so it closes only when BOTH conditions are clear).
 
 2026-12-19 warmup-grace follow-up (card
 mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff, ref the manual
@@ -797,6 +800,8 @@ def main() -> int:
                         state["consecutive_failures"] = 0
                         state["last_ok_at"] = now_iso()
                         state["last_status"] = "ok"
+                        if not state.get("queue_alerted"):
+                            state["close_pending"] = True
                     else:
                         if ensure_card():
                             comment(f"[{now_iso()}] POST-RESTART STILL "

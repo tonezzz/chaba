@@ -337,7 +337,7 @@ def main() -> int:
                         f"(~{fails * 5}min window). Check journal for "
                         f"the gap; the in-process watchdog spool also "
                         f"recorded it.")
-                state["close_pending"] = True
+            state["close_pending"] = True
             spool_alert(f"recovered after {fails} failed probes "
                         f"(alert never delivered)")
         # drain a pending episode close — retried every healthy run
