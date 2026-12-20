@@ -11,10 +11,6 @@ ref: OPS-1397
 comms:
 - at: 2026-11-28 06:32
   from: devin
-  text: 'raised request con01-chaba-exec-checkout-is-stale-dirty-fa28b9: con01 chaba exec checkout is stale/dirty
-    (dirty; behind=18, ahead=0, dirty=13). How should it be brought current? No wor'
-- at: 2026-11-28 06:32
-  from: devin
   text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-839ea5: idc02 chaba exec checkout is stale/dirty
     (dirty; behind=19, ahead=0, dirty=66). How should it be brought current? No wor'
 - at: 2026-11-28 06:32
@@ -811,6 +807,10 @@ comms:
   from: devin
   text: 'raised request con01-chaba-exec-checkout-is-stale-dirty-038e66: con01 chaba exec checkout is stale/dirty
     (dirty; behind=64, ahead=0, dirty=9). How should it be brought current? No work'
+- at: 2026-12-21 06:34
+  from: devin
+  text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-6b1d1b: idc02 chaba exec checkout is stale/dirty
+    (dirty; behind=64, ahead=0, dirty=21). How should it be brought current? No wor'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -2606,6 +2606,20 @@ requests:
 - id: con01-chaba-exec-checkout-is-stale-dirty-038e66
   ask: con01 chaba exec checkout is stale/dirty (dirty; behind=64, ahead=0, dirty=9). How should it be brought current?
     No work will be destroyed.
+  status: open
+  at: 2026-12-21 06:34
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: idc02-chaba-exec-checkout-is-stale-dirty-6b1d1b
+  ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=64, ahead=0, dirty=21). How should it be brought
+    current? No work will be destroyed.
   status: open
   at: 2026-12-21 06:34
   from: devin
