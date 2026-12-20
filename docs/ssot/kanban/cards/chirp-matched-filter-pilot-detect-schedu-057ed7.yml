@@ -1,7 +1,7 @@
 id: chirp-matched-filter-pilot-detect-schedu-057ed7
 title: 'Chirp/matched-filter pilot: detect scheduled signal in SET/XAU/USDTHB daily returns'
 column: review
-updated: 2026-12-19 20:54
+updated: 2026-12-20 08:38
 tags:
 - trading
 - research
@@ -88,4 +88,16 @@ comms:
   from: devin
   text: Futures verification done — anomaly DEAD on tradable instrument (S50 front-month Tue-ON +6.9bps t=1.10 vs
     index +13.7 t=1.87 same window). See OPS-2748 comms + report addendum 6. TFEX API cracked and scripted for reuse.
+- at: 2026-12-20 08:38
+  from: devin
+  text: 'Event-calendar matched filter done (exogenous schedule test).
+
+
+    Built us_macro_dates.json: 135 US CPI + 135 NFP release dates 2014-2026, reconstructed from BLS schedules via
+    Wayback (bls.gov 403s live). US releases 08:30 ET land after SET close -> matched session = next Thai trading
+    day.
+
+
+    event_filter.py results -> out/event_filter_results.json: CLEAN NEGATIVE, all 6 cells. CPI next-day cc -4.6bps
+    t=-0.43; NFP cc -11.3bps t=-0.96; overnight/intraday components also null (all p_vs_null>0.16, n=135'
 review_kind: verify
