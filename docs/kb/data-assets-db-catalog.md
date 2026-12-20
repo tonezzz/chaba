@@ -16,7 +16,7 @@ Schema-level index of Chaba's database estate — the layer below
 | mddb :11027 | idc03 | content/CMS leader — ada-cms-*, chaba-*, kb-*, infrastructure-ssot, chaba-lessons, job-runs (22 collections, ~567k docs) |
 | mddb :11025 | idc02 | ops/telemetry leader — ada-ha-events/actions/snapshots/recall-summary, scenario-reports, yomi-digest (25 collections) |
 | mddb :11026 | idc03 | logs leader — host-logs (~790k docs, high-churn), device-telemetry, ops-digests |
-| mddb :11028 | idc02 | embed replica — live BGE subset of :11027 (read replica, NOT canonical) |
+| mddb :11028 | idc02 | embed replica — RETIRED 2026-12-20 (card mddb-embed-11028-retire-execution); cold copy `~/backups/mddb-embed-11028-retired-20261220/` to ~2026-12-27 |
 | mddb :11123 | idc01 | DR follower of :11023 — UNREACHABLE (host down) |
 | postgres | tony-dell `chaba-postgres-16` quadlet | pgvector pg16; db `chaba` shared app store (market_bars, health_checks, yomi messages/conversations, forecast_*, gpu_queue_jobs), db `trade` empty, db `postgres` system |
 | sqlite | idc03 `~/.local/share/yomi/search-index.db` | yomi LINE index — canonical; tony-dell copy is stale leftover |
@@ -52,7 +52,7 @@ Schema-level index of Chaba's database estate — the layer below
   checkout `experiments/gold-thb-usd-causality/data/`; `$DATA_DIR`
   mirror (set50_factsheets ~1.1G doc-store NOT in tier).
 - **postgres** — single canonical instance (tony-dell quadlet).
-- **mddb :11028** — read replica of :11027 subset, never canonical.
+- **mddb :11028** — RETIRED 2026-12-20 (was read replica of :11027 subset, never canonical).
 
 ## Known gaps / honest-unreachable (2026-12-19)
 

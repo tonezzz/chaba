@@ -907,13 +907,22 @@ jobs:
   name: Embed lane — MDDB bank sync into mddb-embed (bge-m3)
   host: idc02
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  enabled: false      # RETIRED 2026-12-20 — mddb-embed :11028 plane retired
+                      # (card mddb-embed-11028-retire-execution, MEM-2709
+                      # verdict RETIRE: prod :11023 already serves bge-m3
+                      # dense via embed-pool-shim; shadow compared bge vs
+                      # bge). Units stopped+disabled on host, files moved
+                      # to ~/.config/systemd/user/_retired-20261220/; DB
+                      # cold copy ~/backups/mddb-embed-11028-retired-20261220/
+                      # kept to ~2026-12-27. Rollback: RESTORE.md in that dir.
   emit_run: true
   every: 1h
   timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-lane.py banks --budget 600
   condition_path: '%h/CascadeProjects/chaba/scripts/embed/embed-lane.py'
-  note: 'card embedding-backfill-lanes — keeps the self-owned local bank
+  note: 'RETIRED 2026-12-20 (see enabled:false comment). Original spec:
+    card embedding-backfill-lanes — keeps the self-owned local bank
     (mddb-embed :11028 on idc02, bge-m3 space via embed-pool-shim, MEM-0788/0805)
     in sync with the vector-searched leader+CMS collections
     (BANK_COLLS). /add copies are cheap; vectors land through the target
@@ -6365,7 +6374,10 @@ jobs:
   timeout: infinity
   exec: '%h/mddb-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Same id
-    as the idc03 job — idc02 backs up its own mddb instance.'
+    as the idc03 job — idc02 backs up its own mddb instance.
+    2026-12-20: mddb-embed :11028 leg dropped from
+    ~/mddb-backup.sh INSTANCES (plane retired, card
+    mddb-embed-11028-retire-execution) — only mddb-ops:11025 remains.'
 - id: mddb-pre-upgrade-prune
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc02

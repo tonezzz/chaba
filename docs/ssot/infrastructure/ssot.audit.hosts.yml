@@ -2870,17 +2870,18 @@ hosts:
       - name: mddb-embed.service
         type: service
         scope: user
-        expected_state: active
+        expected_state: inactive
         critical: false
-        note: "Local-embedding bank on :11028 — same collection names as
-          leader, embeds via embed-pool-shim on idc03 (:11436) racing fleet
-          ollama bge-m3 (1024d); relocated idc03→idc02 2026-11-12 to offload
-          the hot box (card mddb-embed-relocate-idc03-to-idc02).
-          GOTCHA: mddb-embed.container lacks [Install] WantedBy=default.target
-          — generated unit does NOT auto-start on boot; was down ~30h after
-          the 2026-11-24 09:20 reboot until manually started 2026-11-25
-          (card idc02-audit-census-reconcile). Add the Install section to
-          prevent recurrence."
+        note: "RETIRED 2026-12-20 (card mddb-embed-11028-retire-execution,
+          MEM-2709 verdict RETIRE): prod :11023 already serves bge-m3 dense
+          via embed-pool-shim :11436 — the :11028 shadow bank compared bge
+          vs bge. Unit stopped + masked on host; quadlet file kept at
+          stacks/idc02/mddb-embed/mddb-embed.container for rollback.
+          DB cold copy ~/backups/mddb-embed-11028-retired-20261220/ kept
+          to ~2026-12-27 (RESTORE.md inside). Historical note: relocated
+          idc03→idc02 2026-11-12 (card mddb-embed-relocate-idc03-to-idc02);
+          GOTCHA was missing [Install] WantedBy — unit never auto-started
+          on boot."
       - name: weaviate-embedding.service
         type: service
         scope: user
@@ -3079,7 +3080,10 @@ hosts:
       - {name: ansible-audit-board.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Daily Ansible read-only audits -> board-api"}
       - {name: chaba-capture-harvest.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:chaba-capture-harvest. Capture ledger harvest + Phase D metrics refresh (daily) (job:chaba-capture-harvest, rendered from ssot.jobs.yml \u2014 do no..."}
       - {name: chaba-host-loads.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:chaba-host-loads. Host-loads sampler (fleet load/mem/disk -> system-report monitor page) (job:chaba-host-loads, rendered from ssot.jobs.ym..."}
-      - {name: embed-lane-banks.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:embed-lane-banks. Embed lane \u2014 MDDB bank sync into mddb-embed (bge-m3) (job:embed-lane-banks, rendered from ssot.jobs.yml \u2014 do not edit)"}
+      # embed-lane-banks.timer REMOVED from census 2026-12-20 — job
+      # embed-lane-banks retired (ssot.jobs.yml enabled:false; mddb-embed
+      # :11028 plane retired, card mddb-embed-11028-retire-execution); rendered
+      # units moved to ~/.config/systemd/user/_retired-20261220/.
       - {name: fleet-restic-backup.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: playbook-managed: ansible/playbooks/fleet-restic.yml + roles/fleet-restic (staggered calendars in inventory/hosts.yml). Daily fleet restic backup"}
       - {name: gdrive-backup.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Daily GDrive backup offload"}
       - {name: job-health-sweep.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:job-health-sweep (canonical host tony_dell; multi-host copy). Declared-job health sweep (journal consecutive-failures + dead timers -> board card) (job:job-health-sweep, rendered fro..."}

@@ -1,0 +1,110 @@
+---
+title: "mddb-embed :11028 retirement executed — plane stopped, shadow envs off, SSOT reconciled"
+subtitle: >
+  2026-12-20 ~08:45-09:10 +07 on idc02/idc03/tony-omen: executed the
+  MEM-2709 RETIRE verdict from docs/reports/bge-cutover-probes-2026-12-19.md.
+  Production :11023 already serves bge-m3 dense via embed-pool-shim :11436,
+  so the :11028 shadow bank compared bge vs bge. Services stopped+disabled,
+  ADA_BGE_SHADOW_* disabled fleet-wide, DB cold-copied for a 7-day rollback
+  window, SSOT + KB plane maps updated.
+icon: database-off
+date: 2026-12-20
+card: mddb-embed-11028-retire-execution
+status: done
+
+problem: >
+  Retire the mddb-embed :11028 plane on idc02 (~20.6G bbolt DB, hourly
+  embed-lane-banks sync job, ADA_BGE_SHADOW_* envs in ada-voice backends)
+  without losing rollback, and reconcile SSOT/docs so the fleet stops
+  describing a dead plane.
+
+changes:
+  live:
+    - "idc02: systemctl --user stop mddb-embed.service embed-lane-banks.timer;
+      embed-lane-banks.service stopped mid-flight cleanly (last run rc=0 at
+      08:48:30). mddb-embed.service masked (generated unit has no [Install]
+      so disable is a no-op — mask is the durable off switch)."
+    - "idc02: embed-lane-banks.{service,timer,service.d} moved to
+      ~/.config/systemd/user/_retired-20261220/ + daemon-reload — keeps
+      jobs-render-drift.py orphan check clean after ssot.jobs.yml
+      enabled:false."
+    - "idc02: ~/.config/containers/mddb-embed/data (mddb.db 20.6G + ann)
+      moved to ~/backups/mddb-embed-11028-retired-20261220/data — declared
+      archive tier (host-hygiene R6). Required podman unshare for the mv:
+      files are owned by container subuid 100999 which plain tony cannot
+      rename across directories (EACCES) or even read. RESTORE.md inside
+      the dir documents the ~5min rollback. Keep until ~2026-12-27, then
+      delete; fleet-restic backs up $HOME nightly so an off-host replica
+      lands automatically."
+    - "idc02: ~/mddb-backup.sh INSTANCES default dropped mddb-embed:11028
+      (was backing up a dead plane nightly -> would have failed every
+      run). Repo copy stacks/idc02/mddb-backup/mddb-backup.sh patched
+      identically."
+    - "ADA_BGE_SHADOW_ENABLED=1 -> 0 in 5 live env files, services
+      restarted, verified via /proc/<pid>/environ:
+      idc03 ~/.config/secrets/{ada-dev.env, ada-ha-tony.env,
+      tony-ha/backend.env} (restarted ada-dev, ada-ha-tony,
+      ada-line-relay, ada-tg-relay — ada-ha-tony had 0 active sessions);
+      idc02 ~/.config/secrets/ada-lab.env (restarted ada-lab.service);
+      tony-omen ~/.config/secrets/ada-dev.env (restarted ada-dev.service).
+      Timer/oneshot consumers pick up the new env on next run."
+  repo:
+    - "ssot.jobs.yml: embed-lane-banks enabled:false + RETIRED note;
+      idc02 mddb-backup note records the dropped embed leg."
+    - "systemd/generated/idc02/embed-lane-banks.{service,timer} deleted
+      (render-jobs.py never deletes; enabled:false renders nothing)."
+    - "ssot.audit.hosts.yml: mddb-embed.service expected_state
+      active->inactive + retired note; embed-lane-banks.timer census
+      line replaced with a removal comment."
+    - "stacks/idc02/mddb-embed/mddb-embed.container + stacks/idc03/mddb/
+      mddb.container: retired/reconciled comment blocks. The idc03
+      container's commented MDDB_EMBEDDING_* block now documents that
+      embeddings are NOT off — provider config is persisted in mddb.db
+      (bge-m3 via :11436) and env absence does not disable them; a redeploy
+      keeps current behavior."
+    - "scripts/devnest/mddb_probe.py: 'embed' bank removed from BANKS +
+      docstring retirement note. scripts/data-asset-catalog-db.py:
+      mddb-embed-replica plane marked retired (status=retired emitted,
+      probe skipped)."
+    - "KB plane maps updated: docs/kb/mddb-ops-split.md,
+      data-assets-db-catalog.md, ssot-mddb-integration-assessment.md,
+      bge-memory-search-shadow.md (DISABLED banner)."
+    - "Drive-by fix: docs/ssot/jobs/ops/2026-12-20-opencode-lane-con01-s0-s1.yml
+      was a markdown doc with a .yml extension — the only ssot-validate
+      error; renamed to .md (jobs dir already carries .md docs)."
+
+verification:
+  - "curl http://100.123.163.11:11028/health -> connection refused (down)."
+  - "POST :11023/v1/vector-search ada-ha-bank-devin-tony 'what is the
+    deploy lock' -> scored results (memory_search dense leg healthy)."
+  - "GET :11436/health (embed-pool-shim) -> ok:true, omen upstream
+    winning (36,976 wins), defer tier alive."
+  - "GET :11023/v1/stats -> indexing.provider=bge-m3, pendingEmbeddings
+    active — prod embed path untouched by the retire."
+  - "/proc environ on ada-ha-tony (idc03) + ada-lab (idc02):
+    ADA_BGE_SHADOW_ENABLED=0 live in the running processes."
+  - "journalctl ada-{ha-tony,dev,line-relay,tg-relay} on idc03 since
+    restart: zero bge_memory/shadow/error lines; mddb container log
+    INFO-only. idc02 noise = two PRE-EXISTING stale podman healthcheck
+    timers for long-gone containers (failing since before 2026-12-19) —
+    unrelated, worth its own card."
+  - "node scripts/ssot-validate-all.mjs: 9942/9943 valid after the
+    opencode-lane .yml->.md rename; 0 errors attributable to this card."
+
+rollback: >
+  Full steps in idc02:~/backups/mddb-embed-11028-retired-20261220/RESTORE.md.
+  Short form: unmask mddb-embed.service, podman-unshare mv the cold data
+  dir back to ~/.config/containers/mddb-embed/data, enable --now the
+  service, move embed-lane-banks units back from _retired-20261220/,
+  set ADA_BGE_SHADOW_ENABLED=1 in the 5 env files + restart consumers,
+  flip ssot.jobs.yml enabled:true. DB files retained — nothing deleted.
+
+followups:
+  - "Cold copy deletion due ~2026-12-27 (7-day window) — sweep or
+    calendar note; fleet-restic gives an off-host replica meanwhile."
+  - "Pre-existing stale podman healthcheck timers on idc02
+    (765f9d99…, f9c2bf83…) failing every few seconds for days — file a
+    hygiene card to stop+disable them."
+  - "Report's open item untouched here: prod rerank adoption decision
+    (bge-reranker-v2-m3 ~45ms/pair GPU vs ~500ms voice budget) — needs a
+    judged-fixture rebuild; separate card per the probe report."

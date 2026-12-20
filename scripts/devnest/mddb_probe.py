@@ -13,7 +13,10 @@ Banks (tailnet, idc03):
     main  :11023  leader — memory plane (ada-ha-*, ssot, kb, reports)
     ops   :11026  no-embed telemetry (host-logs, host-logs-state)
     cms   :11027  chaba content plane (ada-cms-*, chaba-*, kb-*)
-    embed :11028  local-embedding bank (mirrors leader collections)
+
+    (idc02:11028 mddb-embed bank RETIRED 2026-12-20 — card
+    mddb-embed-11028-retire-execution; prod :11023 already serves
+    bge-m3 dense via embed-pool-shim :11436.)
 
 Subcommands:
     banks                                   list the bank map
@@ -41,7 +44,6 @@ BANKS = {
     "main": "http://idc03:11023",
     "ops": "http://idc03:11026",
     "cms": "http://idc03:11027",
-    "embed": "http://idc02:11028",
 }
 
 PAGE = 5000          # matches prune-old-docs.py — stays ~1s even deep

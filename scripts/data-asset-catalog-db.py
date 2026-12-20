@@ -59,10 +59,11 @@ SSH_OPTS = os.environ.get("SSH_OPTS",
                           "-o BatchMode=yes -o ConnectTimeout=6").split()
 
 # ---------------------------------------------------------------------
-# MDDB planes — current 5-plane map (docs/kb/mddb-ops-split.md, verified
-# live 2026-12-19). :11023 leader/memory, :11025 ops (idc02),
-# :11026 logs (idc03), :11027 content/CMS (idc03), :11028 embed replica
-# (idc02, selective subset of :11027).
+# MDDB planes — current 4-plane map + 1 retired (docs/kb/mddb-ops-split.md).
+# :11023 leader/memory, :11025 ops (idc02), :11026 logs (idc03),
+# :11027 content/CMS (idc03). :11028 embed replica RETIRED 2026-12-20
+# (card mddb-embed-11028-retire-execution — prod already bge-m3 via
+# embed-pool-shim; cold copy ~/backups/mddb-embed-11028-retired-20261220/).
 # ---------------------------------------------------------------------
 
 MDDB_PLANES = [
@@ -95,8 +96,12 @@ MDDB_PLANES = [
      "url": os.environ.get("MDDB_EMBED",
                            "http://100.123.163.11:11028/v1"),
      "host": "idc02", "role": "replica",
-     "note": "live BGE embed-relevant subset of :11027 — read replica, "
-             "not canonical; overlapping names are mirrors"},
+     "retired": "2026-12-20 (card mddb-embed-11028-retire-execution)",
+     "note": "RETIRED 2026-12-20 — was live BGE embed-relevant subset of "
+             ":11027; prod :11023 already serves bge-m3 dense via "
+             "embed-pool-shim :11436 so the replica compared bge vs bge. "
+             "Cold DB copy ~/backups/mddb-embed-11028-retired-20261220/ "
+             "kept to ~2026-12-27."},
 ]
 
 # ---------------------------------------------------------------------
@@ -389,7 +394,10 @@ def probe_mddb_planes(no_probe: bool):
                             "ada-voice backend", "chaba scripts"],
               "notes": p["note"],
               "collections_or_tables": []}
-        if not no_probe:
+        if p.get("retired"):
+            db["status"] = "retired"
+            db["notes"] += f" | retired {p['retired']}"
+        elif not no_probe:
             stats = http_get_json(p["url"].rstrip("/") + "/stats")
             if "_error" in stats:
                 db["status"] = "unreachable"
