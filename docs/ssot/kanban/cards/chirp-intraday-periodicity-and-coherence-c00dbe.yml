@@ -1,0 +1,87 @@
+id: chirp-intraday-periodicity-and-coherence-c00dbe
+title: Chirp intraday periodicity and coherence scan on set_intraday 1h
+column: backlog
+updated: 2026-12-20 08:57
+brief: Apply the matched-filter/chirp framework at hourly frequency on the existing ~2y 1h archive (106 series)
+  on tony-dell — the one chirp tier never tested. Complements edge-exhaust hour-of-day means study (OPS-2579) which
+  tested levels, not sequence structure.
+priority: high
+tags:
+- trading
+- research
+- chirp-pilot
+- intraday
+spec: 'Data: tony-dell ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/set_intraday/*_1h.csv (106
+  series, ~480 days from 2024-12). ICT labels; day = bars 10:00-16:00 ICT.
+
+
+  Tests (all with day-clustered stats, reuse experiments/trading-strategy-eval/intraday_structure.py + clustered_edge.py
+  conventions):
+
+
+  1. WITHIN-DAY BAR-LAG STRUCTURE: for each series, corr(r_bar_t, r_bar_{t-k}) k=1..6 within the trading day. A
+  real ''chirp'' (deterministic execution schedule) shows structured autocorrelation at specific lags. Compare vs
+  circular-shift null per series; aggregate across the 5 indexes + L20 proxy.
+
+  2. DAY-LAG SAME-HOUR COHERENCE: corr(r_d,h, r_{d+1,h}) per hour-of-day — does hour h today predict hour h tomorrow?
+  (day-of-week showed overnight structure; this is the hourly analogue.)
+
+  3. CROSS-ASSET HOURLY LEAD-LAG: SET vs SET50/MAI/XAU-proxy(goldTHB if present)/USDTHB — pairwise corr at lags
+  -3..+3 bars. Daily lead-lag was all contemporaneous; hourly may differ (foreign flow, arb bots).
+
+  4. OPEN-AUCTION / LUNCH-REOPEN chirps: first-bar and post-lunch (13:00 ICT) bar returns conditioned on prior-bar
+  and prior-day signals; lunch hour is ~63% flat per OPS-2579 — reopening drift is a literal scheduled-break effect.
+
+  5. DECHIRP PROBE (cheap version): rolling 20-day dominant intraday period per index via FFT on the daily-bar-return
+  series folded at 7 bars — flag any drifting cycle for follow-up. Hypothesis-generation only.
+
+
+  Out: experiments/chirp-market-pilot/out/intraday_chirp_1h.json + report addendum. Nulls: circular-shift within
+  day for (1), block bootstrap for (2)(3). Kill criterion: nothing survives shift-null at p<0.01 after cross-series
+  multiple-testing (106 series -> use max-stat null).'
+action:
+  type: manual
+ref: OPS-2831
+comms:
+- at: 2026-12-20 08:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares autocorrelation,
+    circular, hypothesi, mean, shift, showed)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-pilot-candidates-strategy-registry-dsr-7c05e3'' (backlog/idle
+    shares chirp, experiment, multiple, tested, testing)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-matched-filter-pilot-detect-schedu-057ed7'' (review/idle
+    shares chirp, filter, matched, usdthb)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares chirp, filter, intraday, matched)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares 106, bar, hour, intraday,
+    mean, schedule)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares clustered, reuse,
+    structure, testing)'

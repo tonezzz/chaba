@@ -1,0 +1,75 @@
+id: chirp-non-price-domains-pm25-lab-and-sol-6f9f7f
+title: Chirp non-price domains pm25-lab and solar scheduled-structure scan
+column: backlog
+updated: 2026-12-20 08:57
+brief: Test the matched-filter framework on non-price time series with stronger deterministic schedules than equities
+  — Bangkok PM2.5 (traffic/emission cycles) and solar generation (weather + consumption). Higher expected SNR; validates
+  the method in a friendlier domain.
+priority: low
+tags:
+- research
+- chirp-pilot
+- pm25
+- solar
+spec: 'Candidate series (locate first — may live on idc03/tony-dell, check ssot.data.yml + mddb):
+
+  - pm25-lab: Bangkok PM2.5 sensor data — expect traffic rush-hour (07-09, 16-18 ICT), weekend/weekday, seasonal
+  (burning season Dec-Feb), rain-washout structure.
+
+  - nest-02-sunsynk-lstm / solar: PV generation vs consumption — sunrise/sunset envelope, weather-driven, weekday
+  industrial load.
+
+
+  Matched-filter tests: hour-of-day and day-of-week folds with circular-shift nulls (reuse chirp-market-pilot machinery);
+  then CONDITIONED chirps: PM2.5 given wind/rain, solar given cloud cover — the real test is whether conditioning
+  on exogenous schedule recovers signal below the unconditional noise floor.
+
+
+  Out: short report docs/reports/chirp-nonprice-YYYY-MM-DD.md + lessons if a clean signature emerges. This is method-validation,
+  not trading — success = demonstrating processing gain on a domain where schedules are exogenous and known.'
+action:
+  type: manual
+ref: OPS-2832
+comms:
+- at: 2026-12-20 08:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares circular, machinery,
+    shift)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-intraday-periodicity-and-coherence-c00dbe'' (backlog/idle
+    shares chirp, filter, framework, hour, matched, structure)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-matched-filter-pilot-detect-schedu-057ed7'' (review/idle
+    shares chirp, filter, matched, processing)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares chirp, filter, matched, processing)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares cloud, non)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gmail-old-mail-triage-plan'' (backlog/queued shares domain, noise)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares deterministic, null)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares generation,
+    nest)'
