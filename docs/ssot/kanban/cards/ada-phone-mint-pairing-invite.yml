@@ -1,0 +1,97 @@
+id: ada-phone-mint-pairing-invite
+title: Mint and open Ada phone pairing invite without exposing secrets
+column: backlog
+updated: 2026-12-20 21:17
+priority: high
+spec_verified: '2026-12-20'
+tags:
+- ada-voice
+- pairing
+- phone-node
+- security-sensitive
+spec: 'Tony explicitly replied "Mint" at 2026-12-20 21:16 +07 after being offered: "reply mint and I’ll create the
+  phone pairing link from idc03 for you."
+
+
+  Goal: pair chaba-phone to Ada voice without exposing any API key or pairing secret in chat/card comms.
+
+
+  Operational path:
+
+  1. On idc03, use the existing ada-ha-tony service/admin configuration to mint or rotate an invite for key name
+  `user-tony-phone`, person label `Tony`. If that name already exists and is live, use the documented re-pair/rotate
+  flow; do not revoke unrelated keys.
+
+  2. Because Tony explicitly requested this pairing, approve the pending key as owner-requested. Do not print or
+  persist the raw API key, invite token, full invite URL, or admin key in card comms/logs. Treat the invite URL
+  as a bearer secret.
+
+  3. Verify the invite landing route responds through the phone-visible tailnet mount `https://idc03.taila0626a.ts.net/apps/ha/ada-tony/i/<token>`
+  (or the correct mounted equivalent; do not assume bare `/i/<token>` works through the reverse proxy).
+
+  4. Use idc03''s existing authorized adb access to open the invite URL directly on chaba-phone with a VIEW intent.
+  Do not echo the URL in shell output/card comms. This avoids exposing the pairing secret in chat.
+
+  5. Report redacted status only: key name, approved yes/no, opened-on-phone yes/no, any manual tap still needed.
+  If opening fails, say so and coordinate with the parent session rather than posting the secret URL.
+
+
+  Context: chaba-phone is HONOR NAA-LX2, adb endpoint via idc03, tailnet 100.92.65.6. The Ada PWA icons branch is
+  still not merged/deployed; pairing does not depend on that. Do not attempt the icon deployment in this card. Do
+  not edit kanban YAML directly.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  target_host: idc03
+  status: queued
+  queued_at: 1797776224
+ref: ADA-2876
+comms:
+- at: 2026-12-20 21:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:17
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:ada-voice creds or the card needs re-routing. Fix action.labels/host
+    pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares honor, lx2, naa,
+    node)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone'' (review/done shares icon, node, pwa)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-merge-rescue'' (backlog/queued shares branch, icon,
+    pwa)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares directly,
+    edit, respond, yaml)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares approve, branch,
+    documented, user)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    echo, secret, security)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    branch, landing)'
+- at: 2026-12-20 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, endpoint, honor)'
+awaiting_action: true
