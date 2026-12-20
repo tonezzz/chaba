@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/idc03-gmail-netdata-hygiene.yml",
+ "purpose": "Converge the hand-installed gmail-netdata-hygiene script + user systemd units on idc03 (declaration of a timer-catalog-audit finding); hourly timer files no-reply@netdata.cloud mail into Archive/Monitoring/Netdata.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Declared-or-dead compliance: the previously uncataloged hand-installed timer is now declared via ansible/files/idc03/{local-bin,user-units} (files verified present) — exactly the host-hygiene remedy timer-catalog-audit asked for.",
+  "Explicit, reasoned exemption from ssot.jobs.yml (tony-owned ~/.local/bin tool, not a repo-exec job) documented in the header — better than silent omission.",
+  "Never restarts the oneshot service; timer's next hourly fire picks up changes; rollback note in header; scope guard asserts inventory_hostname == idc03 and requires --limit for apply.",
+  "Owner/mode set correctly (tony:tony 0755 script, 0644 units); daemon-reload only when a unit file changed."
+ ],
+ "drift_or_risk": [
+  "Apply gate does not match the ssot.ansible-change-procedure gated-apply contract: var is gmail_hygiene_apply (not the '<playbook>_approved' convention) and — more importantly — no card_id/card_ref assert exists even though the usage line passes -e card_id=<card>. A gated apply can run untracked.",
+  "Copy tasks (script + units + daemon-reload) are NOT gated by gmail_hygiene_apply — a plain run without --check mutates the host. Only `systemctl --user enable` is gated. The header says 'Converge needs -e gmail_hygiene_apply=true', which is misleading: file converge happens regardless. This has deploy-mcp-scripts.yml precedent ('the copy IS the converge') but that playbook documents it explicitly; here the docstring overstates the gate.",
+  "units/script converge unconditionally means a read-only report run requires --check to be safe — the header does say 'check mode safe' for the report, so partial cover."
+ ],
+ "verdict": "drift",
+ "followups": [
+  {"kind": "card", "ref": "conformance-gmail-netdata-hygiene-apply-gate", "note": "Add card_id/card_ref assert + rename/align apply var to *_approved convention, or gate the copy tasks behind gmail_hygiene_apply, or fix the header to state copies always converge"}
+ ],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; read playbook + rubrics; verified ansible/files/idc03/local-bin/gmail-netdata-hygiene.py and user-units/gmail-netdata-hygiene.{service,timer} exist",
+ "at": "2026-12-20T21:45:00+07:00",
+ "actor": "devin"
+}
