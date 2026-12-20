@@ -1,0 +1,92 @@
+id: phone-watchdog-v34-termux-flash-regression
+title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
+column: backlog
+updated: 2026-12-20 20:43
+priority: high
+spec_verified: '2026-12-20'
+tags:
+- phone-node
+- watchdog
+- regression
+- live-verification
+spec: "Regression follow-up to phone-watchdog v3.4 / PR #392.\n\nTony reported verbatim at 2026-12-20 20:35 +07:
+  \"Termux issue is back\".\n\nCurrent facts from the parent session:\n- v3.4 was deployed to idc03 at ~20:22 and
+  a 9.5-minute sample ending 20:34 showed ssh ok 28/28, cgroup.freeze mostly [0,0], mFocusedApp stayed ai.cognition.devin,
+  no TermuxActivity escalation.\n- At 20:40+07 the phone's TCP services are externally reachable from this tailnet
+  session: 100.92.65.6:8022 and :8000 connect; phoneapp /status.json returns 200. That makes sustained POKE_FG_FLAG
+  TermuxActivity escalation less likely, but it must still be verified on idc03.\n- Therefore the likely user-visible
+  problem is the routine FileReceiverActivity poke itself flashing/switching into a Termux-branded activity while
+  Tony uses the phone. Prior probe evidence already warned: cold-frozen receiver can hold focus ~5s, and screen-on+unlocked
+  visual flash was unverified. The 25s consumer sampling missed transient flashes.\n\nImmediate durable-fix path:\n-
+  Tony has been asked to do the UI-only Honor exemption: Settings > Battery > App launch > Termux > Manage manually,
+  with Auto-launch + Secondary launch + Run in background all ON. SSOT already says this is the durable fix; probes
+  showed com.termux absent from powergenius mExemptPkgList.\n\nTask, in order:\n1. Inspect live idc03 watchdog log/flags
+  at/after 20:35 +07. Determine whether POKE_FG_FLAG activated, whether ssh actually failed, exact focus/wakefulness/cgroup
+  state, and whether the visible event matches FileReceiver rather than TermuxActivity. Preserve evidence in the
+  card.\n2. If Tony says the Honor App launch manual exemption is now enabled, verify whether com.termux appears
+  in powergenius mExemptPkgList or otherwise stops freezing with pokes paused. If verified, adjust watchdog so routine
+  receiver pokes stop/probe mode engages.\n3. Test two narrow no-UI candidates that were not explicitly eliminated
+  by prior probes:\n   a. explicit broadcast to non-exported `com.termux/.app.TermuxOpenReceiver` with harmless
+  file URI data such as `file:///nonexistent` (receiver should return before UI); verify whether shell can deliver
+  it and whether process start itself thaws cgroup.freeze.\n   b. provider/query or service-permission failure paths
+  that may start the com.termux process before denial, but only if read-only and non-disruptive; verify actual thaw,
+  not just error text.\n   Do not change global PowerGenie settings and do not use RunCommandService abuse; permission
+  failures are evidence only.\n4. Based on evidence, implement v3.5 in the existing PR #392 branch if a truly invisible
+  poke exists, OR if none exists adjust policy to avoid visible disruption while unlocked/in-use (for example pause
+  receiver pokes during active unlocked use except when ssh has already failed; make the tradeoff explicit in comments/docs).
+  Do not regress to routine TermuxActivity foregrounding.\n5. Deploy only after live verification. Keep rollback
+  to ~/.local/bin/phone-watchdog.sh.bak-v32-20261220-202226 documented.\n\nCoordination constraints:\n- Do not edit
+  kanban YAML directly; use board-api.\n- Do not merge PR #392.\n- Avoid concurrent mutation with the still-closing
+  phone-watchdog-v34-deploy-verify runner; if it is active, first read its latest comms/log evidence.\n- Report
+  exact commands and focus evidence. Consumer-visible behavior matters; mFocusedApp sampling alone is insufficient
+  if brief flashes are possible."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-omen
+  status: queued
+  queued_at: 1797774239
+ref: OPS-2874
+comms:
+- at: 2026-12-20 20:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 20:43
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares concurrent,
+    directly, edit, mutation, yaml)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, asked, problem,
+    sample)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-issue-2035-triage'' (backlog/idle shares back, issue,
+    node, termux)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares keepalive, node, powergeniu)'
+- at: 2026-12-20 20:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, background,
+    honor)'
