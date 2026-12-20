@@ -1,0 +1,114 @@
+id: kanban-review-heap-auto-triage-spec-gap-spec-gap
+title: 'kanban-review-heap-auto-triage-spec-gap: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-20 09:35
+brief: 'Auto-carded by merge-sweep: dispatch 25691220-091559-remainder-of-kanban-review-hea covered only part of
+  kanban-review-heap-auto-triage-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of kanban-review-heap-auto-triage-spec-gap — spec_coverage gap declared by dispatch 25691220-091559-remainder-of-kanban-review-hea
+  (outcome doc dispatch-outcome-25691220-091559-remainder-of-kanban-review-hea.md).
+
+  Parent card: docs/ssot/kanban/cards/kanban-review-heap-auto-triage-spec-gap.yml — read its spec and comms for
+  full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: review column contains only cards needing human judgment
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of kanban-review-heap-auto-triage — spec_coverage gap declared by dispatch 25691219-222437-context-verified-2026-12-19-re
+  (outcome doc dispatch-outcome-25691219-222437-context-verified-2026-12-19-re.md).
+
+  Parent card: docs/ssot/kanban/cards/kanban-review-heap-auto-triage.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (4) BACKFILL — auto_done_when stamped retroactively; green job-health cards closed with ''auto-triage backfill''
+  comms
+
+  - DONE WHEN: review column contains only cards needing human judgment; fresh job failure still files a card; digests
+  arrive batched; PR merged + producers redeployed via normal sync
+
+
+  --- parent spec (context) ---
+
+  Context (verified 2026-12-19): review column composition ~15 job-run regressions, ~10 ansible converge digests
+  (one per host per run), ~8 runner bootstrap alerts, disk alerts (idc02 86%, kk-mac critical, tony-omen critical,
+  tony-dell sdb degrading). Card schema already supports auto_done_when — use it. WORK: (1) JOB-HEALTH CARDS — find
+  the producers that file ''Job health sweep''/''Job-run regression''/''Chronic job failure'' cards (scripts/board
+  or jobs that POST /card); add auto_done_when conditions so a card auto-closes when the underlying job reports
+  green for N consecutive runs (e.g. 24h). Where auto_done_when can''t express it, the producer files a paired recovery-check
+  or the sweep itself closes stale cards. (2) DRIFT DIGESTS — the per-host ansible converge digest cards (OPS-1767..1773
+  pattern) should batch into ONE weekly digest card listing all hosts, not one card per host per run. Find the digest
+  producer and change its filing granularity. (3) DISK/DRIVE ALERTS — route disk-space and drive-health alerts to
+  a dedicated surface: either a requests-block card for Tony (disk alerts need human hands) or a dedicated ''ops-disk''
+  tag/lane the renderer surfaces separately — NOT the generic review pile. (4) BACKFILL — apply the same auto-close
+  retroactively where feasible: job-health cards whose job is currently green get auto_done_when stamped or are
+  closed with a comms note ''auto-triage backfill''. DONE WHEN: review column contains only cards needing human
+  judgment; a fresh job failure still files a card; digests arrive batched; PR merged + producers redeployed via
+  normal sync.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797734128
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-20 09:35
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-20 09:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-review-heap-auto-triage-spec-gap'' (review/done shares 222437,
+    25691219, context, heap)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-review-heap-auto-triage'' (review/done shares batched, heap,
+    producer)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares degrading, drive, sdb)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''review-heap-tranche-2-machine-alert-producers'' (backlog/queued
+    shares bootstrap, heap, producer)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares batch, heap)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: auto-carded from kanban-review-heap-auto-triage-spec-gap's spec_coverage gap — dispatch 25691220-091559-remainder-of-kanban-review-hea
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691220-091559-remainder-of-kanban-review-hea.md)
+    carry the context
+ref: OPS-2841
