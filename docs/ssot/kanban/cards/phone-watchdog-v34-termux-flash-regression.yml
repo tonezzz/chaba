@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: doing
-updated: 2026-12-20 20:50
+updated: 2026-12-20 21:02
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -138,6 +138,13 @@ comms:
     primer injected 8 lesson(s): [timer-alert-idc; "pytest unavailable — no test evidence" merge-hold is a runner-host
     environment ; Write-back guards belong INSIDE the flock''d apply(): re-read the card and verify; idc03 deploy-ada.sh
     fetches `origin` = tony-dell''s LOCAL chec'
+- at: 2026-12-20 21:02
+  from: devin
+  text: 'progress: root cause confirmed live. POKE_FG_FLAG never fired (no escalation log; ssh fails were brief/probe-gap
+    only). The visible event is the routine v3.4 NONFOCUS receiver poke itself: logcat shows EVERY ~5s poke -> TermuxFileReceiverActivity
+    START -> com.termux (uid 10218) internally STARTs TermuxActivity LAUNCH_SINGLE_TASK (TermuxService session-execute
+    default OPEN_ACTIVITY; Termux has SYSTEM_ALERT_WINDOW so startTermuxActivity succeeds) -> TermuxActivity RESUMED
+    + window focus + IME show'
 claim:
   since: 2026-12-20 20:49
   session: 20261220-205043-regression-follow-up-to-phone-
