@@ -131,8 +131,8 @@
     - name: Show post-change GPU state
       ansible.builtin.command:
         argv: [nvidia-smi,
-               --query-gpu=memory.used,memory.total,utilization.gpu,
-               --format=csv,noheader]
+               "--query-gpu=memory.used,memory.total,utilization.gpu",
+               "--format=csv,noheader"]
       register: gpu_state
       changed_when: false
       when: not ansible_check_mode

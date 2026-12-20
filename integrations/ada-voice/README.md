@@ -2189,7 +2189,7 @@ are discovered from the bridge.
 
 ## Drop 28 — async-refine rerank for memory_search (prod-rerank-async-wire)
 
-**Status (2026-12-20): STAGED** — card
+**Status (2026-12-20): LAB-VERIFIED on ada-dev** — card
 `prod-rerank-async-wire-memory-search-den-143170`, bench
 `docs/reports/embed-rerank-bench-2026-12-20.md` DECISION=ADOPT-ASYNC
 (v2-m3, depth 30). Sync rerank was measured dead on the omen GTX 1650
