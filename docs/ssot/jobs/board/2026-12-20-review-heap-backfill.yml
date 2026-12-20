@@ -1,0 +1,97 @@
+job: review-heap-backfill
+title: >-
+  Review-heap auto-triage backfill — retroactive job_green stamping,
+  green-card closes, deploy verification (spec-gap remainder of
+  kanban-review-heap-auto-triage, KNB-2760)
+date: 2026-12-20
+domain: board
+card: kanban-review-heap-auto-triage-spec-gap
+parent_card: kanban-review-heap-auto-triage
+summary: >-
+  Completed spec item (4) BACKFILL of kanban-review-heap-auto-triage
+  and verified the DONE WHEN clauses against live state. Deploy
+  verified: merge 78c45335 (PR #389, 2026-12-19 22:56) is live on the
+  idc03 served checkout (chaba-tony-dell) AND every job exec checkout
+  (idc03/con01/idc02/mn01/tony-dell ~/CascadeProjects/chaba) —
+  job_green in kanban-act, auto_done_when stamping in
+  job-run-distill/job-health-sweep, converge-digest-fleet in
+  converge-check, ops-disk lane in both renderers, /card-set meta
+  keys in board-api (used live below). Live proof: job-health-sweep
+  filed job-chronic-chaba-cached-videos-idc03 at 2026-12-20 07:24
+  post-merge WITH autonomy:t2 + auto_done_when stamped at create;
+  converge-check retired all 8 converge-digest-<host> cards and
+  filed/updated converge-digest-fleet at 07:40 (digests batched —
+  DONE WHEN clause verified).
+  Backfill actions: (a) stamped autonomy:t2 +
+  auto_done_when:[job_green:...] on the 2 open job-chronic pins the
+  parent's YAML pass missed (devnest-capacity-broker@tony_dell,
+  mddb-cms-wedge-watchdog@idc03 — both created pre-merge, closed by
+  the sweep during the gap, reopened via the done->review path which
+  does not stamp); (b) stamped 45 done-column job-chronic/jobrun-
+  regress cards the same way so a future producer reopen keeps the
+  auto-close contract (jid@host parsed verbatim from each card's
+  producer-written note — the same strings producers stamp at
+  create); (c) evaluated job_green for all 26 open
+  jobrun-regress/job-chronic review cards against each host's
+  ~/var/chaba/reports/job-runs.jsonl spool (replica of
+  kanban-act.check_job_green: last 3 envelopes non-failure + freshness
+  bound min(max(3x median gap,2d),30d), 45d window) because MDDB
+  :11027 (job-runs plane) is wedged — 10 GREEN cards closed via
+  board-api with 'auto-triage backfill' comms
+  (5x opencode-models-sync, opencode-models-verify@con01,
+  job-health-sweep@con01, log-shipper-severe@con01,
+  deploy-preflight@idc03, served-checkout-watchdog@idc03), 16 RED
+  cards correctly stay open (every job-chronic pin is still
+  failing — verified against live envelopes).
+changes:
+  - >-
+    Board state only (no repo code): 47 /card-set stamps + 10
+    /comment+'auto-triage backfill' + /action close on live cards via
+    board-api on idc03.
+  - >-
+    Follow-up cards filed: KNB-2838 kanban-act-gated-by-kanban-brief-
+    step (chaba-kanban-brief ExecStart chain skips kanban-act.py when
+    kanban-brief.py fails — the whole T2 auto-close layer is hostage
+    to the CMS/LITELLM prose step; verified live: unit failing
+    consec>20 during the mddb-cms wedge, zero 'verified: auto' stamps
+    since deploy); KNB-2839 review-heap-tranche-2-machine-alert-
+    producers (~55 remaining machine cards: 35 cms-auto-*, 6
+    runner-auto-*, 5 timer-alert-*, watchdog alert logs).
+findings:
+  - >-
+    mddb-cms :11027 is wedged (active/running, listen backlog 176,
+    /health 200 but /v1/add + /v1/search time out; handlers at 29m+
+    elapsed vs 2m write timeout; embed queue 108/4000; MemoryMax
+    2.0G hit, swap 1G). job-emit still writes the per-host
+    job-runs.jsonl spool (jsonl ok / mddb error) — spools are fresh
+    and were the evaluation source. mddb-cms-wedge-watchdog probes
+    every ~90s and fails rc=1 (its own job-emit also times out).
+    This is the known chronic wedge (watchdog consec=164+), NOT a
+    regression from the auto-triage merge — but it currently blocks
+    BOTH job_green evaluation (kanban-act) and job-run-distill filing.
+  - >-
+    'fresh job failure still files a card' verified via
+    job-health-sweep (files chronic pins + job-auto-health blobs
+    hourly per host, post-merge stamp confirmed); job-run-distill
+    path unchanged but could not run this morning (06:20 daily) —
+    MDDB fetch wedged, timer-alert-idc03-job-run-distill already
+    carded the failure.
+  - >-
+    Review column 141 -> 130. Residual machine-alert heap (~55
+    cards) is out of the parent spec's WORK items — carded as
+    KNB-2839 rather than silently expanded scope.
+deploy_note: >-
+  No code changed — board-state backfill only, effective immediately.
+  Stamped cards are safe: kanban-act fails closed until mddb-cms
+  recovers AND kanban-act itself runs again (see KNB-2838 — currently
+  gated behind kanban-brief.py failures). Once both clear, the 16
+  still-red cards auto-close on recovery and the 10 closed cards
+  stay closed (re-regression re-files via producers).
+verify: >-
+  GET /cards — jobrun-regress-opencode-models-sync-* (5 hosts),
+  jobrun-regress-{opencode-models-verify,job-health-sweep,
+  log-shipper-severe}-con01, jobrun-regress-{deploy-preflight,
+  served-checkout-watchdog}-idc03 are column:done with 'auto-triage
+  backfill' comms; job-chronic-* review cards all carry
+  autonomy:t2 + auto_done_when; converge-digest-fleet is the only
+  open converge card.
