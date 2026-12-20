@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Nightly MDDB backup on idc02 — local mddb-ops (:11025) + mddb-embed (:11028).
+# Nightly MDDB backup on idc02 — local mddb-ops (:11025).
+# mddb-embed :11028 leg dropped 2026-12-20 (plane retired, card
+# mddb-embed-11028-retire-execution); cold copy at
+# ~/backups/mddb-embed-11028-retired-20261220/ until ~2026-12-27.
 #
 #   1. PRIMARY: native /v1/backup. mddb >= 2.15.4 streams a consistent bbolt
 #      copy to "<name>.tmp-<rand>" inside /app/backups, fsyncs+closes it,
@@ -29,7 +32,7 @@ umask 077            # backup artifacts contain DB contents — never world-read
 BK="${MDDB_BACKUP_DIR:-$HOME/mddb-backups}"
 mkdir -p "$BK"
 BASE="${MDDB_BACKUP_BASE:-http://100.123.163.11}"
-INSTANCES="${MDDB_BACKUP_INSTANCES:-mddb-ops:11025 mddb-embed:11028}"
+INSTANCES="${MDDB_BACKUP_INSTANCES:-mddb-ops:11025}"
 RENAME_GRACE_S="${MDDB_BACKUP_RENAME_GRACE_S:-300}"  # give the server verify this long before taking the staged .tmp
 RENAME_WAIT_S="${MDDB_BACKUP_RENAME_WAIT_S:-900}"    # hard cap on waiting for the final name
 STABLE_POLLS="${MDDB_BACKUP_STABLE_POLLS:-3}"        # .tmp size unchanged this many polls => copy done

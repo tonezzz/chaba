@@ -30,11 +30,20 @@ Environment=MDDB_RATE_LIMIT_ENABLED=false
 Environment=MDDB_AUDIT_ENABLED=false
 Environment=MDDB_AUTH_ENABLED=false
 Environment=MDDB_PRODUCTION=false
-# 2026-12-07: embeddings OFF — embed fleet degraded (all ollama upstreams >8s/embed,
-# Gemini proxy 402/429) caused retry storm -> idc03 load ~30/4cores, ~20 timer
-# services timing out. PROVIDER=none is NOT honored by mddb 2.19.14 (autodetect
-# falls back to API_URL=ollama) — disable = remove ALL MDDB_EMBEDDING_* env like
-# mddb-ops. Restore block + POST /v1/vector-reindex after embed path recovers.
+# 2026-12-07: embeddings OFF envs removed — embed fleet degraded (all ollama
+# upstreams >8s/embed, Gemini proxy 402/429) caused retry storm -> idc03
+# load ~30/4cores, ~20 timer services timing out. PROVIDER=none is NOT
+# honored by mddb 2.19.14 (autodetect falls back to API_URL=ollama).
+#
+# 2026-12-20 reconciliation (card mddb-embed-11028-retire-execution):
+# embeddings are NOT off — the provider config is PERSISTED in mddb.db
+# (verified live: /v1/stats indexing.provider="bge-m3", embeds via
+# embed-pool-shim :11436, indexQueue active). Env absence does NOT disable
+# embeddings; persisted config wins. The commented block below is kept
+# only as documentation of the values the persisted config already
+# carries — uncommenting changes nothing today, and on a FRESH data dir
+# these envs are what would re-establish bge-m3 embedding. Do NOT delete
+# the volume expecting "embeddings off".
 #Environment=MDDB_EMBEDDING_PROVIDER=ollama
 #Environment=MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436
 #Environment=MDDB_EMBEDDING_MODEL=bge-m3

@@ -11,7 +11,7 @@
 > | 11025 | idc02 (100.123.163.11) | ops | `ada-ha-events-*`, `ada-ha-actions-*`, `ada-ha-snapshots-*`, `ada-ha-recall-summary-*`, `ada-ha-scenario-reports`, `yomi-digest` |
 > | 11026 | idc03 | logs | `host-logs`, `device-telemetry`, `host-logs-state`, `ops-digests` |
 > | 11027 | idc03 | content/CMS | `ada-cms-*`, `chaba-*`, `kb-*`, `documents`, `infrastructure-ssot`, `chaba-lessons` |
-> | 11028 | idc02 | embed replica | selective embed-relevant subset of :11027 (live BGE replica, not stale) |
+> | 11028 | ~~idc02~~ RETIRED 2026-12-20 | embed replica | plane retired (card mddb-embed-11028-retire-execution) — prod :11023 already serves bge-m3 dense via embed-pool-shim :11436; cold DB copy `idc02:~/backups/mddb-embed-11028-retired-20261220/` kept to ~2026-12-27 |
 >
 > Routing is per-collection: ada-voice `backend/mddb_planes.py`
 > (`plane_base_for`), chaba scripts use `MDDB_OPS_URL`/`MDDB_CMS_URL`/
