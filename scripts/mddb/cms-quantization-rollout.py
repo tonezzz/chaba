@@ -35,6 +35,9 @@ Why this works (source-verified on mddb-fork embed-storm-resilience
 Subcommands:
 
   plan                      list collections + current quantization state
+  coverage                  per-collection rollout progress: quantization
+                            config vs <name>.ann checkpoint present —
+                            the metric to watch during the fleet pass
   apply --collection NAME   merge-PUT {quantization:int8,diskOnlyVectors}
                             for one collection (or --all minus skips)
   restart                   systemctl --user restart mddb-cms on idc03
@@ -54,6 +57,11 @@ Subcommands:
                             float32 rescore so prod numbers should not move
   run --collection NAME     apply + restart + wait-for-.ann + verify-ann
                             for one collection (the pilot path)
+  run --all                 fleet path: apply --all + restart + wait for
+                            EVERY non-skip collection's .ann + coverage
+                            report (the "fleet now" option; --two-step
+                            applies quantization only, phase 2 = run
+                            --all again without --two-step)
 
 Env:
   MDDB_CMS_URL    default http://100.102.134.91:11027
@@ -177,6 +185,42 @@ def cmd_plan(_args):
     return 0
 
 
+def cmd_coverage(_args):
+    """Rollout progress: quantization config vs .ann checkpoint per
+    collection. 'covered' = collection has quantization configured AND
+    its <name>.ann exists — the end state of the fleet pass."""
+    if not healthy():
+        print(f"mddb-cms {MDDB} is not healthy — coverage needs a live "
+              "API (ann dir alone is not enough)", file=sys.stderr)
+        return 1
+    anns = ann_files()
+    covered = configured = 0
+    total = 0
+    for c in collections():
+        name = c["name"]
+        if name in SKIP:
+            continue
+        total += 1
+        try:
+            cfg = get_config(name).get("config") or {}
+        except Exception as exc:
+            print(f"{name:38s} docs={c.get('documentCount', 0):>7}  "
+                  f"config read failed: {exc}")
+            continue
+        quant = cfg.get("quantization") or "none"
+        disk = "diskOnly" if cfg.get("diskOnlyVectors") else "ram"
+        has_ann = f"{name}.ann" in anns
+        is_cov = bool(quant and quant != "none") and has_ann
+        covered += is_cov
+        configured += bool(quant and quant != "none")
+        print(f"{name:38s} docs={c.get('documentCount', 0):>7}  "
+              f"quant={quant:8s} {disk:8s} ann={'yes' if has_ann else 'NO':3s} "
+              f"{'COVERED' if is_cov else ''}")
+    print(f"coverage: {covered}/{total} collections checkpoint-covered "
+          f"({configured} quantization-configured)")
+    return 0 if covered == total else 1
+
+
 def merged_payload(name, disk_only=True):
     """GET current config, overlay the rollout fields, return PUT body.
 
@@ -201,6 +245,10 @@ def merged_payload(name, disk_only=True):
 def cmd_apply(args):
     names = []
     if args.collection:
+        if not healthy():
+            print("mddb-cms not healthy — refusing to apply",
+                  file=sys.stderr)
+            return 1
         names = [args.collection]
     elif args.all:
         if not healthy():
@@ -297,6 +345,42 @@ def wait_checkpoint(collection, timeout_s, interval=15):
         time.sleep(interval)
 
 
+def wait_checkpoints(names, timeout_s, interval=15):
+    """Poll the ann dir until every <name>.ann in `names` exists.
+
+    Same semantics as wait_checkpoint but for the fleet pass — each
+    collection's first .ann lands on the first annLoop tick after ITS
+    vector load reports ready, so the wait covers the slowest collection
+    (job-runs-excluded boot was ~4min on 2026-12-20; 40min default-ish
+    via --ann-wait is generous on a saturated host).
+    """
+    want = {f"{n}.ann" for n in names}
+    deadline = time.time() + timeout_s
+    last_report = 0.0
+    while True:
+        try:
+            have = ann_files()
+            missing = sorted(want - have)
+            if not missing:
+                return True
+            if time.time() - last_report > 120:
+                last_report = time.time()
+                print(f"  waiting on {len(missing)} checkpoint(s): "
+                      + ", ".join(missing[:5])
+                      + (" ..." if len(missing) > 5 else ""))
+        except Exception as exc:
+            print(f"  ann poll failed: {exc}", file=sys.stderr)
+        if time.time() >= deadline:
+            try:
+                still = sorted(want - ann_files())[:10]
+            except Exception:
+                still = sorted(want)[:10]
+            print(f"  TIMEOUT — still missing: " + ", ".join(still),
+                  file=sys.stderr)
+            return False
+        time.sleep(interval)
+
+
 def cmd_verify(args):
     anns = sorted(ann_files())
     print(f"checkpoints in {ANN_DIR} on {SSH_HOST}:")
@@ -365,24 +449,56 @@ def cmd_recall(args):
 
 
 def cmd_run(args):
-    name = args.collection
-    if name in SKIP:
-        print(f"{name} is protected — refusing", file=sys.stderr)
-        return 2
+    if args.all:
+        if not healthy():
+            print("mddb-cms not healthy — refusing fleet run",
+                  file=sys.stderr)
+            return 1
+        names = [c["name"] for c in collections()
+                 if c["name"] not in SKIP]
+        if not names:
+            print("no collections to convert", file=sys.stderr)
+            return 1
+        print(f"fleet run: {len(names)} collections -> "
+              f"quantization=int8 diskOnlyVectors={not args.two_step}")
+    else:
+        name = args.collection
+        if name in SKIP:
+            print(f"{name} is protected — refusing", file=sys.stderr)
+            return 2
+        names = [name]
     rc = cmd_apply(argparse.Namespace(
-        collection=name, all=False, yes=True,
+        collection=None if args.all else args.collection,
+        all=args.all, yes=True,
         disk_only=not args.two_step))
     if rc:
         return rc
     if args.two_step:
-        print("two-step phase 1 applied (quantization only) — restart "
-              "issued; after it is healthy and the quantized index is "
-              "populated, run: apply --collection " + name + " --yes "
-              "to add diskOnlyVectors live-safe, then restart again")
+        if args.all:
+            print("two-step phase 1 applied fleet-wide (quantization "
+                  "only) — restart issued; phase 2 = run --all --yes "
+                  "again (adds diskOnlyVectors live-safe, second "
+                  "restart) then verify coverage")
+        else:
+            print("two-step phase 1 applied (quantization only) — "
+                  "restart issued; after it is healthy and the "
+                  "quantized index is populated, run: apply --collection "
+                  + name + " --yes to add diskOnlyVectors live-safe, "
+                  "then restart again")
         return cmd_restart(args)
     rc = cmd_restart(args)
     if rc:
         return rc
+    if args.all:
+        ok = wait_checkpoints(names, args.ann_wait)
+        cov_rc = cmd_coverage(argparse.Namespace())
+        if not ok:
+            print("fleet checkpoint wait timed out — coverage above "
+                  "shows what is missing; stragglers keep serving "
+                  "float32 until their quantized index populates",
+                  file=sys.stderr)
+            return 1
+        return cov_rc
     vargs = argparse.Namespace(expect=name, wait=args.ann_wait)
     return cmd_verify(vargs)
 
@@ -392,6 +508,8 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("plan")
+
+    sub.add_parser("coverage")
 
     p = sub.add_parser("apply")
     p.add_argument("--collection")
@@ -417,7 +535,9 @@ def main():
                    "(default data/mddb-recall/<label>.json)")
 
     p = sub.add_parser("run")
-    p.add_argument("--collection", required=True)
+    p.add_argument("--collection")
+    p.add_argument("--all", action="store_true",
+                   help="fleet path: every non-skip collection")
     p.add_argument("--yes", action="store_true")
     p.add_argument("--two-step", action="store_true",
                    help="phase 1 only: quantization without diskOnly")
@@ -430,6 +550,8 @@ def main():
     args = ap.parse_args()
     if args.cmd == "plan":
         return cmd_plan(args)
+    if args.cmd == "coverage":
+        return cmd_coverage(args)
     if args.cmd == "apply":
         return cmd_apply(args)
     if args.cmd == "restart":
@@ -442,6 +564,10 @@ def main():
         if not args.yes:
             print("dry-run — pass --yes to apply+restart+verify")
             return 0
+        if bool(args.collection) == bool(args.all):
+            print("run needs exactly one of --collection NAME or --all",
+                  file=sys.stderr)
+            return 2
         return cmd_run(args)
     return 2
 
