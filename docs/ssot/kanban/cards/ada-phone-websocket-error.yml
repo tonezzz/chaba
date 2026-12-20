@@ -1,7 +1,7 @@
 id: ada-phone-websocket-error
 title: Diagnose chaba-phone Ada websocket error after invite redeem
 column: doing
-updated: 2026-12-20 21:44
+updated: 2026-12-20 21:50
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -141,6 +141,13 @@ comms:
 - at: 2026-12-20 21:44
   from: chaba
   text: comment delivered to running session 25691220-213038-tony-reported-verbatim-at-2026 on tony-dell
+- at: 2026-12-20 21:50
+  from: devin
+  text: 'DONE + verified live. Root cause: pwa/app.js appBasePath() returned "/" at the root mount -> every URL
+    became //ws / //api/... . //api fetches parse as protocol-relative (host api) and die client-side; //ws reached
+    uvicorn, missed the route, and died in the / StaticFiles mount (6 ASGI assert clusters 21:21:45-21:22:41 = phone
+    cycles). NOT auth/device/proxy/mic/provider — user-tony-phone was issued+bound correctly. Fix: ada-voice f7bc3bbc
+    (appBasePath+guest basePath return "" at root, matching ad'
 claim:
   since: 2026-12-20 21:30
   session: 25691220-213038-tony-reported-verbatim-at-2026
