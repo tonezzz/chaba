@@ -1,7 +1,7 @@
 id: phone-watchdog-v35-recovery-bypass-livefix-con01
 title: Deploy watchdog recovery-bypass focus fix via con01
 column: doing
-updated: 2026-12-20 22:05
+updated: 2026-12-20 22:06
 priority: high
 spec: 'URGENT live deploy follow-up for PR #392 commit 26470c9353a (already pushed): scripts/host/idc03/phone-watchdog.sh
   now clears SSHFAIL_FLAG and POKE_FG_FLAG immediately when ssh transitions fail->ok, BEFORE ensure_url_opener/start-all
@@ -20,6 +20,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261220-220456-urgent-live-deploy-follow-up-f
+  sweep:
+    stale_running: 2026-12-20 22:06
 ref: OPS-2887
 comms:
 - at: 2026-12-20 21:43
@@ -99,6 +101,10 @@ comms:
   from: devin
   text: 'deploy started on con01: commit 26470c9353a is head of origin/devin/1797766704-phone-watchdog-nonfocus-unfreeze
     (PR #392); ssh tony@idc03 verified; extracting script + checking live state'
+- at: 2026-12-20 22:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-220456-urgent-live-deploy-follow-up-f no longer active on con01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 22:04
