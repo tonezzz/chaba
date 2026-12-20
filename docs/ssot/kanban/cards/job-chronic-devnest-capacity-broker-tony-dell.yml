@@ -1,7 +1,7 @@
 id: job-chronic-devnest-capacity-broker-tony-dell
 title: Chronic job failure — devnest-capacity-broker on tony_dell
 column: review
-updated: 2026-12-20 02:25
+updated: 2026-12-20 09:22
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -41,5 +41,12 @@ comms:
   from: chaba
   text: '[job-health-sweep] CHRONIC pin reopened — devnest-capacity-broker on tony_dell still failing (consec=24,
     failing since 2026-12-20, reasons: consecutive-failures:24)'
+- at: 2026-12-20 09:22
+  from: devin
+  text: 'card stamped: auto_done_when=[''job_green:devnest-capacity-broker@tony_dell''], autonomy=t2 by devin: auto-triage
+    backfill: stamp job_green contract missed by producer reopen path'
 action:
   status: done
+auto_done_when:
+- job_green:devnest-capacity-broker@tony_dell
+autonomy: t2

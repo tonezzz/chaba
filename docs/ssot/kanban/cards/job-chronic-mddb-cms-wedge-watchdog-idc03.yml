@@ -1,7 +1,7 @@
 id: job-chronic-mddb-cms-wedge-watchdog-idc03
 title: Chronic job failure — mddb-cms-wedge-watchdog on idc03
 column: review
-updated: 2026-12-20 03:23
+updated: 2026-12-20 09:22
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -54,5 +54,12 @@ comms:
   from: chaba
   text: '[job-health-sweep] CHRONIC pin reopened — mddb-cms-wedge-watchdog on idc03 still failing (consec=44, failing
     since 2026-12-19, reasons: consecutive-failures:44)'
+- at: 2026-12-20 09:22
+  from: devin
+  text: 'card stamped: auto_done_when=[''job_green:mddb-cms-wedge-watchdog@idc03''], autonomy=t2 by devin: auto-triage
+    backfill: stamp job_green contract missed by producer reopen path'
 action:
   status: done
+auto_done_when:
+- job_green:mddb-cms-wedge-watchdog@idc03
+autonomy: t2
