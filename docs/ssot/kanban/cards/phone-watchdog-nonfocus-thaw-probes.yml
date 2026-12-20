@@ -1,7 +1,7 @@
 id: phone-watchdog-nonfocus-thaw-probes
 title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
 column: doing
-updated: 2026-12-20 20:08
+updated: 2026-12-20 20:10
 priority: high
 tags:
 - phone-node
@@ -60,6 +60,8 @@ action:
   runner: tony-omen
   attempts: 1
   task_id: 20261220-195112-follow-up-to-ops-2866-pr-392-d
+  sweep:
+    stale_running: 2026-12-20 20:10
 ref: OPS-2868
 comms:
 - at: 2026-12-20 19:49
@@ -145,6 +147,10 @@ comms:
     start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/"
     -n com.termux/.filepicker.TermuxFileReceiverActivity` thaws cgroup.freeze 1->0 in ~1s warm / ~6s cold, mFocusedApp
     never left the user''s app (tested w'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-195112-follow-up-to-ops-2866-pr-392-d no longer active on tony-omen but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-20 19:50
   session: 20261220-195112-follow-up-to-ops-2866-pr-392-d
