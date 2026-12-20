@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-20 11:26
+updated: 2026-12-20 12:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,23 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-18 12:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: news-flood — was failing (consecutive-failures:3), now green.'
-  req: jhs-idc03-news-flood-rec-e6
-- at: 2026-12-18 12:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:4), now green.'
-  req: jhs-idc03-ops-health-report-rec-e6
-- at: 2026-12-18 12:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-rika-hmi-watch-rec-e24
-- at: 2026-12-18 13:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: embed-lane-news (Embed lane — news title vectors (nomic) refresh)
-    — timer-no-next-elapse — journal: 38 attempt(s), 35 success(es), consec-fail=0'
-  req: jhs-idc03-embed-lane-news-new-e27
 - at: 2026-12-18 13:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: rika-wx-alert (RK600 weather alert poll (60s)) — timer-no-next-elapse
@@ -1063,5 +1046,28 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:35), now green.'
   req: jhs-idc03-ops-health-report-rec-e9
+- at: 2026-12-20 12:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 51 attempt(s), 51 success(es),
+    consec-fail=0'
+  req: jhs-idc03-jev-lane-probe-new-e19
+- at: 2026-12-20 12:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
+    — journal: 208 attempt(s), 126 success(es), consec-fail=2 — last error: ''{"ok": true, "job": "kanban-sync",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error": "'''
+  req: jhs-idc03-kanban-sync-new-e23
+- at: 2026-12-20 12:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
+    auto-reply) — timer-no-next-elapse — journal: 207 attempt(s), 207 success(es), consec-fail=0'
+  req: jhs-idc03-wiki-talk-watch-new-e8
+- at: 2026-12-20 12:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-cached-videos — was failing (consecutive-failures:28), now
+    green.'
+  req: jhs-idc03-chaba-cached-videos-rec-e5
 action:
   status: done
