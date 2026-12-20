@@ -1,7 +1,7 @@
 id: prod-rerank-async-wire-memory-search-den-143170
 title: Prod rerank async-wire — memory_search dense-now + background deep rerank (v2-m3 d30) swap-in
 column: doing
-updated: 2026-12-20 10:30
+updated: 2026-12-20 10:36
 priority: medium
 tags:
 - mddb
@@ -33,6 +33,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691220-102108-from-docs-reports-embed-rerank
+  sweep:
+    stale_running: 2026-12-20 10:36
 ref: MEM-2846
 comms:
 - at: 2026-12-20 10:15
@@ -129,6 +131,10 @@ comms:
     fallback, MAX_INFLIGHT=1); chaba side: bge-rerank-server.py RERANK_DTYPE fp16-on-cuda, ansible/playbooks/tony-omen-rerank-gpu.yml
     (removes CPU drop-in, asserts device=cuda), docs/kb/async-rerank-memory-search.md runbook, jobs trail doc. Verified
     offline: patch applies on a'
+- at: 2026-12-20 10:36
+  from: chaba
+  text: 'merge-sweep: devin-task-25691220-102108-from-docs-reports-embed-rerank no longer active on tony-dell but
+    card still says running — sweeping its branch'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 10:20
