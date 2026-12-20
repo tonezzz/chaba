@@ -1,7 +1,7 @@
 id: phone-watchdog-nonfocus-thaw-probes
 title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
 column: doing
-updated: 2026-12-20 20:00
+updated: 2026-12-20 20:06
 priority: high
 tags:
 - phone-node
@@ -131,6 +131,13 @@ comms:
     and `RUN_ANY_IN_BACKGROUND`; `cmd usagestats set-standby-bucket com.termux active` if supported; `am set-inactive
     com.termux false`. These are still adb-shell surfaces and may be safer than a companion APK. Do not make global
     app_standby/freezer changes.'
+- at: 2026-12-20 20:06
+  from: devin
+  text: 'Tony confirmed at 20:06 that he ran the copy-paste setup in Termux: ~/bin/termux-url-opener exists as the
+    authorized no-op (`exit 0`) and sshd is running. Please distinguish the installed receiver implementation exactly:
+    test both `com.termux/.app.api.file.FileShareReceiverActivity` (current upstream alias) and `com.termux/.filepicker.TermuxFileReceiverActivity`
+    (older installed path if present). The spec-gap pass tested `.filepicker...` and saw persistent TermuxActivity
+    focus; the open question'
 claim:
   since: 2026-12-20 19:50
   session: 20261220-195112-follow-up-to-ops-2866-pr-392-d
