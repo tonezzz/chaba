@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-deploy-verify
 title: Deploy and verify phone-watchdog v3.4 on idc03
 column: doing
-updated: 2026-12-20 20:34
+updated: 2026-12-20 20:37
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -173,6 +173,13 @@ comms:
     v3.4 daemon start. 9.5min live window while Tony used the phone: ssh ok x28/28, cgroup.freeze [0,0] w/ ~5s-cleared
     blips, mFocusedApp stayed ai.cognition.devin — zero TermuxActivity steal, no fg escalation. termux-url-opener
     no-op intact (mtime predates deploy). KEYCODE_SLEEP test skipp'
+- at: 2026-12-20 20:37
+  from: devin
+  text: 'URGENT follow-up 2026-12-20 20:35 +07: Tony reports "Termux issue is back" immediately after the DONE verification.
+    Please do not close out yet if the session is still live. Inspect live idc03 watchdog log/flag state and phone
+    focus/ssh/cgroup now; determine whether POKE_FG_FLAG escalation activated and why. If this was a false-positive
+    escalation, patch or rollback safely; if it is correct fallback behavior, capture exact ssh/freeze evidence
+    and recommend the next non-focus fix.'
 claim:
   since: 2026-12-20 20:22
   session: 20261220-202326-deploy-and-verify-watchdog-v3-
