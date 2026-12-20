@@ -335,3 +335,41 @@ bar-lag structure, no day-lag same-hour coherence, no cross-asset
 lead. The matched-filter approach works; the signal isn't there at
 this resolution. Remaining chirp territory: 5m/15m microstructure
 (needs deeper history — OPS-2745) and non-price domains (OPS-2832).
+
+## Addendum 10 — cross-asset chirp sweep + crypto day-of-week (2026-12-20)
+
+Extended the calendar matched filter beyond SET: **70 daily series**
+(global idx_* family, commodities brent/wti/hg, FX, rates, SET family)
+plus **29 crypto USDT pairs** (~1y each, 2025-12→2026-12).
+Script `experiments/chirp-market-pilot/asset_chirp_scan.py`; outputs
+`out/asset_chirp_scan.json`, `out/crypto_chirp.json`.
+
+**Statistic:** max |t| across weekday cells (incl. Sat/Sun for crypto),
+B=500 circular-shift null per series.
+
+**Results:**
+
+- **SET remains the outlier:** set max_t 4.35 p=0.002, set50 3.37
+  p=0.006, mai 3.62 p=0.000 — the known Thai-calendar anomaly.
+- **Global equities:** best p ≈ 0.02–0.05 (asx200, idx_ftse, kospi,
+  topix, twii) — nominally interesting individually, **nothing survives
+  Bonferroni across 70 tests** (α≈0.0007). Developed markets have no
+  detectable daily weekday chirp at this power.
+- **Commodities/FX/rates:** all null (brent p=0.044 best, wti 0.42,
+  dxy 0.82).
+- **Crypto (29 pairs, incl. weekend cells):** best p=0.024 (theta),
+  then ada 0.030, algo 0.032 — **nothing survives multiplicity**
+  (29 tests, α≈0.0017). BTC/ETH p=1.0. No weekend-effect anomaly at
+  daily resolution in this sample.
+
+**Verdict:** the day-of-week chirp is a *Thai-market-specific*
+phenomenon, not a generic equity-calendar effect — consistent with a
+local-flow/foreign-participation mechanism rather than global
+seasonality. Crypto's 24/7 microstructure shows no daily-calendar
+chirp either; its interesting structure (if any) lives at hourly
+frequency, which this dataset doesn't cover.
+
+**Non-price territory (OPS-2832) is data-blocked:** pm25-lab has only
+~17 days of hourly data (collector started 2026-12-06), sunsynk 45
+days — both need months of accumulation before chirp tests are
+meaningful. Card stays backlog.
