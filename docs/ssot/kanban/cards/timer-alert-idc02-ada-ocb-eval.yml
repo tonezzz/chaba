@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: doing
-updated: 2026-12-20 07:29
+updated: 2026-12-20 07:33
 priority: high
 tags:
 - timer-alert
@@ -11,12 +11,6 @@ note: 'Last run (11-23 18:20) of `ada-ocb-eval.service` on `idc02` result=exit-c
   --user -u ada-ocb-eval.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: ADA-0042
 comms:
-- at: 2026-12-14 18:59
-  from: chaba
-  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
-    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
-    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
-    -q, 99.4s)
 - at: 2026-12-14 18:59
   from: chaba
   text: auto-merged 8c7a13b5 (dispatch/20261214-185432-goal-redeploy-runner-agent-fro) → origin/master
@@ -806,6 +800,13 @@ comms:
   from: devin
   text: 'attempt-1 (tony-omen): starting — will scp scripts/board/runner-agent.py to idc02 then re-check ada-ocb-eval
     journal for the 12-20 00:22 failure.'
+- at: 2026-12-20 07:33
+  from: devin
+  text: 'DONE (attempt-1, tony-omen): runner-agent.py scp-redeployed to idc02, md5 b44d3959 == repo. Journal investigated:
+    12-20 00:22+06:22 runs FAIL 9/10 on card-context-pack + mddb publish errors. ROOT CAUSE: mddb-cms on idc03 (:11027)
+    is wedged — TCP accepts, HTTP hangs even from localhost; ada_ssot_get times out consistently, dry-run fails
+    whichever case hits CMS. Watchdog detects every ~2min but exits rc=1 without remediating. ALSO: ada-voice flake
+    fix 5055f33 is on a dispatch branch, NOT on ada-vo'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
