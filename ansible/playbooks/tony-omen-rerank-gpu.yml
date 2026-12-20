@@ -1,0 +1,150 @@
+---
+# tony-omen-rerank-gpu.yml — restore the GTX 1650 for bge-rerank.service
+# (card prod-rerank-async-wire-memory-search-den-143170, bench
+# docs/reports/embed-rerank-bench-2026-12-20.md DECISION=ADOPT-ASYNC).
+#
+# Inverse of archive/tony-omen-gpu-rebalance.yml: that play pinned
+# bge-rerank to CPU (CUDA_VISIBLE_DEVICES=-1 drop-in) to free VRAM for
+# the phi3 llama pin. The async-refine rerank path needs the GPU leg —
+# CPU rerank measured ~76 s/query at d30, dead on arrival. v2-m3 fp16
+# (~1.2 GiB; RERANK_DTYPE=auto picks fp16 on cuda) fits the 4 GB card
+# alongside the llama pins — the bench peaked at 3.7 GB total.
+#
+# Effect: removes the override.conf drop-in, restarts bge-rerank.service,
+# and asserts /health reports device=cuda. RERANK_AUTH_TOKEN auth is
+# unchanged (bge-rerank.env EnvironmentFile stays).
+#
+# VRAM caution: the card is shared. If phi3/ollama OOMs under load,
+# rollback = restore the drop-in (content below) and restart — rerank
+# falls back to CPU automatically, async refine just gets slower and
+# hits its timeout -> dense fallback (silent by design).
+#
+# Usage (controller = tony-dell, this repo; ALWAYS --limit):
+#   ansible-playbook playbooks/tony-omen-rerank-gpu.yml --check --diff --limit tony-omen
+#   ansible-playbook playbooks/tony-omen-rerank-gpu.yml --limit tony-omen \
+#     -e rerank_gpu_approved=true -e card_id=prod-rerank-async-wire-memory-search-den-143170
+#
+# Rollback: recreate {{ override_file }} with
+#   [Service]
+#   Environment=CUDA_VISIBLE_DEVICES=-1
+# then `systemctl --user daemon-reload && systemctl --user restart bge-rerank.service`.
+
+- name: Restore GPU for bge-rerank on tony-omen
+  hosts: tony-omen
+  gather_facts: false
+  become: false
+
+  vars:
+    rerank_gpu_approved: false
+    rerank_unit: bge-rerank.service
+    override_dir: /home/tony/.config/systemd/user/bge-rerank.service.d
+    override_file: "{{ override_dir }}/override.conf"
+    rerank_health_url: http://100.75.102.88:11555/health
+    backup_root: /home/tony/.local/share/chaba-backups/tony-omen-rerank-gpu
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - rerank_gpu_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e rerank_gpu_approved=true and
+          -e card_id=<card> to unpin bge-rerank onto the GTX 1650.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          tony-omen: check mode — would remove the
+          CUDA_VISIBLE_DEVICES=-1 drop-in for {{ rerank_unit }}, restart
+          it, and assert /health reports device=cuda.
+      when: ansible_check_mode
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Check for the CPU drop-in
+      ansible.builtin.stat:
+        path: "{{ override_file }}"
+      register: override_existing
+      tags: [install]
+
+    - name: Ensure the backup directory exists
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode and override_existing.stat.exists
+      tags: [install]
+
+    - name: Back up the CPU drop-in before removing it
+      ansible.builtin.copy:
+        src: "{{ override_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/override.conf"
+        remote_src: true
+        mode: preserve
+      when: not ansible_check_mode and override_existing.stat.exists
+      tags: [install]
+
+    - name: Remove the CUDA_VISIBLE_DEVICES=-1 drop-in
+      ansible.builtin.file:
+        path: "{{ override_file }}"
+        state: absent
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command:
+        argv: [systemctl, --user, daemon-reload]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Restart bge-rerank.service so it re-detects CUDA
+      ansible.builtin.command:
+        argv: [systemctl, --user, restart, "{{ rerank_unit }}"]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Wait for bge-rerank to report device=cuda
+      ansible.builtin.uri:
+        url: "{{ rerank_health_url }}"
+        method: GET
+        status_code: 200
+        return_content: true
+        timeout: 15
+      register: rerank_health
+      until: >-
+        rerank_health.status is defined
+        and rerank_health.json.device | default('') == 'cuda'
+      retries: 40
+      delay: 5
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Show post-change GPU state
+      ansible.builtin.command:
+        argv: [nvidia-smi,
+               --query-gpu=memory.used,memory.total,utilization.gpu,
+               --format=csv,noheader]
+      register: gpu_state
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report result
+      ansible.builtin.debug:
+        msg: >-
+          {{ rerank_unit }} device={{ rerank_health.json.device }}
+          served={{ rerank_health.json.served }};
+          GPU {{ gpu_state.stdout }}. Rollback: recreate
+          {{ override_file }} with Environment=CUDA_VISIBLE_DEVICES=-1,
+          daemon-reload, restart {{ rerank_unit }}.
+      when: not ansible_check_mode
+      tags: [verify]
