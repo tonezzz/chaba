@@ -1,7 +1,7 @@
 id: mddb-embed-11028-retire-execution
 title: 'Retire mddb-embed :11028 on idc02 — reclaim ~20.6G (probe verdict: RETIRE)'
 column: doing
-updated: 2026-12-20 08:44
+updated: 2026-12-20 08:58
 brief: 'MEM-2709 probes returned RETIRE: production :11023 already serves bge-m3 dense via embed-pool-shim; :11028''s
   only consumers are shadow/eval scripts comparing bge vs bge. Stopping it reclaims ~20.6G on idc02 (86% full) and
   frees the hourly embed-lane-banks ollama budget.'
@@ -109,6 +109,13 @@ comms:
     primer injected 8 lesson(s): o; "Dormant" labels in ssot.model-routing.yml drifted: idc02 open-jev had live
     prod; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [mddb-embed-throughput-idc03]
     CORRECTED DIAGNOSIS (20:45 ICT,'
+- at: 2026-12-20 08:58
+  from: devin
+  text: DONE — :11028 retired on idc02. mddb-embed.service stopped+masked (generated unit, no [Install] — mask is
+    the durable off), embed-lane-banks.{timer,service} stopped+disabled, rendered units moved to ~/.config/systemd/user/_retired-20261220/.
+    DB (20.6G) cold-copied to ~/backups/mddb-embed-11028-retired-20261220/ (declared archive tier; needed podman
+    unshare — files owned by container subuid 100999). RESTORE.md inside = rollback path; KEEP until ~2026-12-27
+    then delete (fleet-restic picks up $HOME
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 08:43
