@@ -1,7 +1,7 @@
 id: prod-rerank-adoption-decision
 title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
 column: doing
-updated: 2026-12-20 09:29
+updated: 2026-12-20 10:15
 brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
   the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
   bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
@@ -127,6 +127,13 @@ comms:
     preserved from embedeval-distill, dense top-50 pools re-fetched live from :11023 (ada-ha banks) + :11027 (cms/ssot/kb
     — split routing, 0 errors), qrels re-judged 2400 candidates via Gemini (~9 rel/query). omen GPU scoring v2-m3
     running now (~24s/query at depth-50, real doc lengths).'
+- at: 2026-12-20 10:15
+  from: devin
+  text: 'DONE. Fixture rebuilt+persisted at idc03:~/data/embedeval-rerank (2400 candidates re-judged). DECISION=ADOPT-ASYNC:
+    v2-m3 depth 30 (d50 max quality), async-refine — sync dead on hardware (v2-m3 d5=2.5s, base d5=0.75s vs ~500ms
+    budget; probe-2 45ms/pair was short-pair optimistic ~10x). Quality: v2-m3 d50 nDCG@10 0.712/MRR 0.834 vs dense
+    0.488/0.710 (+0.223 CI[+0.14,+0.31]); depth critical — d10 only +0.04. Report: docs/reports/embed-rerank-bench-2026-12-20.md;
+    bench dir evals/embed-rerank-bench-2'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 09:10
