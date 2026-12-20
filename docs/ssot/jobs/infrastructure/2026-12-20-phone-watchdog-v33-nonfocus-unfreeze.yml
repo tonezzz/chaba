@@ -31,9 +31,11 @@ changes: |
     (c) `am start -n com.termux/.app.TermuxActivity` is no longer routine — it
         is added only after ssh remains down for PHONE_WATCHDOG_FG_AFTER
         seconds (default 120), and removed when ssh recovers;
-    (d) before each immunity test, plain `am unfreeze com.termux` clears the
-        sticky bit once so paused-poke tests still measure native freezer
-        immunity rather than v3.3's own exemption;
+    (d) before each immunity test, the poke flags are removed and one
+        in-flight adb connect+shell window is drained before plain
+        `am unfreeze com.termux` clears the sticky bit once, so paused-poke
+        tests still measure native freezer immunity rather than v3.3's own
+        exemption;
     (e) `--once` manual recovery still foregrounds Termux once by default for
         certainty, with PHONE_WATCHDOG_ONCE_FOREGROUND=0 as an opt-out.
   - docs/kb/android-honor-freezer-recovery.md documents the v3.3 candidate,

@@ -218,9 +218,11 @@ for that process for the process lifetime. v3.3 therefore layers mitigation:
 3. Use `am start -n com.termux/.app.TermuxActivity` only after ssh has stayed
    down for `FG_AFTER` seconds (default 120). It is now an outage escalation,
    not the routine thaw mechanism.
-4. Before each 30-min immunity test, clear the stickiness once with plain
-   `am unfreeze com.termux`. Otherwise the sticky exemption survives paused
-   pokes and the test would measure v3.3 itself rather than native immunity.
+4. Before each 30-min immunity test, remove the poke flags, wait out one
+   in-flight adb connect+shell call, then clear the stickiness once with
+   plain `am unfreeze com.termux`. Otherwise either the sticky exemption
+   itself or a just-started poke can survive into the test and measure v3.3
+   rather than native immunity.
 
 Honor caveat: PowerGenius/CachedFreezerManager may bypass or reimplement the
 AOSP cached-app freezer, so this is not proven on NAA-LX2 until live adb plus

@@ -413,9 +413,14 @@ while :; do
       guard)
         if [ $((NOW - NEXT_TEST)) -ge 0 ]; then
           if [ "$LAST_SSH" = ok ]; then
-            # Sticky-unfreeze survives paused pokes by design. Clear it once
-            # before the immunity test or the test would measure v3.3's own
-            # exemption instead of the phone's native freezer behavior.
+            # Sticky-unfreeze survives paused pokes by design. Stop the poke
+            # loop first, then wait out one in-flight adb connect+shell call
+            # (4s + 6s, plus margin) before clearing stickiness; otherwise a
+            # poke that started just before MODE=test can re-apply the
+            # exemption after the clear and the test would measure v3.3
+            # itself instead of the phone's native freezer behavior.
+            rm -f "$POKE_FLAG" "$STICKY_FLAG" "$POKE_FG_FLAG"
+            sleep 11
             [ -n "$EP" ] && timeout 6 "$ADB" -s "$EP" shell "$CLEAR_STICKY" >/dev/null 2>&1 || true
             MODE=test; TEST_UNTIL=$((NOW+TEST_SECS)); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
             log "immunity test: sticky cleared; pokes paused for ${TEST_SECS}s"
