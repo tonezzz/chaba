@@ -1,0 +1,117 @@
+---
+# host-status-snapshot.yml - read-only host status snapshot -> MDDB.
+#
+# Collects per host: uptime, load, root disk, memory, failed system and
+# user units (with exit code / signal / result), then stores ONE JSON
+# document per host in MDDB collection `host-status` on the ops plane
+# (idc03 :11026). This is the reference record behind "host status"
+# questions; it never restarts, resets or cleans anything.
+#
+# Note: user-scope systemctl over the ansible SSH session needs
+# XDG_RUNTIME_DIR set explicitly - that is why the user-unit task does
+# it instead of relying on the login environment.
+#
+# Usage (from ansible/):
+#   ansible-playbook -i inventory/hosts.yml playbooks/host-status-snapshot.yml \
+#     --limit 'idc02:idc03:tony-dell:tony-omen:mn01:con01'
+- name: host-status-snapshot - collect
+  hosts: all:!macos:!disabled
+  gather_facts: true
+  # Read-only probes: never escalate (ansible.cfg sets become=True, and
+  # root has no user bus, which would silently hide failed user units).
+  become: false
+  vars:
+    host_status_mddb_url: "http://100.102.134.91:11026/v1"
+    host_status_collection: host-status
+
+  tasks:
+    - name: Resolve uid for the user bus
+      ansible.builtin.command: id -u
+      register: hs_uid
+      changed_when: false
+
+    - name: Collect failed user units with exit state
+      ansible.builtin.shell: |
+        export XDG_RUNTIME_DIR=/run/user/{{ hs_uid.stdout }}
+        systemctl --user list-units --state=failed --no-legend --plain 2>/dev/null \
+          | awk '{print $1}' \
+          | while read -r u; do
+              read -r code status result < <(systemctl --user show \
+                -p ExecMainCode -p ExecMainStatus -p Result --value "$u" | tr '\n' ' ')
+              echo "$u|$code|$status|$result"
+            done
+      args:
+        executable: /bin/bash
+      register: hs_user_units
+      changed_when: false
+      failed_when: false
+
+    - name: Collect failed system units
+      ansible.builtin.shell: systemctl --failed --no-legend --plain | awk '{print $1}'
+      register: hs_system_units
+      changed_when: false
+      failed_when: false
+
+    - name: Read load average
+      ansible.builtin.command: cat /proc/loadavg
+      register: hs_load
+      changed_when: false
+
+    - name: Read uptime seconds
+      ansible.builtin.command: cut -d' ' -f1 /proc/uptime
+      register: hs_uptime
+      changed_when: false
+
+    - name: Read root disk (bytes -> GB)
+      ansible.builtin.shell: >-
+        df -B1 / | awk 'NR==2{printf "{\"size_gb\": %.1f, \"avail_gb\": %.1f, \"pct\": %d}",
+        $2/1073741824, $4/1073741824, $5}'
+      register: hs_df
+      changed_when: false
+
+    - name: Read memory
+      ansible.builtin.shell: >-
+        free -m | awk '/^Mem:/{printf "{\"total_mb\": %d, \"available_mb\": %d}", $2, $7}'
+      register: hs_free
+      changed_when: false
+
+    - name: Init failed-user list
+      ansible.builtin.set_fact:
+        hs_failed_user: []
+
+    - name: Parse failed user units
+      ansible.builtin.set_fact:
+        hs_failed_user: >-
+          {{ hs_failed_user + [{'unit': item.split('|')[0],
+                                'code': item.split('|')[1],
+                                'status': item.split('|')[2],
+                                'result': item.split('|')[3]}] }}
+      loop: "{{ hs_user_units.stdout_lines }}"
+
+    - name: Store the snapshot in MDDB
+      ansible.builtin.uri:
+        url: "{{ host_status_mddb_url }}/add"
+        method: POST
+        body_format: json
+        body:
+          collection: "{{ host_status_collection }}"
+          key: "host-status-{{ inventory_hostname }}"
+          lang: en
+          contentMd: >-
+            {{ {'host': inventory_hostname,
+                'collected_at': ansible_facts['date_time'].iso8601,
+                'uptime_s': hs_uptime.stdout | int,
+                'load_1_5_15': hs_load.stdout.split()[:3] | map('float') | list,
+                'root_disk': hs_df.stdout | from_json,
+                'memory': hs_free.stdout | from_json,
+                'failed_system': hs_system_units.stdout_lines,
+                'failed_user': hs_failed_user} | to_nice_json }}
+          meta:
+            host: ["{{ inventory_hostname }}"]
+            collected_at: ["{{ ansible_facts['date_time'].iso8601 }}"]
+            failed_user_count: ["{{ hs_failed_user | length | string }}"]
+            failed_system_count: ["{{ hs_system_units.stdout_lines | length | string }}"]
+        status_code: [200, 201]
+      delegate_to: localhost
+      become: false
+      changed_when: true
