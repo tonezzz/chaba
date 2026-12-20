@@ -1,0 +1,48 @@
+---
+# audit-openrouter-keys.yml - READ-ONLY identity audit of OpenRouter keys on hosts.
+#
+# For every file under ~/.config/secrets/ that holds an active
+# OPENROUTER_API_KEY= line, the key is read ON THE HOST (never transferred),
+# queried against https://openrouter.ai/api/v1/auth/key, and only METADATA is
+# printed: file, masked label, limit, limit_reset, usage, expires_at.
+# No key value enters Ansible facts, output or logs.
+#
+# The metadata joins (limit, reset, expiry) against the dashboard inventory
+# captured by the AI Hub bridge (docs/kb/aihub-page-capture.md,
+# scripts/ops/reconcile-openrouter-keys.py) to map env files -> dashboard keys.
+#
+# Usage (from the chaba controller root, ANSIBLE_CONFIG set or run from ansible/):
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-openrouter-keys.yml
+
+- name: OpenRouter key identity audit (read-only, metadata only)
+  hosts: all
+  gather_facts: true
+  become: false
+
+  tasks:
+    - name: Query auth metadata per key-bearing env file (key stays on-host)
+      ansible.builtin.shell: |
+        for f in $(grep -lE '^OPENROUTER_API_KEY=' "$HOME"/.config/secrets/* 2>/dev/null); do
+          k=$(grep -m1 -E '^OPENROUTER_API_KEY=' "$f" | cut -d= -f2- | tr -d '"'"'"' ')
+          [ -n "$k" ] || continue
+          r=$(curl -s -m 10 -H "Authorization: Bearer $k" https://openrouter.ai/api/v1/auth/key)
+          printf '%s' "$r" | python3 -c '
+        import json, sys
+        f = sys.argv[1]
+        try:
+            d = json.load(sys.stdin).get("data") or {}
+        except Exception:
+            d = {"error": "unparseable"}
+        print("META\t%s\tlabel=%s\tlimit=%s\treset=%s\tusage=%s\texpires=%s" % (
+            f, d.get("label"), d.get("limit"), d.get("limit_reset"),
+            d.get("usage"), d.get("expires_at")))
+        ' "$f"
+        done
+      register: _or_meta
+      changed_when: false
+      failed_when: false
+
+    - name: Key metadata (no values)
+      ansible.builtin.debug:
+        msg: "{{ (_or_meta.stdout | default('')).splitlines() }}"
+      when: (_or_meta.stdout | default('')) | length > 0
