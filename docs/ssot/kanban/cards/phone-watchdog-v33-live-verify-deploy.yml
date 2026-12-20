@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy
 title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
-column: doing
-updated: 2026-12-20 19:45
+column: review
+updated: 2026-12-20 19:49
 priority: high
 tags:
 - phone-node
@@ -57,19 +57,21 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   queued_at: 1797769518
   attempts: 2
   sweep:
     stale_running: 2026-12-20 19:25
     zero_commit: 2026-12-20 19:25
     zero_commit_streak: 1
-  verified: false
+  verified: true
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
     retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
     nothing'
   runner: tony-dell
   task_id: 25691220-192619-tony-reported-chaba-phone-keep
+  result: 'exit=0 91220-192619-tony-reported-chaba-phone-keep/transcript.json | devin-task-25691220-192619-tony-reported-chaba-phone-keep.service:
+    Consumed 3min 13.375s CPU time over 18min 56.334s wall clock time, 977.3M memory peak, 588.6M memory swap peak.'
 ref: OPS-2866
 comms:
 - at: 2026-12-20 19:21
@@ -209,6 +211,32 @@ comms:
     — cgroup.freeze stayed 1 across ~9 unfreeze applications; Honor re-freezes faster than poke cadence. Tony 19:38
     follow-up candidates all tested: RunCommandService + both ContentProviders = permission denied (RUN_COMMAND),
     direct cgroup.freeze write = denied, no exported receiver'
+- at: 2026-12-20 19:49
+  from: tony-dell
+  text: 'finished (ok): exit=0 91220-192619-tony-reported-chaba-phone-keep/transcript.json | devin-task-25691220-192619-tony-reported-chaba-phon'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 19:49
+  from: chaba
+  text: pushed dispatch/25691220-192619-tony-reported-chaba-phone-keep to origin
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: auto-merged 2e259e89 (dispatch/25691220-192619-tony-reported-chaba-phone-keep) → origin/master
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-192619-tony-reported-chaba-phone-keep,
+    branch dispatch/25691220-192619-tony-reported-chaba-phone-keep'
 claim:
   since: 2026-12-20 19:25
-  session: 25691220-192619-tony-reported-chaba-phone-keep
+review_kind: verify
