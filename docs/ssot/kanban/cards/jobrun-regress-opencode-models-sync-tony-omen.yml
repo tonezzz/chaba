@@ -1,7 +1,7 @@
 id: jobrun-regress-opencode-models-sync-tony-omen
 title: Job-run regression — opencode-models-sync on tony_omen
-column: review
-updated: 2026-12-20 08:37
+column: done
+updated: 2026-12-20 09:22
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -29,6 +29,17 @@ comms:
 - at: 2026-12-20 08:37
   from: tony
   text: verified
+- at: 2026-12-20 09:22
+  from: devin
+  text: 'auto-triage backfill (kanban-review-heap-auto-triage spec item 4): opencode-models-sync@tony_omen is GREEN
+    — last 3 run envelopes non-failure + fresh vs job cadence, verified against the host''s job-runs.jsonl spool
+    (MDDB :11027 wedged, so kanban-act job_green cannot evaluate yet). auto_done_when stays stamped; closing per
+    the backfill contract — kanban-act would close it identically once the bank recovers.'
+- at: 2026-12-20 09:22
+  from: devin
+  text: closed by devin
 auto_done_when:
 - job_green:opencode-models-sync@tony_omen
 autonomy: t2
+action:
+  status: done
