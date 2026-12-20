@@ -1,0 +1,48 @@
+title: ada-ocb-eval idc02 failing again — root cause is mddb-cms :11027 wedge on idc03 (recurrence)
+subtitle: runner-agent redeploy re-verified (md5 match); eval flake fix exists but is NOT yet on ada-voice main
+date: 2026-12-20
+card: timer-alert-idc02-ada-ocb-eval
+host: idc02
+
+summary: |
+  Fourth dispatch on card timer-alert-idc02-ada-ocb-eval. The card spec
+  is a stale re-queue (runner-agent redeploy) while the real defect is
+  eval-tool flakiness against a wedged MDDB CMS on idc03 — same pattern
+  as 2026-12-18-ada-ocb-eval-recovered-verify.yml.
+
+  - runner-agent: re-ran `scp scripts/board/runner-agent.py
+    idc02:~/.local/bin/runner-agent`; installed md5
+    b44d3959ef9975516ff61c1d54d5b522 == repo HEAD (file had already
+    self-updated at 03:35; scp confirms no drift).
+  - Journal: runs 2026-12-19 06:22/12:24/18:23 all PASS 10/10; runs
+    2026-12-20 00:22 and 06:22 FAIL 9/10 — sole failing case
+    card-context-pack ("answer missing 'pack_markdown'; answer missing
+    'ADA-1837'; answer missing any of ['mutations_performed']"), plus
+    mddb publish errors (HTTP 404, then TimeoutError).
+  - Live probe on idc02: ada_card_context(ADA-1837) returns all
+    expected tokens in ~2s via board-api — board-api itself healthy
+    (GET /cards 200 in 94ms).
+  - Root cause: mddb-cms on idc03 (http://100.102.134.91:11027)
+    accepts TCP but never answers HTTP — /health times out even from
+    localhost on idc03 (curl rc=28, 0 bytes, 30s). ada_ssot_get times
+    out consistently (2/2 tries, ~6s internal timeout). mddb-cms-wedge-
+    watchdog detects the wedge every ~2min but exits rc=1 — its gated
+    auto-restart is not remediating (job-chronic-mddb-cms-wedge-watchdog-
+    idc03 in review, consec=38 since 2026-12-19).
+  - ada-ocb-eval --dry-run at 07:30 on idc02: card-context-pack PASS
+    2.0s; ssot-host-spec-tony-macbook FAIL (ada_ssot_get ok:false
+    "timed out") — score 9/10. The eval keeps flapping between cases
+    depending on which tool path hits the wedged CMS.
+  - The resilience fix already exists: ada-voice commit 5055f33
+    (card ada-ocb-eval-flake-ssot-cases-fail-while-b7b456, done
+    2026-12-19) adds retry/degraded-not-fail for transient CMS
+    refusals — but it sits on ada-voice origin dispatch branch
+    dispatch/20261219-131111-..., NOT on ada-voice main (still
+    435ef40; idc02 bridge reports git-435ef40). merge-sweep
+    dispatch-branch reconcile into ada-voice main is the pending
+    delivery step.
+
+action_items:
+  - "Recover mddb-cms on idc03 (restart mddb-cms.service) — tracked by job-chronic-mddb-cms-wedge-watchdog-idc03 / mddb-cms-wedge-alert; needs operator approval (prod restart)."
+  - "Land ada-voice 5055f33 onto ada-voice main so idc02's checkout picks up the wedge-resilience fix — pending merge-sweep reconcile of dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr."
+  - "timer-alert-idc02-ada-ocb-eval will keep re-firing every 6h until the CMS wedge clears or the flake fix ships; consider muting the card until then."
