@@ -1,7 +1,7 @@
 id: review-heap-tranche-2-machine-alert-producers
 title: 'Review-heap tranche 2: self-close/lane treatment for cms-auto, timer-alert, runner-auto, watchdog alert
   producers'
-column: backlog
+column: doing
 updated: 2026-12-20 09:25
 brief: 'After kanban-review-heap-auto-triage (job-health cards, converge digests, disk lane), review still holds
   ~55 machine-filed alert cards with no auto-close path: ~35 cms-auto-*-digest staleness cards, 6 runner-auto-*
@@ -31,11 +31,14 @@ spec: 'Context (verified 2026-12-20): review column = 130 cards; job-health clus
   to a dedicated non-review lane; review column contains only cards needing human judgment.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797733461
   task_class: report_triage
   executor: claude
   executor_source: queue
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-20 09:24
   from: chaba
@@ -88,4 +91,9 @@ comms:
 - at: 2026-12-20 09:25
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:25
+  from: tony-omen
+  text: claimed
 ref: KNB-2839
+claim:
+  since: 2026-12-20 09:25
