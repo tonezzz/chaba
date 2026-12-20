@@ -269,3 +269,34 @@ ranks hypotheses cheaply. Next steps if pursued: (1) XAU→SET lead-lag
 with USD/THB + VIX-style controls; (2) rerun calendar filters with
 Newey-West errors and a Bonferroni-style threshold; (3) intraday tier
 on set_intraday data for genuine microstructure chirps.
+
+## Addendum 8 — methodological retrospective (2026-12-19)
+
+Post-hoc review of the session; process rules captured in AGENTS.md
+"Anomaly-research workflow".
+
+**Misses found:**
+
+1. **Event-date provenance.** `us_macro_dates.json` uses BLS *scheduled*
+   release dates; actual 2020–21 releases slipped weeks (shutdown/COVID
+   backlog). ~24 events may be misaligned by days — dilutes toward zero,
+   so the Addendum-7 negative likely stands, but dates need per-date
+   `approx` flags or an actual-release source.
+2. **Did not route through existing infra.** `experiments/
+   trading-strategy-eval/` already has `deflated_sharpe.py`,
+   `multiple_testing_census.py`, and a strategy registry for exactly
+   this problem; candidates should be registered *before* testing so
+   the cumulative trial count is honest.
+3. **Winner's-curse discount not fully priced.** The overnight/intraday
+   decomposition and the "Tuesday" finding were chosen after seeing the
+   weekday effect; headline t-stats (e.g. Tue-overnight t=6.3) overstate
+   true significance.
+4. **Futures kill is "unproven", not "dead".** 482-day window, t=1.10 —
+   underpowered to confirm death of a ~10–15 bps edge. Forward OOS is
+   the only arbiter; the paper monitor exists for this.
+5. **Cost model crude.** Flat bps grid; real S50 futures round-trip is
+   per-contract baht (~5–10 bps realistic, better than the 15 bps
+   assumed) — kill direction holds, margin was closer than reported.
+
+**Process fixes applied:** AGENTS.md anomaly-research workflow section;
+this addendum; comms on OPS-2735.
