@@ -165,6 +165,13 @@ comms:
     (sticky=true); startservice fails harmlessly (non-exported, expected); CachedAppOptimizer use_freezer=false;
     observed cgroup.freeze=1 on com.termux ~2min after backgrounding DESPITE sticky unfreeze; running 4min NONFOCUS_THAW@5s
     simulation now to decide deploy'
+- at: 2026-12-20 19:33
+  from: devin
+  text: 'DONE — verdict NEGATIVE, v3.3 NOT deployed. Live-verified on chaba-phone (MagicOS 9/Android 15, adb 100.92.65.6:5555):
+    `am unfreeze --sticky com.termux` accepted (sticky=true) and `am startservice` fails harmlessly (rc=255, non-exported)
+    — BUT com.termux still froze ~18s after KEYCODE_HOME with sticky applied; cgroup.freeze 0→1, sshd (same cgroup)
+    died, ssh :8022 dropped; repeated while phone unlocked/in-use. `am unfreeze` never thaws an already-frozen process
+    on this build — only TermuxActivity'
 claim:
   since: 2026-12-20 19:25
   session: 25691220-192619-tony-reported-chaba-phone-keep
