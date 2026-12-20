@@ -1,0 +1,86 @@
+id: kanban-act-gated-by-kanban-brief-step
+title: kanban-act auto-close is hostage to kanban-brief.py — ExecStart chain skips it on step-1 failure
+column: backlog
+updated: 2026-12-20 09:24
+brief: 'chaba-kanban-brief.service runs a 3-step ExecStart chain (kanban-brief.py -> kanban-act.py -> nest-overview.py);
+  systemd skips remaining steps when one fails. kanban-brief.py writes the CMS kanban-brief page on mddb-cms :11027
+  — while that bank is wedged the whole unit times out at 5m and kanban-act.py NEVER RUNS, so every autonomy:t2
+  auto_done_when card (job_green etc.) silently stops auto-closing. Verified 2026-12-20: unit failing consec>20
+  during the mddb-cms wedge; zero ''verified: auto'' stamps since the job_green deploy.'
+priority: high
+program: chaba-ci
+tags:
+- kanban
+- automation
+- jobs
+- idc03
+spec: 'Context (verified 2026-12-20, dispatch kanban-review-heap-auto-triage-spec-gap): ssot.jobs.yml job chaba-kanban-brief
+  (host idc03, exec checkout ~/CascadeProjects/chaba-tony-dell) chains kanban-brief.py, kanban-act.py, nest-overview.py
+  as sequential ExecStart lines; the manifest note itself says ''a failed step skips the rest''. During the mddb-cms
+  :11027 wedge kanban-brief.py hangs on the CMS write -> unit killed at timeout:5m -> kanban-act never evaluates
+  auto_done_when. kanban-act is the ONLY consumer of the auto_done_when contract the whole review-heap-auto-triage
+  work built. WORK: decouple kanban-act from the prose-brief failure domain — options: (a) split kanban-act.py into
+  its own ssot.jobs.yml job/timer (cleanest isolation, independent cadence), (b) reorder ExecStart so kanban-act.py
+  runs FIRST (brief/nest still gated but auto-close isn''t), (c) prefix non-critical steps with ''-'' so failures
+  don''t skip the chain. Pick (a) or (b) — (c) hides real brief failures less visibly but is smallest. DONE WHEN:
+  a forced kanban-brief.py failure does not prevent kanban-act.py from running (verify via a test unit or journal
+  evidence of kanban-act output in the same run window).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797733456
+  target_host: idc03
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-20 09:24
+  from: chaba
+  text: spec host pin — target_host=idc03
+- at: 2026-12-20 09:24
+  from: chaba
+  text: classified as devin (kw:failing conf 1.00)
+- at: 2026-12-20 09:24
+  from: devin
+  text: auto-card from kanban-review-heap-auto-triage-spec-gap dispatch — found while verifying the auto-close loop
+    during the mddb-cms wedge
+- at: 2026-12-20 09:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares exec, manifest,
+    output, prevent, systemd)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares domain, non)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares heap, whole)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-review-heap-auto-triage-spec-gap'' (doing/running shares
+    context, heap)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares timeout, wedged)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-wedge-alert'' (review/idle shares wedge, wedged)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/queued
+    shares cascadeproject, remaining)'
+ref: KNB-2838
