@@ -22,16 +22,22 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-SPEC='docs/reports/set-anomaly-scan-*'
+shopt -s nullglob
+SPEC=(docs/reports/set-anomaly-scan-*)
 
-git add -- "$SPEC"
-if git diff --cached --quiet -- "$SPEC"; then
+if [ "${#SPEC[@]}" -eq 0 ]; then
+    echo "set-anomaly-scan-commit: no artifact files"
+    exit 0
+fi
+
+git add -- "${SPEC[@]}"
+if git diff --cached --quiet -- "${SPEC[@]}"; then
     echo "set-anomaly-scan-commit: no artifact changes"
     exit 0
 fi
 
 CHABA_ROLE_COMMIT_OK=1 git \
     -c user.name="set-anomaly-scan" -c user.email="set-anomaly-scan@chaba.local" \
-    commit -qm "set-anomaly-scan: daily scan $(date '+%F')" -- "$SPEC"
+    commit -qm "set-anomaly-scan: daily scan $(date '+%F')" -- "${SPEC[@]}"
 
 exec bash scripts/git-safe-push.sh "$REPO"

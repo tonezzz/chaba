@@ -20,16 +20,22 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-SPEC='docs/reports/vi-us-paper-*'
+shopt -s nullglob
+SPEC=(docs/reports/vi-us-paper-*)
 
-git add -- "$SPEC"
-if git diff --cached --quiet -- "$SPEC"; then
+if [ "${#SPEC[@]}" -eq 0 ]; then
+    echo "vi-us-paper-commit: no artifact files"
+    exit 0
+fi
+
+git add -- "${SPEC[@]}"
+if git diff --cached --quiet -- "${SPEC[@]}"; then
     echo "vi-us-paper-commit: no artifact changes"
     exit 0
 fi
 
 CHABA_ROLE_COMMIT_OK=1 git \
     -c user.name="vi-us-paper" -c user.email="vi-us-paper@chaba.local" \
-    commit -qm "vi-us-paper: weekly US shadow refresh $(date '+%F')" -- "$SPEC"
+    commit -qm "vi-us-paper: weekly US shadow refresh $(date '+%F')" -- "${SPEC[@]}"
 
 exec bash scripts/git-safe-push.sh "$REPO"

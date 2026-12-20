@@ -17,16 +17,22 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-SPEC='docs/reports/portfolio-pulse-* docs/reports/portfolio-equity.*'
+shopt -s nullglob
+SPEC=(docs/reports/portfolio-pulse-* docs/reports/portfolio-equity.*)
 
-git add -- "$SPEC"
-if git diff --cached --quiet -- "$SPEC"; then
+if [ "${#SPEC[@]}" -eq 0 ]; then
+    echo "portfolio-pulse-commit: no artifact files"
+    exit 0
+fi
+
+git add -- "${SPEC[@]}"
+if git diff --cached --quiet -- "${SPEC[@]}"; then
     echo "portfolio-pulse-commit: no artifact changes"
     exit 0
 fi
 
 CHABA_ROLE_COMMIT_OK=1 git \
     -c user.name="portfolio-pulse" -c user.email="portfolio-pulse@chaba.local" \
-    commit -qm "portfolio-pulse: daily report $(date '+%F')" -- "$SPEC"
+    commit -qm "portfolio-pulse: daily report $(date '+%F')" -- "${SPEC[@]}"
 
 exec bash scripts/git-safe-push.sh "$REPO"
