@@ -1,7 +1,7 @@
 id: job-chronic-job-health-sweep-mn01
 title: Chronic job failure — job-health-sweep on mn01
 column: done
-updated: 2026-12-19 18:25
+updated: 2026-12-20 09:23
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -39,5 +39,12 @@ comms:
 - at: 2026-12-19 18:25
   from: chaba
   text: '[job-health-sweep] chronic pin closed — job-health-sweep on mn01 recovered / no longer chronic.'
+- at: 2026-12-20 09:23
+  from: devin
+  text: 'card stamped: auto_done_when=[''job_green:job-health-sweep@mn01''], autonomy=t2 by devin: auto-triage backfill:
+    stamp job_green contract on done card so a producer reopen keeps the auto-close path'
 action:
   status: done
+auto_done_when:
+- job_green:job-health-sweep@mn01
+autonomy: t2
