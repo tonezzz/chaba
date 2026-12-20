@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: doing
-updated: 2026-12-20 08:31
+updated: 2026-12-20 08:34
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (11-23 18:20) of `ada-ocb-eval.service` on `idc02` result=exit-c
   --user -u ada-ocb-eval.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: ADA-0042
 comms:
-- at: 2026-12-14 19:40
-  from: chaba
-  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
 - at: 2026-12-14 19:41
   from: chaba
   text: started devin-task-25691214-194112-goal-redeploy-runner-agent-fro on tony-dell (dispatch executor=devin
@@ -812,6 +809,13 @@ comms:
   from: devin
   text: 'attempt-2 (con01): re-running scp deploy of scripts/board/runner-agent.py -> idc02, then investigating
     ada-ocb-eval journal for the recurring 9/10 card-content failure.'
+- at: 2026-12-20 08:34
+  from: devin
+  text: 'DONE (attempt-2, con01): runner-agent.py scp-redeployed to idc02, md5 b44d3959 == repo. Journal root cause
+    found: card-context-pack case hits the 20s board-api client timeout (ada-voice ada_mcp._board_get) when idc03
+    /board/context is slow — tool returns ok:false, eval scores 9/10, service exits 1. Flapping all week (12-17
+    x3, 12-18 x2, 12-20 x2), self-recovers. Verified live: tool call now ok:true in 6.3s. Real fix filed as ADA-2826
+    (ada-voice timeout/retry or degraded-on-timeout). Outcome doc '
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
