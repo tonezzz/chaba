@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
 column: doing
-updated: 2026-12-20 09:49
+updated: 2026-12-20 09:53
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -216,6 +216,10 @@ comms:
   text: 're-dispatch 094910 (post-Tony-answer): MEM-2768 fork work landed on origin (feat/write-admission-backpressure
     @38e1a9d0, items 1+2 code, item 3 runbook) but NOT yet image-built/deployed; capacity option status being checked.
     Re-measuring verify bar live on idc03 now (~09:50 ICT, ~6.5h since last FAIL at 03:26).'
+- at: 2026-12-20 09:53
+  from: devin
+  text: 'raised request mddb-cms-11027-has-been-write-wedged-8h-8b4baa: mddb-cms :11027 has been write-wedged ~8h
+    (last_ok 01:53, watchdog cap 6/6 exhausted, all idc03 job telemetry timing out'
 ref: OPS-2769
 claim:
   since: 2026-12-20 09:48
@@ -235,4 +239,20 @@ requests:
   - Capacity relief on idc03 first (job-runs retention/offload/host), fork work after
   suggested: Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
   answer: Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
+- id: mddb-cms-11027-has-been-write-wedged-8h-8b4baa
+  ask: 'mddb-cms :11027 has been write-wedged ~8h (last_ok 01:53, watchdog cap 6/6 exhausted, all idc03 job telemetry
+    timing out). I built + staged the MEM-2768 fix image this dispatch: localhost/mddb:2.19.14-writegate (007952d3b3ad,
+    feat/write-admission-backpressure @38e1a9d0) is already loaded on idc03 — inert until quadlet Image= flips.
+    Deploy = repin Image= + daemon-reload + restart (~5min incl. vector rebuild); rollback = repin 2.19.14-embedstorm
+    + restart. Write-admission turns 30-min handler pileups into fast 503+Retry-After so the bbolt writer can drain;
+    embed spill preserves parked jobs. Deploy to idc03 mddb-cms now?'
+  status: open
+  at: 2026-12-20 09:53
+  from: devin
+  options:
+  - Deploy now — repin quadlet Image=writegate + restart during active wedge (rollback = repin embedstorm)
+  - Wait for quantization decision — deploy writegate + quantization rollout in one restart window
+  - Hold deploy — keep image staged, revisit after capacity work lands
+  suggested: Deploy now — repin quadlet Image=writegate + restart during active wedge (rollback = repin embedstorm)
 review_kind: verify
+awaiting_action: true
