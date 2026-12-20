@@ -1,7 +1,7 @@
 id: ada-ocb-eval-boardapi-timeout-flake
 title: ada-ocb-eval intermittent FAIL — board-api /board/context exceeds 20s client timeout
-column: doing
-updated: 2026-12-20 08:56
+column: review
+updated: 2026-12-20 09:04
 priority: medium
 tags:
 - ada-voice
@@ -24,7 +24,7 @@ spec: 'Goal: stop ada-ocb-eval.service on idc02 flapping exit-code on the card-c
   failures show a non-timeout cause.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797730443
   lane: free_lane
   lane_source: kw
@@ -33,6 +33,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261220-085118-goal-stop-ada-ocb-eval-service
+  result: 'exit=0 /share/devin-dispatch/tasks/20261220-085118-goal-stop-ada-ocb-eval-service/transcript.json | devin-task-20261220-085118-goal-stop-ada-ocb-eval-service.service:
+    Consumed 55.726s CPU time over 5min 41.259s wall clock time, 714.2M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-20 08:34
   from: chaba
@@ -125,7 +128,23 @@ comms:
     107 tests pass, dry-run 10/10. Plus option (c) on chaba dispatch branch ae8895f — card-context.py referenced_files
     next()+dedupe+cap15 bounds the /board/context repo scan (needs board-api restart to activate). Pushed via tony-dell
     bundle (mn01 lacks ada-voice creds). NOTE: prior fi'
+- at: 2026-12-20 09:04
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261220-085118-goal-stop-ada-ocb-eval-service/transcript.json
+    | devin-task-20261220-'
+- at: 2026-12-20 09:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 09:04
+  from: chaba
+  text: pushed dispatch/20261220-085118-goal-stop-ada-ocb-eval-service to origin
+- at: 2026-12-20 09:04
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-20 09:04
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: ADA-2826
 claim:
   since: 2026-12-20 08:50
-  session: 20261220-085118-goal-stop-ada-ocb-eval-service
+review_kind: verify
