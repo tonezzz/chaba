@@ -77,6 +77,7 @@
             stype: {{ s.type | default('var') | to_json }}
             var: {{ s.var | default('') | to_json }}
             status: {{ s.status | default('') | to_json }}
+            expires: {{ (s.expires | default(c.expires | default(''))) | to_json }}
           {% endif %}
           {% endfor %}
           {% endif %}
@@ -158,6 +159,7 @@
             path: {{ ((_homes[s.host] ~ '/' ~ s.path[2:]) if s.path.startswith('~/') else s.path) | to_json }}
             declared_path: {{ s.path | to_json }}
             stype: {{ s.stype | to_json }}
+            expires: {{ (s.expires | default("")) | to_json }}
             slot_class: {{ cls | to_json }}
             var: {{ s.var | to_json }}
           {% endfor %}
@@ -317,6 +319,9 @@
     compliance_fail_on_drift: false
     compliance_host_limit: []
     compliance_allowed_file_modes: ["0600", "0400"]
+    # Credential slots may declare `expires: YYYY-MM-DD`; expired = ERROR,
+    # expiring within this window = WARN.
+    compliance_expiry_warn_days: 30
     compliance_allowed_dir_modes: ["0700"]
     compliance_allowed_unit_modes: ["0600", "0644"]
     compliance_allowed_script_modes: ["0700", "0755"]
@@ -638,6 +643,25 @@
             host: {{ s.host | to_json }}
             path: {{ s.path | to_json }}
             detail: {{ ('env key ' ~ s.var ~ ' not present') | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% set _today = lookup('pipe', 'date +%Y-%m-%d') %}
+          {% set _warn_until = lookup('pipe', 'date -d "+' ~ (compliance_expiry_warn_days | int) ~ ' days" +%Y-%m-%d') %}
+          {% for s in _slot_expanded if s.expires %}
+          {% if s.expires < _today %}
+          - severity: error
+            kind: expired
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.declared_path | to_json }}
+            detail: {{ ('credential expired on ' ~ s.expires) | to_json }}
+          {% elif s.expires < _warn_until %}
+          - severity: warn
+            kind: expiring-soon
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.declared_path | to_json }}
+            detail: {{ ('credential expires ' ~ s.expires) | to_json }}
           {% endif %}
           {% endfor %}
           {% for s in _slot_expanded %}

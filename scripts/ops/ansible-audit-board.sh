@@ -58,6 +58,7 @@ PLAYBOOKS=(
   audit-log-shipper
   audit-worktrees
   memory-verify
+  audit-aihub-bridge
 )
 
 cd "$ANSIBLE_DIR" || exit 2
