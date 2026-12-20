@@ -4,7 +4,7 @@ date: 2026-12-20
 card: prod-rerank-async-wire-memory-search-den-143170
 hosts: [tony-omen, idc03, idc02, mn-ha-dev]
 repo: [chaba, ada-voice]
-status: staged
+status: lab-verified   # GPU leg live on omen; Drop 28 verified on ada-dev lane 2026-12-20; prod deploy still pending
 
 bench: docs/reports/embed-rerank-bench-2026-12-20.md   # DECISION=ADOPT-ASYNC
 model: BAAI/bge-reranker-v2-m3
@@ -65,11 +65,43 @@ verified:
     ansible-playbook --syntax-check clean; ssot.audit.hosts.yml parses.'
 
 follow_through:
-  - 'Run ansible/playbooks/tony-omen-rerank-gpu.yml --limit tony-omen
-    (approved) → /health device=cuda; watch phi3/ollama for VRAM OOM —
-    rollback = recreate the drop-in (content in playbook header).'
-  - 'Apply ada-voice Drop 28 on main, deploy-ada.sh staging idc02 → prod
-    idc03, set env, restart units.'
-  - 'Verify per docs/kb/async-rerank-memory-search.md §Verify: replay
-    real memory_search queries on mn-ha-dev/lab; confirm reranked:true
-    lands and dead-endpoint fallback is silent.'
+  - 'DONE 2026-12-20 (spec-gap remainder dispatch): ran
+    tony-omen-rerank-gpu.yml for real — /health device=cuda, VRAM
+    3493/4096 MiB, drop-in backed up under
+    ~/.local/share/chaba-backups/tony-omen-rerank-gpu/ on omen.'
+  - 'DONE 2026-12-20: Drop 28 applied to ada-dev lane on tony-omen
+    (~/CascadeProjects/ada-voice working tree, uncommitted) + ADA_RERANK_*
+    env in ada-dev.env; replayed real queries — see lab_verification.'
+  - 'REMAINING for prod: merge Drop 28 into ada-voice main, deploy-ada.sh
+    staging idc02 → prod idc03, set ADA_RERANK_* env on prod units.'
+
+lab_verification_2026-12-20:
+  lane: 'ada-dev.service on tony-omen (100.75.102.88:8005,
+    ADA_INSTANCE_ID=dev, banks=dev-scratch read-only mount of prod mddb)'
+  applied: 'git apply memory_ops.rerank-refine.patch + rerank_refine.py +
+    test_rerank_refine.py onto ~/CascadeProjects/ada-voice @ c6bb041
+    (uncommitted working-tree drop, same pattern as integrations/);'
+  env: 'ADA_RERANK_REFINE_ENABLED=1, ADA_RERANK_URL=http://100.75.102.88:11555,
+    ADA_RERANK_TOKEN copied from ADA_BGE_SHADOW_RERANK_TOKEN in ada-dev.env'
+  results:
+    - 'dense-first: ada_memory_search returned dense hit in ~240 ms;
+      rerank_refine status=ok pool=1 served=1 total_ms=686 (GPU, warm).'
+    - 'refined-served: repeat query → hit carries rerank_score=2.5137,
+      banks_ms=0 (no dense bank fetch), /v1/add use-record replayed.'
+    - 'failure-fallback: ADA_RERANK_URL->dead port + restart → identical
+      dense hits (~90 ms, no rerank_score), journal rerank_refine
+      status=error error_type=ConnectError; env restored, status=ok
+      total_ms=279 after.'
+    - 'auth: POST /rerank without bearer → 401; /health device=cuda.'
+  caveat: >-
+    tool_runner.ada_memory_search drops the top-level
+    reranked/refined_age_s flags from memory_ops — refined hits surface
+    only via per-hit rerank_score + banks_ms=0 timing. Cosmetic; the
+    model never sees the flag. Follow-up card candidate if the flag
+    should reach the tool output.
+  idc02_ada_lab: >-
+    Explored first — reverted: lab mddb :11024 is not listening and the
+    lab registry assigns no banks to instance=lab (banks=0), so the
+    rerank path could not be exercised there. ada-dev is the correct
+    lab lane (ssot.services.yml: "isolated lane for scenarios, benches,
+    dispatch experiments").

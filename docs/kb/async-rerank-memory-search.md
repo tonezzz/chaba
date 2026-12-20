@@ -94,3 +94,30 @@ ADA_RERANK_TOKEN=<same value as omen's RERANK_AUTH_TOKEN>
 4. Kill the rerank endpoint / point `ADA_RERANK_URL` at a dead port:
    dense results must be byte-identical and journal shows
    `rerank_refine status=error` — voice path never blocks.
+
+### Lab verification — DONE 2026-12-20 (card spec-gap remainder)
+
+Executed on the `ada-dev` lane (tony-omen :8005, ADA_INSTANCE_ID=dev,
+Drop 28 applied to `~/CascadeProjects/ada-voice` working tree +
+`ADA_RERANK_*` env in `ada-dev.env`):
+
+- Serving leg: `tony-omen-rerank-gpu.yml` ran for real — drop-in
+  removed (backup at
+  `~/.local/share/chaba-backups/tony-omen-rerank-gpu/<ts>/override.conf`
+  on omen), `/health` → `device: "cuda"`, VRAM 3493/4096 MiB.
+  Unauthenticated `POST /rerank` → 401 (auth intact).
+- Refine lands: `ada_memory_search("gesture pointer cursor YOLO bounding
+  boxes")` → dense hit in 239 ms, then `rerank_refine status=ok
+  pool=1 served=1 total_ms=686`; repeat query served the refined hit
+  (`rerank_score=2.5137`, `banks_ms=0` — no dense bank fetch, plus a
+  `/v1/add` use-record replay).
+- Failure fallback: `ADA_RERANK_URL` pointed at a dead port + restart →
+  both calls returned the identical dense hit (~90 ms,
+  `rerank_score` absent) and journal logged `rerank_refine
+  status=error error_type=ConnectError` — silent, non-blocking.
+  Env restored + restarted; refine recovered (`status=ok total_ms=279`).
+- Caveat found: `tool_runner.ada_memory_search` does not propagate the
+  top-level `reranked`/`refined_age_s` flags from `memory_ops` — the
+  tool output shows refined hits only via per-hit `rerank_score` and
+  the `banks_ms=0` timing signature. Cosmetic; file a follow-up if the
+  flag should reach the model.
