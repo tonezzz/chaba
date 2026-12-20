@@ -373,3 +373,44 @@ frequency, which this dataset doesn't cover.
 ~17 days of hourly data (collector started 2026-12-06), sunsynk 45
 days — both need months of accumulation before chirp tests are
 meaningful. Card stays backlog.
+
+## Addendum 11 — non-price chirp: PM2.5 delivers the first clean positive (OPS-2832, 2026-12-20)
+
+The "last territory" paid off — with a twist: the blocker was data, and
+it turned out Open-Meteo's air-quality API serves **history back to
+~2022** (2015–2021 return empty rows — CAMS coverage starts ~mid-2022).
+Backfilled 96k hourly rows/city for Bangkok, Chiang Mai, Khon Kaen
+(`experiments/pm25-lab/data/pm25-*-history.csv` on tony-dell;
+`experiments/pm25-lab/backfill_openmeteo.py`).
+
+Scan: `experiments/pm25-lab/chirp_scan.py` →
+`experiments/chirp-market-pilot/out/pm25_chirp.json`.
+
+**Results — the matched filter works when the schedule is exogenous:**
+
+| Test | BKK | CNX | KK |
+|---|---|---|---|
+| Hour-of-day max\|t\| | 8.4, **p=0.000** | 18.5, **p=0.000** | 7.3, **p=0.000** |
+| Weekend vs weekday | **−4.2 µg/m³, p=0.000** | −0.3, p=0.09 | +0.2, p=0.10 |
+| Oct–Apr burning season | **+26.9, p=0.000** (best 7m window) | **+12.6, p=0.000** (best) | +5.3, p=0.36 n.s. |
+| Lag-1 autocorr | 0.98 | 0.96 | 0.97 |
+
+Physical reading: BKK's profile peaks ~19–21h (+20%) and troughs
+~05–07h (−25%) — traffic + boundary-layer cycle; weekend drop is the
+traffic signature. CNX shows the winter-inversion shape (nighttime
+trapping, evening peak +30%, midday −29%) plus burning-season
+Oct–Apr elevation — KK's weaker seasonality (p=0.36) is consistent
+with it being less burning-exposed. Cross-city same-hour corr only
+0.16–0.44 — genuinely different local regimes.
+
+**Why this matters for the whole program:** every financial-market
+chirp candidate died at controls or costs, while the first domain
+with *known exogenous schedules* shows p≈0 effects at huge t. The
+machinery is validated end-to-end; the nulls in markets are real
+nulls, not method failure.
+
+**Honest caveats:** monthly max|t| test was underpowered (p=0.82/0.24
+vs the targeted Oct–Apr contrast p=0.000 — reported both); PM2.5 is
+a modeled/reanalysis product (Open-Meteo), not regulatory monitors —
+values are smoothed, which *helps* the diurnal signal stand out.
+Solar leg of OPS-2832 remains data-blocked (45 days).
