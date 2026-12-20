@@ -1,8 +1,8 @@
 id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
-column: review
-updated: 2026-12-20 07:27
+column: backlog
+updated: 2026-12-20 07:37
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -41,18 +41,15 @@ spec: 'Tony-approved (chat 2026-12-19). Two related board-api efficiency fixes:
   card YAML.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1797681438
+  status: queued
+  queued_at: 1797727045
   lane: devin
   lane_source: fallback
-  runner: con01
   repo: chaba
   attempts: 1
-  task_id: 20261219-212746-tony-approved-chat-2026-12-19-
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212746-tony-approved-chat-2026-12-19-/transcript.json
     | devin-task-20261219-212746-tony-approved-chat-2026-12-19-.service: Consumed 8min 37.743s CPU time, 697.2M
     memory peak, 0B memory swap peak.'
-  verified: false
   sweep:
     conflict_sig: ffdf650a84d5|docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py, scripts/board/board-cli.py
 comms:
@@ -205,6 +202,12 @@ comms:
 - at: 2026-12-20 07:27
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 07:37
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-20 07:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.08 > 0.7)'
 ref: OPS-2730
 claim:
   since: 2026-12-19 21:27
@@ -229,6 +232,7 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-20 queue
 - id: merge-conflict-2
   ask: 'merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-: 3 commit(s) conflict with
     origin/master in chaba — conflicted paths: docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py.
@@ -249,6 +253,7 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-20 queue
 - id: merge-conflict-3
   ask: 'merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-: 3 commit(s) conflict with
     origin/master in chaba — conflicted paths: docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py,
@@ -269,4 +274,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
+  executed: 2026-12-20 queue
