@@ -1,0 +1,69 @@
+id: chaba-phone-find-a-non-foreground-keepal-8426bb
+title: 'chaba-phone: find a non-foreground keepalive — PowerGenius ignores am unfreeze --sticky'
+column: backlog
+updated: 2026-12-20 19:33
+priority: high
+tags:
+- phone-node
+- watchdog
+- powergenius
+spec: 'Live verification 2026-12-20 (card phone-watchdog-v33-live-verify-deploy, job record docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v33-live-verify-negative.yml)
+  proved watchdog v3.3''s core mechanism does NOT work on the Honor NAA-LX2 (MagicOS 9 / Android 15): `am unfreeze
+  --sticky com.termux` is accepted (sticky=true) but PowerGenius still froze pid_5347 ~18s after KEYCODE_HOME, sshd
+  (same cgroup 0::/uid_10218/pid_5347) froze with it, ssh :8022 dropped. `am unfreeze` variants never thaw an already-frozen
+  process on this build — only TermuxActivity foregrounding does. com.termux is already on the deviceidle whitelist
+  + standby bucket 5; `cmd powergenius` has no shell interface.
+
+
+  Remaining paths to investigate:
+
+  1. TONY-ONLY UI (primary): Honor Settings → Battery → App launch → com.termux → Manage manually (background activity
+  allowed). Verify on-device whether it actually prevents PowerGenius CachedFreezer — HwStartupManager and PowerGenius
+  may be different subsystems; the 30-min immunity test in phone-watchdog is the detector.
+
+  2. Enumerate com.termux exported components via `adb shell dumpsys package com.termux` — is there ANY non-UI exported
+  service/activity that unfrozen-cached-process state (e.g. TermuxJobService, RunCommandService) that could serve
+  as a poke target without focus steal?
+
+  3. Alternative keepalive topologies that never foreground Termux: e.g. a second sshd/listener under a different
+  package+uid not sharing the com.termux cgroup, or moving the watchdog''s liveness dependency off Termux entirely.
+
+  4. If none work: accept v3.2 foreground-poke loop but tune it (FG cadence, or suppress the visible switch by timing
+  pokes to locked-screen windows only).
+
+
+  Done when: either (a) a verified non-UI thaw path exists and is wired into phone-watchdog, or (b) Tony''s app-launch-manual
+  setting is verified to stop freezes, or (c) a documented decision accepts the v3.2 focus-steal trade-off.'
+ref: OPS-2867
+comms:
+- at: 2026-12-20 19:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa, node, phone)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v33-live-verify-deploy'' (doing/running shares focu,
+    node, non, phone, unfreeze, v33)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, background,
+    honor, phone)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-devnest-edge-eval'' (backlog/idle shares honor, interface,
+    phone)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares min, switch)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba'' (review/done shares honor, node, phone)'
