@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""aihub-cmd.py -- drive the AI Hub page-dump bridge from any session.
+
+Enqueues ONE command on the bridge host's command queue, waits for the
+extension's ack (it polls every 60s), and prints the REDACTED result.
+No secret value is ever printed: sk-or-v1-* and long token-shaped strings
+are replaced with [KEY-REDACTED]/[TOKEN-REDACTED] before output.
+
+The bridge API lives on the host that runs the AI Hub extension (default
+tony-dell, 127.0.0.1:9876). Commands are read from / written to
+~/.local/ai-hub/commands.json by the bridge; results land in
+command-results.json and are served by GET /status.
+
+Examples (run on the controller; it ssh'es to the bridge host):
+
+  # capture a page (text + html + parsed rows) -- no eval, no CSP issues:
+  scripts/ops/aihub-cmd.py capture --url https://openrouter.ai/workspaces/default/keys --slug or-keys
+
+  # then parse the newest dump locally with redaction:
+  scripts/ops/aihub-cmd.py parse --dump /home/tony/.local/ai-hub/page-dumps/<file>.json --grep 'key|limit|usage|week|\\$'
+
+  # eval_js (needs the extension's "Allow User Scripts" toggle; blocked on CSP-strict pages otherwise):
+  scripts/ops/aihub-cmd.py eval --url https://example.com --code '(() => document.title)()'
+
+Exit codes: 0 ok, 1 command error, 2 timeout waiting for the ack.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+BRIDGE_HOST = "tony-dell"
+BASE = "http://127.0.0.1:9876"
+CMD_FILE = "/home/tony/.local/ai-hub/commands.json"
+
+REDACT = [
+    (re.compile(r"sk-or-v1-[A-Za-z0-9_-]+"), "[KEY-REDACTED]"),
+    (re.compile(r"\b[A-Za-z0-9_-]{32,}\b"), "[TOKEN-REDACTED]"),
+]
+
+
+def redact(s):
+    for pat, rep in REDACT:
+        s = pat.sub(rep, s)
+    return s
+
+
+def ssh(script):
+    r = subprocess.run(["ssh", "-o", "BatchMode=yes", BRIDGE_HOST, "bash -s"],
+                       input=script, capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout, r.stderr
+
+
+def enqueue(cmd):
+    script = f'''python3 - <<'PY'
+import json
+p = "{CMD_FILE}"
+d = json.load(open(p))
+d.setdefault("commands", []).append({json.dumps(cmd)})
+json.dump(d, open(p, "w"), indent=1)
+print("queued", {json.dumps(cmd["id"])})
+PY'''
+    return ssh(script)
+
+
+def wait_result(cmd_id, timeout):
+    deadline = time.time() + timeout
+    script = f'''curl -s -m 5 {BASE}/status | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+for x in (d.get('recentResults') or []):
+    if x.get('id') == {json.dumps(cmd_id)}:
+        print(json.dumps(x)); break
+"'''
+    while time.time() < deadline:
+        rc, out, err = ssh(script)
+        out = out.strip()
+        if out:
+            return json.loads(out)
+        time.sleep(15)
+    return None
+
+
+def cmd_capture(a):
+    cid = f"aihub-capture-{int(time.time())}"
+    rc, out, err = enqueue({"id": cid, "action": "navigate_capture",
+                           "url": a.url, "slug": a.slug})
+    if rc != 0:
+        print(err, file=sys.stderr); return 1
+    res = wait_result(cid, a.timeout)
+    if not res:
+        print(f"timeout: no ack for {cid} within {a.timeout}s", file=sys.stderr); return 2
+    print(json.dumps({k: res.get(k) for k in ("id", "status", "ok", "dump_path", "url", "error")}, indent=1))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_eval(a):
+    cid = f"aihub-eval-{int(time.time())}"
+    rc, out, err = enqueue({"id": cid, "action": "eval_js", "url": a.url,
+                           "code": a.code, **({"world": "MAIN"} if a.main_world else {})})
+    if rc != 0:
+        print(err, file=sys.stderr); return 1
+    res = wait_result(cid, a.timeout)
+    if not res:
+        print(f"timeout: no ack for {cid} within {a.timeout}s", file=sys.stderr); return 2
+    data = res.get("data")
+    print(redact(json.dumps({k: res.get(k) for k in ("id", "status", "ok", "url", "error")}, indent=1)))
+    if data is not None:
+        print(redact(data if isinstance(data, str) else json.dumps(data, indent=1)))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_parse(a):
+    d = json.load(open(a.dump)) if not a.dump.startswith("/home/") else json.loads(
+        subprocess.run(["ssh", "-o", "BatchMode=yes", BRIDGE_HOST, "cat", a.dump],
+                       capture_output=True, text=True, timeout=120).stdout)
+    want = re.compile(a.grep, re.I) if a.grep else None
+    text = d.get("text") or ""
+    rows = d.get("rows") or []
+    print("title:", d.get("title"), "| url:", d.get("url"), "| captured:", d.get("captured_at"))
+    seen = set()
+    for r in rows:
+        r = redact(str(r))
+        if want and not want.search(r):
+            continue
+        if r not in seen:
+            seen.add(r); print(" row:", r[:300])
+    for l in text.splitlines():
+        l = redact(l.strip())
+        if not l or (want and not want.search(l)) or l in seen:
+            continue
+        seen.add(l); print(" ", l[:200])
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sp = sub.add_parser("capture"); sp.add_argument("--url", required=True); sp.add_argument("--slug", default="")
+    sp.add_argument("--timeout", type=int, default=180)
+    sp = sub.add_parser("eval"); sp.add_argument("--url", required=True); sp.add_argument("--code", required=True)
+    sp.add_argument("--main-world", action="store_true"); sp.add_argument("--timeout", type=int, default=180)
+    sp = sub.add_parser("parse"); sp.add_argument("--dump", required=True); sp.add_argument("--grep", default="")
+    a = ap.parse_args()
+    return {"capture": cmd_capture, "eval": cmd_eval, "parse": cmd_parse}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

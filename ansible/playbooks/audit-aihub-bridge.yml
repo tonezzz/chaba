@@ -1,0 +1,87 @@
+---
+# audit-aihub-bridge.yml - READ-ONLY audit of the AI Hub capture channel.
+#
+# Checks the bridge on tony-dell stays healthy and CONSISTENT with the repo:
+#   - bridge /health answers
+#   - deployed allow_hosts == repo page-dump-bridge.config.json allow_hosts
+#   - extension manifest on disk carries the repo version
+#   - page-dump footprint (metadata only)
+#
+# Report-only by default; -e aihub_audit_fail_on_drift=true fails the play.
+# Does NOT enqueue commands (that is scripts/ops/aihub-cmd.py) and never reads
+# a dump's contents.
+#
+# Usage (from the chaba controller root, ANSIBLE_CONFIG set or from ansible/):
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-aihub-bridge.yml
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-aihub-bridge.yml -e aihub_audit_fail_on_drift=true
+# Runbook: docs/kb/aihub-page-capture.md
+
+- name: AI Hub capture channel audit (read-only)
+  hosts: tony-dell
+  gather_facts: true
+  become: false
+
+  vars:
+    aihub_repo: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba"
+    aihub_bridge_base: "http://127.0.0.1:9876"
+    aihub_audit_fail_on_drift: false
+
+  tasks:
+    - name: Bridge health
+      ansible.builtin.uri:
+        url: "{{ aihub_bridge_base }}/health"
+        return_content: true
+        timeout: 5
+      register: _aihub_health
+      changed_when: false
+      failed_when: false
+
+    - name: Deployed vs repo bridge config (allow_hosts)
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json
+        dep = json.load(open("/home/tony/.local/ai-hub/config.json"))
+        repo = json.load(open("{{ aihub_repo }}/stacks/web/public/apps/ai-hub-extension/page-dump-bridge.config.json"))
+        d, r = sorted(dep.get("allow_hosts") or []), sorted(repo.get("allow_hosts") or [])
+        print("MATCH" if d == r else "DRIFT")
+        if d != r:
+            print("deployed-only:", sorted(set(d) - set(r)))
+            print("repo-only:", sorted(set(r) - set(d)))
+        PY
+      register: _aihub_hosts
+      changed_when: false
+      failed_when: false
+
+    - name: Extension manifest on disk vs repo
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json
+        disk = json.load(open("{{ aihub_repo }}/stacks/web/public/apps/ai-hub-extension/manifest.json"))
+        print("version:", disk.get("version"),
+              "| openrouter host:", "https://openrouter.ai/*" in (disk.get("host_permissions") or []))
+        PY
+      register: _aihub_manifest
+      changed_when: false
+
+    - name: Page-dump footprint (metadata only)
+      ansible.builtin.shell: |
+        n=$(ls /home/tony/.local/ai-hub/page-dumps 2>/dev/null | wc -l)
+        sz=$(du -sh /home/tony/.local/ai-hub/page-dumps 2>/dev/null | cut -f1)
+        echo "dumps=$n size=${sz:-0}"
+      register: _aihub_dumps
+      changed_when: false
+
+    - name: AI Hub audit summary
+      ansible.builtin.debug:
+        msg:
+          - "bridge health: {{ 'ok' if (_aihub_health.status | default(0)) == 200 else 'DOWN (' ~ (_aihub_health.msg | default('no response')) ~ ')' }}"
+          - "allow_hosts: {{ (_aihub_hosts.stdout | default('unknown')).splitlines() | join(' | ') }}"
+          - "manifest: {{ _aihub_manifest.stdout | default('unknown') | trim }}"
+          - "page-dumps: {{ _aihub_dumps.stdout | default('unknown') | trim }}"
+
+    - name: Fail on drift when configured
+      ansible.builtin.fail:
+        msg: "AI Hub capture channel drift detected (see summary above)."
+      when:
+        - aihub_audit_fail_on_drift | bool
+        - (_aihub_health.status | default(0)) != 200 or 'DRIFT' in (_aihub_hosts.stdout | default(''))

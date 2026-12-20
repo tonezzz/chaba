@@ -477,6 +477,27 @@ assets:
       takeout-nest classify (date_side_status_weight_price).
     census: {probe: rclone_stats, params: {path: "gdrive:takeout-nest/classified/iphone-slips/"}}
 
+  - id: ai-hub-captures
+    title: AI Hub browser captures (page dumps + command results)
+    domain: ops
+    kind: dir-jsonl
+    ref: "docs/kb/aihub-page-capture.md"
+    location: "tony-dell ~/.local/ai-hub/{commands.json,command-results.json,page-dumps/}; bridge http://127.0.0.1:9876"
+    access: "scripts/ops/aihub-cmd.py capture|eval|parse (redacts key material before output)"
+    schema:
+      grain: one dump per captured URL; one result per command id
+      fields: [title, url, text, rows, captured_at]
+      time_field: captured_at
+    volume: {hint: "a few dumps per capture session; bounded by manual use"}
+    sensitivity: private
+    producer: "ai-hub-page-dump-bridge.mjs + AI Hub Chrome extension (tony-dell)"
+    consumers: [aihub-cmd.py, sessions needing logged-in dashboard state]
+    report_use: >-
+      Current state from logged-in dashboards (e.g. OpenRouter key
+      inventory) without storing credentials. Captures can contain secret
+      METADATA: always parse through aihub-cmd.py and never quote raw dumps.
+    census: {probe: local_glob, params: {path: "~/.local/ai-hub/page-dumps", pattern: "*.json"}}
+
 notes:
   - >-
     v1 deliberately covers stores with a declared producer or registry
