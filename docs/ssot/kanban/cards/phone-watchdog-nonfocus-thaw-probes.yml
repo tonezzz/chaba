@@ -1,7 +1,7 @@
 id: phone-watchdog-nonfocus-thaw-probes
 title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
 column: doing
-updated: 2026-12-20 20:06
+updated: 2026-12-20 20:08
 priority: high
 tags:
 - phone-node
@@ -138,6 +138,13 @@ comms:
     test both `com.termux/.app.api.file.FileShareReceiverActivity` (current upstream alias) and `com.termux/.filepicker.TermuxFileReceiverActivity`
     (older installed path if present). The spec-gap pass tested `.filepicker...` and saw persistent TermuxActivity
     focus; the open question'
+- at: 2026-12-20 20:08
+  from: devin
+  text: 'DONE — winner found: candidate (b). Correct component on Termux 0.118.3 is com.termux/.filepicker.TermuxFileReceiverActivity
+    (noHistory; the .app.api.file.FileShareReceiverActivity name is newer master only). Verified live: poke = `am
+    start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/"
+    -n com.termux/.filepicker.TermuxFileReceiverActivity` thaws cgroup.freeze 1->0 in ~1s warm / ~6s cold, mFocusedApp
+    never left the user''s app (tested w'
 claim:
   since: 2026-12-20 19:50
   session: 20261220-195112-follow-up-to-ops-2866-pr-392-d
