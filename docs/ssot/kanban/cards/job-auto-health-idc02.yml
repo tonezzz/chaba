@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-20 10:23
+updated: 2026-12-20 11:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,18 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 11:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
-    623 attempt(s), 623 success(es), consec-fail=0'
-  req: jhs-idc02-wp-watch-new-e8
-- at: 2026-12-15 12:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ada-ocb-eval (Ada OpenCode bridge answer-quality eval (6-hourly))
-    — consecutive-failures:3 — journal: 10 attempt(s), 3 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "ada-ocb-eval", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_error": '''
-  req: jhs-idc02-ada-ocb-eval-new-e2
 - at: 2026-12-15 12:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: embed-pool-capacity-idc02 (Embed-pool capacity producer (idc02
@@ -1034,5 +1022,14 @@ comms:
     "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
     "mddb_erro'''
   req: jhs-idc02-cms-publish-site-new-e7
+- at: 2026-12-20 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cms-publish-site — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc02-cms-publish-site-rec-e8
+- at: 2026-12-20 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e32
 action:
   status: done
