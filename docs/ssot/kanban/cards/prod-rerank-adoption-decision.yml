@@ -1,7 +1,7 @@
 id: prod-rerank-adoption-decision
 title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
-column: doing
-updated: 2026-12-20 10:15
+column: review
+updated: 2026-12-20 10:21
 brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
   the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
   bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
@@ -28,11 +28,15 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797730435
   runner: idc02
   attempts: 1
   task_id: 20261220-091058-from-docs-reports-bge-cutover-
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-091058-from-docs-reports-bge-cutover-/transcript.json
+    | devin-task-20261220-091058-from-docs-reports-bge-cutover-.service: Consumed 42.272s CPU time, 264.2M memory
+    peak, 0B memory swap peak.'
+  verified: true
 ref: MEM-2825
 comms:
 - at: 2026-12-20 08:33
@@ -134,7 +138,34 @@ comms:
     budget; probe-2 45ms/pair was short-pair optimistic ~10x). Quality: v2-m3 d50 nDCG@10 0.712/MRR 0.834 vs dense
     0.488/0.710 (+0.223 CI[+0.14,+0.31]); depth critical — d10 only +0.04. Report: docs/reports/embed-rerank-bench-2026-12-20.md;
     bench dir evals/embed-rerank-bench-2'
+- at: 2026-12-20 10:21
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-091058-from-docs-reports-bge-cutover-/transcript.json
+    | devin-t'
+- at: 2026-12-20 10:21
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 10:21
+  from: chaba
+  text: pushed dispatch/20261220-091058-from-docs-reports-bge-cutover- to origin
+- at: 2026-12-20 10:21
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 10:21
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 10:21
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 10:21
+  from: chaba
+  text: auto-merged 3dd00d70 (dispatch/20261220-091058-from-docs-reports-bge-cutover-) → origin/master
+- at: 2026-12-20 10:21
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-091058-from-docs-reports-bge-cutover-,
+    branch dispatch/20261220-091058-from-docs-reports-bge-cutover-'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 09:10
-  session: 20261220-091058-from-docs-reports-bge-cutover-
+review_kind: verify
