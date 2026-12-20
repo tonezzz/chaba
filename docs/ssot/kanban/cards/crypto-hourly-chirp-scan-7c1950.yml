@@ -1,0 +1,62 @@
+id: crypto-hourly-chirp-scan-7c1950
+title: Crypto hourly chirp scan — 24/7 microstructure (session, weekend, lead-lag)
+column: backlog
+updated: 2026-12-20 09:13
+brief: 'Daily crypto weekday scan was null (OPS chirp Addendum 10). The interesting crypto structure — if any —
+  is hourly: US-open effects, Asia-session drift, weekend liquidity gaps, BTC->alt lead-lag. Collect BTC/ETH hourly
+  via the existing yahoo chart API path (collect_set_intraday.py pattern) and run the OPS-2831 hourly chirp suite
+  on it.'
+priority: medium
+tags:
+- trading
+- research
+- chirp-pilot
+- crypto
+spec: '1. Collect hourly (1h) bars for BTC-USD, ETH-USD, SOL-USD (and 3-5 top alts if cheap) via yahoo chart API
+  — reuse experiments/trading-strategy-eval/collect_set_intraday.py conventions; store under experiments/gold-thb-usd-causality/data/crypto_intraday/
+  (gitignored runtime data). Yahoo gives ~730 days of 1h — enough for the scan.
+
+  2. Run the chirp suite from experiments/chirp-market-pilot/intraday_chirp_scan.py adapted for 24/7 data: within-day
+  is meaningless (no sessions) — instead use UTC-day folds: (a) hour-of-day mean returns + vol signature with circular-shift
+  null; (b) same-hour day-lag coherence; (c) cross-asset lead-lag BTC vs ETH/alts and vs SPX/GC hourly legs (gc_f_1h,
+  thb_x_1h, dxy_1h already exist); (d) weekend vs weekday hourly structure.
+
+  3. Output experiments/chirp-market-pilot/out/crypto_chirp_1h.json + report addendum.
+
+  4. Kill criterion: nothing survives shift-null at p<0.01 after max-stat across hours x series.'
+action:
+  type: manual
+ref: OPS-2837
+comms:
+- at: 2026-12-20 09:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares circular, mean,
+    shift)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-intraday-periodicity-and-coherence-c00dbe'' (review/idle
+    shares chirp, coherence, hour, hourly, intraday, mean)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares chirp, sol, structure)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-density-pass'' (review/done shares max, output)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (backlog/idle shares reuse,
+    suite)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares runtime)'
+- at: 2026-12-20 09:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares utc)'
