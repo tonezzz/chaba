@@ -1,7 +1,7 @@
 id: ada-phone-mint-pairing-invite
 title: Mint and open Ada phone pairing invite without exposing secrets
-column: doing
-updated: 2026-12-20 21:25
+column: review
+updated: 2026-12-20 21:30
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -49,11 +49,14 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: running
+  status: done
   queued_at: 1797776268
   runner: tony-dell
   attempts: 1
   task_id: 25691220-211857-tony-explicitly-replied-mint-a
+  result: 'exit=0 are/devin-dispatch/tasks/25691220-211857-tony-explicitly-replied-mint-a/transcript.json | devin-task-25691220-211857-tony-explicitly-replied-mint-a.service:
+    Consumed 2min 33.843s CPU time over 6min 56.800s wall clock time, 1.4G memory peak.'
+  verified: true
 ref: ADA-2877
 comms:
 - at: 2026-12-20 21:17
@@ -128,6 +131,30 @@ comms:
     "Web socket error". Please do not close yet if still active: inspect ada-ha-tony websocket/auth logs for the
     phone client around 21:23-21:24, verify whether the user-tony-phone key/device binding matched, and distinguish
     auth denial vs proxy/transport/provider failure. Keep all secrets redacted.'
+- at: 2026-12-20 21:30
+  from: tony-dell
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/25691220-211857-tony-explicitly-replied-mint-a/transcript.json
+    | devin-task-25691220-211'
+- at: 2026-12-20 21:30
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 21:30
+  from: chaba
+  text: pushed dispatch/25691220-211857-tony-explicitly-replied-mint-a to origin
+- at: 2026-12-20 21:30
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 21:30
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 21:30
+  from: chaba
+  text: auto-merged 587d4e00 (dispatch/25691220-211857-tony-explicitly-replied-mint-a) → origin/master
+- at: 2026-12-20 21:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-211857-tony-explicitly-replied-mint-a,
+    branch dispatch/25691220-211857-tony-explicitly-replied-mint-a'
 claim:
   since: 2026-12-20 21:18
-  session: 25691220-211857-tony-explicitly-replied-mint-a
+review_kind: verify
