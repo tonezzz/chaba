@@ -912,6 +912,39 @@ sessions:
     skips unverified cards — gap); board hygiene 15 stale cards -> review; pre-diagnosed rc=128 git-leg failures on
     portfolio-pulse (OPS-2636, 4d) + set-anomaly-scan (OPS-2758) — jobs complete work, trailing git publish leg fails;
     tony-omen /home 100% full but dispatcher disk-gate already self-excludes it'
+- date: '2026-12-20'
+  session: devin-portfolio-pulse-advisor-bench
+  focus: BEN-2588 continuation — rc=128 git-leg fix in artifact-commit helpers (OPS-2636/OPS-2758)
+  source: user request ("go" on suggested rc=128 repair)
+  plan:
+  - Fix pathspec handling in scripts/*-commit.sh, verify on dell exec checkout, close cards
+  done:
+  - 'rc=128 root cause confirmed + fixed on master: SPEC was a single-quoted multi-pattern string
+    passed as ONE pathspec to git add (never matches -> fatal 128 under set -euo pipefail);
+    plus zero-match globs 128''d (set-anomaly-scan weekend skip). Fix: nullglob + bash array
+    SPEC=(), empty-array early-exit 0, "${SPEC[@]}" at add/diff/commit — all 8 helpers patched
+    (portfolio-pulse, set-anomaly-scan, contract-intel, vi-eval, vi-paper, vi-scoreboard,
+    vi-us-paper, vi-verdict)'
+  - 'Verified on tony-dell exec checkout post-pull: portfolio-pulse-commit.sh rc=0 (committed+pushed
+    backlog reports), set-anomaly-scan-commit.sh rc=0 (no-artifact-files early-exit — correct
+    for weekend no-new-bar skip)'
+  - OPS-2636 + OPS-2758 commented with root cause + evidence, moved to review
+  follow_up:
+  - Next scheduled portfolio-pulse + set-anomaly-scan runs confirm e2e green (both daily)
+  - contract-intel-*/vi-*-commit share the fixed code path — latent no-match 128s now guarded
+  - SETREV-2027H1 window resolves ~Jan 4; buyback-watch + set-52whigh-paper first scheduled
+    runs land Mon 08:15/08:34
+  next_action: Monday checkpoint — verify watcher first scheduled runs + SETREV-2027H1 runup state
+  decisions:
+  - id: commit-script-fix-scope
+    title: Fixed all 8 *-commit.sh helpers, not just the 2 observed failing — same latent bug,
+      one patch, prevents future 128s on contract-intel/vi-* lanes
+  kb_items:
+  - 'git add pathspec gotcha: space-separated patterns inside ONE quoted arg are a single
+    pathspec that can never match — multi-pattern specs need arrays ("${SPEC[@]}"), and under
+    set -euo pipefail a zero-match glob is fatal 128; guard with nullglob + ${#arr[@]} -eq 0'
+  - 'board-api /comment schema is {id, from, text} (from: devin|ada|chaba|tony) — not {id, body};
+    /action do=move needs {id, do:"move", column:<col>}; review moves auto-set review_kind=verify'
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
