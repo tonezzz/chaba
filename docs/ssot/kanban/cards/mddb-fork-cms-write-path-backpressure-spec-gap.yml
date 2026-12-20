@@ -1,7 +1,7 @@
 id: mddb-fork-cms-write-path-backpressure-spec-gap
 title: 'mddb-fork-cms-write-path-backpressure: spec-gap remainder (1 item(s))'
-column: doing
-updated: 2026-12-20 09:37
+column: review
+updated: 2026-12-20 09:45
 brief: 'Auto-carded by merge-sweep: dispatch 20261220-084716-follow-up-from-card-mddb-embed covered only part of
   mddb-fork-cms-write-path-backpressure''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -51,13 +51,16 @@ spec: 'REMAINDER of mddb-fork-cms-write-path-backpressure — spec_coverage gap 
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797732583
   lane: devin
   lane_source: fallback
   runner: tony-omen
   attempts: 1
   task_id: 20261220-092756-remainder-of-mddb-fork-cms-wri
+  result: 'exit=0 are/devin-dispatch/tasks/20261220-092756-remainder-of-mddb-fork-cms-wri/transcript.json | devin-task-20261220-092756-remainder-of-mddb-fork-cms-wri.service:
+    Consumed 1min 18.398s CPU time over 9min 56.783s wall clock time, 1.1G memory peak.'
+  verified: true
 comms:
 - at: 2026-12-20 09:10
   from: chaba
@@ -156,10 +159,36 @@ comms:
     GET-merge-PUT, dry-run default, job-runs skipped) + rewrote the item3 runbook in docs/ssot/jobs/mddb/2026-12-20-mddb-write-backpressure-spill-checkpoints.yml
     with fork-source-verified semantics — diskOnlyVectors is recall-safe (quantized candidates + exact float32 rescore),
     restart is the populate path (vector-reindex does NOT backfill), boot measured 4m12s/354k vectors all'
+- at: 2026-12-20 09:45
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261220-092756-remainder-of-mddb-fork-cms-wri/transcript.json
+    | devin-task-20261220-092'
+- at: 2026-12-20 09:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 09:45
+  from: chaba
+  text: pushed dispatch/20261220-092756-remainder-of-mddb-fork-cms-wri to origin
+- at: 2026-12-20 09:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 09:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 09:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 09:45
+  from: chaba
+  text: auto-merged 196531d3 (dispatch/20261220-092756-remainder-of-mddb-fork-cms-wri) → origin/master
+- at: 2026-12-20 09:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-092756-remainder-of-mddb-fork-cms-wri,
+    branch dispatch/20261220-092756-remainder-of-mddb-fork-cms-wri'
 ref: OPS-2836
 claim:
   since: 2026-12-20 09:26
-  session: 20261220-092756-remainder-of-mddb-fork-cms-wri
 requests:
 - id: item-3-vector-checkpoint-coverage-is-rea-722a4d
   ask: 'Item 3 (vector checkpoint coverage) is ready to execute but needs your approval — it mutates prod mddb-cms
@@ -181,3 +210,4 @@ requests:
   - 'Defer: fold into the write-gate image rollout later'
   suggested: 'Staged: pilot chaba-docs at next healthy window, recall-check via golden_eval, then fleet --all in
     a second window'
+review_kind: verify
