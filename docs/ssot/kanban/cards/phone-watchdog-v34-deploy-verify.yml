@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-deploy-verify
 title: Deploy and verify phone-watchdog v3.4 on idc03
 column: doing
-updated: 2026-12-20 20:37
+updated: 2026-12-20 20:42
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -180,6 +180,13 @@ comms:
     focus/ssh/cgroup now; determine whether POKE_FG_FLAG escalation activated and why. If this was a false-positive
     escalation, patch or rollback safely; if it is correct fallback behavior, capture exact ssh/freeze evidence
     and recommend the next non-focus fix.'
+- at: 2026-12-20 20:42
+  from: devin
+  text: DONE attempt-2 — v3.4 confirmed deployed+healthy on idc03 (was installed by attempt-1 at 20:22 before its
+    sweep; I re-verified independently + cherry-picked its deliverable commit onto this branch). src sha256 c88db624=PR#392
+    head 8440077aa8d; backup bak-v32-20261220-202226 (1e2ecb8d); service+timer active; v3.4 daemon start logged;
+    ~5.3s receiver pokes confirmed in usagestats; ssh ok all samples (one 62s blip during scheduled immunity-test
+    pause, self-recovered <120s escalation threshold — POKE
 claim:
   since: 2026-12-20 20:22
   session: 20261220-202326-deploy-and-verify-watchdog-v3-
