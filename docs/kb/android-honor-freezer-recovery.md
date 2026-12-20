@@ -125,6 +125,43 @@ sustained, no poke gaps >9s logged).
 ssh probes are async (background subshell → result file) so a hung ssh can
 never stall pokes. `phone-watchdog.sh --once` remains for manual recovery.
 
+## Update 2026-12-20 (v3.1) — pokes must also foreground Termux
+
+v3's KEYCODE_WAKEUP-only pokes did **not** actually prevent re-freeze:
+watchdog log showed `ssh=fail` continuously 07:21→09:44 with pokes on
+cadence, flapping ok→fail ~68 s after every recovery. The freezer keys on
+*cached app state*, not just display sleep — a backgrounded com.termux
+re-freezes even while pokes hold `mWakefulness=Awake`.
+
+Verified fix (idc03 adb, 2026-12-20 ~09:47 +07): foregrounding the app
+unfreezes instantly and holds:
+
+    adb shell 'input keyevent KEYCODE_WAKEUP; \
+      am start -n com.termux/.app.TermuxActivity'
+    # or: monkey -p com.termux -c android.intent.category.LAUNCHER 1
+
+`pid_5347/cgroup.freeze` went 1→0 in ~3 s and stayed 0 for 5+ min under
+poke-held Awake+locked (`mFocusedApp=com.termux/.app.TermuxActivity`).
+
+v3.1 change: `poke_daemon` and `poke()` now send
+`input keyevent KEYCODE_WAKEUP; am start -n com.termux/.app.TermuxActivity`
+in the same adb shell call (~free). Pokes only run while locked or while
+ssh is failing, so Tony never sees Termux steal focus during active use.
+Watch for `v3.1 daemon start` in `~/.local/state/phone-watchdog.log` on
+idc03 and sustained `ssh=ok` heartbeats as the verification signal; the
+30-min immunity test still auto-detects if Tony's App-launch fix lands.
+
+Freeze-state check without ssh:
+
+    adb shell 'for f in /sys/fs/cgroup/uid_10218/*/cgroup.freeze; \
+      do echo "$f=$(cat $f)"; done'
+
+Note: Tony's "App-launch → Manage manually" setting (answered 2026-12-20
+08:37) lives in Honor's HwStartupManager — a different subsystem from
+CachedFreezerManager. It may reduce process kills but is NOT verified to
+exempt the UID cgroup from freezing; treat v3.1 foreground-pokes as the
+load-bearing mitigation until the immunity test proves otherwise.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with

@@ -15,11 +15,19 @@
 # v2 (oneshot + 3min timer, poke-hold bursts) recovered each freeze in
 # ~40-70s but left ~25-30% frozen gaps per cycle. v3 runs continuously:
 #
-#   guard  — KEYCODE_WAKEUP every ~5s while the keyguard is locked (or
-#            ssh is failing). Pauses pokes while unlocked: an
-#            unlocked+asleep device does not freeze, and poking then
-#            would hold the screen on. Pokes are harmless while the phone
-#            is in use or charging (stay_on_while_plugged_in).
+#   guard  — KEYCODE_WAKEUP + TermuxActivity foreground every ~5s while the
+#            keyguard is locked (or ssh is failing). Pauses pokes while
+#            unlocked: an unlocked+asleep device does not freeze, and
+#            poking then would hold the screen on. Pokes are harmless
+#            while the phone is in use or charging
+#            (stay_on_while_plugged_in).
+#
+# v3.1 (2026-12-20): KEYCODE_WAKEUP alone does NOT prevent CachedFreezer —
+# observed ssh flapping all night with pokes on cadence. The freezer only
+# skips non-cached apps, so each poke now also runs
+# `am start -n com.termux/.app.TermuxActivity` (same adb shell call, ~free).
+# Verified live: single `am start`/monkey unfroze pid_5347 cgroup.freeze
+# 1->0 in ~3s and it stayed 0 for 5+min under poke-held Awake/locked.
 #
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
@@ -152,7 +160,9 @@ wake_seq(){
 }
 
 poke(){
-  timeout 8 "$ADB" -s "$EP" shell 'input keyevent KEYCODE_WAKEUP' >/dev/null 2>&1
+  timeout 8 "$ADB" -s "$EP" shell \
+    'input keyevent KEYCODE_WAKEUP; am start -n com.termux/.app.TermuxActivity' \
+    >/dev/null 2>&1
 }
 
 POKE_FLAG=$STATE/.phone-watchdog-poke-on
@@ -169,7 +179,9 @@ poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG, endpoint via $E
         if [ $last -gt 0 ] && [ $((now - last)) -gt 9 ] && [ $((now - last)) -lt 90 ]; then
           log "poke gap $((now - last))s"
         fi
-        if timeout 6 "$ADB" -s "$ep" shell 'input keyevent KEYCODE_WAKEUP' >/dev/null 2>&1; then
+        if timeout 6 "$ADB" -s "$ep" shell \
+             'input keyevent KEYCODE_WAKEUP; am start -n com.termux/.app.TermuxActivity' \
+             >/dev/null 2>&1; then
           last=$now
         fi
       fi
@@ -272,7 +284,7 @@ rm -f "$RESFILE" "$POKE_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s)"
+log "v3.1 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s)"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)
