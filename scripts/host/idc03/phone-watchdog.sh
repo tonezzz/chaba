@@ -422,7 +422,7 @@ while :; do
             rm -f "$POKE_FLAG" "$STICKY_FLAG" "$POKE_FG_FLAG"
             sleep 11
             [ -n "$EP" ] && timeout 6 "$ADB" -s "$EP" shell "$CLEAR_STICKY" >/dev/null 2>&1 || true
-            MODE=test; TEST_UNTIL=$((NOW+TEST_SECS)); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
+            MODE=test; TEST_UNTIL=$(( $(epoch) + TEST_SECS )); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
             log "immunity test: sticky cleared; pokes paused for ${TEST_SECS}s"
           else
             # v3.2: never pause pokes during an active ssh outage — the test
