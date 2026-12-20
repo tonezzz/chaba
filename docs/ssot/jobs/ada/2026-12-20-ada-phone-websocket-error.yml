@@ -1,0 +1,101 @@
+id: 2026-12-20-ada-phone-websocket-error
+title: chaba-phone "Web socket error" after invite redeem — appBasePath '//' URL bug, fixed + deployed
+card: ada-phone-websocket-error
+dispatch: 25691220-213038-tony-reported-verbatim-at-2026
+status: verified-done
+upstream_fix:
+  repo: tonezzz/ada-voice
+  commit: f7bc3bbcd46b980027dc847baf698508b666bfcc
+  deployed: "2026-12-20 ~21:44 +07 via ~/.local/bin/deploy-ada.sh on idc03 (7 ada units restarted after 2122-test pytest pass + tool-lint clean)"
+
+context: |
+  Tony reported verbatim at 2026-12-20 21:23 +07: "Web socket error" after
+  ADA-2877 minted/approved/redeemed user-tony-phone and opened Ada on
+  chaba-phone (HONOR NAA-LX2, tailnet 100.92.65.6). Parent dispatch
+  (ada-phone-mint-pairing-invite) had already isolated an off-box suspect:
+  invite finish() redirects to "/", where appBasePath() returned "/" and
+  every built URL became "//ws" / "//api/...".
+
+root_cause: |
+  pwa/app.js appBasePath() = location.pathname.replace(/\/[^\/]*$/,"") || "/".
+  At the root mount (pathname "/") it returned "/", so:
+    - fetch(`${base}/api/...`) -> "//api/..." parses as a PROTOCOL-RELATIVE
+      URL (host "api") and dies client-side — never reaches idc03.
+    - new WebSocket(`wss://host//ws?...`) keeps "//ws" as the PATH — the
+      handshake DOES reach uvicorn, matches no route, falls through to the
+      catch-all "/" StaticFiles mount and dies on
+      `assert scope["type"] == "http"` (websocket scope). Uvicorn logs six
+      "Exception in ASGI application" + connection open/closed pairs
+      21:21:45-21:22:41 — one cluster per phone app launch/reconnect.
+  Client sees socket.onerror -> logLine("WebSocket error") + close 1006.
+
+steps: |
+  1. journalctl --user -u ada-ha-tony on idc03, 21:15-21:35 +07: phone
+     (100.92.65.6) cycled GET /i/<tok> -> POST /api/invite/<tok>/redeem 200
+     -> GET / + PWA assets once at 21:21:21; NO /ws or /api/auth/* request
+     lines from the phone — but six websocket-scope ASGI AssertionErrors
+     interleaved with the cycles (the //ws handshakes dying in StaticFiles).
+     All //-prefixed request lines in the window came from devin-vm-1
+     (100.115.54.11, the parent session's probes), not the phone.
+  2. Key state via GET /api/auth/keys (admin key from
+     ~/.config/secrets/tony-ha/backend.env, never printed): user-tony-phone
+     status=issued, person=Tony, ha_person=person.tony, invited+claimed,
+     bound device len=32 — approved/issued, binding consistent.
+  3. Code read (ada-voice @ ce0ee11): confirmed appBasePath bug; sibling
+     files already use the correct convention — ada-chat-card.js /
+     ada-keys-card.js return `|| ""`, cms/index.html maps "/" -> "".
+     guest/guest.js basePath() had the identical latent bug at /guest/.
+  4. Fix on tony-dell ~/CascadeProjects/ada-voice (edit point), commit
+     f7bc3bbc, push origin/main:
+       - app.js appBasePath(): `|| "/"` -> `|| ""` (root -> "", URLs become
+         "/ws", "/api/...")
+       - app.js systemLabel(): `return path` -> `return path || "/"`
+         (keeps repair-dialog display identical)
+       - guest/guest.js basePath(): same `|| ""` fix
+       - index.html app.js?v=12 -> ?v=13; guest/index.html guest.js -> ?v=1
+         (cache-bust; no service worker exists)
+  5. Deploy: ssh idc03 ~/.local/bin/deploy-ada.sh — ff-merge to f7bc3bbc,
+     tool-lint clean, pytest 2122 passed, 45s drain grace expired with
+     1 live session, all 7 units active.
+
+verification: |
+  - Served proof: GET / and /app.js?v=13 on :8002 and via
+    https://idc03.taila0626a.ts.net show appBasePath() returning "".
+  - Consumer proof (phone 100.92.65.6, ~21:45 +07, minutes after deploy —
+    Tony/Ada-confirmed retry): GET /manifest.json 200, GET
+    /api/auth/status 200, POST /api/auth/session 200, then
+    `WebSocket /ws?device_id=<bound>&api_key=<redacted>` [accepted],
+    `session=… client connected (caller=user-tony-phone)`,
+    `Gemini Live session connected` — active voice conversation followed.
+  - Ada relayed user confirmation to the card: "Verified fixed: user
+    confirmed websocket working on chaba-phone now" (answers.jsonl
+    14:44 UTC).
+
+residual_notes: |
+  - //ws (and any non-/ws path) websocket upgrades still hit the "/"
+    StaticFiles assert and log an ASGI exception — harmless (connection
+    closes) but noisy; only stale/cached clients produce it now.
+  - api_key travels in the /ws query string and uvicorn access logs print
+    full query strings — the phone's key appeared in journalctl during
+    verification. Pre-existing for every ws session; flagged for a
+    follow-up (cookie/header auth or log redaction).
+  - invite/index.html finish() still hardcodes location.href="/" — works
+    now that root serves correctly, but a mount-relative redirect would
+    be tidier for the public api.surf-thailand.com mount.
+
+lessons:
+  - >-
+    '//path' in fetch() is PROTOCOL-RELATIVE (host "//api" -> host "api"),
+    not a path — it fails client-side with zero server trace; only the
+    WebSocket variant (absolute wss URL) actually reaches the backend.
+  - >-
+    Websocket upgrades that miss their route fall into StaticFiles mounts
+    and die on assert scope["type"] == "http" — check for ASGI
+    AssertionError clusters when a ws "never arrived".
+  - >-
+    ada-voice PWA base-path convention: root mount base is "" (empty),
+    never "/" — ada-chat-card.js/ada-keys-card.js/cms already do this;
+    app.js/guest.js were the outliers.
+  - >-
+    Every /ws connect logs ?api_key= in the uvicorn access line — member
+    keys land in journalctl (filed SEC-2888).
