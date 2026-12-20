@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-20 06:25
+updated: 2026-12-20 07:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,21 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 08:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: superseded-branch-audit — was failing (zero-successes:1 attempt(s),
-    0 success(es) in journal window), now green.'
-  req: jhs-idc02-superseded-branch-audit-rec-e2
-- at: 2026-12-15 08:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-takeout-nest-pack-worker-rec-e31
-- at: 2026-12-15 09:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
-    monitor page)) — timer-no-next-elapse — journal: 599 attempt(s), 599 success(es), consec-fail=0'
-  req: jhs-idc02-chaba-host-loads-new-e7
 - at: 2026-12-15 10:26
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
@@ -1027,5 +1012,24 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-cam-wall-pull-vps-rec-e39
+- at: 2026-12-20 07:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — consecutive-failures:4
+    — journal: 294 attempt(s), 165 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "cms-publish-site",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_erro'''
+  req: jhs-idc02-cms-publish-site-new-e6
+- at: 2026-12-20 07:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: fs-catalog (Weekly fleet filesystem catalog (phase 2) -> reports/fs-catalog
+    + board report) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''{"ok": true, "job": "fs-catalog", "service_result": "exit-code", "rc": 2, "jsonl":
+    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "T'''
+  req: jhs-idc02-fs-catalog-new-e1
+- at: 2026-12-20 07:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e31
 action:
   status: done
