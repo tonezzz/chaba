@@ -2124,7 +2124,7 @@ jobs:
     pulls `ha host logs` hourly with --severe; dedup file is tag-suffixed (log-shipper-ha-severe-michael-ha.json).
 - id: report-distill
   name: Report distill (L1 bank -> L2 domain digests)
-  host: con01
+  host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 04:00:00'
@@ -2138,6 +2138,12 @@ jobs:
     this unit retires the ~/CascadeProjects/ada-voice copy (git pull the chaba checkout first so the script exists).
     On idc02 it runs after mddb-lab-pull (03:15) + ssot-optimization-snapshot (03:30); the SSOT 'after ada-scenario-*
     timers' note targets idc03, whose scenario timers are weekly, not nightly.
+    Moved con01 -> idc03 2026-12-20 (card ops-report-distill-flaky-mdbl-timeouts) — ~50% of runs failed 12-14..12-20 on
+    con01->idc03 MDDB (:11023/:11027) timeouts — health answered in 0.4s but collection scans + registry writes exceeded
+    script HTTP timeouts, leaving all ~30 <domain>-digest pages stale and cms-auto-health filing ~30 cards per incident.
+    Co-locating with the MDDB leader removes the WAN/tailnet hop; script also gained retry-with-backoff in _post as
+    belt-and-suspenders. con01 unit must be disabled+removed on next jobs-units-converge; idc03 install needs the served
+    checkout pulled (script path %h/CascadeProjects/chaba on idc03 is the exec checkout — verify which tree the unit runs).
 - id: board-janitor
   name: Board Janitor Tick (runs all kanban sweeps)
   host: idc03
