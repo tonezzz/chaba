@@ -10,19 +10,20 @@
   "Declared-or-dead compliance: the previously uncataloged hand-installed timer is now declared via ansible/files/idc03/{local-bin,user-units} (files verified present) — exactly the host-hygiene remedy timer-catalog-audit asked for.",
   "Explicit, reasoned exemption from ssot.jobs.yml (tony-owned ~/.local/bin tool, not a repo-exec job) documented in the header — better than silent omission.",
   "Never restarts the oneshot service; timer's next hourly fire picks up changes; rollback note in header; scope guard asserts inventory_hostname == idc03 and requires --limit for apply.",
-  "Owner/mode set correctly (tony:tony 0755 script, 0644 units); daemon-reload only when a unit file changed."
+  "Owner/mode set correctly (tony:tony 0755 script, 0644 units); daemon-reload only when a unit file changed.",
+  "Gated-apply contract now honored (fixed 2026-12-20, card conformance-gmail-netdata-hygiene-apply-gate, option b): new 'Require card traceability' assert demands card_id or card_ref whenever gmail_hygiene_apply=true on a real run — verified failing closed on tony-dell before any mutation; check-mode plan previews stay exempt per the memory-guard pattern.",
+  "Header corrected: no longer claims converge needs the apply var — it now states plainly that a plain run converges the files (copy IS the converge, deploy-mcp-scripts.yml precedent) and only the timer enable is gated."
  ],
  "drift_or_risk": [
-  "Apply gate does not match the ssot.ansible-change-procedure gated-apply contract: var is gmail_hygiene_apply (not the '<playbook>_approved' convention) and — more importantly — no card_id/card_ref assert exists even though the usage line passes -e card_id=<card>. A gated apply can run untracked.",
-  "Copy tasks (script + units + daemon-reload) are NOT gated by gmail_hygiene_apply — a plain run without --check mutates the host. Only `systemctl --user enable` is gated. The header says 'Converge needs -e gmail_hygiene_apply=true', which is misleading: file converge happens regardless. This has deploy-mcp-scripts.yml precedent ('the copy IS the converge') but that playbook documents it explicitly; here the docstring overstates the gate.",
-  "units/script converge unconditionally means a read-only report run requires --check to be safe — the header does say 'check mode safe' for the report, so partial cover."
+  "RESOLVED — apply gate lacked card_id/card_ref assert: assert added (task 'Require card traceability for a gated apply run', when: gmail_hygiene_apply and not ansible_check_mode, tags: [always]); verified `ansible-playbook --limit idc03 -e gmail_hygiene_apply=true` (no card_id) fails at the assert with changed=0.",
+  "RESOLVED — misleading header: copies were ungated while the header claimed converge needs -e gmail_hygiene_apply=true. Kept ungated per deploy-mcp-scripts.yml precedent and rewrote the header to describe the real contract.",
+  "Observed live mode drift (host state, not playbook drift): --check --diff shows the installed script at 0775 and both units at 0664 vs canonical 0755/0644 — content is byte-identical. A plain (ungated) playbook run converges the modes; the playbook is not in converge-check CONVERGES so this waits for the next manual converge or a deliberate run. Low risk: group-write/other-exec bits on a tony-owned hourly hygiene script.",
+  "Minor: apply var is gmail_hygiene_apply rather than the '<playbook>_approved' example in the contract — the fleet already uses *_apply widely (secrets_apply, embed_pool_apply, mcp_config_apply, nesttools_apply, cf_dns_apply) and the card spec names gmail_hygiene_apply explicitly, so the name is retained."
  ],
- "verdict": "drift",
- "followups": [
-  {"kind": "card", "ref": "conformance-gmail-netdata-hygiene-apply-gate", "note": "Add card_id/card_ref assert + rename/align apply var to *_approved convention, or gate the copy tasks behind gmail_hygiene_apply, or fix the header to state copies always converge"}
- ],
+ "verdict": "conformant",
+ "followups": [],
  "children": [],
- "evidence": "ansible-playbook --syntax-check clean; read playbook + rubrics; verified ansible/files/idc03/local-bin/gmail-netdata-hygiene.py and user-units/gmail-netdata-hygiene.{service,timer} exist",
- "at": "2026-12-20T21:45:00+07:00",
+ "evidence": "ansible-playbook --syntax-check clean (ansible-core 2.21.6); --check --diff --limit idc03 run from tony-dell against the worktree bytes (staged /tmp/gmail-hygiene-check, since removed): 0 unreachable/0 failed, changed=2 showing only mode drift (0775->0755 script, 0664->0644 x2 units), timer enabled/active, svc-last success; gated apply without card_id verified failing at the new assert on both idc02 and tony-dell controllers; --check -e gmail_hygiene_apply=true without card_id correctly passes as plan preview",
+ "at": "2026-12-20T22:20:00+07:00",
  "actor": "devin"
 }
