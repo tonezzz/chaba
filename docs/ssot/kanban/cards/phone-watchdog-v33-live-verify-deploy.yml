@@ -1,0 +1,108 @@
+id: phone-watchdog-v33-live-verify-deploy
+title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
+column: backlog
+updated: 2026-12-20 19:21
+priority: high
+tags:
+- phone-node
+- watchdog
+- live-verification
+spec: 'Tony reported chaba-phone keeps auto-switching into Termux. PR https://github.com/tonezzz/chaba/pull/392
+  contains watchdog v3.3: routine guard pokes should use non-UI `am unfreeze --sticky com.termux` + TermuxService;
+  foreground TermuxActivity only after sustained ssh failure. The PR is deliberately marked live-unverified.
+
+
+  Task: live-verify and, only if verification passes, deploy v3.3 to idc03. Runs on: tony-dell. Use tony-dell''s
+  existing ssh access to idc03; do not ask the cloud session user for keys. Do not edit kanban card YAML directly.
+  Do not merge PR #392. Do not disable watchdog protection.
+
+
+  Required evidence before deploy:
+
+  1. Inspect idc03 live `~/.local/state/phone-watchdog.log`, endpoint cache, unit state, and current deployed `~/.local/bin/phone-watchdog.sh`
+  version.
+
+  2. From idc03, confirm adb can reach chaba-phone using the cached endpoint or rediscover it. Record `adb shell
+  getprop ro.build.version.release`, `dumpsys activity lru | grep -A2 com.termux` or equivalent, and `/sys/fs/cgroup/.../cgroup.freeze`
+  state for Termux if available.
+
+  3. Test `adb shell am unfreeze --sticky com.termux`; confirm whether it is accepted and whether Termux stays unfrozen
+  after being backgrounded/screen locked briefly. Test `adb shell am startservice -n com.termux/.app.TermuxService`
+  and record whether it fails harmlessly (expected possible SecurityException because the service is non-exported).
+
+  4. Confirm ssh to phone port 8022 is OK without requiring `mFocusedApp` to become Termux. If Honor/PowerGenius
+  ignores sticky unfreeze, do NOT deploy as a success; report the negative result and keep/repair existing protection.
+
+
+  Deployment requirements if verification passes:
+
+  - Backup current idc03 `~/.local/bin/phone-watchdog.sh` with timestamp.
+
+  - Copy the exact `scripts/host/idc03/phone-watchdog.sh` from PR #392 branch to idc03 `~/.local/bin/phone-watchdog.sh`
+  atomically or with backup+install.
+
+  - Restart only the user service `phone-watchdog.service` on idc03; no disruptive system restarts.
+
+  - Verify `systemctl --user is-active phone-watchdog.service`, inspect the first new watchdog log lines, and confirm
+  routine guard does not invoke `am start -n com.termux/.app.TermuxActivity` while ssh is healthy.
+
+  - If verification or post-deploy behavior fails, restore the backup and report rollback.
+
+
+  Close-out evidence needed in the dispatch outcome: adb endpoint, freezer/sticky command results, ssh result, deployed
+  file hash, service state, log excerpt, rollback/no-rollback decision. Update the job record/SSOT only through
+  normal repo changes in the dispatch branch if needed.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797769313
+ref: OPS-2866
+comms:
+- at: 2026-12-20 19:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 19:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, branch, github, protection)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, confirm)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares cache, port)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares cloud, non, result, stay)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, endpoint, honor,
+    phone)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available, endpoint, restore)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    become, contain, copy)'
