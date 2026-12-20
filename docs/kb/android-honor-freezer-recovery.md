@@ -194,6 +194,49 @@ change force-stopped com.termux — in that case sshd is dead, not frozen,
 and only opening the Termux app or rebooting revives it; the watchdog
 cannot restart Termux services over adb).
 
+## Update 2026-12-20 (v3.4→v3.5) — the "nonfocus" receiver poke is NOT nonfocus
+
+v3.4 replaced routine `TermuxActivity` pokes with a SEND intent to the
+exported noHistory `TermuxFileReceiverActivity` (URL text + no-op
+`~/bin/termux-url-opener`), verified to thaw `cgroup.freeze` in ~1-6s.
+Deployed 20:22; Tony reported "Termux issue is back" at 20:35.
+
+Logcat forensics proved the poke is **not** nonfocus: the receiver's
+`handleUrlAndFinish` runs `termux-url-opener` through TermuxService
+`ACTION_SERVICE_EXECUTE` **without `EXTRA_BACKGROUND`**, so the service
+defaults to `OPEN_ACTIVITY` and the com.termux process itself starts
+`TermuxActivity` (`LAUNCH_SINGLE_TASK`, uid 10218) ~100ms after every
+poke. Termux holds `SYSTEM_ALERT_WINDOW`, so the background start
+succeeds: TermuxActivity RESUMEs, takes window focus, schedules the IME,
+and reposts its notification — every ~5s while the phone is unlocked+in
+use. `mFocusedApp` sampling at 1Hz missed it in earlier probes because
+the focus stranglehold self-perpetuates once the Termux task exists.
+
+Every adb-reachable invisible thaw was re-exhausted and is dead:
+broadcasts to the non-exported `TermuxOpenReceiver` deliver from shell
+(`file:///nonexistent` early-returns, zero UI) but cannot run inside a
+cgroup-frozen process, so they cannot self-thaw; both content providers
+and `RunCommandService` are permission-walled in system_server before
+app delivery; Termux:Widget's `TermuxLaunchShortcutActivity` is the only
+genuinely invisible path (`APP_SHELL` runner → `EXTRA_BACKGROUND=true`)
+but the package is not installed and its execution token is a random
+UUID in unreadable shared_prefs.
+
+**v3.5 fix (PR #392, commit f60316648e0, deployed 21:05):** pokes are
+gated on-device inside the same adb shell call — skipped only while
+`mWakefulness=Awake` AND `mDreamingLockscreen=false` (active unlocked
+use, where CachedFreezer cannot engage). Locked/dozing/asleep poke
+exactly as v3.4, invisibly. An ssh-fail flag bypasses the gate.
+
+Live-verified 21:05-21:15 same evening: zero receiver/activity STARTs
+while Tony used the phone unlocked; a forced sleep test captured
+`cgroup.freeze=1` on uid_10218 for the first time, pokes resumed while
+Asleep and thawed it (ssh fail->ok in ~50s); a second ssh drop while
+the phone settled recovered in ~56s via the ssh-fail bypass. Residual:
+TermuxActivity may be left frontmost after pokes run while asleep — on
+unlock the user can land on Termux once per sleep cycle until the Honor
+exemption below lands and the node moves to probe mode.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with
