@@ -42,7 +42,9 @@ Runs ON idc03 via the ssot.jobs.yml timer (job board-api-watchdog,
      on its next start, and on the first healthy run after an
      undelivered episode the watchdog posts a WAS-DOWN note so the
      incident is never silent.
-  6. Recovery posts one RESOLVED comment and closes the episode.
+  6. Recovery posts one RESOLVED comment and closes the episode —
+     including the alert card itself (close_pending retries the
+     /action close on later healthy runs if the board flaps).
 
 Board door for comments: BOARD_API env or the local service
 (http://127.0.0.1:8787) — falls back to the tailnet edge URL.
@@ -222,6 +224,26 @@ def card_state() -> str:
     return "error"
 
 
+def close_card() -> bool:
+    """Close the alert card at episode end — the RESOLVED/WAS-DOWN
+    comment is the record; column:done keeps review for real work
+    (card review-heap-tranche-2-machine-alert-producers: the watchdog
+    used to comment 'episode closed' but leave the card in review
+    forever). True when the card is already done/missing or the close
+    landed; False on board errors so close_pending retries next run."""
+    exists = card_state()
+    if exists in ("done", "missing"):
+        return True
+    if exists != "open":
+        return False
+    ok, msg = post("/action", {"id": CARD_ID, "do": "close",
+                               "from": "chaba"})
+    if not ok:
+        sys.stderr.write(f"board-api-watchdog: card close failed: "
+                         f"{msg}\n")
+    return ok
+
+
 def ensure_card() -> bool:
     """Create or reopen the auto card. Returns True when known-open."""
     exists = card_state()
@@ -302,6 +324,7 @@ def main() -> int:
                         f"probe(s). Episode closed; no restart was "
                         f"performed (auto-remediation gated).")
             state["alerted"] = False
+            state["close_pending"] = True
         elif fails >= ALERT_AFTER:
             # the episode never reached the alert threshold delivery —
             # board-api was likely down too long to comment on. Leave
@@ -314,8 +337,13 @@ def main() -> int:
                         f"(~{fails * 5}min window). Check journal for "
                         f"the gap; the in-process watchdog spool also "
                         f"recorded it.")
+                state["close_pending"] = True
             spool_alert(f"recovered after {fails} failed probes "
                         f"(alert never delivered)")
+        # drain a pending episode close — retried every healthy run
+        # until the card lands in done (board-api flap can't strand it)
+        if state.get("close_pending") and close_card():
+            state["close_pending"] = False
         state["consecutive_failures"] = 0
         state["last_ok_at"] = now_iso()
         state["last_status"] = "ok"
