@@ -1,0 +1,44 @@
+id: job-chronic-house-timeline-idc03
+title: Chronic job failure — house-timeline on idc03
+column: review
+updated: 2026-12-20 14:24
+brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
+  this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
+  triage card. Fix on the host; the pin auto-closes when the job recovers.'
+priority: high
+program: chaba-ci
+review_kind: triage
+auto_done_when:
+- job_green:house-timeline@idc03
+autonomy: t2
+tags:
+- ops
+- jobs
+- chronic
+- job-health-sweep
+- idc03
+note: 'house-timeline on idc03 chronic: consec=20, failing since 2026-12-19, reasons: consecutive-failures:20. Generated
+  by job-health-sweep — do not dispatch.'
+help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for the failure tail, `systemctl --user
+  list-timers` / `is-enabled <job>.timer` for never-fires cases, and `systemctl --user cat <job>.service` for unit
+  drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
+ref: OPS-2861
+comms:
+- at: 2026-12-20 14:24
+  from: chaba
+  text: auto-card from job-health-sweep chronic pin
+- at: 2026-12-20 14:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 14:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares house,
+    timeline)'
+- at: 2026-12-20 14:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-house-timeline'' (backlog/done shares house,
+    timeline)'
+- at: 2026-12-20 14:24
+  from: chaba
+  text: '[job-health-sweep] CHRONIC pin: house-timeline on idc03 — consec=20, failing since 2026-12-19, reasons:
+    consecutive-failures:20'
