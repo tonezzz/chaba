@@ -55,8 +55,12 @@ def design(idx):
 def analyze(y, idx, label):
     X, names = design(idx)
     beta, t = ols_nw(y, X)
-    cells = {names[i]: {"mean_bps": round(float(beta[i]) * 1e4, 1),
-                        "t_nw": round(float(t[i]), 2)}
+    # cell-means levels: Mon=const, Tue=const+b1, ... Fri=const+b4
+    levels = [float(beta[0])]
+    for i in range(1, len(names)):
+        levels.append(float(beta[0] + beta[i]))
+    cells = {names[i]: {"mean_bps": round(levels[i] * 1e4, 1),
+                        "t_nw_vs_mon": round(float(t[i]), 2)}
              for i in range(len(names))}
     maxt = float(np.max(np.abs(t[1:])))  # Tue-Fri vs Mon contrasts
     # null on max|t|
@@ -72,12 +76,13 @@ def analyze(y, idx, label):
         if m.sum() < 200:
             continue
         b2, t2 = ols_nw(y[m], X[m])
-        eras[f"{lo}_{hi}"] = {names[i]: round(float(b2[i]) * 1e4, 1)
+        lv = [float(b2[0])] + [float(b2[0] + b2[i])
+                              for i in range(1, len(names))]
+        eras[f"{lo}_{hi}"] = {names[i]: round(lv[i] * 1e4, 1)
                               for i in range(len(names))}
     return {"cells_mean_bps_vs_mon": cells,
-            "note": "mon=Monday level; others=level too (cell-means "
-                    "parametrization via dummies is approximate — see "
-                    "interpretation)",
+            "note": "cell means: mon=const level; others=const+dummy "
+                    "level; t_nw_vs_mon tests each weekday vs Monday",
             "max_abs_t": round(maxt, 2),
             "null_p95": round(float(np.quantile(null, 0.95)), 2),
             "p_max": round(float((null >= maxt).mean()), 4),

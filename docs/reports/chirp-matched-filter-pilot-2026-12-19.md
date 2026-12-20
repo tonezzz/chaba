@@ -139,6 +139,100 @@ returns are weekday-graded (Tue +21 bps!) while intraday is negative
 every day — the classic overnight-drift pattern with a Monday hole.
 Monday total ≈ −17 bps even in 2020+, so the anomaly is still alive.
 
+## Addendum 4 — overnight vs intraday weekday structure (deeper dig)
+
+`overnight_robust.py` → `out/overnight_robust_results.json`. Cell-mean
+dummy regression on each component separately, NW(5), 1,000-shift null.
+
+**Overnight (prev close → open) — significant AND strengthening:**
+
+| Era | Mon | Tue | Wed | Thu | Fri |
+|---|---|---|---|---|---|
+| 2000–10 | +7.2 | +12.3 | +15.4 | +15.3 | +15.9 |
+| 2011–18 | +2.8 | +8.5 | +11.0 | +8.2 | +7.9 |
+| 2019–26 | **−2.6** | **+18.9** | +9.5 | +5.5 | +2.6 |
+
+max|t| = 3.34 (full, p=0.001), 3.57 (2020+, p<0.001). The weekday
+gradient *intensified* recently: Monday-overnight (Fri close→Mon open,
+i.e. the weekend gap) went negative; Tuesday-overnight (Mon close→Tue
+open) is the strongest at +19–21 bps.
+
+**Intraday (open → close) — was real, now converged:**
+
+- Full sample: max|t|=5.72, p<0.001 — Monday worst every era
+  (−28.6 → −11.1 → −14.0 bps), Friday only positive in 2000s (+14.3).
+- **2020+: max|t|=1.66, p=0.35 — NOT significant.** All weekdays
+  negative (−3 to −13 bps); Monday lowest but the *spread* is noise.
+
+**Refined interpretation:** the Monday anomaly is now mostly an
+*overnight* phenomenon (weekend gap down, Mon→Tue gap up +19–21 bps) —
+the reverse of the full-sample story. Monday intraday still negative
+in level but no longer significantly different from other days. The
+tradable-looking structure emerging: long the Mon-close→Tue-open
+overnight window; avoid Fri-close→Mon-open. Still needs costs +
+capacity check (Phase 3, OPS-2748) — overnight gaps are exactly where
+SET bid-ask is widest.
+
+## Addendum 5 — cost/reality check on the Tue-overnight window
+
+`cost_check.py` → `out/cost_check_results.json`.
+
+**The trade:** long SET index exposure at Monday close, exit Tuesday
+open (captures the +21 bps overnight cell).
+
+| Sample | n | mean | hit% | t | net@10bps | net@20bps |
+|---|---|---|---|---|---|---|
+| Full (all Tuesdays) | 1,330 | +13.1 | 67% | 7.75 | +3.1 (t=1.8) | −6.9 |
+| 2020+ | 345 | +21.0 | 72% | 6.32 | +11.0 (t=3.3) | +1.0 (t=0.3) |
+
+Context: all-daytime overnight mean is +9.8 bps — Tuesday is ~2× the
+average overnight, so roughly half the edge is "overnight drift exists"
+and half is "Tuesday is special."
+
+Per-year 2020+ means (bps): 54.1 / 27.1 / 13.7 / 11.7 / 12.9 / **3.6**
+/ 24.5 — variable, 2025 nearly flat, no clean decay but unstable.
+
+**Cost verdict:** survives round-trips up to ~10–15 bps; dead at ≥20
+bps. Corwin-Schultz spread estimation on the 5m bars returned
+degenerate zeros (5m bars too coarse — known limitation; needs tick or
+quote data). Real cost must come from: (a) SET closing/opening auction
+mechanics, (b) instrument choice — SET50 futures spreads are far
+tighter than stock baskets, (c) the existing `set-*-paper` infra for a
+realistic fill simulation. **Not yet tradeable-verified.**
+
+## Addendum 6 — tradable-instrument check: SET50 futures (TFEX)
+
+TFEX public API reverse-engineered
+(`experiments/chirp-market-pilot/fetch_tfex_s50.py`):
+`GET /api/set/tfex/series/{symbol}/historical-trading?fromDate=DD/MM/YYYY&toDate=DD/MM/YYYY`
+needs session cookies + `x-client-uuid`. Retention covers only
+~Dec 2024 → now; 41 contracts cached →
+`data/tfex/s50_front_month.csv` (482 days, max-volume roll).
+
+**Tuesday-overnight on the actual tradable instrument (2024-12-19 →
+2026-12-18):**
+
+| Series | Tue-ON mean | t | hit |
+|---|---|---|---|
+| SET index (same window) | +13.7 bps | 1.87 | — |
+| **S50 futures front-month** | **+6.9 bps** | **1.10** | 55% |
+
+corr(futures ON, index ON) = 0.86 — the futures track the index
+overnight move but the edge is roughly halved and statistically
+nothing. Overnight-by-weekday on futures: Mon −10.1, Tue +6.9,
+Wed +5.5, Thu +5.9, Fri −9.8 bps — no exploitable gradient.
+
+**Verdict: the anomaly does not survive contact with the tradable
+instrument in the current regime.** The 2020–2024 strength (+21 bps,
+t=6.3) has decayed: even on the index the last 2 years give t=1.87,
+and on futures t=1.10 — far below the ~15 bps cost threshold.
+Consistent with the era-decay pattern seen throughout (2025 was the
+weakest year at +3.6 bps). Recommendation: **kill the trade thesis**;
+optionally keep a forward paper-ledger as a cheap OOS monitor, but
+expectations should be near zero. This is the pipeline working
+exactly as designed — matched filter found it, controls shrank it,
+the tradable-instrument check killed it.
+
 ## Verdict
 
 The matched-filter framing earns its keep: it found a real day-of-week
