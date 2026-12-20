@@ -1,19 +1,18 @@
 id: disk-auto-kk-mac-System-Volumes-Data
 title: Disk kk-mac /System/Volumes/Data critical
-brief: Disk space on kk-mac (/System/Volumes/Data) is running critically low — check
-  the note for the rate and top growers, then free space or close the card.
+brief: Disk space on kk-mac (/System/Volumes/Data) is running critically low — check the note for the rate and top
+  growers, then free space or close the card.
 column: review
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
 note: 92% used (36.2 GiB free)
-help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml.
-  Responder loop (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for
-  the whale-hunt report, 2) disk-remediate.yml --check then -e disk_remediate_apply=true
-  for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db), 3) archive-offload.yml
-  for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-19 20:01
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+  --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
+  3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
+updated: 2026-12-20 12:02
 comms:
 - at: 2026-11-14 14:06
   from: chaba
@@ -213,16 +212,14 @@ comms:
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-26 09:30
   from: tony
-  text: '[triage 2026-11-26] Still active: /System/Volumes/Data at 95% (22.1 GiB free).
-    kk-mac heartbeat is stale and SSH timed out this pass, so no cleanup was attempted.
-    Needs an on-host pass when kk-mac is reachable.'
+  text: '[triage 2026-11-26] Still active: /System/Volumes/Data at 95% (22.1 GiB free). kk-mac heartbeat is stale
+    and SSH timed out this pass, so no cleanup was attempted. Needs an on-host pass when kk-mac is reachable.'
 - at: 2026-11-26 13:31
   from: tony
-  text: 'Triage 2026-11-26: live probe shows /System/Volumes/Data at 86% used / 59GiB
-    free (card said 95% / 22.1GiB). Above the 15GiB floor and below the 90% crit;
-    no user caches deleted on this member device. Residual: disk-trend-watch cannot
-    sample kk-mac because ssh to 100.108.217.17 resolves local user tony rather than
-    inventory kkkakk/id_ed25519_opencode, so this card went stale. Closing as recovered/stale.'
+  text: 'Triage 2026-11-26: live probe shows /System/Volumes/Data at 86% used / 59GiB free (card said 95% / 22.1GiB).
+    Above the 15GiB floor and below the 90% crit; no user caches deleted on this member device. Residual: disk-trend-watch
+    cannot sample kk-mac because ssh to 100.108.217.17 resolves local user tony rather than inventory kkkakk/id_ed25519_opencode,
+    so this card went stale. Closing as recovered/stale.'
 - at: 2026-11-26 13:31
   from: tony
   text: closed by tony
@@ -235,11 +232,10 @@ comms:
   text: moved review -> done
 - at: 2026-11-27 17:43
   from: chaba
-  text: 'NOT CLOSED — RECHECK 2026-11-27 ~17:50 +07 (read-only df on kk-mac): /System/Volumes/Data
-    = 460Gi used / 15Gi avail / 97% full. Disk-trend CRIT_PCT=90, so this is still
-    critical; 15Gi free is exactly the mddb guard floor, not headroom. The 14:51 ''moved
-    review -> done'' was premature. Card stays open; reclaiming data on kk-mac needs
-    Tony approval before any destructive cleanup.'
+  text: 'NOT CLOSED — RECHECK 2026-11-27 ~17:50 +07 (read-only df on kk-mac): /System/Volumes/Data = 460Gi used
+    / 15Gi avail / 97% full. Disk-trend CRIT_PCT=90, so this is still critical; 15Gi free is exactly the mddb guard
+    floor, not headroom. The 14:51 ''moved review -> done'' was premature. Card stays open; reclaiming data on kk-mac
+    needs Tony approval before any destructive cleanup.'
 - at: 2026-12-12 17:12
   from: tony
   text: closed by tony
@@ -248,43 +244,39 @@ comms:
   text: verified
 - at: 2026-12-13 09:22
   from: devin
-  text: 'VERIFIED 91% real (Data vol 375G/460G, / only 33%). User home = 161G (Library
-    77G, Desktop 48G, kk-video 31G); /opt 2.5G, /Library/Developer 1.8G, /private/var
-    5.4G — ~214G invisible to non-sudo du. 3 APFS os-update snapshots present (incl.
-    MSUPrepareUpdate) which can pin tens of GB. Next step needs sudo: ''sudo du -x
-    -sh /System/Volumes/Data/*'' or thin snapshots via tmutil deletelocalsnapshots.
-    kk-mac also runs retired qwen2.5:32b ollama weights if trimming helps.'
+  text: 'VERIFIED 91% real (Data vol 375G/460G, / only 33%). User home = 161G (Library 77G, Desktop 48G, kk-video
+    31G); /opt 2.5G, /Library/Developer 1.8G, /private/var 5.4G — ~214G invisible to non-sudo du. 3 APFS os-update
+    snapshots present (incl. MSUPrepareUpdate) which can pin tens of GB. Next step needs sudo: ''sudo du -x -sh
+    /System/Volumes/Data/*'' or thin snapshots via tmutil deletelocalsnapshots. kk-mac also runs retired qwen2.5:32b
+    ollama weights if trimming helps.'
 - at: 2026-12-13 10:15
   from: devin
-  text: '80% now (was 91%) — cleared 46G After Effects disk cache (regenerable render
-    cache; AE was open but only loses re-render work). Accounting: /Applications 89G
-    — mostly multi-version Adobe installs (Premiere 2026+2027, PS 2026+Beta, AME ×2,
-    AE, Animate — KK''s call to prune old versions); adanest/.ollama 32G incl RETIRED
-    qwen2.5:32b 19.8G blob (SSOT says removal is KK''s call: ''ollama rm qwen2.5:32b''
-    on kk-mac); kk home ~115G (Desktop 48G, kk-video 31G data); 4 APFS os-update snapshots.
-    Below alert '
+  text: '80% now (was 91%) — cleared 46G After Effects disk cache (regenerable render cache; AE was open but only
+    loses re-render work). Accounting: /Applications 89G — mostly multi-version Adobe installs (Premiere 2026+2027,
+    PS 2026+Beta, AME ×2, AE, Animate — KK''s call to prune old versions); adanest/.ollama 32G incl RETIRED qwen2.5:32b
+    19.8G blob (SSOT says removal is KK''s call: ''ollama rm qwen2.5:32b'' on kk-mac); kk home ~115G (Desktop 48G,
+    kk-video 31G data); 4 APFS os-update snapshots. Below alert '
 - at: 2026-12-13 10:15
   from: devin
   text: moved review -> done
 - at: 2026-12-14 12:02
   from: chaba
-  text: 'review-sweep: still pressured — /System/Volumes/Data 89% used, 50.5GiB free.
-    Card stays in review.'
+  text: 'review-sweep: still pressured — /System/Volumes/Data 89% used, 50.5GiB free. Card stays in review.'
 - at: 2026-12-16 12:04
   from: chaba
-  text: 'review-sweep: cannot probe kk-mac:/System/Volumes/Data (ssh/local df failed)
-    — leaving in review.'
+  text: 'review-sweep: cannot probe kk-mac:/System/Volumes/Data (ssh/local df failed) — leaving in review.'
 - at: 2026-12-18 09:07
   from: devin
-  text: '2026-12-18 sweep: review-column auto card — condition not re-verified this
-    pass (kk-mac unreachable/asleep; sdb already adjudicated false-positive 12-13).
-    Left in review for next monitor cycle.'
+  text: '2026-12-18 sweep: review-column auto card — condition not re-verified this pass (kk-mac unreachable/asleep;
+    sdb already adjudicated false-positive 12-13). Left in review for next monitor cycle.'
 - at: 2026-12-19 20:01
   from: devin
-  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers
-    re-verified — hosts via tailscale status (idc01 retired, referenced only by its
-    own retirement card), units via SSOT/stack declaration (declared-or-dead), HA
-    entities via ssot.command-truth'
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-20 12:02
+  from: chaba
+  text: 'review-sweep: cannot probe kk-mac:/System/Volumes/Data (ssh/local df failed) — leaving in review.'
 action:
   status: done
 claim: {}
