@@ -1,0 +1,82 @@
+---
+title: "mddb-cms write-path backpressure + durable embed spill — fork implementation + quantization rollout runbook"
+subtitle: >
+  2026-12-20: MEM-2768 / card mddb-fork-cms-write-path-backpressure.
+  Items 1+2 implemented in mddb-fork on branch
+  feat/write-admission-backpressure @38e1a9d0 (base embed-storm-resilience
+  @7014ae66, pushed to tony-dell origin). Item 3 is config-only —
+  per-collection quantization rollout procedure below; no image change
+  needed for it. Rollout path unchanged: image build on tony-dell ->
+  staged quadlet (idc03 mddb-cms first).
+icon: database-check
+date: 2026-12-20
+card: mddb-fork-cms-write-path-backpressure
+ref: MEM-2768
+status: implemented-awaiting-image-build-and-staged-rollout
+owner: devin
+
+summary: |
+  Fork branch feat/write-admission-backpressure carries two of the three
+  spec items. (1) WRITE ADMISSION: every collection-data write tx —
+  docs, meta-index, FTS, vectors, geo, TTL, all transports — counts
+  against MDDB_WRITE_MAX_INFLIGHT slots (default 16; 0 disables); past
+  MDDB_WRITE_ADMISSION_WAIT (default 5s) the write is refused 503 +
+  Retry-After (HTTP), UNAVAILABLE (gRPC), code
+  WRITE_ADMISSION_SATURATED (MCP/GraphQL detail) instead of parking on
+  the single bbolt writer for minutes. /health reports
+  writeAdmission{inflight,limit,refused}. (2) DURABLE EMBED QUEUE:
+  parked embed jobs append to <db>.embed-queue (JSONL,
+  MDDB_EMBED_SPILL_FILE override, "off" disables) and reload into
+  parked on start — restart no longer drops wedge-window embeds;
+  content-hash check makes replays no-ops, spill compacts toward the
+  parked set. (3) VECTOR CHECKPOINT COVERAGE: no code — rollout is
+  per-collection quantization=int8 via PUT /v1/collection-config +
+  reindex + one restart; procedure below.
+
+fork_change:
+  repo: "mddb-fork (canonical checkout tony-dell:~/CascadeProjects/mddb-fork)"
+  branch: "feat/write-admission-backpressure"
+  commit: "38e1a9d0 (base 7014ae66 embed-storm-resilience)"
+  files:
+    - "services/mddbd/write_admission.go (new): semaphore + WriteAdmissionError + HTTP/gRPC/MCP mapping"
+    - "services/mddbd/embedding_spill.go (new): JSONL spill — append on park, load+dedup keep-last on boot, compact on releaseParked"
+    - "services/mddbd/internal/boltx/router.go: AdmittedRouter interface — component write txs (FTS/vector/geo/TTL) share the same gate"
+    - "services/mddbd/collection_routing.go: DBUpdateC gated; serverRouter.UpdateAdmitted"
+    - "services/mddbd/server_restore.go: DBUpdate gated"
+    - "services/mddbd/http_handlers.go: bad() maps to 503; /health writeAdmission stats"
+    - "services/mddbd/quota_errors.go: grpcError -> Unavailable; mcpQuotaContent detail"
+    - "services/mddbd/embedding_queue.go + embedding_worker.go + vector_indexing.go: spill field, SetSpillPath wired in startEmbeddingWorker"
+    - "docs/config.md + CHANGELOG.md: env knobs documented"
+  env:
+    MDDB_WRITE_MAX_INFLIGHT: "16 (0 disables) — idc03 4-core: 8-16 sane; raise on bigger hosts"
+    MDDB_WRITE_ADMISSION_WAIT: "5s"
+    MDDB_EMBED_SPILL_FILE: "<db>.embed-queue default; 'off' disables"
+  tests: "write_admission_test.go + embedding_spill_test.go; targeted suite green (go test -run 'Embed|Park|Queue|Batch|Write|Health|Quota|Tenant' ./services/mddbd + internal/boltx)"
+
+item3_vector_checkpoint_coverage:
+  nature: "runtime config only — PUT /v1/collection-config {quantization:int8} (+ diskOnlyVectors optional); QuantizedVectorIndex checkpoints already persist (906cea45). No image rebuild."
+  caveat_from_2026-12-10_rollout: "collection-config changes are NOT live-applied to in-RAM vector indexes — a restart (or reindex path that rebuilds the index) is required before .ann coverage engages."
+  procedure:
+    - "1. Pilot ONE mid-size content collection on :11027 (suggest chaba-docs or devin-kb — NOT job-runs [skip-listed], NOT the 553k-doc banks first)."
+    - "2. PUT http://100.102.134.91:11027/v1/collection-config {\"collection\":\"<name>\",\"quantization\":\"int8\",\"diskOnlyVectors\":true} — int8 recall vs float32 needs the spot-check below; diskOnlyVectors likely REDUCES RAM (16GB host, GOMEMLIMIT=1500MiB)."
+    - "3. Trigger vector reindex for that collection (POST /v1/vector-reindex or let mddb-cms-vector-reindex sweep it) so vectors rebuild quantized."
+    - "4. Restart mddb-cms once (quiet window) so the quantized index loads with checkpoint persistence; verify <collection>.ann appears in the data dir."
+    - "5. Recall spot-check: run the collection's usual hybrid/vector queries before+after on a fixed question set; int8 recall loss should be small — abort pilot if it regresses."
+    - "6. Fleet rollout: repeat per collection in ascending size; each needs its own reindex + the .ann appears after the next restart/write cycle. 20 flat collections / 354k vectors today — expect restart vector-build to drop from ~3min toward checkpoint-load time as coverage grows."
+  rollback: "PUT collection-config {quantization:float32} + reindex + restart; .ann files can be deleted."
+
+rollout:
+  - "Image build on tony-dell from feat/write-admission-backpressure (Dockerfile.release / make target per stacks docs); tag e.g. localhost/mddb:2.19.14-writegate."
+  - "Stage: idc03 mddb-cms quadlet first (Image= pin + env MDDB_WRITE_MAX_INFLIGHT=16 default is fine; optionally MDDB_WRITE_ADMISSION_WAIT=5s explicit). Watch /health writeAdmission.refused + journal for WRITE_ADMISSION_SATURATED during the next storm."
+  - "Then idc03 leader/ops + con01 follower + mn01 standby per the usual quadlet path; spill file lands inside the existing data volume (<db>.embed-queue) — no new mounts."
+  - "Rollback = repin previous image; spill file is ignored by old builds (parked jobs revert to in-memory loss on downgrade — acceptable, reindex backstops)."
+
+verification:
+  - "Unit: admission refuses with WriteAdmissionError past the wait; spill round-trip/dedup/compact/reload covered by new tests."
+  - "Post-deploy live checks: /health writeAdmission block present; induce saturation -> expect fast 503s not 8m50s handlers; journal 'embed spill: reloaded parked jobs' on restart; .ann per quantized collection after item-3 pilot."
+  - "Success metric vs 2026-12-19/20 baseline: zero 'handler finished after the HTTP write timeout' pileups; embed gaps bounded by spill + daily mddb-cms-vector-reindex."
+
+followups:
+  - "Item 3 pilot needs a live window + Tony approval (collection-config mutation + restart on idc03) — NOT done in this dispatch; runbook above is the deliverable."
+  - "Companion card mddb-fork-collection-embed-policy-scalab-45de73 still owns collection embed policy + stats walk."
+  - "Capacity decision (job-runs 553k docs / 39GB on 4 cores) remains open — backpressure bounds the symptom, not the mass."
