@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: doing
-updated: 2026-12-20 21:09
+updated: 2026-12-20 21:15
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -170,6 +170,25 @@ comms:
 
     1. First inspect the installed Termux distribution/signing identity (`pm dump com.termux` installer/signatures
     or `apksigner verify --print-certs` on the installed/base apk if accessible). '
+- at: 2026-12-20 21:15
+  from: devin
+  text: 'raised request v3-5-in-use-gate-is-deployed-and-live-ve-2dac33: v3.5 in-use gate is deployed and live-verified
+    — the 20:35 Termux flash is fixed. Last residual: after pokes run while t'
 claim:
   since: 2026-12-20 20:49
   session: 20261220-205043-regression-follow-up-to-phone-
+requests:
+- id: v3-5-in-use-gate-is-deployed-and-live-ve-2dac33
+  ask: 'v3.5 in-use gate is deployed and live-verified — the 20:35 Termux flash is fixed. Last residual: after pokes
+    run while the phone sleeps, TermuxActivity can be left frontmost so unlock may land on Termux once per sleep
+    cycle. The durable fix is still the Honor UI exemption: Settings > Battery > App launch > Termux > Manage manually
+    (Auto-launch + Secondary launch + Run in background all ON). com.termux is still absent from powergenius mExemptPkgList
+    as of 21:00. Want to do it?'
+  status: open
+  at: 2026-12-20 21:15
+  from: devin
+  options:
+  - I'll do the Honor exemption now — then flip watchdog to probe mode
+  - Already done it — verify mExemptPkgList now
+  - Skip it — v3.5 gate is enough
+  suggested: I'll do the Honor exemption now — then flip watchdog to probe mode
