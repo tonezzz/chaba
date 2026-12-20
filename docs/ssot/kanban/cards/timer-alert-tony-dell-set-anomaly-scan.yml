@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-set-anomaly-scan
 title: Timer set-anomaly-scan on tony-dell failing
 column: review
-updated: 2026-12-20 08:41
+updated: 2026-12-20 09:52
 priority: high
 tags:
 - timer-alert
@@ -36,6 +36,14 @@ comms:
 - at: 2026-12-20 08:41
   from: tony
   text: moved backlog -> review
+- at: 2026-12-20 09:52
+  from: tony
+  text: 'card stamped: auto_done_when=[''job_green:set-anomaly-scan@tony_dell''], autonomy=t2 by tony: review-heap-tranche-2:
+    stamp job_green auto-close for declared emit_run job (producer fix in dispatch/25691220-093908)'
+- at: 2026-12-20 09:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 spec: 'Goal: Investigate and fix the failing set-anomaly-scan.service timer on host tony-dell, which exited with
   exit-code (rc=128, matching the trailing git leg signature in portfolio-pulse OPS-2636). Host: tony-dell. Repo:
   chaba (fleet ops SSOT, ansible, host services, scripts). Constraints: Inspect the journal via `journalctl --user
@@ -43,3 +51,6 @@ spec: 'Goal: Investigate and fix the failing set-anomaly-scan.service timer on h
   and do not invent unlisted paths or hosts. Done-condition: The root cause of the rc=128 error in set-anomaly-scan.service
   is identified and a fix is applied and verified by a successful manual service run.'
 review_kind: verify
+auto_done_when:
+- job_green:set-anomaly-scan@tony_dell
+autonomy: t2
